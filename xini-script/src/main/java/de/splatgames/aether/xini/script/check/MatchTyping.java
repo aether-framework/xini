@@ -134,7 +134,7 @@ final class MatchTyping {
         final List<MatchArmView> written = view.arms();
         final TextEdit[] edits = AddedParts.edits(view.syntax(), written.isEmpty() ? null : written.getLast().syntax(),
                 arms);
-        return edits == null ? null : TextFixes.likely("Add the missing arms (each stops with `todo()`)", edits);
+        return edits == null ? null : TextFixes.likely("Add missing arms, each with `todo()`", edits);
     }
 
     /**

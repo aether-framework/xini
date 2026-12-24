@@ -145,7 +145,7 @@ class TypeCheckerLiteralTest {
         final CheckSupport.Outcome outcome = CheckSupport.body("", "i8", "let b: i8 = -(128); b");
 
         assertThat(outcome.codes()).containsExactly("XINI2303");
-        assertThat(outcome.first("XINI2303").message()).isEqualTo("literal `128` does not fit `i8`");
+        assertThat(outcome.first("XINI2303").message()).isEqualTo("`128` does not fit `i8`");
     }
 
     @Test
@@ -153,7 +153,7 @@ class TypeCheckerLiteralTest {
     void namesTheTypeThatDoesNotFit() {
         final CheckSupport.Outcome outcome = CheckSupport.body("", "u8", "let b: u8 = 256; b");
 
-        assertThat(outcome.first("XINI2303").message()).isEqualTo("literal `256` does not fit `u8`");
+        assertThat(outcome.first("XINI2303").message()).isEqualTo("`256` does not fit `u8`");
         assertThat(outcome.first("XINI2303").line()).isEqualTo(7);
         assertThat(outcome.first("XINI2303").column()).isEqualTo(14);
     }
@@ -194,7 +194,7 @@ class TypeCheckerLiteralTest {
         assertThat(CheckSupport.show(CheckSupport.letValue(u16, 0))).isEqualTo("symbol u16:8080");
         assertThat(u16.codes()).isEmpty();
         assertThat(u8.codes()).containsExactly("XINI2303");
-        assertThat(u8.first("XINI2303").message()).isEqualTo("literal `PORT` does not fit `u8`")
+        assertThat(u8.first("XINI2303").message()).isEqualTo("`PORT` does not fit `u8`")
                 .doesNotContain("8080");
         assertThat(CheckSupport.show(CheckSupport.letValue(plain, 0))).isEqualTo("symbol int:8080");
         assertThat(CheckSupport.show(CheckSupport.tail(flag))).isEqualTo("symbol boolean:true");

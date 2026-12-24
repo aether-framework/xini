@@ -1,4 +1,4 @@
-error[XINI2201]: cannot find twice in this scope
+error[XINI2201]: twice is not defined
  --> mem:/input.xini:4:8
   |
 4 | v = ${ twice(2) }

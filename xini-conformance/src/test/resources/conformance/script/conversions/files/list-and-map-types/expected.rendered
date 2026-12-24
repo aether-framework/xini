@@ -1,4 +1,4 @@
-error[XINI1101]: malformed type; expected a type name
+error[XINI1101]: a type name is missing here
  --> mem:/input.xini:3:8
   |
 3 | hosts: [string] = ["a"]
@@ -6,7 +6,7 @@ error[XINI1101]: malformed type; expected a type name
   |
   | = help: a list type is written `List<string>`
 
-error[XINI1101]: malformed type; expected no type arguments
+error[XINI1101]: `list` takes no types in `<` `>`
  --> mem:/input.xini:2:8
   |
 2 | ports: list<int> = [80]
@@ -14,7 +14,7 @@ error[XINI1101]: malformed type; expected no type arguments
   |
   | = help: a list type is written `List<int>`
 
-error[XINI1101]: malformed type; expected no type arguments
+error[XINI1101]: `map` takes no types in `<` `>`
  --> mem:/input.xini:4:8
   |
 4 | sizes: map<string, int> = {}
@@ -22,7 +22,7 @@ error[XINI1101]: malformed type; expected no type arguments
   |
   | = help: a map type is written `Map<string, int>`
 
-error[XINI1101]: malformed type; expected no type arguments
+error[XINI1101]: `list` takes no types in `<` `>`
  --> mem:/input.xini:5:14
   |
 5 | nested: List<list<int>> = [[1]]

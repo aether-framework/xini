@@ -57,20 +57,20 @@ class PlainKeyHelpTest {
     @ParameterizedTest(name = "{0}")
     @DisplayName("a key is offered with its section when the script can use it there, and never otherwise")
     @CsvSource(delimiter = '|', quoteCharacter = '^', textBlock = """
-            slots * 4           | XINI2201 cannot find `slots` in this scope ~ \
+            slots * 4           | XINI2201 `slots` is not defined ~ \
             a key is read with its section: `self.slots`
-            top + 1             | XINI2201 cannot find `top` in this scope ~ \
+            top + 1             | XINI2201 `top` is not defined ~ \
             a key is read with its section: `root.top`
-            twice(2)            | XINI2201 cannot find `twice` in this scope ~ \
+            twice(2)            | XINI2201 `twice` is not defined ~ \
             a key is read with its section: `self.twice`
-            slots(2)            | XINI2201 cannot find `slots` in this scope
-            positive            | XINI2201 cannot find `positive` in this scope
-            token               | XINI2201 cannot find `token` in this scope
-            raise(2)            | XINI2201 cannot find `raise` in this scope
-            v                   | XINI2201 cannot find `v` in this scope
-            server              | XINI2201 cannot find `server` in this scope
-            self.slot           | XINI2501 no key or section `server.slot` ~ did you mean `slots`?
-            self.vv             | XINI2501 no key or section `server.vv`
+            slots(2)            | XINI2201 `slots` is not defined
+            positive            | XINI2201 `positive` is not defined
+            token               | XINI2201 `token` is not defined
+            raise(2)            | XINI2201 `raise` is not defined
+            v                   | XINI2201 `v` is not defined
+            server              | XINI2201 `server` is not defined
+            self.slot           | XINI2501 there is no key or section `server.slot` ~ did you mean `slots`?
+            self.vv             | XINI2501 there is no key or section `server.vv`
             """)
     void values(@NotNull final String expression, @NotNull final String expected) {
         assertThat(KeyLoads.script(SERVER.formatted(expression)).verdict("server.v"))
@@ -125,10 +125,10 @@ class PlainKeyHelpTest {
         final String writer = "[s]\nslots: int = 4\n%sfn set(x: int) { slots = x; }\n";
 
         assertThat(KeyLoads.script(writer.formatted("mut ")).verdict("s.set"))
-                .isEqualTo("XINI2201 cannot find `slots` in this scope"
+                .isEqualTo("XINI2201 `slots` is not defined"
                         + " | a key is written with its section: `self.slots`");
         assertThat(KeyLoads.script(writer.formatted("")).verdict("s.set"))
-                .startsWith("XINI2201 cannot find `slots` in this scope").doesNotContain("section");
+                .startsWith("XINI2201 `slots` is not defined").doesNotContain("section");
     }
 
     @Test
@@ -163,9 +163,9 @@ class PlainKeyHelpTest {
                 w = ${ slots * 4 }
                 """);
 
-        assertThat(loads.verdict("root.xini", "server.v")).isEqualTo("XINI2201 cannot find `ports` in this scope"
+        assertThat(loads.verdict("root.xini", "server.v")).isEqualTo("XINI2201 `ports` is not defined"
                 + " | a key is read with its section: `self.ports`");
-        assertThat(loads.verdict("more.xini", "server.w")).isEqualTo("XINI2201 cannot find `slots` in this scope");
+        assertThat(loads.verdict("more.xini", "server.w")).isEqualTo("XINI2201 `slots` is not defined");
     }
 
     /**

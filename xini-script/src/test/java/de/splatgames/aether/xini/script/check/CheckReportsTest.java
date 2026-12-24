@@ -65,8 +65,8 @@ class CheckReportsTest {
 
         final List<Diagnostic> all = sink.snapshot().all();
         assertThat(all.get(0).message().toPlainString())
-                .isEqualTo("literal `" + "9".repeat(48) + "...` does not fit `u8`");
-        assertThat(all.get(1).message().toPlainString()).isEqualTo("literal `12` does not fit `u8`");
+                .isEqualTo("`" + "9".repeat(48) + "...` does not fit `u8`");
+        assertThat(all.get(1).message().toPlainString()).isEqualTo("`12` does not fit `u8`");
         assertThat(CheckReports.bounded("x".repeat(48))).hasSize(48);
         assertThat(CheckReports.bounded("x".repeat(49))).hasSize(51);
     }
@@ -78,10 +78,10 @@ class CheckReportsTest {
         final CheckReports reports = new CheckReports(sink);
 
         reports.doNotMix(SPAN, "int", "long", "+");
-        reports.cannotInfer(SPAN, "x");
+        reports.cannotInfer(SPAN, "x", CheckReports.TYPE_AFTER_NAME);
         reports.notCallable(SPAN, "int");
         reports.expectedBoolean(SPAN, "int", "help");
-        reports.unused(SPAN, "value");
+        reports.unused(SPAN, "this value");
         reports.charLength(SPAN, 2);
         reports.tooDeep(SPAN, 256);
         reports.typeTooLarge(SPAN);
@@ -93,8 +93,9 @@ class CheckReportsTest {
                         "XINI2300", "none");
         assertThat(all).extracting(item -> item.message().toPlainString()).containsExactly(
                 "`int` and `long` do not mix in `+`; convert one side explicitly",
-                "cannot infer the type of `x`; add an annotation", "`int` is not callable",
-                "expected boolean, found `int`", "unused value", "a char is exactly one character, found 2",
+                "the type of `x` is not clear; write it after the name", "`int` is not a function",
+                "expected `boolean`, but this is `int`", "this value is never used",
+                "a char is exactly one character, found 2",
                 "script nested deeper than 256", "type exceeds a structural limit", "broken contract");
         assertThat(all.get(4).severity().name()).isEqualTo("WARNING");
         assertThat(all.get(8).severity().name()).isEqualTo("BUG");
@@ -106,7 +107,7 @@ class CheckReportsTest {
         final Diagnostics sink = Diagnostics.create();
         final CheckReports reports = new CheckReports(sink);
 
-        reports.unused(SPAN, "value");
+        reports.unused(SPAN, "this value");
         reports.unusedVariable(SPAN, "x", null);
 
         final List<Diagnostic> all = sink.snapshot().all();
@@ -128,7 +129,7 @@ class CheckReportsTest {
         }
 
         assertThat(open.snapshot().all()).extracting(item -> item.message().toPlainString()).containsExactly(
-                "unused variable `hidden`", "`hidden` is shadowed with a different type in the same block",
+                "variable `hidden` is never used", "this second `hidden` has another type than the first one",
                 "`Hidden` binds a new variable; a variant is written `Color.Hidden`");
         assertThat(secret.snapshot().all()).extracting(item -> item.message().toPlainString())
                 .allSatisfy(text -> assertThat(text).doesNotContainIgnoringCase("hidden"))

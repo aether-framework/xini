@@ -206,7 +206,7 @@ class KeyDependencyTest {
             """)
     void joinedCycles(@NotNull final String text, @NotNull final String ring, @NotNull final String others) {
         assertThat(KeyLoads.script(text.replace('#', '\n') + "\n").problems()).singleElement().asString()
-                .startsWith("XINI2505 cycle between computed values: " + ring
+                .startsWith("XINI2505 " + ring.substring(0, 3) + " needs its own value: " + ring
                         + " | also in a cycle with these: " + others + " | `");
     }
 
@@ -235,7 +235,7 @@ class KeyDependencyTest {
             ~ `z` -> `P::m()` -> `z` | `z` needs `P::m()` (P { x: 1 }.m()) | `P::m()` needs `z` (root.z)
             """)
     void cycles(@NotNull final String text, @NotNull final String report) {
-        final String expected = "XINI2505 cycle between computed values: " + report;
+        final String expected = "XINI2505 " + report.substring(0, 3) + " needs its own value: " + report;
 
         final KeyLoads loads = KeyLoads.script(text.replace('#', '\n') + "\n");
         assertThat(loads.problems()).containsExactly(expected);
@@ -279,7 +279,7 @@ class KeyDependencyTest {
         assertThat(fine.dependencies().direct(fine.definition("root.xini", "port")))
                 .containsExactly(fine.definition("base.xini", "port"));
         assertThat(ring.problems()).singleElement().asString()
-                .startsWith("XINI2505 cycle between computed values: `port` -> `port` -> `port`")
+                .startsWith("XINI2505 `port` needs its own value: `port` -> `port` -> `port`")
                 .contains("(root.port)", "(base::port)");
     }
 
@@ -310,7 +310,7 @@ class KeyDependencyTest {
     @ParameterizedTest(name = "{0}")
     @DisplayName("constants in a circle are an error, and a constant reads no key")
     @CsvSource(delimiter = '~', quoteCharacter = '^', textBlock = """
-            const A: int = B; const B: int = A; ~ XINI2505 cycle between computed values: `A` -> `B` -> `A` \
+            const A: int = B; const B: int = A; ~ XINI2505 `A` needs its own value: `A` -> `B` -> `A` \
             | `A` needs `B` (B) | `B` needs `A` (A)
             const A: int = root.n;              ~ XINI2317 a constant cannot read a key
             """)

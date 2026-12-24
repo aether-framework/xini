@@ -36,7 +36,7 @@ import java.util.Objects;
  * <p>An editor shows them before the language server has answered, and below the server's colours afterwards. So that
  * nothing changes its colour when the answer arrives, each kind has the word that the server uses for it, and
  * {@link XiniColors#forToken} turns the word into the colour, as it does for the server's tokens. A name has no colour
- * here, because only the server knows what it stands for.
+ * here, because only the server knows what it stands for; a built-in type behind a colon or an arrow is the exception.
  *
  * <p>The table is built once and never changes, so any thread may read it.
  *
@@ -92,6 +92,12 @@ final class XiniLexerColors {
     private static final TextAttributesKey @NotNull [] @NotNull [] COLORS = colors();
 
     /**
+     * Colour of a built-in type.
+     */
+    @NotNull
+    private static final TextAttributesKey @NotNull [] BUILTIN_TYPE = {XiniColors.BUILTIN_TYPE};
+
+    /**
      * Prevents instances of a class with static members only.
      */
     private XiniLexerColors() {
@@ -119,7 +125,10 @@ final class XiniLexerColors {
      * @throws NullPointerException if {@code type} is {@code null}
      */
     static @NotNull TextAttributesKey @NotNull [] of(@NotNull final IElementType type) {
-        final SyntaxKind kind = XiniElementTypes.kindOf(Objects.requireNonNull(type, "type"));
+        if (Objects.requireNonNull(type, "type") == XiniElementTypes.BUILTIN_TYPE) {
+            return BUILTIN_TYPE;
+        }
+        final SyntaxKind kind = XiniElementTypes.kindOf(type);
         return kind == null ? TextAttributesKey.EMPTY_ARRAY : COLORS[XiniKind.KINDS.require(kind).ordinal()];
     }
 

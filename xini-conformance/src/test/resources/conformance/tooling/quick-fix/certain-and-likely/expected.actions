@@ -1,4 +1,4 @@
-Remove the repeated modifier	quickfix	preferred
+Remove repeated modifier	quickfix	preferred
   3:11-3:21 ""
 Apply all safe fixes	source.fixAll
   3:11-3:21 ""

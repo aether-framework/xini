@@ -104,11 +104,25 @@ final class MissingBracketSweepTest {
             "script {\nfn a(n: int) -> string {\n\"\"\"\n\\{n}\n\\{n}\n\"\"\"\n}\n}");
 
     /**
+     * Line of {@code flat.xini} that is still correct without its second brace, because everything behind the first
+     * {@code =} is then the text of the value.
+     */
+    @NotNull
+    private static final String PLAIN_TEXT = "deep = third = { fourth = 4 } }";
+
+    /**
+     * Name for the brackets of a parameter list, each of which causes one error at most.
+     */
+    @NotNull
+    private static final String PARAMETERS = "parameters";
+
+    /**
      * Functions that lack their body or the end of it.
      */
     @NotNull
     private static final List<String> UNFINISHED = List.of("fn a()", "fn a() -> int", "fn a(x: int) -> int = x +",
-            "fn a() -> int =", "fn a() -> string = \"\\{1\"");
+            "fn a() -> int =", "fn a() -> string = \"\\{1\"", "fn a(x: int = x", "fn a(x: int -> int = x",
+            "fn a(x: int -> int { x }");
 
     /**
      * Lines of a file that follow such a form.
@@ -167,6 +181,8 @@ final class MissingBracketSweepTest {
 
         assertThat(harmful.getOrDefault("}", List.of())).as("removed }").isEmpty();
         assertThat(harmful.getOrDefault("]", List.of())).as("removed ]").isEmpty();
+        assertThat(harmful.getOrDefault("{", List.of())).as("removed {").isEmpty();
+        assertThat(harmful.getOrDefault(PARAMETERS, List.of())).as("removed ( or )").isEmpty();
     }
 
     /**
@@ -273,6 +289,58 @@ final class MissingBracketSweepTest {
                 assertThat(errors(text)).as(text).isNotEmpty();
             }
         }
+    }
+
+    /**
+     * Leaves a closing bracket without its opening one on the last line of a branch that is left out.
+     *
+     * @param branch branch in which {@code |} separates lines
+     */
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {
+            "a = |x = 1|}", "script |fn q() -> int { 1 }|}", "script {|fn q() -> int  1 }|}", "unit u: int |a = 1|}",
+            "a = 1|  }", "a = 1|} }", "a = 1|//"
+    })
+    @Timeout(100)
+    @DisplayName("a line of stray text at the end of a branch that is left out is one error")
+    void strayLineAtTheEndOfABranch(@NotNull final String branch) {
+        for (final String terminator : List.of("\n", "\r\n")) {
+            assertThat(errors(("#xini 1\n#scripts allow\n#if 1 == 2\n" + branch.replace('|', '\n')
+                    + "\n#endif\nk = 1\n").replace("\n", terminator))).as(branch).hasSize(1);
+        }
+    }
+
+    /**
+     * Forgets the closing bracket of a parameter list whose region reaches into the branch that is active.
+     *
+     * @param behind text behind the open list in the branch that is left out
+     */
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"x: int = x", "x: int -> int = x", "x: int"})
+    @Timeout(100)
+    @DisplayName("a parameter list whose bracket stands in the active branch is an error")
+    void parametersAcrossBranches(@NotNull final String behind) {
+        for (final String header : List.of("fn a) -> int", "fn a)", "fn a) -> int = 1 +")) {
+            assertThat(errors("#xini 1\n#scripts allow\n#if 1 == 2\nfn z(" + behind + "\n#else\n" + header
+                    + "\n#endif\nm = 1\n")).as(header).isNotEmpty();
+        }
+    }
+
+    /**
+     * Forgets the closing bracket of a parameter list in a script that ends inside a branch that is left out.
+     *
+     * @param branch branch in which {@code |} separates lines
+     */
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {
+            "script {|fn a( -> int {|1|}|}", "script {|  fn a() -> int { 1 }|  fn b(x: int -> int {|  2|  }|}",
+            "fn a( -> int|  let x = 1;|  x|  }"
+    })
+    @Timeout(100)
+    @DisplayName("a parameter list without its bracket is no error in a script that ends in a branch that is left out")
+    void parametersInABranch(@NotNull final String branch) {
+        assertThat(errors("#xini 1\n#scripts allow\n#if 1 == 2\n" + branch.replace('|', '\n')
+                + "\n#endif\nk = 1\n")).isEmpty();
     }
 
     /**
@@ -385,6 +453,19 @@ final class MissingBracketSweepTest {
     }
 
     /**
+     * Reports whether a line without one bracket is a value of plain text, in which no error can be found.
+     *
+     * @param text whole file
+     * @param place offset of the bracket
+     * @return whether the line is the known one
+     */
+    private static boolean isPlainText(@NotNull final String text, final int place) {
+        final int start = text.lastIndexOf('\n', place) + 1;
+        return PLAIN_TEXT.equals((text.substring(start, place) + text.substring(place + 1).lines().findFirst()
+                .orElse("")).replace("  ", " "));
+    }
+
+    /**
      * Removes each bracket of a text in turn and collects the places at which that does harm.
      *
      * @param name name in a message
@@ -405,9 +486,11 @@ final class MissingBracketSweepTest {
             }
             final int place = token.range().start() + (opensScript ? 1 : 0);
             final Outcome outcome = remove(whole, text, place);
-            if (!outcome.harmless(most)) {
+            final boolean parameters = token.parent() != null
+                    && XiniKind.of(token.parent().kind()) == XiniKind.PARAM_LIST;
+            if (!outcome.harmless(parameters ? 1 : most) && !isPlainText(text, place)) {
                 final int line = (int) text.substring(0, place).chars().filter(unit -> unit == '\n').count() + 1;
-                harmful.computeIfAbsent(bracket, key -> new ArrayList<>())
+                harmful.computeIfAbsent(parameters ? PARAMETERS : bracket, key -> new ArrayList<>())
                         .add(name + " line " + line + ": " + outcome);
             }
         }

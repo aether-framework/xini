@@ -40,7 +40,8 @@ import java.util.function.Function;
  *
  * <p>That happens when a file is read from the disk again without a difference. The platform then counts a new version
  * of the document, but tells the server nothing, because no character changed. From there on it drops all messages of
- * the server, which are about the version before, and an error that is repaired in another file would stay.
+ * the server, which are about the version before, and an error that is repaired in another file would stay. It refuses
+ * the quick fixes for that version as well, so those wait for the answer of the server.
  *
  * <p>A change of the text never leads to a question: the platform tells the server about it, with the new version.
  *

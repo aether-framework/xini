@@ -24,6 +24,7 @@ import com.intellij.platform.lsp.api.customization.LspFoldingRangeDisabled;
 import com.intellij.platform.lsp.api.customization.LspHoverDisabled;
 import com.intellij.platform.lsp.api.customization.LspSelectionRangeDisabled;
 import de.splatgames.aether.xini.intellij.lang.PlatformProject;
+import de.splatgames.aether.xini.intellij.overrides.XiniOverridesServer;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -79,6 +80,18 @@ class XiniLspCustomizationTest {
         try (PlatformProject platform = new PlatformProject()) {
             assertTrue(support.shouldAskServerForDocumentHighlights(platform.file("a.xini", "a = 1\n")));
         }
+    }
+
+    @Test
+    @DisplayName("returns one support for quick fixes on every call, and both kinds of fixes are on")
+    void fixes() {
+        final XiniLspCustomization customization = new XiniLspCustomization();
+        final XiniOverridesServer.Fixes fixes =
+                assertInstanceOf(XiniOverridesServer.Fixes.class, customization.getCodeActionsCustomizer());
+
+        assertSame(fixes, customization.getCodeActionsCustomizer());
+        assertTrue(fixes.getQuickFixesSupport());
+        assertTrue(fixes.getIntentionActionsSupport());
     }
 
     @Test

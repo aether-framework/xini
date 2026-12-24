@@ -62,8 +62,9 @@ final class XiniValueSelection implements CommandListener {
     private static final Map<String, Pattern> VALUES = Map.of(
             "Add 'return' statement", Pattern.compile("return (.*);"),
             "Create ", Pattern.compile("(todo\\(\\))"),
-            "Add the missing ar", Pattern.compile("(todo\\(\\))"),
-            "Change to `", Pattern.compile("(todo\\(\\))"));
+            "Add missing ar", Pattern.compile("(todo\\(\\))"),
+            "Change to '", Pattern.compile("(todo\\(\\))"),
+            "Surround with ", Pattern.compile("(todo\\(\\))"));
 
     /**
      * What the running fix writes, or {@code null} while no such fix runs.
@@ -111,15 +112,38 @@ final class XiniValueSelection implements CommandListener {
         if (editor == null || editor.getDocument() != ended.document) {
             return;
         }
-        final List<TextRange> changed = ended.changes.stream().filter(RangeMarker::isValid)
-                .map(RangeMarker::getTextRange)
-                .sorted(Comparator.comparingInt(TextRange::getStartOffset)).toList();
-        final TextRange value = value(editor.getDocument().getCharsSequence(), changed, ended.written);
+        final TextRange value = ended.value(editor.getDocument());
         if (value != null) {
             editor.getCaretModel().removeSecondaryCarets();
             editor.getCaretModel().moveToOffset(value.getEndOffset());
             editor.getSelectionModel().setSelection(value.getStartOffset(), value.getEndOffset());
         }
+    }
+
+    /**
+     * Runs a change and finds the made-up value in what it writes.
+     *
+     * @param document the text
+     * @param title the title of the fix that is run
+     * @param change what changes the text
+     * @return where the value stands, or {@code null} if the change writes none
+     */
+    @Nullable
+    static TextRange valueOf(@NotNull final Document document, @NotNull final String title,
+                             @NotNull final Runnable change) {
+        final Pattern written = written(title);
+        if (written == null) {
+            change.run();
+            return null;
+        }
+        final Watch watch = new Watch(title, written, Disposer.newDisposable("XINI value of a change"));
+        document.addDocumentListener(watch, watch.until);
+        try {
+            change.run();
+        } finally {
+            Disposer.dispose(watch.until);
+        }
+        return watch.value(document);
     }
 
     /**
@@ -204,6 +228,20 @@ final class XiniValueSelection implements CommandListener {
             this.command = command;
             this.written = written;
             this.until = until;
+        }
+
+        /**
+         * Finds the value in the changed parts.
+         *
+         * @param text the document that was changed
+         * @return where the value stands, or {@code null} if no part holds one
+         */
+        @Nullable
+        private TextRange value(@NotNull final Document text) {
+            final List<TextRange> changed = this.changes.stream().filter(RangeMarker::isValid)
+                    .map(RangeMarker::getTextRange)
+                    .sorted(Comparator.comparingInt(TextRange::getStartOffset)).toList();
+            return XiniValueSelection.value(text.getCharsSequence(), changed, this.written);
         }
 
         /**

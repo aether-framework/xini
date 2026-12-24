@@ -1,4 +1,4 @@
-error[XINI2009]: unterminated string or block comment in a script
+error[XINI2009]: this string is not closed
  --> mem:/input.xini:3:14
   |
 3 | a = ${ "x \{ 'oops

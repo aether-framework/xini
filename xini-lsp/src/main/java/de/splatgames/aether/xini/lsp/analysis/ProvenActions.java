@@ -31,6 +31,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -118,6 +119,41 @@ final class ProvenActions {
         return code.equals(AS_CAST) || code.equals(MISSING_RETURN)
                 || !certain && (code.equals(UNUSED_VARIABLE) || code.equals(UNUSED_NAME))
                 || isSimilar(diagnostic, suggestion);
+    }
+
+    /**
+     * Finds the messages that still hold when closed files changed without a notice.
+     *
+     * @param proof the checks of the request
+     * @return where the messages begin whose code is one that other files decide about, by code and with a list for
+     *         each such code; empty when the host has the current text of every file
+     * @throws NullPointerException if {@code proof} is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    static Map<String, List<Integer>> remaining(@NotNull final ChangeProof proof) {
+        final Map<String, List<Integer>> remaining = new HashMap<>();
+        if (!Objects.requireNonNull(proof, "proof").changedFiles().isEmpty()) {
+            UNKNOWN_NAMES.forEach(code -> remaining.put(code, proof.places(code)));
+            MistakeFixes.CODES.forEach(code -> remaining.put(code, proof.places(code)));
+            remaining.put(MISSING_RETURN, proof.places(MISSING_RETURN));
+        }
+        return remaining;
+    }
+
+    /**
+     * Reports whether a diagnostic of the host does not hold for what closed files have on disk.
+     *
+     * @param remaining the messages that hold, from {@link #remaining(ChangeProof)}
+     * @param diagnostic the diagnostic, which the host computed with its own texts
+     * @return whether it is one that other files decide about and the load does not report it
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    static boolean isObsolete(@NotNull final Map<String, List<Integer>> remaining,
+                              @NotNull final FileDiagnostic diagnostic) {
+        final List<Integer> places = Objects.requireNonNull(remaining, "remaining")
+                .get(String.valueOf(Objects.requireNonNull(diagnostic, "diagnostic").diagnostic().code()));
+        return places != null && !places.contains(diagnostic.range().start());
     }
 
     /**

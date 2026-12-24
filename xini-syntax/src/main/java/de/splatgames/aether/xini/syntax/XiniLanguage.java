@@ -430,7 +430,9 @@ public final class XiniLanguage {
             level = XiniLevel.INI;
             reason = LevelDetection.Reason.DEFAULT;
         }
-        return new LevelDetection(level, reason, state, major, minor, start, end);
+        return new LevelDetection(level, reason, state, major, minor, start, end,
+                state == LevelDetection.MarkerState.MALFORMED
+                        ? MarkerScan.fault(text.asString(), candidate) : null);
     }
 
     /**

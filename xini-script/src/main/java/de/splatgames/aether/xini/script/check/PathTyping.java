@@ -1130,7 +1130,7 @@ final class PathTyping {
             return null;
         }
         if (module == null) {
-            this.reports.nameNotFound(span, name, "this scope", this.help.plain(name, span, position,
+            this.reports.nameNotFound(span, name, null, this.help.plain(name, span, position,
                     expected instanceof final Expectation.Check<CheckType> check ? check.expected() : null,
                     member -> member.equals(this.preludeName(member))));
         } else {

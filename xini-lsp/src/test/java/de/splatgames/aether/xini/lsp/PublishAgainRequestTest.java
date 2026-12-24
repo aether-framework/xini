@@ -21,6 +21,8 @@ import de.splatgames.aether.nodes.json.JsonValue;
 import de.splatgames.aether.nodes.lsp.protocol.diagnostic.LspDiagnostic;
 import de.splatgames.aether.nodes.lsp.protocol.diagnostic.LspPublishDiagnosticsParams;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspContentChange;
+import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspInitializeParams;
+import de.splatgames.aether.nodes.lsp.protocol.workspace.LspWorkspaceFolder;
 import de.splatgames.aether.nodes.lsp.testing.ClientCapabilityPresets;
 import de.splatgames.aether.nodes.lsp.testing.LspTestClient;
 import org.jetbrains.annotations.NotNull;
@@ -29,7 +31,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -116,10 +124,66 @@ final class PublishAgainRequestTest {
     }
 
     @Test
+    @DisplayName("lets a quick fix name no version, until the document changes")
+    void fixesWithoutAVersion() {
+        final String mistake = "#xini 1.1\n#scripts allow\nslots = 1\na = ${ self.slost }\n";
+        this.client.change(MAIN, List.of(new LspContentChange(null, mistake)));
+        assertThat(this.fix()).contains("\"version\":2");
+
+        this.ask(MAIN);
+        assertThat(this.fix()).contains("\"newText\":\"slots\"").contains("\"version\":null");
+
+        this.client.change(MAIN, List.of(new LspContentChange(null, mistake + "b = 1\n")));
+        assertThat(this.fix()).contains("\"version\":3");
+    }
+
+    @Test
     @DisplayName("answers null for a document that is not open and for the library")
     void answersUnknownDocuments() {
         assertThat(this.ask("file:///w/other.xini")).isEqualTo("null");
         assertThat(this.ask("xini:prelude/collections/list")).isEqualTo("null");
+    }
+
+    /**
+     * Verifies that the request finds a change of a closed included file that the editor never reported.
+     *
+     * @param change what happens to the file
+     * @param folder the folder of both files
+     * @throws IOException if a file cannot be written
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"changed", "outside", "deleted", "created", "emptied"})
+    @DisplayName("reads closed included files again that changed without a notice")
+    void readsClosedFilesAgain(@NotNull final String change, @NotNull @TempDir final Path folder) throws IOException {
+        final Path work = Files.createDirectory(folder.resolve("w"));
+        final Path included = (change.equals("outside") ? folder : work).resolve("part.xini");
+        final boolean isBroken = change.equals("deleted") || change.equals("emptied");
+        if (!change.equals("created")) {
+            Files.writeString(included, "#xini 1.1\n" + (isBroken ? "port" : "other") + " = 80\n");
+        }
+        // the second key never exists, so that each list has a message and is sent
+        final String text = TEXT + "b = ${ self.nothing }\n";
+        final String uri = work.resolve("main.xini").toUri().toString();
+        try (LspTestClient own = LspTestClient.start(XiniServer.builder(), Duration.ofSeconds(20))) {
+            own.initialize(new LspInitializeParams(null, null, null, null, ClientCapabilityPresets.vscodeLike(), null,
+                    null, List.of(new LspWorkspaceFolder(work.toUri().toString(), "own"))));
+            own.open(uri, "xini", change.equals("outside") ? text.replace("part", "../part") : text);
+            assertThat(messages(own.awaitDiagnostics(uri)).size() > 1).isEqualTo(!isBroken);
+            switch (change) {
+                case "deleted" -> Files.delete(included);
+                case "emptied" -> Files.writeString(included, "");
+                default -> Files.writeString(included, "#xini 1.1\nport = 80\n");
+            }
+            own.request("xini/publishAgain", Json.parse("{\"textDocument\": {\"uri\": \"" + uri + "\"}}"));
+            // the list from before the file was read may come first
+            boolean isRight = false;
+            for (int list = 0; list < 2 && !isRight; list++) {
+                final LspPublishDiagnosticsParams next = own.awaitDiagnostics(uri);
+                assertThat(next.version()).isNull();
+                isRight = messages(next).size() > 1 == isBroken;
+            }
+            assertThat(isRight).isTrue();
+        }
     }
 
     /**
@@ -132,6 +196,19 @@ final class PublishAgainRequestTest {
     private String ask(@NotNull final String uri) {
         final JsonValue params = Json.parse("{\"textDocument\": {\"uri\": \"" + uri + "\"}}");
         return Json.write(this.client.request("xini/publishAgain", params));
+    }
+
+    /**
+     * Asks for the quick fixes of the misspelled key in the fourth line of {@link #MAIN}.
+     *
+     * @return the answer as JSON
+     */
+    @NotNull
+    private String fix() {
+        final String place = "{\"line\": 3, \"character\": 13}";
+        final JsonValue params = Json.parse("{\"textDocument\": {\"uri\": \"" + MAIN + "\"}, \"range\": {\"start\": "
+                + place + ", \"end\": " + place + "}, \"context\": {\"diagnostics\": [], \"only\": [\"quickfix\"]}}");
+        return Json.write(this.client.request("textDocument/codeAction", params));
     }
 
     /**

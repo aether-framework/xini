@@ -71,12 +71,12 @@ final class ColourChecks {
             """;
 
     /**
-     * Names of the colours that the lexer gives; every other one belongs to a name.
+     * Names of the colours that the lexer gives; every other one belongs to a name that only the server knows.
      */
     @NotNull
     private static final Set<String> OF_THE_LEXER = Set.of("XINI_SECTION", "XINI_KEY", "XINI_DIRECTIVE",
             "XINI_DECORATOR", "XINI_MODIFIER", "XINI_KEYWORD", "XINI_STRING", "XINI_NUMBER", "XINI_COMMENT",
-            "XINI_DOC_COMMENT", "XINI_OPERATOR");
+            "XINI_DOC_COMMENT", "XINI_OPERATOR", "XINI_BUILTIN_TYPE");
 
     /**
      * Differences between the lexer and the server that the meaning of the file decides, besides uncoloured names.
@@ -114,7 +114,7 @@ final class ColourChecks {
                 "; A comment. XINI_COMMENT", "server XINI_SECTION", "secret XINI_MODIFIER", "password XINI_KEY",
                 "'abc' XINI_STRING", "/// Doubles. XINI_DOC_COMMENT", "fn XINI_KEYWORD",
                 "// text XINI_COMMENT", "-> XINI_OPERATOR")), shown);
-        this.check.expect("the lexer colours no name", onlyLexerColours(shown), shown);
+        this.check.expect("the lexer colours no name but that of a built-in type", onlyLexerColours(shown), shown);
         this.checkTyping(project, this.checkSteady(project, editor, "twice XINI_FUNCTION_CALL"));
         this.checkLongFile(project, directory);
     }
@@ -123,7 +123,7 @@ final class ColourChecks {
      * Tells whether some colours are all colours of the lexer.
      *
      * @param colours coloured parts, each with its text, a space and the name of its colour
-     * @return whether there are some and no name has one
+     * @return whether there are some and no name but that of a built-in type has one
      */
     static boolean onlyLexerColours(@NotNull final List<String> colours) {
         return !colours.isEmpty() && colours.stream().allMatch((@NotNull final String colour) ->

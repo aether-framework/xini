@@ -253,8 +253,8 @@ final class HelpAppliesTest {
                 .tryLoad(XiniSource.text("input.xini", text.formatted(
                 "    const LIMITS: int = 5;\n    const LIMTIS: int = 6;\n")));
 
-        assertThat(alone.render()).contains("cannot find `LIMTI` in this scope").doesNotContain("did you mean");
-        assertThat(beside.render()).contains("cannot find `LIMTI` in this scope").contains("did you mean `LIMTIS`?");
+        assertThat(alone.render()).contains("`LIMTI` is not defined").doesNotContain("did you mean");
+        assertThat(beside.render()).contains("`LIMTI` is not defined").contains("did you mean `LIMTIS`?");
     }
 
     /**

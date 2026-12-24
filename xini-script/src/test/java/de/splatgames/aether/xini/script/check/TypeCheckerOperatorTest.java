@@ -180,7 +180,7 @@ class TypeCheckerOperatorTest {
         final CheckSupport.Outcome outcome = CheckSupport.body("b: u8", "u8", "b + 300");
 
         assertThat(outcome.codes()).containsExactly("XINI2303");
-        assertThat(outcome.first("XINI2303").message()).isEqualTo("literal `300` does not fit `u8`");
+        assertThat(outcome.first("XINI2303").message()).isEqualTo("`300` does not fit `u8`");
         assertThat(outcome.first("XINI2303").column()).isEqualTo(6);
     }
 
@@ -234,7 +234,7 @@ class TypeCheckerOperatorTest {
 
         assertThat(variable.codes()).containsExactly("XINI2806");
         assertThat(variable.first("XINI2806").severity()).isEqualTo("WARNING");
-        assertThat(variable.first("XINI2806").message()).isEqualTo("`==` between floating-point values");
+        assertThat(variable.first("XINI2806").message()).isEqualTo("`==` on `double` values is rarely exact");
         assertThat(literals.codes()).containsExactly("XINI2806");
         assertThat(ordering.codes()).isEmpty();
     }
@@ -249,9 +249,9 @@ class TypeCheckerOperatorTest {
         assertThat(valid.codes()).isEmpty();
         assertThat(CheckSupport.tail(valid).type().name()).isEqualTo("boolean");
         assertThat(invalid.codes()).containsExactly("XINI2313");
-        assertThat(invalid.first("XINI2313").message()).isEqualTo("expected boolean, found `int`");
+        assertThat(invalid.first("XINI2313").message()).isEqualTo("expected `boolean`, but this is `int`");
         assertThat(literal.codes()).containsExactly("XINI2313");
-        assertThat(literal.first("XINI2313").message()).isEqualTo("expected boolean, found `int`");
+        assertThat(literal.first("XINI2313").message()).isEqualTo("expected `boolean`, but this is `int`");
     }
 
     @Test

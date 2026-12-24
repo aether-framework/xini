@@ -1,4 +1,4 @@
-warning[XINI2801]: unused value
+warning[XINI2801]: this value is never used
  --> mem:/input.xini:3:18
   |
 3 | x = ${ if true { 1; } 2 }

@@ -1,4 +1,4 @@
-error[XINI2201]: cannot find `a` in this scope
+error[XINI2201]: `a` is not defined
  --> mem:/input.xini:3:7
   |
 3 | x = ${a.b}

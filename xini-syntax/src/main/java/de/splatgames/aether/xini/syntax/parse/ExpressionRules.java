@@ -472,7 +472,7 @@ final class ExpressionRules extends ParserBase<XiniKind> {
                 }
                 if (this.blocks.endsInTypedValue()) {
                     // whether the value fits the type of the key is not known here
-                    missing = missing.suggest(TextFixes.likely("Remove the last `;`",
+                    missing = missing.suggest(TextFixes.likely("Remove last `;`",
                             TextEdit.delete(this.rawSpan(token))));
                 }
                 this.context.report(missing.build());
@@ -1181,8 +1181,7 @@ final class ExpressionRules extends ParserBase<XiniKind> {
             if (this.context.kind() == XiniKind.ARROW) {
                 this.bump();
                 this.scriptTypes.type();
-                if (this.context.kind() == XiniKind.L_BRACE
-                        && this.context.closer(this.parser().currentIndex()) >= 0) {
+                if (this.context.braceAt() != -1) {
                     this.blocks.block();
                 } else {
                     this.context.expected("a block", null);
@@ -1214,14 +1213,18 @@ final class ExpressionRules extends ParserBase<XiniKind> {
         boolean symbolShaped = initialSymbolShaped;
         boolean superPath = initialSuperPath;
         while (!this.context.atBound()) {
+            final int brace = this.context.braceAt();
+            final boolean fields = brace != -1 && expression.kind().equals(XiniKind.NAME_EXPR.kind())
+                    && (brace >= 0 && !this.noStruct || this.structShaped(brace));
+            if (brace < -1 && (!fields || this.noStruct)) {
+                // a block without its opening brace begins behind the expression, whatever its first token is
+                break;
+            }
             if (this.context.kind() == XiniKind.AS) {
                 expression = this.castError(expression);
                 break;
             }
-            if (this.context.kind() == XiniKind.L_BRACE
-                    && expression.kind().equals(XiniKind.NAME_EXPR.kind())
-                    && this.context.closer(this.parser().currentIndex()) >= 0
-                    && (!this.noStruct || this.structShaped(this.parser().currentIndex()))) {
+            if (fields) {
                 if (this.noStruct) {
                     this.reportStructInHead(primaryStart);
                 }
@@ -1350,7 +1353,7 @@ final class ExpressionRules extends ParserBase<XiniKind> {
                 if (!named || first < 0) {
                     return null;
                 }
-                final String title = "Convert it with `" + conversion + "`";
+                final String title = "Convert with `" + conversion + "`";
                 return compound ? TextFixes.likely(title,
                         TextEdit.insert(target.unit(), this.rawSpan(first).start(), "("),
                         TextEdit.replace(Span.of(target.unit(), end, target.end()), ")" + conversion))
@@ -1511,9 +1514,9 @@ final class ExpressionRules extends ParserBase<XiniKind> {
     @NotNull
     private CompletedMarker structLiteral(@NotNull final CompletedMarker name) {
         final Marker struct = Objects.requireNonNull(name, "name").precede();
-        final int opener = this.parser().currentIndex();
+        final int opener = this.context.braceAt();
         final int closer = this.context.closer(opener);
-        this.bump();
+        this.context.openBrace(opener, ScriptContext.LINE_END);
         final int previousBound = this.context.narrow(closer);
         while (!this.context.atBound()) {
             final int before = this.parser().position();
@@ -1726,11 +1729,11 @@ final class ExpressionRules extends ParserBase<XiniKind> {
     /**
      * Tests whether the first struct tokens disambiguate a literal from a control-flow block.
      *
-     * @param opener raw brace index
-     * @return whether the brace begins a struct literal
+     * @param opener raw brace index, or the number of a block without an opening brace
+     * @return whether a struct literal begins there
      */
     private boolean structShaped(final int opener) {
-        final int first = this.context.next(opener);
+        final int first = opener < 0 ? ~opener : this.context.next(opener);
         if (this.context.kindAt(first) == XiniKind.DOT_DOT) {
             return true;
         }

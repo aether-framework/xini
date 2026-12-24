@@ -1,10 +1,10 @@
-error[XINI2301]: mismatched types: expected int, found string
+error[XINI2301]: expected int, but this is string
  --> mem:/input.xini:4:13
   |
 4 | a: i32 = ${ "x" }
   |             ^^^
 
-error[XINI2301]: mismatched types: expected boolean, found int
+error[XINI2301]: expected boolean, but this is int
  --> mem:/input.xini:5:14
   |
 5 | b: bool = ${ 1 }

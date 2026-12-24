@@ -208,13 +208,14 @@ final class BodyFinisher {
         for (final LocalScopes.Binding binding : this.scopes.bindings()) {
             this.budget.step();
             if (this.inference.claimUnsolved(binding.type())) {
-                this.reports.cannotInfer(binding.span(), binding.id().name());
+                this.reports.cannotInfer(binding.span(), binding.id().name(), binding.takesType()
+                        ? CheckReports.TYPE_AFTER_NAME : CheckReports.TYPE_AT_DECLARATION);
             }
         }
         for (final Inference.Site site : this.inference.sites()) {
             this.budget.step();
             if (this.inference.claimUnsolved(site)) {
-                this.reports.cannotInfer(site.span(), site.name());
+                this.reports.cannotInfer(site.span(), null, CheckReports.TYPE_IN_VARIABLE);
             }
         }
         for (final Draft statement : this.discarded) {
@@ -222,7 +223,7 @@ final class BodyFinisher {
             final CheckType type = this.inference.resolve(statement.children.getFirst().type);
             if (type.form() != CheckType.Form.UNIT && type.form() != CheckType.Form.NEVER && !type.hasError()
                     && type.isResolved()) {
-                this.reports.unused(statement.span, "value");
+                this.reports.unused(statement.span, "this value");
             }
         }
         for (final LocalScopes.Shadow shadow : this.scopes.shadows()) {
@@ -314,7 +315,7 @@ final class BodyFinisher {
             case FLOAT_EQUALITY -> {
                 if (OperatorRules.isFloat(type)) {
                     this.reports.floatEquality(check.span(),
-                            Objects.requireNonNull(check.binary(), "binary").symbol());
+                            Objects.requireNonNull(check.binary(), "binary").symbol(), this.inference.show(type));
                 }
             }
             case MAP_KEY -> {
@@ -338,7 +339,7 @@ final class BodyFinisher {
             }
             case RANGE_PATTERN -> {
                 if (type.form() != CheckType.Form.NEVER && !isRangeable(type)) {
-                    this.reports.patternType(check.span(), this.inference.show(type), "range");
+                    this.reports.rangePattern(check.span(), this.inference.show(type));
                 }
             }
             case BOUND -> {

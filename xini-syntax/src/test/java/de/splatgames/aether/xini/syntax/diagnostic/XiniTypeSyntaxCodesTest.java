@@ -51,8 +51,8 @@ final class XiniTypeSyntaxCodesTest {
         assertThat(code.id()).isEqualTo("XINI1101");
         assertThat(code.defaultSeverity()).isEqualTo(Severity.ERROR);
         assertThat(code.summary()).isEqualTo("malformed type");
-        assertThat(code.message(Arg.text("expected", "a type name")).toPlainString())
-                .isEqualTo("malformed type; expected a type name");
+        assertThat(code.message(Arg.text("problem", "a type name is missing here")).toPlainString())
+                .isEqualTo("a type name is missing here");
         assertThat(code.lint()).isNull();
         assertThat(code.toString()).isEqualTo("XINI1101");
     }
@@ -67,7 +67,7 @@ final class XiniTypeSyntaxCodesTest {
         assertThat(malformed.defaultSeverity()).isEqualTo(Severity.ERROR);
         assertThat(malformed.summary()).isEqualTo("malformed unit declaration");
         assertThat(malformed.message(Arg.text("expected", "`{`")).toPlainString())
-                .isEqualTo("malformed unit declaration; expected `{`");
+                .isEqualTo("this `unit` is not written correctly; expected `{`");
         assertThat(malformed.lint()).isNull();
         assertThat(misplaced.id()).isEqualTo("XINI1131");
         assertThat(misplaced.defaultSeverity()).isEqualTo(Severity.ERROR);

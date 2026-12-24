@@ -6,7 +6,7 @@ error[XINI1104]: *** is out of range for u8
   |
   | = note: the value is the symbol `HOSTVAL`
 
-error[XINI1102]: h.c expects int, found string ***
+error[XINI1102]: *** is a string, but h.c needs int
  --> mem:/input.xini:4:1
   |
 4 | c: int = ${HOSTSTR}

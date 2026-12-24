@@ -138,7 +138,7 @@ final class XiniSyntaxProviderTest {
         assertThat(diagnostics.snapshot())
                 .filteredOn(candidate -> candidate.code() == XiniSyntaxCodes.MISSING_DELIMITER)
                 .extracting(candidate -> candidate.message().toPlainString())
-                .containsExactly("expected `=` or `:` after key `hunter2`");
+                .containsExactly("`=` or `:` is missing after `hunter2`");
     }
 
     /**

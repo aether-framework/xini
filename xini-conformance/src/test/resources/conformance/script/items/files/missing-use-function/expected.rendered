@@ -1,4 +1,4 @@
-error[XINI2201]: cannot find helper in this scope
+error[XINI2201]: helper is not defined
  --> mem:/input.xini:4:8
   |
 4 | v = ${ helper(1) }

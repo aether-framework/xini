@@ -42,7 +42,7 @@
             <code>int</code> but gives it a string.</p>
         <code-block lang="ini" src="samples/maven-type-error.xini"/>
         <p>The log names the file, the line, the column and the code:
-            <code>app.xini:5:13: error[XINI1102]: `server.port` expects `int`, found string</code>. The build then
+            <code>app.xini:5:13: error[XINI1102]: `eighty` is a string, but `server.port` needs `int`</code>. The build then
             stops with <code>xini compilation failed with 1 error</code>.</p>
         <p>To fix it, give the key a value of its declared type, such as <code>port: int = 8080</code>, and run the
             build again. <a href="value-and-type-diagnostics.topic" anchor="XINI1102"><code>XINI1102</code></a>

@@ -32,9 +32,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
 import java.lang.reflect.Proxy;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -91,6 +94,18 @@ class XiniRenameAnswerTest {
         assertNull(this.problem(CompletableFuture.completedFuture(List.of())));
     }
 
+    @Test
+    @DisplayName("asks once more after an error, which the server gives when a closed file changed on the disk")
+    void asksAgainAfterAnError() {
+        final Deque<CompletableFuture<List<String>>> answers = new ArrayDeque<>(List.of(
+                CompletableFuture.failedFuture(new IllegalStateException("content modified")),
+                CompletableFuture.completedFuture(List.of("file:///b.xini"))));
+
+        assertEquals(List.of("file:///b.xini"), XiniOverridesServer.renamed(client(answers::removeFirst),
+                new LightVirtualFile("a.xini"), 0, 0, "other"));
+        assertEquals(0, answers.size());
+    }
+
     /**
      * Asks a server and returns what the handler makes of its answer.
      *
@@ -99,7 +114,7 @@ class XiniRenameAnswerTest {
      */
     @Nullable
     private String problem(@NotNull final CompletableFuture<List<String>> answer) {
-        final LspClient client = client(answer);
+        final LspClient client = client(() -> answer);
         return XiniRenameHandler.problem(XiniServerFiles.of(this.ide.getProject()), client,
                 XiniOverridesServer.renamed(client, new LightVirtualFile("a.xini"), 0, 0, "other"));
     }
@@ -107,15 +122,15 @@ class XiniRenameAnswerTest {
     /**
      * Returns a client that gives up at once when the answer is not there, as the platform does after its time.
      *
-     * @param answer answer of the server to each question
+     * @param answers gives the answer of the server to the next question
      * @return the client
      */
     @NotNull
     @SuppressWarnings("unchecked")
-    private static LspClient client(@NotNull final CompletableFuture<List<String>> answer) {
+    private static LspClient client(@NotNull final Supplier<CompletableFuture<List<String>>> answers) {
         final ClassLoader loader = XiniRenameAnswerTest.class.getClassLoader();
         final Object server = Proxy.newProxyInstance(loader, new Class<?>[]{XiniOverridesServer.class},
-                (self, method, arguments) -> answer);
+                (self, method, arguments) -> answers.get());
         return (LspClient) Proxy.newProxyInstance(loader, new Class<?>[]{LspClient.class},
                 (self, method, arguments) -> switch (method.getName()) {
                     case "getDocumentIdentifier" ->

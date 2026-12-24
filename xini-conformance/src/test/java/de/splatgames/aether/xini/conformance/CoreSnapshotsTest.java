@@ -18,6 +18,7 @@ package de.splatgames.aether.xini.conformance;
 
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.DiagnosticList;
+import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.xini.model.header.ScriptMode;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
 import org.junit.jupiter.api.DisplayName;
@@ -177,7 +178,8 @@ final class CoreSnapshotsTest {
     void locationlessDiagnosticUsesADashPosition() {
         final XiniLoad loaded = XiniModel.load("#xini 1\nk = 1");
         final Diagnostic diagnostic = Diagnostic.builder(
-                XiniSyntaxCodes.MALFORMED_MARKER, XiniSyntaxCodes.MALFORMED_MARKER.message()).build();
+                XiniSyntaxCodes.MALFORMED_MARKER,
+                XiniSyntaxCodes.MALFORMED_MARKER.message(Arg.text("problem", "no version"))).build();
         final XiniLoad locationless = new XiniLoad(
                 loaded.snapshot(), loaded.graph(), DiagnosticList.of(List.of(diagnostic)), List.of());
 

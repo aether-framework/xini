@@ -723,8 +723,9 @@ experimental public record de.splatgames.aether.xini.syntax.lex.XiniMode$Script 
     component indent
     component passed
     component closes
+    component resumed
     public constructor(XiniMode$Script$Region, int)
-    public constructor(XiniMode$Script$Region, int, int, int, boolean)
+    public constructor(XiniMode$Script$Region, int, int, int, boolean, boolean)
     public method closes(): boolean
     public method closing(): XiniMode$Script
     public method depth(): int
@@ -733,6 +734,7 @@ experimental public record de.splatgames.aether.xini.syntax.lex.XiniMode$Script 
     public method indent(): int
     public method passed(): int
     public method region(): XiniMode$Script$Region
+    public method resumed(): boolean
     public final method toString(): java.lang.String
     public method withPassed(int): XiniMode$Script
 

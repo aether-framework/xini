@@ -60,7 +60,7 @@ public enum XiniDirectiveCodes implements CodeDeclaration {
      * Reports a recognized directive whose arguments have an invalid syntax shape.
      */
     MALFORMED_DIRECTIVE(CodeSpec.of("XINI0220", Severity.ERROR, "malformed directive",
-            "malformed {name} directive: {reason}")),
+            "{name} is not written correctly: {reason}")),
 
     /**
      * Reports a reserved directive name with no language-version-1 function.

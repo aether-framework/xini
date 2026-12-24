@@ -1,4 +1,4 @@
-error[XINI2301]: mismatched types: expected string, found int
+error[XINI2301]: expected string, but this is int
  --> mem:/input.xini:4:24
   |
 4 | a = ${ let x: string = self.slots; x }

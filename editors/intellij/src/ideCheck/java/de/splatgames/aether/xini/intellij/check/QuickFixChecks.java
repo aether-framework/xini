@@ -23,7 +23,14 @@ import com.intellij.codeInsight.daemon.impl.tooltips.TooltipActionProvider;
 import com.intellij.codeInsight.intention.impl.CachedIntentions;
 import com.intellij.codeInsight.intention.impl.IntentionActionWithTextCaching;
 import com.intellij.codeInsight.intention.impl.ShowIntentionActionsHandler;
+import com.intellij.codeInsight.generation.surroundWith.SurroundWithHandler;
+import com.intellij.ide.DataManager;
 import com.intellij.lang.annotation.HighlightSeverity;
+import com.intellij.openapi.actionSystem.ActionPlaces;
+import com.intellij.openapi.actionSystem.ActionUiKind;
+import com.intellij.openapi.actionSystem.AnAction;
+import com.intellij.openapi.actionSystem.AnActionEvent;
+import com.intellij.openapi.actionSystem.ex.ActionUtil;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.command.undo.UndoManager;
@@ -38,6 +45,8 @@ import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiFile;
+import com.intellij.psi.PsiManager;
+import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -47,6 +56,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -137,9 +147,11 @@ final class QuickFixChecks {
         this.checkShownOnce();
         this.checkFixes();
         this.checkSelected();
+        this.checkSurround();
         this.checkPlaces();
         this.checkLists();
         this.checkEditInBetween();
+        this.checkSameText();
         this.checkFiles(library);
         LibraryIdeCheck.say("the quick fixes took " + (System.nanoTime() - start) / 1_000_000 + " ms");
     }
@@ -171,26 +183,26 @@ final class QuickFixChecks {
      */
     private void checkFixes() throws Exception {
         for (final Fix fix : List.of(
-                new Fix("Add `use world::grow;`",
+                new Fix("Add 'use world::grow;'",
                         "#xini 1.1\n#include 'parts/world.xini'\n#scripts allow\na = ${ gr|ow(1, 2) }\n",
                         "#xini 1.1\n#include 'parts/world.xini'\n#scripts allow\n"
                                 + "\nscript {\n    use world::grow;\n}\n\na = ${ grow(1, 2) }\n"),
-                new Fix("Change to `slots`", HEAD + "slots = 1\na = ${ self.sl|ost }\n",
+                new Fix("Change to 'slots'", HEAD + "slots = 1\na = ${ self.sl|ost }\n",
                         HEAD + "slots = 1\na = ${ self.slots }\n"),
-                new Fix("Write `=` between key and value", HEAD + "po|rt 80\n", HEAD + "port = 80\n"),
-                new Fix("Add `#xini 1` as the first line", "|a = 1\n", "#xini 1\na = 1\n"),
-                new Fix("Convert it with `.to<long>()`", WIDE + "a = ${ wide(se|lf.n) }\n",
+                new Fix("Write '=' between key and value", HEAD + "po|rt 80\n", HEAD + "port = 80\n"),
+                new Fix("Add '#xini 1' as first line", "|a = 1\n", "#xini 1\na = 1\n"),
+                new Fix("Convert with '.to<long>()'", WIDE + "a = ${ wide(se|lf.n) }\n",
                         WIDE + "a = ${ wide(self.n.to<long>()) }\n"),
-                new Fix("Convert it with `.to<long>()`", HEAD + "n: int = 3\na = ${ self.n a|s long }\n",
+                new Fix("Convert with '.to<long>()'", HEAD + "n: int = 3\na = ${ self.n a|s long }\n",
                         HEAD + "n: int = 3\na = ${ self.n.to<long>() }\n"),
-                new Fix("Declare it with `let mut`", HEAD + "a = ${ let n = 1; |n = 2; n }\n",
+                new Fix("Declare with 'let mut'", HEAD + "a = ${ let n = 1; |n = 2; n }\n",
                         HEAD + "a = ${ let mut n = 1; n = 2; n }\n"),
-                new Fix("Add the missing arms (each stops with `todo()`)",
+                new Fix("Add missing arms, each with 'todo()'",
                         MODE + "match |m { Mode::Fast => 1 };\n}\na = ${ mode(Mode::Fast) }\n",
                         MODE + "match m { Mode::Fast => 1, Mode::Slow => todo() };\n}\na = ${ mode(Mode::Fast) }\n"),
-                new Fix("Add `override`", "#xini 1.1\n#include 'parts/keys.xini'\n#scripts allow\nca|lc = ${ 2 }\n",
+                new Fix("Add 'override'", "#xini 1.1\n#include 'parts/keys.xini'\n#scripts allow\nca|lc = ${ 2 }\n",
                         "#xini 1.1\n#include 'parts/keys.xini'\n#scripts allow\noverride calc = ${ 2 }\n"),
-                new Fix("Remove the unused import",
+                new Fix("Remove unused import 'min'",
                         HEAD + "script {\n    use xini.prelude::m|in;\n}\na = 1\n", HEAD + "script {\n}\na = 1\n"),
                 new Fix(ALLOW, "#xini 1.1\na = $|{ 1 }\n", "#xini 1.1\n#scripts allow\na = ${ 1 }\n"))) {
             final Editor editor = this.open("fixes.xini", fix.before());
@@ -234,6 +246,119 @@ final class QuickFixChecks {
     }
 
     /**
+     * Checks that selected statements get an {@code if} around them, from the list and from Code | Surround With.
+     *
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkSurround() throws Exception {
+        final String title = "Surround with 'if'";
+        final String before = HEAD + "script {\n    fn g(n: int) {}\n    fn f() {\n        g(1);\n        g(2);\n"
+                + "        g(3);\n    }\n}\n";
+        final String after = HEAD + "script {\n    fn g(n: int) {}\n    fn f() {\n        if todo() {\n"
+                + "            g(1);\n            g(2);\n        }\n        g(3);\n    }\n}\n";
+        final int start = before.indexOf("g(1)");
+        final int end = before.indexOf("\n        g(3)");
+
+        final Editor listed = this.open("surround.xini", "|" + before);
+        this.select(listed, start, end);
+        this.check.expect("the list offers for a selection: " + title,
+                LibraryIdeCheck.await(WAIT, () -> this.titles(listed).contains(title)), this.titles(listed));
+        // Only now is it certain that the server knows the file, and that a missing entry is its answer.
+        this.select(listed, start, start);
+        this.check.expect("without a selection the list has no: " + title, !this.titles(listed).contains(title),
+                this.titles(listed));
+        this.select(listed, start, end);
+        this.check.expect("the list offers again for a selection: " + title,
+                LibraryIdeCheck.await(WAIT, () -> this.titles(listed).contains(title)), this.titles(listed));
+        this.accept(listed, title);
+        this.expectSurrounded(listed, "the list", before, after);
+
+        // A file of its own: written to the disk again with the same text, a file gets a version of which the server
+        // hears nothing, and the platform then drops its actions.
+        final Editor menu = this.open("surround-with.xini", "|" + before);
+        this.select(menu, start, end);
+        final List<AnAction> found = new ArrayList<>();
+        final Callable<Boolean> offered = () -> {
+            found.clear();
+            this.surroundings(menu).stream().filter(action -> "1. if".equals(name(action))).forEach(found::add);
+            return found.size() == 1;
+        };
+        this.check.expect("Surround With offers an if", LibraryIdeCheck.await(WAIT, offered),
+                this.surroundings(menu).stream().map(QuickFixChecks::name).toList());
+        this.select(menu, start, start + 1);
+        this.check.expect("Surround With leaves out a part of a statement", !offered.call(),
+                this.surroundings(menu).stream().map(QuickFixChecks::name).toList());
+        this.select(menu, start, end);
+        this.check.expect("Surround With offers the if again", LibraryIdeCheck.await(WAIT, offered),
+                this.surroundings(menu).stream().map(QuickFixChecks::name).toList());
+        if (!found.isEmpty()) {
+            ApplicationManager.getApplication().invokeAndWait(() -> ActionUtil.performAction(found.getFirst(),
+                    AnActionEvent.createEvent(DataManager.getInstance().getDataContext(menu.getContentComponent()),
+                            null, ActionPlaces.UNKNOWN, ActionUiKind.NONE, null)));
+            this.expectSurrounded(menu, "Surround With", before, after);
+        }
+    }
+
+    /**
+     * Checks a text with a new {@code if} and takes it back.
+     *
+     * @param editor the editor
+     * @param way what wrote the {@code if}
+     * @param before the text without it
+     * @param after the text with it
+     * @throws Exception if the IDE cannot answer
+     */
+    private void expectSurrounded(@NotNull final Editor editor, @NotNull final String way,
+                                  @NotNull final String before, @NotNull final String after) throws Exception {
+        this.expectText(editor, way + " puts an if around the statements", after);
+        this.check.expect(way + " selects the condition", LibraryIdeCheck.await(WAIT,
+                () -> "todo()".equals(selected(editor))), selected(editor));
+        ApplicationManager.getApplication().invokeAndWait(() -> UndoManager.getInstance(this.project)
+                .undo(FileEditorManager.getInstance(this.project).getSelectedEditor()));
+        this.expectText(editor, "the if of " + way + " is taken back in one step", before);
+    }
+
+    /**
+     * Returns the entries of Code | Surround With.
+     *
+     * @param editor editor with a selection
+     * @return the entries in their order
+     * @throws Exception if the IDE cannot answer
+     */
+    @NotNull
+    private List<AnAction> surroundings(@NotNull final Editor editor) throws Exception {
+        final PsiFile file = this.file(editor);
+        return LibraryIdeCheck.read(() -> Objects.requireNonNullElse(
+                SurroundWithHandler.buildSurroundActions(this.project, editor, file), List.<AnAction>of()));
+    }
+
+    /**
+     * Returns the text of an action.
+     *
+     * @param action the action
+     * @return its text without the mark of the mnemonic, or nothing
+     */
+    @NotNull
+    private static String name(@NotNull final AnAction action) {
+        return Objects.requireNonNullElse(action.getTemplatePresentation().getText(), "")
+                .replace(String.valueOf(UIUtil.MNEMONIC), "");
+    }
+
+    /**
+     * Selects a part of a text.
+     *
+     * @param editor the editor
+     * @param start start of the part
+     * @param end end of the part, where the caret goes
+     */
+    private void select(@NotNull final Editor editor, final int start, final int end) {
+        ApplicationManager.getApplication().invokeAndWait(() -> {
+            editor.getCaretModel().moveToOffset(end);
+            editor.getSelectionModel().setSelection(start, end);
+        });
+    }
+
+    /**
      * Returns what is selected.
      *
      * @param editor the editor
@@ -253,7 +378,7 @@ final class QuickFixChecks {
      * @throws Exception if the IDE cannot answer
      */
     private void checkPlaces() throws Exception {
-        final String title = "Change to `slots`";
+        final String title = "Change to 'slots'";
         final String fixed = HEAD + "slots = 1\na = ${ self.slots }\nb = 2\n";
         final Editor end = this.open("places.xini", HEAD + "slots = 1\na = ${ self.slost }|\nb = 2\n");
         this.expectFirst(end, title);
@@ -267,9 +392,14 @@ final class QuickFixChecks {
         }), this.messages(other));
         this.check.expect("another line does not offer the fix", !this.titles(other).contains(title),
                 this.titles(other));
-        final TooltipAction action = this.tooltip(other);
-        if (action != null) {
-            ApplicationManager.getApplication().invokeAndWait(() -> action.execute(other, null));
+        // The messages may be drawn anew at this moment, and then none shows a fix for a while.
+        final AtomicReference<TooltipAction> action = new AtomicReference<>();
+        this.check.expect("the message still shows its fix", LibraryIdeCheck.await(WAIT, () -> {
+            action.set(this.tooltip(other));
+            return action.get() != null;
+        }), this.messages(other));
+        if (action.get() != null) {
+            ApplicationManager.getApplication().invokeAndWait(() -> action.get().execute(other, null));
         }
         this.expectText(other, "a fix is accepted from the message", fixed);
 
@@ -289,14 +419,14 @@ final class QuickFixChecks {
      */
     private void checkLists() throws Exception {
         final Editor editor = this.open("places.xini", WIDE + "a = ${ wide(self.n) + wide(self.n) }|\n");
-        this.expectFirst(editor, "Convert it with `.to<long>()`");
+        this.expectFirst(editor, "Convert with '.to<long>()'");
         LibraryIdeCheck.say("offers with a safe fix: " + this.titles(editor));
 
         final Editor mixed = this.open("places.xini", HEAD + "|final a = ${ let n = 1; n = 2; n }\n");
-        this.expectFirst(mixed, "Remove `final`");
+        this.expectFirst(mixed, "Remove 'final'");
         this.caret(mixed, List.of(text(mixed).length() - 1));
         // As in Java, the end of the line offers the fix of the nearest message only.
-        this.expectFirst(mixed, "Declare it with `let mut`");
+        this.expectFirst(mixed, "Declare with 'let mut'");
 
         final Editor scripts = this.open("places.xini", "#xini 1.1\na = $|{ 1 }\n");
         this.expectFirst(scripts, ALLOW);
@@ -310,7 +440,7 @@ final class QuickFixChecks {
      * @throws Exception if the IDE cannot answer
      */
     private void checkEditInBetween() throws Exception {
-        final String title = "Change to `slots`";
+        final String title = "Change to 'slots'";
         final Editor editor = this.open("places.xini", HEAD + "slots = 1\na = ${ self.sl|ost }\n");
         this.expectFirst(editor, title);
         ApplicationManager.getApplication().invokeAndWait(() -> WriteCommandAction.runWriteCommandAction(this.project,
@@ -331,13 +461,35 @@ final class QuickFixChecks {
     }
 
     /**
+     * Checks a fix after the IDE took over the same text again, as it does for a file that was written anew without a
+     * difference. The IDE then counts a version of the document that it never tells the server.
+     *
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkSameText() throws Exception {
+        final String title = "Change to `slots`";
+        final String text = HEAD + "slots = 1\na = ${ self.slost }\n";
+        final Editor editor = this.open("same.xini", text.replace("slost", "sl|ost"));
+        this.expectFirst(editor, title);
+        ApplicationManager.getApplication().invokeAndWait(() -> WriteCommandAction.runWriteCommandAction(this.project,
+                () -> {
+                    editor.getDocument().setText(text);
+                    // Another file changes, so the IDE asks for the fixes anew.
+                    PsiManager.getInstance(this.project).dropPsiCaches();
+                }));
+        this.expectFirst(editor, title);
+        this.accept(editor, title);
+        this.expectText(editor, "a fix works after the same text was taken over", text.replace("slost", "slots"));
+    }
+
+    /**
      * Checks a file with Windows line ends, a read-only file and a file of the library.
      *
      * @param library a file of the library
      * @throws Exception if the IDE cannot answer
      */
     private void checkFiles(@NotNull final VirtualFile library) throws Exception {
-        final String title = "Change to `slots`";
+        final String title = "Change to 'slots'";
         final String wrong = HEAD + "slots = 1\na = ${ self.slost }\n";
         final Path path = this.folder.resolve("windows.xini");
         final Editor windows = LibraryIdeCheck.openText(this.project, path, wrong.replace("\n", "\r\n"));

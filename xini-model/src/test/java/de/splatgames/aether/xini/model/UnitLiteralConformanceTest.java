@@ -122,18 +122,18 @@ final class UnitLiteralConformanceTest {
 
         assertAll(
                 () -> assertPosition(integer, integerDiagnostic, 4, 12),
-                () -> assertThat(integerDiagnostic.message().toPlainString()).contains("found integer", "`60`")
+                () -> assertThat(integerDiagnostic.message().toPlainString()).contains("is an integer", "`60`")
                         .doesNotContain("***"),
                 () -> assertThat(noteTexts(integerDiagnostic)).contains("write `60t`"),
-                () -> assertThat(fixedDiagnostic.message().toPlainString()).contains("found long", "`60L`"),
+                () -> assertThat(fixedDiagnostic.message().toPlainString()).contains("is of type `long`", "`60L`"),
                 () -> assertThat(noteTexts(fixedDiagnostic)).doesNotContain("write `60t`",
                         "a fixed literal must have the declared type; remove the suffix"),
                 () -> assertThat(diagnostic(duration, "XINI1102").message().toPlainString())
-                        .contains("found duration"),
-                () -> assertThat(diagnostic(size, "XINI1102").message().toPlainString()).contains("found size"),
-                () -> assertThat(diagnostic(string, "XINI1102").message().toPlainString()).contains("found string"),
-                () -> assertThat(diagnostic(raw, "XINI1102").message().toPlainString()).contains("found string"),
-                () -> assertThat(diagnostic(blank, "XINI1102").message().toPlainString()).contains("found text"));
+                        .contains("is of type `duration`"),
+                () -> assertThat(diagnostic(size, "XINI1102").message().toPlainString()).contains("is of type `size`"),
+                () -> assertThat(diagnostic(string, "XINI1102").message().toPlainString()).contains("is a string"),
+                () -> assertThat(diagnostic(raw, "XINI1102").message().toPlainString()).contains("is a string"),
+                () -> assertThat(diagnostic(blank, "XINI1102").message().toPlainString()).contains("is text"));
     }
 
     @Test
@@ -232,7 +232,7 @@ final class UnitLiteralConformanceTest {
 
         assertAll(
                 () -> assertPosition(fileSymbol, fileDiagnostic, 4, 12),
-                () -> assertThat(fileDiagnostic.message().toPlainString()).contains("found integer", "`64`")
+                () -> assertThat(fileDiagnostic.message().toPlainString()).contains("is an integer", "`64`")
                         .doesNotContain("***"),
                 () -> assertThat(noteTexts(fileDiagnostic)).contains("the value is the symbol `MAX`"),
                 () -> assertThat(hostDiagnostic.message().toPlainString()).contains("***").doesNotContain("64"),

@@ -26,6 +26,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Remembers which changes of a document were checked, and with which result.
@@ -34,7 +35,8 @@ import java.util.Objects;
  * request takes the results from here, so its time goes into the changes that the request before did not reach.
  *
  * <p>Only the results for the document asked last are kept, and any change of the workspace forgets them, because an
- * included file can decide a result as well.
+ * included file can decide a result as well. The workspace does not know of every change of a closed file, so those
+ * that a request finds itself belong to the state too.
  *
  * <h2>Thread safety</h2>
  * Safe for use by several threads.
@@ -76,70 +78,71 @@ final class CheckedChanges {
     /**
      * Finds the result of a check.
      *
-     * @param context the context of the request
+     * @param current the state of the workspace
      * @param edits the edits of the change
      * @param code the code of the mistake that the change repairs, or what stands for another check
      * @return whether the change is good, or {@code null} when it was not checked in this state of the workspace
      * @throws NullPointerException if an argument is {@code null}
      */
     @Nullable
-    synchronized Boolean result(@NotNull final FeatureContext context, @NotNull final List<TextEdit> edits,
+    synchronized Boolean result(@NotNull final State current, @NotNull final List<TextEdit> edits,
                                 @NotNull final String code) {
-        return State.of(context).equals(this.state) ? this.results.get(new Change(edits, code)) : null;
+        return Objects.requireNonNull(current, "current").equals(this.state)
+                ? this.results.get(new Change(edits, code)) : null;
     }
 
     /**
      * Remembers the result of a check.
      *
-     * @param context the context of the request
+     * @param current the state of the workspace
      * @param edits the edits of the change
      * @param code the code of the mistake that the change repairs, or what stands for another check
      * @param isGood whether the change is good
      * @throws NullPointerException if an argument is {@code null}
      */
-    synchronized void remember(@NotNull final FeatureContext context, @NotNull final List<TextEdit> edits,
+    synchronized void remember(@NotNull final State current, @NotNull final List<TextEdit> edits,
                                @NotNull final String code, final boolean isGood) {
-        this.enter(context);
+        this.enter(current);
         final Boolean _ = this.results.put(new Change(edits, code), isGood);
     }
 
     /**
      * Finds the arms that a change makes necessary.
      *
-     * @param context the context of the request
+     * @param current the state of the workspace
      * @param edits the edits of the change
      * @return the edits that add the arms, or {@code null} when they were not looked for in this state of the workspace
      * @throws NullPointerException if an argument is {@code null}
      */
     @Nullable
-    synchronized List<TextEdit> arms(@NotNull final FeatureContext context, @NotNull final List<TextEdit> edits) {
+    synchronized List<TextEdit> arms(@NotNull final State current, @NotNull final List<TextEdit> edits) {
         Objects.requireNonNull(edits, "edits");
-        return State.of(context).equals(this.state) ? this.arms.get(edits) : null;
+        return Objects.requireNonNull(current, "current").equals(this.state) ? this.arms.get(edits) : null;
     }
 
     /**
      * Remembers the arms that a change makes necessary.
      *
-     * @param context the context of the request
+     * @param current the state of the workspace
      * @param edits the edits of the change
      * @param added the edits that add the arms
      * @throws NullPointerException if an argument is {@code null}
      */
-    synchronized void rememberArms(@NotNull final FeatureContext context, @NotNull final List<TextEdit> edits,
+    synchronized void rememberArms(@NotNull final State current, @NotNull final List<TextEdit> edits,
                                    @NotNull final List<TextEdit> added) {
-        this.enter(context);
+        this.enter(current);
         final List<TextEdit> _ = this.arms.put(List.copyOf(edits), List.copyOf(added));
     }
 
     /**
      * Forgets what belongs to another state of the workspace, or everything when it is too much.
      *
-     * @param context the context of the request
-     * @throws NullPointerException if {@code context} is {@code null}
+     * @param current the state of the workspace
+     * @throws NullPointerException if {@code current} is {@code null}
      */
-    private void enter(@NotNull final FeatureContext context) {
-        final State current = State.of(context);
-        if (!current.equals(this.state) || this.results.size() + this.arms.size() >= MAX_RESULTS) {
+    private void enter(@NotNull final State current) {
+        if (!Objects.requireNonNull(current, "current").equals(this.state)
+                || this.results.size() + this.arms.size() >= MAX_RESULTS) {
             this.results.clear();
             this.arms.clear();
             this.state = current;
@@ -173,22 +176,37 @@ final class CheckedChanges {
      * @param path the path of the document
      * @param revision the revision of the workspace
      * @param text the text of the document
+     * @param changes the closed files that differ from what the workspace has, as {@link DiskContext#changes()}
      * @author Erik Pförtner
      * @since 0.2.0
      */
-    private record State(@NotNull VfsPath path, long revision, @NotNull String text) {
+    record State(@NotNull VfsPath path, long revision, @NotNull String text,
+                 @NotNull Map<String, Optional<String>> changes) {
+
+        /**
+         * Copies the changes.
+         *
+         * @throws NullPointerException if an argument is {@code null}
+         */
+        State {
+            Objects.requireNonNull(path, "path");
+            Objects.requireNonNull(text, "text");
+            changes = Map.copyOf(changes);
+        }
 
         /**
          * Describes the document of a request.
          *
          * @param context the context of the request
+         * @param changes the closed files that differ from what the workspace has
          * @return its state
-         * @throws NullPointerException if {@code context} is {@code null}
+         * @throws NullPointerException if an argument is {@code null}
          */
         @NotNull
-        static State of(@NotNull final FeatureContext context) {
+        static State of(@NotNull final FeatureContext context, @NotNull final Map<String, Optional<String>> changes) {
             Objects.requireNonNull(context, "context");
-            return new State(context.path(), context.analysis().revision(), context.text().asString());
+            return new State(context.path(), context.analysis().revision(), context.text().asString(),
+                    changes);
         }
     }
 }

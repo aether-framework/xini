@@ -151,14 +151,14 @@ final class UnusedVariables {
         }
         final String title = " `" + ScriptIdentifiers.normalize(name.text()) + "`";
         if (!this.isPlain(checked.value())) {
-            return TextFixes.likely("Remove only the name" + title + ", its value still runs",
+            return TextFixes.likely("Remove unused variable" + title + " but keep its value",
                     this.unnamed(statement, name, checked.value()).toArray(TextEdit[]::new));
         }
         if (!isSpare(statement, block)) {
             return null;
         }
         final List<TextEdit> edits = SourceRemoval.of(this.text, List.of(statement.span()));
-        return edits.isEmpty() ? null : TextFixes.likely("Remove the variable" + title,
+        return edits.isEmpty() ? null : TextFixes.likely("Remove unused variable" + title,
                 edits.toArray(TextEdit[]::new));
     }
 

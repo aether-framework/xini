@@ -138,12 +138,12 @@ final class KeyTypeFixes {
             final Map<String, Included> included = read == null ? Map.of() : read;
             for (final String existing : nearest(type, included.keySet())) {
                 final Included found = Objects.requireNonNull(included.get(existing));
-                proposals.add(new Proposal("Change to `" + MistakeFixes.shown(found.path()) + "` from '"
+                proposals.add(new Proposal("Change to '" + MistakeFixes.shown(found.path()) + "' from '"
                         + MistakeFixes.shown(found.file()) + "'",
                         List.of(this.fixes.replace(name.range(), found.path())), key));
             }
             for (final String existing : nearest(type, this.existing())) {
-                proposals.add(new Proposal("Change to `" + MistakeFixes.shown(existing) + "`",
+                proposals.add(new Proposal("Change to '" + MistakeFixes.shown(existing) + "'",
                         List.of(this.fixes.replace(name.range(), existing)), key));
             }
         }
@@ -164,7 +164,7 @@ final class KeyTypeFixes {
             }
         }
         if (whole.equals(type) && found != null) {
-            proposals.add(new Proposal("Change the type to `" + MistakeFixes.shown(found) + "`",
+            proposals.add(new Proposal("Change type to '" + MistakeFixes.shown(found) + "'",
                     List.of(this.fixes.replace(name.range(), found)), key));
         }
         return proposals;

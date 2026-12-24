@@ -19,6 +19,8 @@ package de.splatgames.aether.xini.syntax.parse;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.Label;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.diagnostic.message.Message;
+import de.splatgames.aether.nodes.diagnostic.message.MessageTemplate;
 import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.kind.KindSet;
@@ -30,6 +32,7 @@ import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.syntax.diagnostic.MissingPieces;
 import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
+import de.splatgames.aether.xini.syntax.internal.DirectiveNames;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.kind.XiniKindSets;
 import de.splatgames.aether.xini.syntax.lex.XiniLexer;
@@ -49,6 +52,34 @@ import java.util.Objects;
  * @since 0.1.0
  */
 final class ScriptContext {
+
+    /**
+     * Place of something that is missing behind the last token of a line.
+     */
+    static final String LINE_END = "at the end of the line";
+
+    /**
+     * Place of a body that a function lacks.
+     */
+    static final String FUNCTION_HEADER = "after the function header";
+
+    /**
+     * Tokens that stand behind a parameter list and never directly in it.
+     */
+    @NotNull
+    private static final KindSet AFTER_PARAMETERS = XiniKind.KINDS.setOf(XiniKind.ARROW, XiniKind.EQUALS,
+            XiniKind.L_BRACE);
+
+    /**
+     * Help for a block without its opening brace.
+     */
+    private static final String UNOPENED = "a `}` further down ends this block";
+
+    /**
+     * Message of something that is missing at the end of a line.
+     */
+    @NotNull
+    private static final MessageTemplate MISSING = MessageTemplate.of("missing {expected} {place}");
 
     /**
      * Maximum number of expression or pattern levels without a matched bracket between returns.
@@ -109,6 +140,12 @@ final class ScriptContext {
      * Original exclusive end retained while the bound is narrowed.
      */
     private int regionEnd = -1;
+
+    /**
+     * Raw index of the last conditional directive inside the region, {@code -1} without one, or {@code -2} until it is
+     * looked for.
+     */
+    private int lastDirective = -2;
 
     /**
      * Parser position at which the most recent script diagnostic was submitted.
@@ -189,6 +226,7 @@ final class ScriptContext {
         this.regionStart = regionStart;
         this.regionEnd = regionEnd;
         this.bound = regionEnd;
+        this.lastDirective = -2;
         this.reportedAt = -1;
         this.reportedFrom = -1;
         this.otherReports = 0;
@@ -301,6 +339,135 @@ final class ScriptContext {
     int closer(final int rawIndex) {
         this.requireActive();
         return this.brackets().partner(rawIndex);
+    }
+
+    /**
+     * Returns the opening brace at the cursor, or the number of the block that begins there without one.
+     *
+     * @return raw token index or number that the other methods accept as an opener, or {@code -1} when no block with
+     *         an end begins at the cursor
+     * @throws IllegalStateException if no region is active
+     */
+    int braceAt() {
+        return this.atBound() ? -1 : this.braceAt(this.parser.currentIndex());
+    }
+
+    /**
+     * Returns the opening brace at a token, or the number of the block that begins there without one.
+     *
+     * @param rawIndex raw token index
+     * @return raw token index or number that the other methods accept as an opener, or {@code -1} when no block with
+     *         an end begins there
+     * @throws IllegalStateException if no region is active
+     */
+    int braceAt(final int rawIndex) {
+        final int unopened = this.brackets().opener(rawIndex);
+        // inside the block, whose end is the bound, the number would begin it a second time
+        if (unopened != -1 && this.closer(unopened) < this.bound) {
+            return unopened;
+        }
+        return this.kindAt(rawIndex) == XiniKind.L_BRACE && this.closer(rawIndex) >= 0 ? rawIndex : -1;
+    }
+
+    /**
+     * Goes behind the opening brace of a block, or reports that it is missing.
+     *
+     * @param opener result of {@link #braceAt()}
+     * @param place where the brace is missing, for example {@link #LINE_END}
+     * @throws IllegalStateException if no region is active
+     */
+    void openBrace(final int opener, @NotNull final String place) {
+        if (opener >= 0) {
+            this.parser.bump();
+        } else if (!this.startsLine(~opener)) {
+            this.missingBefore("`{`", ~opener, UNOPENED, null, null);
+        } else {
+            this.expectedBody("`{`", place, UNOPENED, null);
+        }
+    }
+
+    /**
+     * Reports the first block without an opening brace, for a script that is not read.
+     */
+    void reportUnopened() {
+        final int opener = this.brackets().firstUnopened();
+        if (opener != -1 && !this.startsLine(~opener)) {
+            this.missingBefore("`{`", ~opener, UNOPENED, null, null);
+        } else if (opener != -1) {
+            final int before = this.before(~opener);
+            this.missing(before, ~opener, "`{`", this.endsFunctionHeader(before) ? FUNCTION_HEADER : LINE_END,
+                    UNOPENED, this.missingBrace(before));
+        }
+    }
+
+    /**
+     * Reports a bracket that is missing within a line.
+     *
+     * @param bracket missing bracket in code marks
+     * @param index raw index of the token before which it is missing
+     * @param help optional fixed help phrase
+     * @param fix optional fix
+     * @param payload payload of the error, or {@code null}
+     */
+    private void missingBefore(@NotNull final String bracket, final int index, @Nullable final String help,
+                               @Nullable final Suggestion fix, @Nullable final String payload) {
+        this.report(MISSING.bind(Arg.text("expected", bracket), Arg.text("place", "before this")),
+                this.line.span(index), help, fix, payload);
+    }
+
+    /**
+     * Finds the end of a parameter list that begins at the cursor without its opening bracket.
+     *
+     * @return raw index of its closing bracket on the same line, or {@code -1}
+     * @throws IllegalStateException if no region is active
+     */
+    int unopenedParameters() {
+        if (this.atBound() || this.startsLine() || this.kind() == XiniKind.L_PAREN) {
+            return -1;
+        }
+        final int start = this.parser.currentIndex();
+        int index = start;
+        while (index < this.bound && (index == start || !this.startsLine(index))
+                && !AFTER_PARAMETERS.contains(this.kindAt(index).kind())
+                && (this.kindAt(index) != XiniKind.FN || this.kindAt(index + 1) == XiniKind.L_PAREN)) {
+            this.poll(index - start);
+            if (this.kindAt(index) == XiniKind.R_PAREN) {
+                return this.closer(index) < 0 ? index : -1;
+            }
+            final boolean functionType = this.kindAt(index) == XiniKind.FN;
+            index = this.after(functionType ? index + 1 : index);
+            if (functionType && this.kindAt(index) == XiniKind.ARROW) {
+                index = this.after(index);
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Reports the missing opening bracket of the parameter list that begins at the cursor.
+     *
+     * @throws IllegalStateException if no region is active
+     */
+    void missingParameterOpener() {
+        final int first = this.parser.currentIndex();
+        final int before = this.before();
+        final Span name = this.line.span(before);
+        // the bracket stands directly behind the name, so the blank between the two goes
+        final boolean blank = first == before + 2 && this.kindAt(before + 1) == XiniKind.WHITESPACE;
+        this.missingBefore("`(`", first, null, TextFixes.likely("Add the missing `(`", TextEdit.replace(
+                Span.of(name.unit(), name.end(), blank ? this.line.span(first).start() : name.end()), "(")), null);
+    }
+
+    /**
+     * Offers to write the opening brace behind a token.
+     *
+     * @param before raw index of the token
+     * @return the fix
+     */
+    @NotNull
+    private Suggestion missingBrace(final int before) {
+        final Span last = this.line.span(before);
+        return TextFixes.likely("Add the missing `{`", TextEdit.insert(last.unit(), last.end(), " {"));
     }
 
     /**
@@ -645,10 +812,34 @@ final class ScriptContext {
         this.requireActive();
         final int before = this.startsLine() ? this.before() : -1;
         if (before >= 0 && !BEFORE_ELEMENTS.contains(this.parser.tokens().kind(before))) {
-            this.missing(before, this.parser.currentIndex(), expected, help, fix);
+            this.missing(before, this.parser.currentIndex(), expected, LINE_END, help, fix);
         } else {
             this.unexpected(expected, help, fix);
         }
+    }
+
+    /**
+     * Reports a body that is missing or lacks its opening brace.
+     *
+     * @param expected fixed grammar phrase for a body that is missing in the middle of a line
+     * @param place where the brace is missing when the line ends there, for example {@link #LINE_END}
+     * @param help optional repair guidance
+     * @param body the smallest body, or {@code null} when the current token looks like the inside of the body
+     * @throws NullPointerException if a required argument is {@code null}
+     * @throws IllegalStateException if no region is active
+     * @since 0.2.0
+     */
+    void expectedBody(@NotNull final String expected, @NotNull final String place, @Nullable final String help,
+                      @Nullable final String body) {
+        final int before = this.startsLine() ? this.before() : -1;
+        if (before < 0 || BEFORE_ELEMENTS.contains(this.parser.tokens().kind(before))) {
+            this.unexpected(expected, help, null);
+            return;
+        }
+        final Span last = this.line.span(before);
+        this.missing(before, this.parser.currentIndex(), "`{`", place, help, body == null
+                ? this.missingBrace(before)
+                : TextFixes.likely("Add a body", TextEdit.insert(last.unit(), last.end(), " " + body)));
     }
 
     /**
@@ -692,8 +883,7 @@ final class ScriptContext {
     void unexpected(@NotNull final String expected, @Nullable final String help, @Nullable final Suggestion fix) {
         final boolean ended = this.atBound();
         this.reportExpected(expected, ended ? "the end of the script" : this.kind().kind().display(),
-                ended ? this.parser.insertionSpan() : this.line.span(this.parser.currentIndex()), help, fix,
-                null);
+                ended ? this.parser.insertionSpan() : this.line.span(this.parser.currentIndex()), help, fix);
     }
 
     /**
@@ -702,12 +892,14 @@ final class ScriptContext {
      * @param before raw index of that token
      * @param index raw index of the token at which it was noticed
      * @param expected fixed grammar phrase
+     * @param place where it is missing
      * @param help optional fixed help phrase
      * @param fix optional fix
      */
     private void missing(final int before,
                          final int index,
                          @NotNull final String expected,
+                         @NotNull final String place,
                          @Nullable final String help,
                          @Nullable final Suggestion fix) {
         final TokenInput tokens = this.parser.tokens();
@@ -715,8 +907,9 @@ final class ScriptContext {
         final CharSequence text = tokens.text(before);
         // an empty place would show nothing in an editor, so the last character stands for it
         final int width = text.length() > 1 && Character.isLowSurrogate(text.charAt(text.length() - 1)) ? 2 : 1;
-        this.reportExpected(expected, "the end of the line", Span.of(tokens.unitId(before), end - width, end), help,
-                fix, MissingPieces.noticedBehind((index >= this.bound ? end : tokens.start(index)) - end + width));
+        this.report(MISSING.bind(Arg.text("expected", expected), Arg.text("place", place)),
+                Span.of(tokens.unitId(before), end - width, end), help, fix,
+                MissingPieces.noticedBehind((index >= this.bound ? end : tokens.start(index)) - end + width));
     }
 
     /**
@@ -734,11 +927,74 @@ final class ScriptContext {
         final int before = this.startsLine(index) ? this.before(index) : -1;
         final TokenInput tokens = this.parser.tokens();
         if (before >= 0) {
-            this.missing(before, index, closerOf(kind), help, null);
+            this.missing(before, index, closerOf(kind), LINE_END, help, this.line.missingEnd(opener, before));
+        } else if (index < tokens.size() && AFTER_PARAMETERS.contains(tokens.kind(index))
+                && this.opensParameters(opener)) {
+            final Span last = this.line.span(this.before(index));
+            this.missingBefore("`)`", index, help, TextFixes.likely("Add the missing `)`",
+                    TextEdit.insert(last.unit(), last.end(), ")")), this.lastDirective() < index ? null
+                    // the open bracket reaches into another conditional branch, where the form ends
+                    : MissingPieces.noticedBehind(tokens.end(this.before(this.regionEnd)) - tokens.start(index)));
         } else if (index < tokens.size()) {
             this.reportExpected(closerOf(kind), this.line.kindAt(index).kind().display(), this.line.span(index), help,
-                    null, null);
+                    null);
         }
+    }
+
+    /**
+     * Finds the last conditional directive that an open bracket drew into the region.
+     *
+     * @return raw token index, or {@code -1} when the region has none
+     */
+    private int lastDirective() {
+        if (this.lastDirective == -2) {
+            this.lastDirective = -1;
+            final TokenInput tokens = this.parser.tokens();
+            for (int index = this.regionStart; index < this.regionEnd; index++) {
+                this.poll(index - this.regionStart);
+                if (this.line.kindAt(index) == XiniKind.ERROR_TOKEN) {
+                    final CharSequence text = tokens.text(index);
+                    if (text.charAt(0) == '#'
+                            && DirectiveNames.isConditional(DirectiveNames.recognize(text, 0, text.length()))) {
+                        this.lastDirective = index;
+                    }
+                }
+            }
+        }
+        return this.lastDirective;
+    }
+
+    /**
+     * Reports whether a line ends with the header of a function.
+     *
+     * @param last raw index of the last token of the line
+     * @return whether the keyword stands on the line and no body begins behind it
+     */
+    private boolean endsFunctionHeader(final int last) {
+        for (int index = last; index >= 0; index--) {
+            this.poll(last - index);
+            final XiniKind kind = this.line.kindAt(index);
+            if (kind == XiniKind.FN || kind == XiniKind.KW_FN) {
+                return true;
+            }
+            if (kind == XiniKind.L_BRACE || kind == XiniKind.EQUALS || kind == XiniKind.NEWLINE) {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Reports whether a bracket opens the parameter list of a declared function.
+     *
+     * @param opener raw index of the opening bracket
+     * @return whether the keyword and a name stand before it
+     */
+    private boolean opensParameters(final int opener) {
+        final int name = this.line.kindAt(opener) == XiniKind.L_PAREN ? this.before(opener) : -1;
+        final int keyword = name < 0 || this.line.kindAt(name) != XiniKind.IDENT ? -1 : this.before(name);
+        return keyword >= 0
+                && (this.line.kindAt(keyword) == XiniKind.FN || this.line.kindAt(keyword) == XiniKind.KW_FN);
     }
 
     /**
@@ -813,31 +1069,43 @@ final class ScriptContext {
     }
 
     /**
-     * Reports one missing or wrong piece of syntax.
+     * Reports a wrong piece of syntax.
      *
      * @param expected fixed grammar phrase
      * @param found what stands there instead
      * @param place marked text
      * @param help optional fixed help phrase
      * @param fix optional fix
-     * @param noticed payload that says where it was noticed, or {@code null} when that is the marked text
-     * @throws NullPointerException if a required argument is {@code null}
      */
-    @SuppressWarnings("CheckReturnValue")
     private void reportExpected(@NotNull final String expected,
                                 @NotNull final String found,
                                 @NotNull final Span place,
                                 @Nullable final String help,
-                                @Nullable final Suggestion fix,
-                                @Nullable final String noticed) {
-        Objects.requireNonNull(expected, "expected");
+                                @Nullable final Suggestion fix) {
+        this.report(XiniScriptSyntaxCodes.EXPECTED_SYNTAX.message(
+                Arg.text("expected", expected), Arg.text("found", found)), place, help, fix, null);
+    }
+
+    /**
+     * Reports one missing or wrong piece of syntax.
+     *
+     * @param message what is wrong
+     * @param place marked text
+     * @param help optional fixed help phrase
+     * @param fix optional fix
+     * @param noticed payload that says where it was noticed, or {@code null} when that is the marked text
+     */
+    @SuppressWarnings("CheckReturnValue")
+    private void report(@NotNull final Message message,
+                        @NotNull final Span place,
+                        @Nullable final String help,
+                        @Nullable final Suggestion fix,
+                        @Nullable final String noticed) {
         this.requireActive();
         if (this.flagged() || this.line.truncatedAtBoundary()) {
             return;
         }
-        final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptSyntaxCodes.EXPECTED_SYNTAX,
-                        XiniScriptSyntaxCodes.EXPECTED_SYNTAX.message(
-                                Arg.text("expected", expected), Arg.text("found", found)))
+        final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptSyntaxCodes.EXPECTED_SYNTAX, message)
                 .payload(noticed)
                 .label(Label.primary(place));
         if (help != null) {

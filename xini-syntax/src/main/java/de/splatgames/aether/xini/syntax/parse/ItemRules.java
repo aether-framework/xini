@@ -784,7 +784,10 @@ final class ItemRules extends ParserBase<XiniKind> {
         } else {
             modifiers.abandon();
         }
-        if (this.line.onLine() && this.here() == XiniKind.STRAY_TEXT) {
+        final boolean stray = this.line.onLine() && this.here() == XiniKind.STRAY_TEXT;
+        // the lexer has reported a malformed token, which says nothing about the line
+        final boolean explained = stray && !this.line.flagged();
+        if (stray) {
             if (!hadModifiers && !this.line.flagged() && this.line.text(this.line.index()).startsWith("@")) {
                 this.line.report(XiniSyntaxCodes.RESERVED_ANNOTATION,
                         XiniSyntaxCodes.RESERVED_ANNOTATION.message(), this.line.span(this.line.index()));
@@ -803,13 +806,14 @@ final class ItemRules extends ParserBase<XiniKind> {
             if (!hadModifiers && !this.line.flagged() && this.line.text(this.line.index()).startsWith("//")) {
                 final Diagnostic diagnostic = Diagnostic.builder(XiniSyntaxCodes.INVALID_NAME_CHARACTER,
                                 XiniSyntaxCodes.INVALID_NAME_CHARACTER.message(Arg.code("char", "/")))
+                        .payload(this.line.strayLine())
                         .label(Label.primary(this.line.span(this.line.index())))
                         .help("comments outside scripts start with `#` or `;`")
                         .build();
                 this.line.report(this.line.startsDocLine()
                         ? diagnostic.toBuilder().help("documentation comments need `#xini 1.1`").build() : diagnostic);
             } else {
-                this.line.reportStray("a key");
+                this.line.reportStray("a key", this.line.strayLine());
             }
             do {
                 this.bump();
@@ -833,7 +837,8 @@ final class ItemRules extends ParserBase<XiniKind> {
             } else {
                 this.line.reportExpected(hadModifiers ? "a key" : "a section, an entry or a comment");
             }
-        } else if (!this.modifierUnterminated) {
+        } else if (!this.modifierUnterminated && !explained) {
+            // text that cannot stand here is one mistake, and that nothing follows it is no second one
             this.line.reportExpected(hadModifiers ? "a key" : "a section, an entry or a comment");
         }
         boolean junk = false;
@@ -1334,7 +1339,7 @@ final class ItemRules extends ParserBase<XiniKind> {
                 XiniModifierSyntaxCodes.REPEATED_MODIFIER.message(Arg.code("name", word))).primary(span, null);
         final int next = this.line.nextOnLine(index);
         if (!arguments && next >= 0) {
-            builder.suggest(TextFixes.certain("Remove the repeated modifier", TextEdit.delete(
+            builder.suggest(TextFixes.certain("Remove repeated modifier", TextEdit.delete(
                     Span.of(span.unit(), span.range().start(), this.line.span(next).range().start()))));
         }
         this.line.report(builder.build());

@@ -135,7 +135,7 @@ final class GraphReports {
         }
         if (failure == IncludeEdgeInfo.Failure.NOT_FOUND && text.startsWith(INCLUDE, behind - INCLUDE.length())) {
             final Diagnostic.Builder _ = builder.suggest(TextFixes.likely(
-                    "Allow the file to be absent with `#include?`",
+                    "Allow missing file with `#include?`",
                     TextEdit.insert(directive.unit(), behind, "?")));
         }
         if (failure == IncludeEdgeInfo.Failure.DENIED && edge.detail() != null) {

@@ -508,7 +508,8 @@ final class UnusedNames {
             }
             for (final Node node : imports) {
                 if (!node.used && !this.isWritten(node.name, List.of(node.span))) {
-                    this.hint(node.phrase, node.name, node.nameSpan, TextFixes.certain("Remove the unused import",
+                    this.hint(node.phrase, node.name, node.nameSpan, TextFixes.certain(
+                            "Remove unused import `" + node.name + "`",
                             SourceRemoval.of(this.document.unit().text().asString(), List.of(node.span))
                                     .toArray(TextEdit[]::new)));
                 }
@@ -600,7 +601,7 @@ final class UnusedNames {
             return null;
         }
         final List<TextEdit> edits = SourceRemoval.of(this.document.unit().text().asString(), spans);
-        return edits.isEmpty() ? null : TextFixes.likely("Remove the " + node.phrase + " `" + node.name + "`",
+        return edits.isEmpty() ? null : TextFixes.likely("Remove unused " + node.phrase + " `" + node.name + "`",
                 edits.toArray(TextEdit[]::new));
     }
 

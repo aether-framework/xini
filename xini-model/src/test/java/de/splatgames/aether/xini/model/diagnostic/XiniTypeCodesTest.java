@@ -69,7 +69,7 @@ class XiniTypeCodesTest {
                         .isEqualTo("unknown type `integer`"),
                 () -> assertThat(XiniTypeCodes.TYPE_MISMATCH.message(Arg.code("key", "port"),
                         Arg.type("type", "int"), Arg.text("kind", "text"), Arg.code("text", "80a"))
-                        .toPlainString()).isEqualTo("`port` expects `int`, found text `80a`"),
+                        .toPlainString()).isEqualTo("`80a` is text, but `port` needs `int`"),
                 () -> assertThat(XiniTypeCodes.DECLARED_TYPE_DIFFERS.message(Arg.code("key", "port"),
                         Arg.type("type", "int"), Arg.code("file", "base.xini"), Arg.type("other", "long"))
                         .toPlainString()).isEqualTo("`port` is declared `int` in `base.xini` and `long` here"),
@@ -106,7 +106,7 @@ class XiniTypeCodesTest {
                 () -> assertThat(XiniTypeCodes.MALFORMED_UNIT_LITERAL.message(
                                 Arg.code("text", "30sec1minute"), Arg.text("reason", "units must descend"))
                         .toPlainString()).isEqualTo(
-                                "malformed unit literal `30sec1minute`: units must descend"),
+                                "`30sec1minute` is not a valid amount: units must descend"),
                 () -> assertThat(XiniTypeCodes.UNIT_NAME_SCRIPT_WORD.message(Arg.code("unit", "in"),
                                 Arg.type("type", "Len"), Arg.code("example", "n * 1in")).toPlainString())
                         .isEqualTo("unit `in` of `Len` is a reserved word in scripts and has no postfix form;"

@@ -46,6 +46,13 @@ public final class XiniElementTypes {
     private static final IElementType @NotNull [] TYPES = types();
 
     /**
+     * Type of a name that is a built-in type at its place. Its kind is {@link XiniKind#IDENT}, like that of every name;
+     * only {@link XiniColorLexer} uses it.
+     */
+    @NotNull
+    public static final IElementType BUILTIN_TYPE = new XiniElementType(XiniKind.IDENT.kind());
+
+    /**
      * Types of all comments, those with documentation among them.
      */
     @NotNull

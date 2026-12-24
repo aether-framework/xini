@@ -18,6 +18,7 @@ package de.splatgames.aether.xini.lsp.navigation;
 
 import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.FileRange;
+import de.splatgames.aether.nodes.ide.navigation.References;
 import de.splatgames.aether.nodes.ide.navigation.ReferencesProvider;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -47,7 +48,7 @@ import java.util.function.BooleanSupplier;
  * line of the same file replaces.
  *
  * <p>The files are searched for five seconds at most. If that, another limit or a file that cannot be read leaves
- * something out, the result holds what was found. {@link #uses(FeatureContext, int)} then also tells why.
+ * something out, the result holds what was found, and {@link #find} and {@link #uses} also tell why.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -97,6 +98,43 @@ public final class XiniReferences implements ReferencesProvider {
                                       @Range(from = 0, to = Integer.MAX_VALUE) final int offset,
                                       final boolean includeDeclaration) {
         return references(context, offset, includeDeclaration, UsesSearch.budget());
+    }
+
+    /**
+     * Returns the same references, and tells the user when some may be missing.
+     *
+     * @param context active feature context
+     * @param offset UTF-16 caret offset
+     * @param includeDeclaration whether declaration sites are listed
+     * @return the ranges, with a notice only when a limit or a file that cannot be read left something out
+     * @throws NullPointerException if {@code context} is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
+     */
+    @NotNull
+    @Override
+    public References find(@NotNull final FeatureContext context,
+                           @Range(from = 0, to = Integer.MAX_VALUE) final int offset,
+                           final boolean includeDeclaration) {
+        final NameUses uses = new UsesSearch(Objects.requireNonNull(context, "context"), includeDeclaration,
+                UsesSearch.budget()).at(offset);
+        final References found = References.of(uses.places().stream().map(NameUses.Place::range).toList());
+        return uses.reason() == null ? found : found.withNotice(oneLine(uses.reason()));
+    }
+
+    /**
+     * Makes a text fit for a notice, which is one line. The name of a file may hold a line break.
+     *
+     * @param text a text that is not blank
+     * @return the text with a space for each control character and each line or paragraph separator
+     */
+    @NotNull
+    static String oneLine(@NotNull final String text) {
+        final StringBuilder line = new StringBuilder(text.length());
+        text.codePoints().forEach(character -> line.appendCodePoint(Character.isISOControl(character)
+                || Character.getType(character) == Character.LINE_SEPARATOR
+                || Character.getType(character) == Character.PARAGRAPH_SEPARATOR ? ' ' : character));
+        return line.toString();
     }
 
     /**

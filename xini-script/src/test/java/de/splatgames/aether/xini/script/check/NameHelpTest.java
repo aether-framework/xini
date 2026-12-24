@@ -76,16 +76,16 @@ class NameHelpTest {
     @ParameterizedTest(name = "{0}")
     @DisplayName("one mistake is one report with the name that works there")
     @CsvSource(delimiter = '|', quoteCharacter = '^', textBlock = """
-            let count = 1; cuont             | XINI2201 cannot find `cuont` in this scope ~ did you mean `count`?
-            let mut count = 1; cuont = 2; count | XINI2201 cannot find `cuont` in this scope ~ did you mean `count`?
-            LIMTI                            | XINI2201 cannot find `LIMTI` in this scope ~ did you mean `LIMIT`?
-            twcie(2)                         | XINI2201 cannot find `twcie` in this scope ~ did you mean `twice`?
-            mxa(1, 2)                        | XINI2201 cannot find `mxa` in this scope ~ did you mean `max`?
-            ^let add = |x: int| x; ad(1) + add(1)^ | XINI2201 cannot find `ad` in this scope
-            ^let adder = |x: int| x; addre(1)^ | XINI2201 cannot find `addre` in this scope ~ did you mean `adder`?
-            let v: int? = null; 0     | XINI2201 cannot find `null` in this scope ~ the empty value is `None`
-            let v: int? = nil; 0      | XINI2201 cannot find `nil` in this scope ~ the empty value is `None`
-            let v = Tp { width: 1, height: 2 }; 0 | XINI2201 cannot find `Tp` in this scope
+            let count = 1; cuont             | XINI2201 `cuont` is not defined ~ did you mean `count`?
+            let mut count = 1; cuont = 2; count | XINI2201 `cuont` is not defined ~ did you mean `count`?
+            LIMTI                            | XINI2201 `LIMTI` is not defined ~ did you mean `LIMIT`?
+            twcie(2)                         | XINI2201 `twcie` is not defined ~ did you mean `twice`?
+            mxa(1, 2)                        | XINI2201 `mxa` is not defined ~ did you mean `max`?
+            ^let add = |x: int| x; ad(1) + add(1)^ | XINI2201 `ad` is not defined
+            ^let adder = |x: int| x; addre(1)^ | XINI2201 `addre` is not defined ~ did you mean `adder`?
+            let v: int? = null; 0     | XINI2201 `null` is not defined ~ the empty value is `None`
+            let v: int? = nil; 0      | XINI2201 `nil` is not defined ~ the empty value is `None`
+            let v = Tp { width: 1, height: 2 }; 0 | XINI2201 `Tp` is not defined
             let v = 5.to_strng(); 0          | XINI2209 no field or method `to_strng` on type `int` ~ \
             did you mean `to_string`?
             let v = Mode::Fsat; 0            | XINI2209 no field or method `Fsat` on type `Mode` ~ did you mean `Fast`?
@@ -98,7 +98,7 @@ class NameHelpTest {
             Pt::square(1).widht              | XINI2209 no field or method `widht` on type `Pt` ~ did you mean `width`?
             Pt::square(1).aera()             | XINI2209 no field or method `aera` on type `Pt` ~ did you mean `area`?
             Pt::square(1).squar()            | XINI2209 no field or method `squar` on type `Pt`
-            let v = clock::nwo(); 0          | XINI2201 cannot find `nwo` in module `clock` ~ did you mean `now`?
+            let v = clock::nwo(); 0          | XINI2201 `nwo` is not defined in module `clock` ~ did you mean `now`?
             host::lokup(1)                   | XINI2616 host function `lokup` is not declared; add \
             `extern fn lokup(...)` ~ did you mean `host::lookup`?
             """)
@@ -162,8 +162,8 @@ class NameHelpTest {
     @DisplayName("a local whose value is already reported is offered and counts as used")
     void offersAPoisonedLocal() {
         assertThat(lines(CheckSupport.body("", "int", "let count = missing(); cuont"))).containsExactly(
-                "XINI2201 cannot find `missing` in this scope",
-                "XINI2201 cannot find `cuont` in this scope ~ did you mean `count`?");
+                "XINI2201 `missing` is not defined",
+                "XINI2201 `cuont` is not defined ~ did you mean `count`?");
     }
 
     @Test
@@ -187,8 +187,8 @@ class NameHelpTest {
     @DisplayName("the offered local counts as used, another unused one is still reported")
     void countsAsRead() {
         assertThat(lines(CheckSupport.body("", "int", "let count = 1; let other = 2; cuont"))).containsExactly(
-                "XINI2201 cannot find `cuont` in this scope ~ did you mean `count`?",
-                "XINI2801 unused variable `other`");
+                "XINI2201 `cuont` is not defined ~ did you mean `count`?",
+                "XINI2801 variable `other` is never used");
     }
 
     @ParameterizedTest(name = "{0}")

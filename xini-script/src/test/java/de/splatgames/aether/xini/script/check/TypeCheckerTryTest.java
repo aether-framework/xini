@@ -153,7 +153,7 @@ class TypeCheckerTryTest {
         assertThat(outcome.errors()).as(body).containsExactly("XINI2309");
         assertThat(outcome.diagnostics()).filteredOn(item -> item.code().equals("XINI2309")).singleElement()
                 .satisfies(item -> assertThat(item.message())
-                        .isEqualTo("? cannot be used here: the body does not return at all"));
+                        .isEqualTo("`?` is not possible here: this body never ends"));
     }
 
     @Test

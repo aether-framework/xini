@@ -61,17 +61,23 @@ change what is marked experimental; each such change is listed here with the ste
   `5`, `"true"` becomes `true`, and `5.0` becomes `5` for an `int`. A `required` key that no other file includes gets a
   value of its own instead.
 - Statements that you select in a script can be put into an `if`, where that takes nothing from the lines behind them.
+  In IntelliJ IDEA the entry stands in the list of *Alt+Enter* and under *Code | Surround With* (`Ctrl+Alt+T`), and the
+  condition is selected so that you can type yours.
 - An unknown type of a key gets the fix that fits its value: a similar type, a new enum for a word, a new quantity type
   for `5km`, and `int` for `1`, because a struct or an enum cannot hold a number.
 - In a file of thousands of lines the first *Alt+Enter* shows more of its fixes at once: a check leaves out the plain
   keys that nothing else names. A type that is nearly the name of a public one in an included file gets that one first,
   and the title names the file.
+- *Alt+Enter* knows more mistakes that people bring from other languages: `let` for `var`, `val` and `const` in a block,
+  `Mode::Fast` for a lone `Fast`, a conversion for `n * 1.5`, `"n: \{n}\{m}"` for `"n: " + n + m`, `#` for one or all of
+  several comment lines that begin with `//` outside scripts, and `long` for an `int` whose number is too large.
+  *Surround with `if`* also takes whole statements directly in `${ }`.
 - More fixes for *Alt+Enter*: add the missing argument or remove the one too many; give a declaration the type of its
   value; move a `unit` out of `script { }`; write `s` for `5sec`; remove a match arm that never runs or the second line
   of a key; use the key that a deprecation recommends; write `string` for `String`. The editor applies each in memory
   first, in files of up to 4,000 lines, and offers it only when the mistake is gone, no new one has come, and all other
-  keys keep their modifiers and declared types. A request takes about half a second at most: the first change is always
-  checked, and what does not fit in the rest of the time comes with the next request at the same place. New code
+  keys keep their modifiers and declared types. The first change is always checked, two more have half a second, and further
+  ones a fifth of a second; the rest comes with the next request at the same place. New code
   contains `todo()` where you decide, for a value and for a body, and the first `todo()` is selected. A `unit` takes its
   comments along. Where another file
   of the workspace includes this one and names the key, function or constant, open or closed, a fix that would change
@@ -161,6 +167,10 @@ change what is marked experimental; each such change is listed here with the ste
   an unknown symbol, a straight red underline in the usual colour schemes, and only real mistakes have the wavy line. A
   `final` that says nothing, a second `#include` of the same file and a `match` arm that never runs are grey, and a
   deprecated key is struck through where a script reads it or a file overrides it.
+- The tooltip of a problem in IntelliJ IDEA reads like one of Java: a sentence with the names as code, the needed and the
+  found type below each other, a help on a line of its own, other places as links and the code small and grey at the end.
+- IntelliJ IDEA colours a built-in type such as `int` behind a colon or an arrow without the server, also in the
+  examples of a documentation.
 - Built-in names have their own colour in scripts, so they differ from functions the file declares itself.
 - Fields, methods, variants, local variables and modules in scripts answer: hovering shows the type or the signature,
   *Go to definition* opens the declaration, and *Find usages* lists every use, also across files and in files that are
@@ -188,7 +198,16 @@ change what is marked experimental; each such change is listed here with the ste
   `fn`, `if` or `while`, and the `;` at the end.
 - The errors of a file in IntelliJ IDEA are right again after the file was read again from the disk without a difference,
   for example after a `git checkout`. Before, they could be missing, or stay after the mistake was repaired in an
-  included file. Other editors that drop the messages in the same way can send the request `xini/publishAgain`.
+  included file. Quick fixes work again after it as well. Other editors that drop messages and refuse fixes in the same
+  way can send the request `xini/publishAgain`.
+- *Find references* tells the user in every editor why uses may be missing, for example when more files use the name than
+  one search reads. The search itself still answers with what it found.
+- An editor that does not watch files no longer gets old places. When a closed file changed on the disk, *Find
+  references*, rename, quick fixes and the requests `xini/uses`, `xini/renameFiles` and `xini/keyOverrides` end with the
+  error `ContentModified`, and the next request reads the file again.
+- Quick fixes follow a closed included file that changed on the disk without a notice to the server. They are checked
+  against what the disk has now, also for a file outside of the workspace. A message that no longer holds has no fix.
+  The request `xini/publishAgain` reads such files again and sends the new messages.
 - IntelliJ IDEA knows the structure of XINI files: the plugin reads them with XINI's own parser. Problems and navigation
   still come from the language server.
 - *Extend Selection* in IntelliJ IDEA grows from a name over the expression, the statement and the block to the whole
@@ -337,6 +356,11 @@ change what is marked experimental; each such change is listed here with the ste
 
 ### 🔄 Changed
 
+- The messages you meet most often name your mistake in plain words, in the editors and on the command line:
+  "`cuont` is not defined", "`8080` is a string, but `port` needs `int`", "variable `x` is never used", "`x` cannot be
+  changed: it is declared without `mut`". No code changed. Code that compares message texts needs the new ones.
+- Quick fixes have short titles of one form with the name in them, such as "Remove unused function 'idle'" and
+  "Declare with 'let mut'".
 - A forgotten `}` or `]` no longer takes the rest of the file with it. The list, map, block or script ends before the
   line that can only be a new section, key or item, the missing bracket is reported there, and everything behind it keeps
   its meaning, its colours and its names. A file that loads is read exactly as before, and a file with an unclosed
@@ -346,6 +370,12 @@ change what is marked experimental; each such change is listed here with the ste
 - A missing `;`, `)`, `]`, `}`, `{` or body is reported at the end of the line it is missing on, no longer at the next
   item or statement. A script with several forgotten semicolons gets one error for each and none for what follows, and a
   quick fix adds the `;`. It counts as certain only where nothing else can be meant.
+- A forgotten `{` in a script costs only its block: the function, `struct` or `if` that lacks it keeps its name and its
+  contents, and everything behind the block is read as before.
+- A function whose parameter list lacks its `(` or `)` keeps its parameters, so its calls give no errors any more.
+- Quick fixes add a missing `{`, `}`, `]`, `(` or `)` in a script, and the missing bracket of a list, a map or a computed
+  value `${ }`, where its place is clear. The bracket of a block or list over several lines gets its own line, as deep as
+  the line that opens it.
 - The language server answers faster after an edit. It keeps what it knows about a file and its includes and computes
   only what the edit changed.
 - A loaded file needs less memory, most of all when it defines the same keys many times.

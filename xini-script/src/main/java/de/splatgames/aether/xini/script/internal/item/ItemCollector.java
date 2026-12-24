@@ -40,6 +40,8 @@ import de.splatgames.aether.xini.script.diagnostic.PreludeReports;
 import de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes;
 import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.ModuleHints;
+import de.splatgames.aether.xini.script.name.NearNames;
+import de.splatgames.aether.xini.script.name.Repair;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.ScriptItems;
 import de.splatgames.aether.xini.script.name.ScriptModuleNames;
@@ -492,10 +494,10 @@ public final class ItemCollector {
         }
         final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.NAME_NOT_FOUND,
                 XiniScriptCodes.NAME_NOT_FOUND.message(Arg.code("name", name),
-                        Arg.text("scope", PreludeNames.SCOPE))).primary(span, null);
-        final String suggestion = PreludeNames.closest(name, minor);
-        if (suggestion != null) {
-            builder.help("did you mean `" + suggestion + "`?");
+                        Arg.text("place", " in " + PreludeNames.SCOPE))).primary(span, null);
+        final Repair repair = NearNames.closest(span, name, PreludeNames.values(minor));
+        if (repair != null) {
+            repair.addTo(builder);
         }
         this.diagnostics.emit(builder.build());
     }

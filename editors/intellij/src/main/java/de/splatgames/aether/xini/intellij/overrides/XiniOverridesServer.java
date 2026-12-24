@@ -17,9 +17,13 @@
 package de.splatgames.aether.xini.intellij.overrides;
 
 import com.intellij.codeInspection.ProblemHighlightType;
+import com.intellij.openapi.editor.colors.EditorColorsManager;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.platform.lsp.api.LspClient;
+import com.intellij.platform.lsp.api.customization.LspCodeActionsSupport;
 import com.intellij.platform.lsp.api.customization.LspDiagnosticsSupport;
+import com.intellij.ui.ColorUtil;
+import com.intellij.util.ui.UIUtil;
 import kotlin.Unit;
 import org.eclipse.lsp4j.Diagnostic;
 import org.eclipse.lsp4j.TextDocumentIdentifier;
@@ -184,6 +188,9 @@ public interface XiniOverridesServer extends LanguageServer {
      * Asks which files a rename would change and waits for the answer. Nothing is changed. Needs a background thread
      * without read access.
      *
+     * <p>An error is asked about once more: the server answers with one when a closed file changed on the disk, and has
+     * read that file again by the next question.
+     *
      * @param client client of the server
      * @param file the document
      * @param line line of the name, counted from 0
@@ -198,18 +205,27 @@ public interface XiniOverridesServer extends LanguageServer {
                                 final int character, @NotNull final String name) {
         final NameParams params = new NameParams(client.getDocumentIdentifier(file), line, character, name);
         final AtomicReference<CompletableFuture<?>> sent = new AtomicReference<>();
-        final List<String> addresses = client.sendRequestSync(SEARCH_MILLIS, server -> {
-            final CompletableFuture<@Nullable List<String>> answer =
-                    ((XiniOverridesServer) server).filesOfRename(params);
-            sent.set(answer);
-            return answer;
-        });
-        if (addresses != null) {
-            return List.copyOf(addresses);
+        for (int attempt = 0; attempt < 2; attempt++) {
+            sent.set(null);
+            final List<String> addresses = client.sendRequestSync(SEARCH_MILLIS, server -> {
+                final CompletableFuture<@Nullable List<String>> answer =
+                        ((XiniOverridesServer) server).filesOfRename(params);
+                sent.set(answer);
+                return answer;
+            });
+            if (addresses != null) {
+                return List.copyOf(addresses);
+            }
+            // The platform returns nothing for a refusal and for no answer alike.
+            final CompletableFuture<?> answer = sent.get();
+            if (answer != null && answer.state() == Future.State.SUCCESS) {
+                return List.of();
+            }
+            if (answer == null || answer.state() != Future.State.FAILED) {
+                return null;
+            }
         }
-        // The platform returns nothing for a refusal and for no answer alike.
-        final CompletableFuture<?> answer = sent.get();
-        return answer != null && answer.state() == Future.State.SUCCESS ? List.of() : null;
+        return null;
     }
 
     /**
@@ -236,21 +252,83 @@ public interface XiniOverridesServer extends LanguageServer {
 
     /**
      * Asks for the messages of a document again and waits for nothing. The server gets the question between the changes
-     * of the document that came before and after it.
+     * of the document that came before and after it. The {@link Fixes} of the client wait for the answer.
      *
      * @param client client of a server that knows the document
      * @param file the document
      */
     static void publishAgain(@NotNull final LspClient client, @NotNull final VirtualFile file) {
         final Params params = new Params(client.getDocumentIdentifier(file));
+        final CompletableFuture<Void> pending = client.getDescriptor().getLspCustomization().getCodeActionsCustomizer()
+                instanceof final Fixes fixes ? fixes.answers.ask() : new CompletableFuture<>();
         client.sendNotification(server -> {
-            ((XiniOverridesServer) server).messagesAgain(params);
+            ((XiniOverridesServer) server).messagesAgain(params)
+                    .whenComplete((nothing, failure) -> pending.complete(null));
             return Unit.INSTANCE;
         });
     }
 
     /**
-     * The look of the problems that the language server reports.
+     * The quick fixes and intentions of the language server.
+     *
+     * <p>After {@link #publishAgain} they wait a short time for the server. A fix that the server makes before it has
+     * read that question names a version of the document that the IDE no longer has, and the IDE would refuse it. The
+     * platform reads both properties in the background, right before it asks the server.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    final class Fixes extends LspCodeActionsSupport {
+
+        /**
+         * The questions to wait for.
+         */
+        @NotNull
+        private final PendingAnswers answers;
+
+        /**
+         * Creates the support.
+         */
+        public Fixes() {
+            this(new PendingAnswers());
+        }
+
+        /**
+         * Creates the support with a list of questions.
+         *
+         * @param answers the questions to wait for
+         */
+        Fixes(@NotNull final PendingAnswers answers) {
+            this.answers = answers;
+        }
+
+        /**
+         * Tells that the server is asked for the fixes of a problem, after a wait for a pending answer.
+         *
+         * @return always {@code true}
+         * @throws com.intellij.openapi.progress.ProcessCanceledException if the caller is cancelled while it waits
+         */
+        @Override
+        public boolean getQuickFixesSupport() {
+            this.answers.await();
+            return true;
+        }
+
+        /**
+         * Tells that the server is asked for the intentions at the caret, after a wait for a pending answer.
+         *
+         * @return always {@code true}
+         * @throws com.intellij.openapi.progress.ProcessCanceledException if the caller is cancelled while it waits
+         */
+        @Override
+        public boolean getIntentionActionsSupport() {
+            this.answers.await();
+            return true;
+        }
+    }
+
+    /**
+     * The look and the texts of the problems that the language server reports.
      *
      * <p>The platform hands over the problems as types of LSP4J. This class reads them, and {@link XiniProblems}
      * decides. The text of a problem has another type in the LSP4J of newer versions of the IDE, so it comes from the
@@ -277,10 +355,59 @@ public interface XiniOverridesServer extends LanguageServer {
         @Override
         @Nullable
         public ProblemHighlightType getSpecialHighlightType(@NotNull final Diagnostic diagnostic) {
-            final Either<String, Integer> code = diagnostic.getCode();
-            final ProblemHighlightType look = XiniProblems.look(code == null ? null : code.getLeft(),
-                    super.getMessage(diagnostic));
+            final ProblemHighlightType look = XiniProblems.look(code(diagnostic), this.text(diagnostic));
             return look == null ? super.getSpecialHighlightType(diagnostic) : look;
+        }
+
+        /**
+         * Returns the text of a problem for the status bar and the list of problems.
+         *
+         * @param diagnostic the problem
+         * @return the text without formatting
+         */
+        @Override
+        @NotNull
+        public String getMessage(@NotNull final Diagnostic diagnostic) {
+            return XiniProblems.message(code(diagnostic), this.text(diagnostic));
+        }
+
+        /**
+         * Returns the text of a problem for its tooltip.
+         *
+         * @param diagnostic the problem
+         * @return the text as HTML, in the look that Java gives its problems
+         */
+        @Override
+        @NotNull
+        public String getTooltip(@NotNull final Diagnostic diagnostic) {
+            return XiniProblems.tooltip(code(diagnostic), this.text(diagnostic),
+                    ColorUtil.toHtmlColor(UIUtil.getContextHelpForeground()),
+                    EditorColorsManager.getInstance().getGlobalScheme().getEditorFontName(), XiniProblems::find);
+        }
+
+        /**
+         * Returns the code of a problem.
+         *
+         * @param diagnostic the problem
+         * @return the code, or {@code null} when it has none
+         */
+        @Nullable
+        private static String code(@NotNull final Diagnostic diagnostic) {
+            final Either<String, Integer> code = diagnostic.getCode();
+            return code == null ? null : code.getLeft();
+        }
+
+        /**
+         * Returns the text of a problem as the server sent it.
+         *
+         * <p>The override of this class would give the text in its final form instead.
+         *
+         * @param diagnostic the problem
+         * @return the text, which is empty when there is none
+         */
+        @NotNull
+        private String text(@NotNull final Diagnostic diagnostic) {
+            return super.getMessage(diagnostic);
         }
     }
 

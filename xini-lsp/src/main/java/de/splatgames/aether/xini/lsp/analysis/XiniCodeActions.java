@@ -27,6 +27,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -131,17 +132,28 @@ public final class XiniCodeActions implements CodeActionProvider {
                 this.log.accept(line);
             }
         });
-        try (ChangeProof proof = new ChangeProof(context, new ProofTime(context.text().asString(), this.clock),
+        final DiskContext current = new DiskContext(context);
+        try (ChangeProof proof = new ChangeProof(current, new ProofTime(context.text().asString(), this.clock),
                 this.checked, guard)) {
             final List<CodeAction> actions = new ArrayList<>();
             if (isFix) {
-                actions.addAll(guard.all(() -> ProvenActions.actions(context, proof, diagnostics)));
-                actions.addAll(guard.all(() -> MistakeActions.actions(context, proof, this.including, diagnostics)));
+                final List<FileDiagnostic> shown = new ArrayList<>(diagnostics);
+                // the editor still shows a message that its unnoticed change made wrong, and no fix can be right for it
+                final boolean _ = guard.holds(() -> {
+                    final Map<String, List<Integer>> remaining = ProvenActions.remaining(proof);
+                    return shown.removeIf(diagnostic -> ProvenActions.isObsolete(remaining, diagnostic));
+                });
+                actions.addAll(guard.all(() -> ProvenActions.actions(current, proof, shown)));
+                final List<CodeAction> repairs = guard.all(
+                        () -> MistakeActions.actions(current, proof, this.including, shown));
+                // with its enum the variant is what was meant, and without a use its name only looks like a variable
+                actions.addAll(0, repairs.stream().filter(MistakeActions::isVariant).toList());
+                actions.addAll(repairs.stream().filter(repair -> !MistakeActions.isVariant(repair)).toList());
                 // last, so that they take no time from the others, but in front of them
-                actions.addAll(0, guard.all(() -> ProvenActions.similar(context, proof, diagnostics, actions)));
+                actions.addAll(0, guard.all(() -> ProvenActions.similar(current, proof, shown, actions)));
             }
             if (isSelection) {
-                actions.addAll(guard.all(() -> SurroundActions.actions(context, proof, request.range())));
+                actions.addAll(guard.all(() -> SurroundActions.actions(current, proof, request.range())));
             }
             return List.copyOf(actions);
         }

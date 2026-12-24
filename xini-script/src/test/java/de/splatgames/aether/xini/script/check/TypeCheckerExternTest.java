@@ -77,10 +77,10 @@ class TypeCheckerExternTest {
             host::nope(1)               | XINI2616 | host function `nope` is not declared; add `extern fn nope(...)`
             host::nope(own("a"))        | XINI2616,XINI2301 | host function `nope` is not declared; add \
             `extern fn nope(...)`
-            clock::later()              | XINI2201 | cannot find `later` in module `clock`
-            random::next_float(1)       | XINI2201 | cannot find `next_float` in module `random`
-            env::set("A", "b")          | XINI2201 | cannot find `set` in module `env`
-            clock::NOW()                | XINI2201 | cannot find `NOW` in module `clock`
+            clock::later()              | XINI2201 | `later` is not defined in module `clock`
+            random::next_float(1)       | XINI2201 | `next_float` is not defined in module `random`
+            env::set("A", "b")          | XINI2201 | `set` is not defined in module `env`
+            clock::NOW()                | XINI2201 | `NOW` is not defined in module `clock`
             host::f()                   | XINI2305 | any
             host::f(1, own("a"))        | XINI2305,XINI2301 | any
             random::next_int()          | XINI2305 | any

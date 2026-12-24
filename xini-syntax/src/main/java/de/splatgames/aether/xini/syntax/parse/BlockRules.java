@@ -353,15 +353,25 @@ final class BlockRules extends ParserBase<XiniKind> {
      */
     @NotNull
     CompletedMarker block() {
-        final int opener = this.parser().currentIndex();
-        final int closer = this.context.closer(opener);
-        if (this.context.kind() != XiniKind.L_BRACE || closer < 0) {
-            this.context.expected("a block", null);
+        return this.block(ScriptContext.LINE_END);
+    }
+
+    /**
+     * Parses a braced block whose opening brace may be missing.
+     *
+     * @param place where a missing brace belongs, for example {@link ScriptContext#LINE_END}
+     * @return completed block or an error node when no block begins here
+     */
+    @NotNull
+    private CompletedMarker block(@NotNull final String place) {
+        final int opener = this.context.braceAt();
+        if (opener == -1) {
+            this.expectedBody("a block");
             return this.complete(this.open(), XiniKind.ERROR);
         }
         final Marker block = this.open();
-        this.bump();
-        final int previousBound = this.context.narrow(closer);
+        this.context.openBrace(opener, place);
+        final int previousBound = this.context.narrow(this.context.closer(opener));
         final int savedChain = this.context.openChain();
         final boolean savedTail = this.tail;
         final int savedLastStatementToken = this.lastStatementToken;
@@ -372,6 +382,15 @@ final class BlockRules extends ParserBase<XiniKind> {
         this.context.chain(savedChain);
         this.context.close(previousBound, opener);
         return this.complete(block, XiniKind.BLOCK_EXPR);
+    }
+
+    /**
+     * Reports that a block is missing or lacks its opening brace.
+     *
+     * @param expected fixed grammar phrase
+     */
+    private void expectedBody(@NotNull final String expected) {
+        this.context.expectedBody(expected, ScriptContext.LINE_END, null, this.context.atBound() ? "{ }" : null);
     }
 
     /**
@@ -399,10 +418,32 @@ final class BlockRules extends ParserBase<XiniKind> {
      * Opens the parser scope that a directly parsed block-like expression does not receive from Pratt parsing.
      *
      * @return completed expression or bounded depth-recovery node
-     * @throws IllegalStateException if the framework refuses a scope accepted by the explicit depth check
      */
     @NotNull
     CompletedMarker scopedBlockLike() {
+        return this.scoped(null);
+    }
+
+    /**
+     * Parses the body of a function, whose opening brace may be missing, in a parser scope of its own.
+     *
+     * @param place where a missing brace belongs
+     * @return completed block or bounded depth-recovery node
+     */
+    @NotNull
+    CompletedMarker body(@NotNull final String place) {
+        return this.scoped(place);
+    }
+
+    /**
+     * Parses a block-like expression or a body in a parser scope.
+     *
+     * @param place where the brace of a body belongs when it is missing, or {@code null} for an expression
+     * @return completed expression or bounded depth-recovery node
+     * @throws IllegalStateException if the framework refuses a scope accepted by the explicit depth check
+     */
+    @NotNull
+    private CompletedMarker scoped(@Nullable final String place) {
         if (this.parser().depth() >= this.parser().options().maxNesting()) {
             return this.refusedBlockLike();
         }
@@ -410,7 +451,7 @@ final class BlockRules extends ParserBase<XiniKind> {
             if (scope.overflowed()) {
                 throw new IllegalStateException("script depth precheck allowed a parser overflow");
             }
-            return this.blockLike();
+            return place == null ? this.blockLike() : this.block(place);
         }
     }
 
@@ -623,7 +664,7 @@ final class BlockRules extends ParserBase<XiniKind> {
         final int start = this.parser().currentIndex();
         boolean first = true;
         while (first || (this.context.kind() == XiniKind.ELSE
-                && this.context.kindAt(this.context.next(this.parser().currentIndex())) == XiniKind.IF)) {
+                && this.elseIf(this.context.next(this.parser().currentIndex())))) {
             this.context.poll(this.parser().currentIndex() - start);
             final Marker arm = this.open();
             if (!first) {
@@ -637,16 +678,25 @@ final class BlockRules extends ParserBase<XiniKind> {
         if (this.context.kind() == XiniKind.ELSE) {
             final Marker arm = this.open();
             this.bump();
-            if (this.context.kind() == XiniKind.L_BRACE
-                    && this.context.closer(this.parser().currentIndex()) >= 0) {
+            if (this.context.braceAt() != -1) {
                 this.block();
             } else {
-                this.context.expected("`if` or a block", null);
+                this.expectedBody("`if` or a block");
                 this.complete(this.open(), XiniKind.ERROR);
             }
             this.complete(arm, XiniKind.ELSE_ARM);
         }
         return this.complete(expression, XiniKind.IF_EXPR);
+    }
+
+    /**
+     * Reports whether another condition follows an {@code else}.
+     *
+     * @param index raw index of the token behind it
+     * @return whether an {@code if} stands there that is not the first statement of a block without its brace
+     */
+    private boolean elseIf(final int index) {
+        return this.context.kindAt(index) == XiniKind.IF && this.context.braceAt(index) == -1;
     }
 
     /**
@@ -684,15 +734,14 @@ final class BlockRules extends ParserBase<XiniKind> {
         final Marker match = this.open();
         this.bump();
         this.expressions.expressionNoStruct();
-        if (this.context.kind() != XiniKind.L_BRACE
-                || this.context.closer(this.parser().currentIndex()) < 0) {
-            this.context.expected("`{`", null);
+        final int opener = this.context.braceAt();
+        if (opener == -1) {
+            this.expectedBody("`{`");
             this.complete(this.open(), XiniKind.ERROR);
             return this.complete(match, XiniKind.MATCH_EXPR);
         }
-        final int opener = this.parser().currentIndex();
         final int closer = this.context.closer(opener);
-        this.bump();
+        this.context.openBrace(opener, ScriptContext.LINE_END);
         final int previousBound = this.context.narrow(closer);
         final int savedChain = this.context.openChain();
         final int start = this.parser().currentIndex();
@@ -734,8 +783,11 @@ final class BlockRules extends ParserBase<XiniKind> {
             return;
         }
         this.bump();
-        final boolean blockLike = isBlockLikeStart(this.context.kind());
-        if (blockLike) {
+        final boolean unopened = this.context.braceAt() < -1;
+        final boolean blockLike = unopened || isBlockLikeStart(this.context.kind());
+        if (unopened) {
+            this.body(ScriptContext.LINE_END);
+        } else if (blockLike) {
             this.scopedBlockLike();
         } else {
             this.expressions.expression();
@@ -825,12 +877,15 @@ final class BlockRules extends ParserBase<XiniKind> {
      * @param condition raw index of the first token of an ordinary condition in front, or {@code -1}
      */
     private void requiredBlock(final int condition) {
-        if (this.context.kind() == XiniKind.L_BRACE
-                && this.context.closer(this.parser().currentIndex()) >= 0) {
+        if (this.context.braceAt() != -1) {
             this.block();
             return;
         }
-        this.expectedBehind(condition, "a block");
+        if (this.assignsInCondition(condition)) {
+            this.expectedBehind(condition, "a block");
+        } else {
+            this.expectedBody("a block");
+        }
         this.complete(this.open(), XiniKind.ERROR);
     }
 

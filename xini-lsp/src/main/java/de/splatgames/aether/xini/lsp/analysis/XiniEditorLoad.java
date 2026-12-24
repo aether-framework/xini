@@ -44,8 +44,10 @@ import de.splatgames.aether.xini.syntax.XiniLevel;
 import java.util.regex.Pattern;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
+import org.jetbrains.annotations.Blocking;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -203,6 +205,34 @@ public final class XiniEditorLoad implements AutoCloseable {
     public static XiniEditorLoad openShared(@NotNull final FeatureContext context, @NotNull final VfsPath root) {
         final LoadCache cache = LoadCache.of(context);
         return new XiniEditorLoad(context, cache.take(context, root, false), cache);
+    }
+
+    /**
+     * Finds the closed files of the load of the context's document that have another text on the disk.
+     *
+     * <p>That happens when an editor does not report the change of a file, for example because it lies outside of its
+     * project. Included files that are new or gone count as well. Line ends and a byte order mark make no difference,
+     * and neither does a file that cannot be read or whose folder is missing.
+     *
+     * @param context feature context of the running provider call
+     * @return the paths of the files, by name
+     * @throws NullPointerException if {@code context} is {@code null}
+     * @throws IllegalStateException if the provider call has already ended
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
+     */
+    @Blocking
+    @NotNull
+    @Unmodifiable
+    public static List<VfsPath> changedFiles(@NotNull final FeatureContext context) {
+        final DiskContext disk = new DiskContext(Objects.requireNonNull(context, "context"));
+        try (XiniEditorLoad load = openShared(disk, disk.path())) {
+            if (load.isLoaded()) {
+                // the graph is what reads the files
+                final XiniSourceGraph _ = load.graph();
+            }
+            return disk.changes().keySet().stream().map(VfsPath::of).toList();
+        }
     }
 
     /**
@@ -480,12 +510,57 @@ public final class XiniEditorLoad implements AutoCloseable {
      */
     boolean replaceText(@NotNull final String text) {
         final ResourceId changed = this.rootFile().resource();
-        final ResourceResolver host = this.context.resolver();
-        final SourceText replacement = SourceText.of(this.context.text().name(), Objects.requireNonNull(text, "text"));
+        Objects.requireNonNull(text, "text");
         this.state.detach();
         this.graph = null;
         this.hostUnits.clear();
-        return this.state.attach(this.context, new ResourceResolver() {
+        return this.state.attach(this.context, replacing(this.context, changed, text));
+    }
+
+    /**
+     * Continues a load that was released, with another text of its root file.
+     *
+     * @param context feature context of the running provider call
+     * @param state what {@link #release()} returned
+     * @param text the text to read in the place of what the host has
+     * @return the load, valid until the provider call returns, or {@code null} when nothing of it can be used
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    static XiniEditorLoad resume(@NotNull final FeatureContext context, @NotNull final LoadState state,
+                                 @NotNull final String text) {
+        Objects.requireNonNull(context, "context");
+        final LoadKey key = Objects.requireNonNull(state, "state").key();
+        return key != null && state.attach(context, replacing(context, key.root(),
+                Objects.requireNonNull(text, "text"))) ? new XiniEditorLoad(context, state, null) : null;
+    }
+
+    /**
+     * Ends this load without a loss of what it computed.
+     *
+     * @return the state to pass to {@link #resume}, which belongs to no request
+     */
+    @NotNull
+    LoadState release() {
+        this.state.detach();
+        return this.state;
+    }
+
+    /**
+     * Reads one file with another text.
+     *
+     * @param context feature context of the running provider call
+     * @param changed the file
+     * @param text its text
+     * @return a resolver that reads everything else like the host
+     */
+    @NotNull
+    private static ResourceResolver replacing(@NotNull final FeatureContext context, @NotNull final ResourceId changed,
+                                              @NotNull final String text) {
+        final ResourceResolver host = context.resolver();
+        final SourceText replacement = SourceText.of(context.text().name(), text);
+        return new ResourceResolver() {
 
             /**
              * Resolves a path like the host.
@@ -514,7 +589,7 @@ public final class XiniEditorLoad implements AutoCloseable {
                 return resource.equals(changed) && read instanceof final LoadResult.Loaded loaded
                         ? new LoadResult.Loaded(replacement, loaded.charset(), loaded.replacedMalformedInput()) : read;
             }
-        });
+        };
     }
 
     /**

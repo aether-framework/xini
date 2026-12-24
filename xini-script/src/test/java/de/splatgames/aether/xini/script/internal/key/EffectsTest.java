@@ -133,15 +133,15 @@ class EffectsTest {
     @ParameterizedTest(name = "{0}")
     @DisplayName("a mut fn warns without a write grant, at its first write that no prefix covers, and not otherwise")
     @CsvSource(delimiter = '~', textBlock = """
-            none ~ XINI2610 `a.w` needs the write capability, which is not granted; calls will be denied | grant \
+            none ~ XINI2610 `a.w` writes keys, which this file may not do; calls to it will fail | grant \
             writes with `ScriptPolicy.allowWrites`, or below a prefix of `a.w` with `allowWritesBelow`
             all     ~
             a       ~
-            a.b ~ XINI2610 `a.w` needs the write capability, which is not granted; calls will be denied | grant \
+            a.b ~ XINI2610 `a.w` writes keys, which this file may not do; calls to it will fail | grant \
             writes with `ScriptPolicy.allowWrites`, or below a prefix of `a.w` with `allowWritesBelow` | \
             no granted prefix covers this key \
             (self.ab = 2;)
-            ab ~ XINI2610 `a.w` needs the write capability, which is not granted; calls will be denied | grant \
+            ab ~ XINI2610 `a.w` writes keys, which this file may not do; calls to it will fail | grant \
             writes with `ScriptPolicy.allowWrites`, or below a prefix of `a.w` with `allowWritesBelow` | \
             no granted prefix covers this key \
             (self.b = 1;)
@@ -174,7 +174,7 @@ class EffectsTest {
                 "[a]\nb = 0\nk = 0\n" + body.replace('#', '\n') + "\n", QUIET);
 
         final List<String> found = loads.checked().stream().filter(line -> line.startsWith("XINI2610"))
-                .map(line -> line.substring(0, line.indexOf(" needs"))).sorted().toList();
+                .map(line -> line.substring(0, line.indexOf(" writes keys"))).sorted().toList();
         assertThat(String.join(" ", found)).isEqualTo(expected.replace("''", "").trim());
     }
 

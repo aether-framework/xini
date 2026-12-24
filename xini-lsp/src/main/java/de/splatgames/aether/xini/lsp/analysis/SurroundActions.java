@@ -47,9 +47,10 @@ import java.util.regex.Pattern;
 /**
  * Offers to put selected statements of a script into an {@code if}, whose condition the user has yet to write.
  *
- * <p>The selection has to hold whole statements of one block; blanks and comments around them may be selected too. The
- * change is loaded in memory first and offered only without a new message, so that no block loses its value. It is not
- * offered either when a statement behind the selection has a name that the selection declares.
+ * <p>The selection has to hold whole statements of one block or of one computed value; blanks and comments around them
+ * may be selected too. The change is loaded in memory first and offered only without a new message, so that no block
+ * loses its value. It is not offered either when a statement behind the selection has a name that the selection
+ * declares.
  *
  * <h2>Thread safety</h2>
  * Stateless and thread-safe.
@@ -152,8 +153,7 @@ final class SurroundActions {
         final SyntaxToken token = root == null || first >= part.end() ? null
                 : root.tokenAtOffset(first).preferRight();
         SyntaxNode block = token == null ? null : token.parent();
-        while (block != null && (block.range().start() >= first || block.range().end() < part.end()
-                || !block.kind().equals(XiniKind.BLOCK_EXPR.kind()))) {
+        while (block != null && !isAround(block, first, part.end())) {
             block = block.parent();
         }
         int next = first;
@@ -169,6 +169,20 @@ final class SurroundActions {
             next = filler.region(range.end(), part.end()).lookingAt() ? filler.end() : range.end();
         }
         return block != null && next == part.end() && !takesName(block, part);
+    }
+
+    /**
+     * Reports whether a node is a block or the script of a computed value with a place in it.
+     *
+     * @param node the node
+     * @param first where the first statement starts
+     * @param end where the place ends
+     * @return whether it holds statements and the place is one of its parts; a script has no brackets of its own
+     */
+    private static boolean isAround(@NotNull final SyntaxNode node, final int first, final int end) {
+        final TextRange range = node.range();
+        return range.end() >= end && (range.start() < first && node.kind().equals(XiniKind.BLOCK_EXPR.kind())
+                || range.start() <= first && node.kind().equals(XiniKind.SCRIPT_BODY.kind()));
     }
 
     /**

@@ -40,12 +40,12 @@ public enum XiniTypeSyntaxCodes implements CodeDeclaration {
      * Reports source that does not form a syntactic type reference.
      */
     MALFORMED_TYPE(CodeSpec.of("XINI1101", Severity.ERROR, "malformed type",
-            "malformed type; expected {expected}")),
+            "{problem}")),
     /**
      * Reports a committed unit declaration whose head, body or trailer is malformed.
      */
     MALFORMED_UNIT_DECLARATION(CodeSpec.of("XINI1120", Severity.ERROR, "malformed unit declaration",
-            "malformed unit declaration; expected {expected}")),
+            "this `unit` is not written correctly; expected {expected}")),
     /**
      * Reports a unit declaration written after the first section header.
      */

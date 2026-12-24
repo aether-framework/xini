@@ -76,7 +76,7 @@ final class XiniLspCodesTest {
                 () -> assertThat(XiniLspCodes.DIAGNOSTICS_OMITTED.message(Arg.number("count", 500)).toPlainString())
                         .isEqualTo("diagnostics of this check not shown: 500"),
                 () -> assertThat(XiniLspCodes.UNUSED_NAME.message(Arg.text("what", "function `f`")).toPlainString())
-                        .isEqualTo("unused function `f`"),
+                        .isEqualTo("function `f` is never used"),
                 () -> assertThat(XiniLspCodes.LIBRARY_SOURCE_PROBLEM.message(Arg.text("problem", "a fixed text"))
                         .toPlainString()).isEqualTo("a fixed text"),
                 () -> assertThat(XiniLspCodes.LIBRARY_LINK_UNRESOLVED.message(Arg.text("link", "List::nope"))

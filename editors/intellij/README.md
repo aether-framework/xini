@@ -198,7 +198,9 @@ pause of 0.7 seconds, however many keys were pressed. Until the next answer the 
 
 When a file is read again from the disk without a difference, the platform counts a new version of its text and tells the
 server nothing. It would then drop every message, which is about the version before. `XiniReloadedFiles` notices such a
-change and sends `xini/publishAgain`, after which the server sends the messages without a version.
+change and sends `xini/publishAgain`, after which the server sends the messages without a version, and quick fixes and
+renames too. The platform would refuse a fix that the server made before it read this request, so the plugin waits up to
+half a second for the answer before the IDE asks for fixes, and never on the thread that draws the IDE.
 
 The types, functions and methods that XINI brings along are declared in texts that exist in no directory. The server
 names them by addresses such as `xini:prelude/collections/list`, and the plugin opens such an address as a read-only
@@ -247,7 +249,8 @@ list.
 A file has colours from two sources. `XiniLexerColors` gives each kind of token its colour at once and while you type:
 keys, sections, values, numbers, comments, keywords, directives and operators. It needs no server. The server adds the
 names in scripts, the types and the units, because only it knows what a name stands for; until it answers they have the
-plain text colour.
+plain text colour. A built-in type behind a colon or an arrow, as in `n: int`, has its colour at once, also in the
+examples of a documentation, which no server colours.
 
 Both sources use the same words, such as `property` for a key, and `XiniColors` turns a word into a colour. So nothing
 changes its colour when the answer arrives. `XiniLexerColorsTest` compares every kind with the table inside the bundled

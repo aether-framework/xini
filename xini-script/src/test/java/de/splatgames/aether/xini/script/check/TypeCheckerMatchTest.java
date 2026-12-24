@@ -80,7 +80,7 @@ class TypeCheckerMatchTest {
 
         assertThat(outcome.codes()).containsExactly("XINI2401");
         assertThat(outcome.first("XINI2401").message())
-                .isEqualTo("non-exhaustive `match`: " + witnesses + " not covered");
+                .isEqualTo("this `match` has no arm for " + witnesses);
         assertThat(outcome.first("XINI2401").line()).isEqualTo(7);
         assertThat(outcome.first("XINI2401").column()).isEqualTo(8);
     }
@@ -91,7 +91,7 @@ class TypeCheckerMatchTest {
         final CheckSupport.Outcome outcome = check("int", "match s { \"a\" => 1, _ => 0, \"b\" => 2 }");
 
         assertThat(outcome.codes()).containsExactly("XINI2402");
-        assertThat(outcome.first("XINI2402").message()).isEqualTo("unreachable `match` arm");
+        assertThat(outcome.first("XINI2402").message()).isEqualTo("this arm never runs: the arms above cover it");
         assertThat(outcome.first("XINI2402").severity()).isEqualTo("WARNING");
         assertThat(outcome.first("XINI2402").column()).isEqualTo(30);
     }
@@ -142,7 +142,7 @@ class TypeCheckerMatchTest {
         final CheckSupport.Outcome outcome = check("int", "match env { Env::Dev => 1, Env::Prod => \"a\" }");
 
         assertThat(outcome.codes()).containsExactly("XINI2301");
-        assertThat(outcome.first("XINI2301").message()).isEqualTo("mismatched types: expected `int`, found `string`");
+        assertThat(outcome.first("XINI2301").message()).isEqualTo("expected `int`, but this is `string`");
         assertThat(outcome.first("XINI2301").column()).isEqualTo(42);
     }
 

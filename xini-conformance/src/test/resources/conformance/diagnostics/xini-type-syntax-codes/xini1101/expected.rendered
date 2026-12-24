@@ -1,4 +1,4 @@
-error[XINI1101]: malformed type; expected a type name
+error[XINI1101]: a type name is missing here
  --> mem:/input.xini:2:4
   |
 2 | k: = 1

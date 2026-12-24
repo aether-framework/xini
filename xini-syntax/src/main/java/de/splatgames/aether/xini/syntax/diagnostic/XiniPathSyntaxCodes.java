@@ -40,7 +40,7 @@ public enum XiniPathSyntaxCodes implements CodeDeclaration {
      * Reports a path with a leading, doubled, trailing or empty quoted segment.
      */
     EMPTY_PATH_SEGMENT(CodeSpec.of("XINI1200", Severity.ERROR, "empty path segment",
-            "empty path segment")),
+            "a name is missing here")),
 
     /**
      * Reports an explicit bidirectional text-flow control in a name.

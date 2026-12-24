@@ -39,7 +39,7 @@ import java.util.Set;
  * same file meanwhile opens its own. A state is used again after an edit too; it then computes what the edit changed. A
  * cancelled request leaves its state to the next one. Every host has a cache of its own, which goes with the host when
  * the host is closed. The states are softly reachable and give way when memory runs short. Those of a document that the
- * editor has closed go with the next request for any file.
+ * editor has closed go with the next request for any file, and so does its shorter text.
  *
  * <h2>Thread safety</h2>
  * Thread-safe.
@@ -66,6 +66,19 @@ final class LoadCache {
      */
     @NotNull
     private final Map<View, SoftReference<LoadState>> states = new LinkedHashMap<>();
+
+    /**
+     * The shorter text of the document whose changes were checked last, or {@code null} while no request has made one
+     * or one uses it; guarded by {@link #states}.
+     */
+    @Nullable
+    private SoftReference<ChangeProof.Shorter> shorter;
+
+    /**
+     * What that text was made from, or {@code null} without one; guarded by {@link #states}.
+     */
+    @Nullable
+    private CheckedChanges.State source;
 
     /**
      * The documents that were open at the last request; guarded by {@link #states}.
@@ -136,7 +149,48 @@ final class LoadCache {
             final Set<VfsPath> before = this.open;
             final boolean _ = this.states.keySet().removeIf(
                     view -> before.contains(view.root()) && !now.contains(view.root()));
+            if (this.source != null && before.contains(this.source.path()) && !now.contains(this.source.path())) {
+                this.source = null;
+                this.shorter = null;
+            }
             this.open = now;
+        }
+    }
+
+    /**
+     * Takes the shorter text that an earlier request made, which no other request then has.
+     *
+     * @param current the state of the workspace
+     * @return the text with its load, or {@code null} when there is none in this state of the workspace
+     * @throws NullPointerException if {@code current} is {@code null}
+     */
+    @Nullable
+    ChangeProof.Shorter takeShorter(@NotNull final CheckedChanges.State current) {
+        Objects.requireNonNull(current, "current");
+        synchronized (this.states) {
+            if (this.shorter == null || !current.equals(this.source)) {
+                return null;
+            }
+            final ChangeProof.Shorter known = this.shorter.get();
+            this.shorter = null;
+            this.source = null;
+            return known;
+        }
+    }
+
+    /**
+     * Keeps the shorter text of a document for the next request, in the place of any other one.
+     *
+     * @param current the state of the workspace that the text was made from
+     * @param made the text with its load, which the request uses no longer
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    void giveShorter(@NotNull final CheckedChanges.State current, @NotNull final ChangeProof.Shorter made) {
+        Objects.requireNonNull(current, "current");
+        Objects.requireNonNull(made, "made");
+        synchronized (this.states) {
+            this.source = current;
+            this.shorter = new SoftReference<>(made);
         }
     }
 

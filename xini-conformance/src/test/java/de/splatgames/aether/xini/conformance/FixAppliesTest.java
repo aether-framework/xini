@@ -98,7 +98,7 @@ final class FixAppliesTest {
     /**
      * Fewest cases that the directory has to hold.
      */
-    private static final int MINIMUM_CASES = 57;
+    private static final int MINIMUM_CASES = 59;
     /**
      * Most rounds that a case needs until nothing is offered.
      */

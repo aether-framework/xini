@@ -239,6 +239,15 @@ final class LocalScopes {
         }
 
         /**
+         * Reports whether the declaration has a place for a type behind the name.
+         *
+         * @return {@code true} for a parameter and for a plain name that {@code let} declares
+         */
+        boolean takesType() {
+            return this.parameter || this.mutable || this.changeable;
+        }
+
+        /**
          * Records that a {@code let} without {@code mut} declares the plain name.
          */
         void changeableByMut() {

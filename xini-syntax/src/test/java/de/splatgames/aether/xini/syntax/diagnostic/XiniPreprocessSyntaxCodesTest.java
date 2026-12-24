@@ -71,7 +71,7 @@ final class XiniPreprocessSyntaxCodesTest {
                         .isEqualTo("conditional groups nested deeper than 64"),
                 () -> assertThat(XiniPreprocessSyntaxCodes.INVALID_CONDITION
                         .message(Arg.text("reason", "unexpected character `$`")).toPlainString())
-                        .isEqualTo("invalid condition: unexpected character `$`"));
+                        .isEqualTo("this condition is not valid: unexpected character `$`"));
         for (final XiniPreprocessSyntaxCodes code : XiniPreprocessSyntaxCodes.values()) {
             assertThat(code).hasToString(code.id());
             assertThat(XiniCodeSpace.SPACE.explanation(code)).startsWith("# " + code.id() + "\n");

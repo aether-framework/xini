@@ -1,0 +1,17 @@
+error[XINI2100]: missing `{` after the function header
+ --> mem:/input.xini:5:30
+  |
+5 |     fn price(base: int) -> int
+  |                              ^
+  |
+  | = help: a `}` further down ends this block
+
+error[XINI2100]: missing `{` at the end of the line
+  --> mem:/input.xini:10:19
+   |
+10 |         if base > 3
+   |                   ^
+   |
+   | = help: a `}` further down ends this block
+
+error: aborting due to 2 previous errors

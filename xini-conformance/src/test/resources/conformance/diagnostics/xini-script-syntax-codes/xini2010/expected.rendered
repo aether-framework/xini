@@ -1,4 +1,4 @@
-error[XINI2010]: malformed number literal
+error[XINI2010]: this is not a valid number
  --> mem:/input.xini:3:8
   |
 3 | x = ${ 0o8 }

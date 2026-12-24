@@ -601,10 +601,10 @@ public final class TypeReports {
                                                final boolean written) {
         Diagnostic.Builder builder = Diagnostic.builder(XiniTypeCodes.TYPE_MISMATCH,
                         XiniTypeCodes.TYPE_MISMATCH.message(
+                                Arg.code("text", shown(offending, masked)),
+                                Arg.text("kind", secret ? "a secret value" : kind(offending)),
                                 Arg.code("key", ModelReports.bounded(declaration.path().toString())),
-                                Arg.type("type", TypeTexts.of(expected, names)),
-                                Arg.text("kind", secret ? "secret" : kind(offending)),
-                                Arg.code("text", shown(offending, masked))))
+                                Arg.type("type", TypeTexts.of(expected, names))))
                 .primary(span, null);
         boolean helped = false;
         if (!masked && LiteralClassifier.isBareText(offending)) {
@@ -754,10 +754,10 @@ public final class TypeReports {
     }
 
     /**
-     * Returns the user-facing category of an offending value.
+     * Says what an offending value is.
      *
      * @param value offending value
-     * @return fixed kind name
+     * @return the words that follow "is" in the message
      */
     @NotNull
     private static String kind(@NotNull final XiniValue value) {
@@ -765,20 +765,31 @@ public final class TypeReports {
             return "text";
         }
         if (value instanceof XiniValue.Text) {
-            return "string";
+            return "a string";
         }
         if (value instanceof XiniValue.Int integer) {
-            return integer.isAdaptable() ? "integer" : integer.type().name();
+            return integer.isAdaptable() ? "an integer" : ofType(integer);
         }
         if (value instanceof XiniValue.Real real) {
-            return real.isAdaptable() ? "real" : real.type().name();
+            return real.isAdaptable() ? "a decimal number" : ofType(real);
         }
         return switch (value.kind()) {
-            case BOOLEAN -> "boolean";
-            case LIST -> "list";
-            case MAP -> "map";
-            default -> value.type().name();
+            case BOOLEAN -> "a boolean";
+            case LIST -> "a list";
+            case MAP -> "a map";
+            default -> ofType(value);
         };
+    }
+
+    /**
+     * Names the type of a value for which there is no plain word.
+     *
+     * @param value offending value
+     * @return the words that follow "is" in the message
+     */
+    @NotNull
+    private static String ofType(@NotNull final XiniValue value) {
+        return "of type `" + value.type().name() + "`";
     }
 
     /**

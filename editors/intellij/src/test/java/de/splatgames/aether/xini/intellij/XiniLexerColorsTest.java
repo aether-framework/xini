@@ -107,6 +107,7 @@ class XiniLexerColorsTest {
         assertEquals(List.of(XiniColors.KEY), List.of(colors));
         assertSame(colors, XiniLexerColors.of(key));
         assertEquals(0, XiniLexerColors.of(XiniElementTypes.of(XiniKind.IDENT.kind())).length);
+        assertEquals(List.of(XiniColors.BUILTIN_TYPE), List.of(XiniLexerColors.of(XiniElementTypes.BUILTIN_TYPE)));
         assertEquals(0, XiniLexerColors.of(TokenType.WHITE_SPACE).length);
         assertEquals(0, XiniLexerColors.of(TokenType.BAD_CHARACTER).length);
         assertEquals(0, XiniLexerColors.of(new IElementType("foreign", Language.ANY)).length);
