@@ -21,8 +21,6 @@ import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.highlight.HighlightKind;
 import de.splatgames.aether.nodes.ide.highlight.HighlightModifier;
 import de.splatgames.aether.nodes.ide.highlight.HighlightSink;
-import de.splatgames.aether.nodes.ide.navigation.Hover;
-import de.splatgames.aether.nodes.ide.navigation.Markup;
 import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.text.TextRange;
@@ -30,6 +28,7 @@ import de.splatgames.aether.nodes.syntax.SyntaxElement;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.nodes.syntax.green.GreenTrivia;
+import de.splatgames.aether.xini.lsp.internal.DocPage;
 import de.splatgames.aether.xini.lsp.internal.LibraryDocument;
 import de.splatgames.aether.xini.lsp.internal.LibraryDocuments;
 import de.splatgames.aether.xini.lsp.internal.LibraryMarkdown;
@@ -189,14 +188,16 @@ final class LibrarySites {
     /**
      * Describes the declaration of the name at a caret.
      *
+     * @param context context of the request
      * @param offset offset of the caret
      * @return the same text as at a use in a configuration file, or {@code null} when nothing is declared
      */
     @Nullable
-    Hover hover(final int offset) {
+    XiniHover.Page hover(@NotNull final FeatureContext context, final int offset) {
         final Name name = this.at(offset);
-        final String text = name == null || name.target() == null ? null : this.library.hover(name.target());
-        return text == null ? null : new Hover(name.range(), Markup.markdown(text));
+        final DocPage page = name == null || name.target() == null ? null
+                : this.library.hover(context, name.target());
+        return page == null ? null : new XiniHover.Page(name.range(), page);
     }
 
     /**

@@ -58,7 +58,7 @@ final class DocViewTest {
     private static final String INCLUDED = "file:///w/b.xini";
 
     @Test
-    @DisplayName("a documented key shows its facts as code and below them its documentation")
+    @DisplayName("a documented key shows its declaration, its documentation and its facts")
     void documentedKey() {
         final String text = """
                 #xini 1.1
@@ -72,20 +72,25 @@ final class DocViewTest {
             final Hover hover = hover(fixture, text, "port:");
             assertThat(hover.contents().kind()).isEqualTo(MarkupKind.MARKDOWN);
             assertThat(hover.contents().value()).isEqualTo("""
+                    a.xini
+
+                    ```xini
+                    deprecated port: int
                     ```
-                    key port: int
-                    value: 8080
-                    modifiers: deprecated
-                    defined in a.xini, line 6
-                    ```
+
+                    ---
+
+                    **Deprecated:** use `listen`
 
                     The port of `server`.
 
-                    **Author** [Ada](<https://example.org/ada>)
+                    **Value:** `8080`
 
-                    **Since** 2.0
+                    **Author:** [Ada](<https://example.org/ada>)
 
-                    **Deprecated** use `listen`""");
+                    **Since:** 2.0
+
+                    *a.xini, line 6*""");
             assertThat(hover(fixture, text, "port:")).isEqualTo(hover);
         }
     }
@@ -97,8 +102,9 @@ final class DocViewTest {
         final String text = marker + "\n//! File.\n\n/// Port.\nport = 1\n";
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
             final Hover hover = hover(fixture, text, "port =");
-            assertThat(hover.contents().kind()).isEqualTo(MarkupKind.PLAINTEXT);
-            assertThat(hover.contents().value()).isEqualTo("key port: int\nvalue: 1\ndefined in a.xini, line 5");
+            assertThat(hover.contents().kind()).isEqualTo(MarkupKind.MARKDOWN);
+            assertThat(hover.contents().value()).isEqualTo(
+                    "a.xini\n\n```xini\nport\n```\n\n---\n\n**Value:** `1`\n\n**Type:** `int`\n\n*a.xini, line 5*");
             assertThat(fixture.analysis().highlights(fixture.file(), null, Cancellation.none()))
                     .noneMatch(token -> token.has(HighlightModifier.DOCUMENTATION));
         }
@@ -133,15 +139,15 @@ final class DocViewTest {
                 """;
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
             assertThat(value(fixture, text, "shop.main")).isEqualTo(
-                    "```\nmodule shop.main\ndefined in a.xini\n```\n\nThe whole file.");
+                    "```xini\n#module shop.main\n```\n\n---\n\nThe whole file.\n\n*a.xini*");
             assertThat(value(fixture, text, "FAST")).isEqualTo(
-                    "```\nsymbol FAST\ndefined in a.xini, line 5\n```\n\nDoc of the symbol.");
-            assertThat(value(fixture, text, "Ticks: int")).endsWith("\n```\n\nDoc of the type.");
-            assertThat(value(fixture, text, "Ticks = 4t")).endsWith("\n```\n\nDoc of the type.");
-            assertThat(value(fixture, text, "t = 1")).endsWith("\n```\n\nDoc of the unit.");
-            assertThat(value(fixture, text, "server]")).endsWith("\n```\n\nDoc of the section.");
-            assertThat(value(fixture, text, "twice")).endsWith("\n```\n\nDoc of the function.");
-            assertThat(value(fixture, text, "positive")).endsWith("\n```\n\nDoc of the check.");
+                    "a.xini\n\n```xini\n#define FAST\n```\n\n---\n\nDoc of the symbol.\n\n*a.xini, line 5*");
+            assertThat(value(fixture, text, "Ticks: int")).contains("\n```\n\n---\n\nDoc of the type.\n\n");
+            assertThat(value(fixture, text, "Ticks = 4t")).contains("\n```\n\n---\n\nDoc of the type.\n\n");
+            assertThat(value(fixture, text, "t = 1")).contains("\n```\n\n---\n\nDoc of the unit.\n\n");
+            assertThat(value(fixture, text, "server]")).contains("\n```\n\n---\n\nDoc of the section.\n\n");
+            assertThat(value(fixture, text, "twice")).contains("\n```\n\n---\n\nDoc of the function.\n\n");
+            assertThat(value(fixture, text, "positive")).contains("\n```\n\n---\n\nDoc of the check.\n\n");
             assertThat(value(fixture, text, "wait")).doesNotContain("Doc");
             assertThat(fixture.analysis().definition(new FilePosition(fixture.file(), text.indexOf("shop.main")),
                     Cancellation.none())).isEmpty();
@@ -156,12 +162,26 @@ final class DocViewTest {
         final String text = "#xini 1.1\n#include \"b.xini\"\n"
                 + "/// Here it is 2. Because.\n///\n/// Hidden part.\noverride port = 2\n";
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text, XiniLanguageFeatures.create(), disk)) {
-            assertThat(value(fixture, text, "port = 2")).endsWith("""
+            assertThat(value(fixture, text, "port = 2")).isEqualTo("""
+                    a.xini
+
+                    ```xini
+                    override port
                     ```
+
+                    ---
 
                     The base text. More of it.
 
-                    Override in `a.xini`: Here it is 2. Because.""");
+                    Override in `a.xini`: Here it is 2. Because.
+
+                    **Value:** `2`
+
+                    **Type:** `int`
+
+                    **Overrides:** b.xini, line 3
+
+                    *a.xini, line 6*""");
         }
     }
 
@@ -181,7 +201,7 @@ final class DocViewTest {
         final String text = "#xini 1.1\n#scripts allow\n#include 'shop.xini'\na = ${ shop::one() }\n";
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text, XiniLanguageFeatures.create(), disk)) {
             assertThat(value(fixture, text, "shop::one")).isEqualTo(
-                    "```\nmodule shop\ndefined in shop.xini\n```\n\nPrices, like MARKERq7.");
+                    "```xini\n#module shop\n```\n\n---\n\nPrices, like MARKERq7.\n\n*shop.xini*");
         }
     }
 
@@ -192,7 +212,8 @@ final class DocViewTest {
                 + "a = 1\n";
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
             assertThat(value(fixture, text, "a = 1")).isEqualTo(
-                    "```\nkey a: int\nvalue: 1\ndefined in a.xini, line 404\n```\n\nFirst one.");
+                    "a.xini\n\n```xini\na\n```\n\n---\n\nFirst one.\n\n"
+                            + "**Value:** `1`\n\n**Type:** `int`\n\n*a.xini, line 404*");
         }
         final String marks = "#xini 1.1\n/// " + "<".repeat(9000) + "\na = \"" + "`".repeat(5000) + "\"\n";
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, marks)) {
@@ -239,10 +260,10 @@ final class DocViewTest {
             try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, whole)) {
                 // an entry with an unknown modifier is no key
                 if (whole.contains("secret")) {
-                    assertThat(value(fixture, whole, "k = ")).as(whole).contains("\nvalue: \"MARKERq7\"\n")
-                            .endsWith("\n```\n\nIs MARKERq7.");
+                    assertThat(value(fixture, whole, "k = ")).as(whole)
+                            .contains("\n---\n\nIs MARKERq7.\n\n**Value:** `\"MARKERq7\"`\n");
                 }
-                assertThat(value(fixture, whole, "plain = ")).as(whole).endsWith("\n```\n\nNot MARKERq7.");
+                assertThat(value(fixture, whole, "plain = ")).as(whole).contains("\n---\n\nNot MARKERq7.\n\n");
             }
         }
     }
@@ -253,8 +274,8 @@ final class DocViewTest {
         final String body = "\n#scripts allow\nscript {\n/// Doc of f.\nfn f() -> int = 1\n\n/// Doc of P.\n"
                 + "struct P {\n    x: int\n}\n}\n";
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, "#xini 1.1" + body)) {
-            assertThat(value(fixture, "#xini 1.1" + body, "f() ->")).endsWith("\n```\n\nDoc of f.");
-            assertThat(value(fixture, "#xini 1.1" + body, "P {")).endsWith("\n```\n\nDoc of P.");
+            assertThat(value(fixture, "#xini 1.1" + body, "f() ->")).contains("\n```\n\n---\n\nDoc of f.\n\n");
+            assertThat(value(fixture, "#xini 1.1" + body, "P {")).contains("\n```\n\n---\n\nDoc of P.\n\n");
         }
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, "#xini 1" + body)) {
             assertThat(value(fixture, "#xini 1" + body, "f() ->")).doesNotContain("Doc");
@@ -269,13 +290,18 @@ final class DocViewTest {
         final String text = "#xini 1.1\n/// <img src=x> [go](command:x) ![p](https://x.org/p)\n"
                 + "/// ```\n/// <b>\na = 1\n";
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
-            assertThat(value(fixture, text, "a = 1")).endsWith("""
+            assertThat(value(fixture, text, "a = 1")).contains("""
                     ```
+
+                    ---
 
                     \\<img src=x> \\[go](command\\:x) [p](<https://x.org/p>)
                     ```xini
                     <b>
-                    ```""");
+                    ```
+
+                    **Value:** `1`
+                    """);
         }
     }
 

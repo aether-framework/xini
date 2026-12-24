@@ -73,7 +73,7 @@
             </tr>
             <tr>
                 <td>Hover</td>
-                <td>Type, value, modifiers, origin and
+                <td>Place, declaration, value, type, origin and
                     <a href="lexical-structure.topic" anchor="documentation-comments">documentation comment</a> of a
                     declaration, also for a <code>secret</code> key.</td>
             </tr>
@@ -213,6 +213,27 @@
             <li>When a request ends with an error, keep the last answer and ask again later. A change of any document
                 ends a running request with the error <code>ContentModified</code>.</li>
         </list>
+    </chapter>
+    <chapter title="Build your own documentation view" id="documentation-request">
+        <p>A hover holds Markdown, which every editor can show. An editor with a documentation view of its own can ask
+            for the same parts as data with <code>xini/documentation</code>. The request is there when the answer to
+            <code>initialize</code> holds <code>experimental.xiniDocumentation</code>.</p>
+        <list>
+            <li>The request takes <code>textDocument</code> and <code>position</code>, like
+                <code>textDocument/hover</code>. The answer is <code>null</code> where a hover shows nothing.</li>
+            <li><code>range</code> is the name in the file, <code>kind</code> what it stands for, such as
+                <code>function</code> or <code>key</code>, and <code>place</code> where it is declared.</li>
+            <li><code>signature</code> has the <code>text</code> of the declaration and its <code>tokens</code>, with
+                offsets into that text and the names of the semantic token types and modifiers.</li>
+            <li><code>text</code> is the documentation comment and <code>deprecated</code> the reason of a deprecated
+                key, both in Markdown.</li>
+            <li><code>rows</code> are the facts. Each has a <code>label</code> and <code>entries</code> with
+                <code>code</code>, a <code>text</code> in Markdown, or both.</li>
+            <li><code>foot</code> is the file and line of the declaration. <code>since</code> is the XINI version of a
+                name of the library.</li>
+            <li>A <code>target</code> is the location of a declaration, wherever one is known.</li>
+        </list>
+        <p>Members without a value are missing. Ignore members that you do not know.</p>
     </chapter>
     <chapter title="What the server does not offer" id="not-in-this-version">
         <p>Version %version% lacks these features. The editor shows no menu entry for them.</p>

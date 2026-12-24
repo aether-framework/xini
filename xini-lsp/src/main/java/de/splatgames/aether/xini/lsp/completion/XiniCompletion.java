@@ -140,11 +140,11 @@ public enum XiniCompletion implements CompletionProvider {
         }
         try {
             final Markup documentation = switch (item.kind()) {
-                case BUILT_IN_TYPE -> ItemTexts.builtInDocumentation(item.name());
+                case BUILT_IN_TYPE -> ItemTexts.builtInDocumentation(context, item.name());
                 case TYPE -> item.file() == null ? null
                         : ItemTexts.typeDocumentation(context, item.file(), item.name());
                 case KEY -> KeyItems.documentation(context, item);
-                case BUILT_IN -> ItemTexts.builtInDocumentation(item.name());
+                case BUILT_IN -> ItemTexts.builtInDocumentation(context, item.name());
                 case ITEM -> item.file() == null ? null
                         : ItemTexts.itemDocumentation(context, item.file(), item.name());
                 case MEMBER -> item.file() == null ? null

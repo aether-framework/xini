@@ -82,6 +82,11 @@ change what is marked experimental; each such change is listed here with the ste
   as a link.
 - Documentation comments have the colour of documentation. IntelliJ IDEA has the entry *Documentation comment* for them
   under *Color Scheme | XINI*.
+- The documentation of a name begins with where it is declared and its declaration in the colours of the language, without
+  a word such as "function" in front of it. Below stand your documentation comment and then the facts with a label each:
+  the parameters, the result, the value, the type when the file does not write it, the units and what the entry overrides.
+  A long declaration has one parameter on each line. Other editors can ask the language server for the same parts as data
+  with the request `xini/documentation`, which the capability `experimental.xiniDocumentation` announces.
 - Hovering a built-in name shows its declaration, its documentation, its cost and the XINI version that added it. Types
   behind a key, such as `port: u16`, answer too, also in files without scripts.
 - The documentation of the XINI library names its authors. Hovering a library module, such as `clock` in

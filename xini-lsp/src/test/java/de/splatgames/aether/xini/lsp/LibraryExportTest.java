@@ -18,6 +18,8 @@ package de.splatgames.aether.xini.lsp;
 
 import de.splatgames.aether.nodes.ide.highlight.HighlightKind;
 import de.splatgames.aether.nodes.ide.highlight.HighlightModifier;
+import de.splatgames.aether.nodes.json.Json;
+import de.splatgames.aether.nodes.json.JsonObject;
 import de.splatgames.aether.xini.model.library.LibraryPart;
 import de.splatgames.aether.xini.model.library.LibraryTexts;
 import org.jetbrains.annotations.NotNull;
@@ -106,7 +108,9 @@ final class LibraryExportTest {
         assertThat(lines).contains("t\t" + now + '\t' + (now + 3) + "\tfunction\tdeclaration,defaultLibrary",
                 "l\t" + see + '\t' + (see + 3) + "\txini:clock\t" + now + '\t' + (now + 3));
         assertThat(lines).contains("h\t" + now + '\t' + (now + 3) + "\t1").anyMatch(line -> line.startsWith(
-                "d\t1\t```xini\\npub fn now() -> offsetdatetime\\n```\\n\\nReturns the current date"));
+                "d\t1\t{\"kind\":\"function\",\"place\":{\"text\":\"xini:clock\",")
+                && line.contains("\"signature\":{\"text\":\"pub fn now() -> offsetdatetime\",")
+                && line.contains("\"text\":\"Returns the current date"));
     }
 
     @Test
@@ -141,7 +145,7 @@ final class LibraryExportTest {
         final String index = files.get("xini-library-index/" + path + ".txt");
         assertThat(index).as(path).endsWith("\n").doesNotContain("\r");
         final String[] lines = index.split("\n");
-        assertThat(lines[0]).isEqualTo("xini-library-index\t1\t" + text.length() + '\t' + text.hashCode());
+        assertThat(lines[0]).isEqualTo("xini-library-index\t2\t" + text.length() + '\t' + text.hashCode());
         final Map<String, Integer> ends = new TreeMap<>(Map.of("t", 0, "l", 0, "h", 0));
         int descriptions = 0;
         int links = 0;
@@ -151,7 +155,8 @@ final class LibraryExportTest {
             if (fields[0].equals("d")) {
                 assertThat(fields).as(at).hasSize(3);
                 assertThat(Integer.parseInt(fields[1])).as(at).isEqualTo(descriptions++);
-                assertThat(fields[2].replaceAll("\\\\[\\\\nt]", "")).as(at).isNotEmpty().doesNotContain("\\");
+                assertThat(Json.parse(fields[2])).as(at).isInstanceOf(JsonObject.class);
+                assertThat(fields[2]).as(at).startsWith("{\"kind\":\"").contains("\"place\":{\"text\":\"xini:");
                 continue;
             }
             final int start = Integer.parseInt(fields[1]);

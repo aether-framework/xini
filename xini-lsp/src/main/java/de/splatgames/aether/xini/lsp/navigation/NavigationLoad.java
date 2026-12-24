@@ -23,6 +23,7 @@ import de.splatgames.aether.nodes.diagnostic.Severity;
 import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.FileRange;
 import de.splatgames.aether.nodes.ide.VfsPath;
+import de.splatgames.aether.nodes.ide.highlight.HighlightKind;
 import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
 import de.splatgames.aether.nodes.pipeline.query.Accumulator;
 import de.splatgames.aether.nodes.source.ResourceId;
@@ -35,7 +36,10 @@ import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad;
+import de.splatgames.aether.xini.lsp.internal.DocPage;
+import de.splatgames.aether.xini.lsp.internal.DocSignature;
 import de.splatgames.aether.xini.lsp.internal.LibraryMarkdown;
+import de.splatgames.aether.xini.lsp.internal.StrangerMarkdown;
 import de.splatgames.aether.xini.model.condition.ActiveItems;
 import de.splatgames.aether.xini.model.diagnostic.XiniOverrideCodes;
 import de.splatgames.aether.xini.model.entry.FileEntries;
@@ -56,11 +60,10 @@ import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes;
 import de.splatgames.aether.xini.script.name.ConfigurationTarget;
 import de.splatgames.aether.xini.script.name.ItemKind;
-import de.splatgames.aether.xini.script.name.KeyDefinition;
 import de.splatgames.aether.xini.script.name.ScriptItems;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.BuiltinDeclaration;
-import de.splatgames.aether.xini.script.type.CheckType;
+import de.splatgames.aether.xini.script.type.BuiltinSignatures;
 import de.splatgames.aether.xini.script.type.FunctionSignature;
 import de.splatgames.aether.xini.script.type.TypeTable;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
@@ -834,23 +837,6 @@ final class NavigationLoad implements AutoCloseable {
     }
 
     /**
-     * Returns the hover text of a section function: its type and its place.
-     *
-     * @param path the path of the function
-     * @param declaration the site that declares it
-     * @return the text, or {@code null} when the document is not loaded
-     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
-     */
-    @Nullable
-    String functionHover(@NotNull final XiniPath path, @NotNull final Site declaration) {
-        final Integer line = this.line(declaration.file(), declaration.span());
-        final CheckType type = this.load.evaluator().get(XiniScriptQueries.KEY_FACTS,
-                new KeyDefinition(new FileKey(this.load.key(), declaration.file()), path)).type();
-        return line == null ? null : HoverText.item("function", path.toString(),
-                type.hasError() ? null : type.name(), declaration.file(), line);
-    }
-
-    /**
      * Returns the site that declares the field, method, variant or local that a site names.
      *
      * @param site the site of the name
@@ -871,14 +857,14 @@ final class NavigationLoad implements AutoCloseable {
     }
 
     /**
-     * Returns the hover text of a field: its type, the struct or variant around it, its documentation and its place.
+     * Describes a field: its type, the struct or variant around it, its documentation and its place.
      *
      * @param field the site of the field's name
      * @return the text, or {@code null} when no loaded file declares the field
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @Nullable
-    String fieldHover(@NotNull final Site.FieldName field) {
+    DocPage fieldHover(@NotNull final Site.FieldName field) {
         final TypeTable types = this.types();
         final String owner = ScriptSites.nameOf(this.load, field.owner());
         final List<TypeTable.Field> fields;
@@ -900,22 +886,24 @@ final class NavigationLoad implements AutoCloseable {
         }
         for (final TypeTable.Field candidate : fields) {
             if (candidate.name().equals(field.name())) {
-                return HoverText.field(field, owner, candidate.type().name(),
-                        ((Site.FieldName) declaration).documentation(), line);
+                return noted(new HoverPages(this).member(DocPage.Kind.FIELD, field.name(), XiniSemanticTokens.FIELD,
+                        ": " + candidate.type().name(),
+                        field.variant() == null ? owner : owner + "::" + field.variant(), declaration.file(),
+                        declaration.span()), ((Site.FieldName) declaration).documentation());
             }
         }
         return null;
     }
 
     /**
-     * Returns the hover text of an enum variant: the variant with its payload and documentation, and its enum.
+     * Describes an enum variant: the variant with its payload and documentation, and its enum.
      *
      * @param variant the site of the variant's name
      * @return the text, or {@code null} when no loaded file declares the variant
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @Nullable
-    String variantHover(@NotNull final Site.VariantName variant) {
+    DocPage variantHover(@NotNull final Site.VariantName variant) {
         final TypeTable.EnumType type = this.types().enumType(variant.item());
         final String owner = ScriptSites.nameOf(this.load, variant.item());
         final Site declaration = this.declared(variant);
@@ -925,11 +913,25 @@ final class NavigationLoad implements AutoCloseable {
         }
         for (final TypeTable.Variant candidate : type.variants()) {
             if (candidate.name().equals(variant.name())) {
-                return HoverText.variant(owner + "::" + candidate.name() + payload(candidate), owner,
-                        this.variantDocumentation(declaration), declaration.file(), line);
+                return noted(new HoverPages(this).member(DocPage.Kind.VARIANT, candidate.name(),
+                        HighlightKind.ENUM_MEMBER, payload(candidate), owner, declaration.file(),
+                        declaration.span()), this.variantDocumentation(declaration));
             }
         }
         return this.itemHover(variant.item());
+    }
+
+    /**
+     * Adds the documentation of a member to its page.
+     *
+     * @param page the page
+     * @param documentation the text of the comment, or {@code null} without one
+     * @return the page, with the text if there is one
+     */
+    @NotNull
+    private static DocPage noted(@NotNull final DocPage page, @Nullable final String documentation) {
+        return documentation == null ? page
+                : page.withText(StrangerMarkdown.description(documentation), StrangerMarkdown.line(documentation));
     }
 
     /**
@@ -970,21 +972,21 @@ final class NavigationLoad implements AutoCloseable {
     }
 
     /**
-     * Returns the hover text of a method or associated function: its signature and its place.
+     * Describes a method or associated function: its signature and its place.
      *
      * @param method the site of the name
      * @return the text, or {@code null} when no loaded file declares the method
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @Nullable
-    String methodHover(@NotNull final Site.MethodName method) {
+    DocPage methodHover(@NotNull final Site.MethodName method) {
         final TypeTable.MethodType type = this.types().method(method.owner(), method.name());
         final String owner = ScriptSites.nameOf(this.load, method.owner());
         final Site declaration = this.declared(method);
         final Integer line = declaration == null ? null : this.line(declaration.file(), declaration.span());
         return type == null || owner == null || line == null ? null
-                : HoverText.item(type.hasSelf() ? "method" : "associated function", owner + "::" + method.name(),
-                type.signature().toString(), declaration.file(), line);
+                : new HoverPages(this).item(DocPage.Kind.METHOD, type.signature().toString(), owner,
+                declaration.file(), declaration.span());
     }
 
     /**
@@ -1065,51 +1067,78 @@ final class NavigationLoad implements AutoCloseable {
     }
 
     /**
-     * Builds the hover of a declaration of the standard library as Markdown: its head as declared, its documentation
-     * and the version that added it.
+     * Describes a declaration of the standard library: its head as declared, its documentation and the version that
+     * added it.
      *
+     * @param context context of the request
      * @param declaration the declaration
      * @param minor the minor version of the language that added it
-     * @return the hover text, or {@code null} when the library has no such part
+     * @return the page, or {@code null} when the library has no such part
      */
     @Nullable
-    static String libraryHover(@NotNull final BuiltinDeclaration declaration, final int minor) {
+    static DocPage libraryHover(@NotNull final FeatureContext context,
+                                @NotNull final BuiltinDeclaration declaration, final int minor) {
         final LibraryPart part = LibraryTexts.find(declaration.source());
-        return part == null ? null : LibraryMarkdown.hover(LibraryDoc.head(part.text(), declaration.range()),
-                LibraryDoc.of(part.text(), declaration.range()), minor, declaration.source());
+        if (part == null) {
+            return null;
+        }
+        final String head = LibraryDoc.head(part.text(), declaration.range());
+        return LibraryMarkdown.page(kind(head), head, LibraryDoc.of(part.text(), declaration.range()), minor,
+                declaration.source(), HoverPages.place(context, declaration), name -> {
+                    final BuiltinDeclaration type = BuiltinSignatures.standard().typeDeclaration(name);
+                    return type == null ? null : HoverPages.place(context, type);
+                });
     }
 
     /**
-     * Builds the hover of a module of the standard library as Markdown: its header line, the documentation of its file
-     * and the version that added it.
+     * Finds what a declaration of the library declares.
+     *
+     * @param head the declaration without its body
+     * @return its kind
+     */
+    @NotNull
+    static DocPage.Kind kind(@NotNull final String head) {
+        final String declared = head.startsWith("pub ") ? head.substring(4).stripLeading() : head;
+        return declared.startsWith("const ") ? DocPage.Kind.CONSTANT
+                : declared.startsWith("enum ") ? DocPage.Kind.ENUM
+                : declared.startsWith("struct ") ? DocPage.Kind.STRUCT
+                : declared.startsWith("type ") ? DocPage.Kind.TYPE
+                : declared.contains("(self") || declared.contains("(mut self") ? DocPage.Kind.METHOD
+                : DocPage.Kind.FUNCTION;
+    }
+
+    /**
+     * Describes a module of the standard library: its header line, the documentation of its file and the version that
+     * added it.
      *
      * @param part the module name under the caret
-     * @return the hover text, or {@code null} when the name is no library module of a single file, or stands in a
+     * @return the page, or {@code null} when the name is no library module of a single file, or stands in a
      *         {@code use} declaration, which never names one
      */
     @Nullable
-    static String libraryModuleHover(@NotNull final Site.ModulePart part) {
+    static DocPage libraryModuleHover(@NotNull final Site.ModulePart part) {
         if (part.target() != null || part.imported() || ModuleName.check(part.module()) != null) {
             return null;
         }
         for (final LibraryPart text : LibraryTexts.parts()) {
             if (text.resource().canonical().equals("xini:" + part.module())) {
-                return LibraryMarkdown.hover("#module xini." + text.module(), LibraryDoc.file(text.text()),
-                        LibraryTexts.moduleMinor(text), text.resource());
+                return LibraryMarkdown.page(DocPage.Kind.MODULE, "#module xini." + text.module(),
+                        LibraryDoc.file(text.text()), LibraryTexts.moduleMinor(text), text.resource(), null,
+                        DocSignature.NO_PLACES);
             }
         }
         return null;
     }
 
     /**
-     * Builds the hover of a script item: what it is, its signature when it is a function, and where it is declared.
+     * Describes a script item: its signature when it is a function, otherwise its declaration, and its place.
      *
      * @param item the item
-     * @return the hover text, or {@code null} when the declaration is not found
+     * @return the page, or {@code null} when the declaration is not found
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @Nullable
-    String itemHover(@NotNull final XiniSymbol.Item item) {
+    DocPage itemHover(@NotNull final XiniSymbol.Item item) {
         final ScriptItems.Declaration declaration = this.declaration(item);
         final XiniDocument file = this.load.graph().find(item.file());
         final String name = ScriptSites.nameOf(this.load, item);
@@ -1119,9 +1148,15 @@ final class NavigationLoad implements AutoCloseable {
         final FunctionSignature signature = item.kind() == ItemKind.FN || item.kind() == ItemKind.EXTERN_FN
                 ? this.types().signature(item)
                 : null;
-        final int line = file.unit().text().lines().lineOf(declaration.nameSpan().start()) + 1;
-        return HoverText.item(item.kind().phrase(), name,
-                signature == null ? null : signature.toString(), item.file(), line);
+        final String head = signature != null ? signature.toString()
+                : HoverPages.head(file.text(), TextRange.of(declaration.span().start(), declaration.span().end()));
+        return new HoverPages(this).item(switch (item.kind()) {
+            case CONST -> DocPage.Kind.CONSTANT;
+            case STRUCT -> DocPage.Kind.STRUCT;
+            case ENUM -> DocPage.Kind.ENUM;
+            case TYPE_ALIAS -> DocPage.Kind.TYPE;
+            default -> DocPage.Kind.FUNCTION;
+        }, head.isEmpty() ? name : head, null, item.file(), declaration.nameSpan());
     }
 
     /**
