@@ -114,8 +114,8 @@ public final class TypeAnnotations {
      *
      * @param entry parsed entry
      * @param minor minor version of the language that the file uses
-     * @param names names of the file, asked only from minor version {@value #RANKED_SINCE} on and only for a name that
-     *         is no primitive type
+     * @param names names of the file, asked only from minor version {@value #RANKED_SINCE} on or for a name with type
+     *         arguments, and only for a name that is no primitive type
      * @param diagnostics active collector
      * @param sourceName display name of the document containing the annotation
      * @return span, usable reference and report count
@@ -150,6 +150,10 @@ public final class TypeAnnotations {
                 if (AnnotationNames.PRELUDE.equals(meaning.module()) && minor < RANKED_SINCE
                         && !view.qualifier().isEmpty()) {
                     reportVersion(view, meaning, minor, diagnostics);
+                    return new Reading(typeSpan, null, 1);
+                }
+                if (isUnknownWithArguments(view, meaning, names)) {
+                    reportUnknown(view, minor, names, diagnostics);
                     return new Reading(typeSpan, null, 1);
                 }
                 final String expected = arityExpectation(view, meaning);
@@ -355,6 +359,50 @@ public final class TypeAnnotations {
             default -> view.hasArguments() && (!AnnotationNames.PRELUDE.equals(meaning.module())
                     || XiniType.builtIn(meaning.name()) != null) ? "takes no types in `<` `>`" : null;
         };
+    }
+
+    /**
+     * Tells whether a name with type arguments names no type at all.
+     *
+     * <p>Another spelling of a list or a map counts as known, because its own report writes out the type.
+     *
+     * @param view syntactic reference
+     * @param meaning meaning of its name
+     * @param names names of the file
+     * @return whether neither the language nor the file has a type of this name
+     */
+    private static boolean isUnknownWithArguments(@NotNull final TypeReferenceView view,
+                                                  @NotNull final AnnotationNames.Meaning meaning,
+                                                  @NotNull final Supplier<AnnotationNames> names) {
+        return view.hasArguments() && meaning.module() == null && XiniType.builtIn(meaning.name()) == null
+                && collectionName(meaning.name()) == null
+                && names.get().find(Normalizer.normalize(meaning.name(), Normalizer.Form.NFC)) == null;
+    }
+
+    /**
+     * Reports an unknown name with type arguments, and offers the type with arguments that is spelled much like it.
+     *
+     * @param view syntactic reference
+     * @param minor minor version of the language that the file uses
+     * @param names names of the file
+     * @param diagnostics active collector
+     */
+    @SuppressWarnings("CheckReturnValue")
+    private static void reportUnknown(@NotNull final TypeReferenceView view, final int minor,
+                                      @NotNull final Supplier<AnnotationNames> names,
+                                      @NotNull final Diagnostics diagnostics) {
+        final SyntaxToken token = Objects.requireNonNull(view.nameToken(), "nameToken");
+        final Diagnostic.Builder builder = Diagnostic.builder(XiniTypeCodes.UNKNOWN_TYPE,
+                XiniTypeCodes.UNKNOWN_TYPE.message(Arg.type("name", ModelReports.bounded(token.text()))))
+                .primary(token.span(), null);
+        final List<String> near = TextFixes.nearest(token.text(), List.of("List", "Map"));
+        if (!near.isEmpty() && view.arguments().size() == ("List".equals(near.getFirst()) ? 1 : 2)
+                && AnnotationNames.PRELUDE.equals(unqualified(near.getFirst(), minor, names).module())) {
+            builder.help("did you mean `" + near.getFirst() + "`?")
+                    .suggest(TextFixes.likely("Change to `" + near.getFirst() + "`",
+                            TextEdit.replace(token.span(), near.getFirst())));
+        }
+        diagnostics.emit(builder.build());
     }
 
     /**
