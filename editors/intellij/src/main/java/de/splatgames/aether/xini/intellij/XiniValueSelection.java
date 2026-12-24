@@ -63,7 +63,8 @@ final class XiniValueSelection implements CommandListener {
             "Add 'return' statement", Pattern.compile("return (.*);"),
             "Create ", Pattern.compile("(todo\\(\\))"),
             "Add the missing ar", Pattern.compile("(todo\\(\\))"),
-            "Change to `", Pattern.compile("(todo\\(\\))"));
+            "Change to `", Pattern.compile("(todo\\(\\))"),
+            "Surround with ", Pattern.compile("(todo\\(\\))"));
 
     /**
      * What the running fix writes, or {@code null} while no such fix runs.
