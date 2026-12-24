@@ -222,6 +222,11 @@ public enum XiniScriptCodes implements CodeDeclaration {
     MALFORMED_UNIT_LITERAL(CodeSpec.of("XINI2324", Severity.ERROR, "malformed unit literal",
             "malformed unit literal {text} of {type}: {reason}")),
     /**
+     * Reports a body that has to give a result and ends without one.
+     */
+    MISSING_RETURN(CodeSpec.of("XINI2325", Severity.ERROR, "body without its result",
+            "missing return statement")),
+    /**
      * Reports a match that has no arm for some value of its scrutinee.
      */
     NON_EXHAUSTIVE_MATCH(CodeSpec.of("XINI2401", Severity.ERROR, "match that does not cover every value",

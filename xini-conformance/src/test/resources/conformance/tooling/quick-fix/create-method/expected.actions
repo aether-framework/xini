@@ -1,2 +1,2 @@
-Create method 'half' in 'Box'	quickfix
+Create method 'half' in 'Box'	quickfix.xini.select.97.6
   4:26-4:26 "\n\n    impl Box { fn half(self) -> int = todo(); }"

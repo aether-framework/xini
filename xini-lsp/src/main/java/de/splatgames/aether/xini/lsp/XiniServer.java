@@ -29,10 +29,12 @@ import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentIdentifie
 import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentItem;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentPositionParams;
 import de.splatgames.aether.nodes.lsp.protocol.rename.LspRenameParams;
+import de.splatgames.aether.xini.lsp.completion.XiniCompletion;
 import de.splatgames.aether.xini.lsp.internal.DocPageJson;
 import de.splatgames.aether.xini.lsp.internal.LibraryDocuments;
 import de.splatgames.aether.xini.model.library.LibraryPart;
 import de.splatgames.aether.xini.model.library.LibraryTexts;
+import de.splatgames.aether.xini.syntax.XiniParseOptions;
 import org.jetbrains.annotations.Blocking;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
@@ -97,7 +99,11 @@ public final class XiniServer {
     @NotNull
     @Contract("-> new")
     public static LanguageServer.Builder builder() {
-        return builder(XiniLanguageFeatures.create());
+        final ClientFrames frames = new ClientFrames();
+        return builder(XiniLanguageFeatures.builder(XiniParseOptions.defaults())
+                .completion(frames, XiniCompletion.TRIGGERS)
+                .build())
+                .onInitialize(frames::learn);
     }
 
     /**

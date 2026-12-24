@@ -23,7 +23,6 @@ import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.ide.ParsedFile;
 import de.splatgames.aether.nodes.ide.WorkspaceEdit;
 import de.splatgames.aether.nodes.ide.assist.CodeAction;
-import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import org.jetbrains.annotations.NotNull;
@@ -127,7 +126,7 @@ final class MistakeActions {
                 final WorkspaceEdit.Builder _ = edit.replace(context.file(),
                         TextRange.of(one.span().start(), one.span().end()), one.replacement());
             }
-            actions.add(CodeAction.of(change.title(), CodeActionKind.QUICK_FIX, edit.build())
+            actions.add(CodeAction.of(change.title(), ValueSelection.of(change.edits(), ChangeProof.TODO), edit.build())
                     .withSolved(List.copyOf(solved)));
         });
         return actions;

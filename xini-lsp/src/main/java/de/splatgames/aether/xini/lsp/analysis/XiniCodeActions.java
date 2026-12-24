@@ -31,9 +31,9 @@ import java.util.Objects;
 import java.util.function.LongSupplier;
 
 /**
- * Offers the changes that a diagnostic does not carry itself: the removal of unused names first, then the repairs of
- * mistakes that take a look at the whole file. Both share one load of the file, one limit of time and the results of
- * the requests before.
+ * Offers the changes that need a look at the file: first those that a diagnostic carries and that are checked or laid
+ * out, then the repairs of mistakes. Both share one load of the file, one limit of time and the results of the requests
+ * before.
  *
  * <h2>Thread safety</h2>
  * Safe for use by several threads.
@@ -80,7 +80,7 @@ public final class XiniCodeActions implements CodeActionProvider {
      * @param context the context of the request
      * @param request the place and the wanted kinds
      * @param diagnostics the diagnostics at the place
-     * @return the changes, those for unused names first
+     * @return the changes, those that a diagnostic carries first
      * @throws NullPointerException if an argument is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
@@ -95,7 +95,7 @@ public final class XiniCodeActions implements CodeActionProvider {
         }
         try (ChangeProof proof = new ChangeProof(context, new ProofTime(context.text().asString(), this.clock),
                 this.checked)) {
-            final List<CodeAction> actions = new ArrayList<>(UnusedNameActions.actions(context, proof, diagnostics));
+            final List<CodeAction> actions = new ArrayList<>(ProvenActions.actions(context, proof, diagnostics));
             actions.addAll(MistakeActions.actions(context, proof, this.including, diagnostics));
             return List.copyOf(actions);
         }

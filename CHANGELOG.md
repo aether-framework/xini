@@ -21,6 +21,8 @@ change what is marked experimental; each such change is listed here with the ste
   What you accept directly behind `=` or the `:` of a type stands with a blank in front of it.
 - Beside `for`, `while`, `if`, `match`, `fn`, `struct`, `enum` and `impl`, completion offers the frame of the
   construct with the caret in its first gap, and a `match` with all its arms for a local whose type lists its cases.
+  A frame is indented as your file is. An editor without snippets gets no frames, and behind `else` only `if` is
+  offered.
 - Completion works inside scripts. Behind a dot stand the fields, keys and methods of the value with their types, behind
   `::` the constants, variants, functions and units of a type or the public names of a module. At a free place your
   locals come first, then the names of the file, those of the language and the keywords, and what fits the expected
@@ -63,7 +65,8 @@ change what is marked experimental; each such change is listed here with the ste
   first, in files of up to 4,000 lines, and offers it only when the mistake is gone, no new one has come, and all other
   keys keep their modifiers and declared types. A request takes about half a second at most: the first change is always
   checked, and what does not fit in the rest of the time comes with the next request at the same place. New code
-  contains `todo()` where you decide, for a value and for a body. A `unit` takes its comments along. Where another file
+  contains `todo()` where you decide, for a value and for a body, and the first `todo()` is selected. A `unit` takes its
+  comments along. Where another file
   of the workspace includes this one and names the key, function or constant, open or closed, a fix that would change
   what that file reads is not offered.
 - *Allow no value with `?`* is no longer offered while a file that includes this one, open or closed, names the key.
@@ -269,6 +272,10 @@ change what is marked experimental; each such change is listed here with the ste
     in `overide port = 80`, the help asks whether you meant `override`. It asks only when the files of the load have no
     other syntax error and no other unknown word, and write neither `secret` nor a word close to it.
     An editor always asks and offers the change.
+- A function or closure without its result is one error at its closing brace, `XINI2325` "missing return
+  statement", no longer a mismatch of types on every line of the body. A wrong last expression is marked alone.
+  The quick fix "Add 'return' statement" writes the line with a value of the declared type and selects the value, so
+  that typing replaces it; where the last statement has the wanted type, "Return this value" is offered as well.
 - The message for a wrong number of arguments writes "1 argument" and "2 arguments", for functions and for types.
 - The warning `XINI2015` says how many scripts of the file will not run and points at the first one, or at its key when the
   value is secret; the editor always shows the script. Before, it pointed at the start of the entry.

@@ -1,6 +1,6 @@
-Create parameter 'limit'	quickfix
+Create parameter 'limit'	quickfix.xini.select.162.6
   5:10-5:10 "limit: int"
   7:17-7:17 "todo()"
-Create function 'limit'	quickfix
+Create function 'limit'	quickfix.xini.select.161.6
   5:26-5:26 "()"
   5:27-5:27 "\n\n    fn limit() -> int = todo();"

@@ -262,7 +262,7 @@ final class ChangeProof implements AutoCloseable {
      * Takes the result of an earlier request, or checks a change if there is time for it.
      *
      * @param edits the edits
-     * @param code the code of the mistake, or an empty text for a removal
+     * @param code the code of the mistake, an empty text for a removal, or {@code as} and the type of a conversion
      * @param check the check
      * @return whether the change is good; {@code false} when nobody knows
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
@@ -288,20 +288,23 @@ final class ChangeProof implements AutoCloseable {
      * @param edits the edits on the text of the editor, which do not overlap; the new expression ends where
      *              the last one ends
      * @param type the type that the new expression has to have
-     * @return whether the changed text loads and the expression has the type
+     * @return whether the changed text loads and the expression has the type; {@code false} too when there was no
+     * time to check
      * @throws NullPointerException if an argument is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     boolean yields(@NotNull final List<TextEdit> edits, @NotNull final String type) {
-        Objects.requireNonNull(type, "type");
-        final Places places = Places.of(this.context.text().asString(), Objects.requireNonNull(edits, "edits"));
-        final Meaning after = this.after(places);
-        if (after == null || this.before == null || !places.addsNoMessage(this.before, after)
-                || !places.keepsKeys(this.before, after, true)) {
-            return false;
-        }
-        final int end = places.after(places.edits().getLast().span().end(), true);
-        return after.types().stream().anyMatch(typed -> typed.end() == end && typed.type().equals(type));
+        Objects.requireNonNull(edits, "edits");
+        return this.check(edits, "as " + Objects.requireNonNull(type, "type"), () -> {
+            final Places places = Places.of(this.context.text().asString(), edits);
+            final Meaning after = this.after(places);
+            if (after == null || this.before == null || !places.addsNoMessage(this.before, after)
+                    || !places.keepsKeys(this.before, after, true)) {
+                return false;
+            }
+            final int end = places.after(places.edits().getLast().span().end(), true);
+            return after.types().stream().anyMatch(typed -> typed.end() == end && typed.type().equals(type));
+        });
     }
 
     /**

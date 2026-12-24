@@ -398,7 +398,9 @@ final class QuickFixServerTest {
                 final LspCodeAction action = offered.stream()
                         .filter(one -> one.title().equals(fix.title())).findFirst().orElseThrow();
 
-                assertThat(action.kind()).isEqualTo("quickfix");
+                // a fix that writes a todo() names it for selection
+                assertThat(action.kind()).matches(fix.after().contains("todo()") && !fix.before().contains("todo()")
+                        ? "quickfix\\.xini\\.select\\.\\d+\\.6" : "quickfix");
                 assertThat(Boolean.TRUE.equals(action.isPreferred())).isEqualTo(fix.preferred());
                 assertThat(action.diagnostics()).isNotEmpty();
                 final String changed = apply(text, action);

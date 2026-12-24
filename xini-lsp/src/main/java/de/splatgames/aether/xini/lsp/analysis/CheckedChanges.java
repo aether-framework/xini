@@ -72,7 +72,7 @@ final class CheckedChanges {
      *
      * @param context the context of the request
      * @param edits the edits of the change
-     * @param code the code of the mistake that the change repairs, or an empty text for a removal
+     * @param code the code of the mistake that the change repairs, or what stands for another check
      * @return whether the change is good, or {@code null} when it was not checked in this state of the workspace
      * @throws NullPointerException if an argument is {@code null}
      */
@@ -87,7 +87,7 @@ final class CheckedChanges {
      *
      * @param context the context of the request
      * @param edits the edits of the change
-     * @param code the code of the mistake that the change repairs, or an empty text for a removal
+     * @param code the code of the mistake that the change repairs, or what stands for another check
      * @param isGood whether the change is good
      * @throws NullPointerException if an argument is {@code null}
      */
@@ -105,7 +105,7 @@ final class CheckedChanges {
      * A checked change.
      *
      * @param edits the edits
-     * @param code the code of the mistake, or an empty text
+     * @param code the code of the mistake, or what stands for another check
      * @author Erik Pförtner
      * @since 0.2.0
      */
