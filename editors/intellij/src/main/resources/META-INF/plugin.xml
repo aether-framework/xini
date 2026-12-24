@@ -108,6 +108,8 @@
                                   implementationClass="de.splatgames.aether.xini.intellij.typing.XiniSmartEnter"/>
         <lang.quoteHandler language="XINI"
                            implementationClass="de.splatgames.aether.xini.intellij.typing.XiniQuoteHandler"/>
+        <lang.surroundDescriptor language="XINI"
+                                 implementationClass="de.splatgames.aether.xini.intellij.XiniSurroundDescriptor"/>
         <lineIndentProvider implementation="de.splatgames.aether.xini.intellij.typing.XiniLineIndentProvider"/>
         <enterBetweenBracesDelegate language="XINI"
                 implementationClass="de.splatgames.aether.xini.intellij.typing.XiniEnterBetweenBraces"/>

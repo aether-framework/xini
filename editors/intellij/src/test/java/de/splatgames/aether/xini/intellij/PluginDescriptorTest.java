@@ -153,6 +153,7 @@ class PluginDescriptorTest {
             "lang.commenter, implementationClass, typing.XiniCommenter",
             "lang.braceMatcher, implementationClass, typing.XiniBraceMatcher",
             "lang.quoteHandler, implementationClass, typing.XiniQuoteHandler",
+            "lang.surroundDescriptor, implementationClass, XiniSurroundDescriptor",
             "lineIndentProvider, implementation, typing.XiniLineIndentProvider",
             "enterBetweenBracesDelegate, implementationClass, typing.XiniEnterBetweenBraces",
             "typingActionsExtension, implementation, typing.XiniTypingActions",
@@ -238,7 +239,8 @@ class PluginDescriptorTest {
     void languageKeys() {
         for (final String tag : List.of("fileType", "lang.parserDefinition", "lang.syntaxHighlighterFactory",
                 "psi.referenceContributor", "lang.psiStructureViewFactory", "lang.commenter", "lang.braceMatcher",
-                "lang.quoteHandler", "completion.contributor", "enterBetweenBracesDelegate", "codeInsight.lineMarkerProvider")) {
+                "lang.quoteHandler", "lang.surroundDescriptor", "completion.contributor", "enterBetweenBracesDelegate",
+                "codeInsight.lineMarkerProvider")) {
             assertEquals("XINI", only(tag).getAttribute("language"), tag);
         }
         assertEquals("XINI", XiniPsiLanguage.INSTANCE.getID());

@@ -23,7 +23,14 @@ import com.intellij.codeInsight.daemon.impl.tooltips.TooltipActionProvider;
 import com.intellij.codeInsight.intention.impl.CachedIntentions;
 import com.intellij.codeInsight.intention.impl.IntentionActionWithTextCaching;
 import com.intellij.codeInsight.intention.impl.ShowIntentionActionsHandler;
+import com.intellij.codeInsight.generation.surroundWith.SurroundWithHandler;
+import com.intellij.ide.DataManager;
 import com.intellij.lang.annotation.HighlightSeverity;
+import com.intellij.openapi.actionSystem.ActionPlaces;
+import com.intellij.openapi.actionSystem.ActionUiKind;
+import com.intellij.openapi.actionSystem.AnAction;
+import com.intellij.openapi.actionSystem.AnActionEvent;
+import com.intellij.openapi.actionSystem.ex.ActionUtil;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.command.undo.UndoManager;
@@ -38,6 +45,7 @@ import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiFile;
+import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -47,6 +55,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -137,6 +146,7 @@ final class QuickFixChecks {
         this.checkShownOnce();
         this.checkFixes();
         this.checkSelected();
+        this.checkSurround();
         this.checkPlaces();
         this.checkLists();
         this.checkEditInBetween();
@@ -234,6 +244,119 @@ final class QuickFixChecks {
     }
 
     /**
+     * Checks that selected statements get an {@code if} around them, from the list and from Code | Surround With.
+     *
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkSurround() throws Exception {
+        final String title = "Surround with 'if'";
+        final String before = HEAD + "script {\n    fn g(n: int) {}\n    fn f() {\n        g(1);\n        g(2);\n"
+                + "        g(3);\n    }\n}\n";
+        final String after = HEAD + "script {\n    fn g(n: int) {}\n    fn f() {\n        if todo() {\n"
+                + "            g(1);\n            g(2);\n        }\n        g(3);\n    }\n}\n";
+        final int start = before.indexOf("g(1)");
+        final int end = before.indexOf("\n        g(3)");
+
+        final Editor listed = this.open("surround.xini", "|" + before);
+        this.select(listed, start, end);
+        this.check.expect("the list offers for a selection: " + title,
+                LibraryIdeCheck.await(WAIT, () -> this.titles(listed).contains(title)), this.titles(listed));
+        // Only now is it certain that the server knows the file, and that a missing entry is its answer.
+        this.select(listed, start, start);
+        this.check.expect("without a selection the list has no: " + title, !this.titles(listed).contains(title),
+                this.titles(listed));
+        this.select(listed, start, end);
+        this.check.expect("the list offers again for a selection: " + title,
+                LibraryIdeCheck.await(WAIT, () -> this.titles(listed).contains(title)), this.titles(listed));
+        this.accept(listed, title);
+        this.expectSurrounded(listed, "the list", before, after);
+
+        // A file of its own: written to the disk again with the same text, a file gets a version of which the server
+        // hears nothing, and the platform then drops its actions.
+        final Editor menu = this.open("surround-with.xini", "|" + before);
+        this.select(menu, start, end);
+        final List<AnAction> found = new ArrayList<>();
+        final Callable<Boolean> offered = () -> {
+            found.clear();
+            this.surroundings(menu).stream().filter(action -> "1. if".equals(name(action))).forEach(found::add);
+            return found.size() == 1;
+        };
+        this.check.expect("Surround With offers an if", LibraryIdeCheck.await(WAIT, offered),
+                this.surroundings(menu).stream().map(QuickFixChecks::name).toList());
+        this.select(menu, start, start + 1);
+        this.check.expect("Surround With leaves out a part of a statement", !offered.call(),
+                this.surroundings(menu).stream().map(QuickFixChecks::name).toList());
+        this.select(menu, start, end);
+        this.check.expect("Surround With offers the if again", LibraryIdeCheck.await(WAIT, offered),
+                this.surroundings(menu).stream().map(QuickFixChecks::name).toList());
+        if (!found.isEmpty()) {
+            ApplicationManager.getApplication().invokeAndWait(() -> ActionUtil.performAction(found.getFirst(),
+                    AnActionEvent.createEvent(DataManager.getInstance().getDataContext(menu.getContentComponent()),
+                            null, ActionPlaces.UNKNOWN, ActionUiKind.NONE, null)));
+            this.expectSurrounded(menu, "Surround With", before, after);
+        }
+    }
+
+    /**
+     * Checks a text with a new {@code if} and takes it back.
+     *
+     * @param editor the editor
+     * @param way what wrote the {@code if}
+     * @param before the text without it
+     * @param after the text with it
+     * @throws Exception if the IDE cannot answer
+     */
+    private void expectSurrounded(@NotNull final Editor editor, @NotNull final String way,
+                                  @NotNull final String before, @NotNull final String after) throws Exception {
+        this.expectText(editor, way + " puts an if around the statements", after);
+        this.check.expect(way + " selects the condition", LibraryIdeCheck.await(WAIT,
+                () -> "todo()".equals(selected(editor))), selected(editor));
+        ApplicationManager.getApplication().invokeAndWait(() -> UndoManager.getInstance(this.project)
+                .undo(FileEditorManager.getInstance(this.project).getSelectedEditor()));
+        this.expectText(editor, "the if of " + way + " is taken back in one step", before);
+    }
+
+    /**
+     * Returns the entries of Code | Surround With.
+     *
+     * @param editor editor with a selection
+     * @return the entries in their order
+     * @throws Exception if the IDE cannot answer
+     */
+    @NotNull
+    private List<AnAction> surroundings(@NotNull final Editor editor) throws Exception {
+        final PsiFile file = this.file(editor);
+        return LibraryIdeCheck.read(() -> Objects.requireNonNullElse(
+                SurroundWithHandler.buildSurroundActions(this.project, editor, file), List.<AnAction>of()));
+    }
+
+    /**
+     * Returns the text of an action.
+     *
+     * @param action the action
+     * @return its text without the mark of the mnemonic, or nothing
+     */
+    @NotNull
+    private static String name(@NotNull final AnAction action) {
+        return Objects.requireNonNullElse(action.getTemplatePresentation().getText(), "")
+                .replace(String.valueOf(UIUtil.MNEMONIC), "");
+    }
+
+    /**
+     * Selects a part of a text.
+     *
+     * @param editor the editor
+     * @param start start of the part
+     * @param end end of the part, where the caret goes
+     */
+    private void select(@NotNull final Editor editor, final int start, final int end) {
+        ApplicationManager.getApplication().invokeAndWait(() -> {
+            editor.getCaretModel().moveToOffset(end);
+            editor.getSelectionModel().setSelection(start, end);
+        });
+    }
+
+    /**
      * Returns what is selected.
      *
      * @param editor the editor
@@ -267,9 +390,14 @@ final class QuickFixChecks {
         }), this.messages(other));
         this.check.expect("another line does not offer the fix", !this.titles(other).contains(title),
                 this.titles(other));
-        final TooltipAction action = this.tooltip(other);
-        if (action != null) {
-            ApplicationManager.getApplication().invokeAndWait(() -> action.execute(other, null));
+        // The messages may be drawn anew at this moment, and then none shows a fix for a while.
+        final AtomicReference<TooltipAction> action = new AtomicReference<>();
+        this.check.expect("the message still shows its fix", LibraryIdeCheck.await(WAIT, () -> {
+            action.set(this.tooltip(other));
+            return action.get() != null;
+        }), this.messages(other));
+        if (action.get() != null) {
+            ApplicationManager.getApplication().invokeAndWait(() -> action.get().execute(other, null));
         }
         this.expectText(other, "a fix is accepted from the message", fixed);
 

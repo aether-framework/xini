@@ -591,6 +591,56 @@ final class QuickFixServerTest {
                         "script {\n    const N: int = 1;\n}\nn: int = 3\na: int = ${ <|>cost(self.n, N) }\n",
                         "script {\n    const N: int = 1;\n\n    fn cost(n: int, value: int) -> int = todo();\n}\n"
                                 + "n: int = 3\na: int = ${ cost(self.n, N) }\n"),
+                new Fix("Declare variable with 'let'", false,
+                        "a = ${ <|>var n = 1; n }\n",
+                        "a = ${ let n = 1; n }\n"),
+                new Fix("Declare variable with 'let'", false,
+                        "a = ${ <|>var n = 1; n += 1; n }\n",
+                        "a = ${ let mut n = 1; n += 1; n }\n"),
+                new Fix("Declare variable with 'let'", false,
+                        "a = ${ <|>val n: int = 1; n }\n",
+                        "a = ${ let n: int = 1; n }\n"),
+                new Fix("Declare variable with 'let'", false,
+                        "script { fn q() -> int { <|>const n = 1; n } }\na = ${ q() }\n",
+                        "script { fn q() -> int { let n = 1; n } }\na = ${ q() }\n"),
+                new Fix("Change to 'Mode::Fast'", false,
+                        "script { enum Mode { Fast, Slow } fn q() -> Mode = <|>Fast; }\na = ${ q() == Mode::Fast }\n",
+                        "script { enum Mode { Fast, Slow } fn q() -> Mode = Mode::Fast; }\n"
+                                + "a = ${ q() == Mode::Fast }\n"),
+                new Fix("Change to 'Mode::Slow'", false,
+                        "script { enum Mode { Fast, Slow }\n"
+                                + "    fn q(m: Mode) -> int = match m { Mode::Fast => 1, <|>Slow => 2 }; }\n"
+                                + "a = ${ q(Mode::Fast) }\n",
+                        "script { enum Mode { Fast, Slow }\n"
+                                + "    fn q(m: Mode) -> int = match m { Mode::Fast => 1, Mode::Slow => 2 }; }\n"
+                                + "a = ${ q(Mode::Fast) }\n"),
+                new Fix("Convert 'n' to 'double'", false,
+                        "script { fn q(n: int) -> double = <|>n * 1.5; }\na = ${ q(2) }\n",
+                        "script { fn q(n: int) -> double = n.to<double>() * 1.5; }\na = ${ q(2) }\n"),
+                new Fix("Convert 'n + 1' to 'long'", false,
+                        "script { fn q(n: int, m: long) -> boolean = <|>m > n + 1; }\na = ${ q(2, 3L) }\n",
+                        "script { fn q(n: int, m: long) -> boolean = m > (n + 1).to<long>(); }\na = ${ q(2, 3L) }\n"),
+                new Fix("Write value into the text", false,
+                        "script { fn q(n: int) -> string = <|>\"n: \" + n; }\na = ${ q(2) }\n",
+                        "script { fn q(n: int) -> string = \"n: \\{n}\"; }\na = ${ q(2) }\n"),
+                new Fix("Write value into the text", false,
+                        "a = ${ <|>self.b * 2 + \" pieces\" }\nb: int = 3\n",
+                        "a = ${ \"\\{self.b * 2} pieces\" }\nb: int = 3\n"),
+                new Fix("Write comment with '#'", false,
+                        "<|>// how many\nport = 1\n",
+                        "# how many\nport = 1\n"),
+                new Fix("Write comment with '#'", false,
+                        "port = 1\n  <|>//define later = 5\n",
+                        "port = 1\n  # define later = 5\n"),
+                new Fix("Change type to 'long'", false,
+                        "port: int = <|>3000000000\n",
+                        "port: long = 3000000000\n"),
+                new Fix("Change type to 'long'", false,
+                        "port: int = <|>5L\n",
+                        "port: long = 5L\n"),
+                new Fix("Change type to 'long'", false,
+                        "a = ${ let n: int = <|>3000000000; n }\n",
+                        "a = ${ let n: long = 3000000000; n }\n"),
                 new Fix("Create constant 'LIMIT'", false,
                         "script {\n    fn q() -> int = <|>LIMIT;\n}\na = ${ q() }\n",
                         "script {\n    const LIMIT: int = todo();\n    fn q() -> int = LIMIT;\n}\na = ${ q() }\n"),
@@ -1239,6 +1289,16 @@ final class QuickFixServerTest {
     @NotNull
     static Stream<Arguments> unsureMistakes() {
         return Stream.of(
+                Arguments.of(HEAD + "a: int = ${ let n: int = <|>3000000000; n }\n", "Change type"),
+                Arguments.of(HEAD + "port: int = <|>99999999999999999999\n", "Change type"),
+                Arguments.of(HEAD + "script { fn q(n: int, m: float) -> float = <|>n * m; }\n", "Convert"),
+                Arguments.of(HEAD + "script { fn q(n: int, m: double) -> int = <|>n * m; }\n", "Convert"),
+                Arguments.of(HEAD + "script { fn q(n: int, s: string) -> boolean = <|>n == s; }\n", "Convert"),
+                Arguments.of(HEAD + "script { fn q(n: int) -> string = <|>\"n: \" /* keep */ + n; }\n",
+                        "Write value"),
+                Arguments.of(HEAD + "script { fn q(n: int, s: string) -> string = <|>s + n; }\n", "Write value"),
+                Arguments.of(HEAD + "script { fn q() { <|>var = 1; } }\n", "Declare variable"),
+                Arguments.of(HEAD + "a: int = <|>5 // five\n", "Write comment"),
                 Arguments.of("#xini 1\n<|>required port: int\n", "Add value"),
                 Arguments.of(HEAD + "<|>required [s]\n", "Add value"),
                 Arguments.of(HEAD + "<|>required port: int\n#if DEBUG == 1\nport = 1\n#endif\n", "Add value"),
@@ -1404,7 +1464,24 @@ final class QuickFixServerTest {
                 Arguments.of("script { struct Box { x: int } impl Box { fn a(self) -> int { "
                                 + "<|let x = 2;|> self.x } } }\n",
                         "script { struct Box { x: int } impl Box { fn a(self) -> int { "
-                                + "if todo() { let x = 2; } self.x } } }\n"));
+                                + "if todo() { let x = 2; } self.x } } }\n"),
+                // a computed value holds statements without a block of its own
+                Arguments.of("a = ${ let mut x = 1; <|x = 2;|> x }\n",
+                        "a = ${ let mut x = 1; if todo() { x = 2; } x }\n"),
+                Arguments.of("a = ${ <|let mut x = 1; x = 2;|> 3 }\n",
+                        "a = ${ if todo() { let mut x = 1; x = 2; } 3 }\n"),
+                Arguments.of("a = ${\n    let mut x = 1;\n    <|x = 2;\n    x += 1;|>\n    x\n}\n",
+                        "a = ${\n    let mut x = 1;\n    if todo() {\n        x = 2;\n        x += 1;\n    }\n"
+                                + "    x\n}\n"),
+                Arguments.of("[s]\na = ${ let mut x = 1; if true { <|x = 2;|> } x }\n",
+                        "[s]\na = ${ let mut x = 1; if true { if todo() { x = 2; } } x }\n"),
+                Arguments.of("a = ${ let x = 1; <|let x = 2;|> x }\n", ""),
+                Arguments.of("a = ${ <|let x = 2;|> x }\n", ""),
+                Arguments.of("a = ${ let mut x = 1; <|x = 2; x|> }\n", ""),
+                Arguments.of("a = ${ let mut x = 1; x = 2; <|x|> }\n", ""),
+                Arguments.of("a = ${ <|1|> }\n", ""),
+                Arguments.of("a = <|${ let mut x = 1; x = 2; x }|>\n", ""),
+                Arguments.of("a = ${ let mut x = 1; <|x = 2; x }\nb = 2|>\n", ""));
     }
 
     @ParameterizedTest(name = "[{index}]")
@@ -1749,8 +1826,8 @@ final class QuickFixServerTest {
     }
 
     @ParameterizedTest(name = "a load takes {0} ms: {1} offers")
-    @DisplayName("a request has half a second for its checks")
-    @CsvSource({"40, 4", "1000, 1"})
+    @DisplayName("a request has half a second for three checks and a fifth of a second for more")
+    @CsvSource({"10, 4", "40, 3", "1000, 1"})
     void timeOfRequest(final long load, final int offers) {
         final String text = HEAD + "script { fn f() -> int { if 20 >= asdasd { 0 } else { 5 } } }\n";
         final AtomicLong clock = new AtomicLong();
@@ -1761,6 +1838,31 @@ final class QuickFixServerTest {
             client.open(URI, "xini", text);
             assertThat(actions(client, text, text.indexOf("asdasd"), "", client.awaitDiagnostics(URI).diagnostics()))
                     .hasSize(offers);
+        }
+    }
+
+    @Test
+    @DisplayName("requests at several places of a long file offer the same as requests in a file of its own")
+    void severalPlaces() {
+        final StringBuilder keys = new StringBuilder();
+        for (int key = 0; key < 400; key++) {
+            keys.append("key").append(key).append(": int = ").append(key).append('\n');
+        }
+        final String text = HEAD + "[a]\nport: int = \"5\"\n[b]\nhost: boolean = \"true\"\n[c]\n" + keys;
+        try (LspTestClient client = start(text)) {
+            final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
+            for (int round = 0; round < 2; round++) {
+                assertThat(actions(client, text, text.indexOf("\"5\""), "", shown)).extracting(LspCodeAction::title)
+                        .containsExactly("Change type to 'string'", "Change to '5'");
+                assertThat(actions(client, text, text.indexOf("\"true\""), "", shown))
+                        .extracting(LspCodeAction::title)
+                        .containsExactly("Change type to 'string'", "Change to 'true'");
+            }
+            // now another place needs the type of the first key
+            final String edited = text.replace("[b]\n", "[b]\nsum: int = ${ root.a.port + 1 }\n");
+            client.change(URI, List.of(new LspContentChange(null, edited)));
+            assertThat(actions(client, edited, edited.indexOf("\"5\""), "", client.awaitDiagnostics(URI)
+                    .diagnostics())).extracting(LspCodeAction::title).containsExactly("Change to '5'");
         }
     }
 

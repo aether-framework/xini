@@ -61,17 +61,23 @@ change what is marked experimental; each such change is listed here with the ste
   `5`, `"true"` becomes `true`, and `5.0` becomes `5` for an `int`. A `required` key that no other file includes gets a
   value of its own instead.
 - Statements that you select in a script can be put into an `if`, where that takes nothing from the lines behind them.
+  In IntelliJ IDEA the entry stands in the list of *Alt+Enter* and under *Code | Surround With* (`Ctrl+Alt+T`), and the
+  condition is selected so that you can type yours.
 - An unknown type of a key gets the fix that fits its value: a similar type, a new enum for a word, a new quantity type
   for `5km`, and `int` for `1`, because a struct or an enum cannot hold a number.
 - In a file of thousands of lines the first *Alt+Enter* shows more of its fixes at once: a check leaves out the plain
   keys that nothing else names. A type that is nearly the name of a public one in an included file gets that one first,
   and the title names the file.
+- *Alt+Enter* knows more mistakes that people bring from other languages: `let` for `var`, `val` and `const` in a block,
+  `Mode::Fast` for a lone `Fast`, a conversion for `n * 1.5`, `"n: \{n}"` for `"n: " + n`, `#` for a comment that begins
+  with `//` outside scripts, and `long` for an `int` whose number is too large. *Surround with `if`* also takes whole
+  statements directly in `${ }`.
 - More fixes for *Alt+Enter*: add the missing argument or remove the one too many; give a declaration the type of its
   value; move a `unit` out of `script { }`; write `s` for `5sec`; remove a match arm that never runs or the second line
   of a key; use the key that a deprecation recommends; write `string` for `String`. The editor applies each in memory
   first, in files of up to 4,000 lines, and offers it only when the mistake is gone, no new one has come, and all other
-  keys keep their modifiers and declared types. A request takes about half a second at most: the first change is always
-  checked, and what does not fit in the rest of the time comes with the next request at the same place. New code
+  keys keep their modifiers and declared types. The first change is always checked, two more have half a second, and further
+  ones a fifth of a second; the rest comes with the next request at the same place. New code
   contains `todo()` where you decide, for a value and for a body, and the first `todo()` is selected. A `unit` takes its
   comments along. Where another file
   of the workspace includes this one and names the key, function or constant, open or closed, a fix that would change

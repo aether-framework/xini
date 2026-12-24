@@ -93,12 +93,12 @@ final class EditorFixesSweepTest {
     /**
      * Fewest fixes that the files get.
      */
-    private static final int MINIMUM_FIXES = 520;
+    private static final int MINIMUM_FIXES = 540;
 
     /**
      * Fewest kinds of fixes, by the title up to the first name in it.
      */
-    private static final int MINIMUM_KINDS = 46;
+    private static final int MINIMUM_KINDS = 50;
 
     /**
      * A module.
@@ -235,7 +235,19 @@ final class EditorFixesSweepTest {
             "fn a() -> int { let x = 1; let x = 2; let y = x; x }", "fn a() -> int { let x = 1; let x = 2; gone(x) }",
             "fn b(x: int) -> int { let x = x * 2; x }", "fn a() -> int { let LIMIT = 2; LIMIT }",
             "fn a() -> string { let x = 1; let x = 2; \"is \\{x}\" }",
-            "fn b(x: int) -> int {\n    let mut k = x;\n    k += 1;\n    k = k * 2; // keep three\n    k\n}");
+            "fn b(x: int) -> int {\n    let mut k = x;\n    k += 1;\n    k = k * 2; // keep three\n    k\n}",
+            "a: int = ${ var n = 1; n }", "a: int = ${ var n = 1; n = 2; n }", "a: int = ${ val n: int = 1; n }",
+            "fn a() -> int { const n = 1; n }", "a: int = ${ var /* keep three */ n = 1; n }",
+            "script { enum Kind { Old, New } fn kind() -> Kind = Old; }\na = ${ kind() == Kind::New }",
+            "script { enum Kind { Old, New } fn kind(k: Kind) -> int = match k { Kind::Old => 1, New => 2 }; }\n"
+                    + "a: int = ${ kind(Kind::New) }",
+            "n: int = 3\na: double = ${ self.n * 1.5 }", "n: long = 3\na = ${ 1 + 2 < self.n /* keep three */ }",
+            "n: float = 3\na: double = ${ 1.5 - -self.n }", "n: int = 3\na: string = ${ \"n: \" + self.n }",
+            "n: int = 3\na: string = ${ \"\\{self.n}, \" + (self.n + 1) + \" pieces\" }",
+            "n: int = 3\na: string = ${ self.n + \" pieces\" /* keep three */ }", "// keep three\na = 1",
+            "//define keep three = 1\na = 1", "a: int = 3000000000", "a: int = 5L",
+            "n: int = 3000000000\na: int = ${ self.n }", "a = ${ let n: int = 3000000000; n }",
+            "a = ${ let k = 1; let n = k + 1; assert(n < 2, \"x\"); 3 }");
 
     /**
      * Where the line stands.
@@ -325,7 +337,8 @@ final class EditorFixesSweepTest {
                 "Create method ", "Change to ", "Surround with ", "Add value and remove ",
                 "Move unit out of the script", "Add missing argument as ", "Remove last argument",
                 "Change type to ", "Remove arm that never runs", "Remove second ",
-                "Allow no value with ");
+                "Allow no value with ", "Declare variable with ", "Convert ", "Write value into the text",
+                "Write comment with ");
     }
 
     /**
