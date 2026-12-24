@@ -303,7 +303,8 @@ public final class TypeChecker {
         this.environment = environment;
         this.references = new References(environment);
         this.budget = environment.budget();
-        this.reports = new CheckReports(environment.diagnostics(), environment.isMasked());
+        this.reports = new CheckReports(environment.diagnostics(), environment.isMasked(),
+                environment.keepsStarts());
         final Conversions conversions = new Conversions(environment.types(), environment.minor());
         this.inference = new Inference(this.reports, conversions,
                 name -> PreludeNames.isHidden(environment.scopes(), environment.file(), name));
@@ -1123,6 +1124,9 @@ public final class TypeChecker {
     Draft expression(@NotNull final ExprView view, @NotNull final Expectation<CheckType> expected) {
         final Span span = view.syntax().span();
         this.budget.step();
+        if (spansLines(view.syntax())) {
+            this.reports.narrow(span, mark(view.syntax()));
+        }
         if (!this.enter(span)) {
             return Draft.error(span);
         }
@@ -1139,6 +1143,137 @@ public final class TypeChecker {
         } finally {
             this.leave();
         }
+    }
+
+    /**
+     * Reports whether a piece of source goes over several lines, without the blank lines and comments around it. A
+     * report about such a piece marks one part of it.
+     *
+     * @param node the piece of source
+     * @return {@code true} if a line ends inside it
+     * @throws NullPointerException if {@code node} is {@code null}
+     * @since 0.2.0
+     */
+    @ApiStatus.Internal
+    public static boolean spansLines(@NotNull final SyntaxNode node) {
+        return spansLines(node.text());
+    }
+
+    /**
+     * Reports whether a text holds a line break, which is a line feed or a carriage return.
+     *
+     * @param text the text
+     * @return {@code true} if a line ends inside it
+     * @throws NullPointerException if {@code text} is {@code null}
+     * @since 0.2.0
+     */
+    @ApiStatus.Internal
+    public static boolean spansLines(@NotNull final String text) {
+        return text.indexOf('\n') >= 0 || text.indexOf('\r') >= 0;
+    }
+
+    /**
+     * Returns where a report about a piece of source that goes over several lines points: at the part of an expression
+     * or a statement that stands for it, and at the first token of everything else, as far as its first line goes.
+     *
+     * @param node the piece of source, which has a token
+     * @return the mark, which lies on one line
+     * @throws NullPointerException if {@code node} is {@code null}
+     * @since 0.2.0
+     */
+    @ApiStatus.Internal
+    @NotNull
+    public static Span mark(@NotNull final SyntaxNode node) {
+        final SyntaxToken token;
+        if (ExprView.TYPE.accepts(node.kind())) {
+            token = anchor(ExprView.TYPE.cast(node));
+        } else if (StmtView.TYPE.accepts(node.kind())) {
+            token = anchor(StmtView.TYPE.cast(node));
+        } else {
+            token = Objects.requireNonNull(node.firstToken(), "firstToken");
+        }
+        return firstLine(token);
+    }
+
+    /**
+     * Returns the span of a token up to its first line break, which a text in triple quotes has inside it.
+     *
+     * @param token the token
+     * @return its span, or the part of it that lies on its first line
+     * @throws NullPointerException if {@code token} is {@code null}
+     * @since 0.2.0
+     */
+    @ApiStatus.Internal
+    @NotNull
+    public static Span firstLine(@NotNull final SyntaxToken token) {
+        final String text = token.text();
+        int length = 0;
+        while (length < text.length() && text.charAt(length) != '\n' && text.charAt(length) != '\r') {
+            length++;
+        }
+        final Span span = token.span();
+        return length == text.length() ? span : new Span(span.unit(), span.start(), span.start() + length);
+    }
+
+    /**
+     * Returns the token that stands for an expression in a report: the operator of an operation, the name of a
+     * member, a call or a struct, the parenthesis of a call of a computed value, and the first token of everything
+     * else, which is the keyword of {@code if},
+     * {@code match} and of a loop.
+     *
+     * @param view the expression, which has a token
+     * @return the token
+     * @since 0.2.0
+     */
+    @NotNull
+    private static SyntaxToken anchor(@NotNull final ExprView view) {
+        final SyntaxToken token = switch (view) {
+            case final BinaryExprView binary -> binary.operator();
+            case final MethodCallExprView call -> call.nameToken();
+            case final FieldExprView field -> field.nameToken();
+            case final TryExprView attempt -> attempt.syntax().lastToken();
+            case final NameExprView name -> name.names().isEmpty() ? null : name.names().getLast();
+            case final CallExprView call -> {
+                final ExprView callee = call.callee();
+                if (callee instanceof NameExprView || callee instanceof FieldExprView) {
+                    yield anchor(callee);
+                }
+                // the call of a computed value: the callee can be another call, which is not the one that is wrong
+                final SyntaxNode list = call.syntax().child(XiniKind.ARG_LIST.kind());
+                yield list == null ? null : list.firstToken();
+            }
+            case final StructExprView struct -> {
+                final NameExprView name = struct.name();
+                yield name == null ? null : anchor(name);
+            }
+            default -> null;
+        };
+        return token != null ? token : Objects.requireNonNull(view.syntax().firstToken(), "firstToken");
+    }
+
+    /**
+     * Returns the token that stands for a statement in a report: the operator of an assignment, what stands for the
+     * expression of an expression statement, and the first token of every other statement.
+     *
+     * @param view the statement, which has a token
+     * @return the token
+     * @since 0.2.0
+     */
+    @NotNull
+    private static SyntaxToken anchor(@NotNull final StmtView view) {
+        if (view instanceof final AssignStmtView assign) {
+            final SyntaxToken operator = assign.operator();
+            if (operator != null) {
+                return operator;
+            }
+        }
+        if (view instanceof final ExprStmtView statement) {
+            final ExprView expression = statement.expression();
+            if (expression != null) {
+                return anchor(expression);
+            }
+        }
+        return Objects.requireNonNull(view.syntax().firstToken(), "firstToken");
     }
 
     /**
@@ -1169,7 +1304,8 @@ public final class TypeChecker {
             case final BlockExprView block -> {
                 final Draft node = this.block(block.statements(), block.tail(), span, expected, false);
                 // what the parser could not read may have been the value, and it was reported already
-                node.closing = unfinished(block.syntax()) ? null : BlockValues.closingBrace(block.syntax());
+                node.closing = unfinished(block.syntax()) ? null : this.environment.keepsStarts()
+                        ? block.syntax().span() : BlockValues.closingBrace(block.syntax());
                 node.result = BlockValues.givesResult(block.syntax(), this.functionBody);
                 node.library = node.result && !node.flag && this.meansLibrary("todo") && this.meansLibrary("None");
                 yield node;
@@ -1894,6 +2030,9 @@ public final class TypeChecker {
         this.budget.step();
         if (view instanceof EmptyStmtView) {
             return null;
+        }
+        if (spansLines(view.syntax())) {
+            this.reports.narrow(span, mark(view.syntax()));
         }
         if (!this.enter(span)) {
             return Draft.with(Draft.Kind.EXPR, span, CheckType.UNIT, Draft.error(span));

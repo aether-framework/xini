@@ -358,7 +358,7 @@ public final class SecretSummaries {
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      * @since 0.1.1
      */
-    private static boolean mentionsSecret(@NotNull final XiniSourceGraph graph,
+    static boolean mentionsSecret(@NotNull final XiniSourceGraph graph,
                                           @NotNull final Cancellation cancellation) {
         final Set<SourceId> searched = new HashSet<>();
         for (final SourceUnit unit : graph.sources().units()) {
