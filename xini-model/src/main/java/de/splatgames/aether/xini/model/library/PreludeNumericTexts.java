@@ -50,38 +50,83 @@ final class PreludeNumericTexts {
         return """
 #xini 1.1
 #module xini.prelude
-//! Numbers without a fixed size. Scripts read, compare and print them. They have no arithmetic and no conversions to
-//! other number types yet.
+//! Numbers without a fixed size: [decimal] for fractions and [bigint] for whole numbers.
+//!
+//! Both carry a number from the file to the application without changing it. Scripts read, compare and print them. They
+//! have no arithmetic and no conversions to other number types yet. To calculate, take [long] or [double].
 //!
 //! @author Erik Pförtner
 
 script {
-    /// A whole number of any size. A number has this type only where it is declared, as with `x: bigint`.
+    /// A whole number of any size.
+    ///
+    /// Take it for a number that no [long] and no [u64] can hold, such as a key of a cipher or an identifier of 128
+    /// bits. For everything smaller the sized types are the better choice, because scripts can calculate with them.
+    ///
+    /// A number is a `bigint` only where that is declared, as with `x: bigint`. Without the type a number beyond the
+    /// range of [u64] is read as text, with the warning `XINI1020`. The bases `0x`, `0o` and `0b` and the separator `_`
+    /// work as at an [int]. A fraction or a suffix is the error `XINI1102`.
+    ///
+    /// Scripts can compare, sort and print a `bigint`, but not calculate with it: an operator such as `+` is the error
+    /// `XINI2307`, and [numeric::to] does not know the type. A number that is small enough becomes an [int] by way of
+    /// its text, with [string::parse]. A literal in a script reaches only to the largest `u64`; a larger number to
+    /// compare with stands in a key of its own.
     ///
     /// ```xini
     /// #xini 1
     /// #scripts allow
     ///
-    /// [demo]
-    /// x: bigint = 123456789012345678901234567890
-    /// text = ${ self.x.to_string() } # "123456789012345678901234567890"
+    /// [license]
+    /// serial: bigint = 123456789012345678901234567890
+    /// limit: bigint = 200000000000000000000000000000
+    /// text = ${ self.serial.to_string() } # "123456789012345678901234567890"
+    /// valid = ${ self.serial > 0 && self.serial < self.limit } # true
     /// ```
+    ///
+    /// A host reads the value as a Java `BigInteger` with `getBigInt`. `getInt` and `getLong` read it while it fits,
+    /// and fail with `XINI5002` otherwise.
+    ///
+    /// @see long
+    /// @see u64
+    /// @see decimal
     #[intrinsic]
     pub type bigint;
 
-    /// A decimal number of any size that keeps its digits: `1.50` stays `1.50`. A number has this type only where it is
-    /// declared, as with `x: decimal`.
+    /// A decimal number of any size that keeps its digits: `1.50` stays `1.50`.
     ///
-    /// Comparisons look at the number alone, so `1.50` equals `1.5`.
+    /// Take it for prices, rates and other amounts that must arrive in the application exactly as they are written. A
+    /// [double] rounds them to a binary fraction; a `decimal` has no such error and no fixed range.
+    ///
+    /// A number is a `decimal` only where that is declared, as with `price: decimal = 1.50`; without the type it is a
+    /// [double]. Whole numbers, exponents, `_` and a sign are fine: `3`, `1e3`, `1_000.50`. A number with a suffix,
+    /// `NaN` and `Infinity` are the error `XINI1102`.
+    ///
+    /// Scripts can compare, sort and print a `decimal`, but not calculate with it: `+`, `-`, `*` and `/` are the error
+    /// `XINI2307`, and [numeric::to] does not know the type. Calculate in the application, or, where rounding does no
+    /// harm, read the text as a [double] with [string::parse].
+    ///
+    /// Comparisons look at the number alone, so `1.50` equals `1.5`. A literal beside a `decimal` becomes one too, as
+    /// in `self.price >= 5`. `to_string` keeps the zeros at the end and writes `1e3` as `1E+3`.
     ///
     /// ```xini
     /// #xini 1
     /// #scripts allow
     ///
-    /// [demo]
-    /// price: decimal = 1.50
-    /// text = ${ self.price.to_string() } # "1.50"
+    /// [shop]
+    /// price: decimal = 19.90
+    /// shipping_free_from: decimal = 50
+    /// same = ${ self.price == 19.9 } # true
+    /// free = ${ self.price >= self.shipping_free_from } # false
+    /// label = ${ "\\{self.price} EUR" } # "19.90 EUR"
+    /// highest = ${ max(self.price, 5) } # 19.90
     /// ```
+    ///
+    /// A host reads the value as a Java `BigDecimal` with `getDecimal`, with all its digits: `1.50` has the scale 2.
+    /// Java's `equals` tells `1.50` and `1.5` apart, so compare there with `compareTo`.
+    ///
+    /// @see double
+    /// @see bigint
+    /// @see max
     #[intrinsic]
     pub type decimal;
 }
@@ -102,6 +147,13 @@ script {
 //!
 //! XINI never converts a number on its own. The target type is written at the call: `n.to<long>()`.
 //!
+//! Begin with [numeric::to], which gives the same number or stops the script. The others say what happens to a number
+//! that does not fit: [numeric::try_to] gives `None`, [numeric::saturating_to] the nearest limit of an integer type,
+//! [numeric::rounding_to] the nearest floating-point number, and [integer::wrapping_to] the low bits.
+//!
+//! They convert between the eight integer types, [float] and [double]. [bigint] and [decimal] take no part. A text
+//! becomes a number with [string::parse].
+//!
 //! @author Erik Pförtner
 
 script {
@@ -109,6 +161,10 @@ script {
         /// Converts to another number type, and traps when the number would change.
         ///
         /// A `u32` also converts to the `char` with that number in Unicode.
+        ///
+        /// A conversion to a type that holds every value of the old one, as from `int` to `long` or to `double`, never
+        /// traps. Between [float] and [double] infinite values and `NaN` stay what they are. `7.0` converts to an
+        /// integer type and `7.9` does not; call [float::round] or [float::trunc] first.
         ///
         /// Cost: steps 1; allocation 0.
         ///
@@ -130,6 +186,8 @@ script {
 
         /// Converts to another number type, or returns `None` where [numeric::to] would trap.
         ///
+        /// Use it for a number that comes from outside and may be anything. `unwrap_or` gives the replacement.
+        ///
         /// Cost: steps 1; allocation 1 + fields.
         ///
         /// ```xini
@@ -142,12 +200,17 @@ script {
         /// ```
         ///
         /// @return the same number as a value of `R`, or `None`
+        /// @see numeric::to
         #[intrinsic]
         fn try_to<R: cast>(self) -> R?;
 
         /// Converts to an integer type and stops at the smallest or largest value of that type.
         ///
         /// A fraction is dropped, and `NaN` becomes `0`.
+        ///
+        /// It never traps. `-5` becomes `0` in an unsigned type, `7.9` becomes `7` and `-7.9` becomes `-7`. An infinite
+        /// value gives the largest or smallest value of `R`. A replaced number is not reported, so use [numeric::to]
+        /// where a wrong size is a mistake.
         ///
         /// Cost: steps 1; allocation 0.
         ///
@@ -161,6 +224,7 @@ script {
         /// ```
         ///
         /// @return the number without its fraction, limited to the range of `R`
+        /// @see integer::wrapping_to
         #[intrinsic]
         fn saturating_to<R: integer>(self) -> R;
 
@@ -168,6 +232,9 @@ script {
         ///
         /// Of two equally near values it takes the one whose last binary digit is `0`. A number that is too large for
         /// `R` becomes infinite.
+        ///
+        /// It never traps. Use it from [double] to [float], and for a `long` that is too large to be exact as a
+        /// `double`. `NaN` stays `NaN`.
         ///
         /// Cost: steps 1; allocation 0.
         ///
@@ -181,6 +248,7 @@ script {
         /// ```
         ///
         /// @return the nearest value of `R`
+        /// @see numeric::to
         #[intrinsic]
         fn rounding_to<R: float>(self) -> R;
     }
