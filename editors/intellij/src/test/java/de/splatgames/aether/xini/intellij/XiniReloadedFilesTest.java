@@ -28,6 +28,8 @@ import com.intellij.testFramework.LightVirtualFile;
 import com.intellij.testFramework.fixtures.IdeaProjectTestFixture;
 import com.intellij.testFramework.fixtures.IdeaTestFixtureFactory;
 import com.intellij.util.ThrowableRunnable;
+import de.splatgames.aether.xini.intellij.overrides.XiniOverridesServer;
+import kotlin.jvm.functions.Function1;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -39,9 +41,11 @@ import org.junit.jupiter.api.Timeout;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Tests when the server is asked for the messages of a file again.
@@ -123,6 +127,31 @@ class XiniReloadedFilesTest {
         this.change(() -> this.document.setText(TEXT));
         assertEquals(List.of("a.xini", "a.xini"), this.asked);
         assertEquals(2, this.reloaded.asked());
+    }
+
+    @Test
+    @DisplayName("and quick fixes wait half a second for a server that does not answer")
+    @SuppressWarnings("unchecked")
+    void fixesWaitForTheAnswer() {
+        final ClassLoader loader = XiniReloadedFilesTest.class.getClassLoader();
+        final Object server = Proxy.newProxyInstance(loader, new Class<?>[]{XiniOverridesServer.class},
+                (self, method, arguments) -> new CompletableFuture<>());
+        final XiniClientDescriptor descriptor = new XiniClientDescriptor(this.ide.getProject(), null);
+        final LspClient known = (LspClient) Proxy.newProxyInstance(loader, new Class<?>[]{LspClient.class},
+                (self, method, arguments) -> switch (method.getName()) {
+                    case "getDocumentIdentifier" ->
+                            method.getReturnType().getConstructor(String.class).newInstance("file:///a.xini");
+                    case "getDescriptor" -> descriptor;
+                    case "sendNotification" -> ((Function1<Object, ?>) arguments[0]).invoke(server);
+                    default -> throw new UnsupportedOperationException(method.getName());
+                });
+        final XiniOverridesServer.Fixes fixes =
+                (XiniOverridesServer.Fixes) descriptor.getLspCustomization().getCodeActionsCustomizer();
+
+        final long start = System.nanoTime();
+        XiniOverridesServer.publishAgain(known, new LightVirtualFile("a.xini"));
+        assertTrue(fixes.getQuickFixesSupport());
+        assertTrue(System.nanoTime() - start >= TimeUnit.MILLISECONDS.toNanos(500));
     }
 
     @Test
