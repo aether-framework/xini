@@ -127,7 +127,7 @@ final class MistakeFixes {
      * What a file may have above its first comment: a byte order mark and a line for the system.
      */
     @NotNull
-    private static final Pattern FILE_START = Pattern.compile("\uFEFF?(?:#![^\r\n]*\\R)?");
+    private static final Pattern FILE_START = Pattern.compile("\uFEFF?(?:#![^\r\n]*(?:\r\n|\n|\r))?");
 
     /**
      * A comment of a script or of the file, or a quoted text, which can hold the signs of one.

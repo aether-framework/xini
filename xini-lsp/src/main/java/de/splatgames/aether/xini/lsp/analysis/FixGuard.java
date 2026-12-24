@@ -31,8 +31,8 @@ import java.util.function.Supplier;
  *
  * <p>A fix that throws is left out, and the log gets a line with the class of the exception and the place in the code.
  * The same is written for its causes, because a query wraps what fails in it. The message of an exception can hold text
- * of the file, so it is not written. A fix that needs too much stack fails like any other. A request that is cancelled
- * ends as before, and so does one with another error.
+ * of the file, so it is not written. A request that is cancelled ends as before, and so does one that meets an error
+ * of the machine.
  *
  * <h2>Thread safety</h2>
  * Not thread-safe; it belongs to one request.
@@ -84,7 +84,7 @@ final class FixGuard {
             return fix.get();
         } catch (final CancelledException cancelled) {
             throw cancelled;
-        } catch (final RuntimeException | StackOverflowError failure) {
+        } catch (final RuntimeException failure) {
             this.write(failure);
             return null;
         }

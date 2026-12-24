@@ -59,18 +59,6 @@ final class FixGuardTest {
     }
 
     @Test
-    @DisplayName("a fix that needs too much stack is left out like any other that fails")
-    void stack() {
-        final List<String> lines = new ArrayList<>();
-
-        assertThat(new FixGuard(lines::add).holds(() -> {
-            throw new StackOverflowError();
-        })).isFalse();
-        assertThat(lines).singleElement().asString()
-                .startsWith("a quick fix failed and is left out: java.lang.StackOverflowError at FixGuardTest.java:");
-    }
-
-    @Test
     @DisplayName("a cancelled request and another error end the request")
     void passed() {
         final List<String> lines = new ArrayList<>();
