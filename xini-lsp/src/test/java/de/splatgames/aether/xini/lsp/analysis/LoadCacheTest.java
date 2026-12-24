@@ -20,6 +20,7 @@ import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.control.CancellationSource;
 import de.splatgames.aether.nodes.control.CancelledException;
 import de.splatgames.aether.nodes.ide.FeatureContext;
+import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.ide.FilePosition;
 import de.splatgames.aether.nodes.ide.LanguageFeatures;
 import de.splatgames.aether.nodes.ide.VfsPath;
@@ -345,6 +346,37 @@ final class LoadCacheTest {
             Thread.sleep(20);
         }
         assertThat(state.get()).isNull();
+    }
+
+    /**
+     * Verifies that the shorter text of a long document goes with the document.
+     *
+     * @throws InterruptedException if the test is interrupted
+     */
+    @Test
+    @DisplayName("the shorter text of a closed document is dropped with the next request")
+    void closedShorterText() throws InterruptedException {
+        final List<WeakReference<Object>> kept = new ArrayList<>();
+        final LanguageFeatures probing = probing(context -> {
+            assertThat(state(context, context.path().value())).isNotNull();
+            if (kept.isEmpty()) {
+                final ChangeProof.Shorter made = new ChangeProof.Shorter(null, null, null);
+                kept.add(new WeakReference<>(made));
+                LoadCache.of(context).giveShorter(CheckedChanges.State.of(context), made);
+            }
+        });
+        try (XiniAnalysis open = XiniAnalysis.open("file:///w/long.xini", TEXT, probing)) {
+            open.overlay("file:///w/other.xini", TEXT);
+            request(open);
+            final FileId other = open.file("file:///w/other.xini");
+            open.removeOverlay("file:///w/long.xini");
+            assertThat(open.analysis().documentHighlights(new FilePosition(other, 0), Cancellation.none())).isEmpty();
+            for (int attempt = 0; attempt < 50 && kept.getFirst().get() != null; attempt++) {
+                System.gc();
+                Thread.sleep(20);
+            }
+            assertThat(kept.getFirst().get()).isNull();
+        }
     }
 
     /**

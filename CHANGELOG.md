@@ -67,9 +67,9 @@ change what is marked experimental; each such change is listed here with the ste
   keys that nothing else names. A type that is nearly the name of a public one in an included file gets that one first,
   and the title names the file.
 - *Alt+Enter* knows more mistakes that people bring from other languages: `let` for `var`, `val` and `const` in a block,
-  `Mode::Fast` for a lone `Fast`, a conversion for `n * 1.5`, `"n: \{n}"` for `"n: " + n`, `#` for a comment that begins
-  with `//` outside scripts, and `long` for an `int` whose number is too large. *Surround with `if`* also takes whole
-  statements directly in `${ }`.
+  `Mode::Fast` for a lone `Fast`, a conversion for `n * 1.5`, `"n: \{n}\{m}"` for `"n: " + n + m`, `#` for one or all of
+  several comment lines that begin with `//` outside scripts, and `long` for an `int` whose number is too large.
+  *Surround with `if`* also takes whole statements directly in `${ }`.
 - More fixes for *Alt+Enter*: add the missing argument or remove the one too many; give a declaration the type of its
   value; move a `unit` out of `script { }`; write `s` for `5sec`; remove a match arm that never runs or the second line
   of a key; use the key that a deprecation recommends; write `string` for `String`. The editor applies each in memory

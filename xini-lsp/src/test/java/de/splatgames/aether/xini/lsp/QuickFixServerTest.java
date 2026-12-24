@@ -618,6 +618,21 @@ final class QuickFixServerTest {
                 new Fix("Write the value into the text", false,
                         "a = ${ <|>self.b * 2 + \" pieces\" }\nb: int = 3\n",
                         "a = ${ \"\\{self.b * 2} pieces\" }\nb: int = 3\n"),
+                new Fix("Write the value into the text", false,
+                        "a = ${ <|>\"n: \" + self.n + self.m }\nn: int = 1\nm: int = 2\n",
+                        "a = ${ \"n: \\{self.n}\\{self.m}\" }\nn: int = 1\nm: int = 2\n"),
+                new Fix("Write the value into the text", false,
+                        "a = ${ <|>\"n: \" + self.n + \" of \" + self.m + \".\" }\nn: int = 1\nm: int = 2\n",
+                        "a = ${ \"n: \\{self.n} of \\{self.m}.\" }\nn: int = 1\nm: int = 2\n"),
+                new Fix("Write the value into the text", false,
+                        "a = ${ <|>self.n + 1 + \" of \" + self.m }\nn: int = 1\nm: int = 2\n",
+                        "a = ${ \"\\{self.n + 1} of \\{self.m}\" }\nn: int = 1\nm: int = 2\n"),
+                new Fix("Write the value into the text", false,
+                        "a = ${ <|>\"Hi \" + self.s + self.n * 2 }\ns: string = \"x\"\nn: int = 1\n",
+                        "a = ${ \"Hi \\{self.s}\\{self.n * 2}\" }\ns: string = \"x\"\nn: int = 1\n"),
+                new Fix("Write the 3 comment lines with `#`", false,
+                        "port = 1\n// one\n  <|>//two\n//\nhost = 2\n",
+                        "port = 1\n# one\n  # two\n#\nhost = 2\n"),
                 new Fix("Write the comment with `#`", false,
                         "<|>// how many\nport = 1\n",
                         "# how many\nport = 1\n"),
@@ -1264,6 +1279,11 @@ final class QuickFixServerTest {
                 Arguments.of(HEAD + "script { fn q(n: int) -> string = <|>\"n: \" /* keep */ + n; }\n",
                         "Write the value"),
                 Arguments.of(HEAD + "script { fn q(n: int, s: string) -> string = <|>s + n; }\n", "Write the value"),
+                Arguments.of(HEAD + "a = ${ <|>\"n: \" + self.n /* keep */ + self.m }\nn: int = 1\nm: int = 2\n",
+                        "Write the value"),
+                Arguments.of(HEAD + "a = ${ <|>\"n: $\" + \"{\" + self.n }\nn: int = 1\n", "Write the value"),
+                Arguments.of(HEAD + "a = ${ <|>\"n: \" + self.n - 1 }\nn: int = 1\n", "Write the value"),
+                Arguments.of(HEAD + "<|>// one\nport = 1\n// two\n", "Write the 2 comment"),
                 Arguments.of(HEAD + "script { fn q() { <|>var = 1; } }\n", "Declare the variable"),
                 Arguments.of(HEAD + "a: int = <|>5 // five\n", "Write the comment"),
                 Arguments.of("#xini 1\n<|>required port: int\n", "Add a value"),
@@ -1750,6 +1770,64 @@ final class QuickFixServerTest {
         final int offset = text.indexOf("1.5");
         return actions(client, folder.resolve("a.xini").toUri().toString(), text, offset, offset, "", List.of())
                 .stream().anyMatch(one -> one.title().startsWith("Change the type to"));
+    }
+
+    @Test
+    @DisplayName("a lone variant of the enum comes before the name of a value that nothing uses")
+    void variantBeforeUnused() {
+        final String text = HEAD + "script { enum A { Fast } enum B { Fast, Slow } }\n"
+                + "a = ${ let b = B::Slow; match b { Fast => 1, _ => 2 } }\nb = ${ A::Fast == A::Fast }\n";
+        try (LspTestClient client = start(text)) {
+            final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
+            assertThat(actions(client, text, text.indexOf("Fast => 1"), "", shown)).extracting(LspCodeAction::title)
+                    .containsExactly("Change to `B::Fast`", "Change to `_Fast`");
+        }
+    }
+
+    @Test
+    @DisplayName("several comment lines can be written one by one or together")
+    void commentLines() {
+        final String text = HEAD + "port = 1\n// one\n// two\nhost = 2\n// three\n";
+        try (LspTestClient client = start(text)) {
+            final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
+            assertThat(actions(client, text, text.indexOf("// two"), "", shown)).extracting(LspCodeAction::title)
+                    .containsExactly("Write the comment with `#`", "Write the 2 comment lines with `#`");
+            assertThat(actions(client, text, text.indexOf("// three"), "", shown)).extracting(LspCodeAction::title)
+                    .containsExactly("Write the comment with `#`");
+        }
+    }
+
+    /**
+     * Verifies that a change is checked again after a closed file that the document includes was written.
+     *
+     * @param keys how many keys the document has besides, of which a long file leaves out most in its checks
+     * @param folder the workspace
+     * @throws IOException if a file cannot be written
+     */
+    @ParameterizedTest
+    @ValueSource(ints = {0, 400})
+    @DisplayName("a closed included file that changes on disk without a notice changes what is offered")
+    void changedIncludedFile(final int keys, @NotNull @TempDir final Path folder) throws IOException {
+        final StringBuilder text = new StringBuilder(HEAD).append("#include 'd.xini'\n")
+                .append("script { use app.lib::lim; }\na: int = ${ let v: int = 1.5; lim(v); 1 }\n");
+        for (int key = 0; key < keys; key++) {
+            text.append("key").append(key).append(": int = ").append(key).append('\n');
+        }
+        final String generic = HEAD + "#module app.lib\nscript { pub fn lim<T>(n: T) { let _ = n; } }\n";
+        final String narrow = HEAD + "#module app.lib\nscript { pub fn lim(n: int) { let _ = n; } }\n";
+        final Path included = folder.resolve("d.xini");
+        Files.writeString(included, generic);
+        try (LspTestClient client = inFolder(server(() -> 0L), folder, text.toString())) {
+            assertThat(isTypeOffered(client, folder, text.toString())).isTrue();
+            assertThat(isTypeOffered(client, folder, text.toString())).isTrue();
+            Files.writeString(included, narrow);
+            try (LspTestClient other = inFolder(server(() -> 0L), folder, text.toString())) {
+                assertThat(isTypeOffered(other, folder, text.toString())).as("a new server").isFalse();
+            }
+            assertThat(isTypeOffered(client, folder, text.toString())).isFalse();
+            Files.writeString(included, generic);
+            assertThat(isTypeOffered(client, folder, text.toString())).isTrue();
+        }
     }
 
     @Test

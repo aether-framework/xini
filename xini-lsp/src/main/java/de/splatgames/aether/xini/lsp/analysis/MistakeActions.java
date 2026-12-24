@@ -65,6 +65,11 @@ final class MistakeActions {
     private static final String WITHOUT_VALUE = "XINI1106";
 
     /**
+     * Code of the message about a pattern that names a variant without its enum.
+     */
+    private static final String LONE_VARIANT = "XINI2811";
+
+    /**
      * Largest number of open files that are loaded to see what they include.
      */
     private static final int MAX_FILES = 8;
@@ -84,6 +89,18 @@ final class MistakeActions {
      */
     static boolean handles(@NotNull final Diagnostic diagnostic) {
         return String.valueOf(Objects.requireNonNull(diagnostic, "diagnostic").code()).equals(WITHOUT_VALUE);
+    }
+
+    /**
+     * Reports whether a change writes the enum in front of a variant in a pattern.
+     *
+     * @param action the change
+     * @return whether it does
+     * @throws NullPointerException if {@code action} is {@code null}
+     */
+    static boolean isVariant(@NotNull final CodeAction action) {
+        return Objects.requireNonNull(action, "action").solved().stream().anyMatch(
+                solved -> String.valueOf(solved.diagnostic().code()).equals(LONE_VARIANT));
     }
 
     /**

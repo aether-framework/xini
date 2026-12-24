@@ -247,7 +247,13 @@ final class EditorFixesSweepTest {
             "n: int = 3\na: string = ${ self.n + \" pieces\" /* keep three */ }", "// keep three\na = 1",
             "//define keep three = 1\na = 1", "a: int = 3000000000", "a: int = 5L",
             "n: int = 3000000000\na: int = ${ self.n }", "a = ${ let n: int = 3000000000; n }",
-            "a = ${ let k = 1; let n = k + 1; assert(n < 2, \"x\"); 3 }");
+            "a = ${ let k = 1; let n = k + 1; assert(n < 2, \"x\"); 3 }",
+            "n: int = 3\na = ${ \"n: \" + self.n + self.n }",
+            "n: int = 3\na = ${ self.n + self.n + \" of \" + self.n * 2 + \" pieces\" }",
+            "n: int = 3\na = ${ \"n: \" + self.n /* keep three */ + self.n }",
+            "// keep three\n//define later = 2\n  //\na = 1",
+            "script { enum Kind { Old } enum Other { Old, New } }\nk: Other = Old\n"
+                    + "a: int = ${ match self.k { Old => 1, _ => 2 } }\nb = ${ Kind::Old == Kind::Old }");
 
     /**
      * Where the line stands.

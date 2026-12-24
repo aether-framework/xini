@@ -44,6 +44,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -268,7 +269,10 @@ final class MistakeFixes {
         final FixGuard guard = this.proof.guard();
         final Proposal first = guard.one(() -> switch (String.valueOf(diagnostic.code())) {
             case "XINI0003" -> this.marker(span.start());
-            case "XINI0029" -> this.comment(span.start());
+            case "XINI0029" -> {
+                proposals.addAll(this.comments(span.start(), String.valueOf(diagnostic.code())));
+                yield null;
+            }
             case "XINI1013", "XINI1201" -> this.secondKey(token);
             case "XINI1100", "XINI2202" -> {
                 proposals.addAll(this.type(token, diagnostic));
@@ -295,7 +299,10 @@ final class MistakeFixes {
             case "XINI2211" -> this.unit(span, diagnostic);
             case "XINI2302" -> this.widened(token, span, diagnostic);
             case "XINI2305" -> this.arguments(token, span, diagnostic);
-            case "XINI2307" -> this.joined(token, span, diagnostic);
+            case "XINI2307" -> {
+                proposals.addAll(this.joined(token, span, diagnostic));
+                yield null;
+            }
             case "XINI2402" -> this.arm(token, span);
             default -> null;
         });
@@ -385,17 +392,66 @@ final class MistakeFixes {
     }
 
     /**
-     * Writes a comment of a script or of another language as one of the file.
+     * Writes a comment of a script or of another language as one of the file, alone and with those in the lines around
+     * it.
      *
      * @param offset where the message stands
-     * @return the proposal, or {@code null} for a line that does not begin with two slashes
+     * @param code the code of the message, which every line has that is no part of anything else
+     * @return the proposals; none for a line that does not begin with two slashes
+     */
+    @NotNull
+    private List<Proposal> comments(final int offset, @NotNull final String code) {
+        final int own = this.lineStart(offset);
+        final TextEdit edit = this.comment(own);
+        if (edit == null) {
+            return List.of();
+        }
+        final Set<Integer> lines = new HashSet<>();
+        this.proof.places(code).forEach(place -> lines.add(this.lineStart(place)));
+        final List<TextEdit> edits = new ArrayList<>(List.of(edit));
+        for (int line = own; line > 0; ) {
+            line = this.lineStart(line - (this.text.startsWith("\r\n", line - 2) ? 2 : 1));
+            final TextEdit above = lines.contains(line) ? this.comment(line) : null;
+            if (above == null) {
+                break;
+            }
+            edits.addFirst(above);
+        }
+        for (int line = this.nextLine(own); line < this.text.length(); line = this.nextLine(line)) {
+            final TextEdit below = lines.contains(line) ? this.comment(line) : null;
+            if (below == null) {
+                break;
+            }
+            edits.add(below);
+        }
+        final Proposal alone = new Proposal("Write the comment with `#`", List.of(edit));
+        return edits.size() == 1 ? List.of(alone)
+                : List.of(alone, new Proposal("Write the " + edits.size() + " comment lines with `#`", edits));
+    }
+
+    /**
+     * Writes the comment of one line as one of the file.
+     *
+     * @param line the start of the line
+     * @return the edit, or {@code null} for a line that does not begin with two slashes
      */
     @Nullable
-    private Proposal comment(final int offset) {
-        final Matcher slashes = SLASHES.matcher(this.text).region(this.lineStart(offset), this.text.length());
+    private TextEdit comment(final int line) {
+        final Matcher slashes = SLASHES.matcher(this.text).region(line, this.text.length());
         // the space keeps a word from being read as a directive
-        return !slashes.lookingAt() ? null : new Proposal("Write the comment with `#`", List.of(this.replace(
-                TextRange.of(slashes.start(1), slashes.end(1)), slashes.group(2).isBlank() ? "#" : "# ")));
+        return !slashes.lookingAt() ? null : this.replace(TextRange.of(slashes.start(1), slashes.end(1)),
+                slashes.group(2).isBlank() ? "#" : "# ");
+    }
+
+    /**
+     * Finds the line below another one.
+     *
+     * @param line the start of the line
+     * @return the start of the next line, or the end of the text
+     */
+    private int nextLine(final int line) {
+        final int end = TextFixes.lineEnd(this.text, line);
+        return Math.min(this.text.length(), end + (this.text.startsWith("\r\n", end) ? 2 : 1));
     }
 
     /**
@@ -465,31 +521,117 @@ final class MistakeFixes {
     }
 
     /**
-     * Writes a value that a text is joined with into the text.
+     * Writes the values that a text is joined with into the text.
      *
      * @param inner the first token of the operation
      * @param span the span of the operation
      * @param diagnostic the diagnostic, which names the operator
-     * @return the proposal, or {@code null} unless one side is a text in double quotes and the other is none
+     * @return the change of all operations in a row, then the one of this operation alone; none without a text in
+     *         double quotes
      */
-    @Nullable
-    private Proposal joined(@NotNull final SyntaxToken inner, @NotNull final Span span,
-                            @NotNull final Diagnostic diagnostic) {
+    @NotNull
+    private List<Proposal> joined(@NotNull final SyntaxToken inner, @NotNull final Span span,
+                                  @NotNull final Diagnostic diagnostic) {
         final List<SyntaxNode> operands = operands(inner, span);
         if (operands.isEmpty() || !"+".equals(argument(diagnostic, "op"))) {
-            return null;
+            return List.of();
         }
-        final TextRange left = operands.getFirst().range();
-        final TextRange right = operands.getLast().range();
-        final boolean isBehind = isText(operands.getFirst());
-        if (isBehind == isText(operands.getLast())) {
-            return null;
+        SyntaxNode whole = Objects.requireNonNull(operands.getFirst().parent());
+        while (whole.parent() != null && isJoin(whole.parent()) && whole.parent().range().start()
+                == whole.range().start()) {
+            whole = whole.parent();
         }
-        // the text keeps what it says; only the quotes move around the value
-        return new Proposal("Write the value into the text", isBehind ? List.of(
-                this.replace(TextRange.of(left.end() - 1, right.start()), "\\{"), this.insert(right.end(), "}\""))
-                : List.of(this.insert(left.start(), "\"\\{"),
-                this.replace(TextRange.of(left.end(), right.start() + 1), "}")));
+        // the operations run from left to right, and so do the values in the text
+        final List<SyntaxNode> parts = new ArrayList<>();
+        SyntaxNode left = whole;
+        while (isJoin(left)) {
+            parts.addFirst(left.children().getLast());
+            left = left.children().getFirst();
+        }
+        parts.addFirst(left);
+        // what stands in front of the first text is no text yet, so it stays one value
+        SyntaxNode front = whole;
+        final int first = parts.indexOf(parts.stream().filter(MistakeFixes::isText).findFirst().orElse(null));
+        for (int part = parts.size() - 1; part >= first && part > 0; part--) {
+            front = front.children().getFirst();
+        }
+        final List<SyntaxNode> all = new ArrayList<>();
+        if (first > 0) {
+            all.add(front);
+        }
+        if (first >= 0) {
+            all.addAll(parts.subList(first, parts.size()));
+        }
+        final List<Proposal> proposals = new ArrayList<>();
+        for (final List<SyntaxNode> values : List.of(all, operands)) {
+            final Proposal proposal = this.inText(values);
+            if (proposal != null && !proposals.contains(proposal)) {
+                proposals.add(proposal);
+            }
+        }
+        return proposals;
+    }
+
+    /**
+     * Reports whether an expression adds two others.
+     *
+     * @param node the expression
+     * @return whether it does
+     */
+    private static boolean isJoin(@NotNull final SyntaxNode node) {
+        final List<SyntaxNode> sides = node.children();
+        return node.kind().equals(XiniKind.BINARY_EXPR.kind()) && sides.size() == 2
+                && node.token(XiniKind.PLUS.kind()) != null;
+    }
+
+    /**
+     * Reports whether an expression is written as a value of its own, such as a number or a text in any quotes.
+     *
+     * @param node the expression
+     * @return whether it is
+     */
+    private static boolean isLiteral(@NotNull final SyntaxNode node) {
+        return node.kind().equals(XiniKind.LITERAL_EXPR.kind()) || node.kind().equals(XiniKind.TEMPLATE_EXPR.kind());
+    }
+
+    /**
+     * Writes one text for some that are joined with values. The texts keep what they say.
+     *
+     * @param parts the texts and values from left to right
+     * @return the proposal, or {@code null} without a text or without a value, for a text in other quotes, and when two
+     *         texts would mean something else without the quotes between them
+     */
+    @Nullable
+    private Proposal inText(@NotNull final List<SyntaxNode> parts) {
+        final List<TextEdit> edits = new ArrayList<>();
+        int texts = 0;
+        for (int index = 0; index < parts.size(); index++) {
+            final SyntaxNode part = parts.get(index);
+            final TextRange range = part.range();
+            final boolean isText = isText(part);
+            texts += isText ? 1 : 0;
+            if (!isText && isLiteral(part) && !Character.isLetterOrDigit(this.text.charAt(range.start()))) {
+                return null;
+            }
+            if (index == 0 && !isText) {
+                edits.add(this.insert(range.start(), "\"\\{"));
+            }
+            if (index == parts.size() - 1) {
+                if (!isText) {
+                    edits.add(this.insert(range.end(), "}\""));
+                }
+                continue;
+            }
+            final SyntaxNode next = parts.get(index + 1);
+            final boolean isNextText = isText(next);
+            final int from = isText ? range.end() - 1 : range.end();
+            final int to = isNextText ? next.range().start() + 1 : next.range().start();
+            if (isText && isNextText && this.text.charAt(from - 1) == '$' && this.text.charAt(to) == '{') {
+                return null;
+            }
+            edits.add(this.replace(TextRange.of(from, to), (isText ? "" : "}") + (isNextText ? "" : "\\{")));
+        }
+        return texts == 0 || texts == parts.size() ? null : new Proposal("Write the value into the text", edits);
     }
 
     /**
@@ -518,8 +660,7 @@ final class MistakeFixes {
      */
     private static boolean isText(@NotNull final SyntaxNode operand) {
         final String written = operand.text().strip();
-        return (operand.kind().equals(XiniKind.LITERAL_EXPR.kind()) || operand.kind().equals(
-                XiniKind.TEMPLATE_EXPR.kind())) && written.length() > 1 && written.startsWith("\"")
+        return isLiteral(operand) && written.length() > 1 && written.startsWith("\"")
                 && written.endsWith("\"") && !written.startsWith("\"\"\"");
     }
 

@@ -134,9 +134,17 @@ public final class XiniCodeActions implements CodeActionProvider {
         try (ChangeProof proof = new ChangeProof(context, new ProofTime(context.text().asString(), this.clock),
                 this.checked, guard)) {
             final List<CodeAction> actions = new ArrayList<>();
+            // what holds for the old text of a changed file need not hold for the new one, which the host has not read
+            if (!guard.holds(proof::isCurrent)) {
+                return List.of();
+            }
             if (isFix) {
                 actions.addAll(guard.all(() -> ProvenActions.actions(context, proof, diagnostics)));
-                actions.addAll(guard.all(() -> MistakeActions.actions(context, proof, this.including, diagnostics)));
+                final List<CodeAction> repairs = guard.all(
+                        () -> MistakeActions.actions(context, proof, this.including, diagnostics));
+                // with its enum the variant is what was meant, and without a use its name only looks like a variable
+                actions.addAll(0, repairs.stream().filter(MistakeActions::isVariant).toList());
+                actions.addAll(repairs.stream().filter(repair -> !MistakeActions.isVariant(repair)).toList());
                 // last, so that they take no time from the others, but in front of them
                 actions.addAll(0, guard.all(() -> ProvenActions.similar(context, proof, diagnostics, actions)));
             }
