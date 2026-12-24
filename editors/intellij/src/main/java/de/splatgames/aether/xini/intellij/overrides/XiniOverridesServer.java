@@ -17,6 +17,7 @@
 package de.splatgames.aether.xini.intellij.overrides;
 
 import com.intellij.codeInspection.ProblemHighlightType;
+import com.intellij.openapi.editor.colors.EditorColorsManager;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.platform.lsp.api.LspClient;
 import com.intellij.platform.lsp.api.customization.LspDiagnosticsSupport;
@@ -278,7 +279,8 @@ public interface XiniOverridesServer extends LanguageServer {
         @NotNull
         public String getTooltip(@NotNull final Diagnostic diagnostic) {
             return XiniProblems.tooltip(code(diagnostic), text(diagnostic),
-                    ColorUtil.toHtmlColor(UIUtil.getContextHelpForeground()), XiniProblems::find);
+                    ColorUtil.toHtmlColor(UIUtil.getContextHelpForeground()),
+                    EditorColorsManager.getInstance().getGlobalScheme().getEditorFontName(), XiniProblems::find);
         }
 
         /**

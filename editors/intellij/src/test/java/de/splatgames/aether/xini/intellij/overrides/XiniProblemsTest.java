@@ -38,6 +38,12 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 class XiniProblemsTest {
 
     /**
+     * Start of a name in a tooltip.
+     */
+    @NotNull
+    private static final String NAME = "<span style=\"font-family: 'Editor Font'\">";
+
+    /**
      * End of a tooltip with the code of the problem.
      */
     @NotNull
@@ -109,14 +115,14 @@ class XiniProblemsTest {
                 XiniProblems.message("XINI2201", "`cuont` is not defined\nhelp: did you mean `count`?"));
         assertEquals("'fsat' is a string\nDid you mean 'Fast'?",
                 XiniProblems.message("XINI1112", "`fsat` is a string\nhelp: did you mean `Fast`?"));
-        assertEquals("<html><code>cuont</code> is not defined" + CODE.formatted("XINI2201"),
+        assertEquals("<html>" + NAME + "cuont</span> is not defined" + CODE.formatted("XINI2201"),
                 tooltip("XINI2201", "`cuont` is not defined\nhelp: did you mean `count`?"));
     }
 
     @Test
-    @DisplayName("shows names as code and the code of the problem at the end")
+    @DisplayName("shows names in the font of the editor and the code of the problem at the end")
     void tooltip() {
-        assertEquals("<html>Variable <code>a&lt;b</code> is never used<br>Remove it &amp; go on"
+        assertEquals("<html>Variable" + NAME + " a&lt;b</span> is never used<br>Remove it &amp; go on"
                 + CODE.formatted("XINI2801"),
                 tooltip("XINI2801", "variable `a<b` is never used\nhelp: remove it & go on"));
         assertEquals("<html>Something is wrong</html>", tooltip(null, "something is wrong"));
@@ -125,30 +131,30 @@ class XiniProblemsTest {
     @Test
     @DisplayName("links to its second places and names one that cannot be opened")
     void links() {
-        assertEquals("<html>Key <code>a</code> is set twice<br>First set here: "
+        assertEquals("<html>Key" + NAME + " a</span> is set twice<br>First set here: "
                 + "<a href=\"#navigation/w/base.xini:12\">base.xini:3</a>" + CODE.formatted("XINI0100"),
                 tooltip("XINI0100", "key `a` is set twice\nfile:///w/base.xini:3:1: first set here"));
-        assertEquals("<html>Key <code>a</code> is set twice<br>First set here: base%201.xini:3".replace("%20", " ")
+        assertEquals("<html>Key" + NAME + " a</span> is set twice<br>First set here: base 1.xini:3"
                 + CODE.formatted("XINI0100"),
                 tooltip("XINI0100", "key `a` is set twice\nuntitled:/w/base%201.xini:3:1: first set here"));
     }
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', quoteCharacter = '#', value = {
-            "XINI2301 | expected `int`, but this is `string` | <code>int</code> | <code>string</code>",
-            "XINI2301 | expected `int`, but this has no value | <code>int</code> | no value",
-            "XINI2301 | expected no value, but this is `int` | no value | <code>int</code>",
-            "XINI2313 | expected `boolean`, but this is `int` | <code>boolean</code> | <code>int</code>",
-            "XINI1102 | `eighty` is a string, but `server.port` needs `int` | <code>int</code> | string",
-            "XINI1102 | `5` is an integer, but `a` needs `List<int>` | <code>List&lt;int&gt;</code> | integer",
-            "XINI1102 | `5s` is of type `duration`, but `a` needs `int` | <code>int</code> | <code>duration</code>"})
+            "XINI2301 | expected `int`, but this is `string` | @int</span> | @string</span>",
+            "XINI2301 | expected `int`, but this has no value | @int</span> | no value",
+            "XINI2301 | expected no value, but this is `int` | no value | @int</span>",
+            "XINI2313 | expected `boolean`, but this is `int` | @boolean</span> | @int</span>",
+            "XINI1102 | `eighty` is a string, but `server.port` needs `int` | @int</span> | @string</span>",
+            "XINI1102 | `5` is an integer, but `a` needs `List<int>` | @List&lt;int&gt;</span> | @integer</span>",
+            "XINI1102 | `5s` is of type `duration`, but `a` needs `int` | @int</span> | @duration</span>"})
     @DisplayName("is a table of the two types when a value has the wrong one")
     void mismatch(@NotNull final String code, @NotNull final String text, @NotNull final String required,
                   @NotNull final String provided) {
         assertEquals("<html><table><tr><td style=\"padding: 0px 16px 8px 4px; color: #808080\">Required type:</td>"
-                + "<td style=\"padding: 0px 4px 8px 0px\">" + required + "</td></tr>"
+                + "<td style=\"padding: 0px 4px 8px 0px\">" + required.replace("@", NAME) + "</td></tr>"
                 + "<tr><td style=\"padding: 0px 16px 0px 4px; color: #808080\">Provided:</td>"
-                + "<td style=\"padding: 0px 4px 0px 0px\">" + provided + "</td></tr></table>"
+                + "<td style=\"padding: 0px 4px 0px 0px\">" + provided.replace("@", NAME) + "</td></tr></table>"
                 + CODE.formatted(code), tooltip(code, text));
     }
 
@@ -159,7 +165,7 @@ class XiniProblemsTest {
     }
 
     /**
-     * Returns the tooltip of a problem with a fixed grey and one file that can be opened.
+     * Returns the tooltip of a problem with a fixed grey, a fixed font and one file that can be opened.
      *
      * @param code code of the problem, or {@code null}
      * @param text message of the problem
@@ -167,7 +173,7 @@ class XiniProblemsTest {
      */
     @NotNull
     private static String tooltip(@Nullable final String code, @NotNull final String text) {
-        return XiniProblems.tooltip(code, text, "#808080", (address, line, character) ->
+        return XiniProblems.tooltip(code, text, "#808080", "Editor Font", (address, line, character) ->
                 address.equals("file:///w/base.xini") && line == 3 && character == 1 ? "/w/base.xini:12" : null);
     }
 }

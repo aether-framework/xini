@@ -104,6 +104,12 @@ final class XiniProblems {
     private static final Pattern NAME = Pattern.compile("`([^`]*)`");
 
     /**
+     * A name in a text with the blank in front of it. The tooltip loses a blank at the end of a text in another font.
+     */
+    @NotNull
+    private static final Pattern SPACED_NAME = Pattern.compile("( ?)`([^`]*)`");
+
+    /**
      * Line about a further place: the address of the file, the line and the column, counted from 1, and the text.
      */
     @NotNull
@@ -170,24 +176,27 @@ final class XiniProblems {
      * @param code code of the problem, or {@code null} when it has none
      * @param text text of the server
      * @param grey the colour of what matters less, as {@code #rrggbb}
+     * @param font name of the font for names
      * @param places finds the places that can be opened
      * @return the tooltip as HTML
      * @throws NullPointerException if an argument other than {@code code} is {@code null}
      */
     @NotNull
     static String tooltip(@Nullable final String code, @NotNull final String text, @NotNull final String grey,
-                          @NotNull final Places places) {
+                          @NotNull final String font, @NotNull final Places places) {
         Objects.requireNonNull(grey, "grey");
+        Objects.requireNonNull(font, "font");
         Objects.requireNonNull(places, "places");
         final List<String> lines = lines(code, text);
-        final String types = code != null && MISMATCHES.contains(code) ? types(lines.getFirst(), grey) : null;
-        final StringBuilder html = new StringBuilder("<html>").append(types == null ? html(lines.getFirst()) : types);
+        final String types = code != null && MISMATCHES.contains(code) ? types(lines.getFirst(), grey, font) : null;
+        final StringBuilder html = new StringBuilder("<html>")
+                .append(types == null ? html(lines.getFirst(), font) : types);
         for (int index = 1; index < lines.size(); index++) {
             if (index > 1 || types == null) {
                 html.append("<br>");
             }
             final Matcher place = PLACE.matcher(lines.get(index));
-            html.append(place.matches() ? link(place, places) : html(lines.get(index)));
+            html.append(place.matches() ? link(place, font, places) : html(lines.get(index), font));
         }
         if (code != null) {
             html.append("<div style=\"margin-top: 6px; font-size: small; color: ").append(grey).append("\">")
@@ -255,11 +264,27 @@ final class XiniProblems {
      * Returns a line as a sentence for the tooltip.
      *
      * @param line the line, with or without the word for its kind
-     * @return the sentence as HTML, with its names as code
+     * @param font name of the font for names
+     * @return the sentence as HTML
      */
     @NotNull
-    private static String html(@NotNull final String line) {
-        return NAME.matcher(StringUtil.escapeXmlEntities(sentence(line))).replaceAll("<code>$1</code>");
+    private static String html(@NotNull final String line, @NotNull final String font) {
+        return names(sentence(line), font);
+    }
+
+    /**
+     * Sets the names of a text in the font of the editor. They keep the colour of the text: the tag {@code code} takes
+     * the colours of the editor, which cannot be read on the dark tooltips of a light theme.
+     *
+     * @param text the text
+     * @param font name of the font for names
+     * @return the text as HTML
+     */
+    @NotNull
+    private static String names(@NotNull final String text, @NotNull final String font) {
+        return SPACED_NAME.matcher(StringUtil.escapeXmlEntities(text)).replaceAll(name -> Matcher.quoteReplacement(
+                "<span style=\"font-family: '" + StringUtil.escapeXmlEntities(font) + "'\">" + name.group(1)
+                        + name.group(2) + "</span>"));
     }
 
     /**
@@ -267,10 +292,12 @@ final class XiniProblems {
      *
      * @param line the sentence about the marked place
      * @param grey the colour of the words in front of the types
+     * @param font name of the font for types
      * @return the table as HTML, or {@code null} when the sentence names no two types
      */
     @Nullable
-    private static String types(@NotNull final String line, @NotNull final String grey) {
+    private static String types(@NotNull final String line, @NotNull final String grey,
+                                @NotNull final String font) {
         final Matcher expression = EXPRESSION.matcher(line);
         final Matcher value = VALUE.matcher(line);
         final String required;
@@ -280,18 +307,20 @@ final class XiniProblems {
             provided = expression.group(2);
         } else if (value.matches()) {
             required = value.group(2);
-            provided = value.group(1);
+            // The kind of a value, as in "a string", stands without quotes and looks like the type beside it.
+            provided = value.group(1).startsWith("`") ? value.group(1) : "`" + value.group(1) + "`";
         } else {
             return null;
         }
-        return "<table>" + row("Required type:", required, grey, 8) + row("Provided:", provided, grey, 0) + "</table>";
+        return "<table>" + row("Required type:", names(required, font), grey, 8)
+                + row("Provided:", names(provided, font), grey, 0) + "</table>";
     }
 
     /**
      * Returns a row of the table of a mismatch.
      *
      * @param word what the type is
-     * @param type the type as the server writes it
+     * @param type the type as HTML
      * @param grey the colour of the word
      * @param below the space below the row in pixels
      * @return the row as HTML
@@ -301,22 +330,24 @@ final class XiniProblems {
                               final int below) {
         return "<tr><td style=\"padding: 0px 16px " + below + "px 4px; color: " + grey + "\">" + word + "</td>"
                 + "<td style=\"padding: 0px 4px " + below + "px 0px\">"
-                + NAME.matcher(StringUtil.escapeXmlEntities(type)).replaceAll("<code>$1</code>") + "</td></tr>";
+                + type + "</td></tr>";
     }
 
     /**
      * Returns a line about a further place with a link to it.
      *
      * @param place the line
+     * @param font name of the font for names
      * @param places finds the places that can be opened
      * @return the sentence as HTML, without a link when the place cannot be opened
      */
     @NotNull
-    private static String link(@NotNull final Matcher place, @NotNull final Places places) {
+    private static String link(@NotNull final Matcher place, @NotNull final String font,
+                               @NotNull final Places places) {
         final String target = places.find(place.group(1), Integer.parseInt(place.group(2)),
                 Integer.parseInt(place.group(3)));
         final String name = StringUtil.escapeXmlEntities(placeName(place));
-        return html(place.group(4)) + ": " + (target == null ? name
+        return html(place.group(4), font) + ": " + (target == null ? name
                 : "<a href=\"#navigation" + (target.startsWith("/") ? "" : "/") + StringUtil.escapeXmlEntities(target)
                 + "\">" + name + "</a>");
     }
