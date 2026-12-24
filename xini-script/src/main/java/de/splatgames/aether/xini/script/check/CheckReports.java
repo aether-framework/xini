@@ -762,7 +762,7 @@ final class CheckReports {
     @NotNull
     private static Diagnostic.Builder unusedReport(@NotNull final Span span, @NotNull final String what) {
         return Diagnostic.builder(XiniScriptCodes.UNUSED, XiniScriptCodes.UNUSED.message(Arg.text("what", what)))
-                .primary(this.mark(span), null);
+                .primary(span, null);
     }
 
     /**

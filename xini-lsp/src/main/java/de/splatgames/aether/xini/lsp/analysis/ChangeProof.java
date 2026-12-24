@@ -742,7 +742,6 @@ final class ChangeProof implements AutoCloseable {
      * @param root the syntax of the file with its scripts
      * @param mark the mark of the report
      * @return the range of the expression when the mark is one token of it, else the mark
-     * @since 0.2.0
      */
     @NotNull
     private static TextRange marked(@NotNull final SyntaxNode root, @NotNull final Span mark) {

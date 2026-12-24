@@ -76,6 +76,9 @@ final class ReportMarksSweepTest {
 
     /**
      * What is broken over lines in a script.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
      */
     enum Breaks {
         /**

@@ -842,7 +842,6 @@ final class MistakeFixes {
      *
      * @param span the mark
      * @return the text of the whole read that ends with the marked name, else the text of the mark
-     * @since 0.2.0
      */
     @NotNull
     private String readAt(@NotNull final Span span) {
