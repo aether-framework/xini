@@ -23,6 +23,7 @@ import de.splatgames.aether.nodes.source.SourceUnit;
 import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.xini.lsp.XiniAnalysis;
+import de.splatgames.aether.xini.syntax.XiniLanguage;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
@@ -97,6 +98,53 @@ final class XiniFormattingTest {
     }
 
     @Test
+    @DisplayName("a selection beside empty texts keeps every one of them")
+    void emptyTexts() {
+        assertThat(selected("#xini 1\nl = [\"\",\n  \"\"]\n", new TextRange(18, 18)))
+                .isEqualTo("#xini 1\nl = [\"\",\n    \"\"\n]\n");
+        assertThat(selected("#xini 1\ninclude   =   ''\n#include   \"a.xini\"\n", new TextRange(26, 26)))
+                .isEqualTo("#xini 1\ninclude   =   ''\n#include 'a.xini'\n");
+    }
+
+    @Test
+    @DisplayName("a changed text is told apart from one with another layout")
+    void changedTokens() {
+        final String text = "#xini 1.0\n#include \"a\"\nsecret read-only k = [\"\", 1] # c\nunit T: long { a = 1 }\n";
+        assertThat(sameContent(text, "#xini 1\n#include 'a'\nread-only secret k = [\n\"\", 1]  # c\n"
+                + "unit T: long {\n  a = 1,\n}\n")).isTrue();
+        assertThat(sameContent(text, text.replace("\"\", 1", "1"))).isFalse();
+        assertThat(sameContent(text, text.replace("\"\", 1", "\"\", 1,"))).isFalse();
+        assertThat(sameContent(text, text.replace("# c", ""))).isFalse();
+        assertThat(sameContent(text, text.replace("'a'", "'b'").replace("\"a\"", "\"b\""))).isFalse();
+    }
+
+    @Test
+    @DisplayName("a value that is no script does not stop a file that asks for none")
+    void placeholders() {
+        assertThat(selected("#xini 1\nk = ${HOME:-/tmp}\nx   =   1\n", null))
+                .isEqualTo("#xini 1\nk = ${HOME:-/tmp}\nx = 1\n");
+        assertThat(selected("#xini 1\nk = ${env:PATH}\nl = ${ a  b }\nx   =   1\n", null))
+                .isEqualTo("#xini 1\nk = ${env:PATH}\nl = ${ a  b }\nx = 1\n");
+        final XiniFormatting.Outcome outcome = XiniFormatting.outcome(SourceUnit.standalone(SourceText.of("a.xini",
+                "#xini 1\nx   =   1\nscript {\n  fn a( {\n}\n}\n")), null, 4, true, Cancellation.none());
+        assertThat(outcome.text()).isEqualTo("#xini 1\nx = 1\nscript {\n  fn a( {\n}\n}\n");
+        assertThat(outcome.reason()).isEqualTo("line 4 has a syntax error, so the scripts keep their layout");
+    }
+
+    /**
+     * Compares the content of two texts.
+     *
+     * @param before the first text
+     * @param after the second text
+     * @return whether only the layout differs
+     */
+    private static boolean sameContent(@NotNull final String before, @NotNull final String after) {
+        return SelectionCheck.sameContent(
+                XiniLanguage.xini().parse(SourceUnit.standalone(SourceText.of("a.xini", before))),
+                XiniLanguage.xini().parse(SourceUnit.standalone(SourceText.of("a.xini", after))), Cancellation.none());
+    }
+
+    @Test
     @DisplayName("a selection changes nothing but the part it is in, and formatting the rest later gives the same file")
     void selectionsInRandomFiles() {
         final String[] parts = {"unit %s: long {\n  a = 1\n}\n", "unit %s: long {\n  a = 1\n  , b = 2\n}\n",
@@ -104,7 +152,8 @@ final class XiniFormattingTest {
                 "read-only secret %s = 1\n", "secret   read-only %s   =   'x, y'\n", "%s   =   [1,\n2]\n",
                 "%s = [ // c\n1\n, 2 ]\n", "%s = {a: 1,\nb: [\n1 ]}\n", "\n\n\n\n", "  # note, %s\n", "[%s]\n",
                 "script {\nfn %s(a: int,\nb: int) -> int { a }\n  struct S%s { a: int,\nb: int }\n}\n",
-                "unit %s: long {\n  a = # one\n    1\n}\n", "#if   A\n%s=1\n#endif\n"};
+                "unit %s: long {\n  a = # one\n    1\n}\n", "#if   A\n%s=1\n#endif\n",
+                "%s = [\"\",\n  \"\"]\n", "%s = { a =\n \"\", b = \"\",\n c =\n '' }\n", "%s   =   ${ a +\n\"\" }\n"};
         final Random random = new Random(20261224L);
         for (int round = 0; round < 400; round++) {
             final List<String> chosen = new ArrayList<>(List.of(random.nextBoolean() ? "#xini 1.0\n" : "#xini 1\n"));

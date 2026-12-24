@@ -303,7 +303,7 @@ public final class XiniFormatter {
                     SourceText.of(parse.unit().name(), first.text())), cancellation);
             final LayoutPass second = this.layout(outputParse, first.text(), separator, outputDetection, kept,
                     cancellation);
-            final Diagnostic failure = OutputCheck.verify(parse,
+            final List<Diagnostic> failures = OutputCheck.verify(parse,
                     outputParse,
                     this.options.sortModifiers(),
                     this.options.quoteIncludePaths(),
@@ -311,8 +311,8 @@ public final class XiniFormatter {
                     first.text(),
                     second.text(),
                     cancellation);
-            if (failure != null) {
-                diagnostics.add(failure);
+            if (!failures.isEmpty()) {
+                diagnostics.addAll(failures);
                 return refused(input, level, diagnostics);
             }
         }

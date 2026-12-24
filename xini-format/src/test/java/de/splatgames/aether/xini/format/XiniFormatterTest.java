@@ -504,6 +504,46 @@ final class XiniFormatterTest {
         assertThat(format(XiniFormatter.create(), "app.xini", result.text()).text()).isEqualTo(result.text());
     }
 
+    @Test
+    @DisplayName("any number of declarations without a safe layout stay as they are")
+    void keepsManyDeclarations() {
+        final StringBuilder input = new StringBuilder("#xini 1\n");
+        final StringBuilder expected = new StringBuilder("#xini 1\n");
+        for (int index = 0; index < 40; index++) {
+            final String list = "l" + index + " = [1 ; c\n, # one\n 2]\n";
+            input.append(list).append("x").append(index).append("   =   1\n");
+            expected.append(list).append("x").append(index).append(" = 1\n");
+        }
+        final XiniFormatResult result = format(XiniFormatter.create(), "app.xini", input.toString());
+
+        assertThat(result.text()).isEqualTo(expected.toString());
+        assertThat(codes(result)).hasSize(40).containsOnly("XINI7008");
+    }
+
+    @Test
+    @DisplayName("two comments never become one, and only their declaration keeps its layout")
+    void keepsEveryComment() {
+        final String list = "l = [1 ; c\n, # one\n 2]\n";
+        final XiniFormatResult result = format(XiniFormatter.create(), "app.xini",
+                "#xini 1\nx   =   1\n" + list + "y   =   2\n");
+
+        assertThat(result.text()).isEqualTo("#xini 1\nx = 1\n" + list + "y = 2\n");
+        assertThat(codes(result)).containsExactly("XINI7008");
+        assertThat(result.diagnostics().getFirst().labels().getFirst().span().start()).isEqualTo(25);
+    }
+
+    @Test
+    @DisplayName("a struct value with a comment behind its brace keeps only its declaration")
+    void keepsStructWithCommentBehindBrace() {
+        final String function = "    fn f() -> Env {\n        Env { // c\n  a:1,\n        }\n    }\n}\n";
+        final XiniFormatResult result = format(XiniFormatter.create(), "app.xini", "#xini 1\n#scripts allow\n"
+                + "x   =   1\nscript {\n  struct Env { a: int }\n" + function + "y   =   2\n");
+
+        assertThat(result.text()).isEqualTo("#xini 1\n#scripts allow\nx = 1\nscript {\n"
+                + "    struct Env { a: int }\n" + function + "y = 2\n");
+        assertThat(codes(result)).containsExactly("XINI7008");
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"#xini 1\nunit T: long {\n  t = 1,\n", "#xini 1\nunit T: long {\n  t = 1,",
             "#xini 1\nunit T: long {\n  t = 1\n", "#xini 1\nunit T: long {\n"})

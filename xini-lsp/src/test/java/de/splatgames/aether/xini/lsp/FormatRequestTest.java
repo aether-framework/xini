@@ -148,6 +148,12 @@ final class FormatRequestTest {
                     "#xini 1\n" + unit + "x = 1\n"));
             assertThat(format(client, script + "x   =   1\n", 4, true)).isEqualTo(answer(
                     script + "x = 1\n", "the formatter has no safe layout for line 4"));
+            final String struct = "#xini 1\nscript {\n    struct Env { a: int }\n    fn f() -> Env {\n"
+                    + "        Env { // c\n  a:1,\n        }\n    }\n}\n";
+            assertThat(format(client, struct + "x   =   1\n", 4, true)).isEqualTo(answer(
+                    struct + "x = 1\n", "the formatter has no safe layout for line 5"));
+            assertThat(format(client, "#xini 1\nl = [1 ; c\n, # one\n 2]\nx   =   1\n", 4, true)).isEqualTo(answer(
+                    "#xini 1\nl = [1 ; c\n, # one\n 2]\nx = 1\n", "the formatter has no safe layout for line 2"));
             assertThat(client.shutdownAndExit()).isZero();
         }
     }
@@ -186,7 +192,11 @@ final class FormatRequestTest {
         try (LspTestClient client = start()) {
             assertThat(Json.write(client.request("xini/format", params("file:///elsewhere/closed.ini",
                     "a   =   1\n", 4, true).build()))).isEqualTo(
-                    "{\"reason\":\"a file without a '#xini' line is plain INI and keeps its layout\"}");
+                    "{\"reason\":\"the file has no '#xini' line, so it is plain INI, "
+                            + "and plain INI keeps every character\"}");
+            assertThat(Json.write(client.request("xini/format", params("file:///elsewhere/closed.ini",
+                    "u = \"#xini\"\n#xinix\na   =   1\n  #xini 1\n", 4, true).build()))).isEqualTo(
+                    "{\"reason\":\"line 4 has a '#xini' line that does not stand at the start of the file\"}");
             assertThat(client.shutdownAndExit()).isZero();
         }
     }
