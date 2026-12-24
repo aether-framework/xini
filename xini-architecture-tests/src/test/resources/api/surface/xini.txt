@@ -676,6 +676,7 @@ stable public class de.splatgames.aether.xini.exception.XiniWriteException exten
     public method reason(): @Nullable de.splatgames.aether.xini.store.XiniWritability
 
 experimental public final class de.splatgames.aether.xini.host.XiniHost @ApiStatus.Experimental
+    public static method closingNote(java.util.List<de.splatgames.aether.xini.XiniDiagnostic>): @Nullable java.lang.String @ApiStatus.Internal
     public static method diagnostics(java.util.List<de.splatgames.aether.xini.XiniDiagnostic>): de.splatgames.aether.nodes.diagnostic.DiagnosticList
     public static method render(java.util.List<de.splatgames.aether.xini.XiniDiagnostic>, de.splatgames.aether.nodes.diagnostic.render.DiagnosticRenderer): java.lang.String
 

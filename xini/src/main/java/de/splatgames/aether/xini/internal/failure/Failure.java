@@ -130,19 +130,9 @@ public final class Failure {
         }
         final ShownDiagnostic first = errors.getFirst();
         final String summary = escapeControls(summary(first), false);
-        final int shownCount = Math.min(MAX_RENDERED, errors.size());
-        final int totalErrors = errors.size() + ReportPolicy.omittedErrors(diagnostics);
-        final StringBuilder rendering = new StringBuilder(
-                plan.render(errors.subList(0, shownCount), false, MAX_RENDERED));
-        if (shownCount < totalErrors) {
-            final int remaining = totalErrors - shownCount;
-            if (!rendering.isEmpty()) {
-                rendering.append('\n');
-            }
-            rendering.append("... and ").append(remaining)
-                    .append(remaining == 1 ? " more error" : " more errors");
-        }
-        return new Failure(first.code(), summary, bound(summary + '\n' + escapeControls(rendering.toString(), true)),
+        final String rendering = plan.render(errors, false, MAX_RENDERED, "error",
+                ReportPolicy.omittedErrors(diagnostics));
+        return new Failure(first.code(), summary, bound(summary + '\n' + escapeControls(rendering, true)),
                 shown, plan, diagnostics);
     }
 

@@ -132,16 +132,22 @@ No inlay hint shows a value read from a key. A hint never stands inside a masked
 
 | Site | Hover | Definition |
 |---|---|---|
-| the symbol in `#if`, `#elif`, `#ifdef`, `#ifndef`, `#undef` and `${FAST}` | the value the load sees, and where it comes from | the `#define` in force there; none for a symbol of the host |
-| `#xini`, `#scripts`, `#define` and their values | what the directive does, and the effective script mode | none; the `#define` name is its own definition |
-| the word `override` before a key | the key it overrides, with its file | the next lower occurrence of the key |
+| the symbol in `#if`, `#elif`, `#ifdef`, `#ifndef`, `#undef`, `${FAST}` and a script expression | the value the load sees, and where it comes from; "not defined here" or "in a branch not taken" without one | the `#define` in force there; none for a symbol of the host |
+| `#xini`, `#scripts`, `#define`, `#if`, `#elif`, `#else`, `#endif`, `#ifdef`, `#ifndef`, `#undef`, `#include`, `#module` | what the directive does, and the effective script mode | none; the `#define` name is its own definition |
+| the word `override` before a key or a section header | what it overrides, with its file | the next lower occurrence of the key; the header of the section below, or its first key |
+| the word `override` before `fn` and `mut fn` | the function it overrides, with its file | the function below |
+| the word `override` before `check` | a check cannot be overridden | none |
 | the module in a key annotation (`app.base::Ticks`) | the module name and its file | the `#module` line of that file |
 | a unit of a built-in type (`5min`) | the unit and its factor | the type in the XINI library |
-| `@allow` and its argument | what the attribute silences | its entry in the XINI library, when it has one |
+| `@allow` and its arguments | what the attribute silences | its entry in the XINI library, when it has one |
 | `_` | "matches anything and binds nothing" | none |
 
-A value shown for a symbol is masked when a `secret` key uses the symbol. "None" is an answer by design: the site is
-known, and a test lists each such site with its reason, so that a new form of the language cannot be forgotten.
+The value of a symbol that the host sets is never shown; the hover says "set by the host". The value of any other
+symbol is hidden when a `secret` key uses the symbol, or when the load holds text that may be a secret.
+
+`#region`, `#endregion`, `#error`, `#warning` and the reserved directives have no hover of their own. "None" is an
+answer by design: the site is known, and a test walks the words of the conformance files and lists each silent one with
+its reason, so that a new form of the language cannot be forgotten.
 
 ### Overrides of a key
 
@@ -174,14 +180,17 @@ What the answer contains:
   it, directly or through others: open documents first, then the `.xini` and `.ini` files of the workspace folders. A
   file outside of them is not searched. An unsaved buffer wins over the file on disk.
 - **Several roots.** When two files include the same base and each overrides a key, both are listed, although they never
-  meet in one load. An occurrence that several loads contain is listed once.
+  meet in one load. An occurrence that several loads contain is listed once, and never in both directions: the load
+  of the document decides for the files that it reads, and an occurrence in another file that one including file puts
+  below the key and another above it counts as above.
 - **What does not count.** A `local` key has no relation to a public key of the same path. An entry in a branch not
   taken and an override that the load rejects are not part of a chain.
 - **Order.** The keys stand in document order. Occurrences of the same distance are ordered by URI and position.
 - **Bounds.** At most 1,000 keys, 100 occurrences for each direction of a key, 64 including files that are loaded and
   2,000 files that are searched for includes. When a bound is reached, `complete` is false and the rest is correct.
 - **Secrets.** The answer has names and positions, never a value or a type. In a file with a syntax error that
-  contains a word like `secret`, the answer is empty, because a name can be the rest of a password.
+  contains a word like `secret` or a modifier that XINI does not know, the answer is empty, because a name can be the
+  rest of a password.
 - **Errors.** An unknown document gives an empty list, a cancelled request the usual LSP error.
 
 VS Code shows the answer as code lenses above the key ("overrides 1", "overridden by 2"), and IntelliJ IDEA shows it as

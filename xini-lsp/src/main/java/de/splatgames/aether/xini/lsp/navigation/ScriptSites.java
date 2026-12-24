@@ -90,6 +90,7 @@ import de.splatgames.aether.xini.syntax.view.script.expression.NameExprView;
 import de.splatgames.aether.xini.syntax.view.script.pattern.NamePatternView;
 import de.splatgames.aether.xini.syntax.view.script.type.NamedTypeView;
 import de.splatgames.aether.xini.syntax.view.script.pattern.PatternView;
+import de.splatgames.aether.xini.syntax.view.script.declaration.AttributeView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.FieldDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.ParamView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.UseDeclView;
@@ -387,6 +388,12 @@ final class ScriptSites {
     private int steps;
 
     /**
+     * Spans where a body reads a symbol.
+     */
+    @NotNull
+    private final List<Span> symbolReads = new ArrayList<>();
+
+    /**
      * Prepares a collection.
      *
      * @param load the load of the provider call
@@ -425,6 +432,7 @@ final class ScriptSites {
      * @param document the parsed file
      * @param entries the model's entries of the file
      * @param secrets masked ranges of the file
+     * @param symbolReads receives the spans where a body reads a symbol
      * @return the sites in discovery order, empty when the file's scripts are not analysed
      * @throws NullPointerException if an argument is {@code null}
      * @throws CancelledException if cancellation is observed
@@ -433,12 +441,13 @@ final class ScriptSites {
     @Unmodifiable
     static List<Site> of(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file,
                          @NotNull final XiniDocument document, @NotNull final FileEntries entries,
-                         @NotNull final SecretView secrets) {
+                         @NotNull final SecretView secrets, @NotNull final List<Span> symbolReads) {
         Objects.requireNonNull(load, "load");
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(document, "document");
         Objects.requireNonNull(entries, "entries");
         Objects.requireNonNull(secrets, "secrets");
+        Objects.requireNonNull(symbolReads, "symbolReads");
         final ScriptScopes scopes = load.evaluator().get(XiniScriptQueries.SCOPES, load.key());
         if (!scopes.analysedFiles().contains(file)) {
             return List.of();
@@ -457,6 +466,7 @@ final class ScriptSites {
             sites.typeNames(syntax.tree().root());
             sites.wildcards();
         }
+        symbolReads.addAll(sites.symbolReads);
         return sites.result();
     }
 
@@ -650,7 +660,7 @@ final class ScriptSites {
         }
         for (final ScriptItems.Declaration capability : this.items.capabilities()) {
             this.add(new Site.ModulePart(capability.symbol().name().text(), null, capability.nameSpan(), this.file,
-                    false));
+                    false, false));
         }
         for (final ScriptItems.Declaration declaration : this.items.declarations()) {
             this.poll();
@@ -771,6 +781,7 @@ final class ScriptSites {
             if (!node.kind().equals(XiniKind.TYPE_REFERENCE.kind())) {
                 this.declaredName(node);
                 this.callsAndPaths(node);
+                this.allow(node);
                 continue;
             }
             if (!inScript(node)) {
@@ -892,6 +903,43 @@ final class ScriptSites {
     }
 
     /**
+     * Adds the word and the arguments of an {@code @allow} attribute.
+     *
+     * <p>Every argument counts, as in {@code de.splatgames.aether.xini.script.internal.item.ItemCollector} and
+     * {@code de.splatgames.aether.xini.lsp.analysis.UnusedNames}, which read the same attribute.
+     *
+     * @param node a node of the script syntax
+     */
+    private void allow(@NotNull final SyntaxNode node) {
+        if (!node.kind().equals(XiniKind.ATTRIBUTE.kind())) {
+            return;
+        }
+        final AttributeView attribute = new AttributeView(node);
+        final SyntaxToken name = attribute.nameToken();
+        if (name == null || !ScriptIdentifiers.normalize(name.text()).equals("allow")) {
+            return;
+        }
+        final List<SyntaxToken> arguments = attribute.arguments();
+        this.add(new Site.AllowAttribute(arguments.stream().map(ScriptSites::unquoted).toList(), name.span(),
+                this.file));
+        for (final SyntaxToken argument : arguments) {
+            this.add(new Site.AllowAttribute(List.of(unquoted(argument)), argument.span(), this.file));
+        }
+    }
+
+    /**
+     * Returns the text of a string token between its quotes.
+     *
+     * @param token the string token
+     * @return the text, empty for a string without an end
+     */
+    @NotNull
+    private static String unquoted(@NotNull final SyntaxToken token) {
+        final String text = token.text();
+        return text.length() < 2 ? "" : text.substring(1, text.length() - 1);
+    }
+
+    /**
      * Adds a module part for every identifier of a module path.
      *
      * @param qualifier the tokens in front of the {@code ::}
@@ -905,7 +953,7 @@ final class ScriptSites {
         final ResourceId target = this.module(qualifier);
         for (final SyntaxToken part : qualifier) {
             if (part.kind().equals(XiniKind.IDENT.kind())) {
-                this.add(new Site.ModulePart(module, target, part.span(), this.file, imported));
+                this.add(new Site.ModulePart(module, target, part.span(), this.file, imported, false));
             }
         }
     }
@@ -1747,8 +1795,8 @@ final class ScriptSites {
             }
             case final HirExpr.Matches test -> later(open, test.value(), test.pattern());
             case final HirExpr.Literal literal -> this.literal(literal.type(), literal.span());
-            case final HirExpr.Unit _, final HirExpr.Symbol _,
-                    final HirExpr.Continue _, final HirExpr.Error _, final HirExpr.KeyRead _,
+            case final HirExpr.Symbol symbol -> this.symbolReads.add(symbol.span());
+            case final HirExpr.Unit _, final HirExpr.Continue _, final HirExpr.Error _, final HirExpr.KeyRead _,
                     final HirExpr.SectionRead _ -> {
                 // names no item; reads come from the read set, which knows the span of the path
             }
@@ -2183,7 +2231,7 @@ final class ScriptSites {
      * @return the path, or {@code null} when the item stands in no active section
      */
     @Nullable
-    private static XiniPath sectionOf(@NotNull final SyntaxNode node,
+    static XiniPath sectionOf(@NotNull final SyntaxNode node,
                                       @NotNull final Map<Integer, XiniPath> headers) {
         for (final SyntaxNode ancestor : node.ancestors()) {
             if (ancestor.kind().equals(XiniKind.SECTION.kind())) {
