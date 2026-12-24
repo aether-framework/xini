@@ -286,11 +286,12 @@ final class ServerFeatureChecks {
         this.expectText(editor, "a typed bracket replaces the one of the item",
                 HEAD + "\nscript {\n    use world::grow;\n}\na = ${ grow(1)| }\n");
 
-        // The server offers nothing below an open bracket; the log must stay free of errors.
+        // Names are offered below an open bracket too: the list ends where the next key begins.
         final Editor broken = this.open(HEAD + "b = [1, 2\na = ${ | }\n");
         this.type(broken, "gr");
         this.run(broken, "CodeCompletion");
-        this.expectText(broken, "typing goes on below an open bracket", HEAD + "b = [1, 2\na = ${ gr| }\n");
+        this.expectText(broken, "names are offered below an open bracket",
+                HEAD + "\nscript {\n    use world::grow;\n}\nb = [1, 2\na = ${ grow(|) }\n");
     }
 
     /**
