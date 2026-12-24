@@ -20,5 +20,8 @@
  * <p>{@link de.splatgames.aether.xini.intellij.usages.XiniDeclarations} tells the platform which names in a file are
  * declared there, so Go to Declaration on such a name shows its uses. The language server finds them:
  * {@link de.splatgames.aether.xini.intellij.usages.XiniUsageSearcher} asks it the way Find Usages does.
+ * Right after a file is opened the server may still start; the search then waits, and
+ * {@link de.splatgames.aether.xini.intellij.usages.XiniStartingNavigation} repeats the way from a use to its
+ * declaration.
  */
 package de.splatgames.aether.xini.intellij.usages;

@@ -52,9 +52,12 @@ Then test and build the plugin from this directory:
 ./gradlew test ideCheck buildPlugin
 ```
 
-The server jar has to exist first, also for `test`. `ideCheck` starts the IDE without a window, opens projects below
-`build/ide-check` and looks at the library in them. It takes about two minutes and ends after three in any case. Before
-it runs `ideCheckEditing`, an IDE of its own with the same limit for rename and inlay hints; that task also runs alone.
+The server jar has to exist first, also for `test`, which prints a line for each class when it is done. `ideCheck` starts
+IDEs without a window, opens projects below `build/ide-check` and looks at what the plugin does in them. It has five
+parts, each with an IDE and a folder of its own: `ideCheckCompletion`, `ideCheckNavigation`, `ideCheckView`,
+`ideCheckLibrary` and `ideCheckEditing` also run alone. A part takes about a minute, two run at the same time, and
+`-PidesAtOnce=1` to `5` changes that; an IDE needs up to 2 GB of memory. A part ends after three minutes in any case. It
+names the step that stands still, and after the first failure it waits only a little longer for all others.
 On a slow or shared machine, `-Ppatience=5` multiplies its time limits; the value is a whole number from 1 to 20.
 The IDE sometimes receives the server's colours of a file and does not paint them. Where the check misses them, it opens
 the file once more and prints how often it had to; more than one time in ten fails the check. Patience allows more of
@@ -142,7 +145,9 @@ XINI files as well. The platform shows the reason when the server refuses a new 
 
 *Go to declaration* on a declared name shows its uses. The server names no place for a declaration, so
 `XiniDeclarations` tells the platform which names in the tree are declared where they stand, and `XiniUsageSearcher`
-hands its search to the one that the platform runs for *Find usages*. Without a running server it says so. Where the server knows a place, that place wins: a
+hands its search to the one that the platform runs for *Find usages*. While the server starts, the search waits, and
+`XiniStartingNavigation` repeats the way from a use to its declaration as soon as the server answers. Without a server the
+search says so. Where the server knows a place, that place wins: a
 key that overrides another one leads to that key. Declared names in library texts lead nowhere, and neither do the names of
 `#define`, whose uses the server does not list.
 

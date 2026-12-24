@@ -294,7 +294,7 @@ final class UsageChecks {
      * @throws Exception if the IDE cannot answer
      */
     @NotNull
-    private Editor open(@NotNull final String name, @NotNull final String text) throws Exception {
+    Editor open(@NotNull final String name, @NotNull final String text) throws Exception {
         final Editor editor = LibraryIdeCheck.openText(this.project, this.folder.resolve(name), text);
         LibraryIdeCheck.await(10, () -> !LibraryIdeCheck.serverColours(this.project, editor).isEmpty());
         return editor;
@@ -384,7 +384,7 @@ final class UsageChecks {
      * @param editor the editor
      * @param offset place of the click
      */
-    private void go(@NotNull final Editor editor, final int offset) {
+    void go(@NotNull final Editor editor, final int offset) {
         ApplicationManager.getApplication().invokeAndWait(() -> {
             editor.getCaretModel().moveToOffset(offset);
             final AnAction action = ActionManager.getInstance().getAction(IdeActions.ACTION_GOTO_DECLARATION);
@@ -400,7 +400,7 @@ final class UsageChecks {
      * @return the file and the offset, or an empty text without an editor
      */
     @NotNull
-    private String caret() {
+    String caret() {
         final String[] caret = {""};
         ApplicationManager.getApplication().invokeAndWait(() -> {
             final Editor shown = FileEditorManager.getInstance(this.project).getSelectedTextEditor();

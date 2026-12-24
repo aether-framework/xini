@@ -16,7 +16,6 @@
 
 package de.splatgames.aether.xini.intellij.usages;
 
-import com.intellij.find.actions.FindUsagesAction;
 import com.intellij.find.usages.api.PsiUsage;
 import com.intellij.find.usages.api.SearchTarget;
 import com.intellij.find.usages.api.Usage;
@@ -25,34 +24,22 @@ import com.intellij.find.usages.api.UsageSearcher;
 import com.intellij.model.search.SearchService;
 import com.intellij.notification.NotificationGroupManager;
 import com.intellij.notification.NotificationType;
-import com.intellij.openapi.actionSystem.CommonDataKeys;
-import com.intellij.openapi.actionSystem.impl.SimpleDataContext;
-import com.intellij.openapi.actionSystem.impl.Utils;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ReadAction;
-import com.intellij.openapi.editor.Document;
-import com.intellij.openapi.editor.impl.ImaginaryEditor;
 import com.intellij.openapi.project.Project;
-import com.intellij.platform.lsp.api.LspClient;
-import com.intellij.platform.lsp.api.LspClientManager;
-import com.intellij.platform.lsp.api.LspServerState;
 import com.intellij.psi.search.SearchScope;
 import com.intellij.util.AbstractQuery;
 import com.intellij.util.Processor;
 import com.intellij.util.Query;
-import de.splatgames.aether.xini.intellij.XiniLspIntegrationProvider;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-
-import java.util.Collection;
-import java.util.List;
 
 /**
  * Finds the uses of a declared name with the language server.
  *
  * <p>The platform already asks the server when a user runs Find Usages. This searcher hands the same search the place
  * of the declaration and leaves the declaration itself out of the answer, so that a name with one use leads straight
- * to it. Without a running server it says so, because the platform would report a name without uses.
+ * to it. While the server starts, the search waits for it. Without a server it says so, because the platform would report a name without uses.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -75,36 +62,6 @@ public final class XiniUsageSearcher implements UsageSearcher {
     @Nullable
     public Query<? extends Usage> collectSearchRequest(@NotNull final UsageSearchParameters parameters) {
         return parameters.getTarget() instanceof final XiniDeclaredName name ? new Uses(parameters, name) : null;
-    }
-
-    /**
-     * Finds what the platform would search with the caret on a name.
-     *
-     * @param project project of the file
-     * @param name the declared name
-     * @return the targets of the language server, none while it does not know the file
-     */
-    @NotNull
-    private static List<SearchTarget> targets(@NotNull final Project project, @NotNull final XiniDeclaredName name) {
-        final Document document = name.file().getFileDocument();
-        final ImaginaryEditor editor = new ImaginaryEditor(project, document);
-        editor.getCaretModel().moveToOffset(name.range().getStartOffset() + name.caret());
-        final Collection<SearchTarget> found = FindUsagesAction.SEARCH_TARGETS.getData(
-                Utils.createAsyncDataContext(SimpleDataContext.builder().add(CommonDataKeys.PROJECT, project)
-                        .add(CommonDataKeys.EDITOR, editor).build()));
-        return found == null ? List.of() : found.stream()
-                .filter((@NotNull final SearchTarget target) -> !(target instanceof XiniDeclaredName)).toList();
-    }
-
-    /**
-     * Reports whether a language server can answer.
-     *
-     * @param project project of the search
-     * @return whether a server of the project runs
-     */
-    private static boolean isServed(@NotNull final Project project) {
-        return LspClientManager.getInstance(project).getClients(XiniLspIntegrationProvider.class).stream()
-                .anyMatch((@NotNull final LspClient client) -> client.getState() == LspServerState.Running);
     }
 
     /**
@@ -152,13 +109,15 @@ public final class XiniUsageSearcher implements UsageSearcher {
                 return true;
             }
             final Project project = this.parameters.getProject();
-            if (!isServed(project)) {
+            final int offset = ReadAction.compute(() -> this.name.range().getStartOffset() + this.name.caret());
+            if (!ServerStart.await(project, this.name.file(), offset)) {
                 NotificationGroupManager.getInstance().getNotificationGroup("XINI").createNotification(
                         "The XINI language server is not ready. Search again in a moment.",
                         NotificationType.WARNING).notify(project);
                 return true;
             }
-            for (final SearchTarget target : ReadAction.compute(() -> targets(project, this.name))) {
+            for (final SearchTarget target : ReadAction.compute(
+                    () -> ServerStart.targets(project, this.name.file(), offset))) {
                 final Query<? extends Usage> query = SearchService.getInstance().searchParameters(
                         new Delegated(project, target, this.parameters.getSearchScope()));
                 if (!query.forEach((Processor<Usage>) (@NotNull final Usage use) ->
