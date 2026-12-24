@@ -18,6 +18,7 @@ package de.splatgames.aether.xini.lsp;
 
 import de.splatgames.aether.nodes.json.Json;
 import de.splatgames.aether.nodes.json.JsonObject;
+import de.splatgames.aether.nodes.json.rpc.RpcResponse;
 import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspInitializeParams;
 import de.splatgames.aether.nodes.lsp.protocol.workspace.LspWorkspaceFolder;
 import de.splatgames.aether.nodes.lsp.testing.ClientCapabilityPresets;
@@ -29,11 +30,14 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
@@ -113,6 +117,69 @@ final class NameRequestsTest {
             Files.writeString(this.folder.resolve("walker.xini"), WALKER);
             assertThat(this.failure(client, "xini/renameFiles", "pace")).isEqualTo(-32801);
             assertThat(this.ask(client, "xini/renameFiles", "steps.xini", 17, "pace")).contains("W/walker.xini");
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource
+    @DisplayName("the second request has an answer when a closed file cannot be read any more")
+    void damagedFile(@NotNull final Damage damage) throws IOException {
+        for (final String closed : List.of("walker.xini", "steps.xini")) {
+            for (final String name : Arrays.asList(null, "pace")) {
+                final String method = name == null ? "xini/uses" : "xini/renameFiles";
+                final Path file = this.folder.resolve(closed);
+                Files.deleteIfExists(this.folder.resolve("walker.xini"));
+                Files.deleteIfExists(this.folder.resolve("steps.xini"));
+                try (LspTestClient client = this.start()) {
+                    final String open = closed.equals("walker.xini") ? "steps.xini" : "walker.xini";
+                    if (open.equals("walker.xini")) {
+                        client.open(this.uri(open), "xini", WALKER);
+                        client.close(this.uri(closed));
+                    }
+                    final int character = open.equals("walker.xini") ? 15 : 17;
+                    assertThat(this.ask(client, method, open, character, name)).contains(closed);
+
+                    damage.apply(file);
+                    client.requestRaw(method, this.params(open, character, name));
+                    final RpcResponse second = client.requestRaw(method, this.params(open, character, name));
+                    assertThat(second.error()).as(method + " with a damaged " + closed).isNull();
+                    if (damage != Damage.UNREADABLE || !Files.isReadable(file)) {
+                        // the address of a place or of a file of the rename, not the reason for a missing one
+                        assertThat(String.valueOf(second.result())).doesNotContain(closed + '"');
+                    }
+                    assertThat(client.shutdownAndExit()).isZero();
+                }
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("the files of a rename are looked for again when a closed file without a use has one by now")
+    void newUseOnDisk() throws IOException {
+        final Path other = this.folder.resolve("other.xini");
+        Files.writeString(other, "#xini 1\n#include 'steps.xini'\n#scripts allow\na = 1\n");
+        try (LspTestClient client = this.start()) {
+            assertThat(this.ask(client, "xini/renameFiles", "steps.xini", 17, "pace"))
+                    .contains("W/walker.xini").doesNotContain("other.xini");
+
+            Files.writeString(other, WALKER);
+            assertThat(this.failure(client, "xini/renameFiles", "pace")).isEqualTo(-32801);
+            assertThat(this.ask(client, "xini/renameFiles", "steps.xini", 17, "pace"))
+                    .contains("W/walker.xini", "W/other.xini");
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("a rename is refused only for what the files have on the disk")
+    void refusedForAnOldText() throws IOException {
+        final Path walker = this.folder.resolve("walker.xini");
+        try (LspTestClient client = this.start()) {
+            assertThat(this.ask(client, "xini/renameFiles", "steps.xini", 17, "pace")).contains("W/walker.xini");
+            Files.writeString(walker, WALKER + "b = 1\n");
+            assertThat(this.failure(client, "xini/renameFiles", "not a name")).isEqualTo(-32801);
+            assertThat(this.ask(client, "xini/renameFiles", "steps.xini", 17, "not a name")).isEqualTo("null");
             assertThat(client.shutdownAndExit()).isZero();
         }
     }

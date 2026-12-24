@@ -39,6 +39,8 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -129,6 +131,28 @@ final class KeyOverridesRequestTest {
             assertThat(code(client.requestRaw(METHOD, this.params("base.xini")))).isEqualTo(-32801);
             assertThat(this.ask(client, "base.xini")).containsExactly("complete", "a 1:0-1 |  | top.xini 3:0-1");
             assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource
+    @DisplayName("the second request has an answer when a closed file cannot be read any more")
+    void damagedFile(@NotNull final Damage damage) throws IOException {
+        for (final String closed : List.of("top.xini", "low.xini")) {
+            final String folder = damage + "-" + closed + "/";
+            this.write(folder + "low.xini", HEAD + "a = 1\n");
+            this.write(folder + "top.xini", HEAD + "#include 'base.xini'\na = 3\n");
+            try (LspTestClient client = this.start(new KeyOverridesRequest(() -> () -> false))) {
+                final String open = folder + "base.xini";
+                client.open(this.uri(open), "xini", HEAD + "#include 'low.xini'\na = 2\n");
+                assertThat(this.ask(client, open).toString()).contains("low.xini", "top.xini");
+
+                damage.apply(this.folder.resolve(folder + closed));
+                client.requestRaw(METHOD, this.params(open));
+                assertThat(client.requestRaw(METHOD, this.params(open)).error())
+                        .as("a damaged " + closed).isNull();
+                assertThat(client.shutdownAndExit()).isZero();
+            }
         }
     }
 

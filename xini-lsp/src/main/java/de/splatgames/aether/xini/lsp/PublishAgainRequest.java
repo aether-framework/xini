@@ -30,7 +30,8 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Sends the diagnostics of a document again to an editor that counts another version of it than it reported.
+ * Sends the diagnostics of a document again to an editor that counts another version of it than it reported, and reads
+ * included files again that changed without a report.
  *
  * <p>IntelliJ IDEA counts a new version when it has read a file again whose text is the same, tells the server nothing
  * about it, and drops every list of diagnostics that names the version before. It refuses edits of that version too.
@@ -47,6 +48,12 @@ final class PublishAgainRequest {
     static final String METHOD = "xini/publishAgain";
 
     /**
+     * Protocol method of the request that compares the included files with the disk.
+     */
+    @NotNull
+    static final String READ = "xini/readAgain";
+
+    /**
      * Prevents construction of the namespace.
      *
      * @throws AssertionError always
@@ -59,29 +66,40 @@ final class PublishAgainRequest {
      * Sends the current diagnostics of a document without a version, as all later ones until the editor changes,
      * closes or opens the document. The edits of quick fixes and renames name none either until then.
      *
-     * <p>Then the closed files that the document includes are compared with the disk. The server reads one again that
-     * changed without a notice, and sends the new diagnostics of every document that it changes.
-     *
      * <p>An editor that asks for an edit next waits for this answer first. Until then, an edit can still name the
-     * version that the editor no longer has.
+     * version that the editor no longer has. So the answer comes at once and no file is compared for it.
      *
      * @param document the document
      * @param context the context of the request
      * @return always {@code null}; nothing is sent for a document that is unknown or not open
      */
-    @Blocking
     @Nullable
     static JsonValue answer(@NotNull final LspTextDocumentIdentifier document,
                             @NotNull final LspRequestContext context) {
         final FileId file = context.fileOf(document.uri());
         if (file != null) {
-            // first, because the comparison can fail and a changed file ends the revision of this request
             context.documentVersionDiverged(file);
-            final List<VfsPath> changed = context.inFile(file, XiniEditorLoad::changedFiles);
-            if (changed != null) {
-                final List<FileId> _ = context.changedOnDisk(changed.stream().map(context.analysis()::fileId)
-                        .filter(Objects::nonNull).toList());
-            }
+        }
+        return null;
+    }
+
+    /**
+     * Compares the closed files that a document includes with the disk. The server reads one again that changed without
+     * a notice, and sends the new diagnostics of every document that it changes.
+     *
+     * @param document the document
+     * @param context the context of the request
+     * @return always {@code null}
+     */
+    @Blocking
+    @Nullable
+    static JsonValue readAgain(@NotNull final LspTextDocumentIdentifier document,
+                               @NotNull final LspRequestContext context) {
+        final FileId file = context.fileOf(document.uri());
+        final List<VfsPath> changed = file == null ? null : context.inFile(file, XiniEditorLoad::changedFiles);
+        if (changed != null) {
+            final List<FileId> _ = context.changedOnDisk(changed.stream().map(context.analysis()::fileId)
+                    .filter(Objects::nonNull).toList());
         }
         return null;
     }

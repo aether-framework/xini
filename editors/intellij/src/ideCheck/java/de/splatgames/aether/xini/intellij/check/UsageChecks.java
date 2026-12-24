@@ -229,10 +229,39 @@ final class UsageChecks {
             this.check.expect("the reason replaces the hint that there are no uses", LibraryIdeCheck.await(5,
                     () -> RecordedHints.ERRORS.equals(shown)), RecordedHints.ERRORS);
             RecordedHints.ERRORS.clear();
+            // Last, because every search without a use waits for the hint of the platform.
+            for (final String place : List.of("lonely", "known", "known() }\n#endif")) {
+                this.expectOneNotice(editor, text.indexOf(place) + 1, shown);
+            }
         } finally {
             connection.disconnect();
             Files.delete(this.folder.resolve("huge.xini"));
         }
+    }
+
+    /**
+     * Runs Find Usages once as the menu does, and expects one message about the file that could not be read.
+     *
+     * <p>Two sides can say it: the server for the search of the platform, and the plugin for its own.
+     *
+     * @param editor the editor
+     * @param offset place in a declared name or in a use of it
+     * @param shown messages of the IDE, which are forgotten first
+     * @throws Exception if the IDE cannot answer
+     */
+    private void expectOneNotice(@NotNull final Editor editor, final int offset, @NotNull final List<String> shown)
+            throws Exception {
+        ApplicationManager.getApplication().invokeAndWait(() -> editor.getCaretModel().moveToOffset(offset));
+        final Collection<? extends SearchTarget> targets = this.targets(editor);
+        this.check.expect("find usages at " + offset + " has one target", targets.size() == 1, targets);
+        shown.clear();
+        final List<String> uses = this.uses(targets);
+        LibraryIdeCheck.await(5, () -> !shown.isEmpty());
+        // A second message would come from the other side of the connection, a little later.
+        Thread.sleep(1_000);
+        LibraryIdeCheck.say("one search at " + offset + " found " + uses + " and said " + shown);
+        this.check.expect("one search at " + offset + " says once which file is missing",
+                shown.size() == 1 && shown.getFirst().contains("huge.xini"), shown);
     }
 
     /**
@@ -420,8 +449,18 @@ final class UsageChecks {
      */
     @NotNull
     private List<String> uses(@NotNull final Editor editor, final int offset) throws Exception {
-        final List<SearchTarget> targets = LibraryIdeCheck.read(
-                () -> ImplKt.searchTargets(this.file(editor), offset));
+        return this.uses(LibraryIdeCheck.read(() -> ImplKt.searchTargets(this.file(editor), offset)));
+    }
+
+    /**
+     * Returns what the list of uses shows for some targets.
+     *
+     * @param targets what is searched
+     * @return for each use the file, the line and the group if it has one, sorted
+     * @throws Exception if the IDE cannot answer
+     */
+    @NotNull
+    private List<String> uses(@NotNull final Collection<? extends SearchTarget> targets) throws Exception {
         final List<String> uses = new ArrayList<>();
         for (final SearchTarget target : targets) {
             final AllSearchOptions options = new AllSearchOptions(

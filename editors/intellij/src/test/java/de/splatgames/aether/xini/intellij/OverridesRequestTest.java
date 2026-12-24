@@ -76,7 +76,11 @@ class OverridesRequestTest {
         final String again = List.of(XiniOverridesServer.class
                 .getMethod("messagesAgain", XiniOverridesServer.Params.class).getAnnotations()).toString();
 
+        final String files = List.of(XiniOverridesServer.class
+                .getMethod("filesAgain", XiniOverridesServer.Params.class).getAnnotations()).toString();
+
         assertTrue(again.contains("\"xini/publishAgain\""), again);
+        assertTrue(files.contains("\"xini/readAgain\""), files);
     }
 
     @Test

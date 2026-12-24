@@ -274,10 +274,12 @@
             sends <code>xini/publishAgain</code> with a <code>textDocument</code>. The answer is <code>null</code>.</p>
         <p>The server sends the messages of the document again, without a version. All later ones have none either, until
             the editor changes, closes or opens the document.</p>
-        <p>The server also compares the closed files that the document includes with the disk. If one changed and the
-            editor did not report it, the server reads it again and sends the new messages.</p>
         <p>The edits of quick fixes and renames name no version either during that time. Wait for the answer before you
             ask for one: an edit from before still names the old version.</p>
+        <p>Included files can have changed as well. Send <code>xini/readAgain</code> with the same
+            <code>textDocument</code> after the first answer. The server compares the closed files that the document
+            includes with the disk, reads changed ones again and sends the new messages. The answer is
+            <code>null</code>, and you need not wait for it.</p>
     </chapter>
     <chapter title="What the server does not offer" id="not-in-this-version">
         <p>Version %version% lacks these features. The editor shows no menu entry for them.</p>

@@ -207,7 +207,7 @@ change what is marked experimental; each such change is listed here with the ste
   error `ContentModified`, and the next request reads the file again.
 - Quick fixes follow a closed included file that changed on the disk without a notice to the server. They are checked
   against what the disk has now, also for a file outside of the workspace. A message that no longer holds has no fix.
-  The request `xini/publishAgain` reads such files again and sends the new messages.
+  The request `xini/readAgain` reads such files again and sends the new messages.
 - IntelliJ IDEA knows the structure of XINI files: the plugin reads them with XINI's own parser. Problems and navigation
   still come from the language server.
 - *Extend Selection* in IntelliJ IDEA grows from a name over the expression, the statement and the block to the whole

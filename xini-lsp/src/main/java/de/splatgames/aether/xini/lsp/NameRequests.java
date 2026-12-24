@@ -39,9 +39,11 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Answers where a name is and which files its rename would change, in a form for the plugin of an editor.
@@ -120,24 +122,35 @@ final class NameRequests {
     /**
      * Finds the files that a rename would change.
      *
+     * <p>Every closed file that the server has read is compared with the disk, as for the rename itself, also when the
+     * rename is refused. A file without a use in the server's text can have one by now.
+     *
      * @param params the place of the name and the new name
      * @param context the context of the request
+     * @param read the files that the server has read
      * @return the addresses of the files, or {@code null} for a document that is unknown and for a rename that is
      *         refused
-     * @throws RpcException if a closed file of the answer has another text on the disk by now; the next request reads
-     *                      it again
+     * @throws RpcException if a closed file has another text on the disk by now; the next request reads it again
      */
     @Blocking
     @Nullable
     @Unmodifiable
-    static List<String> renameFiles(@NotNull final LspRenameParams params, @NotNull final LspRequestContext context) {
+    static List<String> renameFiles(@NotNull final LspRenameParams params, @NotNull final LspRequestContext context,
+                                    @NotNull final ReadFiles read) {
         final FilePosition caret = caret(params.textDocument(), params.position(), context);
-        if (caret == null || !(context.analysis().rename(caret, params.newName(), context.cancellation())
-                instanceof final RenameResult.Edits edits)) {
+        if (caret == null) {
             return null;
         }
-        requireCurrent(edits.edit().files(), context);
-        return edits.edit().files().stream().map(context::uriOf).toList();
+        final RenameResult result =
+                context.analysis().rename(caret, params.newName(), context.cancellation());
+        // the edit counts on its own, because an embedding program can replace the loader that remembers the files
+        final Set<FileId> files = new LinkedHashSet<>(read.in(context.analysis()));
+        if (result instanceof final RenameResult.Edits edits) {
+            files.addAll(edits.edit().files());
+        }
+        requireCurrent(files, context);
+        return !(result instanceof final RenameResult.Edits edits) ? null
+                : edits.edit().files().stream().map(context::uriOf).toList();
     }
 
     /**
