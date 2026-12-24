@@ -650,7 +650,7 @@ final class BuiltinTyping {
             return CheckType.ERROR;
         }
         if (written.isEmpty()) {
-            this.reports.cannotInfer(token.span(), name);
+            this.reports.cannotInfer(token.span(), null, "write it, as in `." + name + "<int>()`");
             return CheckType.ERROR;
         }
         if (written.size() > 1) {
@@ -778,7 +778,7 @@ final class BuiltinTyping {
                 continue;
             }
             // an argument that leaves the type open is named before the call
-            this.inference.site(signature.name(), span, type);
+            this.inference.site(span, type);
             if (never || this.isLeftOpen(signature, parameter.name(), type, arguments)) {
                 this.inference.literals().diverge(type);
             }

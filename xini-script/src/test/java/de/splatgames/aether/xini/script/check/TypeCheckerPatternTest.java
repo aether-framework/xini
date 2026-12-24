@@ -114,7 +114,8 @@ class TypeCheckerPatternTest {
         assertThat(outcome.first(code).message()).isEqualTo(switch (code) {
             case "XINI2404" -> "alternatives of a pattern bind different names or types";
             case "XINI2405" -> "expected `" + message.substring(message.indexOf(" / ") + 3)
-                    + "`, but this pattern is `" + message.substring(0, message.indexOf(" / ")) + "`";
+                    + "`, but this pattern is " + (message.startsWith("range / ") ? "a range"
+                    : "`" + message.substring(0, message.indexOf(" / ")) + "`");
             default -> message;
         });
         assertThat(outcome.codes()).doesNotContain("XINI2402");

@@ -136,13 +136,12 @@ final class Inference {
     /**
      * Position whose type only its use can tell.
      *
-     * @param name how a diagnostic names the position
      * @param span its span
      * @param type the variable that stands for the type
      * @author Erik Pförtner
      * @since 0.1.0
      */
-    record Site(@NotNull String name, @NotNull Span span, @NotNull CheckType type) {
+    record Site(@NotNull Span span, @NotNull CheckType type) {
     }
 
     /**
@@ -306,14 +305,13 @@ final class Inference {
     /**
      * Creates a variable for a position that says nothing about its own type.
      *
-     * @param name how a diagnostic names the position
      * @param span span of the position
      * @return a type that holds a fresh variable, reported as {@code XINI2304} when it stays unsolved
      */
     @NotNull
-    CheckType site(@NotNull final String name, @NotNull final Span span) {
+    CheckType site(@NotNull final Span span) {
         final CheckType type = this.literals.fresh();
-        this.site(name, span, type);
+        this.site(span, type);
         return type;
     }
 
@@ -321,12 +319,11 @@ final class Inference {
      * Records a position that stands for a type after the positions inside it, which are reported first when nothing
      * decides the type.
      *
-     * @param name what the position names
      * @param span the span to report at
      * @param type the type
      */
-    void site(@NotNull final String name, @NotNull final Span span, @NotNull final CheckType type) {
-        this.sites.add(new Site(name, span, type));
+    void site(@NotNull final Span span, @NotNull final CheckType type) {
+        this.sites.add(new Site(span, type));
     }
 
     /**
@@ -412,7 +409,11 @@ final class Inference {
         }
         final InferenceVar root = Objects.requireNonNull(type.variable(), "variable");
         if (!this.literals.isPoisoned(root) && this.literals.defaultType(type) == null) {
-            this.reports.cannotInfer(draft.span, draft.local == null ? "expression" : draft.local.name());
+            if (draft.local == null) {
+                this.reports.cannotInfer(draft.span, null, CheckReports.TYPE_IN_VARIABLE);
+            } else {
+                this.reports.cannotInfer(draft.span, draft.local.name(), CheckReports.TYPE_AT_DECLARATION);
+            }
             this.literals.poison(type);
         }
         this.settle(root);

@@ -61,7 +61,7 @@ public enum XiniScriptSyntaxCodes implements CodeDeclaration {
      * Reports a semicolon in a single-expression body.
      */
     SEMICOLON_IN_LINE_BODY(CodeSpec.of("XINI2005", Severity.ERROR, "semicolon in a single-expression body",
-            "`;` is not allowed here; put several statements in `{{ }}`")),
+            "`;` {problem}")),
     /**
      * Reports a computed value without a body token.
      */

@@ -41,6 +41,7 @@ import de.splatgames.aether.xini.script.diagnostic.PreludeReports;
 import de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes;
 import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.ModuleHints;
+import de.splatgames.aether.xini.script.name.NearNames;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.ScriptItems;
 import de.splatgames.aether.xini.script.name.ScriptModuleNames;
@@ -451,7 +452,8 @@ public final class ScopeBuilder {
                                 Arg.text("place", " in module `" + use.module() + "`")))
                 .primary(use.nameSpan(), null);
         if (!suggestions.isEmpty()) {
-            builder.help("did you mean `" + suggestions.getFirst().name().text() + "`?");
+            Objects.requireNonNull(NearNames.repair(use.nameSpan(), List.of(suggestions.getFirst().name().text())),
+                    "repair").addTo(builder);
         }
         context.diagnostics().emit(builder.build());
     }

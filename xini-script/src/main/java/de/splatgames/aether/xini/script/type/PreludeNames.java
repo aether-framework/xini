@@ -19,7 +19,6 @@ package de.splatgames.aether.xini.script.type;
 import de.splatgames.aether.nodes.analysis.Resolution;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.xini.model.header.ModuleName;
-import de.splatgames.aether.xini.script.name.NearNames;
 import de.splatgames.aether.xini.script.name.ScriptModuleNames;
 import de.splatgames.aether.xini.script.name.ScriptScopes;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
@@ -231,19 +230,6 @@ public final class PreludeNames {
     @NotNull
     public static String path(@NotNull final String name) {
         return ScriptModuleNames.PRELUDE + "::" + Objects.requireNonNull(name, "name");
-    }
-
-    /**
-     * Finds the member whose name is closest to a wrong one.
-     *
-     * @param name the wrong name
-     * @param minor minor version of the language that the file uses
-     * @return the closest name, or {@code null} when none is close
-     * @throws NullPointerException if {@code name} is {@code null}
-     */
-    @Nullable
-    public static String closest(@NotNull final String name, final int minor) {
-        return NearNames.closest(name, values(minor));
     }
 
     /**

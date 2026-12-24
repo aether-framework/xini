@@ -46,7 +46,7 @@ class BodyFinisherTest {
         final Inference inference = new Inference(reports, new Conversions(TypeTable.empty(), 0), _ -> false);
         final LocalScopes scopes = new LocalScopes();
         scopes.open();
-        scopes.declare("open", inference.literals().fresh(), false, SPAN, false).read();
+        scopes.declare("open", inference.literals().fresh(), true, SPAN, false).read();
         scopes.declare("done", CheckType.INT, false, SPAN, false).read();
         final BodyFinisher finisher = new BodyFinisher(inference, reports, scopes, new ArrayList<>(),
                 new ArrayList<>(), TypeTable.empty(),

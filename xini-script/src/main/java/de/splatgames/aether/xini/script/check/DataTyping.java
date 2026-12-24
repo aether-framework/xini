@@ -184,7 +184,7 @@ final class DataTyping {
         if (wanted != null) {
             element = wanted.getFirst();
         } else {
-            element = elements.isEmpty() ? this.inference.site("[]", span) : this.inference.literals().fresh();
+            element = elements.isEmpty() ? this.inference.site(span) : this.inference.literals().fresh();
         }
         final Draft node = Draft.of(Draft.Kind.LIST, span, CheckType.listOf(element));
         for (final ExprView part : elements) {
@@ -218,7 +218,7 @@ final class DataTyping {
         } else if (entries.isEmpty()) {
             key = this.inference.literals().fresh();
             value = this.inference.literals().fresh();
-            this.inference.site("[:]", span, CheckType.mapOf(key, value));
+            this.inference.site(span, CheckType.mapOf(key, value));
         } else {
             key = this.inference.literals().fresh();
             value = this.inference.literals().fresh();
@@ -315,7 +315,7 @@ final class DataTyping {
     Draft none(@NotNull final Span span, @NotNull final Expectation<CheckType> expected) {
         final List<CheckType> wanted = this.parts(expected, CheckType.Form.OPTIONAL);
         return Draft.of(Draft.Kind.OPTIONAL, span, CheckType.optionalOf(wanted == null
-                ? this.inference.site("None", span) : wanted.getFirst()));
+                ? this.inference.site(span) : wanted.getFirst()));
     }
 
     /**
@@ -365,7 +365,7 @@ final class DataTyping {
             // a value that never yields leaves the other side without a use, and nothing is left to infer
             final CheckType other = wanted != null ? wanted.get(1 - side)
                     : this.inference.resolve(type).form() == CheckType.Form.NEVER ? CheckType.NEVER
-                    : this.inference.site(name, span);
+                    : this.inference.site(span);
             node.flag = side == 0;
             node.type = side == 0 ? CheckType.resultOf(type, other) : CheckType.resultOf(other, type);
         }

@@ -885,7 +885,7 @@ final class PatternTyping {
             // a variant or `None` is an end only for a type that has no ranges
             final CheckType tested = this.inference.resolve(scrutinee);
             if (!view.syntax().containsError() && !tested.hasError()) {
-                this.reports.patternType(span, this.inference.show(tested), "range");
+                this.reports.rangePattern(span, this.inference.show(tested));
             }
             return Draft.error(span);
         }

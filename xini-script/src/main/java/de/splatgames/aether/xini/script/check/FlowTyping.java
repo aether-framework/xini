@@ -281,7 +281,7 @@ final class FlowTyping {
         if (view.returnType() != null) {
             result = this.checker.annotation(view.returnType());
         } else {
-            result = given != null ? given.getLast() : this.inference.site("closure result", span);
+            result = given != null ? given.getLast() : this.inference.site(span);
         }
         final Body body = new Body(Owner.FUNCTION, result);
         this.bodies.push(body);

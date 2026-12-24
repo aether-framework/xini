@@ -1,4 +1,4 @@
-warning[XINI2806]: `==` on decimal numbers is rarely exact
+warning[XINI2806]: `==` on `double` values is rarely exact
  --> mem:/input.xini:3:8
   |
 3 | v = ${ 1.0 == 2.0 }

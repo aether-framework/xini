@@ -234,7 +234,7 @@ class TypeCheckerOperatorTest {
 
         assertThat(variable.codes()).containsExactly("XINI2806");
         assertThat(variable.first("XINI2806").severity()).isEqualTo("WARNING");
-        assertThat(variable.first("XINI2806").message()).isEqualTo("`==` on decimal numbers is rarely exact");
+        assertThat(variable.first("XINI2806").message()).isEqualTo("`==` on `double` values is rarely exact");
         assertThat(literals.codes()).containsExactly("XINI2806");
         assertThat(ordering.codes()).isEmpty();
     }

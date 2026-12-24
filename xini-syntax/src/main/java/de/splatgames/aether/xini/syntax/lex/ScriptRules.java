@@ -811,12 +811,29 @@ final class ScriptRules {
             cx.replace(frame.with(XiniMode.Script.Region.LINE_BODY, 0));
         } else if (current == ';' && frame.region() == XiniMode.Script.Region.LINE_BODY && frame.depth() == 0) {
             cx.error(XiniScriptSyntaxCodes.SEMICOLON_IN_LINE_BODY,
-                    XiniScriptSyntaxCodes.SEMICOLON_IN_LINE_BODY.message());
+                    XiniScriptSyntaxCodes.SEMICOLON_IN_LINE_BODY.message(Arg.text("problem", endsLine(cx)
+                            ? "is not needed here; remove it"
+                            : "is not allowed here; put several statements in `{ }`")));
             cx.flag(TokenFlags.MALFORMED);
         } else if (current == '.' && isAsciiDigit(cx.peek())) {
             cx.push(new XiniMode.TupleIndex());
         }
         return kind;
+    }
+
+    /**
+     * Reports whether nothing but blanks and a comment follows on the line.
+     *
+     * @param cx active lexer context
+     * @return whether the line, or the file, ends here
+     */
+    private static boolean endsLine(@NotNull final LexContext cx) {
+        int ahead = 0;
+        while (cx.peek(ahead) == ' ' || cx.peek(ahead) == '\t') {
+            ahead++;
+        }
+        final int next = cx.peek(ahead);
+        return next == -1 || next == '\n' || next == '\r' || next == '/' && cx.peek(ahead + 1) == '/';
     }
 
     /**

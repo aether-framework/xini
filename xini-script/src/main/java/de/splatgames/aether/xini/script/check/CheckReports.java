@@ -37,6 +37,7 @@ import de.splatgames.aether.xini.script.name.ModuleHints;
 import de.splatgames.aether.xini.script.name.Repair;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.PreludeNames;
+import de.splatgames.aether.xini.syntax.diagnostic.MessageTexts;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniValueSyntaxCodes;
 import org.jetbrains.annotations.NotNull;
@@ -84,6 +85,18 @@ final class CheckReports {
      * Display name of the type of an expression that yields nothing.
      */
     private static final String NO_VALUE_TYPE = "()";
+    /**
+     * Where to write the type of a name whose declaration has a place for it.
+     */
+    static final String TYPE_AFTER_NAME = "write it after the name";
+    /**
+     * Where to write the type of a name whose declaration has no place for it, or is somewhere else.
+     */
+    static final String TYPE_AT_DECLARATION = "declare it with a type first";
+    /**
+     * Where to write the type of an expression.
+     */
+    static final String TYPE_IN_VARIABLE = "put it in a variable with a type first";
     /**
      * Sink that receives the diagnostics.
      */
@@ -260,14 +273,14 @@ final class CheckReports {
     }
 
     /**
-     * Shortens a source text for a message.
+     * Brings a source text into one short line for a message.
      *
      * @param text source text
-     * @return the text, cut to {@link #MAX_TEXT} units with an ellipsis when longer
+     * @return the text on one line, cut to {@link #MAX_TEXT} units with an ellipsis when longer
      */
     @NotNull
     static String bounded(@NotNull final String text) {
-        return text.length() <= MAX_TEXT ? text : text.substring(0, MAX_TEXT) + "...";
+        return MessageTexts.shortened(text, MAX_TEXT);
     }
 
     /**
@@ -326,7 +339,7 @@ final class CheckReports {
         if (this.reserve()) {
             final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.MISMATCHED_TYPES,
                             XiniScriptCodes.MISMATCHED_TYPES.message(typeOrNone("expected", expected),
-                                    Arg.text("verb", NO_VALUE_TYPE.equals(found) ? "has" : "is"),
+                                    verb(found),
                                     typeOrNone("found", found)))
                     .primary(span, null);
             this.explain(builder, repair);
@@ -354,6 +367,17 @@ final class CheckReports {
     }
 
     /**
+     * Chooses the verb in front of the type that something has instead of the expected one.
+     *
+     * @param type display name of the type
+     * @return the part {@code verb} of the message
+     */
+    @NotNull
+    private static Arg verb(@NotNull final String type) {
+        return Arg.text("verb", NO_VALUE_TYPE.equals(type) ? "has" : "is");
+    }
+
+    /**
      * Reports {@code XINI2313}.
      *
      * @param span span of the condition
@@ -363,7 +387,8 @@ final class CheckReports {
     void expectedBoolean(@NotNull final Span span, @NotNull final String found, @Nullable final String help) {
         if (this.reserve()) {
             final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.EXPECTED_BOOLEAN,
-                    XiniScriptCodes.EXPECTED_BOOLEAN.message(Arg.type("type", found))).primary(span, null);
+                    XiniScriptCodes.EXPECTED_BOOLEAN.message(verb(found), typeOrNone("type", found)))
+                    .primary(span, null);
             if (help != null && !this.masked) {
                 builder.help(help);
             }
@@ -444,13 +469,15 @@ final class CheckReports {
     /**
      * Reports {@code XINI2304}.
      *
-     * @param span span of the declared name
-     * @param name local name
+     * @param span span of the declared name or of the expression
+     * @param name local name, or {@code null} for an expression without one
+     * @param advice where to write the type
      */
-    void cannotInfer(@NotNull final Span span, @NotNull final String name) {
+    void cannotInfer(@NotNull final Span span, @Nullable final String name, @NotNull final String advice) {
         if (this.reserve()) {
             this.emit(Diagnostic.builder(XiniScriptCodes.CANNOT_INFER,
-                            XiniScriptCodes.CANNOT_INFER.message(Arg.code("name", name)))
+                            XiniScriptCodes.CANNOT_INFER.message(name == null ? Arg.text("name", "this expression")
+                                    : Arg.code("name", name), Arg.text("advice", advice)))
                     .primary(span, null).build());
         }
     }
@@ -479,7 +506,8 @@ final class CheckReports {
     void notCallable(@NotNull final Span span, @NotNull final String type) {
         if (this.reserve()) {
             this.emit(Diagnostic.builder(XiniScriptCodes.NOT_CALLABLE,
-                            XiniScriptCodes.NOT_CALLABLE.message(Arg.type("type", type)))
+                            XiniScriptCodes.NOT_CALLABLE.message(NO_VALUE_TYPE.equals(type)
+                                    ? Arg.text("type", "this has no value and") : Arg.type("type", type)))
                     .primary(span, null).build());
         }
     }
@@ -514,7 +542,7 @@ final class CheckReports {
      * @param help what to do instead
      */
     void notMutable(@NotNull final Span span, @Nullable final String name, @NotNull final String help) {
-        this.notMutable(span, name, "", new Repair(help));
+        this.notMutable(span, name, "cannot be changed", new Repair(help));
     }
 
     /**
@@ -525,7 +553,20 @@ final class CheckReports {
      * @param repair what to do instead; a secret script gets the help only
      */
     void notMutable(@NotNull final Span span, @NotNull final String name, @NotNull final Repair repair) {
-        this.notMutable(span, name, name.equals(PathTyping.RECEIVER) ? "" : ": it is declared without `mut`", repair);
+        this.notMutable(span, name, name.equals(PathTyping.RECEIVER) ? "cannot be changed"
+                : "cannot be changed: it is declared without `mut`", repair);
+    }
+
+    /**
+     * Reports {@code XINI2311} for a local whose declaration has no place for {@code mut}.
+     *
+     * @param span span of the assigned place
+     * @param name name of the local that the place starts at
+     * @param parameter whether it is a parameter of the function or of a closure
+     */
+    void neverMutable(@NotNull final Span span, @NotNull final String name, final boolean parameter) {
+        this.notMutable(span, name, (parameter ? "is a parameter and " : "") + "cannot be changed; use a new variable",
+                null);
     }
 
     /**
@@ -533,15 +574,15 @@ final class CheckReports {
      *
      * @param span span of the assigned place
      * @param name name of the place, or {@code null} for a place that starts at no name
-     * @param reason why the place cannot be changed, to follow the sentence, or an empty text
-     * @param repair what to do instead; a secret script gets the help only
+     * @param problem what is wrong with the place, to follow its name
+     * @param repair what to do instead, or {@code null}; a secret script gets the help only
      */
-    private void notMutable(@NotNull final Span span, @Nullable final String name, @NotNull final String reason,
-                            @NotNull final Repair repair) {
+    private void notMutable(@NotNull final Span span, @Nullable final String name, @NotNull final String problem,
+                            @Nullable final Repair repair) {
         if (this.reserve()) {
             final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.NOT_MUTABLE,
                             XiniScriptCodes.NOT_MUTABLE.message(name == null ? Arg.text("name", "this expression")
-                                    : Arg.code("name", name), Arg.text("reason", reason)))
+                                    : Arg.code("name", name), Arg.text("problem", problem)))
                     .primary(span, null);
             this.explain(builder, repair);
             this.emit(builder.build());
@@ -609,8 +650,9 @@ final class CheckReports {
     void tryNotAllowed(@NotNull final Span span, @Nullable final String type, @Nullable final String help) {
         if (this.reserve()) {
             final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.TRY_NOT_ALLOWED,
-                    XiniScriptCodes.TRY_NOT_ALLOWED.message(type == null ? Arg.text("type", "at all")
-                            : Arg.type("type", type))).primary(span, null);
+                    XiniScriptCodes.TRY_NOT_ALLOWED.message(Arg.text("problem", type == null
+                            ? "is not possible here: this body never ends"
+                            : "needs a body that returns `" + type + "`"))).primary(span, null);
             if (help != null) {
                 builder.help(help);
             }
@@ -723,11 +765,12 @@ final class CheckReports {
      *
      * @param span span of the comparison
      * @param operator operator spelling
+     * @param type display name of the type of both operands
      */
-    void floatEquality(@NotNull final Span span, @NotNull final String operator) {
+    void floatEquality(@NotNull final Span span, @NotNull final String operator, @NotNull final String type) {
         if (this.reserveWarning()) {
             this.emit(Diagnostic.builder(XiniScriptCodes.FLOAT_EQUALITY,
-                            XiniScriptCodes.FLOAT_EQUALITY.message(Arg.code("op", operator)))
+                            XiniScriptCodes.FLOAT_EQUALITY.message(Arg.code("op", operator), Arg.type("type", type)))
                     .primary(span, null).build());
         }
     }
@@ -1202,10 +1245,32 @@ final class CheckReports {
      * @param found display name of the type of the pattern
      */
     void patternType(@NotNull final Span span, @NotNull final String expected, @NotNull final String found) {
+        this.patternType(span, expected, verb(found), typeOrNone("found", found));
+    }
+
+    /**
+     * Reports {@code XINI2405} for a range that tests a value of a type without ranges.
+     *
+     * @param span span of the pattern
+     * @param expected display name of the type of the tested value
+     */
+    void rangePattern(@NotNull final Span span, @NotNull final String expected) {
+        this.patternType(span, expected, Arg.text("verb", "is"), Arg.text("found", "a range"));
+    }
+
+    /**
+     * Reports {@code XINI2405}.
+     *
+     * @param span span of the pattern
+     * @param expected display name of the type of the tested value
+     * @param verb part {@code verb} of the message
+     * @param found part {@code found} of the message
+     */
+    private void patternType(@NotNull final Span span, @NotNull final String expected, @NotNull final Arg verb,
+                             @NotNull final Arg found) {
         if (this.reserve()) {
             this.emit(Diagnostic.builder(XiniScriptCodes.PATTERN_TYPE,
-                            XiniScriptCodes.PATTERN_TYPE.message(Arg.type("found", found),
-                                    Arg.type("expected", expected)))
+                            XiniScriptCodes.PATTERN_TYPE.message(typeOrNone("expected", expected), verb, found))
                     .primary(span, null).build());
         }
     }

@@ -105,7 +105,7 @@ class TypeCheckerDataTest {
             @@ ~ let v = Err(1, 2); 0 ~ 10 ~ XINI2305 ~ `Err` takes 1 argument, but gets 2
             @@ ~ let v = [[], [1], "a"]; 0 ~ 20 ~ XINI2301 ~ expected `List<int>`, but this is `string`
             @@ ~ let xs = []; let y = xs[0].a; 0 ~ 23 ~ XINI2304 ~ \
-            the type of `expression` is not clear; write it after the name
+            the type of this expression is not clear; put it in a variable with a type first
             @@ ~ let xs = []; let y = xs[0]; 0 ~ 6 ~ XINI2304 ~ the type of `xs` is not clear; write it after the name
             """)
     void reportsMistakes(@NotNull final String parameters, @NotNull final String body, final int column,

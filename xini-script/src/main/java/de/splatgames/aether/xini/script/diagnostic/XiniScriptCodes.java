@@ -120,7 +120,7 @@ public enum XiniScriptCodes implements CodeDeclaration {
      * Reports a local whose type stays unsolved.
      */
     CANNOT_INFER(CodeSpec.of("XINI2304", Severity.ERROR, "type that cannot be inferred",
-            "the type of {name} is not clear; write it after the name")),
+            "the type of {name} is not clear; {advice}")),
     /**
      * Reports the wrong number of arguments applied to a built-in or nominal type, or passed to a function.
      */
@@ -145,7 +145,7 @@ public enum XiniScriptCodes implements CodeDeclaration {
      * Reports a {@code ?} in a body whose result cannot carry what the operand holds without a value.
      */
     TRY_NOT_ALLOWED(CodeSpec.of("XINI2309", Severity.ERROR, "`?` in a body that cannot return the failure",
-            "`?` needs a body that returns {type}")),
+            "`?` {problem}")),
     /**
      * Reports a struct or variant value whose fields do not match its declaration.
      */
@@ -155,7 +155,7 @@ public enum XiniScriptCodes implements CodeDeclaration {
      * Reports an assignment to a binding that is not declared mutable.
      */
     NOT_MUTABLE(CodeSpec.of("XINI2311", Severity.ERROR, "assignment to an immutable binding",
-            "{name} cannot be changed{reason}")),
+            "{name} {problem}")),
     /**
      * Reports an assignment inside a closure to a local declared outside of it.
      */
@@ -165,7 +165,7 @@ public enum XiniScriptCodes implements CodeDeclaration {
      * Reports a condition or logical operand that is not a boolean.
      */
     EXPECTED_BOOLEAN(CodeSpec.of("XINI2313", Severity.ERROR, "condition that is not a boolean",
-            "expected `boolean`, but this is {type}")),
+            "expected `boolean`, but this {verb} {type}")),
     /**
      * Reports the negation of an unsigned value.
      */
@@ -200,7 +200,7 @@ public enum XiniScriptCodes implements CodeDeclaration {
      * Reports two optional markers applied without an intervening parenthesized type.
      */
     NESTED_OPTIONAL(CodeSpec.of("XINI2320", Severity.ERROR, "nested optional type",
-            "`??` is not possible after {type}; write ({type}?)?")),
+            "`??` is not possible after {type}; write {optional}")),
     /**
      * Reports a conversion method between two types that have no such conversion.
      */
@@ -250,7 +250,7 @@ public enum XiniScriptCodes implements CodeDeclaration {
      * Reports a pattern that cannot match a value of the tested type.
      */
     PATTERN_TYPE(CodeSpec.of("XINI2405", Severity.ERROR, "pattern of another type",
-            "expected {expected}, but this pattern is {found}")),
+            "expected {expected}, but this pattern {verb} {found}")),
     /**
      * Reports a range pattern whose bounds leave no value between them.
      */
@@ -426,7 +426,7 @@ public enum XiniScriptCodes implements CodeDeclaration {
      * Reports an equality test between floating-point values.
      */
     FLOAT_EQUALITY(CodeSpec.of("XINI2806", Severity.WARNING, "equality between floating-point values",
-            "{op} on decimal numbers is rarely exact")),
+            "{op} on {type} values is rarely exact")),
     /**
      * Reports {@code final} on a script in a section, which no other file can replace anyway.
      */

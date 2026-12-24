@@ -78,7 +78,7 @@ class CheckReportsTest {
         final CheckReports reports = new CheckReports(sink);
 
         reports.doNotMix(SPAN, "int", "long", "+");
-        reports.cannotInfer(SPAN, "x");
+        reports.cannotInfer(SPAN, "x", CheckReports.TYPE_AFTER_NAME);
         reports.notCallable(SPAN, "int");
         reports.expectedBoolean(SPAN, "int", "help");
         reports.unused(SPAN, "this value");

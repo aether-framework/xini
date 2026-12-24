@@ -83,8 +83,9 @@ final class XiniScriptSyntaxCodesTest {
         assertAll(
                 () -> assertThat(XiniScriptSyntaxCodes.TEXT_AFTER_COMPUTED_VALUE.message().toPlainString())
                         .isEqualTo("a computed value must be the whole value; unexpected text after `}`"),
-                () -> assertThat(XiniScriptSyntaxCodes.SEMICOLON_IN_LINE_BODY.message().toPlainString())
-                        .isEqualTo("`;` is not allowed here; put several statements in `{ }`"),
+                () -> assertThat(XiniScriptSyntaxCodes.SEMICOLON_IN_LINE_BODY.message(
+                                Arg.text("problem", "is not needed here; remove it")).toPlainString())
+                        .isEqualTo("`;` is not needed here; remove it"),
                 () -> assertThat(XiniScriptSyntaxCodes.SCRIPTS_WILL_NOT_RUN.message(
                                 Arg.text("scripts", "2 scripts"),
                                 Arg.text("reason", "execution is denied")).toPlainString())

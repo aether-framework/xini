@@ -114,7 +114,8 @@ class XiniScriptCodesTest {
                 .isEqualTo("`int` and `long` do not mix in `*`; convert one side explicitly");
         assertThat(XiniScriptCodes.LITERAL_DOES_NOT_FIT.message(Arg.code("text", "256"), Arg.type("type", "u8"))
                 .toPlainString()).isEqualTo("`256` does not fit `u8`");
-        assertThat(XiniScriptCodes.CANNOT_INFER.message(Arg.code("name", "x")).toPlainString())
+        assertThat(XiniScriptCodes.CANNOT_INFER.message(Arg.code("name", "x"),
+                Arg.text("advice", "write it after the name")).toPlainString())
                 .isEqualTo("the type of `x` is not clear; write it after the name");
         assertThat(XiniScriptCodes.NOT_CALLABLE.message(Arg.type("type", "int")).toPlainString())
                 .isEqualTo("`int` is not a function");
@@ -134,13 +135,15 @@ class XiniScriptCodesTest {
         assertThat(XiniScriptCodes.NOT_DISPLAYABLE.message(Arg.type("type", "List<int>")).toPlainString())
                 .isEqualTo("`List<int>` cannot be written as text; convert it first");
         assertThat(XiniScriptCodes.NOT_MUTABLE.message(Arg.code("name", "x"),
-                Arg.text("reason", ": it is declared without `mut`")).toPlainString())
+                Arg.text("problem", "cannot be changed: it is declared without `mut`")).toPlainString())
                 .isEqualTo("`x` cannot be changed: it is declared without `mut`");
-        assertThat(XiniScriptCodes.TRY_NOT_ALLOWED.message(Arg.type("type", "Result<_, string>")).toPlainString())
+        assertThat(XiniScriptCodes.TRY_NOT_ALLOWED.message(Arg.text("problem",
+                "needs a body that returns `Result<_, string>`")).toPlainString())
                 .isEqualTo("`?` needs a body that returns `Result<_, string>`");
         assertThat(XiniScriptCodes.CAPTURED_ASSIGNMENT.message(Arg.code("name", "sum")).toPlainString())
                 .isEqualTo("a closure cannot change `sum`, which is declared outside it");
-        assertThat(XiniScriptCodes.EXPECTED_BOOLEAN.message(Arg.type("type", "int")).toPlainString())
+        assertThat(XiniScriptCodes.EXPECTED_BOOLEAN.message(Arg.text("verb", "is"),
+                Arg.type("type", "int")).toPlainString())
                 .isEqualTo("expected `boolean`, but this is `int`");
         assertThat(XiniScriptCodes.NEGATED_UNSIGNED.message(Arg.type("type", "u8")).toPlainString())
                 .isEqualTo("cannot negate a value of unsigned type `u8`");
@@ -150,8 +153,9 @@ class XiniScriptCodesTest {
                 .isEqualTo("this value is never used");
         assertThat(XiniScriptCodes.SHADOW_CHANGES_TYPE.message(Arg.code("name", "x")).toPlainString())
                 .isEqualTo("this second `x` has another type than the first one");
-        assertThat(XiniScriptCodes.FLOAT_EQUALITY.message(Arg.code("op", "==")).toPlainString())
-                .isEqualTo("`==` on decimal numbers is rarely exact");
+        assertThat(XiniScriptCodes.FLOAT_EQUALITY.message(Arg.code("op", "=="),
+                Arg.type("type", "double")).toPlainString())
+                .isEqualTo("`==` on `double` values is rarely exact");
         assertThat(XiniScriptCodes.WRONG_ARGUMENT_COUNT.spec().summary()).isEqualTo("wrong argument count");
         assertThat(XiniScriptCodes.UNKNOWN_UNIT.message(Arg.text("what", "unit `sec` in scope")).toPlainString())
                 .isEqualTo("no unit `sec` in scope");
