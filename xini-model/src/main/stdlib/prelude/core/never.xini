@@ -2,23 +2,36 @@
 #module xini.prelude
 //! The type of code that does not go on.
 //!
-//! No value has this type, and a script rarely writes it. It explains why [fail()], [todo()] and [unreachable()] fit
-//! in any place.
+//! No value has the type [never], and a script rarely writes it. It explains why [fail()], [todo()] and [unreachable()]
+//! fit in any place.
 //!
 //! @author Erik Pförtner
 
 script {
-    /// The type without a value. [fail()], `return`, `break` and `continue` have it, so they may stand where any other
-    /// type is expected.
+    /// The type of code that does not go on, so it has no value.
+    ///
+    /// [fail()], [todo()] and [unreachable()] return it, and `return`, `break` and `continue` have it too. Such code
+    /// may stand where any other type is expected. In `if ok { 1 } else { fail("no") }` the second branch gives
+    /// nothing, so the whole expression is an `int`.
+    ///
+    /// The one useful place to write `never` is the return type of a function that always stops, such as one that
+    /// builds the message for [fail()]. A key cannot have this type, so a key without a declared type whose whole
+    /// script is a call of [fail()] is the error `XINI2308`.
+    ///
+    /// A function that returns normally but has nothing to give returns `()`, not `never`.
     ///
     /// ```xini
     /// #xini 1
     /// #scripts allow
     ///
-    /// [demo]
+    /// [pool]
     /// workers: int = 4
     /// used = ${ if self.workers > 0 { self.workers } else { fail("no worker") } } # 4
     /// ```
+    ///
+    /// @see fail
+    /// @see todo
+    /// @see unreachable
     #[intrinsic]
     pub type never;
 }

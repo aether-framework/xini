@@ -1,37 +1,84 @@
 #xini 1.1
 #module xini.prelude
-//! Numbers without a fixed size. Scripts read, compare and print them. They have no arithmetic and no conversions to
-//! other number types yet.
+//! Numbers without a fixed size: [decimal] for fractions and [bigint] for whole numbers.
+//!
+//! Both carry a number from the file to the application without changing it. Scripts read, compare and print them. They
+//! have no arithmetic and no conversions to other number types yet. To calculate, take [long] or [double].
 //!
 //! @author Erik Pförtner
 
 script {
-    /// A whole number of any size. A number has this type only where it is declared, as with `x: bigint`.
+    /// A whole number of any size.
+    ///
+    /// Take it for a number that no [long] and no [u64] can hold, such as a key of a cipher or an identifier of 128
+    /// bits. For everything smaller the sized types are the better choice, because scripts can calculate with them.
+    ///
+    /// A number is a `bigint` only where that is declared, as with `x: bigint`. Without the type a number above the
+    /// largest [u64] or below the smallest [long] is read as text, with the warning `XINI1020`. The bases `0x`, `0o`
+    /// and `0b` and the separator `_` work as at an [int]. A fraction or a suffix is the error `XINI1102`.
+    ///
+    /// Scripts can compare, sort and print a `bigint`, but not calculate with it: an operator such as `+` is the error
+    /// `XINI2307`, and [numeric::to] does not know the type. A number that is small enough becomes an [int] by way of
+    /// its text, with [string::parse]. A literal in a script reaches only to the largest `u64`; a larger number to
+    /// compare with stands in a key of its own.
     ///
     /// ```xini
     /// #xini 1
     /// #scripts allow
     ///
-    /// [demo]
-    /// x: bigint = 123456789012345678901234567890
-    /// text = ${ self.x.to_string() } # "123456789012345678901234567890"
+    /// [license]
+    /// serial: bigint = 123456789012345678901234567890
+    /// limit: bigint = 200000000000000000000000000000
+    /// text = ${ self.serial.to_string() } # "123456789012345678901234567890"
+    /// valid = ${ self.serial > 0 && self.serial < self.limit } # true
     /// ```
+    ///
+    /// A host reads the value as a Java `BigInteger` with `getBigInt`. `getInt` and `getLong` read it while it fits,
+    /// and fail with `XINI5002` otherwise.
+    ///
+    /// @see long
+    /// @see u64
+    /// @see decimal
     #[intrinsic]
     pub type bigint;
 
-    /// A decimal number of any size that keeps its digits: `1.50` stays `1.50`. A number has this type only where it is
-    /// declared, as with `x: decimal`.
+    /// A decimal number with any number of digits, which it keeps: `1.50` stays `1.50`.
     ///
-    /// Comparisons look at the number alone, so `1.50` equals `1.5`.
+    /// Take it for prices, rates and other amounts that must arrive in the application exactly as they are written. A
+    /// [double] rounds them to a binary fraction; a `decimal` has no such error. Only an exponent of ten digits or more
+    /// is refused, with `XINI1104`.
+    ///
+    /// A number is a `decimal` only where that is declared, as with `price: decimal = 1.50`; without the type it is a
+    /// [double]. Whole numbers, exponents, `_` and a sign are fine: `3`, `1e3`, `1_000.50`. A number with a suffix,
+    /// `NaN` and `Infinity` are the error `XINI1102`.
+    ///
+    /// Scripts can compare, sort and print a `decimal`, but not calculate with it: `+`, `-`, `*` and `/` are the error
+    /// `XINI2307`, and [numeric::to] does not know the type. Calculate in the application, or, where rounding does no
+    /// harm, read the text as a [double] with [string::parse].
+    ///
+    /// Comparisons look at the number alone, so `1.50` equals `1.5`. A literal beside a `decimal` becomes one too, as
+    /// in `self.price >= 5`. `to_string` keeps the zeros at the end and writes `1e3` as `1E+3`.
     ///
     /// ```xini
     /// #xini 1
     /// #scripts allow
     ///
-    /// [demo]
-    /// price: decimal = 1.50
-    /// text = ${ self.price.to_string() } # "1.50"
+    /// [shop]
+    /// price: decimal = 19.90
+    /// shipping_free_from: decimal = 50
+    /// same = ${ self.price == 19.9 } # true
+    /// free = ${ self.price >= self.shipping_free_from } # false
+    /// label = ${ "\{self.price} EUR" } # "19.90 EUR"
+    /// highest = ${ max(self.price, 5) } # 19.90
     /// ```
+    ///
+    /// A host reads the value as a Java `BigDecimal` with `getDecimal`, with all its digits: `1.50` has the scale 2.
+    /// `getDouble` gives the nearest `double`; `getFloat` and `getInt` fail with `XINI5001`. Java's `equals` tells
+    /// `1.50` and `1.5` apart, so compare there with `compareTo`.
+    ///
+    /// @see double
+    /// @see bigint
+    /// @see max
     #[intrinsic]
     pub type decimal;
 }
