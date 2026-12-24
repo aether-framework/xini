@@ -654,20 +654,24 @@ experimental public final class de.splatgames.aether.xini.syntax.lex.XiniLexer i
     public static method xini(): XiniLexer
     public static method xiniDocs(): XiniLexer @ApiStatus.Internal
 
-experimental public sealed interface de.splatgames.aether.xini.syntax.lex.XiniMode extends de.splatgames.aether.nodes.lex.LexMode permits XiniMode$Line, XiniMode$SectionHeader, XiniMode$Value, XiniMode$Key, XiniMode$Directive, XiniMode$Type, XiniMode$Composite, XiniMode$Trailer, XiniMode$Script, XiniMode$Template, XiniMode$TupleIndex, XiniMode$Condition
+experimental public sealed interface de.splatgames.aether.xini.syntax.lex.XiniMode extends de.splatgames.aether.nodes.lex.LexMode permits XiniMode$Line, XiniMode$SectionHeader, XiniMode$Value, XiniMode$Key, XiniMode$Directive, XiniMode$Type, XiniMode$Form, XiniMode$Trailer, XiniMode$Template, XiniMode$TupleIndex, XiniMode$Condition
 
-experimental public record de.splatgames.aether.xini.syntax.lex.XiniMode$Composite implements XiniMode
+experimental public record de.splatgames.aether.xini.syntax.lex.XiniMode$Composite implements XiniMode$Form
     component depth
     component indent
+    component passed
     component closes
     public constructor(int)
-    public constructor(int, int, boolean)
+    public constructor(int, int, int, boolean)
     public method closes(): boolean
+    public method closing(): XiniMode$Composite
     public method depth(): int
     public final method equals(java.lang.Object): boolean
     public final method hashCode(): int
     public method indent(): int
+    public method passed(): int
     public final method toString(): java.lang.String
+    public method withPassed(int): XiniMode$Composite
 
 experimental public record de.splatgames.aether.xini.syntax.lex.XiniMode$Condition implements XiniMode
     component spaced
@@ -685,6 +689,15 @@ experimental public record de.splatgames.aether.xini.syntax.lex.XiniMode$Directi
     public method name(): de.splatgames.aether.xini.syntax.kind.XiniKind
     public final method toString(): java.lang.String
 
+experimental public sealed interface de.splatgames.aether.xini.syntax.lex.XiniMode$Form extends XiniMode permits XiniMode$Composite, XiniMode$Script
+    public static final field UNREAD: int = -1
+    public method closes(): boolean
+    public method closing(): XiniMode$Form
+    public method depth(): int
+    public method indent(): int
+    public method passed(): int
+    public method withPassed(int): XiniMode$Form
+
 experimental public record de.splatgames.aether.xini.syntax.lex.XiniMode$Key implements XiniMode
     public constructor()
     public final method equals(java.lang.Object): boolean
@@ -694,28 +707,34 @@ experimental public record de.splatgames.aether.xini.syntax.lex.XiniMode$Key imp
 experimental public record de.splatgames.aether.xini.syntax.lex.XiniMode$Line implements XiniMode
     component header
     component cuts
+    component groups
     public constructor(boolean)
-    public constructor(boolean, int)
+    public constructor(boolean, int, int)
     public method cuts(): int
     public final method equals(java.lang.Object): boolean
+    public method groups(): int
     public final method hashCode(): int
     public method header(): boolean
     public final method toString(): java.lang.String
 
-experimental public record de.splatgames.aether.xini.syntax.lex.XiniMode$Script implements XiniMode
+experimental public record de.splatgames.aether.xini.syntax.lex.XiniMode$Script implements XiniMode$Form
     component region
     component depth
     component indent
+    component passed
     component closes
     public constructor(XiniMode$Script$Region, int)
-    public constructor(XiniMode$Script$Region, int, int, boolean)
+    public constructor(XiniMode$Script$Region, int, int, int, boolean)
     public method closes(): boolean
+    public method closing(): XiniMode$Script
     public method depth(): int
     public final method equals(java.lang.Object): boolean
     public final method hashCode(): int
     public method indent(): int
+    public method passed(): int
     public method region(): XiniMode$Script$Region
     public final method toString(): java.lang.String
+    public method withPassed(int): XiniMode$Script
 
 experimental public enum de.splatgames.aether.xini.syntax.lex.XiniMode$Script$Region
     constant VALUE

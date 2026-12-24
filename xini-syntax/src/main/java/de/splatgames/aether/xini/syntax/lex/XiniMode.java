@@ -219,7 +219,7 @@ public sealed interface XiniMode extends LexMode {
          * @throws IllegalArgumentException if {@code lines} is less than {@link #UNREAD}
          */
         @NotNull
-        Form withPassed(int lines);
+        Form withPassed(final int lines);
 
         /**
          * Returns the state of the same form when it ends only at its closing bracket.
