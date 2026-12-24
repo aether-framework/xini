@@ -17,7 +17,6 @@
 package de.splatgames.aether.xini.lsp.analysis;
 
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
-import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.FileId;
@@ -33,6 +32,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Predicate;
@@ -106,14 +106,12 @@ final class MistakeActions {
         Objects.requireNonNull(proof, "proof");
         Objects.requireNonNull(including, "including");
         Objects.requireNonNull(diagnostics, "diagnostics");
-        final Predicate<String> isMentioned = key -> isMentioned(context, key, including, proof.time());
+        final Predicate<String> isMentioned = key -> isMentioned(context, key, including, proof);
         final Map<MistakeFixes.Proposal, List<FileDiagnostic>> offered = new LinkedHashMap<>();
         final List<FileDiagnostic> mistakes = new ArrayList<>();
         for (final FileDiagnostic diagnostic : diagnostics) {
             context.cancellation().checkCancelled();
-            if (handles(diagnostic.diagnostic())) {
-                optional(context, diagnostic, isMentioned, offered);
-            } else if (MistakeFixes.CODES.contains(String.valueOf(diagnostic.diagnostic().code()))) {
+            if (MistakeFixes.CODES.contains(String.valueOf(diagnostic.diagnostic().code()))) {
                 mistakes.add(diagnostic);
             }
         }
@@ -181,41 +179,21 @@ final class MistakeActions {
     }
 
     /**
-     * Passes on the suggestion that allows a key to have no value, unless a file that includes this one names the key.
+     * Reports whether another file that includes this one has a name in it, or an inactive branch of this load.
      *
      * @param context the context of the request
-     * @param diagnostic the error about the key without a value
-     * @param isMentioned tells whether a file that includes this one has the name of a key in it
-     * @param offered receives the change
-     */
-    private static void optional(@NotNull final FeatureContext context, @NotNull final FileDiagnostic diagnostic,
-                                 @NotNull final Predicate<String> isMentioned,
-                                 @NotNull final Map<MistakeFixes.Proposal, List<FileDiagnostic>> offered) {
-        final String key = context.text().asString()
-                .substring(diagnostic.range().start(), diagnostic.range().end());
-        for (final Suggestion suggestion : diagnostic.diagnostic().suggestions()) {
-            if (suggestion.edits().stream().allMatch(edit -> edit.span().unit().equals(context.unit().id()))
-                    && !isMentioned.test(key)) {
-                offered.computeIfAbsent(new MistakeFixes.Proposal(XiniQuickFixes.titled(suggestion).title(),
-                        List.copyOf(suggestion.edits()), key), _ -> new ArrayList<>()).add(diagnostic);
-            }
-        }
-    }
-
-    /**
-     * Reports whether another file that includes this one has a name in it.
-     *
-     * @param context the context of the request
-     * @param key the key, with its sections or without
+     * @param key the last part of the key
      * @param including looks into the closed files
-     * @param time the limits of the request
-     * @return whether the last part of the key stands in such a file as a word, or whether that is unknown
+     * @param proof the load of the request
+     * @return whether it stands in such a file as a word, or whether that is unknown
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     private static boolean isMentioned(@NotNull final FeatureContext context, @NotNull final String key,
-                                       @NotNull final IncludingTexts including, @NotNull final ProofTime time) {
-        final Pattern word = Pattern.compile("(?<![\\p{L}\\p{N}_])"
-                + Pattern.quote(key.substring(key.lastIndexOf('.') + 1)) + "(?![\\p{L}\\p{N}_])");
+                                       @NotNull final IncludingTexts including, @NotNull final ChangeProof proof) {
+        final Pattern word = word(key);
+        if (proof.isInactive(word)) {
+            return true;
+        }
         int read = 0;
         for (final FileId file : context.analysis().openFiles()) {
             context.cancellation().checkCancelled();
@@ -225,7 +203,27 @@ final class MistakeActions {
                 return true;
             }
         }
-        return including.mention(context, word, time::isOver);
+        return including.mention(context, word, proof.time()::isOver);
+    }
+
+    /**
+     * Finds a name as another place can write it, also with escapes inside quotes.
+     *
+     * @param name the name
+     * @return a pattern that finds the name as a whole word
+     */
+    @NotNull
+    private static Pattern word(@NotNull final String name) {
+        final StringBuilder word = new StringBuilder("(?<![\\p{L}\\p{N}_])");
+        name.codePoints().forEach(symbol -> {
+            final String written = Character.toString(symbol);
+            word.append("(?:").append(Pattern.quote(written))
+                    .append(Character.isLetterOrDigit(symbol) || symbol == '_' ? "" : "|\\\\[^u]").append('|');
+            written.chars().forEach(unit -> word.append("\\\\u(?i:")
+                    .append(String.format(Locale.ROOT, "%04x", unit)).append(')'));
+            word.append(')');
+        });
+        return Pattern.compile(word.append("(?![\\p{L}\\p{N}_])").toString());
     }
 
     /**

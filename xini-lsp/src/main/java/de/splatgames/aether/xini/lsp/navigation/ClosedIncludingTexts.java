@@ -16,30 +16,50 @@
 
 package de.splatgames.aether.xini.lsp.navigation;
 
+import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.ide.ParsedFile;
 import de.splatgames.aether.nodes.ide.VfsPath;
+import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.xini.lsp.analysis.IncludingTexts;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.Executor;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
+import java.util.function.LongSupplier;
 import java.util.regex.Pattern;
 
 /**
- * Reads the closed files of the workspace that can include a document.
+ * Knows the closed files of the workspace that can include a document.
+ *
+ * <p>The search for them reads the whole workspace, which can take longer than a request may. So it runs in the
+ * background as soon as a document is open, and its answer is kept. A request never waits for it: as long as there is
+ * no answer, whether a file mentions a word is unknown.
+ *
+ * <p>An answer counts as long as the open files have the same {@code #include} lines. Of a change in a closed file that
+ * no open one includes the server learns nothing, not even when the editor reports it. So an answer older than
+ * {@link #AGE} is renewed in the background while the user types or asks. What the found files say is read again for
+ * each question.
  *
  * <h2>Thread safety</h2>
- * Thread-safe. What the search remembers is shared by all requests.
+ * Thread-safe. One thread searches, which ends when there is nothing to do.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -48,21 +68,95 @@ import java.util.regex.Pattern;
 public final class ClosedIncludingTexts implements IncludingTexts {
 
     /**
-     * The shared instance.
+     * Largest number of documents whose answers are kept.
      */
-    @NotNull
-    public static final ClosedIncludingTexts INSTANCE = new ClosedIncludingTexts();
+    private static final int MAX_DOCUMENTS = 64;
 
     /**
-     * The search, which reads only changed files again.
+     * Age at which an answer is renewed.
      */
     @NotNull
-    private final IncludingFiles files = new IncludingFiles();
+    private static final Duration AGE = Duration.ofSeconds(5);
 
     /**
-     * Creates the shared instance.
+     * Longest time of one search in the background.
      */
-    private ClosedIncludingTexts() {
+    @NotNull
+    private static final Duration LONGEST = Duration.ofSeconds(30);
+
+    /**
+     * Runs the searches one after the other.
+     */
+    @NotNull
+    private final Executor background;
+
+    /**
+     * The clock, in nanoseconds.
+     */
+    @NotNull
+    private final LongSupplier clock;
+
+    /**
+     * The answers by document, the one that was asked last at the end; guarded by itself.
+     */
+    @NotNull
+    private final Map<Place, State> states = new LinkedHashMap<>(16, 0.75F, true) {
+
+        @Override
+        protected boolean removeEldestEntry(@NotNull final Map.Entry<Place, State> eldest) {
+            return this.size() > MAX_DOCUMENTS;
+        }
+    };
+
+    /**
+     * The last known texts of the open files; guarded by {@link #states}.
+     */
+    @NotNull
+    private final Map<VfsPath, SourceText> texts = new HashMap<>();
+
+    /**
+     * Creates an instance that searches on a thread of its own.
+     */
+    public ClosedIncludingTexts() {
+        this(new ThreadPoolExecutor(0, 1, 5, TimeUnit.SECONDS, new LinkedBlockingQueue<>(),
+                task -> Thread.ofPlatform().daemon().name("xini-including-files").unstarted(task)), System::nanoTime);
+    }
+
+    /**
+     * Creates an instance.
+     *
+     * @param background runs the searches, one after the other
+     * @param clock the clock, in nanoseconds
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    public ClosedIncludingTexts(@NotNull final Executor background, @NotNull final LongSupplier clock) {
+        this.background = Objects.requireNonNull(background, "background");
+        this.clock = Objects.requireNonNull(clock, "clock");
+    }
+
+    /**
+     * Searches in the background when a document is new or its answer is old.
+     *
+     * <p>The other open files count with the texts that they had when this method last saw them, so that the caller
+     * depends on no text but its own.
+     *
+     * @param context the context of the open document
+     * @throws NullPointerException if {@code context} is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    public void observe(@NotNull final FeatureContext context) {
+        Objects.requireNonNull(context, "context");
+        final Map<VfsPath, SourceText> open = new HashMap<>();
+        synchronized (this.states) {
+            for (final FileId file : context.analysis().openFiles()) {
+                final VfsPath path = context.analysis().path(file);
+                final SourceText text = path.equals(context.path()) ? context.text() : this.texts.get(path);
+                if (text != null) {
+                    open.put(path, text);
+                }
+            }
+        }
+        final State _ = this.answer(context, open);
     }
 
     /**
@@ -70,8 +164,9 @@ public final class ClosedIncludingTexts implements IncludingTexts {
      *
      * @param context the context of the request
      * @param word the word
-     * @param spent tells whether the time for the search is over
-     * @return whether one has it, or whether that is unknown because the search did not end or a file cannot be read
+     * @param spent tells whether the time of the request is over
+     * @return whether one has it, or whether that is unknown because the search has not ended, was not complete or a
+     *         file cannot be read
      * @throws NullPointerException if an argument is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
@@ -81,6 +176,43 @@ public final class ClosedIncludingTexts implements IncludingTexts {
         Objects.requireNonNull(context, "context");
         Objects.requireNonNull(word, "word");
         Objects.requireNonNull(spent, "spent");
+        final Map<VfsPath, SourceText> open = new HashMap<>();
+        for (final FileId file : context.analysis().openFiles()) {
+            final ParsedFile parsed = context.syntax(file);
+            if (parsed != null) {
+                open.put(context.analysis().path(file), parsed.text());
+            }
+        }
+        final State state = this.answer(context, open);
+        if (state == null) {
+            return false;
+        }
+        final IncludingFiles.Found found;
+        synchronized (this.states) {
+            found = state.found;
+        }
+        if (found == null || !found.complete()) {
+            return true;
+        }
+        for (final VfsPath root : found.roots()) {
+            context.cancellation().checkCancelled();
+            if (!open.containsKey(root) && (spent.getAsBoolean() || isIn(root, word))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Returns what is known about a document and starts a search if that is nothing or old.
+     *
+     * @param context the context of the document
+     * @param open the texts of the open files
+     * @return the state, without an answer until the search has ended, or {@code null} without a folder to search
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    private State answer(@NotNull final FeatureContext context, @NotNull final Map<VfsPath, SourceText> open) {
         final List<Path> folders = new ArrayList<>();
         for (final VfsPath folder : context.folders()) {
             final Path path = folder.resource().toPath();
@@ -89,29 +221,78 @@ public final class ClosedIncludingTexts implements IncludingTexts {
             }
         }
         if (folders.isEmpty()) {
-            return false;
+            return null;
         }
-        final List<IncludingFiles.Open> open = new ArrayList<>();
-        final Set<VfsPath> opened = new HashSet<>();
-        for (final FileId file : context.analysis().openFiles()) {
-            final ParsedFile parsed = context.syntax(file);
-            if (parsed != null) {
-                open.add(new IncludingFiles.Open(context.analysis().path(file), parsed.text()));
-                opened.add(context.analysis().path(file));
+        final Map<VfsPath, Set<String>> includes = new HashMap<>();
+        open.forEach((path, text) -> {
+            if (!path.equals(context.path())) {
+                includes.put(path, IncludingFiles.requests(text, context.cancellation()));
+            }
+        });
+        final Place place = new Place(context.path(), List.copyOf(folders));
+        final State state;
+        synchronized (this.states) {
+            this.texts.clear();
+            this.texts.putAll(open);
+            state = this.states.computeIfAbsent(place, _ -> new State());
+            if (!includes.equals(state.includes)) {
+                state.includes = includes;
+                state.found = null;
+                state.isRunning = false;
+            }
+            final boolean isOld = state.found == null || this.clock.getAsLong() - state.time > AGE.toNanos();
+            if (state.isRunning || !isOld) {
+                return state;
+            }
+            state.isRunning = true;
+        }
+        final List<IncludingFiles.Open> files = new ArrayList<>();
+        open.forEach((path, text) -> files.add(new IncludingFiles.Open(path, text)));
+        this.background.execute(() -> this.search(place, state, includes, files));
+        return state;
+    }
+
+    /**
+     * Searches and keeps the answer, unless something else is wanted by then.
+     *
+     * @param place the document and the folders
+     * @param state receives the answer
+     * @param includes the include lines of the open files
+     * @param open the open files
+     */
+    private void search(@NotNull final Place place, @NotNull final State state,
+                        @NotNull final Map<VfsPath, Set<String>> includes,
+                        @NotNull final List<IncludingFiles.Open> open) {
+        if (!this.isWanted(state, includes)) {
+            return;
+        }
+        final long since = System.nanoTime();
+        IncludingFiles.Found found = null;
+        try {
+            found = IncludingFiles.SHARED.find(place.document(), open, place.folders(), Cancellation.NONE,
+                    () -> System.nanoTime() - since > LONGEST.toNanos());
+        } finally {
+            synchronized (this.states) {
+                if (this.isWanted(state, includes)) {
+                    state.found = found;
+                    state.time = this.clock.getAsLong();
+                    state.isRunning = false;
+                }
             }
         }
-        final IncludingFiles.Found found =
-                this.files.find(context.path(), open, folders, context.cancellation(), spent);
-        if (!found.complete()) {
-            return true;
+    }
+
+    /**
+     * Reports whether an answer still belongs to what was asked last.
+     *
+     * @param state the state of the document
+     * @param includes the include lines of the open files
+     * @return whether nothing changed since
+     */
+    private boolean isWanted(@NotNull final State state, @NotNull final Map<VfsPath, Set<String>> includes) {
+        synchronized (this.states) {
+            return state.isRunning && includes.equals(state.includes);
         }
-        for (final VfsPath root : found.roots()) {
-            context.cancellation().checkCancelled();
-            if (!opened.contains(root) && (spent.getAsBoolean() || isIn(root, word))) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /**
@@ -127,6 +308,56 @@ public final class ClosedIncludingTexts implements IncludingTexts {
             return path == null || word.matcher(Files.readString(path)).find();
         } catch (final IOException _) {
             return true;
+        }
+    }
+
+    /**
+     * A document in its workspace.
+     *
+     * @param document the document
+     * @param folders the folders of the workspace
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Place(@NotNull VfsPath document, @NotNull List<Path> folders) {
+    }
+
+    /**
+     * What is known about one document; guarded by {@link ClosedIncludingTexts#states}.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private static final class State {
+
+        /**
+         * The files that can include the document, or {@code null} as long as they are unknown.
+         */
+        @Nullable
+        private IncludingFiles.Found found;
+
+        /**
+         * The include lines of the other open files that the answer belongs to, or {@code null} before the first
+         * question.
+         */
+        @Nullable
+        private Map<VfsPath, Set<String>> includes;
+
+        /**
+         * When the answer was found.
+         */
+        private long time;
+
+        /**
+         * Whether a search is on its way.
+         */
+        private boolean isRunning;
+
+        /**
+         * Creates a state without an answer.
+         */
+        private State() {
+            // the first search fills it
         }
     }
 }

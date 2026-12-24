@@ -24,6 +24,8 @@ import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.modifier.Declaration;
+import de.splatgames.aether.xini.model.modifier.ModifierSet;
+import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.hir.HirExpr;
@@ -41,6 +43,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Finds out what a change does to a file, by loading the changed text in memory.
@@ -74,10 +78,26 @@ import java.util.Set;
 final class ChangeProof implements AutoCloseable {
 
     /**
+     * Code of the message about an item that nothing uses, which is never the trace of another mistake. An unused
+     * variable is one when a pattern spells a constant or a variant in lower case.
+     */
+    private static final String UNUSED_ITEM = "XINI7202";
+
+    /**
      * Codes of the messages about a name that nothing uses.
      */
     @NotNull
-    private static final Set<String> UNUSED = Set.of("XINI2801", "XINI7202");
+    private static final Set<String> UNUSED = Set.of("XINI2801", UNUSED_ITEM);
+
+    /**
+     * Code of the error about a value whose type is {@code never}.
+     */
+    private static final String NO_TYPE = "XINI2308";
+
+    /**
+     * What stands for a value that the user has yet to write.
+     */
+    static final String TODO = "todo()";
 
     /**
      * The context of the request.
@@ -133,7 +153,7 @@ final class ChangeProof implements AutoCloseable {
     /**
      * Reports whether the text of the editor has a message in a range that may be the cause of another mistake.
      *
-     * @param code a code that does not count, as those about unused names
+     * @param code a code that does not count, as those about unused items
      * @param range the range
      * @return whether another message begins there
      * @throws NullPointerException if an argument is {@code null}
@@ -143,7 +163,7 @@ final class ChangeProof implements AutoCloseable {
         Objects.requireNonNull(code, "code");
         Objects.requireNonNull(range, "range");
         return this.before().messages().stream().anyMatch(message -> message.isOwn() && !message.code().equals(code)
-                && !UNUSED.contains(message.code()) && message.start() >= range.start()
+                && !message.code().equals(UNUSED_ITEM) && message.start() >= range.start()
                 && message.start() < range.end());
     }
 
@@ -157,6 +177,31 @@ final class ChangeProof implements AutoCloseable {
      */
     boolean reports(@NotNull final String code) {
         return this.before().count(Objects.requireNonNull(code, "code")) > 0;
+    }
+
+    /**
+     * Reports whether a branch that the preprocessor leaves out has a word in it.
+     *
+     * @param word the word
+     * @return whether one of the files of the load has it there
+     * @throws NullPointerException if {@code word} is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    boolean isInactive(@NotNull final Pattern word) {
+        Objects.requireNonNull(word, "word");
+        final XiniEditorLoad current = this.load();
+        for (final XiniDocument document : current.isLoaded() ? current.graph().documents() : List.<XiniDocument>of()) {
+            this.context.cancellation().checkCancelled();
+            final String text = document.text();
+            final Matcher matcher = word.matcher(text);
+            for (final TextRange range : current.evaluator().get(XiniModelQueries.ACTIVE_ITEMS,
+                    new FileKey(current.key(), document.unit().resource())).inactiveRanges()) {
+                if (matcher.region(range.start(), Math.min(range.end(), text.length())).find()) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**
@@ -345,11 +390,15 @@ final class ChangeProof implements AutoCloseable {
             final Span type = key.typeSpan();
             final int start = type == null ? key.keySpan().end() : type.start();
             final int end = type == null ? start : type.end();
-            meaning.keys().add(new Key(key.path().toString(), key.effectiveModifiers().asSet().toString(), start, end,
+            meaning.keys().add(new Key(key.path().toString(), modifiers(key.effectiveModifiers()), start, end,
                     header(text, start, end)));
         }
+        String section = "";
         for (final SyntaxNode node : document.syntax().root().descendants()) {
             this.context.cancellation().checkCancelled();
+            if (node.kind().equals(XiniKind.SECTION_PATH.kind())) {
+                section = node.text().strip();
+            }
             final String name = node.kind().equals(XiniKind.FN_ITEM.kind()) ? new FunctionItemView(node).name() : null;
             if (name != null) {
                 final int start = node.range().start();
@@ -357,10 +406,21 @@ final class ChangeProof implements AutoCloseable {
                 while (end < node.range().end() && text.charAt(end) != '=' && text.charAt(end) != '{') {
                     end++;
                 }
-                meaning.keys().add(new Key("fn " + name, "", start, end, header(text, start, end)));
+                meaning.keys().add(new Key("fn " + section + "." + name, "", start, end, header(text, start, end)));
             }
         }
         return meaning;
+    }
+
+    /**
+     * Writes modifiers with what stands in their parentheses.
+     *
+     * @param modifiers the modifiers
+     * @return a text that is the same for the same modifiers
+     */
+    @NotNull
+    private static String modifiers(@NotNull final ModifierSet modifiers) {
+        return modifiers.asSet() + " " + modifiers.deprecation() + " " + modifiers.openTargets();
     }
 
     /**
@@ -485,6 +545,8 @@ final class ChangeProof implements AutoCloseable {
          * @return whether there is no new message other than about an unused name
          */
         private boolean addsNoMessage(@NotNull final Meaning before, @NotNull final Meaning after) {
+            // a value that the user has yet to write has no type for the key
+            final boolean isOpen = this.edits.stream().anyMatch(edit -> edit.replacement().contains(TODO));
             final Map<Message, Integer> known = new HashMap<>();
             for (final Message message : before.messages()) {
                 known.merge(message.isOwn() ? new Message(message.code(), message.text(),
@@ -493,7 +555,8 @@ final class ChangeProof implements AutoCloseable {
             for (final Message message : after.messages()) {
                 final Message placed = message.isOwn() ? new Message(message.code(), message.text(),
                         this.first(message.start()), true) : message;
-                if (!UNUSED.contains(message.code()) && known.merge(placed, -1, Integer::sum) < 0) {
+                if (!UNUSED.contains(message.code()) && !(isOpen && message.code().equals(NO_TYPE)
+                        && message.text().contains("`never`")) && known.merge(placed, -1, Integer::sum) < 0) {
                     return false;
                 }
             }
@@ -530,8 +593,8 @@ final class ChangeProof implements AutoCloseable {
             final Set<Integer> written = new HashSet<>();
             final Set<Key> old = new HashSet<>();
             for (final Key key : before.keys()) {
-                final boolean isWritten = this.edits.stream().anyMatch(edit -> !edit.span().isEmpty()
-                        && edit.span().start() >= key.start() && edit.span().end() <= key.end());
+                final boolean isWritten = key.end() > key.start() && this.edits.stream().anyMatch(edit -> edit.span()
+                        .start() >= key.start() && edit.span().end() <= key.end());
                 if (isWritten) {
                     written.add(this.after(key.start(), false));
                 }

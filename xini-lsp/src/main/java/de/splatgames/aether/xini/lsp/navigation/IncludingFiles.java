@@ -99,6 +99,12 @@ import java.util.function.BooleanSupplier;
 public final class IncludingFiles {
 
     /**
+     * The search that the requests of all documents share, so that a file is read once for all of them.
+     */
+    @NotNull
+    static final IncludingFiles SHARED = new IncludingFiles();
+
+    /**
      * Largest number of files with include lines in one search.
      */
     static final int MAX_FILES = 2_000;
@@ -422,6 +428,20 @@ public final class IncludingFiles {
     private static String identity(@NotNull final VfsPath file, @NotNull final RealFiles real) {
         final Path path = file.resource().toPath();
         return path == null ? file.value() : real.of(path).toString();
+    }
+
+    /**
+     * Reads which paths the include lines of a text name.
+     *
+     * @param text the text of a file
+     * @param cancellation token of the request
+     * @return the written paths, which decide what the file includes
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    @Unmodifiable
+    static Set<String> requests(@NotNull final SourceText text, @NotNull final Cancellation cancellation) {
+        return Set.copyOf(includes(text, cancellation).requests());
     }
 
     /**

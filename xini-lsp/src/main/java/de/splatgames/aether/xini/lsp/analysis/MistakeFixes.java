@@ -29,13 +29,16 @@ import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.nodes.syntax.SyntaxTree;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.query.FileKey;
+import de.splatgames.aether.xini.model.value.StringLiterals;
 import de.splatgames.aether.xini.script.CaretKey;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.name.UseSite;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import de.splatgames.aether.xini.syntax.view.entry.KeyPathView;
 import de.splatgames.aether.xini.syntax.view.item.FunctionItemView;
+import de.splatgames.aether.xini.syntax.view.value.StringValueView;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -43,6 +46,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -68,8 +72,8 @@ final class MistakeFixes {
      * Codes of the mistakes that have proposals.
      */
     @NotNull
-    static final Set<String> CODES = Set.of("XINI1013", "XINI1100", "XINI1102", "XINI1201", "XINI1312", "XINI2117",
-            "XINI2201", "XINI2202", "XINI2211", "XINI2301", "XINI2305", "XINI2402");
+    static final Set<String> CODES = Set.of("XINI1013", "XINI1100", "XINI1102", "XINI1106", "XINI1201",
+            "XINI1312", "XINI2117", "XINI2201", "XINI2202", "XINI2211", "XINI2301", "XINI2305", "XINI2402");
 
     /**
      * Largest number of missing arguments that are added.
@@ -79,7 +83,7 @@ final class MistakeFixes {
     /**
      * What stands for a value that the user has yet to write.
      */
-    private static final String TODO = "todo()";
+    private static final String TODO = ChangeProof.TODO;
 
     /**
      * A name in backquotes, as messages write it.
@@ -117,12 +121,6 @@ final class MistakeFixes {
     @NotNull
     private static final Pattern READ = Pattern.compile(
             "(?:self|root|super)(?:\\s*\\.\\s*[\\p{L}_][\\p{L}\\p{N}_]*)*?\\s*\\.\\s*([\\p{L}_][\\p{L}\\p{N}_]*)");
-
-    /**
-     * The name of a function or constant behind the word that declares it.
-     */
-    @NotNull
-    private static final Pattern DECLARED = Pattern.compile("\\b(?:fn|const)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)");
 
     /**
      * A comment on a line of its own in a script.
@@ -242,11 +240,16 @@ final class MistakeFixes {
         if (token == null || token.parent() == null) {
             return List.of();
         }
-        final List<Proposal> proposals = new ArrayList<>();
+        final List<@Nullable Proposal> proposals = new ArrayList<>();
         final Proposal first = switch (String.valueOf(diagnostic.code())) {
             case "XINI1013", "XINI1201" -> this.secondKey(token);
             case "XINI1100", "XINI2202" -> this.type(token, diagnostic);
-            case "XINI1102", "XINI2301" -> this.declaredType(token, span, diagnostic);
+            case "XINI1102" -> {
+                proposals.add(this.withUnit(span, diagnostic));
+                yield this.declaredType(token, span, diagnostic);
+            }
+            case "XINI2301" -> this.declaredType(token, span, diagnostic);
+            case "XINI1106" -> this.optional(token, diagnostic);
             case "XINI1312" -> this.successor(span, diagnostic);
             case "XINI2117" -> this.unitDeclaration(token);
             case "XINI2201" -> this.name(token);
@@ -255,14 +258,9 @@ final class MistakeFixes {
             case "XINI2402" -> this.arm(token, span);
             default -> null;
         };
-        if (first != null) {
-            proposals.add(first);
-        }
-        final Proposal second = this.sourceType(span, diagnostic);
-        if (second != null) {
-            proposals.add(second);
-        }
-        proposals.removeIf(proposal -> proposal.edits().isEmpty());
+        proposals.add(first);
+        proposals.add(this.sourceType(span, diagnostic));
+        proposals.removeIf(proposal -> proposal == null || proposal.edits().isEmpty());
         return proposals;
     }
 
@@ -285,7 +283,8 @@ final class MistakeFixes {
                 : kind == XiniKind.ENTRY ? key(entry) : null;
         final String name = written == null ? key.text() : written;
         return new Proposal("Remove the second `" + shown(name) + "`",
-                isLine ? this.removal(entry.range()) : this.element(entry), name);
+                isLine ? this.removal(entry.range()) : this.element(entry),
+                kind == XiniKind.ENTRY ? lastSegment(entry) : kind == XiniKind.FN_ITEM ? name : decoded(key));
     }
 
     /**
@@ -300,6 +299,12 @@ final class MistakeFixes {
     private Proposal type(@NotNull final SyntaxToken name, @NotNull final Diagnostic diagnostic) {
         final String type = name.text();
         final SyntaxNode annotation = around(name, Set.of(XiniKind.TYPE_ANNOTATION));
+        final String builtIn = type.toLowerCase(Locale.ROOT);
+        if (BUILT_IN.contains(builtIn)) {
+            // the name of another language, where a type of the user would only confuse
+            return diagnostic.suggestions().isEmpty() ? new Proposal("Change to `" + builtIn + "`",
+                    List.of(this.replace(name.range(), builtIn))) : null;
+        }
         if (annotation == null && diagnostic.suggestions().isEmpty()) {
             for (final Note note : diagnostic.notes()) {
                 final Matcher quoted = QUOTED.matcher(note.message().toPlainString());
@@ -330,7 +335,30 @@ final class MistakeFixes {
                 || !TYPE.matcher(variant).matches() ? null
                 : this.item(name, "Create the enum `" + shown(type) + "` with `" + shown(variant) + "`",
                 "enum " + type + " { " + variant + " }");
-        return created == null ? null : new Proposal(created.title(), created.edits(), key(entry));
+        return created == null ? null : new Proposal(created.title(), created.edits(), lastSegment(entry));
+    }
+
+    /**
+     * Writes a number with the unit that the help of the diagnostic shows.
+     *
+     * @param span the span of the number
+     * @param diagnostic the diagnostic with the help
+     * @return the proposal, or {@code null} when the help shows none
+     */
+    @Nullable
+    private Proposal withUnit(@NotNull final Span span, @NotNull final Diagnostic diagnostic) {
+        final String number = this.text.substring(span.start(), span.end());
+        for (final Note note : diagnostic.notes()) {
+            final Matcher quoted = QUOTED.matcher(note.message().toPlainString());
+            while (quoted.find()) {
+                final String written = quoted.group(1);
+                if (written.length() > number.length() && written.startsWith(number)
+                        && Character.isLetter(written.charAt(number.length()))) {
+                    return new Proposal("Change to `" + shown(written) + "`", List.of(TextEdit.replace(span, written)));
+                }
+            }
+        }
+        return null;
     }
 
     /**
@@ -382,8 +410,7 @@ final class MistakeFixes {
         final String name = read.group(1);
         SyntaxNode source = null;
         for (final SyntaxNode node : this.root.descendants()) {
-            final String key = node.kind().equals(XiniKind.ENTRY.kind()) ? key(node) : null;
-            if (key != null && key.substring(key.lastIndexOf('.') + 1).equals(name)) {
+            if (node.kind().equals(XiniKind.ENTRY.kind()) && name.equals(lastSegment(node))) {
                 if (source != null) {
                     return null;
                 }
@@ -398,22 +425,56 @@ final class MistakeFixes {
     }
 
     /**
+     * Passes on the suggestion that allows a key to have no value.
+     *
+     * @param key the first token of the key
+     * @param diagnostic the diagnostic with the suggestion
+     * @return the proposal, or {@code null} without one
+     */
+    @Nullable
+    private Proposal optional(@NotNull final SyntaxToken key, @NotNull final Diagnostic diagnostic) {
+        final SyntaxNode entry = around(key, Set.of(XiniKind.ENTRY));
+        return entry == null || diagnostic.suggestions().isEmpty() ? null
+                : new Proposal(XiniQuickFixes.titled(diagnostic.suggestions().getFirst()).title(),
+                List.copyOf(diagnostic.suggestions().getFirst().edits()), lastSegment(entry));
+    }
+
+    /**
      * Reads the name of a declaration that another file can use.
      *
      * @param declaration the declaration
-     * @return the path of a key or the name of a function or constant, or {@code null} for what a body declares
+     * @return the last part of a key or the name of a function or constant, or {@code null} for what a body declares
      */
     @Nullable
     private static String nameOf(@NotNull final SyntaxNode declaration) {
         final XiniKind kind = XiniKind.of(declaration.kind());
         if (kind == XiniKind.ENTRY) {
-            return key(declaration);
+            return lastSegment(declaration);
         }
         if (kind != XiniKind.FN_DECL && kind != XiniKind.CONST_DECL) {
             return null;
         }
-        final Matcher name = DECLARED.matcher(declaration.text());
-        return name.find() ? name.group(1) : null;
+        return declaredName(declaration);
+    }
+
+    /**
+     * Reads the name of a function or constant, also behind comments.
+     *
+     * @param declaration the declaration in a script
+     * @return the name, or {@code null} without one
+     */
+    @Nullable
+    private static String declaredName(@NotNull final SyntaxNode declaration) {
+        boolean isNext = false;
+        SyntaxToken token = declaration.firstToken();
+        while (token != null && token.range().start() < declaration.range().end()) {
+            if (isNext) {
+                return token.text();
+            }
+            isNext = token.text().equals("fn") || token.text().equals("const");
+            token = token.nextToken();
+        }
+        return null;
     }
 
     /**
@@ -443,6 +504,34 @@ final class MistakeFixes {
     private static String key(@NotNull final SyntaxNode entry) {
         final SyntaxNode path = entry.child(XiniKind.KEY_PATH.kind());
         return path == null ? null : path.text().strip();
+    }
+
+    /**
+     * Reads the last part of the name of a key as other files write it.
+     *
+     * @param entry the key with its value
+     * @return the part without quotes and escapes, or {@code null} without a name
+     */
+    @Nullable
+    private static String lastSegment(@NotNull final SyntaxNode entry) {
+        final SyntaxNode path = entry.child(XiniKind.KEY_PATH.kind());
+        final List<SyntaxToken> segments = path == null ? List.of() : new KeyPathView(path).segments();
+        return segments.isEmpty() ? null : decoded(segments.getLast());
+    }
+
+    /**
+     * Reads a name that may stand in quotes.
+     *
+     * @param name the name
+     * @return what it means, or its source when that cannot be read
+     */
+    @NotNull
+    private static String decoded(@NotNull final SyntaxToken name) {
+        final XiniKind kind = XiniKind.of(name.kind());
+        final String value = kind == XiniKind.STRING || kind == XiniKind.RAW_STRING ? StringLiterals.decode(
+                kind == XiniKind.STRING ? StringValueView.Form.STRING : StringValueView.Form.RAW_STRING,
+                name.text()).value() : null;
+        return value == null ? name.text() : value;
     }
 
     /**

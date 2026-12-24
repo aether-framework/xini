@@ -73,12 +73,6 @@ final class RenameScope {
     private static final String SELF = "Self";
 
     /**
-     * The search for including files, which remembers what it read between two renames.
-     */
-    @NotNull
-    private static final IncludingFiles FILES = new IncludingFiles();
-
-    /**
      * The context of the request.
      */
     @NotNull
@@ -313,8 +307,8 @@ final class RenameScope {
                 this.open(this.further.remove(), true);
                 continue;
             }
-            final IncludingFiles.Found found = FILES.find(VfsPath.of(this.waiting.remove()), open, folders,
-                    this.context.cancellation(), spent);
+            final IncludingFiles.Found found = IncludingFiles.SHARED.find(VfsPath.of(this.waiting.remove()), open,
+                    folders, this.context.cancellation(), spent);
             final long more = found.roots().stream().filter(root -> !this.roots.contains(root)).count();
             if (!found.complete()) {
                 this.refusal = spent.getAsBoolean() ? this.late() : RenameRefusal.of(IncludingFiles.TOO_MANY

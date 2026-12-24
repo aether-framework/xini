@@ -192,10 +192,14 @@ public final class XiniLanguageFeatures {
     @Contract("_ -> new")
     public static LanguageFeatures.Builder builder(@NotNull final XiniParseOptions options) {
         final XiniParseOptions checked = Objects.requireNonNull(options, "options");
+        final ClosedIncludingTexts including = new ClosedIncludingTexts();
         return LanguageFeatures.builder(LANGUAGE_ID)
                 .fileExtensions("ini", "xini")
                 .syntax(new XiniSyntaxProvider(checked, false))
-                .diagnostics(XiniDiagnostics.INSTANCE)
+                .diagnostics((context, diagnostics) -> {
+                    including.observe(context);
+                    XiniDiagnostics.INSTANCE.diagnostics(context, diagnostics);
+                })
                 .restartableLexer(XiniLexer.xini().lexer(), XiniKind.VOCABULARY, relexOptions(checked))
                 .folding(XiniFolding.INSTANCE)
                 .symbols(XiniInactiveOutline.INSTANCE)
@@ -210,7 +214,7 @@ public final class XiniLanguageFeatures {
                 .customHighlightKinds(XiniSemanticTokens.KINDS)
                 .formatting(XiniFormatting.INSTANCE)
                 .quickFixes(XiniQuickFixes.INSTANCE)
-                .codeActions(new XiniCodeActions(ClosedIncludingTexts.INSTANCE, System::nanoTime),
+                .codeActions(new XiniCodeActions(including, System::nanoTime),
                         Set.of(CodeActionKind.QUICK_FIX))
                 .completion(XiniCompletion.INSTANCE, XiniCompletion.TRIGGERS)
                 .signatureHelp(XiniSignatureHelp.INSTANCE, XiniSignatureHelp.TRIGGERS, XiniSignatureHelp.RETRIGGERS);

@@ -54,7 +54,9 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.Queue;
 import java.util.Set;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
@@ -570,6 +572,10 @@ final class QuickFixServerTest {
                 new Fix("Remove the arm that never runs", false,
                         "a = ${ match 1 { 1 => 2, _ => 3, <|>4 => 5 } }\n", "a = ${ match 1 { 1 => 2, _ => 3 } }\n"),
                 new Fix("Remove the second `port`", false, "port = 1\n<|>port = 2\nb = 3\n", "port = 1\nb = 3\n"),
+                new Fix("Change to `5s`", false, "timeout: duration = <|>5\n", "timeout: duration = 5s\n"),
+                new Fix("Change to `float`", false,
+                        "script { fn q(x: <|>Float) -> float = x; }\na = ${ q(1.5f) }\n",
+                        "script { fn q(x: float) -> float = x; }\na = ${ q(1.5f) }\n"),
                 new Fix("Remove the second `port`", false,
                         "secret port: int = 1\nsecret <|>port: int = 2\n", "secret port: int = 1\n"),
                 new Fix("Remove the second `b`", false,
@@ -639,6 +645,17 @@ final class QuickFixServerTest {
     @NotNull
     static Stream<Arguments> unsureMistakes() {
         return Stream.of(
+                Arguments.of(HEAD + "<|>port: int\nd: int = ${ self.port + 1 }\n", "Allow no value"),
+                Arguments.of(HEAD + "script { fn w(n: int) -> int = n; }\n<|>port: int\nd: int = ${ w(self.port) }\n",
+                        "Allow no value"),
+                Arguments.of(HEAD + "<|>host: string\nd: string = ${ \"http://\" + self.host }\n", "Allow no value"),
+                Arguments.of(HEAD + "script { enum M { Fast, Slow } fn q(m: M) -> int = "
+                        + "match m { fast => 1, <|>M::Slow => 2 }; }\na = ${ q(M::Fast) }\n", "Remove the arm"),
+                Arguments.of(HEAD + "deprecated(\"a\") port = 1\n<|>deprecated(\"b\") port = 2\n",
+                        "Remove the second"),
+                Arguments.of(HEAD + "m: <|>String = Fast\n", "Create"),
+                Arguments.of(HEAD + "size: int = <|>1.5\n#if DEBUG == 1\nb: int = ${ self.size }\n#endif\n",
+                        "Change the type"),
                 Arguments.of(HEAD + "a = ${ let n = <|>cost(1); 2 }\n", "Create"),
                 Arguments.of(HEAD + "a: int = ${ <|>cost(gone) }\n", "Create the function"),
                 Arguments.of(HEAD + "a = ${ <|>n = 2; 1 }\n", "Create"),
@@ -654,7 +671,6 @@ final class QuickFixServerTest {
                 Arguments.of(HEAD + "a = ${ let n: int = <|>\"x\"; n + 1 }\n", "Change the type"),
                 Arguments.of(HEAD + "a: int = <|>[1, 2]\n", "Change the type"),
                 Arguments.of(HEAD + "a: int = <|>1.5\nscript { fn q() -> int = root.a; }\n", "Change the type"),
-                Arguments.of(HEAD + "a = ${ <|>max(1) }\n", "Add the missing argument"),
                 Arguments.of(HEAD + "deprecated(\"use `gone`\") old = 2\na = ${ self.<|>old }\n", "Change to"),
                 Arguments.of(HEAD + "p = 1\nq = 1\ndeprecated(\"use `p` or `q`\") old = 2\na = ${ self.<|>old }\n",
                         "Change to"),
@@ -725,7 +741,14 @@ final class QuickFixServerTest {
         "script { pub const size: int = 5L; }  | b: int = ${ size } | false",
         "script { pub fn size() -> int = 5L; } | b: int = ${ sizes() } | true",
         "size: int = 1.5                       | b: int = ${ self.size } | false",
-        "size: int = 1.5                       | b: int = 3 | true"})
+        "size: int = 1.5                       | b: int = 3 | true",
+        "\"size\": int = 1.5                     | b: int = ${ self.size } | false",
+        "\"size\": int = 1.5                     | b: int = 3 | true",
+        "srv.\"size\": int = 1.5                 | b: int = ${ self.srv.size } | false",
+        "\"s\\u0069ze\": int = 1.5                | b: int = ${ self.size } | false",
+        "size: int = 1.5                       | override \"s\\u0069ze\" = 3 | false",
+        "script { pub fn /* x */ size() -> int = 5L; } | b: int = ${ size() } | false",
+        "script { pub const /* x */ size: int = 5L; } | b: int = ${ size } | false"})
     void typeOfAnotherFile(@NotNull final String line, @NotNull final String user, final boolean isOffered,
                            @NotNull @TempDir final Path folder) throws IOException {
         final String text = HEAD + "#module app.own\n" + line + "\n";
@@ -752,6 +775,87 @@ final class QuickFixServerTest {
     }
 
     @Test
+    @DisplayName("a request never searches the workspace, and the found files are read again for each question")
+    void searchInTheBackground(@NotNull @TempDir final Path folder) throws IOException {
+        final String text = HEAD + "size: int = 1.5\n";
+        final Path other = folder.resolve("c.xini");
+        Files.writeString(other, HEAD + "#include 'a.xini'\nb: int = 3\n");
+        final Queue<Runnable> searches = new ConcurrentLinkedQueue<>();
+        try (LspTestClient client = inFolder(server(new ClosedIncludingTexts(searches::add, () -> 0L), () -> 0L),
+                folder, text)) {
+            assertThat(isTypeOffered(client, folder, text)).isFalse();
+            assertThat(isTypeOffered(client, folder, text)).isFalse();
+            assertThat(searches).as("one search for one document").hasSize(1);
+            searches.remove().run();
+            assertThat(isTypeOffered(client, folder, text)).isTrue();
+            assertThat(searches).isEmpty();
+
+            final String edited = text + "b = 2\n";
+            client.change(folder.resolve("a.xini").toUri().toString(), List.of(new LspContentChange(null, edited)));
+            assertThat(isTypeOffered(client, folder, edited)).as("an edit asks nothing new").isTrue();
+            assertThat(searches).isEmpty();
+
+            Files.writeString(other, HEAD + "#include 'a.xini'\nb: int = ${ self.size }\n");
+            assertThat(isTypeOffered(client, folder, edited)).isFalse();
+            assertThat(searches).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("an answer that is some seconds old is used while a new one is searched")
+    void answerIsRenewed(@NotNull @TempDir final Path folder) throws IOException {
+        final String text = HEAD + "size: int = 1.5\n";
+        final Queue<Runnable> searches = new ConcurrentLinkedQueue<>();
+        final AtomicLong clock = new AtomicLong();
+        try (LspTestClient client = inFolder(server(new ClosedIncludingTexts(searches::add, clock::get), () -> 0L),
+                folder, text)) {
+            assertThat(isTypeOffered(client, folder, text)).isFalse();
+            searches.remove().run();
+            clock.set(Duration.ofSeconds(6).toNanos());
+            assertThat(isTypeOffered(client, folder, text)).isTrue();
+            assertThat(isTypeOffered(client, folder, text)).isTrue();
+            assertThat(searches).hasSize(1);
+            Files.writeString(folder.resolve("c.xini"), HEAD + "#include 'a.xini'\nb: int = ${ self.size }\n");
+            searches.remove().run();
+            assertThat(isTypeOffered(client, folder, text)).isFalse();
+
+            client.open(folder.resolve("d.xini").toUri().toString(), "xini", HEAD + "#include 'c.xini'\n");
+            assertThat(isTypeOffered(client, folder, text)).as("other include lines are open").isFalse();
+            assertThat(searches).isNotEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("the server of a user finds the including files without being asked")
+    void searchOfTheServer(@NotNull @TempDir final Path folder) throws InterruptedException {
+        final String text = HEAD + "size: int = 1.5\n";
+        try (LspTestClient client = inFolder(XiniServer.builder(XiniLanguageFeatures.create()), folder, text)) {
+            final long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
+            boolean isOffered = isTypeOffered(client, folder, text);
+            while (!isOffered && System.nanoTime() < end) {
+                Thread.sleep(50);
+                isOffered = isTypeOffered(client, folder, text);
+            }
+            assertThat(isOffered).isTrue();
+        }
+    }
+
+    /**
+     * Asks whether the wrong value of a key can change its type.
+     *
+     * @param client the client
+     * @param folder the folder of the document
+     * @param text the text of the document
+     * @return whether the server offers it
+     */
+    private static boolean isTypeOffered(@NotNull final LspTestClient client, @NotNull final Path folder,
+                                         @NotNull final String text) {
+        final int offset = text.indexOf("1.5");
+        return actions(client, folder.resolve("a.xini").toUri().toString(), text, offset, offset, "", List.of())
+                .stream().anyMatch(one -> one.title().startsWith("Change the type to"));
+    }
+
+    @Test
     @DisplayName("a request on a slow machine offers what it could check in time")
     void timeLimit() {
         final String text = HEAD + "port = 1\nport = 2\nhost = 1\nhost = 2\n";
@@ -765,6 +869,23 @@ final class QuickFixServerTest {
                 assertThat(actions(client, text, 0, text.length(), "", shown)).extracting(LspCodeAction::title)
                         .filteredOn(title -> title.startsWith("Remove the second")).hasSize(step == 0 ? 2 : 1);
             }
+        }
+    }
+
+    @Test
+    @DisplayName("a call under a key without a type gets its missing argument, and only `todo()` is left to write")
+    void missingArgumentWithoutType() {
+        final String text = HEAD + "a = ${ max(1) }\n";
+        try (LspTestClient client = start(text)) {
+            final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
+            final LspCodeAction action = actions(client, text, text.indexOf("max"), "", shown).stream()
+                    .filter(one -> one.title().startsWith("Add the missing")).findFirst().orElseThrow();
+            final String changed = apply(text, action);
+            assertThat(changed).isEqualTo(HEAD + "a = ${ max(1, todo()) }\n");
+
+            client.change(URI, List.of(new LspContentChange(null, changed)));
+            assertThat(client.awaitDiagnostics(URI).diagnostics()).allSatisfy(
+                    left -> assertThat(left.message()).contains("`never`"));
         }
     }
 
@@ -1079,8 +1200,39 @@ final class QuickFixServerTest {
      */
     @NotNull
     private static LanguageServer.Builder server(@NotNull final LongSupplier clock) {
+        return server(new ClosedIncludingTexts(Runnable::run, () -> 0L), clock);
+    }
+
+    /**
+     * Prepares a server with a search for including files that the test controls.
+     *
+     * @param including the search
+     * @param clock the clock of the checks, in nanoseconds
+     * @return the server
+     */
+    @NotNull
+    private static LanguageServer.Builder server(@NotNull final ClosedIncludingTexts including,
+                                                 @NotNull final LongSupplier clock) {
         return XiniServer.builder(XiniLanguageFeatures.builder(XiniParseOptions.defaults()).codeActions(
-                new XiniCodeActions(ClosedIncludingTexts.INSTANCE, clock), Set.of(CodeActionKind.QUICK_FIX)).build());
+                new XiniCodeActions(including, clock), Set.of(CodeActionKind.QUICK_FIX)).build());
+    }
+
+    /**
+     * Opens a document in a workspace folder.
+     *
+     * @param server the server
+     * @param folder the folder
+     * @param text the text of the document {@code a.xini} there
+     * @return the client of the server
+     */
+    @NotNull
+    private static LspTestClient inFolder(@NotNull final LanguageServer.Builder server, @NotNull final Path folder,
+                                          @NotNull final String text) {
+        final LspTestClient client = LspTestClient.start(server, Duration.ofSeconds(20));
+        client.initialize(new LspInitializeParams(null, null, null, null, ClientCapabilityPresets.vscodeLike(), null,
+                null, List.of(new LspWorkspaceFolder(folder.toUri().toString(), "own"))));
+        client.open(folder.resolve("a.xini").toUri().toString(), "xini", text);
+        return client;
     }
 
     /**
