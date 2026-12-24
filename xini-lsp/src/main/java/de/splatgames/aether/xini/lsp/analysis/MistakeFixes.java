@@ -287,7 +287,7 @@ final class MistakeFixes {
             case "XINI1310" -> this.value(token);
             case "XINI1312" -> this.successor(span, diagnostic);
             case "XINI2106", "XINI2115" -> {
-                proposals.addAll(this.variable(token));
+                proposals.addAll(this.ownWord(token));
                 yield null;
             }
             case "XINI2117" -> this.unitDeclaration(token);
@@ -455,10 +455,32 @@ final class MistakeFixes {
     }
 
     /**
+     * Writes what XINI has for a word of another language.
+     *
+     * @param word the word
+     * @return the proposals, of which only those hold that repair the place; nothing for a word that takes more than
+     *         another one in its place
+     */
+    @NotNull
+    private List<Proposal> ownWord(@NotNull final SyntaxToken word) {
+        final String meant = switch (word.text()) {
+            case "null", "nil" -> "None";
+            case "function", "def", "func" -> "fn";
+            case "elif", "elseif" -> "else if";
+            case "switch" -> "match";
+            case "byte" -> "i8";
+            case "short" -> "i16";
+            default -> null;
+        };
+        return meant == null ? this.variable(word)
+                : List.of(new Proposal("Change to '" + meant + "'", List.of(this.replace(word.range(), meant))));
+    }
+
+    /**
      * Declares a variable as XINI does where the word of another language stands.
      *
      * @param word the word
-     * @return the same change without and with {@code mut}, which is only right for a variable that is set later;
+     * @return the change without and with {@code mut}, which is only right for a variable that is set later;
      *         nothing for another word
      */
     @NotNull
@@ -468,9 +490,8 @@ final class MistakeFixes {
                 || !name.kind().equals(XiniKind.IDENT.kind())) {
             return List.of();
         }
-        final String title = "Declare variable with 'let'";
-        return List.of(new Proposal(title, List.of(this.replace(word.range(), "let"))),
-                new Proposal(title, List.of(this.replace(word.range(), "let mut"))));
+        return Stream.of("let", "let mut").map(written -> new Proposal("Declare variable with '" + written + "'",
+                List.of(this.replace(word.range(), written)))).toList();
     }
 
     /**
