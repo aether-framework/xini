@@ -1125,7 +1125,7 @@ public final class TypeChecker {
         final Span span = view.syntax().span();
         this.budget.step();
         if (spansLines(view.syntax())) {
-            this.reports.narrow(span, anchor(view).span());
+            this.reports.narrow(span, mark(view.syntax()));
         }
         if (!this.enter(span)) {
             return Draft.error(span);
@@ -1156,8 +1156,63 @@ public final class TypeChecker {
      */
     @ApiStatus.Internal
     public static boolean spansLines(@NotNull final SyntaxNode node) {
-        final String text = node.text();
+        return spansLines(node.text());
+    }
+
+    /**
+     * Reports whether a text holds a line break, which is a line feed or a carriage return.
+     *
+     * @param text the text
+     * @return {@code true} if a line ends inside it
+     * @throws NullPointerException if {@code text} is {@code null}
+     * @since 0.2.0
+     */
+    @ApiStatus.Internal
+    public static boolean spansLines(@NotNull final String text) {
         return text.indexOf('\n') >= 0 || text.indexOf('\r') >= 0;
+    }
+
+    /**
+     * Returns where a report about a piece of source that goes over several lines points: at the part of an expression
+     * or a statement that stands for it, and at the first token of everything else, as far as its first line goes.
+     *
+     * @param node the piece of source, which has a token
+     * @return the mark, which lies on one line
+     * @throws NullPointerException if {@code node} is {@code null}
+     * @since 0.2.0
+     */
+    @ApiStatus.Internal
+    @NotNull
+    public static Span mark(@NotNull final SyntaxNode node) {
+        final SyntaxToken token;
+        if (ExprView.TYPE.accepts(node.kind())) {
+            token = anchor(ExprView.TYPE.cast(node));
+        } else if (StmtView.TYPE.accepts(node.kind())) {
+            token = anchor(StmtView.TYPE.cast(node));
+        } else {
+            token = Objects.requireNonNull(node.firstToken(), "firstToken");
+        }
+        return firstLine(token);
+    }
+
+    /**
+     * Returns the span of a token up to its first line break, which a text in triple quotes has inside it.
+     *
+     * @param token the token
+     * @return its span, or the part of it that lies on its first line
+     * @throws NullPointerException if {@code token} is {@code null}
+     * @since 0.2.0
+     */
+    @ApiStatus.Internal
+    @NotNull
+    public static Span firstLine(@NotNull final SyntaxToken token) {
+        final String text = token.text();
+        int length = 0;
+        while (length < text.length() && text.charAt(length) != '\n' && text.charAt(length) != '\r') {
+            length++;
+        }
+        final Span span = token.span();
+        return length == text.length() ? span : new Span(span.unit(), span.start(), span.start() + length);
     }
 
     /**
@@ -1977,7 +2032,7 @@ public final class TypeChecker {
             return null;
         }
         if (spansLines(view.syntax())) {
-            this.reports.narrow(span, anchor(view).span());
+            this.reports.narrow(span, mark(view.syntax()));
         }
         if (!this.enter(span)) {
             return Draft.with(Draft.Kind.EXPR, span, CheckType.UNIT, Draft.error(span));

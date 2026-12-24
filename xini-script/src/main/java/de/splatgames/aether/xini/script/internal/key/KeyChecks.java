@@ -281,7 +281,7 @@ public final class KeyChecks {
             return marked.span();
         }
         final SyntaxNode start = tail == null ? Objects.requireNonNull(marked.parent(), "parent") : marked;
-        return Objects.requireNonNull(start.firstToken(), "firstToken").span();
+        return TypeChecker.firstLine(Objects.requireNonNull(start.firstToken(), "firstToken"));
     }
 
     /**

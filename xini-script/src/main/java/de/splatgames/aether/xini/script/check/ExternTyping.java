@@ -294,6 +294,9 @@ final class ExternTyping {
      */
     @NotNull
     private Draft variable(@NotNull final Draft node, @NotNull final ExprView argument) {
+        if (TypeChecker.spansLines(argument.syntax())) {
+            this.reports.narrow(argument.syntax().span(), TypeChecker.mark(argument.syntax()));
+        }
         if (!(argument instanceof final LiteralExprView literal) || literal.form() != LiteralExprView.Form.STRING) {
             this.reports.variableNotDeclared(argument.syntax().span());
             this.checker.inferAll(List.of(argument), 0);

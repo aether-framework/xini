@@ -341,7 +341,8 @@ public final class ExternMatcher {
             this.report(Diagnostic.builder(XiniScriptCodes.TYPE_NOT_HOST_PASSABLE,
                             XiniScriptCodes.TYPE_NOT_HOST_PASSABLE.message(Arg.text("type", verdict.phrase())))
                     .primary(TypeChecker.spansLines(view.syntax())
-                            ? view.syntax().firstToken().span() : view.syntax().span(), null));
+                            ? TypeChecker.firstLine(Objects.requireNonNull(view.syntax().firstToken(), "firstToken"))
+                            : view.syntax().span(), null));
         }
         return false;
     }

@@ -292,7 +292,8 @@ change what is marked experimental; each such change is listed here with the ste
   The quick fix "Add 'return' statement" writes the line with a value of the declared type and selects the value, so
   that typing replaces it; where the last statement has the wanted type, "Return this value" is offered as well.
 - A report about an expression or statement that goes over several lines marks one part of it, its operator,
-  keyword or name, not all of its lines.
+  keyword or name, not all of its lines. This holds for the errors of a running script as well. In a file that writes
+  `secret` such a mark begins where the expression begins.
 - A report about a whole function or check of a section marks it up to its name, not its body, and `XINI2619` marks
   the capability, `clock`, not the whole path.
 - The message for a wrong number of arguments writes "1 argument" and "2 arguments", for functions and for types.

@@ -325,7 +325,7 @@ final class PatternTyping {
                         @NotNull final Names names) {
         final Span span = view.syntax().span();
         if (TypeChecker.spansLines(view.syntax())) {
-            this.reports.narrow(span, anchor(view).span());
+            this.reports.narrow(span, TypeChecker.firstLine(anchor(view)));
         }
         this.checker.step();
         if (!this.checker.enter(span)) {

@@ -49,6 +49,7 @@ import de.splatgames.aether.xini.runtime.compile.CompiledConstant;
 import de.splatgames.aether.xini.runtime.diagnostic.NestingLimitExceeded;
 import de.splatgames.aether.xini.runtime.diagnostic.XiniRuntimeCodes;
 import de.splatgames.aether.xini.runtime.diagnostic.XiniTrap;
+import de.splatgames.aether.xini.script.check.TypeChecker;
 import de.splatgames.aether.xini.script.ItemRef;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.check.CheckedBody;
@@ -333,7 +334,7 @@ final class ConstantOrder {
         final FileKey file = new FileKey(this.load, constant.file());
         final String text = queries.get(XiniModelQueries.DOCUMENT, file).text();
         final String written = text.substring(span.start(), span.end());
-        if (written.indexOf('\n') < 0 && written.indexOf('\r') < 0
+        if (!TypeChecker.spansLines(written)
                 || queries.get(MessageMasking.MARKS_KEEP_STARTS, this.load)) {
             return span;
         }

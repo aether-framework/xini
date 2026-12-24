@@ -461,6 +461,23 @@ public final class ScriptState {
     }
 
     /**
+     * Returns an error of a running script with its mark on one line.
+     *
+     * @param diagnostic the error
+     * @return the narrowed error; the given one if this state runs no scripts
+     * @throws NullPointerException if {@code diagnostic} is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    public Diagnostic marked(@NotNull final Diagnostic diagnostic) {
+        Objects.requireNonNull(diagnostic, "diagnostic");
+        final QueryEvaluator evaluator = this.queries;
+        final LoadScripts loaded = this.scripts;
+        return evaluator == null || loaded == null ? diagnostic
+                : RuntimeMarks.narrowed(evaluator, loaded.load(), diagnostic);
+    }
+
+    /**
      * Returns the signature of a function of this state.
      *
      * @param function absolute path
