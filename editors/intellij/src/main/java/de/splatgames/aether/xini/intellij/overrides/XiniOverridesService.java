@@ -228,7 +228,7 @@ public final class XiniOverridesService implements Disposable {
      * @return the client that was started for it, or {@code null}
      */
     @Nullable
-    private static LspClient client(@NotNull final Project project) {
+    static LspClient client(@NotNull final Project project) {
         for (final LspClient client : LspClientManager.getInstance(project)
                 .getClients(XiniLspIntegrationProvider.class)) {
             return client;

@@ -1,0 +1,6 @@
+#xini 1
+#scripts allow
+script {
+    fn q(n: <|>String) -> string = n;
+}
+a = ${ q("x") }

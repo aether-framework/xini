@@ -73,7 +73,7 @@
             </tr>
             <tr>
                 <td>Hover</td>
-                <td>Type, value, modifiers, origin and
+                <td>Place, declaration, value, type, origin and
                     <a href="lexical-structure.topic" anchor="documentation-comments">documentation comment</a> of a
                     declaration, also for a <code>secret</code> key.</td>
             </tr>
@@ -90,7 +90,7 @@
             <tr>
                 <td>Find usages</td>
                 <td>Script reads and assignments of keys, reads of sections, uses of units and <tooltip term="quantity type">quantity types</tooltip>,
-                    and uses of fields, methods, variants and local variables.</td>
+                    and uses of fields, methods, variants and local variables; see <a anchor="find-usages">below</a>.</td>
             </tr>
             <tr>
                 <td>Highlight occurrences</td>
@@ -116,8 +116,7 @@
             <li>A function, constant, type, import or parameter that nothing uses is greyed with <code>XINI7202</code>.</li>
             <li>After 1000 diagnostics, <code>XINI7201</code> counts the rest.</li>
         </list>
-        <p>Find usages also searches up to eight other open files that include this one, and lists declarations when
-            the editor asks for them. A <path>.xini</path> file is read as XINI. A <path>.ini</path> file is read at the INI
+        <p>A <path>.xini</path> file is read as XINI. A <path>.ini</path> file is read at the INI
             <tooltip term="language level">language level</tooltip>, unless <code>#xini</code>, the <tooltip term="header">header</tooltip>, is its first line or the line
             after a shebang.</p>
     </chapter>
@@ -134,6 +133,32 @@
                 preferred, and the program that loads the file must still grant scripts.</li>
             <li>A file at the INI level has no quick fixes.</li>
         </list>
+    </chapter>
+    <chapter title="Find every use of a name" id="find-usages">
+        <p>Find usages searches the files of the workspace that include the declaring file, closed files included. It
+            also lists uses in an <code>#if</code> branch that is not active, and in a value that a later line of the
+            file replaces.</p>
+        <p>One search takes five seconds and reads 256 files at most. If that is not enough, or a file cannot be read,
+            you get what was found. The request <code>xini/uses</code> also tells you that something may be missing. It
+            takes a <code>textDocument</code> and a <code>position</code> and answers:</p>
+        <code-block lang="json"><![CDATA[
+{
+  "places": [
+    {
+      "uri": "file:///work/server.xini",
+      "range": {
+        "start": { "line": 3, "character": 14 },
+        "end": { "line": 3, "character": 20 }
+      },
+      "inactive": false
+    }
+  ],
+  "complete": false,
+  "reason": "`/work/big.xini` may use this name and cannot be read, so uses may be missing."
+}
+]]></code-block>
+        <p>The places include the declaration. <code>inactive</code> is <code>true</code> in a branch that is not active,
+            and <code>reason</code> is <code>null</code> when the list is complete.</p>
     </chapter>
     <chapter title="Rename a key or a section" id="rename">
         <p>Rename changes a name in every file of the workspace that uses it, closed files included. This works for the
@@ -161,7 +186,8 @@
             <li>The keys of a <code>Map</code> are data and stay as they are. A name that a script puts together from
                 parts, or takes from the value of a key, is not found.</li>
             <li>A symbol of <code>#define</code> changes in its own file only, because no other file can read it. A
-                symbol that your application sets cannot be renamed.</li>
+                symbol that your application sets cannot be renamed, nor one whose value <code>${NAME}</code> may mean
+                something else under another condition.</li>
         </list>
         <p>A key or section of more than one word needs quotes, as in <code>"max conn"</code>.</p>
     </chapter>
@@ -216,6 +242,28 @@
             <li>When a request ends with an error, such as <code>ContentModified</code> after a change of a document,
                 keep the last answer and ask again later.</li>
         </list>
+    </chapter>
+    <chapter title="Build your own documentation view" id="documentation-request">
+        <p>A hover holds Markdown, which every editor can show. An editor with a documentation view of its own can ask
+            for the same parts as data with <code>xini/documentation</code>. The request is there when the answer to
+            <code>initialize</code> holds <code>experimental.xiniDocumentation</code>.</p>
+        <list>
+            <li>The request takes <code>textDocument</code> and <code>position</code>, like
+                <code>textDocument/hover</code>. The answer is <code>null</code> where a hover shows nothing.</li>
+            <li><code>range</code> is the name in the file, <code>kind</code> what it stands for, such as
+                <code>function</code> or <code>key</code>, and <code>place</code> the module, section, type or script that
+                holds it. It is missing when only the file does.</li>
+            <li><code>signature</code> has the <code>text</code> of the declaration and its <code>tokens</code>, with
+                offsets into that text and the names of the semantic token types and modifiers.</li>
+            <li><code>text</code> is the documentation comment and <code>deprecated</code> the reason of a deprecated
+                key, both in Markdown.</li>
+            <li><code>rows</code> are the facts. Each has a <code>label</code> and <code>entries</code> with
+                <code>code</code>, a <code>text</code> in Markdown, or both.</li>
+            <li><code>foot</code> is the file and line of the declaration. <code>since</code> is the XINI version of a
+                name of the library.</li>
+            <li>A <code>target</code> is the location of a declaration, wherever one is known.</li>
+        </list>
+        <p>Members without a value are missing. Ignore members that you do not know.</p>
     </chapter>
     <chapter title="What the server does not offer" id="not-in-this-version">
         <p>Version %version% lacks these features. The editor shows no menu entry for them.</p>

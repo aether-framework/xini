@@ -147,7 +147,8 @@ final class LibrarySitesTest {
         try (XiniAnalysis fixture = open("file:///w/a.xini", use)) {
             expected = hover(fixture, use.indexOf("find"));
         }
-        assertThat(expected).startsWith("```xini\nfn find(self, p: fn(T) -> bool) -> T?\n```\n");
+        assertThat(expected).startsWith(
+                "xini:prelude › collections › list\n\n```xini\nfn find(self, p: fn(T) -> bool) -> T?\n```\n");
         final String list = text(LIST);
         try (XiniAnalysis fixture = open(LIST, list)) {
             assertThat(hover(fixture, list.indexOf("fn find(") + 3)).isEqualTo(expected);
@@ -156,7 +157,7 @@ final class LibrarySitesTest {
         final String any = text("xini:prelude/core/any");
         try (XiniAnalysis fixture = open("xini:prelude/core/any", any)) {
             assertThat(hover(fixture, any.indexOf("fn to_string(") + 3))
-                    .endsWith("Since XINI 1.1, declared in `xini:prelude/core/any`");
+                    .startsWith("xini:prelude › core › any\n").endsWith("\n\n*Since XINI 1.1*");
         }
     }
 

@@ -1,0 +1,2 @@
+Create local variable 'total'	quickfix
+  5:9-5:9 "let mut total: int = todo();\n        "

@@ -78,8 +78,8 @@ final class SecretsInEditorTest {
     void hover(@NotNull final String modifier) {
         final String text = FILE.formatted(modifier);
         try (LspTestClient client = start(text)) {
-            assertThat(ask(client, "hover", text, "TOKEN}")).contains("symbol TOKEN", VALUE, "a.xini, line 2");
-            assertThat(ask(client, "hover", text, "port")).contains("key db.port: int", "5432");
+            assertThat(ask(client, "hover", text, "TOKEN}")).contains("TOKEN: string = ", VALUE, "a.xini, line 2");
+            assertThat(ask(client, "hover", text, "port")).contains("port: int", "5432");
         }
     }
 
@@ -88,7 +88,7 @@ final class SecretsInEditorTest {
     void hoverOfTheKey() {
         final String text = "#xini 1\nsecret password = \"" + VALUE + "\"\n";
         try (LspTestClient client = start(text)) {
-            assertThat(ask(client, "hover", text, "password")).contains("key password", VALUE, "modifiers: secret");
+            assertThat(ask(client, "hover", text, "password")).contains("secret password", VALUE);
         }
     }
 

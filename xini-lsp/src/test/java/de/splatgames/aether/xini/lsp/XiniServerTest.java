@@ -84,7 +84,7 @@ final class XiniServerTest {
             assertThat(String.valueOf(initialization.capabilities().find("codeActionProvider")))
                     .contains("\"quickfix\"", "\"source.fixAll\"");
             assertThat(String.valueOf(initialization.capabilities().find("experimental")))
-                    .isEqualTo("{\"xiniKeyOverrides\":true}");
+                    .isEqualTo("{\"xiniKeyOverrides\":true,\"xiniDocumentation\":true}");
             assertThat(serverInfo.name()).isEqualTo("xini-lsp");
             assertThat(serverInfo.version()).isEqualTo("0.2.0");
 

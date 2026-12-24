@@ -90,7 +90,7 @@ public final class XiniQuickFixes implements QuickFixPolicy {
      * @param context feature context of the request
      * @param diagnostic diagnostic that carries the suggestion
      * @param suggestion suggestion on units of the host
-     * @return the quick fix, or {@code null} when {@link UnusedNameActions} decides about it
+     * @return the quick fix, or {@code null} when {@link XiniCodeActions} decides about it
      * @throws NullPointerException if an argument is {@code null}
      */
     @Override
@@ -102,7 +102,8 @@ public final class XiniQuickFixes implements QuickFixPolicy {
         Objects.requireNonNull(suggestion, "suggestion");
         final DiagnosticCode code = diagnostic.diagnostic().code();
         final String id = code == null ? "" : code.id();
-        if (UnusedNameActions.handles(diagnostic.diagnostic(), suggestion)) {
+        if (UnusedNameActions.handles(diagnostic.diagnostic(), suggestion)
+                || MistakeActions.handles(diagnostic.diagnostic())) {
             return null;
         }
         // the parser proposes a conversion without knowing the type of what is cast
@@ -135,16 +136,19 @@ public final class XiniQuickFixes implements QuickFixPolicy {
                 .filter(written -> written.contains(".to")).findFirst().orElse("");
         final String type = call.endsWith(".to_string()") ? "string"
                 : call.substring(call.indexOf('<') + 1, Math.max(call.indexOf('<') + 1, call.indexOf('>')));
-        try (ChangeProof proof = new ChangeProof(context)) {
-            return proof.yields(suggestion.edits(), type);
+        // a single check needs no clock
+        try (ChangeProof proof = new ChangeProof(context, new ProofTime(context.text().asString(), () -> 0L),
+                new CheckedChanges())) {
+            return proof.time().begin() && proof.yields(suggestion.edits(), type);
         }
     }
 
     /**
      * Gives a suggestion its own message as the title.
      *
-     * <p>Without this, a fix that replaces one text with another is always called "Change to" the new text, which
-     * drops what the message says about it, such as that a value is converted.
+     * <p>Without this, a fix that replaces one text with another is called "Change to" the new text, which drops what
+     * the message says about it, such as that a value is converted, or the new text follows a message that is a title
+     * already.
      *
      * @param suggestion suggestion on units of the host
      * @return the fix; a message that is blank or not one line leaves the title that the framework chooses

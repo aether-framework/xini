@@ -148,6 +148,62 @@ final class RenameSymbolTest {
     }
 
     @ParameterizedTest(name = "{0}")
+    @DisplayName("a whole value that can mean something else in another branch refuses the rename")
+    @CsvSource(delimiter = '~', quoteCharacter = '|', value = {
+            "#ifdef P\\n#define ^S 1\\n#else\\nscript { const S: int = 5; }\\n#endif\\nb = ${S}",
+            "#ifdef P\\n#define ^S 1\\n#endif\\n#ifndef P\\nscript { const S: int = 5; }\\n#endif\\nb = ${S}",
+            "#ifdef P\\n#define ^None 1\\n#endif\\nb: int? = ${None}",
+            "#define ^S 1\\n#undef S\\nscript { const S: int = 5; }\\n#ifdef P\\nb = ${S}\\n#endif",
+            "#define S 1\\n#undef S\\nscript { const S: int = 5; }\\n#ifdef P\\nb = ${^S}\\n#endif",
+            "#define ^S 1\\n#ifdef P\\n#undef S\\nscript { const S: int = 5; }\\n#endif\\nb = ${S}",
+            "#ifdef P\\n#define ^S 1\\n#else\\nscript { use lib::S; }\\n#endif\\nb = ${S}",
+            "#ifdef P\\n#define ^S 1\\n#else\\nscript { use lib::R as S; }\\n#endif\\nb = ${S}",
+            "#ifdef P\\n#define ^a.b 1\\n#else\\nscript { struct A { b: int } const a: A = A { b: 5 }; }\\n#endif\\n"
+                    + "b = ${a.b}"})
+    void refusesAValueWithTwoMeanings(@NotNull final String text) {
+        final String body = text.replace("\\n", "\n") + "\n";
+        final String root = "#xini 1\n#scripts allow\n" + (body.contains("use lib") ? "#include 'lib.xini'\n" : "")
+                + body;
+        final String name = body.contains("None") ? "None" : body.contains("a.b") ? "a.b" : "S";
+        final String library = "#xini 1\n#module lib\nscript { pub const S: int = 5; pub const R: int = 6; }\n";
+        final String plain = root.replace("^", "");
+        try (RenameFixture files = RenameFixture.open("a.xini", root, "lib.xini", library)) {
+            assertThat(files.refused("T")).isEqualTo("`" + name + "` has another meaning in this file too, and a "
+                    + "condition decides which of the two is read here, so nothing was renamed. @ a.xini:"
+                    + (plain.indexOf("${" + name + "}") + 2) + " " + name);
+        }
+    }
+
+    @Test
+    @DisplayName("without a condition a value that reads the symbol changes, whatever else has the name")
+    void renamesWithoutACondition() {
+        try (RenameFixture files = RenameFixture.script("#define ^None 1\na = ${None}\n")) {
+            assertThat(files.body("T")).isEqualTo("#define T 1\na = ${T}\n");
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a name that no symbol can have is no symbol, and nothing is thrown while it is typed")
+    @ValueSource(strings = {"#define ^S(x) x", "#define ^1BAD 1", "#define ^S, 3", "#define ^S=3", "#undef ^a..b",
+            "#ifdef ^a-b\na = 1\n#endif", "#if ^a..b\na = 1\n#endif", "#define ^S. 3", "#define ^a. b"})
+    void ignoresAMalformedName(@NotNull final String text) {
+        try (RenameFixture files = RenameFixture.script(text + "\n")) {
+            assertThat(files.prepare() instanceof RenameTarget).as("offers a name").isFalse();
+            assertThat(files.rename("T") instanceof RenameResult.Edits).as("changes the file").isFalse();
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a malformed name that begins with the symbol refuses the rename")
+    @CsvSource(delimiter = '~', quoteCharacter = '|', value = {"#define S, 3 ~ 43 S,", "#undef S-b ~ 42 S-b"})
+    void refusesBesideAMalformedName(@NotNull final String line, @NotNull final String place) {
+        try (RenameFixture files = RenameFixture.script("#define ^S 3\n" + line + "\n")) {
+            assertThat(files.refused("T")).isEqualTo("`S` also stands here, and an error in this file hides what it "
+                    + "means. @ a.xini:" + place);
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
     @DisplayName("a symbol that no line of the file defines says whose it is")
     @CsvSource(delimiter = '~', quoteCharacter = '|', value = {
             "#ifdef ^P\\na = 1\\n#endif~ `P` has no `#define` in this file: only the application can give it another"

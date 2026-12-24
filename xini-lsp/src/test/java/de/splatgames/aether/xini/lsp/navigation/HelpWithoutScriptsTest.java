@@ -19,6 +19,7 @@ import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.ide.FilePosition;
 import de.splatgames.aether.nodes.ide.assist.CodeActionRequest;
 import de.splatgames.aether.nodes.ide.completion.CompletionTrigger;
+import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
 import de.splatgames.aether.nodes.ide.signature.SignatureHelpTrigger;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.xini.lsp.XiniAnalysis;
@@ -36,6 +37,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Supplier;
 import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
@@ -84,7 +87,7 @@ class HelpWithoutScriptsTest {
      * How the quick fixes for unused names start. The others belong to a message of the library, and the library says
      * less about scripts that do not run.
      */
-    private static final Pattern UNUSED = Pattern.compile("Remove (?!`)");
+    private static final Pattern UNUSED = Pattern.compile("Remove (?!`|the last argument)");
 
     /**
      * A file with what the corpora rarely have: names that nothing reads and calls between functions.
@@ -104,10 +107,39 @@ class HelpWithoutScriptsTest {
             a = ${ twice(1) }
             """;
 
+    /**
+     * A file whose script has an error that leaves open which unit it uses.
+     */
+    private static final String UNCLEAR = """
+            #xini 1
+            #scripts allow
+            unit Ticks: long { t = 1, sec = 20t }
+            unit Frames: long { fr = 1, sec = 24fr }
+            unit Health: int { hp = 1, heart = 2hp }
+            [t]
+            r = ${ 3sec < 4sec }
+            """;
+
+    /**
+     * A file with mistakes that are reported whether scripts run or not.
+     */
+    private static final String MISTAKES = """
+            #xini 1
+            #scripts allow
+            script {
+                fn f() -> int { 1 }
+            }
+            port = 1
+            port = 2
+            count: int = "many"
+            name: string
+            a = ${ f() }
+            """;
+
     @Test
     @DisplayName("the editor helps the same whether a file asks to run its scripts or not")
     void answersAlike() {
-        final List<String> texts = new ArrayList<>(List.of(NAMES));
+        final List<String> texts = new ArrayList<>(List.of(NAMES, UNCLEAR));
         texts.addAll(corpus());
         final List<String> different = new ArrayList<>();
         for (final String text : texts) {
@@ -126,6 +158,33 @@ class HelpWithoutScriptsTest {
         assertThat(different.stream().map(line -> line.split(" ")[0]).distinct().toList()).as(() -> String.join(
                 "\n----\n", different.stream().collect(java.util.stream.Collectors.toMap(
                         line -> line.split(" ")[0], line -> line, (first, _) -> first)).values())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a mistake that is reported either way has the same fixes either way")
+    void fixesAlike() {
+        final List<String> texts = new ArrayList<>(List.of(MISTAKES));
+        texts.addAll(files().stream().filter(text -> text.contains(ALLOW)).toList());
+        final List<String> different = new ArrayList<>();
+        final Set<String> kinds = new TreeSet<>();
+        for (final String text : texts) {
+            final Map<String, Set<String>> allowed = fixes(text);
+            for (final String instead : List.of("#             ", "#scripts deny ")) {
+                final Map<String, Set<String>> other = fixes(text.replace(ALLOW, instead));
+                allowed.forEach((mistake, titles) -> {
+                    final Set<String> others = other.get(mistake);
+                    if (others != null && !others.equals(titles)) {
+                        different.add(mistake + " [" + instead.strip() + "] in\n" + text + "\nallow: " + titles
+                                + "\nother: " + others);
+                    } else if (others != null) {
+                        titles.forEach(title -> kinds.add(title.replaceAll(" *[`'].*", "")));
+                    }
+                });
+            }
+        }
+
+        assertThat(different).as(() -> String.join("\n----\n", different)).isEmpty();
+        assertThat(kinds).contains("Remove the second", "Change the type to", "Create enum", "Allow no value with");
     }
 
     @Test
@@ -170,6 +229,44 @@ class HelpWithoutScriptsTest {
     }
 
     /**
+     * Asks for the fixes of every mistake of a text.
+     *
+     * @param text the text
+     * @return the titles by the code and the place of the mistake; an empty set for a mistake without a fix
+     */
+    @NotNull
+    private static Map<String, Set<String>> fixes(@NotNull final String text) {
+        final Map<String, Set<String>> fixes = new LinkedHashMap<>();
+        try (XiniAnalysis fixture = XiniAnalysis.open(URI, text)) {
+            for (final FileDiagnostic mistake : fixture.analysis().diagnostics(fixture.file(), Cancellation.NONE)) {
+                final Set<String> titles = fixes.computeIfAbsent(
+                        mistake.diagnostic().code() + " " + mistake.range(), _ -> new TreeSet<>());
+                fixture.analysis().codeActions(CodeActionRequest.of(fixture.file(), mistake.range()),
+                                Cancellation.NONE).stream()
+                        .filter(action -> action.solved().contains(mistake))
+                        .forEach(action -> titles.add(action.title()));
+            }
+        }
+        return fixes;
+    }
+
+    /**
+     * Reads the files of the conformance cases about quick fixes.
+     *
+     * @return their texts
+     */
+    @NotNull
+    private static List<String> files() {
+        try (Stream<Path> files = Files.walk(Path.of("..", "xini-conformance", "src", "test", "resources",
+                "conformance", "tooling", "quick-fix"))) {
+            return files.filter(file -> file.toString().endsWith(".xini") && Files.isRegularFile(file)).sorted()
+                    .map(file -> read(file).replace("<|>", "")).toList();
+        } catch (final IOException failed) {
+            throw new UncheckedIOException(failed);
+        }
+    }
+
+    /**
      * Reads a spread of the files of the corpora that ask for scripts and stand alone.
      *
      * @return their texts
@@ -181,6 +278,8 @@ class HelpWithoutScriptsTest {
             found = files.filter(file -> file.toString().endsWith(".xini") && Files.isRegularFile(file)).sorted()
                     .map(HelpWithoutScriptsTest::read)
                     .filter(text -> text.contains(ALLOW) && !text.contains("#include") && text.length() < 1_500)
+                    // a line in a branch that is switched off requests nothing, and is shown as switched off itself
+                    .filter(text -> !text.contains("#if false\n" + ALLOW))
                     .toList();
         } catch (final IOException failed) {
             throw new UncheckedIOException(failed);
@@ -221,7 +320,7 @@ class HelpWithoutScriptsTest {
         try (XiniAnalysis fixture = XiniAnalysis.open(URI, text)) {
             final var analysis = fixture.analysis();
             final var file = fixture.file();
-            final int headEnd = head + ALLOW.length();
+            final int headEnd = head < 0 ? head + ALLOW.length() : text.indexOf('\n', head);
             put(answers, "tokens", () -> analysis.highlights(file, null, Cancellation.NONE).stream()
                     .filter(token -> token.range().start() < head || token.range().start() >= headEnd).toList());
             put(answers, "hints", () -> analysis.inlayHints(file, TextRange.of(0, text.length()), Cancellation.NONE));

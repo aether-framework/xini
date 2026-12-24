@@ -1,0 +1,12 @@
+Create local variable 'asdasd'	quickfix
+  5:9-5:9 "let asdasd = todo();\n        "
+  5:15-5:15 ";"
+Create parameter 'asdasd'	quickfix
+  4:10-4:10 "asdasd: int"
+  5:15-5:15 ";"
+Create constant 'asdasd'	quickfix
+  3:9-3:9 "\n    const asdasd: int = todo();"
+  5:15-5:15 ";"
+Create function 'asdasd'	quickfix
+  5:15-5:15 "()"
+  6:6-6:6 "\n\n    fn asdasd() { todo(); }"

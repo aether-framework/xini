@@ -26,6 +26,7 @@ import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.nodes.syntax.SyntaxElement;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
+import de.splatgames.aether.xini.model.condition.XiniSymbols;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.syntax.XiniLevel;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
@@ -52,7 +53,7 @@ import java.util.TreeSet;
  * them.
  *
  * <p>The symbols are read from the syntax tree alone, so they are marked in a file that does not load and in a branch
- * that is not active.
+ * that is not active. A name that no symbol can have, such as {@code S(x)} in {@code #define S(x) x}, is none.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -144,6 +145,9 @@ final class PreprocessorSymbols {
 
     /**
      * Lists the places of a symbol in the requesting document, which no symbol leaves.
+     *
+     * <p>A place is listed when it means the symbol or may mean it: what a value {@code ${NAME}} reads in a branch that
+     * is not active is not known, so it is listed even when the file also declares something else with the name.
      *
      * @param load the load of the requesting document
      * @param name the name of the symbol
@@ -307,7 +311,7 @@ final class PreprocessorSymbols {
                 final ConditionExpressionView reference = new ConditionExpressionView(node);
                 final String name = reference.symbolName();
                 final List<SyntaxToken> parts = reference.symbolParts();
-                yield name == null ? null : new Occurrence(name,
+                yield name == null || !XiniSymbols.isValidName(name) ? null : new Occurrence(name,
                         TextRange.of(parts.getFirst().range().start(), parts.getLast().range().end()),
                         DocumentHighlightKind.READ, false);
             }
@@ -316,17 +320,37 @@ final class PreprocessorSymbols {
     }
 
     /**
+     * Reports whether a token stands in a directive where a symbol belongs and is no name of one.
+     *
+     * @param token the token
+     * @return whether it does
+     */
+    static boolean isMalformed(@NotNull final SyntaxToken token) {
+        final XiniKind kind = XiniKind.of(token.parent().kind());
+        if (kind == null || XiniSymbols.isValidName(token.text())) {
+            return false;
+        }
+        final SyntaxToken name = switch (kind) {
+            case DEFINE_DIRECTIVE -> new DefineDirectiveView(token.parent()).name();
+            case UNDEF_DIRECTIVE -> new UndefDirectiveView(token.parent()).name();
+            case IF_DIRECTIVE -> new ConditionalDirectiveView(token.parent()).symbol();
+            default -> null;
+        };
+        return name != null && name.range().equals(token.range());
+    }
+
+    /**
      * Returns the occurrence of a symbol that is one token.
      *
      * @param token the name, or {@code null}
      * @param kind whether the name is defined or read
      * @param defines whether the directive gives the symbol its value
-     * @return the occurrence, or {@code null} without a name
+     * @return the occurrence, or {@code null} without a name that a symbol can have
      */
     @Nullable
     private static Occurrence of(@Nullable final SyntaxToken token, @NotNull final DocumentHighlightKind kind,
                                  final boolean defines) {
-        return token == null || token.range().isEmpty() ? null
+        return token == null || !XiniSymbols.isValidName(token.text()) ? null
                 : new Occurrence(token.text(), token.range(), kind, defines);
     }
 

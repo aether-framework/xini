@@ -108,7 +108,7 @@ final class EditorServer implements AutoCloseable {
                 .build();
         this.client.start();
         Thread.ofPlatform().daemon(true).name("conformance-language-server")
-                .start(() -> XiniServer.builder().build().run(pair.left()));
+                .start(() -> XiniServer.builder(EditorHost.features()).build().run(pair.left()));
         this.request("initialize", JsonObject.builder()
                 .put("processId", JsonNull.INSTANCE)
                 .put("rootUri", this.folder)

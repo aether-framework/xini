@@ -21,6 +21,7 @@ import de.splatgames.aether.nodes.ide.highlight.HighlightKind;
 import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.text.TextRange;
+import de.splatgames.aether.xini.lsp.internal.DocPage;
 import de.splatgames.aether.xini.model.library.LibraryPart;
 import de.splatgames.aether.xini.model.library.LibraryTexts;
 import de.splatgames.aether.xini.script.type.BuiltinDeclaration;
@@ -159,13 +160,14 @@ final class ShippedLibrary implements LibraryNames {
     /**
      * Describes a declaration from the shipped text.
      *
+     * @param context context of the request
      * @param declaration the declaration
-     * @return Markdown, or {@code null}
+     * @return the page, or {@code null}
      */
     @Nullable
     @Override
-    public String hover(@NotNull final BuiltinDeclaration declaration) {
-        return NavigationLoad.libraryHover(declaration, this.minor(declaration));
+    public DocPage hover(@NotNull final FeatureContext context, @NotNull final BuiltinDeclaration declaration) {
+        return NavigationLoad.libraryHover(context, declaration, this.minor(declaration));
     }
 
     /**

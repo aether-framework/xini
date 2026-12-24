@@ -121,7 +121,7 @@ public final class StrangerMarkdown {
      */
     @NotNull
     @Contract(pure = true)
-    static String description(@NotNull final String markdown) {
+    public static String description(@NotNull final String markdown) {
         Objects.requireNonNull(markdown, "markdown");
         final List<String> result = new ArrayList<>();
         final List<String> prose = new ArrayList<>();

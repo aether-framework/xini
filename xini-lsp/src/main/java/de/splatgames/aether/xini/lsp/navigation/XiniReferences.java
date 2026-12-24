@@ -18,21 +18,14 @@ package de.splatgames.aether.xini.lsp.navigation;
 
 import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.FileRange;
-import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.ide.navigation.ReferencesProvider;
-import de.splatgames.aether.nodes.source.ResourceId;
-import de.splatgames.aether.xini.lsp.internal.LibraryDocuments;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Range;
 import org.jetbrains.annotations.Unmodifiable;
 
-import java.nio.file.Path;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
-import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
 /**
@@ -50,8 +43,11 @@ import java.util.function.BooleanSupplier;
  * Declaration sites are listed only when the client asks for them. The result holds at most {@link #MAX_REFERENCES}
  * ranges; the host sorts them and removes duplicates. A text of the standard library has none.
  *
- * <p>The files are searched for five seconds at most. If that or a limit ends the search before a use is found, the
- * request fails, because an empty answer would say that the name has no use.
+ * <p>Uses in branches of the preprocessor that are not active are listed too, and so are uses in values that a later
+ * line of the same file replaces.
+ *
+ * <p>The files are searched for five seconds at most. If that, another limit or a file that cannot be read leaves
+ * something out, the result holds what was found. {@link #uses(FeatureContext, int)} then also tells why.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -69,16 +65,6 @@ public final class XiniReferences implements ReferencesProvider {
      * Largest number of other files whose loads are searched.
      */
     static final int MAX_ROOTS = 256;
-
-    /**
-     * Largest number of open documents without a matching include line whose loads are opened all the same.
-     */
-    private static final int MAX_CANDIDATES = 64;
-
-    /**
-     * Longest time for the search in other files, in nanoseconds.
-     */
-    private static final long BUDGET = TimeUnit.SECONDS.toNanos(5);
 
     /**
      * Largest number of ranges in one result.
@@ -102,7 +88,6 @@ public final class XiniReferences implements ReferencesProvider {
      * @param includeDeclaration whether declaration sites are listed
      * @return the ranges, empty when no key, section or item is at the offset
      * @throws NullPointerException if {@code context} is {@code null}
-     * @throws IllegalStateException if the search ended before every file was read and has found no use
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @NotNull
@@ -111,8 +96,7 @@ public final class XiniReferences implements ReferencesProvider {
     public List<FileRange> references(@NotNull final FeatureContext context,
                                       @Range(from = 0, to = Integer.MAX_VALUE) final int offset,
                                       final boolean includeDeclaration) {
-        final long start = System.nanoTime();
-        return references(context, offset, includeDeclaration, () -> System.nanoTime() - start > BUDGET);
+        return references(context, offset, includeDeclaration, UsesSearch.budget());
     }
 
     /**
@@ -124,7 +108,6 @@ public final class XiniReferences implements ReferencesProvider {
      * @param spent tells whether the time for the search in other files is over
      * @return the ranges, empty when no key, section or item is at the offset
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalStateException if the search ended before every file was read and has found no use
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @NotNull
@@ -133,143 +116,23 @@ public final class XiniReferences implements ReferencesProvider {
                                       final boolean includeDeclaration, @NotNull final BooleanSupplier spent) {
         Objects.requireNonNull(context, "context");
         Objects.requireNonNull(spent, "spent");
-        if (LibraryDocuments.isLibraryDocument(context)) {
-            return List.of();
-        }
-        try (NavigationLoad own = NavigationLoad.open(context)) {
-            if (own == null) {
-                return List.of();
-            }
-            final PreprocessorSymbols.Symbol symbol = PreprocessorSymbols.at(own, offset);
-            if (symbol != null) {
-                return PreprocessorSymbols.references(own, symbol.name(), includeDeclaration);
-            }
-            final Site site = own.siteAt(offset);
-            final NameTarget target = NameTarget.of(own, site);
-            if (site == null || target == null) {
-                return List.of();
-            }
-            final Set<FileRange> uses = new LinkedHashSet<>();
-            final Set<FileRange> declarations = new LinkedHashSet<>();
-            collect(own, target, uses, declarations);
-            // a name that cannot leave its file has every use in the load of that file
-            final boolean whole = NameTarget.onlyFile(own, target) != null
-                    || collectOthers(own, target, NameTarget.declaringFiles(own, target, site.file()), uses,
-                            declarations, spent);
-            if (!whole && uses.isEmpty()) {
-                throw new IllegalStateException(
-                        "Not every file that may use this name could be searched, and no use was found so far.");
-            }
-            if (includeDeclaration) {
-                uses.addAll(declarations);
-            }
-            final List<FileRange> list = List.copyOf(uses);
-            return list.size() > MAX_REFERENCES ? list.subList(0, MAX_REFERENCES) : list;
-        }
+        return new UsesSearch(context, includeDeclaration, spent).at(offset).places().stream()
+                .map(NameUses.Place::range).toList();
     }
 
     /**
-     * Adds what the loads of other files hold that read a declaring file.
+     * Returns the places of the name at a caret offset, its declarations among them, and whether they are all.
      *
-     * @param own the load of the requesting document
-     * @param target what is searched
-     * @param homes the declaring files
-     * @param uses the uses so far
-     * @param declarations the declarations so far
-     * @param spent tells whether the time is over
-     * @return whether every such file was searched
+     * @param context active feature context
+     * @param offset UTF-16 caret offset
+     * @return the places, none when no name is at the offset
+     * @throws NullPointerException if {@code context} is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
      */
-    private static boolean collectOthers(@NotNull final NavigationLoad own, @NotNull final NameTarget target,
-                                         @NotNull final Set<ResourceId> homes, @NotNull final Set<FileRange> uses,
-                                         @NotNull final Set<FileRange> declarations,
-                                         @NotNull final BooleanSupplier spent) {
-        final FeatureContext context = own.context();
-        final List<IncludingFiles.Open> open = IncludingFiles.open(context, unread -> { });
-        if (open == null) {
-            return false;
-        }
-        final List<Path> folders = IncludingFiles.folders(context);
-        final Set<VfsPath> roots = new LinkedHashSet<>();
-        boolean whole = true;
-        for (final ResourceId home : homes) {
-            final VfsPath path = VfsPath.of(home);
-            // no include line names a text of the library
-            if (!LibraryDocuments.isLibrary(path)) {
-                roots.add(path);
-                final IncludingFiles.Found found = IncludingFiles.SHARED.find(path, open, folders,
-                        context.cancellation(), spent);
-                roots.addAll(found.roots());
-                whole &= found.complete();
-            }
-        }
-        final int including = roots.size();
-        open.stream().map(IncludingFiles.Open::path).filter(file -> !roots.contains(file)).limit(MAX_CANDIDATES)
-                .toList().forEach(roots::add);
-        int searched = 0;
-        for (final VfsPath root : roots) {
-            context.cancellation().checkCancelled();
-            if (root.equals(context.path())) {
-                searched++;
-                continue;
-            }
-            if (searched == MAX_ROOTS || uses.size() >= MAX_REFERENCES || spent.getAsBoolean()) {
-                return whole && searched >= including;
-            }
-            searched++;
-            try (NavigationLoad other = NavigationLoad.openOther(context, root)) {
-                if (other == null) {
-                    whole = false;
-                } else if (reads(other, homes)) {
-                    collect(other, target, uses, declarations);
-                }
-            }
-        }
-        return whole;
-    }
-
-    /**
-     * Reports whether a load read one of the declaring files.
-     *
-     * @param load the load of another file
-     * @param homes the declaring files
-     * @return whether the load's source graph holds one of them
-     */
-    private static boolean reads(@NotNull final NavigationLoad load, @NotNull final Set<ResourceId> homes) {
-        for (final ResourceId home : homes) {
-            if (load.load().graph().find(home) != null) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Adds the uses and the declarations of a target in one load.
-     *
-     * @param load the load to search
-     * @param target what is searched
-     * @param uses the uses so far
-     * @param declarations the declarations so far
-     */
-    private static void collect(@NotNull final NavigationLoad load, @NotNull final NameTarget target,
-                                @NotNull final Set<FileRange> uses, @NotNull final Set<FileRange> declarations) {
-        for (final Site site : TargetSites.in(load, target)) {
-            add(load, site, TargetSites.isDeclaration(site) ? declarations : uses);
-        }
-    }
-
-    /**
-     * Adds the range of a site unless the host cannot place it or the result is full.
-     *
-     * @param load the load of the site
-     * @param site the site
-     * @param result the ranges so far
-     */
-    private static void add(@NotNull final NavigationLoad load, @NotNull final Site site,
-                            @NotNull final Set<FileRange> result) {
-        final FileRange range = result.size() >= MAX_REFERENCES ? null : load.load().locate(site.span());
-        if (range != null) {
-            result.add(range);
-        }
+    @NotNull
+    public static NameUses uses(@NotNull final FeatureContext context,
+                                @Range(from = 0, to = Integer.MAX_VALUE) final int offset) {
+        return new UsesSearch(Objects.requireNonNull(context, "context"), true, UsesSearch.budget()).at(offset);
     }
 }

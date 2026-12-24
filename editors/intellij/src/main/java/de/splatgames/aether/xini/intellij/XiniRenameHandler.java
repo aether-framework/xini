@@ -176,14 +176,17 @@ public final class XiniRenameHandler implements RenameHandler {
      *
      * @param files files of the server
      * @param client client of the server
-     * @param addresses addresses of the files with the name, or {@code null} when the server refuses, which it says
-     *         again when the platform asks
-     * @return what is wrong with the first such file, or {@code null}
+     * @param addresses addresses of the files with the name, none when the server refuses, which it says again when the
+     *         platform asks, or {@code null} when it did not answer
+     * @return what is wrong with the first such file or with the server, or {@code null}
      */
     @Nullable
-    private static String problem(@NotNull final XiniServerFiles files, @NotNull final LspClient client,
-                                  @Nullable final List<String> addresses) {
-        for (final String address : addresses == null ? List.<String>of() : addresses) {
+    static String problem(@NotNull final XiniServerFiles files, @NotNull final LspClient client,
+                          @Nullable final List<String> addresses) {
+        if (addresses == null) {
+            return "The XINI language server did not answer, so nothing was renamed. Rename again in a moment.";
+        }
+        for (final String address : addresses) {
             final VirtualFile file = XiniServerFiles.find(client, address);
             final String problem = ReadAction.compute(() -> {
                 if (file == null || !file.isValid()) {

@@ -1,0 +1,6 @@
+#xini 1
+#scripts allow
+script {
+    fn q(z: <|>Zone?) -> int = 1;
+}
+a = ${ q(None) }
