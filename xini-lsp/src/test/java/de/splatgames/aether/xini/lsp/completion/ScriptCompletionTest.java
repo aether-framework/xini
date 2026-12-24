@@ -136,8 +136,8 @@ final class ScriptCompletionTest {
     @Test
     @DisplayName("directly in a block only the start of an item stands")
     void itemStart() {
-        assertThat(body("<|>")).containsExactly("fn", "const", "struct", "enum", "impl", "type", "use",
-                "extern");
+        assertThat(body("<|>")).containsExactly("fn", "fn name() -> type { }", "const", "struct",
+                "struct name { }", "enum", "enum name { }", "impl", "impl type { }", "type", "use", "extern");
         assertThat(XiniCompletionTest.labels("#xini 1.1\n#module a\n#scripts allow\nscript {\n<|>\n}\n"))
                 .contains("pub");
     }

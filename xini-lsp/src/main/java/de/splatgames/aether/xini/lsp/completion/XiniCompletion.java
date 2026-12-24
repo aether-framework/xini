@@ -18,6 +18,7 @@ package de.splatgames.aether.xini.lsp.completion;
 
 import de.splatgames.aether.nodes.control.CancelledException;
 import de.splatgames.aether.nodes.ide.FeatureContext;
+import de.splatgames.aether.nodes.ide.TextReplacement;
 import de.splatgames.aether.nodes.ide.completion.CompletionDetails;
 import de.splatgames.aether.nodes.ide.completion.CompletionItem;
 import de.splatgames.aether.nodes.ide.completion.CompletionList;
@@ -25,6 +26,7 @@ import de.splatgames.aether.nodes.ide.completion.CompletionProvider;
 import de.splatgames.aether.nodes.ide.completion.CompletionTrigger;
 import de.splatgames.aether.nodes.ide.navigation.Markup;
 import de.splatgames.aether.nodes.pipeline.query.QueryFailedException;
+import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad;
 import de.splatgames.aether.xini.lsp.internal.LibraryDocuments;
 import de.splatgames.aether.xini.lsp.navigation.ItemTexts;
@@ -35,6 +37,7 @@ import org.jetbrains.annotations.Range;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /**
  * Suggests what may stand at the caret of a XINI document.
@@ -92,7 +95,7 @@ public enum XiniCompletion implements CompletionProvider {
                 || caret instanceof CaretContext.Variant)) {
             return CompletionList.empty(offset);
         }
-        return switch (caret) {
+        final CompletionList answer = switch (caret) {
             case final CaretContext.None none -> CompletionList.empty(none.word().start());
             case final CaretContext.DirectiveName name -> list(caret, FixedItems.directives(name));
             case final CaretContext.DirectiveArgument argument -> list(caret, FixedItems.argument(argument));
@@ -108,6 +111,46 @@ public enum XiniCompletion implements CompletionProvider {
                     : loaded(context, offset, caret);
             case final CaretContext.UnitName unit -> loaded(context, offset, caret);
         };
+        return standsAgainstSign(context, caret) ? spaced(context, caret.word().start() - 1, answer) : answer;
+    }
+
+    /**
+     * Reports whether what is accepted for a value would stand directly against the equals sign in front of it, or a
+     * type directly against the colon of its key.
+     *
+     * @param context the context of the request
+     * @param caret what may stand at the caret
+     * @return whether a blank is missing in front of the insertion
+     */
+    private static boolean standsAgainstSign(@NotNull final FeatureContext context,
+                                             @NotNull final CaretContext caret) {
+        final boolean type = caret instanceof CaretContext.TypeName;
+        final int start = caret.word().start();
+        if (start == 0 || !(type || caret instanceof CaretContext.Constant || caret instanceof CaretContext.Variant)) {
+            return false;
+        }
+        final char before = context.text().charAt(start - 1);
+        // two colons qualify a name
+        return before == '=' || type && before == ':' && !(start > 1 && context.text().charAt(start - 2) == ':');
+    }
+
+    /**
+     * Lets each item write a blank behind the sign as well. The blank is no part of the inserted text, because an
+     * editor may show that text in its list, and the sign is replaced, because an insertion at the start of the
+     * replaced word would collide with it.
+     *
+     * @param context the context of the request
+     * @param sign the offset of the sign
+     * @param list the answer
+     * @return the answer with the further edit
+     */
+    @NotNull
+    private static CompletionList spaced(@NotNull final FeatureContext context, final int sign,
+                                         @NotNull final CompletionList list) {
+        final TextReplacement blank = new TextReplacement(TextRange.of(sign, sign + 1),
+                context.text().charAt(sign) + " ");
+        return CompletionList.of(list.range(), list.items().stream().map(item -> item.withAdditionalEdits(
+                Stream.concat(Stream.of(blank), item.additionalEdits().stream()).toList())).toList());
     }
 
     /**

@@ -66,7 +66,7 @@ final class ToolingConformanceTest {
      * Committed lower bound of directory cases per subgroup, so an empty or moved directory cannot pass.
      */
     private static final Map<String, Long> MINIMUM_CASES = Map.of("inactive", 4L, "outline", 8L, "format", 19L,
-            "hover-sites", 3L, "definition-sites", 3L, "overrides", 7L, "rename", 5L,
+            "hover-sites", 3L, "definition-sites", 3L, "overrides", 7L, "rename", 11L,
             "completion", 7L, "quick-fix", 6L, "inlay", 6L);
 
     /**

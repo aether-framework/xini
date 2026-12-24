@@ -194,6 +194,32 @@ final class ChangeProof implements AutoCloseable {
     }
 
     /**
+     * Checks a rewritten expression.
+     *
+     * <p>It holds when the load of the changed text reports no message that the load of the text before did not, when
+     * every key keeps its modifiers and its type, and when the checker knows the new expression to have the wanted
+     * type.
+     *
+     * @param edits the edits on the text of the editor, which do not overlap; the new expression ends where
+     *              the last one ends
+     * @param type the type that the new expression has to have
+     * @return whether the changed text loads and the expression has the type
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    boolean yields(@NotNull final List<TextEdit> edits, @NotNull final String type) {
+        Objects.requireNonNull(type, "type");
+        final Places places = Places.of(this.context.text().asString(), Objects.requireNonNull(edits, "edits"));
+        final Meaning after = this.after(places);
+        if (after == null || this.before == null || !places.addsNoMessage(this.before, after)
+                || !places.keepsKeys(this.before, after, true)) {
+            return false;
+        }
+        final int end = places.after(places.edits().getLast().span().end(), true);
+        return after.types().stream().anyMatch(typed -> typed.end() == end && typed.type().equals(type));
+    }
+
+    /**
      * Finds the types that expressions have in a changed text.
      *
      * @param edits the edits on the text of the editor, which do not overlap

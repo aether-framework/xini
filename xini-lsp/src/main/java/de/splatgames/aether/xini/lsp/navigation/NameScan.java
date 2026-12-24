@@ -25,7 +25,6 @@ import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.nodes.syntax.SyntaxTree;
 import de.splatgames.aether.xini.model.condition.ActiveItems;
-import de.splatgames.aether.xini.model.header.EffectiveScriptMode;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.path.XiniPath;
@@ -352,14 +351,11 @@ final class NameScan {
         }
         final FileKey key = new FileKey(this.load.load().key(), file);
         final SyntaxTree tree = this.syntax(file, document);
-        final EffectiveScriptMode mode = this.load.load().evaluator().get(XiniModelQueries.SCRIPT_MODE, key);
         final boolean checked = this.load.load().evaluator().get(XiniScriptQueries.SCOPES, this.load.load().key())
                 .analysedFiles().contains(file);
         final ActiveItems items = this.load.load().evaluator().get(XiniModelQueries.ACTIVE_ITEMS, key);
         final boolean broken = !items.isEvaluated()
                 || !BrokenElements.syntaxErrors(this.load.load(), file, document).isEmpty();
-        // the file asks for its scripts as text only, so no application runs them
-        final boolean plain = mode.retainsScriptText() && !mode.runsScripts() && !mode.isBelowRequest();
         final Set<Long> known = known(index);
         final boolean firm = this.hasRival();
         final TextRange around = this.target instanceof final NameTarget.LocalTarget local
@@ -376,7 +372,7 @@ final class NameScan {
                 continue;
             }
             final boolean script = ScriptSites.inScript(token.parent());
-            if (script && (plain || TEXTS.contains(token.kind()))) {
+            if (script && TEXTS.contains(token.kind())) {
                 continue;
             }
             final boolean inactive = !items.isActive(range.start());

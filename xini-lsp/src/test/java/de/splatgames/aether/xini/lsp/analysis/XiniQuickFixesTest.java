@@ -130,6 +130,48 @@ final class XiniQuickFixesTest {
         }
     }
 
+    @ParameterizedTest
+    @DisplayName("a cast is rewritten as a conversion where the operand is known and the result loads")
+    @ValueSource(strings = {
+            "fn f(n: double) -> int { n as int } | n.to<int>()",
+            "fn f(n: int) -> string { n as string } | n.to_string()",
+            "fn f(a: int, b: int) -> double { a + b as double } | (a + b).to<double>()"})
+    void conversion(@NotNull final String written) {
+        final String[] parts = written.split(" \\| ");
+        final String text = HEAD + "script { " + parts[0] + " }\n";
+        try (XiniAnalysis open = XiniAnalysis.open(ROOT, text)) {
+            assertThat(actions(open, text, Set.of())).extracting(CodeAction::title)
+                    .anyMatch(title -> title.startsWith("Convert it with"));
+        }
+    }
+
+    @ParameterizedTest
+    @DisplayName("a cast is not rewritten where the conversion does not exist or does not fit")
+    @ValueSource(strings = {
+            "script { fn f(t: string) -> int { t as int } }",
+            "script { fn f(b: bool) -> int { b as int } }",
+            "unit Price: long { ct = 1 }\nscript { fn f(p: Price) -> int { p as int } }",
+            "script { fn f() -> int { missing as int } }",
+            "script { fn f(n: double) -> string { n as int } }"})
+    void noConversion(@NotNull final String body) {
+        final String text = HEAD + body + "\n";
+        try (XiniAnalysis open = XiniAnalysis.open(ROOT, text)) {
+            assertThat(open.analysis().diagnostics(open.file(), Cancellation.NONE)).isNotEmpty();
+            assertThat(actions(open, text, Set.of())).extracting(CodeAction::title)
+                    .noneMatch(title -> title.startsWith("Convert it with"));
+        }
+    }
+
+    @Test
+    @DisplayName("a cast in a computed value is rewritten too")
+    void conversionInValue() {
+        final String text = HEAD + "n: double = 1.5\na = ${ self.n as int }\n";
+        try (XiniAnalysis open = XiniAnalysis.open(ROOT, text)) {
+            assertThat(actions(open, text, Set.of())).extracting(CodeAction::title)
+                    .contains("Convert it with `.to<int>()`");
+        }
+    }
+
     @Test
     @DisplayName("a plain INI file has no quick fixes")
     void ini() {

@@ -84,6 +84,12 @@ class HelpWithoutScriptsTest {
     private static final String OFFERED = "#scripts";
 
     /**
+     * How the quick fixes for unused names start. The others belong to a message of the library, and the library says
+     * less about scripts that do not run.
+     */
+    private static final Pattern UNUSED = Pattern.compile("Remove (?!`)");
+
+    /**
      * A file with what the corpora rarely have: names that nothing reads and calls between functions.
      */
     private static final String NAMES = """
@@ -324,7 +330,7 @@ class HelpWithoutScriptsTest {
                     .map(item -> item.diagnostic().code() + " " + item.range()).sorted().toList());
             put(answers, "actions", () -> analysis
                     .codeActions(CodeActionRequest.of(file, TextRange.of(0, text.length())), Cancellation.NONE)
-                    .stream().map(action -> action.title()).filter(title -> title.startsWith("Remove")).sorted()
+                    .stream().map(action -> action.title()).filter(title -> UNUSED.matcher(title).lookingAt()).sorted()
                     .toList());
             final List<MatchResult> words = WORD.matcher(text).results()
                     .filter(word -> word.start() < head || word.start() >= headEnd).limit(60).toList();
