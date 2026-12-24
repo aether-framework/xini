@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.syntax.parse;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.Label;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.lex.TokenFlags;
 import de.splatgames.aether.nodes.lex.TokenInput;
 import de.splatgames.aether.nodes.parse.Marker;
@@ -483,6 +484,11 @@ final class ScriptFormRules extends ParserBase<XiniKind> {
         final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptSyntaxCodes.UNTERMINATED_REGION,
                         XiniScriptSyntaxCodes.UNTERMINATED_REGION.message())
                 .primary(this.line.span(opening), null);
+        final Suggestion fix = this.line.kindAt(opening) == XiniKind.SCRIPT_OPEN
+                ? this.line.missingCloser(opening, this.parser().currentIndex()) : null;
+        if (fix != null) {
+            final Diagnostic.Builder _ = builder.suggest(fix);
+        }
         final Span hint = this.headerHint(opening + 1);
         this.line.report(hint == null ? builder.build()
                 : builder.secondary(hint, "the region probably ends before here").build());

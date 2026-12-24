@@ -921,7 +921,7 @@ final class ScriptContext {
         final int before = this.startsLine(index) ? this.before(index) : -1;
         final TokenInput tokens = this.parser.tokens();
         if (before >= 0) {
-            this.missing(before, index, closerOf(kind), LINE_END, help, this.missingEnd(opener, before));
+            this.missing(before, index, closerOf(kind), LINE_END, help, this.line.missingEnd(opener, before));
         } else if (index < tokens.size() && AFTER_PARAMETERS.contains(tokens.kind(index))
                 && this.opensParameters(opener)) {
             final Span last = this.line.span(this.before(index));
@@ -969,53 +969,6 @@ final class ScriptContext {
         final int keyword = name < 0 || this.line.kindAt(name) != XiniKind.IDENT ? -1 : this.before(name);
         return keyword >= 0
                 && (this.line.kindAt(keyword) == XiniKind.FN || this.line.kindAt(keyword) == XiniKind.KW_FN);
-    }
-
-    /**
-     * Offers to write the closing bracket of a group that ends with a line.
-     *
-     * <p>The brace of a block of several lines gets its own line, as deep as the line on which the block opens.
-     *
-     * @param opener raw index of the opening bracket
-     * @param before raw index of the last token of the group
-     * @return the fix, or {@code null} for a bracket whose place is not known
-     */
-    @Nullable
-    private Suggestion missingEnd(final int opener, final int before) {
-        final XiniKind kind = this.line.kindAt(opener);
-        if (kind != XiniKind.L_BRACE && kind != XiniKind.L_PAREN && kind != XiniKind.L_BRACKET) {
-            return null;
-        }
-        final TokenInput tokens = this.parser.tokens();
-        String terminator = null;
-        for (int index = opener; kind == XiniKind.L_BRACE && terminator == null && index < before; index++) {
-            this.poll(index - opener);
-            if (tokens.kind(index).equals(XiniKind.NEWLINE.kind())) {
-                terminator = tokens.text(index).toString();
-            }
-        }
-        final String bracket = kind == XiniKind.L_BRACE ? "}" : kind == XiniKind.L_PAREN ? ")" : "]";
-        final Span last = this.line.span(before);
-        return TextFixes.likely("Add the missing " + closerOf(kind), TextEdit.insert(last.unit(), last.end(),
-                terminator != null ? terminator + this.indentAt(opener) + bracket
-                        : kind == XiniKind.L_BRACE ? " }" : bracket));
-    }
-
-    /**
-     * Returns the blanks before the line of a token.
-     *
-     * @param index raw index of the token
-     * @return blanks, empty when the line stands at the margin
-     */
-    @NotNull
-    private String indentAt(final int index) {
-        final TokenInput tokens = this.parser.tokens();
-        int first = index;
-        while (first > 0 && !tokens.kind(first - 1).equals(XiniKind.NEWLINE.kind())) {
-            this.poll(index - first);
-            first--;
-        }
-        return tokens.kind(first).equals(XiniKind.WHITESPACE.kind()) ? tokens.text(first).toString() : "";
     }
 
     /**
