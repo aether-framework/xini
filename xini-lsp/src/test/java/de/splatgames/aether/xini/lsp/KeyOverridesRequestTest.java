@@ -381,9 +381,10 @@ final class KeyOverridesRequestTest {
     @Test
     @DisplayName("the announcement keeps the other capabilities and an experimental object")
     void announcement() {
-        assertThat(KeyOverridesRequest.announce(JsonObject.builder().put("hoverProvider", true)
+        assertThat(XiniServer.announce(JsonObject.builder().put("hoverProvider", true)
                 .put("experimental", JsonObject.builder().put("other", 1).build()).build()).toString())
-                .isEqualTo("{\"hoverProvider\":true,\"experimental\":{\"other\":1,\"xiniKeyOverrides\":true}}");
+                .isEqualTo("{\"hoverProvider\":true,\"experimental\":{\"other\":1,\"xiniKeyOverrides\":true,"
+                        + "\"xiniDocumentation\":true}}");
     }
 
     /**

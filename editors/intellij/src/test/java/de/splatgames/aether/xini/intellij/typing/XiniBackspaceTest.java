@@ -17,6 +17,7 @@
 package de.splatgames.aether.xini.intellij.typing;
 
 import com.intellij.codeInsight.CodeInsightSettings;
+import com.intellij.codeInsight.editorActions.SmartBackspaceMode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -133,6 +134,144 @@ class XiniBackspaceTest extends EditorTest {
             assertEquals("k = |]\n", this.typed("k = [|]\n", "\b"));
         } finally {
             settings.AUTOINSERT_PAIR_BRACKET = true;
+        }
+    }
+
+    @ParameterizedTest
+    @DisplayName("joins a line with the one above, or goes back to the indentation of its statement first, as in Java")
+    @CsvSource(delimiter = '#', quoteCharacter = '`', commentCharacter = '%', textBlock = """
+            `script {^    fn f() -> int^    |{^    }^}`       # `script {^    fn f() -> int |{^    }^}`
+            `fn f() -> int^|{^}`                              # `fn f() -> int |{^}`
+            `fn f() -> int  ^|{^}`                            # `fn f() -> int |{^}`
+            `script^    |{^}`                                 # `script^|{^}`
+            `unit u^    |{^}`                                 # `unit u^|{^}`
+            `fn f() -> int^        |{^}`                      # `fn f() -> int^|{^}`
+            `fn f() -> int^    |    {^}`                      # `fn f() -> int^|{^}`
+            `fn f(a: int,^     b: int)^        |{^}`          # `fn f(a: int,^     b: int)^|{^}`
+            `fn f() {^    if a^        |{^    }^}`            # `fn f() {^    if a^    |{^    }^}`
+            `fn f() {^    a;^        |b;^}`                   # `fn f() {^    a;^    |b;^}`
+            `fn f() {^    a;^    |b;^}`                       # `fn f() {^    a; |b;^}`
+            `fn f() {^  a;^   |b;^}`                          # `fn f() {^  a;^  |b;^}`
+            `fn f() {^    a;^        |// b^}`                 # `fn f() {^    a;^    |// b^}`
+            `fn f() {^    a;^    |// b^}`                     # `fn f() {^    a; |// b^}`
+            `fn f() {^    a;^    |^}`                         # `fn f() {^    a;|^}`
+            `fn f() {^    a;^        |^}`                     # `fn f() {^    a;^    |^}`
+            `fn f() {^    a;^^    |b;^}`                      # `fn f() {^    a;^    |b;^}`
+            `fn f() {^    |a;^}`                              # `fn f() { |a;^}`
+            `fn f() {^    a;^    |}`                          # `fn f() {^    a;^|}`
+            `fn f() {^    |^}`                                # `fn f() {|^}`
+            `k = [^    1^    |]`                              # `k = [^    1^|]`
+            `k = [^    |1^]`                                  # `k = [|1^]`
+            `k = [^    1,^        |2^]`                       # `k = [^    1,^    |2^]`
+            `k = [^    1,^    |2^]`                           # `k = [^    1, |2^]`
+            `k = ${^    f(^        |1^    )^}`                # `k = ${^    f(|1^    )^}`
+            `k = ${^    a^        |.b()^}`                    # `k = ${^    a^    |.b()^}`
+            `k = ${^    a^    |.b()^}`                        # `k = ${^    a|.b()^}`
+            """)
+    void joinsLines(final String before, final String after) {
+        assertEquals(after.replace('^', '\n') + "\n", this.typed(before.replace('^', '\n') + "\n", "\b"));
+    }
+
+    @Test
+    @DisplayName("brings a brace back to the line of its function with two strokes, and undo takes back each of them")
+    void bringsTheBraceBack() {
+        final String moved = "script {\n    fn f(test: time) -> int\n        |{\n        1\n    }\n}\n";
+        assertEquals("script {\n    fn f(test: time) -> int |{\n        1\n    }\n}\n", this.typed(moved, "\b\b"));
+        this.undo();
+        assertEquals(moved.replace("|", ""), this.text());
+    }
+
+    @Test
+    @DisplayName("counts a tab with its width")
+    void tabs() {
+        assertEquals("\tk = ${\n\t\ta;\n\t\t|b\n\t}\n",
+                this.typed("\tk = ${\n\t\ta;\n\t\t\t|b\n\t}\n", "\b"));
+        assertEquals("fn f() {\n\ta; |b\n}\n", this.typed("fn f() {\n\ta;\n    |b\n}\n", "\b"));
+    }
+
+    @Test
+    @DisplayName("joins at each of two carets")
+    void twoCarets() {
+        assertEquals("fn f() -> int |{\n}\nfn g() -> int |{\n}\n",
+                this.typed("fn f() -> int\n|{\n}\nfn g() -> int\n|{\n}\n", "\b"));
+        assertEquals("fn f() -> int\n|{\n}\nfn g() -> int\n|{\n}\n",
+                this.typed("fn f() -> int\n    |{\n}\nfn g() -> int\n        |{\n}\n", "\b"));
+    }
+
+    @ParameterizedTest
+    @DisplayName("removes one blank where the indentation is text or continues a value")
+    @CsvSource(delimiter = '#', quoteCharacter = '`', commentCharacter = '%', textBlock = """
+            `k = a^    |b`                           # `k = a^   |b`
+            `k = '''^    a^        |b^    '''`       # `k = '''^    a^       |b^    '''`
+            `/*^    a^        |b^*/`                 # `/*^    a^       |b^*/`
+            `; a^    |; b`                           # `; a^   |; b`
+            """)
+    void guessesNothing(final String before, final String after) {
+        assertEquals(after.replace('^', '\n') + "\n", this.typed(before.replace('^', '\n') + "\n", "\b"));
+    }
+
+    @ParameterizedTest
+    @DisplayName("never joins a line with a line comment or a text, but removes one character at the indentation")
+    @CsvSource(delimiter = '#', quoteCharacter = '`', commentCharacter = '%', textBlock = """
+            `k = [^    1, ; one^        |2^]`          # `k = [^    1, ; one^    |2^]`
+            `k = [^    1, ; one^    |2^]`              # `k = [^    1, ; one^   |2^]`
+            `k = [^    1, ; one^|2^]`                  # `k = [^    1, ; one|2^]`
+            `k = [ ; one^        |1^]`                 # `k = [ ; one^    |1^]`
+            `k = [ ; one^    |1^]`                     # `k = [ ; one^   |1^]`
+            `k = [^    1 ; one^    |]`                 # `k = [^    1 ; one^|]`
+            `k = [^    1 ; one^|]`                     # `k = [^    1 ; one|]`
+            `k = {a = [^    1 ; one^  |]}`             # `k = {a = [^    1 ; one^|]}`
+            `fn f() // one^    |{^}`                   # `fn f() // one^|{^}`
+            `fn f() // one^|{^}`                       # `fn f() // one|{^}`
+            `fn f() {^    a; // b^    |let b = 1;^}`   # `fn f() {^    a; // b^   |let b = 1;^}`
+            `unit u {^    base a ; b^    |c = 2 a^}`   # `unit u {^    base a ; b^   |c = 2 a^}`
+            `script {^    /// b^    |fn f() { }^}`     # `script {^    /// b^   |fn f() { }^}`
+            `script {^    /// b^        |fn f() { }^}` # `script {^    /// b^    |fn f() { }^}`
+            `fn f() {^    a; // b^^    |c;^}`          # `fn f() {^    a; // b^    |c;^}`
+            `fn f() {^    a; /* b */^    |c;^}`        # `fn f() {^    a; /* b */ |c;^}`
+            `k = \"""^        |a^    \"""`             # `k = \"""^    |a^    \"""`
+            `k = \"""^    |a^    \"""`                 # `k = \"""^   |a^    \"""`
+            `k = \"""^    a^    |\"""`                 # `k = \"""^    a^   |\"""`
+            `k = '''^    |a^    '''`                   # `k = '''^   |a^    '''`
+            `k = '''^    |'''`                         # `k = '''^   |'''`
+            """)
+    void joinsNothingWithAComment(final String before, final String after) {
+        assertEquals(after.replace('^', '\n') + "\n", this.typed(before.replace('^', '\n') + "\n", "\b"));
+    }
+
+    @ParameterizedTest
+    @DisplayName("goes to the start of the line where nothing above can go on")
+    @CsvSource(delimiter = '#', quoteCharacter = '`', commentCharacter = '%', textBlock = """
+            `[a]^    |k = 1`                         # `[a]^|k = 1`
+            `[a]^  |  k = 1`                         # `[a]^|k = 1`
+            `[a]^    |`                              # `[a]^|`
+            `["a b"]^    |k = 1`                     # `["a b"]^|k = 1`
+            `[a] ; b^    |k = 1`                     # `[a] ; b^|k = 1`
+            `[a]^; b^    |k = 1`                     # `[a]^; b^|k = 1`
+            `[a]^|k = 1`                             # `[a]|k = 1`
+            `k = 1^^    |l = 1`                      # `k = 1^^|l = 1`
+            `k = 1^  ^    |l = 1`                    # `k = 1^  ^|l = 1`
+            `k = 1^^    |[a]`                        # `k = 1^^|[a]`
+            `k = 1^; b^    |2`                       # `k = 1^; b^   |2`
+            """)
+    void goesToTheStart(final String before, final String after) {
+        assertEquals(after.replace('^', '\n') + "\n", this.typed(before.replace('^', '\n') + "\n", "\b"));
+    }
+
+    @Test
+    @DisplayName("removes one blank in an INI file and when the smart mode of the key is off")
+    void leavesIniAndTheSettingAlone() {
+        this.open("a.ini", "k = {\n    |{\n");
+        this.asXini("ini");
+        this.press("\b");
+        assertEquals("k = {\n   |{\n", this.shown());
+        final CodeInsightSettings settings = CodeInsightSettings.getInstance();
+        final SmartBackspaceMode mode = settings.getBackspaceMode();
+        settings.setBackspaceMode(SmartBackspaceMode.OFF);
+        try {
+            assertEquals("fn f()\n   |{\n}\n", this.typed("fn f()\n    |{\n}\n", "\b"));
+        } finally {
+            settings.setBackspaceMode(mode);
         }
     }
 

@@ -22,13 +22,17 @@ import com.intellij.openapi.actionSystem.ActionPlaces;
 import com.intellij.openapi.actionSystem.ActionUiKind;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
+import com.intellij.openapi.actionSystem.DataContext;
+import com.intellij.openapi.actionSystem.IdeActions;
 import com.intellij.openapi.actionSystem.ex.ActionUtil;
 import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.command.CommandProcessor;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.command.undo.UndoManager;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.RangeMarker;
+import com.intellij.openapi.editor.actionSystem.EditorActionManager;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.fileEditor.FileEditorManager;
 import com.intellij.openapi.project.Project;
@@ -115,6 +119,7 @@ final class FormattingChecks {
         System.setProperty(AS_WITH_SCREEN, "true");
         try {
             this.checkWhole();
+            this.checkLastLine();
             this.checkSelection();
             this.checkMistakes();
             this.checkIndents();
@@ -125,6 +130,7 @@ final class FormattingChecks {
         final Editor editor = this.open("headless.xini", BAD);
         this.reformat(editor);
         this.expectText("the platform that waits gets the text", editor, GOOD);
+        this.checkBackspace();
     }
 
     /**
@@ -139,6 +145,14 @@ final class FormattingChecks {
             this.stopServer(editor);
             this.reformat(editor);
             this.expectText("formatting starts a server that does not run", editor, GOOD);
+
+            final Editor twice = this.open("twice.xini", BAD);
+            this.stopServer(twice);
+            this.reformat(twice);
+            ApplicationManager.getApplication().invokeAndWait(() -> this.act(twice));
+            this.expectText("asking twice while the server starts formats once", twice, GOOD);
+            this.check.expect("asking twice while the server starts names no edit", !LibraryIdeCheck.await(2,
+                    () -> !RecordedHints.ERRORS.isEmpty()), RecordedHints.ERRORS);
 
             final Editor typed = this.open("typed.xini", BAD);
             this.stopServer(typed);
@@ -182,6 +196,55 @@ final class FormattingChecks {
         ApplicationManager.getApplication().invokeAndWait(() -> UndoManager.getInstance(this.project)
                 .undo(FileEditorManager.getInstance(this.project).getSelectedEditor()));
         this.expectText("one undo takes the formatting back", editor, BAD);
+    }
+
+    /**
+     * Checks that a text ends with one line end afterwards.
+     *
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkLastLine() throws Exception {
+        final Editor missing = this.open("missing-end.xini", "#xini 1.1\nk = 1");
+        this.reformat(missing);
+        this.expectText("a missing last line end is added", missing, "#xini 1.1\nk = 1\n");
+        final Editor many = this.open("many-ends.xini", "#xini 1.1\nk = 1\n\n\n");
+        this.reformat(many);
+        this.expectText("empty lines at the end are removed", many, "#xini 1.1\nk = 1\n");
+    }
+
+    /**
+     * Checks that Backspace brings a brace back to its line as in a Java file of the same shape.
+     *
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkBackspace() throws Exception {
+        final String java = "class Back {\n    int f()\n        {\n        return 1;\n    }\n}\n";
+        final String xini = "script {\n    fn f() -> int\n        {\n        1\n    }\n}\n";
+        for (final String text : List.of(java, xini)) {
+            final Editor editor = this.open(text.equals(java) ? "Back.java" : "back.xini", text);
+            final int brace = text.indexOf("        {");
+            ApplicationManager.getApplication().invokeAndWait(
+                    () -> editor.getCaretModel().moveToOffset(brace + "        ".length()));
+            this.backspace(editor);
+            this.expectText("Backspace goes back to the line above in " + editor.getVirtualFile().getName(), editor,
+                    text.replace("\n        {", "\n    {"));
+            this.backspace(editor);
+            this.expectText("Backspace joins the brace in " + editor.getVirtualFile().getName(), editor,
+                    text.replace("\n        {", " {"));
+        }
+    }
+
+    /**
+     * Presses Backspace.
+     *
+     * @param editor the editor
+     */
+    private void backspace(@NotNull final Editor editor) {
+        final DataContext context = LibraryIdeCheck.context(this.project, editor);
+        ApplicationManager.getApplication().invokeAndWait(() -> CommandProcessor.getInstance().executeCommand(
+                this.project, () -> EditorActionManager.getInstance()
+                        .getActionHandler(IdeActions.ACTION_EDITOR_BACKSPACE)
+                        .execute(editor, editor.getCaretModel().getCurrentCaret(), context), "Backspace", null));
     }
 
     /**

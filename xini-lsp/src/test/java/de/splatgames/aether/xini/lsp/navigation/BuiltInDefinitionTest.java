@@ -232,8 +232,8 @@ final class BuiltInDefinitionTest {
             final Hover hover = hover(fixture, caret);
             assertThat(hover).isNotNull();
             assertThat(slice(text, hover.range())).isEqualTo("u16");
-            assertThat(hover.contents().value()).startsWith("```xini\npub type u16\n```\n\n")
-                    .endsWith("declared in `xini:prelude/numeric/integer`");
+            assertThat(hover.contents().value()).startsWith("xini:prelude › numeric › integer\n\n```xini\n"
+                    + "pub type u16\n```\n\n").endsWith("*Since XINI 1.0*");
         }
     }
 

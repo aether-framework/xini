@@ -43,6 +43,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -95,6 +96,11 @@ final class ChangeProof implements AutoCloseable {
     private static final String NO_TYPE = "XINI2308";
 
     /**
+     * Code of the error about a {@code match} that lacks an arm.
+     */
+    private static final String MISSING_ARMS = "XINI2401";
+
+    /**
      * What stands for a value that the user has yet to write.
      */
     static final String TODO = "todo()";
@@ -110,6 +116,12 @@ final class ChangeProof implements AutoCloseable {
      */
     @NotNull
     private final ProofTime time;
+
+    /**
+     * The results of earlier requests.
+     */
+    @NotNull
+    private final CheckedChanges checked;
 
     /**
      * The load of the document, or {@code null} before the first question and after a load that failed.
@@ -133,15 +145,18 @@ final class ChangeProof implements AutoCloseable {
      *
      * @param context the context of the request
      * @param time the limits of the request
+     * @param checked the results of earlier requests, which receives those of this one
      * @throws NullPointerException if an argument is {@code null}
      */
-    ChangeProof(@NotNull final FeatureContext context, @NotNull final ProofTime time) {
+    ChangeProof(@NotNull final FeatureContext context, @NotNull final ProofTime time,
+                @NotNull final CheckedChanges checked) {
         this.context = Objects.requireNonNull(context, "context");
         this.time = Objects.requireNonNull(time, "time");
+        this.checked = Objects.requireNonNull(checked, "checked");
     }
 
     /**
-     * Returns the limits, which the caller asks before each check.
+     * Returns the limits, which the checks of removals and repairs respect themselves.
      *
      * @return the limits of the request
      */
@@ -205,37 +220,62 @@ final class ChangeProof implements AutoCloseable {
     }
 
     /**
-     * Checks one removal.
+     * Checks one removal, unless an earlier request did or the time is over.
      *
      * @param edits the edits on the text of the editor, which do not overlap
-     * @return whether the rest of the file means the same without the removed text
+     * @return whether the rest of the file is known to mean the same without the removed text
      * @throws NullPointerException if {@code edits} is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     boolean holds(@NotNull final List<TextEdit> edits) {
-        final Places places = Places.of(this.context.text().asString(), Objects.requireNonNull(edits, "edits"));
-        final Meaning after = this.after(places);
-        return after != null && this.before != null && places.addsNoMessage(this.before, after)
-                && places.addsNoType(this.before, after)
-                && places.keepsKeys(this.before, after, false);
+        Objects.requireNonNull(edits, "edits");
+        return this.check(edits, "", () -> {
+            final Places places = Places.of(this.context.text().asString(), edits);
+            final Meaning after = this.after(places);
+            return after != null && this.before != null && places.addsNoMessage(this.before, after)
+                    && places.addsNoType(this.before, after)
+                    && places.keepsKeys(this.before, after, false);
+        });
     }
 
     /**
-     * Checks one repair.
+     * Checks one repair, unless an earlier request did or the time is over.
      *
      * @param edits the edits on the text of the editor, which do not overlap
      * @param code the code of the mistake
-     * @return whether the mistake is reported less often and nothing else is new
+     * @return whether the mistake is known to be reported less often and nothing else to be new
      * @throws NullPointerException if an argument is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     boolean repairs(@NotNull final List<TextEdit> edits, @NotNull final String code) {
-        Objects.requireNonNull(code, "code");
-        final Places places = Places.of(this.context.text().asString(), Objects.requireNonNull(edits, "edits"));
-        final Meaning after = this.after(places);
-        return after != null && this.before != null && after.count(code) < this.before.count(code)
-                && places.addsNoMessage(this.before, after)
-                && places.keepsKeys(this.before, after, true);
+        Objects.requireNonNull(edits, "edits");
+        return this.check(edits, Objects.requireNonNull(code, "code"), () -> {
+            final Places places = Places.of(this.context.text().asString(), edits);
+            final Meaning after = this.after(places);
+            return after != null && this.before != null && after.count(code) < this.before.count(code)
+                    && places.addsNoMessage(this.before, after)
+                    && places.keepsKeys(this.before, after, true);
+        });
+    }
+
+    /**
+     * Takes the result of an earlier request, or checks a change if there is time for it.
+     *
+     * @param edits the edits
+     * @param code the code of the mistake, or an empty text for a removal
+     * @param check the check
+     * @return whether the change is good; {@code false} when nobody knows
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    private boolean check(@NotNull final List<TextEdit> edits, @NotNull final String code,
+                          @NotNull final BooleanSupplier check) {
+        final Boolean known = this.checked.result(this.context, edits, code);
+        if (known != null || !this.time.begin()) {
+            return Boolean.TRUE.equals(known);
+        }
+        final boolean isGood = check.getAsBoolean();
+        this.checked.remember(this.context, edits, code, isGood);
+        return isGood;
     }
 
     /**
@@ -305,6 +345,39 @@ final class ChangeProof implements AutoCloseable {
             types.add(type);
         }
         return types;
+    }
+
+    /**
+     * Finds the arms that a change makes necessary.
+     *
+     * @param edits the edits on the text of the editor, which do not overlap
+     * @return edits on the text of the editor that add the arms, for every {@code match} that lacks others than before
+     * @throws NullPointerException if {@code edits} is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    List<TextEdit> arms(@NotNull final List<TextEdit> edits) {
+        final Places places = Places.of(this.context.text().asString(), Objects.requireNonNull(edits, "edits"));
+        if (this.after(places) == null || this.load == null) {
+            return List.of();
+        }
+        final Span whole = Span.of(Objects.requireNonNull(this.load.graph().root()).unit().id(), 0, 0);
+        final Set<String> known = new HashSet<>();
+        this.before().messages().forEach(message -> known.add(places.after(message.start(), false) + message.text()));
+        final List<TextEdit> arms = new ArrayList<>();
+        for (final Diagnostic message : this.load.evaluator().accumulated(
+                XiniScriptQueries.SCRIPT_CHECK, this.load.key(), Accumulator.DIAGNOSTICS)) {
+            final Span span = message.anchorSpan();
+            if (String.valueOf(message.code()).equals(MISSING_ARMS) && span != null && span.unit().equals(whole.unit())
+                    && !message.suggestions().isEmpty()
+                    && !known.contains(span.start() + message.message().toPlainString())) {
+                for (final TextEdit arm : message.suggestions().getFirst().edits()) {
+                    arms.add(TextEdit.replace(Span.of(this.context.unit().id(), places.original(arm.span().start()),
+                            places.original(arm.span().end())), arm.replacement()));
+                }
+            }
+        }
+        return arms;
     }
 
     /**
@@ -647,6 +720,23 @@ final class ChangeProof implements AutoCloseable {
                 shift += edit.replacement().length() - edit.span().length();
             }
             return offset + shift;
+        }
+
+        /**
+         * Finds the place in the text before that a place outside the edits has.
+         *
+         * @param offset an offset in the changed text
+         * @return the offset in the text before
+         */
+        private int original(final int offset) {
+            int shift = 0;
+            for (final TextEdit edit : this.edits) {
+                if (offset <= edit.span().start() + shift) {
+                    break;
+                }
+                shift += edit.replacement().length() - edit.span().length();
+            }
+            return offset - shift;
         }
 
         /**

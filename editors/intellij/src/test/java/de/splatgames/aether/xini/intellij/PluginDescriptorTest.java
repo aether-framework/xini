@@ -139,7 +139,7 @@ class PluginDescriptorTest {
             "lang.syntaxHighlighterFactory, implementationClass, XiniHighlighterFactory",
             "lang.parserDefinition, implementationClass, lang.XiniParserDefinition",
             "psi.referenceContributor, implementation, XiniLibraryReferences",
-            "platform.backend.documentation.targetProvider, implementation, XiniLibraryDocumentation",
+            "psi.implicitReferenceProvider, implementation, XiniUses",
             "platform.backend.documentation.inlineDocumentationProvider, implementation, XiniInlineDocumentation",
             "platform.backend.documentation.linkHandler, implementation, XiniDocLinks",
             "lang.psiStructureViewFactory, implementationClass, structure.XiniStructureViewFactory",
@@ -181,6 +181,18 @@ class PluginDescriptorTest {
         }
 
         assertEquals(List.of("XiniEnterInComment", "XiniEnterAfterBrace"), names);
+    }
+
+    @Test
+    @DisplayName("library files and project files have one documentation each")
+    void documentations() throws Exception {
+        final NodeList nodes = plugin.getElementsByTagName("platform.backend.documentation.targetProvider");
+        final List<String> names = new ArrayList<>();
+        for (int index = 0; index < nodes.getLength(); index++) {
+            final String name = ((Element) nodes.item(index)).getAttribute("implementation");
+            names.add(Class.forName(name, false, PluginDescriptorTest.class.getClassLoader()).getSimpleName());
+        }
+        assertEquals(List.of("XiniLibraryDocumentation", "XiniDocumentation"), names);
     }
 
     @Test
