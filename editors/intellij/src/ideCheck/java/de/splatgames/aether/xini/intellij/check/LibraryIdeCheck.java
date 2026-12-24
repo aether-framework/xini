@@ -362,7 +362,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
     }
 
     /**
-     * Checks Rename, the hints in a line and a search without a server.
+     * Checks Rename, the hints in a line, the parameters of a call and a search without a server.
      *
      * @param directory empty directory for the project
      * @throws Exception if the IDE cannot open a project or answer a question
@@ -370,6 +370,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
     private void checkEditing(@NotNull final Path directory) throws Exception {
         final Path folder = directory.resolve("editing");
         final Project project = this.serve(folder);
+        new ServerFeatureChecks(this, project, folder).checkMore(find(this.client(project), LIST));
         CheckClock.step("hints", () -> new InlayHintChecks(this).check(project, folder));
         CheckClock.step("rename", () ->
                 new RenameChecks(this, project, Files.createDirectories(folder.resolve("rename"))).check());
@@ -378,7 +379,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
     }
 
     /**
-     * Checks completion and the parameters of a call.
+     * Checks completion with the server and without it.
      *
      * @param directory empty directory for the project
      * @throws Exception if the IDE cannot open a project or answer a question
@@ -387,7 +388,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         final Path folder = directory.resolve("completion");
         final Project project = this.serve(folder);
         final ServerFeatureChecks features = new ServerFeatureChecks(this, project, folder);
-        features.check(find(this.client(project), LIST));
+        features.check();
         CheckClock.step("the files of the project", () -> this.checkUntouched(folder));
         // Stops the server of the project, so nothing that needs it may follow.
         CheckClock.step("completion without the server", features::checkWithoutServer);

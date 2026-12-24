@@ -199,11 +199,11 @@ val prepareIdeCheck = tasks.register<Sync>("prepareIdeCheck") {
 // Each part starts an IDE of its own in a folder of its own, so that each stays within the time limit and several can
 // run at the same time. The parts that take longest come first.
 val ideCheckParts = mapOf(
-    "completion" to "Completes names and values and looks at the parameters of a call",
+    "completion" to "Completes names and values",
     "navigation" to "Goes to declarations and uses and applies the quick fixes",
     "view" to "Looks at the structure, the colours and the icons of a file",
     "library" to "Looks at the library, its comments and what the editor does without the server",
-    "editing" to "Renames names and looks at the hints in a line",
+    "editing" to "Renames names and looks at the hints in a line and the parameters of a call",
 )
 
 // An IDE needs up to 2 GB for its heap. -PidesAtOnce=1 runs one after the other.

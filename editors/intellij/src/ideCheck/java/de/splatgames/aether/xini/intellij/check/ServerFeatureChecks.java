@@ -142,12 +142,11 @@ final class ServerFeatureChecks {
     }
 
     /**
-     * Runs the checks.
+     * Checks completion.
      *
-     * @param library a file of the library
      * @throws Exception if the IDE cannot answer
      */
-    void check(@NotNull final VirtualFile library) throws Exception {
+    void check() throws Exception {
         this.prepare();
         CheckClock.step("keys, sections, values and types", this::checkData);
         CheckClock.step("paths", this::checkPaths);
@@ -158,6 +157,16 @@ final class ServerFeatureChecks {
         CheckClock.step("untyped lists", this::checkUntyped);
         CheckClock.step("help in broken files", this::checkHelpInBrokenFiles);
         CheckClock.step("bracket keys", this::checkBracketKeys);
+    }
+
+    /**
+     * Checks where no list opens, the parameters of a call, the ways through a file and a session of typing.
+     *
+     * @param library a file of the library
+     * @throws Exception if the IDE cannot answer
+     */
+    void checkMore(@NotNull final VirtualFile library) throws Exception {
+        this.prepare();
         CheckClock.step("no list", () -> this.checkNoList(library));
         CheckClock.step("signature help", this::checkSignatureHelp);
         CheckClock.step("ways", this::checkWays);

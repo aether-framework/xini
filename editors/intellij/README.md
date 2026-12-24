@@ -52,9 +52,12 @@ Then test and build the plugin from this directory:
 ./gradlew test ideCheck buildPlugin
 ```
 
-The server jar has to exist first, also for `test`. `ideCheck` starts the IDE without a window, opens projects below
-`build/ide-check` and looks at the library in them. It takes about two minutes and ends after three in any case. Before
-it runs `ideCheckEditing`, an IDE of its own with the same limit for rename and inlay hints; that task also runs alone.
+The server jar has to exist first, also for `test`, which prints a line for each class when it is done. `ideCheck` starts
+IDEs without a window, opens projects below `build/ide-check` and looks at what the plugin does in them. It has five
+parts, each with an IDE and a folder of its own: `ideCheckCompletion`, `ideCheckNavigation`, `ideCheckView`,
+`ideCheckLibrary` and `ideCheckEditing` also run alone. A part takes about a minute, two run at the same time, and
+`-PidesAtOnce=1` to `5` changes that; an IDE needs up to 2 GB of memory. A part ends after three minutes in any case. It
+names the step that stands still, and after the first failure it waits only a little longer for all others.
 On a slow or shared machine, `-Ppatience=5` multiplies its time limits; the value is a whole number from 1 to 20.
 The IDE sometimes receives the server's colours of a file and does not paint them. Where the check misses them, it opens
 the file once more and prints how often it had to; more than one time in ten fails the check. Patience allows more of
