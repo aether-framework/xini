@@ -77,7 +77,7 @@
             </tr>
             <tr>
                 <td>Highlight occurrences</td>
-                <td>Every use of the name at the caret, outside broken entries; <code>[a.b]</code> is one name.</td>
+                <td>Every use of the name at the caret, outside broken entries; <code>[a.b]</code> is one name. Symbols of <code>#define</code>, <code>#undef</code> and conditions, in every branch.</td>
             </tr>
             <tr>
                 <td>Formatting</td>
@@ -106,7 +106,7 @@
         <p>Version %version% lacks these features. The editor shows no menu entry for them.</p>
         <list>
             <li>Completion, including unit names; planned for version 0.2</li>
-            <li>Usages and highlights of <code>#define</code> symbols and names in denied scripts</li>
+            <li>Usages of <code>#define</code> symbols, and usages and highlights of names in denied scripts</li>
             <li>Rename</li>
             <li>Code actions and quick fixes</li>
             <li>Inlay hints</li>

@@ -124,9 +124,13 @@ project must be trusted before the platform starts the server.
 
 ## Supported features
 
-The IntelliJ 2026.2 client shows the XINI server's diagnostics, semantic highlighting, document structure and
-breadcrumbs, folding, quick documentation on hover, go to declaration, find usages, the occurrences of the name under
-the caret, and whole-file or selection reformatting. The server does not provide completion, rename or code actions.
+The IntelliJ 2026.2 client shows the XINI server's diagnostics, semantic highlighting, quick documentation on hover, go
+to declaration, find usages, the occurrences of the name under the caret, and whole-file or selection reformatting. The
+server does not provide completion, rename or code actions.
+
+The structure view, the breadcrumbs, the sticky lines and the folds come from the plugin's own reading of the file, so
+they also cover the functions in scripts and work before the server has started. The plugin turns the server's document
+symbols and folding ranges off, so no part appears twice.
 
 The types, functions and methods that XINI brings along are declared in texts that exist in no directory. The server
 names them by addresses such as `xini:prelude/collections/list`, and the plugin opens such an address as a read-only
@@ -136,7 +140,7 @@ The build runs the bundled server once (`exportLibrary`), which writes the texts
 documentation and foldable parts. Both are packed into the plugin jar, below `xini-library/` and `xini-library-index/`,
 so they belong to the version of the plugin, also when `XINI_SERVER_JAR` selects another server. The IDE asks a language
 server only about files of the project, so these files are never sent to it: the plugin answers from the index. Find
-usages and the structure view do not cover them. An address without a text opens nothing. The colour element types
+usages does not cover them; the structure view does. An address without a text opens nothing. The colour element types
 of these texts are registered for the XINI language and are not released when the plugin is unloaded; installing or
 updating the plugin therefore asks for a restart of the IDE. A XINI file that is created, copied, moved or renamed
 into a project later also brings the library entries.

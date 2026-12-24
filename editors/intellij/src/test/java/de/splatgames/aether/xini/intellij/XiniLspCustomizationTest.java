@@ -16,15 +16,21 @@
 
 package de.splatgames.aether.xini.intellij;
 
+import com.intellij.platform.lsp.api.customization.LspDocumentHighlightsSupport;
+import com.intellij.platform.lsp.api.customization.LspDocumentSymbolDisabled;
+import com.intellij.platform.lsp.api.customization.LspFoldingRangeDisabled;
 import com.intellij.platform.lsp.api.customization.LspSelectionRangeDisabled;
+import de.splatgames.aether.xini.intellij.lang.PlatformProject;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Verifies that the customization hands the platform the XINI semantic-token support and turns selection ranges off.
+ * Verifies that the customization hands the platform the XINI semantic-token support and turns off what the tree
+ * answers.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -44,5 +50,26 @@ class XiniLspCustomizationTest {
     @DisplayName("turns the selection ranges of the server off, which the tree replaces")
     void selectionRanges() {
         assertSame(LspSelectionRangeDisabled.INSTANCE, new XiniLspCustomization().getSelectionRangeCustomizer());
+    }
+
+    @Test
+    @DisplayName("turns the outline and the folds of the server off, which the tree replaces")
+    void structure() {
+        final XiniLspCustomization customization = new XiniLspCustomization();
+
+        assertSame(LspDocumentSymbolDisabled.INSTANCE, customization.getDocumentSymbolCustomizer());
+        assertSame(LspFoldingRangeDisabled.INSTANCE, customization.getFoldingRangeCustomizer());
+    }
+
+    @Test
+    @DisplayName("asks the server for the uses of the name at the caret in XINI files")
+    void highlights() {
+        final XiniLspCustomization customization = new XiniLspCustomization();
+        final LspDocumentHighlightsSupport support =
+                assertInstanceOf(LspDocumentHighlightsSupport.class, customization.getDocumentHighlightsCustomizer());
+
+        try (PlatformProject platform = new PlatformProject()) {
+            assertTrue(support.shouldAskServerForDocumentHighlights(platform.file("a.xini", "a = 1\n")));
+        }
     }
 }

@@ -31,7 +31,7 @@ import java.util.List;
 /**
  * Folds the parts of a library text that its index names.
  *
- * <p>A file of a project gets no part from here: it keeps those the language server names.
+ * <p>A file of a project gets no part from here: {@code XiniFolding} finds those in its tree.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -43,6 +43,18 @@ public final class XiniLibraryFolding extends FoldingBuilderEx implements DumbAw
      * Creates the extension-point implementation.
      */
     public XiniLibraryFolding() {
+    }
+
+    /**
+     * Reports whether the parts of a file come from here.
+     *
+     * @param file file in an editor
+     * @param text text of the editor
+     * @return {@code true} for a library text whose index fits the text
+     */
+    public static boolean serves(@NotNull final PsiFile file, @NotNull final CharSequence text) {
+        final XiniLibraryIndex index = XiniLibraryIndex.of(file);
+        return index != null && index.matches(text);
     }
 
     /**

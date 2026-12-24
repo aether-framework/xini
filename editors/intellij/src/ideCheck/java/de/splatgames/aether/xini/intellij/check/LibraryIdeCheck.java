@@ -373,9 +373,13 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         this.checkSelecting(project, xini);
         this.checkMoving(project, xini);
         this.checkLongFile(project, xini);
+        final StructureChecks structure = new StructureChecks(this);
+        structure.check(project, xini);
         this.checkKeys(project, typed);
         this.checkRename(project, xini);
         this.checkUntouched(xini);
+        // Stops the server of the project, so nothing that needs it may follow.
+        structure.checkWithoutServer(project);
 
         this.expect("a project without a XINI file lists no module", libraries(other).isEmpty(), libraries(other));
         final Path late = Files.writeString(plain.resolve("late.xini"), APP);
@@ -553,6 +557,9 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         this.expect("int has documentation", documentation.contains("int"), documentation);
         final int folds = folds(file, editor.getDocument());
         this.expect("the text can be folded", folds > 0, folds);
+        final List<String> outline = StructureChecks.outlineOf(file, editor);
+        this.expect("the structure view lists the methods of a library text", outline.contains("List<T>")
+                && outline.contains("len(self)"), outline);
 
         ApplicationManager.getApplication().invokeAndWait(() -> {
             editor.getCaretModel().moveToOffset(use + 1);
@@ -847,9 +854,9 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         final int name = SHARED.indexOf("port:");
         this.expect("the server colours a file of the project",
                 await(() -> serverColours(project, editor).contains("copy XINI_KEY")), serverColours(project, editor));
-        // The order matters. The server drops the colours it is working out when another file opens meanwhile, which is
-        // a defect of its framework, and the platform does not ask again before the next edit. So the second file opens
-        // only once the first has its colours.
+        // The order matters. When the second file opens right after the first, the first sometimes gets no colours, and
+        // the platform does not ask again before the next edit. So the second file opens only once the first has its
+        // colours.
         openEditor(project, declaring);
 
         final PsiFile file = read(() -> PsiManager.getInstance(project).findFile(reading));
@@ -901,7 +908,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
      * @throws Exception if the IDE cannot answer
      */
     @NotNull
-    private static List<String> serverColours(@NotNull final Project project, @NotNull final Editor editor)
+    static List<String> serverColours(@NotNull final Project project, @NotNull final Editor editor)
             throws Exception {
         return read(() -> {
             final List<String> colours = new ArrayList<>();
@@ -1105,7 +1112,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
      * @throws IOException if the file cannot be written
      */
     @NotNull
-    private static Editor openText(@NotNull final Project project, @NotNull final Path path, @NotNull final String text)
+    static Editor openText(@NotNull final Project project, @NotNull final Path path, @NotNull final String text)
             throws IOException {
         Files.writeString(path, text);
         return openEditor(project, LocalFileSystem.getInstance().refreshAndFindFileByNioFile(path));
@@ -1266,6 +1273,19 @@ public final class LibraryIdeCheck implements ApplicationStarter {
     }
 
     /**
+     * Returns the class that brings the language server of XINI.
+     *
+     * @return the class, loaded by the XINI plugin
+     * @throws ClassNotFoundException if the plugin has no such class
+     */
+    @NotNull
+    static Class<? extends LspIntegrationProvider> provider() throws ClassNotFoundException {
+        final PluginDescriptor plugin = PluginManagerCore.getPlugin(PluginId.getId("de.splatgames.aether.xini"));
+        return Class.forName("de.splatgames.aether.xini.intellij.XiniLspIntegrationProvider", true,
+                plugin.getPluginClassLoader()).asSubclass(LspIntegrationProvider.class);
+    }
+
+    /**
      * Returns the language client of a project once it runs.
      *
      * @param project project with an open XINI file
@@ -1274,10 +1294,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
      */
     @NotNull
     private LspClient client(@NotNull final Project project) throws Exception {
-        final PluginDescriptor plugin = PluginManagerCore.getPlugin(PluginId.getId("de.splatgames.aether.xini"));
-        final Class<? extends LspIntegrationProvider> provider = Class.forName(
-                "de.splatgames.aether.xini.intellij.XiniLspIntegrationProvider", true, plugin.getPluginClassLoader())
-                .asSubclass(LspIntegrationProvider.class);
+        final Class<? extends LspIntegrationProvider> provider = provider();
         final LspClientManager manager = LspClientManager.getInstance(project);
         this.expect("the language server runs", await(() -> {
             final Collection<? extends LspClient> clients = manager.getClients(provider);
@@ -1492,7 +1509,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
      * @return the answer
      * @throws Exception if the question fails
      */
-    private static <T> T read(@NotNull final Callable<T> question) throws Exception {
+    static <T> T read(@NotNull final Callable<T> question) throws Exception {
         return ReadAction.nonBlocking(question).executeSynchronously();
     }
 
@@ -1503,7 +1520,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
      * @return whether it held in time
      * @throws Exception if the condition fails
      */
-    private static boolean await(@NotNull final Callable<Boolean> condition) throws Exception {
+    static boolean await(@NotNull final Callable<Boolean> condition) throws Exception {
         final long end = System.nanoTime() + 30_000_000_000L;
         while (System.nanoTime() < end) {
             if (condition.call()) {
@@ -1521,7 +1538,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
      * @param holds whether it holds
      * @param seen what was seen instead
      */
-    private void expect(@NotNull final String expectation, final boolean holds, final Object seen) {
+    void expect(@NotNull final String expectation, final boolean holds, final Object seen) {
         if (!holds) {
             this.failures++;
             final String detail = String.valueOf(seen);
@@ -1534,7 +1551,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
      *
      * @param line text of the line
      */
-    private static void say(@NotNull final String line) {
+    static void say(@NotNull final String line) {
         System.out.println("IDE-CHECK " + line.replace('\n', ' '));
         System.out.flush();
     }

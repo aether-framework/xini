@@ -325,6 +325,21 @@ final class XiniDocumentHighlightsTest {
     }
 
     /**
+     * Verifies the symbols of the preprocessor in the header, in conditions of every form and in untaken branches.
+     */
+    @Test
+    @DisplayName("a preprocessor symbol is marked where it is defined, removed and tested")
+    void preprocessorSymbols() {
+        verify("#xini 1\n#define <w:DEV>\n#if <r:DEV>\na = 1\n#elif !<r:DEV> && X\nb = 2\n#endif\n");
+        verify("#xini 1\n#define <w:DEV>\n#undef <w:DEV>\n#ifdef <r:DEV>\na = 1\n#endif\n#ifndef <r:DEV>\n#endif\n"
+                + "#if defined(<r:DEV>)\n#endif\n");
+        verify("#xini 1\n#define <w:app.debug>\n#if <r:app.debug> == true\n#endif\n"
+                + "#ifdef <r:app.debug>\n#endif\n");
+        verify("#xini 1\n#if false\n#if <r:HOST>\nk = 1\n#endif\n#endif\n#if <r:HOST>\nHOST = 1\n#endif\n");
+        silent("#xini 1\n#define LEVEL ", "3", "\n#if LEVEL > 2\n#endif\n");
+    }
+
+    /**
      * Verifies that an empty document answers nothing.
      */
     @Test

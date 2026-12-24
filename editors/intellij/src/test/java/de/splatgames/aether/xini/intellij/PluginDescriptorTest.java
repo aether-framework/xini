@@ -141,7 +141,8 @@ class PluginDescriptorTest {
             "platform.backend.documentation.targetProvider, implementation, XiniLibraryDocumentation",
             "platform.backend.documentation.inlineDocumentationProvider, implementation, XiniInlineDocumentation",
             "platform.backend.documentation.linkHandler, implementation, XiniDocLinks",
-            "lang.foldingBuilder, implementationClass, XiniLibraryFolding",
+            "lang.psiStructureViewFactory, implementationClass, structure.XiniStructureViewFactory",
+            "breadcrumbsInfoProvider, implementation, structure.XiniBreadcrumbs",
             "extendWordSelectionHandler, implementation, moving.XiniSelectionHandler",
             "basicWordSelectionFilter, implementation, moving.XiniWordFilter",
             "statementUpDownMover, implementation, moving.XiniMover",
@@ -165,6 +166,22 @@ class PluginDescriptorTest {
     }
 
     @Test
+    @DisplayName("library files and project files have one folding builder each")
+    void foldingBuilders() throws Exception {
+        final NodeList nodes = plugin.getElementsByTagName("lang.foldingBuilder");
+        final List<String> names = new ArrayList<>();
+        for (int index = 0; index < nodes.getLength(); index++) {
+            final Element builder = (Element) nodes.item(index);
+            final String name = builder.getAttribute("implementationClass");
+            assertEquals("XINI", builder.getAttribute("language"), name);
+            assertEquals(name, Class.forName(name, false, PluginDescriptorTest.class.getClassLoader()).getName());
+            names.add(name);
+        }
+        assertEquals(List.of("de.splatgames.aether.xini.intellij.XiniLibraryFolding",
+                "de.splatgames.aether.xini.intellij.structure.XiniFolding"), names);
+    }
+
+    @Test
     @DisplayName("the project listens for XINI files that arrive")
     void arrivalListener() throws Exception {
         final Element listener = only("listener");
@@ -179,7 +196,7 @@ class PluginDescriptorTest {
     @DisplayName("the file type and the extensions of the language name it")
     void languageKeys() {
         for (final String tag : List.of("fileType", "lang.parserDefinition", "lang.syntaxHighlighterFactory",
-                "psi.referenceContributor", "lang.foldingBuilder", "lang.commenter", "lang.braceMatcher",
+                "psi.referenceContributor", "lang.psiStructureViewFactory", "lang.commenter", "lang.braceMatcher",
                 "lang.quoteHandler", "enterBetweenBracesDelegate")) {
             assertEquals("XINI", only(tag).getAttribute("language"), tag);
         }

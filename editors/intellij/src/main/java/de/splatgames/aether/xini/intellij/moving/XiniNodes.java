@@ -39,7 +39,7 @@ import java.util.Set;
  * @author Erik Pförtner
  * @since 0.2.0
  */
-final class XiniNodes {
+public final class XiniNodes {
 
     /**
      * Kinds that stand on lines of their own and that a user sees as one thing: keys, sections, items and statements.
@@ -79,7 +79,7 @@ final class XiniNodes {
      * @return the kind, or {@code null} for white space, for the file itself and for a node of another language
      */
     @Nullable
-    static XiniKind kindOf(@NotNull final ASTNode node) {
+    public static XiniKind kindOf(@NotNull final ASTNode node) {
         final SyntaxKind kind = XiniElementTypes.kindOf(node.getElementType());
         return kind == null ? null : XiniKind.of(kind);
     }
@@ -90,7 +90,7 @@ final class XiniNodes {
      * @param node node to look at
      * @return {@code true} for a comment, also for one with documentation
      */
-    static boolean isComment(@NotNull final ASTNode node) {
+    public static boolean isComment(@NotNull final ASTNode node) {
         return XiniElementTypes.COMMENTS.contains(node.getElementType());
     }
 
@@ -100,7 +100,7 @@ final class XiniNodes {
      * @param node node to look at
      * @return {@code true} for blanks, line ends and a byte order mark
      */
-    static boolean isBlank(@NotNull final ASTNode node) {
+    public static boolean isBlank(@NotNull final ASTNode node) {
         return XiniElementTypes.WHITE_SPACE.contains(node.getElementType());
     }
 
@@ -224,7 +224,7 @@ final class XiniNodes {
      * @return the child, or {@code null} when there is none
      */
     @Nullable
-    static ASTNode child(@NotNull final ASTNode node, @NotNull final XiniKind kind) {
+    public static ASTNode child(@NotNull final ASTNode node, @NotNull final XiniKind kind) {
         ASTNode child = node.getFirstChildNode();
         while (child != null && kindOf(child) != kind) {
             child = child.getTreeNext();

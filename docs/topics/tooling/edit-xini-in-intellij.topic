@@ -69,8 +69,13 @@
     <chapter title="What the plugin shows" id="features">
         <p>The server checks each file as the Java library does and runs no script. The table of
             <a href="connect-an-editor-to-the-language-server.topic" anchor="features">what the server offers</a>
-            lists every feature. The IDE shows the structure in the <control>Structure</control> tool window and the
-            breadcrumbs. Reformat code formats the whole file or a selection.</p>
+            lists every feature. Reformat code formats the whole file or a selection.</p>
+        <p>The <control>Structure</control> tool window lists sections, keys, units and the functions and types in
+            scripts. A key or section in an <code>#if</code> group shows the condition in gray behind its name, also
+            when the condition does not hold. The breadcrumbs show the path to the caret, and the headers of the section and
+            the function you scroll through stay at the top of the editor.</p>
+        <p>Sections, scripts with their functions, their blocks and their types, values over several lines, <code>#if</code> branches and
+            runs of includes fold. <code>#region</code> folds too, but does not appear in the structure.</p>
         <p>The IDE can show the <code>///</code> comments in scripts as formatted text, as it does for Java. In a file
             with <code>#xini 1.1</code>, this covers every
             <a href="lexical-structure.topic" anchor="documentation-comments">documentation comment</a>: the
@@ -105,7 +110,7 @@
         <code-block lang="ini" src="samples/lg-script-syntax-section-example.xini"/>
         <p>Go to declaration on <code>clamp</code> opens the file that declares it. In a library file you find colors, folding,
             quick documentation and go to declaration. These files are read-only and come with the plugin, so they always
-            match the bundled server. Find usages and the <control>Structure</control> tool window do not cover them.</p>
+            match the bundled server. Find usages does not cover them.</p>
         <p>The documentation comments of a library file have the same rendered view. Click a name in one to see what it
             stands for.</p>
     </chapter>
