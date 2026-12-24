@@ -45,6 +45,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.regex.Pattern;
@@ -96,7 +97,18 @@ final class MissingBracketSweepTest {
             "a = [ [1, 2],\n[3, 4] ]",
             "a = {\nx = 1\ny = 2\n}",
             "a = ${ 1 +\n2 }",
-            "unit u: int {\na = 1\nb = 2 a\n}");
+            "unit u: int {\na = 1\nb = 2 a\n}",
+            "fn a(n: string) -> string {\n\"Hello \\{n}\"\n}",
+            "fn a(n: string) -> string = \"\\{n} and \\{n}\"\n",
+            "a = ${ \"\\{1} and \\{2}\" }\n",
+            "script {\nfn a(n: int) -> string {\n\"\"\"\n\\{n}\n\\{n}\n\"\"\"\n}\n}");
+
+    /**
+     * Functions that lack their body or the end of it.
+     */
+    @NotNull
+    private static final List<String> UNFINISHED = List.of("fn a()", "fn a() -> int", "fn a(x: int) -> int = x +",
+            "fn a() -> int =", "fn a() -> string = \"\\{1\"");
 
     /**
      * Lines of a file that follow such a form.
@@ -236,6 +248,62 @@ final class MissingBracketSweepTest {
             }
         }
         assertThat(places).as("removed brackets").isGreaterThan(1_000);
+    }
+
+    /**
+     * Puts unfinished functions at the end of each kind of branch.
+     *
+     * @param group first line of the group
+     */
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"#if 1 == 2", "#if 1 == 1", "#ifdef Y", "#ifndef Y"})
+    @Timeout(100)
+    @DisplayName("a function without its body at the end of a branch is an error, whatever the group decides")
+    void unfinishedAtTheEndOfABranch(@NotNull final String group) {
+        final String head = "#xini 1\n#scripts allow\n" + group + "\n";
+        for (final String function : UNFINISHED) {
+            for (final String text : List.of(
+                    head + function + "\n#endif\nk = ${ 41 + 1 }\n",
+                    head + "m = 1\n" + function + "\n\n#endif\nk = 1\n",
+                    head + function + "\n#else\nk = 1\n#endif\n",
+                    head + function + "\n#elif 1 == 1\nk = 1\n#endif\n",
+                    head + "k = 1\n#elif 1 == 3\n" + function + "\n#endif\n",
+                    head + "k = 1\n#else\n" + function + "\n#endif\nm = 1\n",
+                    head + "k = 1\n#endif\n" + function + "\n")) {
+                assertThat(errors(text)).as(text).isNotEmpty();
+            }
+        }
+    }
+
+    /**
+     * Removes two closing brackets from files with a conditional group, at places that a seed chooses.
+     *
+     * @param seed seed of the choice
+     */
+    @ParameterizedTest(name = "seed {0}")
+    @ValueSource(longs = {1, 5, 9, 23})
+    @Timeout(100)
+    @DisplayName("two missing closing brackets near a conditional group are an error")
+    void twoMissingBrackets(final long seed) {
+        final Random random = new Random(seed);
+        for (int round = 0; round < 300; round++) {
+            final StringBuilder text = new StringBuilder("#xini 1\n#scripts allow\n");
+            final String first = FORMS.get(random.nextInt(FORMS.size()));
+            final String second = FORMS.get(random.nextInt(FORMS.size())).replaceAll("\\ba\\b", "b");
+            text.append(random.nextBoolean() ? "#if 1 == 2\n" : "#ifndef Y\n").append(first).append('\n');
+            text.append(random.nextBoolean() ? "#else\n" : "#elif 1 == 1\n").append(second).append("\n#endif\n");
+            text.append(RESTS.get(random.nextInt(RESTS.size()))).append('\n');
+            int removed = 0;
+            while (removed < 2) {
+                final int place = random.nextInt(text.length());
+                // the header of a section is no bracket of a form
+                if ("}]".indexOf(text.charAt(place)) >= 0 && !text.substring(0, place).endsWith("\n[s")) {
+                    text.deleteCharAt(place);
+                    removed++;
+                }
+            }
+            assertThat(errors(text.toString())).as(text.toString()).isNotEmpty();
+        }
     }
 
     /**

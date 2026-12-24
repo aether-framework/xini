@@ -173,13 +173,14 @@ final class LineContext {
     }
 
     /**
-     * Reports whether a form without its closing bracket ends at a token.
+     * Reports whether a form of the file ends without its closing bracket at a token.
      *
      * @param index raw token index inside the stream
      * @return whether the token is the line terminator at which the form ends
      */
     boolean isCut(final int index) {
-        return (this.parser.tokens().flags(index) & XiniLexer.REGION_CUT) != 0;
+        return (this.parser.tokens().flags(index) & XiniLexer.REGION_CUT) != 0
+                && this.kindAt(index) == XiniKind.NEWLINE;
     }
 
     /**

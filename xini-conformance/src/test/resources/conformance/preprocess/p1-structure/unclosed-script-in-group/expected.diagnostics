@@ -1,7 +1,3 @@
 info XINI0241 mem:/input.xini:2:10
 error XINI1712 mem:/input.xini:3:1
 warning XINI1716 mem:/input.xini:4:1
-warning XINI1716 mem:/input.xini:6:1
-warning XINI1716 mem:/input.xini:6:5
-warning XINI1716 mem:/input.xini:7:5
-warning XINI1716 mem:/input.xini:8:1

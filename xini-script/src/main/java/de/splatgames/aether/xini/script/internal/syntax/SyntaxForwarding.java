@@ -27,6 +27,7 @@ import de.splatgames.aether.xini.model.condition.ActiveItems;
 import de.splatgames.aether.xini.model.diagnostic.XiniPreprocessCodes;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.syntax.XiniParse;
+import de.splatgames.aether.xini.syntax.diagnostic.MissingPieces;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -104,8 +105,7 @@ public final class SyntaxForwarding {
             if (emitted >= MAX_FORWARDED_DIAGNOSTICS) {
                 break;
             }
-            final Span anchor = diagnostic.anchorSpan();
-            if (anchor == null || active.isActive(anchor.start()) || !isDemotable(diagnostic)) {
+            if (MissingPieces.counts(diagnostic, active::isActive) || !isDemotable(diagnostic)) {
                 context.diagnostics().emit(diagnostic);
             } else {
                 emitDemoted(context, diagnostic);

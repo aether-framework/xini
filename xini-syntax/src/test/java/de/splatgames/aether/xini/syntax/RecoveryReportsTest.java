@@ -1,0 +1,139 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.syntax;
+
+import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.Severity;
+import de.splatgames.aether.xini.syntax.diagnostic.MissingPieces;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * Verifies that a file in which a bracket was supplied keeps an error that no conditional branch turns down.
+ *
+ * @author Erik Pförtner
+ * @since 0.2.0
+ */
+final class RecoveryReportsTest {
+
+    /**
+     * Checks an expression in a text that never closes, with parsed and with opaque scripts.
+     *
+     * @param structure how the script text is parsed
+     */
+    @ParameterizedTest
+    @EnumSource(ScriptStructure.class)
+    @DisplayName("an expression in a text without its bracket always leaves an error that counts")
+    void interpolationWithoutItsBracket(@NotNull final ScriptStructure structure) {
+        assertThat(counting(structure, "#xini 1\na = ${ \"\\{first \\{last}\" }\n")).isNotEmpty();
+        assertThat(counting(structure, "#xini 1\na = ${ \"\\{first}\" }\n")).isEmpty();
+    }
+
+    /**
+     * Checks forms that end before the next line of the file.
+     *
+     * @param source source without a closing bracket, in which {@code |} stands for a line break
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "a = [1|b = 2|",
+            "a = {|  x = 1|[section]|k = 1|",
+            "script {|  fn f() -> int {|    1|[section]|k = 1|"
+    })
+    @DisplayName("a form that ends early always leaves an error that counts")
+    void formsThatEndEarly(@NotNull final String source) {
+        for (final ScriptStructure structure : ScriptStructure.values()) {
+            assertThat(counting(structure, "#xini 1\n" + source.replace('|', '\n'))).as("%s", structure).isNotEmpty();
+        }
+    }
+
+    /**
+     * Checks that something forgotten at the end of a branch counts where it was noticed.
+     */
+    @Test
+    @DisplayName("a body missing before a directive is noticed behind the branch")
+    void bodyMissingAtTheEndOfABranch() {
+        final String source = "#xini 1\n#scripts allow\n#if 1 == 2\nfn a() -> int\n#endif\n";
+        final List<Diagnostic> errors = errors(ScriptStructure.STRUCTURED, source);
+
+        assertThat(errors).hasSize(1);
+        assertThat(errors.getFirst().anchorSpan()).isNotNull();
+        assertThat(errors.getFirst().anchorSpan().end()).as("shown behind the header").isEqualTo(47);
+        assertThat(MissingPieces.counts(errors.getFirst(), offset -> offset < 34 || offset >= 47)).isTrue();
+        assertThat(MissingPieces.counts(errors.getFirst(), offset -> offset < 34)).isFalse();
+    }
+
+    /**
+     * Checks that directives inside a script that never closes are not reported one by one.
+     */
+    @Test
+    @DisplayName("nothing behind the first swallowed directive of an unclosed script is reported")
+    void consequencesOfASwallowedDirective() {
+        final String source = "#xini 1\n#ifdef Y\nscript {\nfn a() -> int {\n#else\nk = ${ 41 + 1 }\n#endif\n";
+
+        assertThat(errors(ScriptStructure.STRUCTURED, source)).allSatisfy(error ->
+                assertThat(error.anchorSpan().start()).isLessThan(source.indexOf("#else")));
+    }
+
+    /**
+     * Checks that many supplied brackets take linear time.
+     */
+    @Test
+    @Timeout(60)
+    @DisplayName("many expressions without their bracket are settled in linear time")
+    void manySuppliedBrackets() {
+        final String source = "#xini 1\n" + "a = ${ \"\\{x \\{y}\" }\n".repeat(20_000);
+
+        assertThat(counting(ScriptStructure.OPAQUE, source)).isNotEmpty();
+    }
+
+    /**
+     * Collects the errors that count although every offset is in a branch that is left out.
+     *
+     * @param structure how the script text is parsed
+     * @param source text to parse
+     * @return those errors
+     */
+    @NotNull
+    private static List<Diagnostic> counting(@NotNull final ScriptStructure structure, @NotNull final String source) {
+        return errors(structure, source).stream().filter(error -> MissingPieces.counts(error, offset -> false))
+                .toList();
+    }
+
+    /**
+     * Collects the errors of a parse.
+     *
+     * @param structure how the script text is parsed
+     * @param source text to parse
+     * @return errors in source order
+     */
+    @NotNull
+    private static List<Diagnostic> errors(@NotNull final ScriptStructure structure, @NotNull final String source) {
+        return XiniLanguage.xini(XiniParseOptions.defaults().withScriptStructure(structure))
+                .parse(ParserSupport.unit(source)).diagnostics().stream()
+                .filter(diagnostic -> diagnostic.severity() == Severity.ERROR).toList();
+    }
+}

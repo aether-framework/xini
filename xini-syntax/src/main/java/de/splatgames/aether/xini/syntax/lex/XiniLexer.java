@@ -132,11 +132,13 @@ public final class XiniLexer implements EnumLexer<XiniKind> {
     public static final int REGION_END = TokenFlags.USER_1;
 
     /**
-     * Marks the line terminator at which a form without its closing bracket ends.
+     * Marks the token at which a form without its closing bracket ends.
      *
      * <p>The next line can only be a line of the file, for example a section header or a key, so the open list, map,
      * unit list or script region ends before it. The form counts as unterminated: {@link #REGION_END} is not set. A
-     * form that has its closing bracket further down is never cut. INI-level lexing never sets the flag.
+     * form that has its closing bracket further down is never cut. For such a form the token is the line terminator.
+     * An expression in a text also ends where the next expression of that text begins and at a quote that nothing
+     * closes; the flag then stands on that token. INI-level lexing never sets it.
      */
     public static final int REGION_CUT = TokenFlags.USER_2;
 

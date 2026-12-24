@@ -605,9 +605,11 @@ final class MissingCloser {
                 this.last = index - 1;
                 continue;
             }
-            if ("([{".indexOf(current) >= 0) {
+            // a list or map counts no parentheses, which are ordinary text in a value
+            final boolean counted = this.script || current != '(' && current != ')';
+            if (counted && "([{".indexOf(current) >= 0) {
                 depth++;
-            } else if (")]}".indexOf(current) >= 0) {
+            } else if (counted && ")]}".indexOf(current) >= 0) {
                 depth--;
                 if (depth < 0) {
                     return -1;

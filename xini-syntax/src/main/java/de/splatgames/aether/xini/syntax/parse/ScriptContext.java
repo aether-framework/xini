@@ -27,6 +27,7 @@ import de.splatgames.aether.nodes.lex.TokenInput;
 import de.splatgames.aether.nodes.parse.Marker;
 import de.splatgames.aether.nodes.parse.Parser;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.xini.syntax.diagnostic.MissingPieces;
 import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
@@ -644,7 +645,7 @@ final class ScriptContext {
         this.requireActive();
         final int before = this.startsLine() ? this.before() : -1;
         if (before >= 0 && !BEFORE_ELEMENTS.contains(this.parser.tokens().kind(before))) {
-            this.missing(before, expected, help, fix);
+            this.missing(before, this.parser.currentIndex(), expected, help, fix);
         } else {
             this.unexpected(expected, help, fix);
         }
@@ -691,18 +692,21 @@ final class ScriptContext {
     void unexpected(@NotNull final String expected, @Nullable final String help, @Nullable final Suggestion fix) {
         final boolean ended = this.atBound();
         this.reportExpected(expected, ended ? "the end of the script" : this.kind().kind().display(),
-                ended ? this.parser.insertionSpan() : this.line.span(this.parser.currentIndex()), help, fix);
+                ended ? this.parser.insertionSpan() : this.line.span(this.parser.currentIndex()), help, fix,
+                null);
     }
 
     /**
      * Reports something that is missing at the end of an earlier line, behind the last token before the current one.
      *
      * @param before raw index of that token
+     * @param index raw index of the token at which it was noticed
      * @param expected fixed grammar phrase
      * @param help optional fixed help phrase
      * @param fix optional fix
      */
     private void missing(final int before,
+                         final int index,
                          @NotNull final String expected,
                          @Nullable final String help,
                          @Nullable final Suggestion fix) {
@@ -712,7 +716,7 @@ final class ScriptContext {
         // an empty place would show nothing in an editor, so the last character stands for it
         final int width = text.length() > 1 && Character.isLowSurrogate(text.charAt(text.length() - 1)) ? 2 : 1;
         this.reportExpected(expected, "the end of the line", Span.of(tokens.unitId(before), end - width, end), help,
-                fix);
+                fix, MissingPieces.noticedBehind((index >= this.bound ? end : tokens.start(index)) - end + width));
     }
 
     /**
@@ -730,10 +734,10 @@ final class ScriptContext {
         final int before = this.startsLine(index) ? this.before(index) : -1;
         final TokenInput tokens = this.parser.tokens();
         if (before >= 0) {
-            this.missing(before, closerOf(kind), help, null);
+            this.missing(before, index, closerOf(kind), help, null);
         } else if (index < tokens.size()) {
             this.reportExpected(closerOf(kind), this.line.kindAt(index).kind().display(), this.line.span(index), help,
-                    null);
+                    null, null);
         }
     }
 
@@ -816,6 +820,7 @@ final class ScriptContext {
      * @param place marked text
      * @param help optional fixed help phrase
      * @param fix optional fix
+     * @param noticed payload that says where it was noticed, or {@code null} when that is the marked text
      * @throws NullPointerException if a required argument is {@code null}
      */
     @SuppressWarnings("CheckReturnValue")
@@ -823,7 +828,8 @@ final class ScriptContext {
                                 @NotNull final String found,
                                 @NotNull final Span place,
                                 @Nullable final String help,
-                                @Nullable final Suggestion fix) {
+                                @Nullable final Suggestion fix,
+                                @Nullable final String noticed) {
         Objects.requireNonNull(expected, "expected");
         this.requireActive();
         if (this.flagged() || this.line.truncatedAtBoundary()) {
@@ -832,6 +838,7 @@ final class ScriptContext {
         final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptSyntaxCodes.EXPECTED_SYNTAX,
                         XiniScriptSyntaxCodes.EXPECTED_SYNTAX.message(
                                 Arg.text("expected", expected), Arg.text("found", found)))
+                .payload(noticed)
                 .label(Label.primary(place));
         if (help != null) {
             builder.help(help);

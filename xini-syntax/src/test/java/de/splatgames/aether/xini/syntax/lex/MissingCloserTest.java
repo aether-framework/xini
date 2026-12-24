@@ -74,7 +74,9 @@ final class MissingCloserTest {
             "a = {|  x = 1^|[section]|k = [1, 2]|",
             "a = ${ 1 +^|fn f(x: int) = x|",
             "script {|  fn f() -> int {|    1^|[section]|k = 1|",
-            "a = [1^|script {|fn f() -> int { 1 }|}|"
+            "a = [1^|script {|fn f() -> int { 1 }|}|",
+            "a = [1, 2^|name = web|note = all fine :)|[db]|port = 5|",
+            "a = {^|name = web|note = b) and c)|[db]|port = 5|"
     })
     @DisplayName("a form that never closes ends before the next line of the file")
     void cutsUnclosedForms(@NotNull final String source) {

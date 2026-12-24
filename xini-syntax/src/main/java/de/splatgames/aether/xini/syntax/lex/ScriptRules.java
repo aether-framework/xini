@@ -162,6 +162,7 @@ final class ScriptRules {
         if (current == '\\' && cx.peek(1) == '{' && frame.region() == XiniMode.Script.Region.INTERPOLATION
                 && !cx.modes().isBase()) {
             // the next interpolation of the same text begins, so the brace of this one is missing
+            cx.flag(XiniLexer.REGION_CUT);
             leaveFrame(cx);
             if (cx.mode() instanceof final XiniMode.Template around) {
                 return this.template(cx, around);
@@ -666,6 +667,7 @@ final class ScriptRules {
         if (length == 1 && cx.mode() instanceof final XiniMode.Script frame
                 && frame.region() == XiniMode.Script.Region.INTERPOLATION) {
             // the quote was most likely the end of the text around an interpolation without its brace
+            cx.flag(XiniLexer.REGION_CUT);
             leaveFrame(cx);
             if (cx.mode() instanceof final XiniMode.Template around
                     && around.form() == XiniMode.Template.Form.STRING) {
