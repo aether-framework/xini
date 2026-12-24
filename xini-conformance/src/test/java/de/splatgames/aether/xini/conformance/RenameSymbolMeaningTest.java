@@ -97,6 +97,16 @@ final class RenameSymbolMeaningTest {
             "#ifndef P\n#define <a> 3\n#endif\n#ifdef Q\n#define <b> 9\n#else\n#define <b> 2\n#endif\n");
 
     /**
+     * Files whose only read of the symbol is a whole value that means something else under another condition.
+     */
+    private static final List<String> TWO_MEANINGS = List.of(
+            "#ifdef P\n#define S 3\n#else\nscript { const S: int = 5; }\n#endif\nk = ${S}\n",
+            "#ifdef P\n#define S 3\n#endif\n#ifndef P\nscript { const S: int = 5; }\n#endif\nk = ${S}\n",
+            "#define S 3\n#ifdef Q\n#undef S\nscript { const S: int = 5; }\n#endif\nk = ${S}\n",
+            "#define S 3\n#undef S\nscript { const S: int = 5; }\nj = 1\n#ifdef Q\nk = ${S}\n#endif\n",
+            "#ifdef P\n#define None 3\n#endif\nk: int? = ${None}\n");
+
+    /**
      * Parts of the rest of a file.
      */
     private static final List<String> PARTS = List.of(
@@ -151,6 +161,28 @@ final class RenameSymbolMeaningTest {
         assertThat(outcome.sets).as("generated files").isEqualTo(SETS);
         assertThat(outcome.renamed).as("renames").isGreaterThan(200);
         assertThat(outcome.inTheWay).as("refused renames").isGreaterThan(100);
+    }
+
+    @Test
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
+    @DisplayName("a value that is a symbol or a constant, as the application decides, keeps its value or is refused")
+    void keepsValuesWithTwoMeanings() throws IOException {
+        final Outcome outcome = new Outcome();
+        for (int index = 0; index < TWO_MEANINGS.size(); index++) {
+            final List<Integer> places = new ArrayList<>();
+            final String text = "#xini 1\n#scripts allow\n" + TWO_MEANINGS.get(index);
+            final Matcher symbol = Pattern.compile("(?:#define |#undef |\\$\\{)(\\w)").matcher(text);
+            while (symbol.find()) {
+                places.add(symbol.start(1));
+            }
+            final List<Map<String, String>> values = APPLICATIONS.stream().map(symbols -> values(text, symbols))
+                    .toList();
+            assertThat(values).as(text).doesNotContain(Map.of());
+            assertThat(values.stream().distinct().count()).as(text).isEqualTo(2);
+            this.renameAll("two" + index, text, places, values, new Random(index), outcome);
+        }
+        assertThat(outcome.wrong).as("renames that change a value").isEmpty();
+        assertThat(outcome.inTheWay).as("refused renames").isGreaterThan(20);
     }
 
     /**
@@ -252,7 +284,7 @@ final class RenameSymbolMeaningTest {
         final Map<String, String> values = new TreeMap<>();
         if (config != null) {
             for (final String key : config.keys()) {
-                values.put(key, config.getString(key));
+                values.put(key, String.valueOf(config.findString(key)));
             }
         }
         return values;
