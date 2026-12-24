@@ -77,6 +77,10 @@
                                   implementation="de.splatgames.aether.xini.intellij.XiniLibraryReferences"/>
         <platform.backend.documentation.targetProvider
                 implementation="de.splatgames.aether.xini.intellij.XiniLibraryDocumentation"/>
+        <platform.backend.documentation.targetProvider
+                implementation="de.splatgames.aether.xini.intellij.XiniDocumentation"/>
+        <psi.implicitReferenceProvider implementation="de.splatgames.aether.xini.intellij.XiniUses" id="xiniUses"
+                                       order="last"/>
         <platform.backend.documentation.inlineDocumentationProvider
                 implementation="de.splatgames.aether.xini.intellij.XiniInlineDocumentation"/>
         <platform.backend.documentation.linkHandler

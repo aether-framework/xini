@@ -41,7 +41,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>A file consists of lines with fields separated by tabs. The first line holds {@code xini-library-index}, the
  * format number, the length and the hash. Each further line begins with the letter of its kind: {@code d} for a
- * documentation text, {@code t} for a token, {@code l} for a link, {@code h} for a place with documentation and
+ * documentation with its parts as JSON, {@code t} for a token, {@code l} for a link, {@code h} for a place with documentation and
  * {@code f} for a foldable part. Other kinds are skipped. Offsets count UTF-16 units and ends are exclusive.
  *
  * <p>Instances are immutable and thread-safe. There is at most one for each text of the library.
@@ -194,19 +194,19 @@ final class XiniLibraryIndex {
      *
      * @param start offset of the first character
      * @param end offset after the last character
-     * @param markdown documentation in Markdown
+     * @param page the documentation
      * @author Erik Pförtner
      * @since 0.2.0
      */
-    record Hover(int start, int end, @NotNull String markdown) implements Span {
+    record Hover(int start, int end, @NotNull XiniPage page) implements Span {
 
         /**
          * Creates a place with documentation.
          *
-         * @throws NullPointerException if {@code markdown} is {@code null}
+         * @throws NullPointerException if {@code page} is {@code null}
          */
         Hover {
-            Objects.requireNonNull(markdown, "markdown");
+            Objects.requireNonNull(page, "page");
         }
     }
 
@@ -288,7 +288,7 @@ final class XiniLibraryIndex {
         }
         final String[] lines = content.substring(0, content.length() - 1).split("\n", -1);
         final String[] head = lines[0].split("\t", -1);
-        if (head.length != 4 || !"xini-library-index".equals(head[0]) || !"1".equals(head[1])) {
+        if (head.length != 4 || !"xini-library-index".equals(head[0]) || !"2".equals(head[1])) {
             return null;
         }
         final Reader reader = new Reader(text.length());
@@ -391,10 +391,10 @@ final class XiniLibraryIndex {
         private final int length;
 
         /**
-         * Documentation texts by their number.
+         * Documentations by their number.
          */
         @NotNull
-        private final List<String> documents = new ArrayList<>();
+        private final List<XiniPage> documents = new ArrayList<>();
 
         /**
          * Tokens read so far.
@@ -439,7 +439,9 @@ final class XiniLibraryIndex {
             switch (fields[0]) {
                 case "d" -> {
                     expect(fields.length == 3 && number(fields[1]) == this.documents.size());
-                    this.documents.add(unescape(fields[2]));
+                    final XiniPage page = XiniPage.read(XiniJson.parse(fields[2]));
+                    expect(page != null);
+                    this.documents.add(page);
                 }
                 case "t" -> {
                     expect(fields.length == 5 && !fields[3].isEmpty() && !fields[4].isEmpty());
@@ -509,34 +511,6 @@ final class XiniLibraryIndex {
             if (!holds) {
                 throw new IllegalArgumentException("damaged record");
             }
-        }
-
-        /**
-         * Restores the backslashes, line feeds and tabs of a documentation text.
-         *
-         * @param field escaped field
-         * @return the text
-         * @throws IllegalArgumentException if a backslash stands before another character or at the end
-         */
-        @NotNull
-        private static String unescape(@NotNull final String field) {
-            final StringBuilder text = new StringBuilder(field.length());
-            for (int index = 0; index < field.length(); index++) {
-                final char character = field.charAt(index);
-                if (character != '\\') {
-                    text.append(character);
-                    continue;
-                }
-                index++;
-                expect(index < field.length());
-                text.append(switch (field.charAt(index)) {
-                    case '\\' -> '\\';
-                    case 'n' -> '\n';
-                    case 't' -> '\t';
-                    default -> throw new IllegalArgumentException("unknown escape");
-                });
-            }
-            return text.toString();
         }
     }
 }

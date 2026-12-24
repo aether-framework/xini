@@ -1,0 +1,146 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.intellij;
+
+import com.intellij.openapi.editor.colors.TextAttributesKey;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Checks the order and the elements of a rendered documentation.
+ *
+ * @author Erik Pförtner
+ * @since 0.2.0
+ */
+@DisplayName("A rendered documentation")
+class XiniPageHtmlTest {
+
+    /**
+     * Place that several parts lead to.
+     */
+    private static final XiniPage.Target TARGET = new XiniPage.Target("file:///p/shop.xini", 7, 3);
+
+    /**
+     * Marks in place of the services of the IDE.
+     */
+    private static final XiniPageHtml.Style MARKS = new XiniPageHtml.Style() {
+
+        @Override
+        @NotNull
+        public String prose(@NotNull final String markdown) {
+            return "<p>(" + markdown + ")</p>";
+        }
+
+        @Override
+        @NotNull
+        public String word(@NotNull final String word, @NotNull final TextAttributesKey color, final boolean linked) {
+            return "<em>" + word + "</em>";
+        }
+    };
+
+    @Test
+    @DisplayName("has the place, the declaration, the text, the facts and the file in this order")
+    void order() {
+        final String html = render(new XiniPage("function", new XiniPage.Place("shop.xini › [prices]", TARGET),
+                "fn a() -> int", List.of(), null, "Adds.", List.of(new XiniPage.Row("Returns",
+                        List.of(new XiniPage.Entry("", "the sum", null, false)))),
+                new XiniPage.Place("shop.xini, line 8", TARGET), null));
+
+        int before = -1;
+        for (final String part : List.of("AllIcons.Nodes.Function", "shop.xini › [prices]", "fn a() -&gt; int",
+                "(Adds.)", "Returns:", "(the sum)", "src=\"http://xini.invalid/file.svg\"", "shop.xini, line 8")) {
+            assertTrue(html.indexOf(part) > before, part + " in " + html);
+            before = html.indexOf(part);
+        }
+        assertTrue(html.contains("href=\"psi_element://file:///p/shop.xini#7:3\""), html);
+    }
+
+    @Test
+    @DisplayName("leaves out what a name does not have")
+    void nothingEmpty() {
+        final String html = render(page("a = 1", List.of()));
+
+        assertFalse(html.contains("<table"), html);
+        assertFalse(html.contains("()"), html);
+        assertFalse(html.contains("http://xini.invalid/file.svg"), html);
+        assertTrue(html.contains("a = 1"), html);
+    }
+
+    @Test
+    @DisplayName("shows marks of HTML in a declaration as they are, inside and outside coloured words")
+    void escapes() {
+        final XiniPage page = page("a = '<b>&' <i>", List.of(new XiniPage.Token(4, 10, "string", List.of(), null)));
+
+        assertTrue(render(page).contains("&lt;b&gt;&amp;"), render(page));
+        assertTrue(render(page).contains("&lt;i&gt;"), render(page));
+        assertFalse(render(page).contains("<b>"), render(page));
+        assertFalse(XiniPageHtml.hint(page, MARKS).contains("<i>"), XiniPageHtml.hint(page, MARKS));
+    }
+
+    @Test
+    @DisplayName("links a type in the declaration, but not in the hint, where nothing can be clicked")
+    void typesAreLinks() {
+        final XiniPage page = page("x: Ticks", List.of(new XiniPage.Token(3, 8, "type", List.of(), TARGET)));
+
+        assertTrue(render(page).contains("psi_element://file:///p/shop.xini#7:3"), render(page));
+        assertFalse(XiniPageHtml.hint(page, MARKS).contains("href"), XiniPageHtml.hint(page, MARKS));
+        assertTrue(XiniPageHtml.hint(page, MARKS).contains("Ticks"), XiniPageHtml.hint(page, MARKS));
+    }
+
+    @Test
+    @DisplayName("shows a parameter as code with its text behind a dash, and a minor fact in grey")
+    void facts() {
+        final String html = render(new XiniPage("function", null, "fn a(b: int)", List.of(), "Use c.", "", List.of(
+                new XiniPage.Row("Params", List.of(new XiniPage.Entry("b", "the sum", null, false))),
+                new XiniPage.Row("Value", List.of(new XiniPage.Entry("", "computed", null, true)))), null, null));
+
+        assertTrue(html.contains("<code>b</code> &ndash; (the sum)"), html);
+        assertTrue(html.contains("<span class=\"grayed\">(computed)</span>"), html);
+        assertTrue(html.indexOf("Deprecated:") < html.indexOf("Params:"), html);
+        assertTrue(html.contains("(Use c.)"), html);
+    }
+
+    /**
+     * Returns a documentation that has only a declaration.
+     *
+     * @param signature the declaration
+     * @param tokens its coloured words
+     * @return the documentation
+     */
+    @NotNull
+    private static XiniPage page(@NotNull final String signature, @NotNull final List<XiniPage.Token> tokens) {
+        return new XiniPage("key", null, signature, tokens, null, "", List.of(), null, null);
+    }
+
+    /**
+     * Renders a documentation with marks in place of the services of the IDE.
+     *
+     * @param page the documentation
+     * @return the page, with prose in round and code in square brackets
+     */
+    @NotNull
+    private static String render(@NotNull final XiniPage page) {
+        return XiniPageHtml.html(page, MARKS);
+    }
+}

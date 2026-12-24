@@ -85,14 +85,14 @@ record OverridePlaces(@NotNull Project project, @NotNull XiniOverridesService se
         }
         final String first = this.targets.getFirst().uri();
         if (places == 1) {
-            return "in " + this.nameOf(first, this.service.file(first));
+            return "in " + nameOf(this.project, first, this.service.file(first));
         }
         final int files = (int) this.targets.stream().map(KeyOverrides.Target::uri).distinct().count();
         if (files == places) {
             return "in " + count(files, "file");
         }
         return "in " + count(places, "place") + " of "
-                + (files == 1 ? this.nameOf(first, this.service.file(first)) : count(files, "file"));
+                + (files == 1 ? nameOf(this.project, first, this.service.file(first)) : count(files, "file"));
     }
 
     /**
@@ -110,14 +110,16 @@ record OverridePlaces(@NotNull Project project, @NotNull XiniOverridesService se
     /**
      * Returns the name under which a user knows a file.
      *
+     * @param project project of the user
      * @param uri address of the file
      * @param file the file, or {@code null} when it does not exist
      * @return the path relative to the project, else the whole path, and the last part of the address without a file
      */
     @NotNull
-    private String nameOf(@NotNull final String uri, @Nullable final VirtualFile file) {
+    static String nameOf(@NotNull final Project project, @NotNull final String uri,
+                         @Nullable final VirtualFile file) {
         if (file != null) {
-            final VirtualFile root = ProjectUtil.guessProjectDir(this.project);
+            final VirtualFile root = ProjectUtil.guessProjectDir(project);
             final String path = root == null ? null : VfsUtilCore.getRelativePath(file, root);
             return path == null ? file.getPresentableUrl() : path;
         }
@@ -200,7 +202,7 @@ record OverridePlaces(@NotNull Project project, @NotNull XiniOverridesService se
         final List<Row> rows = new ArrayList<>();
         for (final KeyOverrides.Target target : this.targets.subList(0, Math.min(MAX_ROWS, this.targets.size()))) {
             final VirtualFile file = this.service.file(target.uri());
-            rows.add(new Row(file, this.nameOf(target.uri(), file) + ":" + (target.line() + 1),
+            rows.add(new Row(file, nameOf(this.project, target.uri(), file) + ":" + (target.line() + 1),
                     file == null ? "not found" : lineOf(file, target.line()), target.line(), target.column()));
         }
         if (this.targets.size() > MAX_ROWS) {

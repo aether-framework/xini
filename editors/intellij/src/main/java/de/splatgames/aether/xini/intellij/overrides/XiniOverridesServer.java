@@ -26,14 +26,16 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * The language server with the request that only XINI has.
+ * The language server with the requests that only XINI has.
  *
  * <p>The platform speaks to a language server through LSP4J and creates the connection from this interface. It is the
  * only type of the plugin that names LSP4J, which the platform may replace one day:
- * {@link #ask(LspClient, VirtualFile)} takes and returns nothing of it, and the answer has types of its own.
+ * {@link #ask(LspClient, VirtualFile)} and {@link #document(LspClient, VirtualFile, int, int)} take and return nothing
+ * of it.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -46,6 +48,11 @@ public interface XiniOverridesServer extends LanguageServer {
     int TIMEOUT_MILLIS = 5_000;
 
     /**
+     * Longest time to wait for a documentation in milliseconds, the time the platform gives to a hover.
+     */
+    int DOCUMENTATION_MILLIS = 300;
+
+    /**
      * Asks which keys of a document override another one and which are overridden.
      *
      * @param params the document
@@ -54,6 +61,38 @@ public interface XiniOverridesServer extends LanguageServer {
     @JsonRequest("xini/keyOverrides")
     @NotNull
     CompletableFuture<Answer> keyOverrides(@NotNull Params params);
+
+    /**
+     * Asks for the documentation at a place, in its parts.
+     *
+     * @param params the document and the place
+     * @return the answer of the server as maps, lists, strings, numbers and booleans
+     */
+    @JsonRequest("xini/documentation")
+    @NotNull
+    CompletableFuture<Map<String, Object>> documentation(@NotNull PlaceParams params);
+
+    /**
+     * Asks a running server for the documentation at a place and waits for its answer for a short time.
+     *
+     * @param client client of the server
+     * @param file the document
+     * @param line zero-based line
+     * @param character number of UTF-16 units before the place in its line
+     * @return the members of the answer, or {@code null} when there is no documentation, when the server needs too
+     *         long and when it answers with an error
+     * @throws com.intellij.openapi.progress.ProcessCanceledException if the caller is cancelled while it waits
+     */
+    @Nullable
+    static Map<String, Object> document(@NotNull final LspClient client, @NotNull final VirtualFile file,
+                                        final int line, final int character) {
+        final Position position = new Position();
+        position.line = line;
+        position.character = character;
+        final PlaceParams params = new PlaceParams(client.getDocumentIdentifier(file), position);
+        return client.sendRequestSync(DOCUMENTATION_MILLIS,
+                server -> ((XiniOverridesServer) server).documentation(params));
+    }
 
     /**
      * Asks a running server once and waits for its answer. Needs a background thread without read access.
@@ -92,6 +131,38 @@ public interface XiniOverridesServer extends LanguageServer {
          */
         Params(@NotNull final TextDocumentIdentifier textDocument) {
             this.textDocument = textDocument;
+        }
+    }
+
+    /**
+     * Parameters of a request about a place. The fields are written as JSON under their names.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    final class PlaceParams {
+
+        /**
+         * The document.
+         */
+        @NotNull
+        final TextDocumentIdentifier textDocument;
+
+        /**
+         * The place in the document.
+         */
+        @NotNull
+        final Position position;
+
+        /**
+         * Creates the parameters.
+         *
+         * @param textDocument the document
+         * @param position the place in the document
+         */
+        PlaceParams(@NotNull final TextDocumentIdentifier textDocument, @NotNull final Position position) {
+            this.textDocument = textDocument;
+            this.position = position;
         }
     }
 

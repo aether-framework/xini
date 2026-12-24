@@ -172,9 +172,17 @@ The structure view, the breadcrumbs, the sticky lines and the folds come from th
 they also cover the functions in scripts and work before the server has started. The plugin turns the server's document
 symbols and folding ranges off, so no part appears twice.
 
+The documentation of a name looks like that of Java: the place, the declaration in the colours of the file, the comment,
+then the facts beside grey labels and the file. A click on the place, a type or the file leads there. The server sends the
+parts with its own request `xini/documentation`, `XiniPage` reads them, and `XiniPageHtml` lays them out with the elements
+and colours of the platform, so the plugin turns the server's hovers off. `XiniPages` waits at most 300 ms for an answer
+and adds the places that override a key, which the icons in the gutter know already. While the key for *Go to
+declaration* is held, the small hint shows the declaration alone; `XiniUses` finds it, because the platform asks a
+server only when an action runs.
+
 Icons in the gutter mark the keys that override an entry of another place and those that are overridden, like the icons
-of overriding methods in Java. The answers come from the server's own request `xini/keyOverrides`, which
-`XiniOverridesServer` declares. It is the only class of the plugin that names the types with which the IDE speaks the
+of overriding methods in Java. The answers come from the server's own request `xini/keyOverrides`. `XiniOverridesServer`
+declares both requests. It is the only class of the plugin that names the types with which the IDE speaks the
 protocol: the platform takes such an interface in no other form, and `PluginSourcesTest` keeps them out of every other
 class. `XiniOverridesService` asks in the background, for the files that are shown only, and once after a pause of 0.7
 seconds, however many keys were pressed. Until the next answer the icons move with their lines.
