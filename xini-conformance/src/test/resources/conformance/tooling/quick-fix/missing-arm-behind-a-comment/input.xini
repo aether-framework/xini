@@ -1,0 +1,5 @@
+#xini 1
+#scripts allow
+script { enum M { A, B } }
+m: M = A
+a: int = ${ match <|>self.m { M::A => 1 /* one */ } }

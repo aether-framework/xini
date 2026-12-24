@@ -116,10 +116,13 @@ refused tooling/quick-fix/create-beside-a-pattern	XINI4102
 refused tooling/quick-fix/create-constant	XINI4102
 refused tooling/quick-fix/create-field	XINI4102
 refused tooling/quick-fix/create-function	XINI4102
+refused tooling/quick-fix/create-function-beside-parentheses	XINI4102
+refused tooling/quick-fix/create-function-hidden-by-a-local	XINI4102
 refused tooling/quick-fix/create-function-without-a-result	XINI4102
 refused tooling/quick-fix/create-method	XINI4102
 refused tooling/quick-fix/create-struct	XINI4102
 refused tooling/quick-fix/create-variable	XINI4102
+refused tooling/quick-fix/create-variable-above-a-comment	XINI4102
 refused tooling/quick-fix/create-variable-for-branches	XINI4102
 refused tooling/quick-fix/create-variant	XINI4102
 refused tooling/quick-fix/create-variant-behind-a-comment	XINI4102
@@ -129,6 +132,7 @@ refused tooling/quick-fix/declared-type	XINI4102
 refused tooling/quick-fix/deprecated-key	XINI4102
 refused tooling/quick-fix/deprecated-without-advice	XINI4102
 refused tooling/quick-fix/extra-argument	XINI4102
+refused tooling/quick-fix/missing-arm-behind-a-comment	XINI4102
 refused tooling/quick-fix/missing-argument	XINI4102
 refused tooling/quick-fix/similar-name	XINI4102
 refused tooling/quick-fix/similar-unit	XINI4102

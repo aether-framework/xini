@@ -1,0 +1,4 @@
+Create function 'twice'	quickfix
+  4:27-4:27 "twice"
+  4:33-4:41 ""
+  4:43-4:43 "\n\n    fn twice(value: int) -> int = todo();"

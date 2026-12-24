@@ -196,7 +196,13 @@ final class EditorFixesSweepTest {
             "a: Zone = 1", "a: Zone = 5km", "a: Zone?", "a: Zone = { b = 1 }", "a: Moode = Fast",
             "a: int = ${ \"x\".half(2) }", "script { struct Bag { w: int } }\na: int = ${ Bag::new(1).w }",
             "script { enum Kind { Old } fn kind(k: Kind) -> int = match k { Kind::Old => 1 }; }\n"
-                    + "a: int = ${ kind(Kind::New) }");
+                    + "a: int = ${ kind(Kind::New) }",
+            "fn b(x: int) -> int = (x + 1).twice(2)", "a: int = ${ let half = |s| s == \"y\"; \"x\".half(); 1 }",
+            "script {\n    fn b() -> int {\n        // keep three\n        1 + asdasd\n    }\n}",
+            "script { enum Kind { Old } fn kind(k: Kind) -> int = match k { Kind::Old => 1 /* keep three */ }; }\n"
+                    + "a: int = ${ kind(Kind::New) }",
+            "script { enum Kind { Old, New } }\nk: Kind = Old\n"
+                    + "a: int = ${ match self.k { Kind::Old => 1 // keep three\n} }");
 
     /**
      * Where the line stands.
