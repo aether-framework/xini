@@ -297,12 +297,24 @@ public sealed interface XiniMode extends LexMode {
             return new Composite(open, this.indent, this.passed, this.closes);
         }
 
+        /**
+         * Returns the state of the same list or map with another number of lines that are known not to end it.
+         *
+         * @param lines number of lines behind the next one
+         * @return the state with that number
+         * @throws IllegalArgumentException if {@code lines} is less than {@link Form#UNREAD}
+         */
         @Override
         @NotNull
         public Composite withPassed(final int lines) {
             return new Composite(this.depth, this.indent, lines, this.closes);
         }
 
+        /**
+         * Returns the state of the same list or map when it ends only at its closing bracket.
+         *
+         * @return the state that no later line ends
+         */
         @Override
         @NotNull
         public Composite closing() {
@@ -403,12 +415,24 @@ public sealed interface XiniMode extends LexMode {
             return new Script(part, open, this.indent, this.passed, this.closes);
         }
 
+        /**
+         * Returns the state of the same script region with another number of lines that are known not to end it.
+         *
+         * @param lines number of lines behind the next one
+         * @return the state with that number
+         * @throws IllegalArgumentException if {@code lines} is less than {@link Form#UNREAD}
+         */
         @Override
         @NotNull
         public Script withPassed(final int lines) {
             return new Script(this.region, this.depth, this.indent, lines, this.closes);
         }
 
+        /**
+         * Returns the state of the same script region when it ends only at its closing bracket.
+         *
+         * @return the state that no later line ends
+         */
         @Override
         @NotNull
         public Script closing() {
