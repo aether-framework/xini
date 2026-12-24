@@ -48,7 +48,7 @@ public enum XiniSyntaxCodes implements CodeDeclaration {
      * Reports a marker whose version spelling or trailing text is malformed.
      */
     MALFORMED_MARKER(CodeSpec.of("XINI0002", Severity.ERROR, "malformed `#xini` marker",
-            "`#xini` needs a version, such as `#xini 1`")),
+            "{problem}")),
 
     /**
      * Reports a marker outside the only permitted marker positions.

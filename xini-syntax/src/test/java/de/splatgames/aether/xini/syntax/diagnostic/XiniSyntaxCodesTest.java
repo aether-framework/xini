@@ -123,8 +123,9 @@ class XiniSyntaxCodesTest {
                 () -> assertThat(XiniSyntaxCodes.UNSUPPORTED_VERSION.message(
                         Arg.code("version", "2"), Arg.code("max", "1")).toPlainString())
                         .isEqualTo("unsupported XINI version `2`; this library supports up to `1`"),
-                () -> assertThat(XiniSyntaxCodes.MALFORMED_MARKER.message().toPlainString())
-                        .isEqualTo("`#xini` needs a version, such as `#xini 1`"),
+                () -> assertThat(XiniSyntaxCodes.MALFORMED_MARKER.message(
+                        Arg.text("problem", "`#xini` needs a version")).toPlainString())
+                        .isEqualTo("`#xini` needs a version"),
                 () -> assertThat(XiniSyntaxCodes.MISPLACED_MARKER.message().toPlainString())
                         .isEqualTo("`#xini` must be on the first line of the file, or on the second after a `#!` line"),
                 () -> assertThat(XiniSyntaxCodes.MARKER_IS_COMMENT.message(Arg.number("line", 3)).toPlainString())

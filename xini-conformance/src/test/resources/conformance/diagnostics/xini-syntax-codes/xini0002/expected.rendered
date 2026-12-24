@@ -1,4 +1,4 @@
-error[XINI0002]: `#xini` needs a version, such as `#xini 1`
+error[XINI0002]: `#xini` needs a version, such as `#xini 1` or `#xini 1.1`
  --> mem:/app.xini:1:1
   |
 1 | #xini
