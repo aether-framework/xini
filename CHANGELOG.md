@@ -76,6 +76,8 @@ change what is marked experimental; each such change is listed here with the ste
   may need quotes, as in `"max conn"`. Java code that reads the key by its name is not found; the editor reminds you to
   change the application too.
   In IntelliJ IDEA rename is *Shift+F6*.
+  There, nothing is renamed when one of the files is read-only, in an excluded folder or not part of the project; a
+  message names the file.
 - *Rename* and *Find references* work on the symbol of a `#define`: they reach its `#define` and `#undef` lines, the
   conditions, values such as `${SLOW}` and the scripts of that file. A symbol does not cross an `#include`, so other
   files stay as they are. A symbol that only the application or XINI sets cannot be renamed, and neither can one that a
@@ -125,7 +127,9 @@ change what is marked experimental; each such change is listed here with the ste
   In a file with an error, a constant, function or type is grey when its name stands nowhere else in the file.
 - Built-in names have their own colour in scripts, so they differ from functions the file declares itself.
 - Fields, methods, variants, local variables and modules in scripts answer: hovering shows the type or the signature,
-  *Go to definition* opens the declaration, and *Find usages* lists every use, also across files.
+  *Go to definition* opens the declaration, and *Find usages* lists every use, also across files and in files that are
+  not open. When the workspace is too large to search all of it, a name for which nothing was found gives an error and
+  not an empty list.
 - A type of the file that has the name of a built-in type, such as `List`, has the colour, the hover text and the
   definition of the file's own type. At a declaration, an import or a unit with the name of something in the library, the
   hint `XINI7205` says so and shows the path of the one in the library. A name that the file rejected, such as an import

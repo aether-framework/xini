@@ -17,6 +17,10 @@
 package de.splatgames.aether.xini.lsp.navigation;
 
 import de.splatgames.aether.nodes.control.Cancellation;
+import de.splatgames.aether.nodes.ide.Analysis;
+import de.splatgames.aether.nodes.ide.FeatureContext;
+import de.splatgames.aether.nodes.ide.FileId;
+import de.splatgames.aether.nodes.ide.ParsedFile;
 import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.SourceUnit;
@@ -69,6 +73,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 /**
  * Finds the files of a workspace that can include a document, directly or through other files.
@@ -185,6 +190,50 @@ public final class IncludingFiles {
      */
     public IncludingFiles() {
         // files are read by the first search
+    }
+
+    /**
+     * Returns the texts of the open files.
+     *
+     * @param context the context of a request
+     * @param unread is told the path of a file whose text is not known
+     * @return the open files, or {@code null} when the text of one is not known
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    @Unmodifiable
+    static List<Open> open(@NotNull final FeatureContext context, @NotNull final Consumer<? super String> unread) {
+        final Analysis analysis = context.analysis();
+        final List<Open> open = new ArrayList<>();
+        for (final FileId file : analysis.openFiles()) {
+            context.cancellation().checkCancelled();
+            final ParsedFile parsed = context.syntax(file);
+            if (parsed == null) {
+                unread.accept(analysis.path(file).value());
+                return null;
+            }
+            open.add(new Open(analysis.path(file), parsed.text()));
+        }
+        return List.copyOf(open);
+    }
+
+    /**
+     * Returns the folders of the workspace on this machine.
+     *
+     * @param context the context of a request
+     * @return the folders, without addresses that name no local folder
+     */
+    @NotNull
+    @Unmodifiable
+    static List<Path> folders(@NotNull final FeatureContext context) {
+        final List<Path> folders = new ArrayList<>();
+        for (final VfsPath folder : context.folders()) {
+            final Path path = folder.resource().toPath();
+            if (path != null) {
+                folders.add(path);
+            }
+        }
+        return List.copyOf(folders);
     }
 
     /**

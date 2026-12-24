@@ -29,6 +29,7 @@ import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
+import de.splatgames.aether.xini.script.type.PreludeNames;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.kind.XiniKindSets;
 import de.splatgames.aether.xini.syntax.view.script.declaration.ConstDeclView;
@@ -60,7 +61,7 @@ import java.util.regex.Pattern;
  * <p>A symbol lives in one file. Directives name nothing but symbols and a value {@code ${NAME}} whose name the file
  * defines reads that symbol, so both change in every branch. In a script a name can mean many things, so only the
  * places that the load resolved to the symbol change and every other place with the name that has no known meaning
- * refuses the rename.
+ * refuses the rename. A value that a condition can turn into a read of something else refuses it too.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -145,10 +146,21 @@ final class RenameSymbols {
     private final Set<String> defined = new HashSet<>();
 
     /**
+     * Whether a branch of a condition holds a directive or a whole value with the present name, or a declaration of it.
+     */
+    private boolean branched;
+
+    /**
      * The starts of the places that read another symbol, whose name can begin like the renamed one.
      */
     @NotNull
     private final Set<Integer> longer = new HashSet<>();
+
+    /**
+     * The values that are nothing but the present name, whatever they read.
+     */
+    @NotNull
+    private final List<TextRange> whole = new ArrayList<>();
 
     /**
      * Declarations and uses of something else with the present name.
@@ -320,6 +332,7 @@ final class RenameSymbols {
             if (occurrence.defines()) {
                 this.defined.add(occurrence.name());
             }
+            this.branched |= occurrence.name().equals(this.name) && this.isBranched(occurrence.range());
             if (occurrence.name().equals(this.newName)) {
                 this.obstacle(occurrence.range(), "`" + this.newName + "` is a symbol of this file already, so nothing "
                         + "was renamed.");
@@ -338,6 +351,10 @@ final class RenameSymbols {
     private void values() {
         for (final PreprocessorSymbols.Occurrence value : PreprocessorSymbols.values(this.document,
                 this.load.cancellation())) {
+            if (value.name().equals(this.name)) {
+                this.branched |= this.isBranched(value.range());
+                this.whole.add(value.range());
+            }
             if (value.name().equals(this.newName)) {
                 this.obstacle(value.range(), "`" + this.newName + "` is read here already and would mean this symbol, "
                         + "so nothing was renamed.");
@@ -361,6 +378,7 @@ final class RenameSymbols {
         final String[] fresh = this.newName.split("\\.");
         final Pattern hidden = Pattern.compile("(?<![\\w.])" + Pattern.quote(this.name) + "(?!\\w)");
         final List<SyntaxToken> declared = new ArrayList<>();
+        boolean other = PreludeNames.minorOf(this.name) != PreludeNames.ABSENT;
         SyntaxToken start = null;
         final Set<Integer> done = new HashSet<>(this.places.keySet());
         int count = 0;
@@ -375,6 +393,10 @@ final class RenameSymbols {
             }
             if (declares(token)) {
                 final String text = ScriptIdentifiers.normalize(token.text());
+                if (text.equals(old[0])) {
+                    other = true;
+                    this.branched |= this.isBranched(token.range());
+                }
                 if (text.equals(this.newName)) {
                     this.obstacle(token.range(), "`" + this.newName + "` is declared in this file, and a symbol cannot "
                             + "have the name of a declaration, so nothing was renamed.");
@@ -386,7 +408,8 @@ final class RenameSymbols {
                 continue;
             }
             if (!ScriptSites.inScript(token.parent())) {
-                if (isBroken(token) && hidden.matcher(token.text()).find()) {
+                if ((isBroken(token) || PreprocessorSymbols.isMalformed(token))
+                        && hidden.matcher(token.text()).find()) {
                     this.obstacle(token.range(), "`" + this.name + "` also stands here, and an error in this file "
                             + "hides what it means.");
                 }
@@ -399,6 +422,10 @@ final class RenameSymbols {
                     this.taken(token, known);
                 }
             }
+        }
+        if (other && this.branched && !this.whole.isEmpty()) {
+            this.obstacle(this.whole.getFirst(), "`" + this.name + "` has another meaning in this file too, and a "
+                    + "condition decides which of the two is read here, so nothing was renamed.");
         }
         if (conditional && !(this.reads.isEmpty() && this.rivals.isEmpty())) {
             for (final SyntaxToken rival : declared.isEmpty() ? this.rivals : declared) {
@@ -480,6 +507,16 @@ final class RenameSymbols {
             }
         }
         return false;
+    }
+
+    /**
+     * Reports whether a place stands in a branch of a condition, active or not.
+     *
+     * @param range the place
+     * @return whether it does
+     */
+    private boolean isBranched(@NotNull final TextRange range) {
+        return this.items.isConditional(range.start());
     }
 
     /**

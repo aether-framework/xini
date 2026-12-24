@@ -25,6 +25,7 @@ import com.intellij.openapi.fileTypes.FileType;
 import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.tree.IElementType;
+import com.intellij.util.text.CharArrayUtil;
 import de.splatgames.aether.xini.intellij.lang.XiniElementTypes;
 import de.splatgames.aether.xini.intellij.lang.XiniPsiFile;
 import de.splatgames.aether.xini.intellij.lang.XiniPsiLanguage;
@@ -159,17 +160,24 @@ public final class XiniBracketHandler extends TypedHandlerDelegate {
      *
      * @param document text
      * @param start offset behind the opening bracket
-     * @return {@code true} when neither a script nor a closing bracket follows on the line
+     * @return {@code true} when neither a script nor a closing bracket follows on the line, or another script follows
+     *         first
      */
     private static boolean isUnclosed(@NotNull final Document document, final int start) {
         final CharSequence text = document.getCharsSequence();
         final int end = document.getLineEndOffset(document.getLineNumber(start));
-        if (start < end && ENDS.indexOf(text.charAt(start)) < 0) {
+        if (start < end && ENDS.indexOf(text.charAt(start)) < 0 && !CharArrayUtil.regionMatches(text, start, "\\{")) {
             return false;
         }
         for (int offset = start; offset < end && text.charAt(offset) != '"'; offset++) {
             if (text.charAt(offset) == '}') {
                 return false;
+            }
+            if (text.charAt(offset) == '\\') {
+                if (CharArrayUtil.regionMatches(text, offset, "\\{")) {
+                    return true;
+                }
+                offset++;
             }
         }
         return true;

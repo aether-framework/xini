@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.xini.intellij.usages;
 
+import com.intellij.codeInsight.hint.HintManager;
 import com.intellij.openapi.actionSystem.ActionManager;
 import com.intellij.openapi.actionSystem.ActionUiKind;
 import com.intellij.openapi.actionSystem.AnAction;
@@ -27,28 +28,39 @@ import com.intellij.openapi.actionSystem.ex.ActionUtil;
 import com.intellij.openapi.actionSystem.ex.AnActionListener;
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext;
 import com.intellij.openapi.application.ApplicationManager;
-import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.fileEditor.FileEditorManager;
+import com.intellij.openapi.progress.ProgressIndicator;
+import com.intellij.openapi.progress.Task;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
-import com.intellij.util.concurrency.AppExecutorUtil;
+import de.splatgames.aether.xini.intellij.XiniLibrary;
+import de.splatgames.aether.xini.intellij.XiniServerFiles;
 import de.splatgames.aether.xini.intellij.lang.XiniPsiFile;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Repeats Go to Declaration on a use when the language server was still starting.
+ * Repeats Go to Declaration on a use when the language server did not know the file yet.
  *
- * <p>The platform asks only a server that runs, so right after opening a file it would answer that there is no
- * declaration. As soon as the server can answer, the action runs once more, unless the user has typed or moved the
- * caret by then. A declared name needs no second run, because the search for its uses waits by itself.
+ * <p>The platform asks only a server that knows the file, so right after opening it the answer would be that there is
+ * no declaration. That message is taken away before it is painted. As soon as the server can answer, the action runs
+ * once more, unless the user has typed or moved the caret by then. When it cannot, a message says why, at once for a
+ * file that is not part of the project. A declared name needs no second run, because the search for its uses waits by
+ * itself.
  *
  * @author Erik Pförtner
  * @since 0.2.0
  */
 public final class XiniStartingNavigation implements AnActionListener {
+
+    /**
+     * What the user can do after a message.
+     */
+    @NotNull
+    private static final String AGAIN = "Try again";
 
     /**
      * Creates the listener.
@@ -69,34 +81,69 @@ public final class XiniStartingNavigation implements AnActionListener {
         final Project project = event.getProject();
         final Editor editor = event.getData(CommonDataKeys.EDITOR);
         if (project == null || editor == null || !result.isPerformed()
-                || action != ActionManager.getInstance().getAction(IdeActions.ACTION_GOTO_DECLARATION)
-                || ServerStart.isRunning(project)) {
+                || action != ActionManager.getInstance().getAction(IdeActions.ACTION_GOTO_DECLARATION)) {
             return;
         }
         final PsiFile file = PsiDocumentManager.getInstance(project).getPsiFile(editor.getDocument());
         if (!(file instanceof XiniPsiFile)) {
             return;
         }
+        final XiniServerFiles files = XiniServerFiles.of(project);
+        final VirtualFile place = file.getViewProvider().getVirtualFile();
+        // The plugin itself knows the names in a text of the library.
+        if (XiniLibrary.address(place) != null || files.client(place) != null) {
+            return;
+        }
         final int offset = editor.getCaretModel().getOffset();
+        if (isDeclared(file, offset)) {
+            return;
+        }
+        HintManager.getInstance().hideAllHints();
+        if (!files.isPart(place)) {
+            XiniServerFiles.show(editor, files.reason(place, AGAIN));
+            return;
+        }
         final long stamp = editor.getDocument().getModificationStamp();
-        final String place = event.getPlace();
-        AppExecutorUtil.getAppExecutorService().execute(() -> {
-            if (ReadAction.compute(() -> project.isDisposed() || isDeclared(file, offset))
-                    || !ServerStart.await(project, file, offset)) {
-                return;
+        final String origin = event.getPlace();
+        final Task wait = new Task.Backgroundable(project, "Waiting for the XINI Language Server", true) {
+
+            /**
+             * Whether the server can answer.
+             */
+            private boolean ready;
+
+            /**
+             * Waits for the server.
+             *
+             * @param indicator the indicator, which the user can cancel
+             */
+            @Override
+            public void run(@NotNull final ProgressIndicator indicator) {
+                this.ready = files.await(place) != null;
             }
-            ApplicationManager.getApplication().invokeLater(() -> {
-                if (!editor.isDisposed() && editor.getCaretModel().getOffset() == offset
-                        && editor.getDocument().getModificationStamp() == stamp
-                        && FileEditorManager.getInstance(project).getSelectedTextEditor() == editor) {
-                    ActionUtil.performAction(action, AnActionEvent.createEvent(action, SimpleDataContext.builder()
-                            .add(CommonDataKeys.PROJECT, project).add(CommonDataKeys.EDITOR, editor)
-                            .add(CommonDataKeys.PSI_FILE, file)
-                            .add(CommonDataKeys.VIRTUAL_FILE, file.getVirtualFile()).build(), null, place,
-                            ActionUiKind.NONE, null));
+
+            /**
+             * Runs the action again or says why not.
+             */
+            @Override
+            public void onSuccess() {
+                if (editor.isDisposed() || editor.getCaretModel().getOffset() != offset
+                        || editor.getDocument().getModificationStamp() != stamp
+                        || FileEditorManager.getInstance(project).getSelectedTextEditor() != editor) {
+                    return;
                 }
-            }, project.getDisposed());
-        });
+                if (!this.ready) {
+                    XiniServerFiles.show(editor, files.reason(place, AGAIN));
+                    return;
+                }
+                ActionUtil.performAction(action, AnActionEvent.createEvent(action, SimpleDataContext.builder()
+                        .add(CommonDataKeys.PROJECT, project).add(CommonDataKeys.EDITOR, editor)
+                        .add(CommonDataKeys.PSI_FILE, file).add(CommonDataKeys.VIRTUAL_FILE, place).build(), null,
+                        origin, ActionUiKind.NONE, null));
+            }
+        };
+        // The platform allows no task before the action has ended.
+        ApplicationManager.getApplication().invokeLater(wait::queue, project.getDisposed());
     }
 
     /**

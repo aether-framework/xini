@@ -16,10 +16,7 @@
 
 package de.splatgames.aether.xini.lsp.navigation;
 
-import de.splatgames.aether.nodes.ide.Analysis;
 import de.splatgames.aether.nodes.ide.FeatureContext;
-import de.splatgames.aether.nodes.ide.FileId;
-import de.splatgames.aether.nodes.ide.ParsedFile;
 import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.ide.rename.RenameRefusal;
 import de.splatgames.aether.nodes.source.ResourceId;
@@ -289,14 +286,12 @@ final class RenameScope {
      * @param spent tells whether the time is over
      */
     private void spread(@NotNull final BooleanSupplier spent) {
-        final List<IncludingFiles.Open> open = this.openFiles();
-        final List<Path> folders = new ArrayList<>();
-        for (final VfsPath folder : this.context.folders()) {
-            final Path path = folder.resource().toPath();
-            if (path != null) {
-                folders.add(path);
-            }
+        final List<IncludingFiles.Open> open = IncludingFiles.open(this.context,
+                (@NotNull final String file) -> this.refusal = unread(file));
+        if (open == null) {
+            return;
         }
+        final List<Path> folders = IncludingFiles.folders(this.context);
         while (this.refusal == null && !(this.waiting.isEmpty() && this.further.isEmpty())) {
             this.context.cancellation().checkCancelled();
             if (!this.further.isEmpty()) {
@@ -307,8 +302,8 @@ final class RenameScope {
                 this.open(this.further.remove(), true);
                 continue;
             }
-            final IncludingFiles.Found found = IncludingFiles.SHARED.find(VfsPath.of(this.waiting.remove()), open,
-                    folders, this.context.cancellation(), spent);
+            final IncludingFiles.Found found = IncludingFiles.SHARED.find(VfsPath.of(this.waiting.remove()),
+                    open, folders, this.context.cancellation(), spent);
             final long more = found.roots().stream().filter(root -> !this.roots.contains(root)).count();
             if (!found.complete()) {
                 this.refusal = spent.getAsBoolean() ? this.late() : RenameRefusal.of(IncludingFiles.TOO_MANY
@@ -345,28 +340,6 @@ final class RenameScope {
     private static RenameRefusal tooMany(final long files) {
         return RenameRefusal.of("At least " + files + " files can use this name, and one rename reads at most "
                 + MAX_ROOTS + ", so nothing was renamed.");
-    }
-
-    /**
-     * Returns the texts of the open files, and refuses the rename if one of them cannot be read.
-     *
-     * @return the open files
-     */
-    @NotNull
-    @Unmodifiable
-    private List<IncludingFiles.Open> openFiles() {
-        final Analysis analysis = this.context.analysis();
-        final List<IncludingFiles.Open> open = new ArrayList<>();
-        for (final FileId file : analysis.openFiles()) {
-            this.context.cancellation().checkCancelled();
-            final ParsedFile parsed = this.context.syntax(file);
-            if (parsed == null) {
-                this.refusal = unread(analysis.path(file).value());
-                return List.of();
-            }
-            open.add(new IncludingFiles.Open(analysis.path(file), parsed.text()));
-        }
-        return List.copyOf(open);
     }
 
     /**

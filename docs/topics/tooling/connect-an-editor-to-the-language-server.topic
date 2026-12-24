@@ -161,7 +161,8 @@
             <li>The keys of a <code>Map</code> are data and stay as they are. A name that a script puts together from
                 parts, or takes from the value of a key, is not found.</li>
             <li>A symbol of <code>#define</code> changes in its own file only, because no other file can read it. A
-                symbol that your application sets cannot be renamed.</li>
+                symbol that your application sets cannot be renamed, nor one whose value <code>${NAME}</code> may mean
+                something else under another condition.</li>
         </list>
         <p>A key or section of more than one word needs quotes, as in <code>"max conn"</code>.</p>
     </chapter>

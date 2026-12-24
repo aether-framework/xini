@@ -145,8 +145,8 @@ final class XiniReferencesTest {
     }
 
     @Test
-    @DisplayName("at most eight other open documents are searched")
-    void atMostEightRoots() {
+    @DisplayName("every one of ten open documents that include the file is searched")
+    void everyOpenIncluder() {
         try (XiniAnalysis fixture = XiniAnalysis.open(
                 INCLUDED, "#xini 1\nx = 1\n", XiniLanguageFeatures.create(), new MapFileLoader())) {
             for (int index = 0; index < 10; index++) {
@@ -155,7 +155,7 @@ final class XiniReferencesTest {
             final Set<FileId> files = references(fixture, 8, true).stream()
                     .map(FileRange::file)
                     .collect(Collectors.toSet());
-            assertThat(files).hasSize(9).contains(fixture.file());
+            assertThat(files).hasSize(11).contains(fixture.file());
         }
     }
 
@@ -261,6 +261,19 @@ final class XiniReferencesTest {
                     new FileRange(fixture.file(), TextRange.of(71, 72)),
                     new FileRange(fixture.file(), TextRange.of(96, 97)),
                     new FileRange(fixture.file(), TextRange.of(113, 114)));
+        }
+    }
+
+    @Test
+    @DisplayName("a value that may read the symbol is listed, and a name that no symbol can have is none")
+    void readsThatAreNotSureAreFound() {
+        try (XiniAnalysis fixture = XiniAnalysis.open(INCLUDED, "#xini 1\n#scripts allow\n#define S 1\n#undef S\n"
+                + "script { const S: int = 5; }\n#ifdef P\nb = ${S}\n#endif\n#define T(x) x\n#ifdef T(x)\n#endif\n",
+                XiniLanguageFeatures.create(), new MapFileLoader())) {
+            assertThat(references(fixture, 31, false)).containsExactly(
+                    new FileRange(fixture.file(), TextRange.of(42, 43)),
+                    new FileRange(fixture.file(), TextRange.of(88, 89)));
+            assertThat(references(fixture, 106, true)).isEmpty();
         }
     }
 
