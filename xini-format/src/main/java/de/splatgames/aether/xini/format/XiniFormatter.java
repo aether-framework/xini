@@ -41,6 +41,8 @@ import de.splatgames.aether.xini.syntax.LevelDetection;
 import de.splatgames.aether.xini.syntax.XiniLanguage;
 import de.splatgames.aether.xini.syntax.XiniLevel;
 import de.splatgames.aether.xini.syntax.XiniParse;
+import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
+import de.splatgames.aether.xini.syntax.diagnostic.XiniValueSyntaxCodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKindSets;
 import de.splatgames.aether.xini.syntax.profile.XiniProfile;
 import org.jetbrains.annotations.Contract;
@@ -216,8 +218,8 @@ public final class XiniFormatter {
      * always retained because leading indentation changes its continuation semantics. Script layout follows the
      * structure already present in {@code parse}; a parse made with {@code XiniParseOptions.defaults()} keeps all
      * script forms verbatim. XINI syntax errors retain their outermost non-root regions, and the whole file where
-     * another layout would change what its lines mean. Every changed result has line-aligned edits in input
-     * coordinates.
+     * a closing bracket is missing and another layout would change what its lines mean. Every changed result has
+     * line-aligned edits in input coordinates.
      *
      * @param parse parse whose language, profile, unit and tree are retained
      * @param cancellation token checked throughout proportional work
@@ -268,9 +270,6 @@ public final class XiniFormatter {
             return refused(input, level, diagnostics);
         }
         if (hasBug(diagnostics, cancellation)) {
-            if (parse.hasErrors()) {
-                return keptWhole(parse);
-            }
             return refused(input, level, diagnostics);
         }
 
@@ -286,7 +285,7 @@ public final class XiniFormatter {
                     first.text(),
                     second.text(),
                     cancellation);
-            if (failure != null && parse.hasErrors()) {
+            if (failure != null && hasUnclosedForm(parse, cancellation)) {
                 return keptWhole(parse);
             }
             if (failure != null) {
@@ -493,7 +492,25 @@ public final class XiniFormatter {
     }
 
     /**
-     * Keeps a file with syntax errors as it is, because another layout would change what its lines mean.
+     * Reports whether a list, map or script region of a file lacks its closing bracket.
+     *
+     * @param parse parse of the unchanged input
+     * @param cancellation token checked during the scan
+     * @return whether the indentation of its lines decides where a form ends
+     */
+    private static boolean hasUnclosedForm(@NotNull final XiniParse parse, @NotNull final Cancellation cancellation) {
+        for (final Diagnostic diagnostic : parse.diagnostics()) {
+            cancellation.checkCancelled();
+            if (diagnostic.code() == XiniValueSyntaxCodes.UNCLOSED_COLLECTION
+                    || diagnostic.code() == XiniScriptSyntaxCodes.UNTERMINATED_REGION) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Keeps a file with a missing closing bracket as it is, because another layout would change what its lines mean.
      *
      * <p>The indentation of the lines below decides where a list, map or block without its closing bracket ends.
      *
