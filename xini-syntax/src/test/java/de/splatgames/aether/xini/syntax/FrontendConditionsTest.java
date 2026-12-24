@@ -145,11 +145,11 @@ final class FrontendConditionsTest {
         final Diagnostic atEnd = rewrite(script, locationless, Cancellation.NONE).get(0);
 
         assertThat(inside.code().id()).isEqualTo("XINI2100");
-        assertThat(inside.message().toPlainString()).isEqualTo("expected a different token, found ident");
+        assertThat(inside.message().toPlainString()).isEqualTo("unexpected name");
         assertThat(atEnd.code().id()).isEqualTo("XINI2100");
         assertThat(atEnd.anchorSpan()).isEqualTo(Span.of(script.unit().id(), 11, 11));
         assertThat(atEnd.message().toPlainString())
-                .isEqualTo("expected a different token, found the end of the input")
+                .isEqualTo("unexpected end of the input")
                 .doesNotContain("source text");
     }
 

@@ -487,7 +487,7 @@ FILE@0..46
               BARE_VALUE@45..46 "1"
   EOF@46..46 ""
 error[XINI1712]@8..11: `#if` is not closed by `#endif`
-error[XINI1720]@16..22: this condition is not valid: expected an operator or the end of the line, found identifier
+error[XINI1720]@16..22: this condition is not valid: expected an operator or the end of the line, found a name
 ===
 row-15
 :ok

@@ -25,6 +25,7 @@ import de.splatgames.aether.nodes.parse.CompletedMarker;
 import de.splatgames.aether.nodes.parse.Marker;
 import de.splatgames.aether.nodes.parse.Parser;
 import de.splatgames.aether.nodes.parse.grammar.ParserBase;
+import de.splatgames.aether.xini.syntax.diagnostic.ExpectedTexts;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.kind.XiniKindSets;
@@ -1393,8 +1394,7 @@ final class ScriptRules extends ParserBase<XiniKind> {
                                   @NotNull final String help) {
         final String found = XiniKind.of(this.parser().tokens().kind(index)).kind().display();
         this.context.report(Diagnostic.builder(XiniScriptSyntaxCodes.EXPECTED_SYNTAX,
-                        XiniScriptSyntaxCodes.EXPECTED_SYNTAX.message(
-                                Arg.text("expected", expected), Arg.text("found", found)))
+                        ExpectedTexts.expected(XiniScriptSyntaxCodes.EXPECTED_SYNTAX, expected, found))
                 .label(Label.primary(this.context.span(index)))
                 .help(help)
                 .build());

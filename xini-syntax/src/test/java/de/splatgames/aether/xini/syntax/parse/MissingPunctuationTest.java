@@ -111,7 +111,7 @@ final class MissingPunctuationTest {
                 ScriptParseSupport.parse("script { const S: int = 1 const T: int = 2; }\n");
 
         assertThat(parsed.diagnostics()).containsExactly("XINI2100@26..31");
-        assertThat(parsed.reported().getFirst().message().toPlainString()).isEqualTo("expected `;`, found `const`");
+        assertThat(parsed.reported().getFirst().message().toPlainString()).isEqualTo("missing `;` before `const`");
     }
 
     /**
