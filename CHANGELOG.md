@@ -50,6 +50,28 @@ change what is marked experimental; each such change is listed here with the ste
   hint `XINI7205` says so and shows the path of the one in the library. A name that the file rejected, such as an import
   of an item without `pub`, has no hint.
 - Fields of structs and enum variants have a colour entry of their own, so a colour scheme can tell them from keys.
+- Typing in IntelliJ IDEA works as in Java. Comment actions write `;` in data and `//` or `/* */` in scripts. Brackets and
+  quotes close themselves, and a third quote opens a text block. Enter indents between brackets and continues comments,
+  and a closing bracket moves below the line that it closes. Backspace takes a pair back, and lines pasted into a comment
+  stay in the comment.
+- IntelliJ IDEA knows the structure of XINI files: the plugin reads them with XINI's own parser. Problems and navigation
+  still come from the language server.
+- *Extend Selection* in IntelliJ IDEA grows from a name over the expression, the statement and the block to the whole
+  function, key or section, and then takes the comments above it. It works before the language server has started.
+- *Move Statement Up* and *Move Statement Down* in IntelliJ IDEA move a whole key, section, function or statement with
+  its comments and attributes. Nothing happens where the move would change what the file means, so a key never leaves
+  its section; *Move Line Up* and *Move Line Down* still take a line over a header. A blank line moves past the whole
+  declaration beside it, and several carets move as one block or not at all.
+- The structure view, the breadcrumbs and the sticky lines in IntelliJ IDEA show the functions and types in scripts, and
+  the condition of an `#if` branch in grey behind what stands in it. They are there before the language server has
+  started, and files of the XINI library have them too.
+- Functions, types and the blocks in functions fold in IntelliJ IDEA too, and a folded function or type keeps its first
+  line.
+- IntelliJ IDEA highlights the name at the caret wherever the file uses it.
+- IntelliJ IDEA colours keys, sections, values, comments and keywords as soon as a file opens and while you type, also
+  without the language server. The server adds the colours of names in scripts, types and units.
+- Editors that use the language server also highlight the symbols of the preprocessor, where `#define` and `#undef`
+  name them and where conditions test them.
 
 📝 **Language**
 
@@ -121,6 +143,7 @@ change what is marked experimental; each such change is listed here with the ste
 
 ### 🔄 Changed
 
+- IntelliJ IDEA checks the spelling in XINI files only in comments, no longer in keys, values and scripts.
 - A report with shortened messages, which you get for a failed load of a file that may contain a `secret`, ends with a
   note that says so and points to the editor. The output of `--diagnostic-format short` has no notes, so it has not
   this one either.

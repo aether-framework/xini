@@ -17,22 +17,33 @@
 package de.splatgames.aether.xini.intellij;
 
 import com.intellij.platform.lsp.api.customization.LspCustomization;
+import com.intellij.platform.lsp.api.customization.LspDocumentHighlightsCustomizer;
+import com.intellij.platform.lsp.api.customization.LspDocumentSymbolCustomizer;
+import com.intellij.platform.lsp.api.customization.LspDocumentSymbolDisabled;
+import com.intellij.platform.lsp.api.customization.LspFoldingRangeCustomizer;
+import com.intellij.platform.lsp.api.customization.LspFoldingRangeDisabled;
+import com.intellij.platform.lsp.api.customization.LspSelectionRangeCustomizer;
+import com.intellij.platform.lsp.api.customization.LspSelectionRangeDisabled;
 import com.intellij.platform.lsp.api.customization.LspSemanticTokensCustomizer;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Customizes the XINI language client: semantic tokens use {@code XiniSemanticTokensSupport}.
+ * Customizes the XINI language client: semantic tokens use {@code XiniSemanticTokensSupport}, and highlights of the
+ * name at the caret use {@code XiniDocumentHighlightsSupport}. The selection ranges, the outline and the folds of the
+ * server are off, because {@code XiniSelectionHandler}, {@code XiniStructureViewFactory} and {@code XiniFolding} find
+ * them in the tree.
  *
  * <p>Every other customizer - diagnostics, hover, navigation, formatting and the rest - stays the platform default. The
  * customization members take and return plain strings and platform types, so the plugin needs no LSP4J type.
  *
- * <p>The single support instance is created with the customization and returned on every call; it holds no state and
- * is thread-safe.
+ * <p>The support instances are created with the customization and returned on every call; they hold no state and
+ * are thread-safe.
  *
  * @author Erik Pförtner
  * @since 0.1.0
  * @see XiniClientDescriptor
  * @see XiniSemanticTokensSupport
+ * @see XiniDocumentHighlightsSupport
  */
 final class XiniLspCustomization extends LspCustomization {
 
@@ -41,6 +52,14 @@ final class XiniLspCustomization extends LspCustomization {
      */
     @NotNull
     private final XiniSemanticTokensSupport semanticTokens = new XiniSemanticTokensSupport();
+
+    /**
+     * Support that asks the server where the name at the caret is used.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    private final XiniDocumentHighlightsSupport highlights = new XiniDocumentHighlightsSupport();
 
     /**
      * Creates the customization of the XINI client.
@@ -57,5 +76,57 @@ final class XiniLspCustomization extends LspCustomization {
     @NotNull
     public LspSemanticTokensCustomizer getSemanticTokensCustomizer() {
         return this.semanticTokens;
+    }
+
+    /**
+     * Turns the selection ranges of the server off.
+     *
+     * <p>The server knows no parts of a script, and the platform waits only a tenth of a second for its answer.
+     *
+     * @return the platform's mark for a feature that is off
+     * @since 0.2.0
+     */
+    @Override
+    @NotNull
+    public LspSelectionRangeCustomizer getSelectionRangeCustomizer() {
+        return LspSelectionRangeDisabled.INSTANCE;
+    }
+
+    /**
+     * Returns the support for the highlights of the name at the caret.
+     *
+     * @return the same {@code XiniDocumentHighlightsSupport} on every call
+     * @since 0.2.0
+     */
+    @Override
+    @NotNull
+    public LspDocumentHighlightsCustomizer getDocumentHighlightsCustomizer() {
+        return this.highlights;
+    }
+
+    /**
+     * Turns the outline of the server off.
+     *
+     * <p>The server lists nothing in a script, and the tree is there before the server has started.
+     *
+     * @return the platform's mark for a feature that is off
+     * @since 0.2.0
+     */
+    @Override
+    @NotNull
+    public LspDocumentSymbolCustomizer getDocumentSymbolCustomizer() {
+        return LspDocumentSymbolDisabled.INSTANCE;
+    }
+
+    /**
+     * Turns the folds of the server off, because the same part would fold twice.
+     *
+     * @return the platform's mark for a feature that is off
+     * @since 0.2.0
+     */
+    @Override
+    @NotNull
+    public LspFoldingRangeCustomizer getFoldingRangeCustomizer() {
+        return LspFoldingRangeDisabled.INSTANCE;
     }
 }

@@ -21,7 +21,7 @@
         Language support for XINI, the extended INI configuration format, served by the XINI language server:
         diagnostics, semantic highlighting that takes its colours from the Java colours of the colour scheme, with
         colours of its own for GitHub Dark (Material) (adjustable under Settings | Editor | Color Scheme | XINI),
-        document structure, folding, hover, go to declaration, find usages, highlighting of the name under the caret
+        structure view, breadcrumbs, sticky lines, folding, hover, go to declaration, find usages, highlighting of the name under the caret
         and formatting for <code>*.xini</code> files. The modules of the XINI library are listed under External
         Libraries, with colours, documentation and navigation. Documentation comments have the rendered view of the
         IDE. The server does not provide completion, rename or code actions.
@@ -38,16 +38,29 @@
         <fileType name="XINI"
                   implementationClass="de.splatgames.aether.xini.intellij.XiniFileType"
                   fieldName="INSTANCE"
+                  language="XINI"
                   extensions="xini"/>
+        <lang.parserDefinition language="XINI"
+                               implementationClass="de.splatgames.aether.xini.intellij.lang.XiniParserDefinition"/>
+        <lang.syntaxHighlighterFactory language="XINI"
+                                       implementationClass="de.splatgames.aether.xini.intellij.XiniHighlighterFactory"/>
+        <spellchecker.support language="XINI"
+                              implementationClass="com.intellij.spellchecker.tokenizer.SpellcheckingStrategy"/>
+        <extendWordSelectionHandler
+                implementation="de.splatgames.aether.xini.intellij.moving.XiniSelectionHandler"/>
+        <basicWordSelectionFilter
+                implementation="de.splatgames.aether.xini.intellij.moving.XiniWordFilter"/>
+        <statementUpDownMover
+                implementation="de.splatgames.aether.xini.intellij.moving.XiniMover"
+                id="xini" order="first"/>
         <platform.lsp.integrationProvider
                 implementation="de.splatgames.aether.xini.intellij.XiniLspIntegrationProvider"/>
         <colorSettingsPage implementation="de.splatgames.aether.xini.intellij.XiniColorSettingsPage"/>
         <additionalTextAttributes scheme="GitHub Dark (Material)" file="colorSchemes/XiniGitHubDarkMaterial.xml"/>
+        <vfs.asyncListener implementation="de.splatgames.aether.xini.intellij.XiniHighlighterFactory$Renames"/>
         <additionalLibraryRootsProvider implementation="de.splatgames.aether.xini.intellij.XiniLibraryRootsProvider"/>
         <postStartupActivity implementation="de.splatgames.aether.xini.intellij.XiniLibraryPresence$Search"/>
-        <syntaxHighlighter key="XINI"
-                           factoryClass="de.splatgames.aether.xini.intellij.XiniLibraryHighlighterProvider"/>
-        <psi.referenceContributor language="TEXT"
+        <psi.referenceContributor language="XINI"
                                   implementation="de.splatgames.aether.xini.intellij.XiniLibraryReferences"/>
         <platform.backend.documentation.targetProvider
                 implementation="de.splatgames.aether.xini.intellij.XiniLibraryDocumentation"/>
@@ -55,7 +68,26 @@
                 implementation="de.splatgames.aether.xini.intellij.XiniInlineDocumentation"/>
         <platform.backend.documentation.linkHandler
                 implementation="de.splatgames.aether.xini.intellij.XiniDocLinks"/>
-        <lang.foldingBuilder language="TEXT"
+        <lang.foldingBuilder language="XINI"
                              implementationClass="de.splatgames.aether.xini.intellij.XiniLibraryFolding"/>
+        <lang.foldingBuilder language="XINI"
+                             implementationClass="de.splatgames.aether.xini.intellij.structure.XiniFolding"/>
+        <lang.psiStructureViewFactory language="XINI"
+                implementationClass="de.splatgames.aether.xini.intellij.structure.XiniStructureViewFactory"/>
+        <breadcrumbsInfoProvider implementation="de.splatgames.aether.xini.intellij.structure.XiniBreadcrumbs"/>
+        <lang.commenter language="XINI" implementationClass="de.splatgames.aether.xini.intellij.typing.XiniCommenter"/>
+        <lang.braceMatcher language="XINI"
+                           implementationClass="de.splatgames.aether.xini.intellij.typing.XiniBraceMatcher"/>
+        <lang.quoteHandler language="XINI"
+                           implementationClass="de.splatgames.aether.xini.intellij.typing.XiniQuoteHandler"/>
+        <lineIndentProvider implementation="de.splatgames.aether.xini.intellij.typing.XiniLineIndentProvider"/>
+        <enterBetweenBracesDelegate language="XINI"
+                implementationClass="de.splatgames.aether.xini.intellij.typing.XiniEnterBetweenBraces"/>
+        <enterHandlerDelegate implementation="de.splatgames.aether.xini.intellij.typing.XiniEnterInComment"
+                              order="first"/>
+        <typingActionsExtension implementation="de.splatgames.aether.xini.intellij.typing.XiniTypingActions"/>
+        <typedHandler implementation="de.splatgames.aether.xini.intellij.typing.XiniBracketHandler"/>
+        <backspaceHandlerDelegate implementation="de.splatgames.aether.xini.intellij.typing.XiniBackspaceHandler"/>
+        <copyPastePreProcessor implementation="de.splatgames.aether.xini.intellij.typing.XiniPasteHandler"/>
     </extensions>
 </idea-plugin>
