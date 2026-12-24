@@ -295,6 +295,19 @@ final class QuickFixServerTest {
                         "script {\n    fn one() -> int = 1;\n}\na = ${ one() }\n"),
                 new Fix("Remove the constant `S`", false, "script { const <|>S: int = 1; }\na = 1\n",
                         "script { }\na = 1\n"),
+                new Fix("Remove the constant `S`", false, """
+                        script {
+                            const <|>S: int = 1
+
+                            fn one() -> int = 1;
+                        }
+                        a = ${ one() }
+                        """, """
+                        script {
+                            fn one() -> int = 1;
+                        }
+                        a = ${ one() }
+                        """),
                 new Fix("Remove the type alias `Name`", false,
                         "script {\n    /** About it. */\n    type <|>Name = string;\n}\na = 1\n",
                         "script {\n}\na = 1\n"),

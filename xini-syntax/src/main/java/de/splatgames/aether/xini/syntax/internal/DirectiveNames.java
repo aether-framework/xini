@@ -111,6 +111,19 @@ public final class DirectiveNames {
     }
 
     /**
+     * Reports whether a name belongs to a directive that begins, divides or ends a conditional group.
+     *
+     * @param index canonical declaration index, or {@link #NONE}
+     * @return {@code true} for {@code if}, {@code ifdef}, {@code ifndef}, {@code elif}, {@code else}, {@code endif},
+     *         {@code elifdef} and {@code elifndef}
+     * @since 0.2.0
+     */
+    @Contract(pure = true)
+    public static boolean isConditional(final int index) {
+        return index >= 7 && index <= 12 || index == 17 || index == 18;
+    }
+
+    /**
      * Recognizes a directive name immediately behind a number sign.
      *
      * <p>The name must use canonical case, end at the line boundary or before a blank or opening parenthesis, and must

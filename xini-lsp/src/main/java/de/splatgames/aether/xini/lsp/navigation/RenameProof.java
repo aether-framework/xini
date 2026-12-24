@@ -604,7 +604,8 @@ final class RenameProof {
         }
 
         /**
-         * Moves an offset of the old text.
+         * Moves an offset of the old text. One inside a changed name keeps its distance to the end of the name, because
+         * an error about something missing marks the last character before the gap.
          *
          * @param offset the offset
          * @return the offset in the new text
@@ -619,6 +620,11 @@ final class RenameProof {
                 } else {
                     high = middle;
                 }
+            }
+            if (low < this.starts.length && this.places.get(low).range().start() < offset) {
+                final NamePlace around = this.places.get(low);
+                return this.starts[low]
+                        + Math.max(0, around.replacement().length() - (around.range().end() - offset));
             }
             if (low == 0) {
                 return offset;

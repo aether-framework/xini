@@ -94,6 +94,17 @@ final class RenameProofTest {
     }
 
     @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"T", "Pt", "Coordinates"})
+    @DisplayName("an error that marks the last character of the name is no new error")
+    void keepsAnErrorAtTheEndOfTheName(@NotNull final String name) {
+        try (RenameFixture files = RenameFixture.script(
+                "script { struct ^Point { x: int }\nfn f(p: int) -> Point\nfn g() -> int = 1; }\n")) {
+            assertThat(files.body(name)).isEqualTo("script { struct " + name
+                    + " { x: int }\nfn f(p: int) -> " + name + "\nfn g() -> int = 1; }\n");
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
     @DisplayName("a place whose meaning is not known refuses the rename")
     @CsvSource(delimiter = '~', quoteCharacter = '`', value = {
             "script { fn ^spawn() -> int = 1; }\\n#if false\\nk = ${ spawn() }\\n#endif ~ not active ~ spawn",
