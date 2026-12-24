@@ -99,6 +99,18 @@ final class RecoveryReportsTest {
     }
 
     /**
+     * Checks the same for a script whose text has an expression without its bracket.
+     */
+    @Test
+    @DisplayName("an open expression in a text does not end the script around it")
+    void swallowedDirectiveBehindAnOpenExpression() {
+        final String source = "#xini 1\n#if 1 == 2\nscript {\n fn a() = \"\\{n \\{m}\";\n#else\nk = 1\n#endif\n";
+
+        assertThat(errors(ScriptStructure.STRUCTURED, source)).isNotEmpty().allSatisfy(error ->
+                assertThat(error.anchorSpan().start()).isLessThan(source.indexOf("#else")));
+    }
+
+    /**
      * Checks that many supplied brackets take linear time.
      */
     @Test

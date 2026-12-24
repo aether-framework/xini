@@ -163,11 +163,14 @@ final class RecoveryReports {
         int found = -1;
         for (int index = tokens.indexAt(opener.start()); index < tokens.size(); index++) {
             poll(cancellation, index);
-            if ((tokens.flags(index) & (XiniLexer.REGION_CUT | XiniLexer.REGION_END)) != 0) {
-                // the region ends here, so what follows is no part of it
+            final int flags = tokens.flags(index);
+            final XiniKind kind = XiniKind.of(tokens.kind(index));
+            // an open expression in a text is cut too, but only a line terminator ends the script around it
+            if ((flags & XiniLexer.REGION_END) != 0
+                    || ((flags & XiniLexer.REGION_CUT) != 0 && kind == XiniKind.NEWLINE)) {
                 return -1;
             }
-            if (found < 0 && XiniKind.of(tokens.kind(index)) == XiniKind.ERROR_TOKEN) {
+            if (found < 0 && kind == XiniKind.ERROR_TOKEN) {
                 final String text = tokens.text(index);
                 if (text.startsWith("#")
                         && DirectiveNames.isConditional(DirectiveNames.recognize(text, 0, text.length()))) {

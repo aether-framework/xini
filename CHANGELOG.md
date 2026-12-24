@@ -291,6 +291,8 @@ change what is marked experimental; each such change is listed here with the ste
   install the new one.
 - Search engines can find the user documentation. Every page has its own description, and shared links show the right
   title, text and address.
+- An expression inside a text whose bracket or quote is missing, as in `"\{name"`, is an error in a conditional branch
+  that is left out too, like every other unclosed bracket.
 - An attribute written `#[...]` or `#![...]` inside a script is reported as a reserved attribute (`XINI0052`) over the
   whole attribute, like outside a script, and no longer as a number sign (`XINI2004`). The item behind it is read
   normally, so no follow-up errors appear. A single `#` in a script is still `XINI2004`.

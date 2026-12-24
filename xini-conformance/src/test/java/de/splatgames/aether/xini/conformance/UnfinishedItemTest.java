@@ -24,6 +24,7 @@ import de.splatgames.aether.xini.runtime.host.ScriptPolicy;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -94,6 +95,22 @@ final class UnfinishedItemTest {
 
         assertThat(errors(text)).containsExactly(
                 "error[XINI2100]: expected `}`, found the end of the line (mem:/main.xini:34:38)");
+    }
+
+    /**
+     * Puts a function without a body behind thousands of damaged expressions, all in a branch that is left out.
+     *
+     * @throws IOException if a resource cannot be read
+     */
+    @Test
+    @Timeout(60)
+    @DisplayName("an error that counts is reported behind any number of warnings")
+    void errorBehindManyWarnings() throws IOException {
+        final String text = "#xini 1\n#scripts allow\n#if 1 == 2\n" + "v = ${ a\n  b c }\n".repeat(2_100)
+                + "fn a() -> int\n#endif\nk = ${ 41 + 1 }\n";
+
+        assertThat(errors(text)).singleElement().asString().startsWith("error[XINI2100]")
+                .endsWith("(mem:/main.xini:4204:13)");
     }
 
     /**
