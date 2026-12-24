@@ -102,7 +102,6 @@ public final class MissingPieces {
      * @param noticed offset in the unit of the mark where the parser noticed that it is missing
      * @param distance number of characters from the start of the mark to the place that counts for the branches
      * @return payload for the diagnostic
-     * @since 0.2.0
      */
     @NotNull
     @Contract(pure = true)
@@ -116,7 +115,6 @@ public final class MissingPieces {
      * @param error any diagnostic
      * @return a copy with the moved primary label, or the given one if it is not about something forgotten
      * @throws NullPointerException if {@code error} is {@code null}
-     * @since 0.2.0
      */
     @NotNull
     @Contract(pure = true)
@@ -138,7 +136,6 @@ public final class MissingPieces {
      * @param to where they go
      * @return the copy
      * @throws NullPointerException if an argument is {@code null}
-     * @since 0.2.0
      */
     @NotNull
     @Contract(pure = true)
