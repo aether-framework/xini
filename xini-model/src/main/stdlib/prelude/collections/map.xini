@@ -55,7 +55,7 @@ script {
     ///
     /// [shop]
     /// prices: Map<string, int> = { tea = 4, coffee = 6 }
-    /// winter = ${ self.prices.merge(["tea": 5, "punch": 7]) } # { tea = 5, coffee = 6, punch = 7 }
+    /// winter = ${ self.prices.merge(["tea": 5, "punch": 7]) } # {tea = 5, coffee = 6, punch = 7}
     /// names = ${ self.winter.keys().sorted().join(", ") } # "coffee, punch, tea"
     /// ```
     ///
@@ -240,8 +240,8 @@ script {
 
         /// Gives the key `k` the value `v` in the map that a `let mut` variable holds.
         ///
-        /// A key that is already there keeps its place and gets the new value. A new key is added at the end. `m[k] = v`
-        /// does the same.
+        /// A key that is already there keeps its place and gets the new value. A new key is added at the end. Writing
+        /// `m[k] = v` does the same.
         ///
         /// Cost: steps 1 + elements or UTF-16 units walked; allocation min(16, 1 + size) per container on the path.
         ///
