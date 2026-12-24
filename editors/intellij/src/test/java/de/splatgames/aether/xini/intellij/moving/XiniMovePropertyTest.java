@@ -193,7 +193,7 @@ class XiniMovePropertyTest {
             final SampleFiles.Sample sample = samples.get(index);
             final List<Integer> closing = IntStream.range(0, sample.text().length())
                     .filter((final int offset) -> "]})".indexOf(sample.text().charAt(offset)) >= 0).boxed().toList();
-            if (closing.isEmpty() || errors(sample, sample.text()) > 0) {
+            if (closing.isEmpty() || sample.errors(sample.text()) > 0) {
                 continue;
             }
             final int gone = closing.get(random.nextInt(closing.size()));
