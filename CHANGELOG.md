@@ -82,6 +82,11 @@ change what is marked experimental; each such change is listed here with the ste
   conditions, values such as `${SLOW}` and the scripts of that file. A symbol does not cross an `#include`, so other
   files stay as they are. A symbol that only the application or XINI sets cannot be renamed, and neither can one that a
   script reads in an inactive `#if` branch, because the name may mean something else there.
+- *Reformat Code* in IntelliJ IDEA lays out a XINI file; until now it always said the file was formatted already. It
+  works for the whole file and for selected lines, in the dialog, for folders, on save and before a commit, with the
+  indentation of your code style and of `.editorconfig`. Undo takes one step and the caret stays at its text. Where a
+  syntax error keeps lines as they are, a message names its line. A selection changes only the selected lines in every
+  editor.
 - Inlay hints in scripts: a number, text or `true` in a call shows the name of its parameter, `spawn(count: 3, loud: true)`,
   and a `let` shows its type where the value does not say it. Functions with one parameter and those of the language
   show no names. A third kind shows an amount in the base unit, `5minute = 6000 t`, and is off by default. The settings

@@ -362,7 +362,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
     }
 
     /**
-     * Checks Rename, the hints in a line, the parameters of a call and a search without a server.
+     * Checks Rename, Reformat Code, the hints in a line, the parameters of a call and a search without a server.
      *
      * @param directory empty directory for the project
      * @throws Exception if the IDE cannot open a project or answer a question
@@ -375,6 +375,10 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         final RenameChecks rename =
                 new RenameChecks(this, project, Files.createDirectories(folder.resolve("rename")));
         CheckClock.step("rename", rename::check);
+        final FormattingChecks formatting =
+                new FormattingChecks(this, project, Files.createDirectories(folder.resolve("layout")));
+        CheckClock.step("formatting", formatting::check);
+        CheckClock.step("formatting without the server", formatting::checkWithoutServer);
         CheckClock.step("a search without the server", () ->
                 new UsageChecks(this, project, Files.createDirectories(folder.resolve("uses"))).checkWithoutServer());
         CheckClock.step("a rename without the server", rename::checkWithoutServer);

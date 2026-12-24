@@ -81,6 +81,16 @@ public interface XiniOverridesServer extends LanguageServer {
     CompletableFuture<@Nullable List<String>> filesOfRename(@NotNull NameParams params);
 
     /**
+     * Asks for the layout of a text. The server does not keep the text.
+     *
+     * @param params the text and the indentation
+     * @return the new text and the reason for what stays
+     */
+    @JsonRequest("xini/format")
+    @NotNull
+    CompletableFuture<FormatAnswer> layoutOf(@NotNull FormatParams params);
+
+    /**
      * Asks a running server once and waits for its answer. Needs a background thread without read access.
      *
      * @param client client of the server
@@ -146,6 +156,40 @@ public interface XiniOverridesServer extends LanguageServer {
         final List<String> addresses = client.sendRequestSync(SEARCH_MILLIS,
                 server -> ((XiniOverridesServer) server).filesOfRename(params));
         return addresses == null ? null : List.copyOf(addresses);
+    }
+
+    /**
+     * Asks for the layout of a text and waits for the answer. Needs a background thread, but no read access.
+     *
+     * @param client client of the server
+     * @param file file of the text, which the server need not know
+     * @param text the text
+     * @param lines first and last line of each part to format, counted from 0, or {@code null} for the whole text
+     * @param width width of a level
+     * @param blanks whether blanks indent
+     * @return the answer, or {@code null} when the server needs too long or answers with an error
+     * @throws com.intellij.openapi.progress.ProcessCanceledException if the caller is cancelled while it waits
+     */
+    @Nullable
+    static Layout format(@NotNull final LspClient client, @NotNull final VirtualFile file, @NotNull final String text,
+                         @Nullable final List<int[]> lines, final int width, final boolean blanks) {
+        final FormatParams params =
+                new FormatParams(client.getDocumentIdentifier(file), text, lines, width, blanks);
+        final FormatAnswer answer = client.sendRequestSync(SEARCH_MILLIS,
+                server -> ((XiniOverridesServer) server).layoutOf(params));
+        return answer == null ? null : new Layout(answer.text, answer.reason);
+    }
+
+    /**
+     * The layout of a text.
+     *
+     * @param text the new text, or {@code null} when nothing changes
+     * @param reason why a part of the text keeps its layout, as the end of a sentence, or {@code null}
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record Layout(@Nullable String text, @Nullable String reason) {
     }
 
     /**
@@ -228,6 +272,131 @@ public interface XiniOverridesServer extends LanguageServer {
             this.position.line = line;
             this.position.character = character;
             this.newName = newName;
+        }
+    }
+
+    /**
+     * Parameters of the request for a layout. The fields are written as JSON under their names.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    final class FormatParams {
+
+        /**
+         * The file of the text.
+         */
+        @NotNull
+        final TextDocumentIdentifier textDocument;
+
+        /**
+         * The text.
+         */
+        @NotNull
+        final String text;
+
+        /**
+         * The indentation.
+         */
+        @NotNull
+        final FormatOptions options;
+
+        /**
+         * The parts to format, or {@code null} for the whole text.
+         */
+        @Nullable
+        final List<Range> ranges;
+
+        /**
+         * Creates the parameters.
+         *
+         * @param textDocument the file of the text
+         * @param text the text
+         * @param lines first and last line of each part, counted from 0, or {@code null} for the whole text
+         * @param width width of a level
+         * @param blanks whether blanks indent
+         */
+        FormatParams(@NotNull final TextDocumentIdentifier textDocument, @NotNull final String text,
+                     @Nullable final List<int[]> lines, final int width, final boolean blanks) {
+            this.textDocument = textDocument;
+            this.text = text;
+            this.options = new FormatOptions(width, blanks);
+            this.ranges = lines == null ? null : lines.stream().map(FormatParams::range).toList();
+        }
+
+        /**
+         * Returns whole lines as a range.
+         *
+         * @param lines first and last line
+         * @return the range, which ends in the last line
+         */
+        @NotNull
+        private static Range range(final int @NotNull [] lines) {
+            final Range range = new Range();
+            range.start = new Position();
+            range.start.line = lines[0];
+            range.end = new Position();
+            range.end.line = lines[1];
+            // A range that ends at the first character of a line does not contain that line.
+            range.end.character = 1;
+            return range;
+        }
+    }
+
+    /**
+     * Indentation of a request. The fields are written as JSON under their names.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    final class FormatOptions {
+
+        /**
+         * Width of a level.
+         */
+        final int tabSize;
+
+        /**
+         * Whether blanks indent.
+         */
+        final boolean insertSpaces;
+
+        /**
+         * Creates the options.
+         *
+         * @param tabSize width of a level
+         * @param insertSpaces whether blanks indent
+         */
+        FormatOptions(final int tabSize, final boolean insertSpaces) {
+            this.tabSize = tabSize;
+            this.insertSpaces = insertSpaces;
+        }
+    }
+
+    /**
+     * Answer to the request for a layout. The fields are filled from JSON, so each of them may be missing.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    final class FormatAnswer {
+
+        /**
+         * The new text.
+         */
+        @Nullable
+        String text;
+
+        /**
+         * Why a part keeps its layout.
+         */
+        @Nullable
+        String reason;
+
+        /**
+         * Creates an empty answer, which is then filled.
+         */
+        FormatAnswer() {
         }
     }
 
