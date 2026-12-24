@@ -46,11 +46,16 @@ import java.util.Objects;
  * Splits the text of an editor and can start again at the beginning of each line, also inside a script or a value of
  * several lines.
  *
- * <p>After a change the platform goes back to a token it may start at, gives the lexer the state of that token and stops
- * as soon as a token after the change has the state it had before. XINI's lexer remembers nothing but its stack of modes
- * and reads ahead within a line or within one token, so a state stands for a stack and the language level, and the
- * platform may start at every token that begins a line. The stacks are numbered in the order they appear; a number means
- * something to the instance that gave it only.
+ * <p>After a change the platform goes back to a token it may start at, gives the lexer the state of that token and
+ * stops as soon as a token after the change has the state it had before. XINI's lexer remembers nothing but its stack
+ * of modes, so a state stands for a stack and the language level. The stacks are numbered in the order they appear; a
+ * number means something to the instance that gave it only.
+ *
+ * <p>The platform may start at the first token of a line, unless a token before it was read with the help of text
+ * behind it. Whether a script or a list without its closing bracket ends, for example, depends on the lines below it,
+ * up to the end of the file. A change there has to reach the line that asked, so no place between the two is one to
+ * start at. The platform always goes back two tokens at least, so it starts further up when the token itself or the
+ * character behind it changes; a look at those does no harm.
  *
  * <p>Documentation comments are always recognised, whatever version the text names, so changing the version leaves no
  * stale tokens below. A file without the extension {@code .xini} is XINI only as long as its first lines say so. For
@@ -143,6 +148,16 @@ public final class XiniEditorLexer extends LexerBase implements RestartableLexer
     private TokenStream stream;
 
     /**
+     * End of the text that decided about the tokens in front of the current one.
+     */
+    private int read;
+
+    /**
+     * End of the text that decided about the current token.
+     */
+    private int ahead;
+
+    /**
      * Start of the current token.
      */
     private int start;
@@ -208,10 +223,13 @@ public final class XiniEditorLexer extends LexerBase implements RestartableLexer
         this.buffer = newBuffer;
         this.bufferEnd = endOffset;
         this.end = startOffset;
+        this.read = startOffset;
+        this.ahead = startOffset;
         this.stream = Tokenizer.stream(SourceUnit.standalone(SourceText.of(this.name, text)), XiniKind.VOCABULARY,
                 this.lexer.lexer(), LexOptions.defaults()
                         .withRange(startOffset, endOffset)
-                        .withInitialModes(modes));
+                        .withInitialModes(modes)
+                        .withLookahead(true));
         this.advance();
     }
 
@@ -244,7 +262,7 @@ public final class XiniEditorLexer extends LexerBase implements RestartableLexer
      * Reports whether the platform may start at a token.
      *
      * @param state state of the token
-     * @return whether the token begins a line it may start at
+     * @return whether it may start at the token
      */
     @Override
     public boolean isRestartableState(final int state) {
@@ -254,17 +272,18 @@ public final class XiniEditorLexer extends LexerBase implements RestartableLexer
     /**
      * Returns what the platform needs to start at the current token later.
      *
-     * @return the number of the stack of modes at the token; minus one when the token does not begin a line, or lies
-     * where a change may alter the language; zero when there is no token
+     * @return the number of the stack of modes at the token; minus one when the token does not begin a line,
+     *         when text behind it decided about a token before it, or when it lies where a change may alter the
+     *         language; zero when there is no token
      */
     @Override
     public int getState() {
         if (this.type == null || this.stream == null) {
             return 0;
         }
-        final boolean lineStart = this.start == 0
-                || this.start >= this.firstRestart && isLineEnd(this.buffer.charAt(this.start - 1));
-        return lineStart ? this.state(new Point(this.lexer, this.stream.modes())) : INSIDE;
+        final boolean restarts = this.start == 0 || this.start >= this.firstRestart && this.read <= this.end + 1
+                && isLineEnd(this.buffer.charAt(this.start - 1));
+        return restarts ? this.state(new Point(this.lexer, this.stream.modes())) : INSIDE;
     }
 
     /**
@@ -358,12 +377,15 @@ public final class XiniEditorLexer extends LexerBase implements RestartableLexer
     @Override
     public void advance() {
         this.start = this.end;
+        this.read = Math.max(this.read, this.ahead);
         while (this.stream != null && this.stream.advance()) {
+            this.ahead = this.stream.lookaheadEnd();
             if (this.stream.end() > this.start && !this.stream.kind().isEof()) {
                 this.type = XiniElementTypes.of(this.stream.kind());
                 this.end = this.stream.end();
                 return;
             }
+            this.read = Math.max(this.read, this.ahead);
         }
         this.stream = null;
         this.type = this.start < this.bufferEnd ? TokenType.BAD_CHARACTER : null;

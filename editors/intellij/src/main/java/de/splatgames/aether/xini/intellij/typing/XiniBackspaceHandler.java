@@ -33,6 +33,7 @@ import de.splatgames.aether.xini.intellij.lang.XiniPsiFile;
 import de.splatgames.aether.xini.intellij.lang.XiniPsiLanguage;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Takes back with Backspace what was closed together with the deleted character.
@@ -136,7 +137,11 @@ public final class XiniBackspaceHandler extends BackspaceHandlerDelegate {
     }
 
     /**
-     * Sees how far Backspace goes back in the blanks in front of a line whose indentation the platform does not know.
+     * Sees how far Backspace goes back in the blanks in front of a line.
+     *
+     * <p>The platform does it alone where it knows the indentation and the line may join the one above. A line below a
+     * line comment, or in a text, would become a part of it. There one stroke goes back to the indentation, and each
+     * further one removes a single character.
      *
      * @param file file in the editor
      * @param editor editor with XINI
@@ -150,21 +155,35 @@ public final class XiniBackspaceHandler extends BackspaceHandlerDelegate {
         final int start = document.getLineStartOffset(line);
         if (line == 0 || editor.isColumnMode() || editor.getProject() == null || editor instanceof EditorWindow
                 || CodeInsightSettings.getInstance().getBackspaceMode() != SmartBackspaceMode.AUTOINDENT
-                || !XiniTypingContext.isFirstOnLine(document, offset)
-                || !LineIndentProvider.DO_NOT_ADJUST.equals(
-                CodeStyle.getLineIndent(editor, XiniPsiLanguage.INSTANCE, start, false))) {
+                || !XiniTypingContext.isFirstOnLine(document, offset)) {
+            return;
+        }
+        final String known = CodeStyle.getLineIndent(editor, XiniPsiLanguage.INSTANCE, start, false);
+        // The platform's answer for "unknown" is an empty text too, so that only its identity tells it from no blanks.
+        final boolean unknown = known == null || known == LineIndentProvider.DO_NOT_ADJUST;
+        final boolean apart = staysApart(editor, line);
+        if (!unknown && !apart) {
             return;
         }
         final int first = CharArrayUtil.shiftForward(document.getCharsSequence(), offset, XiniTypingContext.BLANKS);
-        final int above = lastAbove(editor, first);
-        if (above < 0) {
+        final int above = unknown ? lastAbove(editor, first) : -1;
+        final boolean begins = unknown && above < 0 && beginsAnew(editor, line, first);
+        if (unknown && above < 0 && !begins) {
             return;
         }
-        final String indent = XiniTypingContext.indentOfLine(document, XiniBracketLayout.statementOf(editor, above));
+        final String indent = !unknown ? known : begins ? ""
+                : XiniTypingContext.isOpener(XiniTypingContext.kindAt(editor, above))
+                ? XiniTypingContext.deeper(editor, above)
+                : XiniTypingContext.indentOfLine(document, XiniBracketLayout.statementOf(editor, above));
         if (!joins && editor.offsetToLogicalPosition(first).column
                 > width(indent, CodeStyle.getIndentOptions(file).TAB_SIZE)) {
             this.from = start;
             this.blanks = indent;
+            return;
+        }
+        if (apart || begins) {
+            // The platform has nothing left to do, so that only the character itself goes.
+            this.rest = 0;
             return;
         }
         final int aboveStart = document.getLineStartOffset(line - 1);
@@ -172,6 +191,91 @@ public final class XiniBackspaceHandler extends BackspaceHandlerDelegate {
                 document.getLineEndOffset(line - 1) - 1, XiniTypingContext.BLANKS) + 1;
         this.blanks = this.from == aboveStart ? indent
                 : " ".repeat(CodeStyle.getJoinedLinesSpacing(editor, XiniPsiLanguage.INSTANCE, first, false));
+    }
+
+    /**
+     * Reports whether a line would become a part of the comment, the text or the mistake above when both lines were
+     * joined.
+     *
+     * @param editor editor with XINI
+     * @param line number of the line, which is not the first one
+     * @return {@code true} below a line that ends with a line comment or with a mistake such as {@code #} in a
+     *         script, which reaches to the end of its line, and for a line that begins in a text block or in
+     *         a comment
+     */
+    private static boolean staysApart(@NotNull final Editor editor, final int line) {
+        final Document document = editor.getDocument();
+        final int end = document.getLineEndOffset(line - 1);
+        if (XiniTypingContext.tokensAt(editor, end).getTokenType() != TokenType.WHITE_SPACE) {
+            return true;
+        }
+        final int start = document.getLineStartOffset(line - 1);
+        final int last = CharArrayUtil.shiftBackward(document.getCharsSequence(), start, end - 1,
+                XiniTypingContext.BLANKS);
+        if (last < start) {
+            return false;
+        }
+        final HighlighterIterator above = XiniTypingContext.tokensAt(editor, last);
+        final XiniKind kind = XiniTypingContext.kindAt(above);
+        return isLineComment(kind) || kind == XiniKind.ERROR_TOKEN && above.getEnd() == end;
+    }
+
+    /**
+     * Reports whether a token is a comment that ends with its line.
+     *
+     * @param kind kind of the token, or {@code null}
+     * @return {@code true} for every comment without an end of its own
+     */
+    private static boolean isLineComment(@Nullable final XiniKind kind) {
+        return kind == XiniKind.HASH_COMMENT || kind == XiniKind.SEMI_COMMENT || kind == XiniKind.LINE_COMMENT
+                || kind == XiniKind.DOC_COMMENT;
+    }
+
+    /**
+     * Reports whether nothing above a line can go on in it: outside of all brackets a section header and a blank line
+     * end everything, and comments below them change nothing about that.
+     *
+     * @param editor editor with XINI
+     * @param line number of the line
+     * @param first offset of the first text of the line, or of its end
+     * @return {@code true} when the line begins something new
+     */
+    private static boolean beginsAnew(@NotNull final Editor editor, final int line, final int first) {
+        if (XiniTypingContext.openerBefore(editor, first) >= 0) {
+            return false;
+        }
+        final Document document = editor.getDocument();
+        final CharSequence text = document.getCharsSequence();
+        for (int above = line - 1; above >= Math.max(0, line - XiniTypingContext.MAX_TOKENS); above--) {
+            final int end = document.getLineEndOffset(above);
+            if (XiniTypingContext.tokensAt(editor, end).getTokenType() != TokenType.WHITE_SPACE) {
+                return false;
+            }
+            final int begin = CharArrayUtil.shiftForward(text, document.getLineStartOffset(above),
+                    XiniTypingContext.BLANKS);
+            if (begin == end) {
+                return true;
+            }
+            final XiniKind kind = XiniTypingContext.kindAt(editor, begin);
+            if (!isLineComment(kind)) {
+                return kind == XiniKind.L_BRACKET && isHeader(editor, begin);
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Reports whether a bracket that is first on its line opens a section header.
+     *
+     * @param editor editor with XINI
+     * @param bracket offset of the bracket
+     * @return {@code true} at the start of the line, where no list can stand, and in front of the name of a section
+     */
+    private static boolean isHeader(@NotNull final Editor editor, final int bracket) {
+        final Document document = editor.getDocument();
+        return bracket == document.getLineStartOffset(document.getLineNumber(bracket))
+                || XiniTypingContext.kindAt(editor, CharArrayUtil.shiftForward(document.getCharsSequence(), bracket + 1,
+                XiniTypingContext.BLANKS)) == XiniKind.SECTION_TEXT;
     }
 
     /**

@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.xini.lsp;
 
+import de.splatgames.aether.nodes.ide.LanguageFeatures;
 import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
 import de.splatgames.aether.nodes.json.Json;
 import de.splatgames.aether.nodes.json.JsonArray;
@@ -33,6 +34,7 @@ import de.splatgames.aether.nodes.lsp.LanguageServer;
 import de.splatgames.aether.nodes.lsp.testing.ClientCapabilityPresets;
 import de.splatgames.aether.nodes.lsp.testing.LspTestClient;
 import de.splatgames.aether.xini.lsp.analysis.XiniCodeActions;
+import de.splatgames.aether.xini.lsp.analysis.XiniDiagnostics;
 import de.splatgames.aether.xini.lsp.navigation.ClosedIncludingTexts;
 import de.splatgames.aether.xini.syntax.XiniParseOptions;
 import org.jetbrains.annotations.NotNull;
@@ -46,7 +48,10 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -293,6 +298,19 @@ final class QuickFixServerTest {
                         "script {\n    fn one() -> int = 1;\n}\na = ${ one() }\n"),
                 new Fix("Remove the constant `S`", false, "script { const <|>S: int = 1; }\na = 1\n",
                         "script { }\na = 1\n"),
+                new Fix("Remove the constant `S`", false, """
+                        script {
+                            const <|>S: int = 1
+
+                            fn one() -> int = 1;
+                        }
+                        a = ${ one() }
+                        """, """
+                        script {
+                            fn one() -> int = 1;
+                        }
+                        a = ${ one() }
+                        """),
                 new Fix("Remove the type alias `Name`", false,
                         "script {\n    /** About it. */\n    type <|>Name = string;\n}\na = 1\n",
                         "script {\n}\na = 1\n"),
@@ -560,6 +578,28 @@ final class QuickFixServerTest {
                         "script {\n    const asdasd: int = todo();\n    fn q() -> int = asdasd;\n}\na = ${ q() }\n"),
                 new Fix("Create key 'asdasd'", false, "[s]\n; the sum\na: string = ${ <|>asdasd }\n",
                         "[s]\nasdasd: string = ${ todo() }\n; the sum\na: string = ${ self.asdasd }\n"),
+                new Fix("Create key 'asdasd'", false, "secret a: string = ${ <|>asdasd }\n",
+                        "secret asdasd: string = ${ todo() }\nsecret a: string = ${ self.asdasd }\n"),
+                new Fix("Create key 'asdasd'", false, "secret [s]\na: string = ${ <|>asdasd }\n",
+                        "secret [s]\nasdasd: string = ${ todo() }\na: string = ${ self.asdasd }\n"),
+                new Fix("Create local variable 'sum'", false, """
+                        script {
+                            fn g(x: int) -> int {
+                                <|>sum = sum + x;
+                                sum
+                            }
+                        }
+                        a = ${ g(1) }
+                        """, """
+                        script {
+                            fn g(x: int) -> int {
+                                let mut sum: int = todo();
+                                sum = sum + x;
+                                sum
+                            }
+                        }
+                        a = ${ g(1) }
+                        """),
                 new Fix("Create function 'asdasd'", false,
                         "script {\n    fn q() -> int = <|>asdasd;\n}\na = ${ q() }\n",
                         "script {\n    fn q() -> int = asdasd();\n\n    fn asdasd() -> int = todo();\n}\n"
@@ -583,6 +623,31 @@ final class QuickFixServerTest {
                         "script {\n    struct P { w: int }\n\n"
                                 + "    impl P { fn area(self, value: int) -> int = todo(); }\n}\n"
                                 + "a: int = ${ P { w: 1 }.area(2) }\n"),
+                new Fix("Create function 'cost'", false, 
+                        "script { fn q() -> int = <|>cost(None, 1, [], [[2]]); }\na = ${ q() }\n",
+                        "script { fn q() -> int = cost(None, 1, [], [[2]]); "
+                                + "fn cost(value: int?, value2: int, value3: List<int>, value4: List<List<int>>) -> int"
+                                + " = todo(); }\na = ${ q() }\n"),
+                new Fix("Create struct 'Tee'", false,
+                        "script { fn q(l: List<int>) -> int { let t = <|>Tee { a: \"x\", l, c: None }; t.l[0] } }\n"
+                                + "a = ${ q([1]) }\n",
+                        "script { fn q(l: List<int>) -> int { let t = Tee { a: \"x\", l, c: None }; t.l[0] } "
+                                + "struct Tee { a: string, l: List<int>, c: int? } }\na = ${ q([1]) }\n"),
+                new Fix("Create field 'c' in 'T'", false,
+                        "script { struct T { a: int } fn q(t: T) -> int = match t { T { a } => a + t.<|>c }; }\n"
+                                + "script { fn g() -> int = q(T { a: 1 }); }\na = ${ g() }\n",
+                        "script { struct T { a: int, c: int } fn q(t: T) -> int = "
+                                + "match t { T { a, c: _ } => a + t.c }; }\n"
+                                + "script { fn g() -> int = q(T { a: 1, c: todo() }); }\na = ${ g() }\n"),
+                new Fix("Create field 'c' in 'T'", false,
+                        "script { struct T { a: int } fn q(t: T) -> int { let T { a, .. } = t; a + t.<|>c } }\n"
+                                + "script { fn g() -> int = q(T { a: 1 }); }\na = ${ g() }\n",
+                        "script { struct T { a: int, c: int } fn q(t: T) -> int { let T { a, .. } = t; a + t.c } }\n"
+                                + "script { fn g() -> int = q(T { a: 1, c: todo() }); }\na = ${ g() }\n"),
+                new Fix("Create quantity type 'Hp'", false,
+                        "; the players\n[s]\nb = 1\nscript { fn q(h: <|>Hp) -> int = 1; }\na = ${ q(1hp) }\n",
+                        "unit Hp { hp = 1 }\n\n; the players\n[s]\nb = 1\nscript { fn q(h: Hp) -> int = 1; }\n"
+                                + "a = ${ q(1hp) }\n"),
                 new Fix("Create quantity type 'Health'", false,
                         "script {\n    const F: <|>Health = 1hp;\n}\na: Health = ${ F }\n",
                         "unit Health { hp = 1 }\n\nscript {\n    const F: Health = 1hp;\n}\na: Health = ${ F }\n"),
@@ -955,6 +1020,23 @@ final class QuickFixServerTest {
                         "constant 'asdasd'", "function 'asdasd'")),
                 Arguments.of("a = ${ <|>asdasd }", List.of("local variable 'asdasd'", "constant 'asdasd'",
                         "key 'asdasd'", "function 'asdasd'")),
+                Arguments.of("script { fn q() -> string { <|>asdasd.trim() } }", List.of("local variable 'asdasd'",
+                        "parameter 'asdasd'", "constant 'asdasd'", "function 'asdasd'")),
+                Arguments.of("script { fn q() -> int { <|>asdasd[0] } }", List.of("local variable 'asdasd'",
+                        "parameter 'asdasd'", "constant 'asdasd'", "function 'asdasd'")),
+                Arguments.of("script { fn q() { let v = <|>asdasd[\"a\"]; } }", List.of("local variable 'asdasd'",
+                        "parameter 'asdasd'", "constant 'asdasd'", "function 'asdasd'")),
+                Arguments.of("script { fn q() -> boolean { !<|>asdasd } }", List.of("local variable 'asdasd'",
+                        "parameter 'asdasd'", "constant 'asdasd'", "function 'asdasd'")),
+                Arguments.of("script { fn q() { for x in <|>asdasd { } } }", List.of("local variable 'asdasd'",
+                        "parameter 'asdasd'", "constant 'asdasd'", "function 'asdasd'")),
+                Arguments.of("script { struct P { w: int } fn q() -> int { <|>asdasd.w } }",
+                        List.of("local variable 'asdasd'", "parameter 'asdasd'", "constant 'asdasd'",
+                                "function 'asdasd'")),
+                Arguments.of("script { fn q() { for x in <|>items(1) { } } }", List.of("function 'items'")),
+                Arguments.of("script { fn q(n: int) { let v = <|>load(n).size(); } }",
+                        List.of("function 'load'")),
+                Arguments.of("script { fn q() -> int { <|>Tee { ..1 }; 1 } }", List.of()),
                 Arguments.of("a = ${ <|>ASDASD + 1 }", List.of("constant 'ASDASD'", "local variable 'ASDASD'")),
                 Arguments.of("a = ${ let q = <|>asdasd; 1 }", List.of("local variable 'asdasd'",
                         "constant 'asdasd'", "key 'asdasd'", "function 'asdasd'")),
@@ -1041,6 +1123,12 @@ final class QuickFixServerTest {
                 Arguments.of(HEAD + "script { struct Zed { a: int } }\na = ${ Zed::<|>new(/* one */ 1).a }\n",
                         "Change to"),
                 Arguments.of(HEAD + "a = ${ gone.<|>half() }\n", "Create function"),
+                // the value of a secret stands in a key that nothing masks, or needs a second change
+                Arguments.of(HEAD + "#include 'b.xini'\noverride pass: string = ${ <|>asdasd }\n", "Create key"),
+                // the comment between the value and the call would be lost
+                Arguments.of(HEAD + "a = ${ [1, 2] // the numbers\n    .<|>total() }\n", "Create function"),
+                Arguments.of(HEAD + "a = ${ [1, 2] /* the numbers */ .<|>total(1) }\n", "Create function"),
+                Arguments.of(HEAD + "a = ${ [1, 2]. /* all */ <|>total() }\n", "Create function"),
                 Arguments.of(HEAD + "t: duration = ${ <|>5parsec }\n", "Change to"),
                 Arguments.of(HEAD + "script { unit <|>Health { hp = 1 } const F: Health = 1hp; }\na = 1\n", "Create"),
                 Arguments.of(HEAD + "a = ${ match 1 { _ => 3, /* why */ <|>4 => 5 } }\n", "Remove the arm"),
@@ -1487,6 +1575,161 @@ final class QuickFixServerTest {
         }
     }
 
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("the first request for a file that was opened right after another one has its fixes")
+    @ValueSource(strings = {"", "#include 'v.xini'\n"})
+    void firstRequest(@NotNull final String line, @NotNull @TempDir final Path folder) throws IOException {
+        final String text = HEAD + "#include 'u.xini'\nm: Wight = 5kg\n";
+        final String uri = folder.resolve("a.xini").toUri().toString();
+        final String other = folder.resolve("u.xini").toUri().toString();
+        Files.writeString(folder.resolve("v.xini"), HEAD + "n: int = 1\n");
+        final Queue<Runnable> searches = new ConcurrentLinkedQueue<>();
+        final ClosedIncludingTexts including = new ClosedIncludingTexts(searches::add, () -> 0L);
+        final LanguageFeatures features = XiniLanguageFeatures.builder(XiniParseOptions.defaults())
+                .diagnostics((context, diagnostics) -> {
+                    including.observe(context);
+                    XiniDiagnostics.INSTANCE.diagnostics(context, diagnostics);
+                })
+                .codeActions(new XiniCodeActions(including, () -> 0L), Set.of(CodeActionKind.QUICK_FIX)).build();
+        final LspTestClient client = LspTestClient.start(XiniServer.builder(features), Duration.ofSeconds(20));
+        try (client) {
+            client.initialize(new LspInitializeParams(null, null, null, null, ClientCapabilityPresets.vscodeLike(),
+                    null, null, List.of(new LspWorkspaceFolder(folder.toUri().toString(), "own"))));
+            client.open(other, "xini", HEAD + line + "unit Weight: long { g = 1, kg = 1000g }\n");
+            client.open(uri, "xini", text);
+            client.awaitDiagnostics(uri);
+            client.awaitDiagnostics(other);
+            for (int left = 20; left > 0 && !searches.isEmpty(); left--) {
+                searches.remove().run();
+            }
+
+            final int place = text.indexOf("Wight");
+            assertThat(actions(client, uri, text, place, place, "quickfix", List.of()))
+                    .extracting(LspCodeAction::title).contains("Create quantity type 'Wight'");
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a file that begins with a comment, or has no place for a new item, has its other fixes")
+    @CsvSource(delimiter = '|', value = {
+            "#!/usr/bin/xini\\n#xini 1\\nname: strin = \"a\"\\n | strin | Change to `string`",
+            "; Server settings of the shop\\n; Do not edit by hand\\n[server]\\nport = 8080\\nname: strin = \"a\"\\n"
+                    + "| strin | Change to `string`",
+            "; my file\\n#xini 1\\n#scripts allow\\nfn f(n: int) -> int = n\\nname: strin = \"a\"\\n | strin "
+                    + "| Change to `string`",
+            "#xini 1\\n#scripts allow\\n#scripts allow\\nname: strin = ${ double(2) }\\n | strin | Change to `string`",
+            "; my file\\n#xini 1\\n#scripts allow\\nname: strin = ${ Color::Red }\\n | strin | Change to `string`"})
+    void behindComment(@NotNull final String written, @NotNull final String word, @NotNull final String title) {
+        final String text = written.replace("\\n", "\n");
+        try (LspTestClient client = start(text)) {
+            client.awaitDiagnostics(URI);
+            assertThat(actions(client, text, text.indexOf(word), "quickfix", List.of()))
+                    .extracting(LspCodeAction::title).contains(title);
+            // the whole file, with every mistake in it
+            assertThat(actions(client, URI, text, 0, text.length(), "quickfix", List.of()))
+                    .extracting(LspCodeAction::title).contains(title);
+        }
+    }
+
+    @Test
+    @DisplayName("a fix that fails leaves the others, and the log names the failure without a text of the file")
+    void failure() {
+        final String text = HEAD + "name: Wight = 5kg\nn: int = ${ double(2) }\n";
+        final PrintStream before = System.err;
+        final ByteArrayOutputStream errors = new ByteArrayOutputStream();
+        System.setErr(new PrintStream(errors, true, StandardCharsets.UTF_8));
+        final LanguageFeatures features = XiniLanguageFeatures.builder(XiniParseOptions.defaults()).codeActions(
+                new XiniCodeActions((_, word, _) -> {
+                    throw new IllegalStateException(word.pattern());
+                }, () -> 0L), Set.of(CodeActionKind.QUICK_FIX)).build();
+        try (LspTestClient client = LspTestClient.start(XiniServer.builder(features), Duration.ofSeconds(20))) {
+            client.initialize(ClientCapabilityPresets.vscodeLike());
+            client.open(URI, "xini", text);
+            client.awaitDiagnostics(URI);
+            assertThat(actions(client, URI, text, 0, text.length(), "quickfix", List.of()))
+                    .extracting(LspCodeAction::title).contains("Create function 'double'")
+                    .doesNotContain("Create quantity type 'Wight'");
+        } finally {
+            System.setErr(before);
+        }
+        assertThat(errors.toString(StandardCharsets.UTF_8).lines()).singleElement().asString()
+                .matches("a quick fix failed and is left out: java\\.lang\\.IllegalStateException at "
+                        + "QuickFixServerTest\\.java:\\d+");
+    }
+
+    @Test
+    @DisplayName("a similar quantity type of an included file comes first, with the name of the file")
+    void includedQuantity() {
+        final String text = HEAD + "#include 'u.xini'\nunit Wights: long { kg = 1 }\nm: Wight = 5kg\n";
+        try (LspTestClient client = LspTestClient.start(server(() -> 0L), Duration.ofSeconds(20))) {
+            client.initialize(ClientCapabilityPresets.vscodeLike());
+            client.open("file:///w/u.xini", "xini", "#xini 1.1\n#module app.u\n"
+                    + "pub unit Weight: long { g = 1, kg = 1000g }\nunit Wighd: long { kg = 1 }\n");
+            client.open(URI, "xini", text);
+            client.awaitDiagnostics(URI);
+
+            final List<LspCodeAction> offered = actions(client, text, text.indexOf("Wight ="), "quickfix", List.of());
+            assertThat(offered).extracting(LspCodeAction::title)
+                    .containsExactly("Change to `app.u::Weight` from 'u.xini'", "Change to `Wights`",
+                            "Create quantity type 'Wight'");
+            assertThat(apply(text, offered.getFirst())).contains("m: app.u::Weight = 5kg");
+        }
+    }
+
+    @Test
+    @DisplayName("the missing arms of a new variant take part of the time and are remembered")
+    void armsInTime() {
+        final String text = HEAD + "script {\n    enum M { Fast }\n    fn q(m: M) -> int {\n"
+                + "        match m {\n            M::Fast => 1,\n        }\n    }\n}\na: int = ${ q(M::Slow) }\n";
+        final AtomicLong clock = new AtomicLong();
+        try (LspTestClient client = LspTestClient.start(server(() -> clock.addAndGet(1_000_000_000L)),
+                Duration.ofSeconds(20))) {
+            client.initialize(ClientCapabilityPresets.vscodeLike());
+            client.open(URI, "xini", text);
+            client.awaitDiagnostics(URI);
+
+            final int place = text.indexOf("Slow");
+            assertThat(actions(client, text, place, "quickfix", List.of())).extracting(LspCodeAction::title)
+                    .noneMatch(title -> title.startsWith("Create variant"));
+            assertThat(actions(client, text, place, "quickfix", List.of())).extracting(LspCodeAction::title)
+                    .contains("Create variant 'Slow' in 'M' and the missing arms");
+        }
+    }
+
+    @Test
+    @DisplayName("a file of thousands of lines has the same fixes as a short one, at the same places")
+    void longFile() {
+        final String use = "script {\n    fn half(n: int) -> int = n / 2;\n}\n[own]\na: int = ${ hlaf(asdasd) }\n";
+        final StringBuilder keys = new StringBuilder("[data]\n");
+        for (int key = 0; key < 1_500; key++) {
+            final StringBuilder _ = keys.append("key_").append(key).append(": int = ").append(key).append('\n');
+        }
+        final String shortText = HEAD + use;
+        final String longText = HEAD + keys + use + keys.toString().replace("key_", "late_")
+                .replace("[data]", "[more]");
+        final List<List<String>> results = new ArrayList<>();
+        for (final String text : List.of(shortText, longText)) {
+            try (LspTestClient client = LspTestClient.start(server(() -> 0L), Duration.ofSeconds(20))) {
+                client.initialize(ClientCapabilityPresets.vscodeLike());
+                client.open(URI, "xini", text);
+                client.awaitDiagnostics(URI);
+                final List<String> found = new ArrayList<>();
+                for (final String name : List.of("hlaf", "asdasd")) {
+                    for (final LspCodeAction action : actions(client, text, text.indexOf(name), "quickfix",
+                            List.of())) {
+                        final String changed = apply(text, action);
+                        found.add(action.title() + "\n" + changed.replaceAll(
+                                "(?m)^(?:(?:key_|late_)\\d+: int = \\d+|\\[data]|\\[more])\n", ""));
+                    }
+                }
+                results.add(found);
+            }
+        }
+
+        assertThat(results.getFirst()).hasSizeGreaterThan(4);
+        assertThat(results.getLast()).isEqualTo(results.getFirst());
+    }
+
     @Test
     @DisplayName("a fix that two mistakes share is listed once")
     void sharedFix() {
@@ -1560,7 +1803,8 @@ final class QuickFixServerTest {
         final LspTestClient client = LspTestClient.start(server(() -> 0L), Duration.ofSeconds(20));
         client.initialize(ClientCapabilityPresets.vscodeLike());
         client.open("file:///w/b.xini", "xini", HEAD
-                + "open hook = ${ 1 }\nopen fn rate(x: int) -> int = x\nopen spare = ${ 1 }\n");
+                + "open hook = ${ 1 }\nopen fn rate(x: int) -> int = x\nopen spare = ${ 1 }\n"
+                + "open secret pass = \"x\"\n");
         client.open("file:///w/lib.xini", "xini", """
                 #xini 1
                 #module app.lib

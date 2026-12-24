@@ -35,11 +35,14 @@ import java.util.ArrayDeque;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.NavigableSet;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 
 /**
  * Remembers the declarations of a file that have no safe layout and therefore stay as the author wrote them.
@@ -102,26 +105,33 @@ public final class KeptDeclarations {
         if (this.rounds++ == MAX_ROUNDS) {
             return false;
         }
-        final Map<Integer, SyntaxNode> declarations = declarations(root, cancellation);
-        final Set<Integer> added = new HashSet<>();
+        final NavigableSet<Integer> failed = new TreeSet<>();
         for (final Diagnostic failure : failures) {
             final Span span = failure.severity() == Severity.BUG ? failure.anchorSpan() : null;
-            if (span == null) {
-                continue;
+            if (span != null) {
+                failed.add(span.start());
             }
-            int innermost = -1;
-            for (final Map.Entry<Integer, SyntaxNode> declaration : declarations.entrySet()) {
+        }
+        final Iterator<Map.Entry<Integer, SyntaxNode>> declarations =
+                declarations(root, cancellation).entrySet().iterator();
+        final Deque<Map.Entry<Integer, SyntaxNode>> around = new ArrayDeque<>();
+        final Set<Integer> added = new HashSet<>();
+        Map.Entry<Integer, SyntaxNode> next = declarations.hasNext() ? declarations.next() : null;
+        // An outer declaration comes before those in it, so one pass over the file meets each place with all around it.
+        for (final int place : failed) {
+            while (next != null && next.getValue().range().start() <= place) {
                 cancellation.checkCancelled();
-                final TextRange range = declaration.getValue().range();
-                // The order of the file puts an inner declaration behind the outer one.
-                if (range.start() <= span.start() && span.start() < range.end()
-                        && !this.numbers.contains(declaration.getKey())) {
-                    innermost = declaration.getKey();
-                }
+                around.push(next);
+                next = declarations.hasNext() ? declarations.next() : null;
             }
-            if (innermost >= 0) {
-                added.add(innermost);
-                this.places.put(span.start(), declarations.get(innermost).range());
+            around.removeIf(declaration -> declaration.getValue().range().end() <= place);
+            for (final Map.Entry<Integer, SyntaxNode> declaration : around) {
+                if (!this.numbers.contains(declaration.getKey())) {
+                    if (added.add(declaration.getKey())) {
+                        this.places.put(place, declaration.getValue().range());
+                    }
+                    break;
+                }
             }
         }
         return this.numbers.addAll(added);

@@ -142,6 +142,10 @@ public final class XiniServer {
      * {@code newName} as well and answers the addresses of the files that the rename would change, or {@code null}
      * when it is refused. It changes nothing.
      *
+     * <p>{@code xini/publishAgain} with {@code {"textDocument": {"uri": string}}} is for an editor that counts a new
+     * version of a document without a change of its text, and answers {@code null}. The server sends the diagnostics of
+     * the document again. They and all later ones name no version until the editor changes, closes or opens it.
+     *
      * @param features immutable language registration
      * @return a new server builder
      * @throws NullPointerException if {@code features} is {@code null}
@@ -180,6 +184,8 @@ public final class XiniServer {
                 .request(NameRequests.RENAME_FILES, LspRenameParams.CODEC, JsonCodecs.listOf(JsonCodecs.STRING),
                         NameRequests::renameFiles)
                 .request(FormatRequest.METHOD, FormatRequest.PARAMS, FormatRequest.ANSWER, FormatRequest::format)
+                .request(PublishAgainRequest.METHOD, KeyOverridesCodec.PARAMS, JsonCodecs.RAW,
+                        PublishAgainRequest::answer)
                 .capabilities(XiniServer::announce);
     }
 

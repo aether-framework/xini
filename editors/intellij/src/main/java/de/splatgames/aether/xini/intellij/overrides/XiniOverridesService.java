@@ -167,6 +167,11 @@ public final class XiniOverridesService implements Disposable {
     private LspClient asked;
 
     /**
+     * Whether a round is on its way.
+     */
+    private boolean working;
+
+    /**
      * Whether the listeners are registered.
      */
     private boolean listening;
@@ -356,8 +361,31 @@ public final class XiniOverridesService implements Disposable {
             this.pause = null;
         }
         if (!this.disposed && this.entries.values().stream().anyMatch(entry -> entry.round != null)) {
-            this.pause = this.executor.schedule(this::round, this.pauseMillis, TimeUnit.MILLISECONDS);
+            this.pause = this.executor.schedule(this::work, this.pauseMillis, TimeUnit.MILLISECONDS);
         }
+    }
+
+    /**
+     * Runs a round and notes when it is over.
+     */
+    private void work() {
+        try {
+            this.round();
+        } finally {
+            synchronized (this) {
+                this.working = false;
+            }
+        }
+    }
+
+    /**
+     * Tells whether everything was asked and nothing more is planned, so that a test need not wait for a request that
+     * must not come.
+     *
+     * @return whether the next request needs another change, selection or server
+     */
+    synchronized boolean isIdle() {
+        return this.pause == null && !this.working;
     }
 
     /**
@@ -370,6 +398,7 @@ public final class XiniOverridesService implements Disposable {
         synchronized (this) {
             state = this.changes;
             this.pause = null;
+            this.working = true;
         }
         final LspClient client = this.clients.get();
         // A server that is starting is no failure. The request would only fail before the first answer can come.

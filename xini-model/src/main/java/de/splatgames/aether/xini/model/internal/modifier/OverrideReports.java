@@ -17,6 +17,7 @@
 package de.splatgames.aether.xini.model.internal.modifier;
 
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.DiagnosticTag;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
 import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
@@ -390,7 +391,8 @@ public final class OverrideReports {
                                 Arg.code("path", ModelReports.bounded(upper.path().toString())),
                                 Arg.text("message", ModelReports.bounded(message))))
                 .primary(upper.keySpan(), "override here")
-                .secondary(lowerSite, "deprecated here");
+                .secondary(lowerSite, "deprecated here")
+                .tag(DiagnosticTag.DEPRECATED);
         ModelReports.enteringNote(builder, upperResource, graph);
         ModelReports.enteringNote(builder, lowerResource, graph);
         diagnostics.emit(builder.build());

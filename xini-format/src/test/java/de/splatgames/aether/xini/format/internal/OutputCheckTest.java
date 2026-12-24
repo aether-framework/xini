@@ -94,15 +94,37 @@ final class OutputCheckTest {
     }
 
     @Test
+    @DisplayName("a lost, joined, repeated or swapped comment is reported at its place in the input")
+    void reportsChangedComments() {
+        final XiniParse input = parse("a = 1 # one\n# two\nb = 2\n");
+        for (final String output : List.of("a = 1 # one\nb = 2\n", "a = 1 # one # two\nb = 2\n",
+                "a = 1 # one\n# two\n# two\nb = 2\n", "a = 1 # two\n# one\nb = 2\n")) {
+            final List<Diagnostic> failures = OutputCheck.verify(input, parse(output), true, true, false,
+                    output, output, Cancellation.NONE);
+
+            assertThat(failures).as(output).isNotEmpty();
+            assertThat(failures.getFirst().code()).as(output).isEqualTo(switch (output) {
+                case "a = 1 # one\nb = 2\n", "a = 1 # one # two\nb = 2\n" -> XiniFormatCodes.COMMENT_DROPPED;
+                case "a = 1 # one\n# two\n# two\nb = 2\n" -> XiniFormatCodes.COMMENT_DUPLICATED;
+                default -> XiniFormatCodes.TOKENS_CHANGED;
+            });
+        }
+        assertThat(OutputCheck.verify(input, parse("a = 1 # one\nb = 2\n"), true, true, false,
+                "", "", Cancellation.NONE).getFirst().anchorSpan()).isEqualTo(Span.of(input.unit().id(), 12, 17));
+        assertThat(OutputCheck.verify(input, parse("a = 1  # one\n    # two\nb = 2\n"), true, true, false,
+                "", "", Cancellation.NONE)).isEmpty();
+    }
+
+    @Test
     @DisplayName("unstable output is reported at the token in the input")
     void reportsPlaceOfUnstableOutput() {
         final XiniParse input = parse("a   =   1\nb   =   2\n");
-        final Diagnostic failure = OutputCheck.verify(input, parse("a = 1\nb = 2\n"), true, true, false,
+        final List<Diagnostic> failures = OutputCheck.verify(input, parse("a = 1\nb = 2\n"), true, true, false,
                 "a = 1\nb = 2\n", "a = 1\nb =  2\n", Cancellation.NONE);
 
-        assertThat(failure).isNotNull();
-        assertThat(failure.code()).isEqualTo(XiniFormatCodes.NOT_IDEMPOTENT);
-        assertThat(failure.anchorSpan()).isEqualTo(Span.of(input.unit().id(), 18, 18));
+        assertThat(failures).hasSize(1);
+        assertThat(failures.getFirst().code()).isEqualTo(XiniFormatCodes.NOT_IDEMPOTENT);
+        assertThat(failures.getFirst().anchorSpan()).isEqualTo(Span.of(input.unit().id(), 18, 18));
     }
 
     @Test
@@ -130,12 +152,12 @@ final class OutputCheckTest {
     @DisplayName("verification reports token changes before all later checks at the input token span")
     void reportsTokenChangesBeforeLaterChecks() {
         final XiniParse input = parse("k=one\n");
-        final Diagnostic failure = OutputCheck.verify(input, parse("k=two\n"), true, true, false,
+        final List<Diagnostic> failures = OutputCheck.verify(input, parse("k=two\n"), true, true, false,
                 "first", "second", Cancellation.NONE);
 
-        assertThat(failure).isNotNull();
-        assertThat(failure.code()).isEqualTo(XiniFormatCodes.TOKENS_CHANGED);
-        assertThat(failure.anchorSpan()).isEqualTo(Span.of(input.unit().id(), 2, 5));
+        assertThat(failures).hasSize(1);
+        assertThat(failures.getFirst().code()).isEqualTo(XiniFormatCodes.TOKENS_CHANGED);
+        assertThat(failures.getFirst().anchorSpan()).isEqualTo(Span.of(input.unit().id(), 2, 5));
     }
 
     @Test
@@ -146,24 +168,24 @@ final class OutputCheckTest {
         final XiniParse constrained = XiniLanguage.of(XiniLevel.XINI,
                 XiniParseOptions.defaults().withLimits(SyntaxLimits.strict())).parse(
                 SourceUnit.standalone(SourceText.of("test.xini", text)));
-        final Diagnostic failure = OutputCheck.verify(input, constrained, true, true, false,
+        final List<Diagnostic> failures = OutputCheck.verify(input, constrained, true, true, false,
                 text, text, Cancellation.NONE);
 
-        assertThat(failure).isNotNull();
-        assertThat(failure.code()).isEqualTo(XiniFormatCodes.DIAGNOSTICS_CHANGED);
-        assertThat(failure.anchorSpan()).isEqualTo(Span.of(input.unit().id(), 34, 34));
+        assertThat(failures).hasSize(1);
+        assertThat(failures.getFirst().code()).isEqualTo(XiniFormatCodes.DIAGNOSTICS_CHANGED);
+        assertThat(failures.getFirst().anchorSpan()).isEqualTo(Span.of(input.unit().id(), 34, 34));
     }
 
     @Test
     @DisplayName("verification reports unstable output after equivalent tokens and findings")
     void reportsNonIdempotentOutputAfterEarlierChecks() {
         final XiniParse input = parse("k=one\n");
-        final Diagnostic failure = OutputCheck.verify(input, parse("k=one\n"), true, true, false,
+        final List<Diagnostic> failures = OutputCheck.verify(input, parse("k=one\n"), true, true, false,
                 "first", "second", Cancellation.NONE);
 
-        assertThat(failure).isNotNull();
-        assertThat(failure.code()).isEqualTo(XiniFormatCodes.NOT_IDEMPOTENT);
-        assertThat(failure.anchorSpan()).isEqualTo(Span.of(input.unit().id(), 0, 0));
+        assertThat(failures).hasSize(1);
+        assertThat(failures.getFirst().code()).isEqualTo(XiniFormatCodes.NOT_IDEMPOTENT);
+        assertThat(failures.getFirst().anchorSpan()).isEqualTo(Span.of(input.unit().id(), 0, 0));
     }
 
     @Test

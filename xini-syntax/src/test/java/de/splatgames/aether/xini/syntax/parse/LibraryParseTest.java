@@ -443,7 +443,7 @@ final class LibraryParseTest {
             '#[a(b = 1)] type T;' | XINI2100@17..18
             '#[a(b = "x" c)] type T;' | XINI2100@21..22
             '#[a(1 = "x")] type T;' | XINI2100@13..14
-            '#[a(] type T;' | XINI2100@12..13
+            '#[a(] type T;' | XINI2100@13..14
             'type T<>;' | XINI2100@16..17
             'type T<U,>;' | XINI2100@18..19
             'type T<U: >;' | XINI2100@19..20

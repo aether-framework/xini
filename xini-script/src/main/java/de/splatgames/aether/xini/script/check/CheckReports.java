@@ -1165,7 +1165,7 @@ final class CheckReports {
         if (this.reserveWarning()) {
             this.emit(Diagnostic.builder(XiniScriptCodes.UNREACHABLE_ARM,
                             XiniScriptCodes.UNREACHABLE_ARM.message())
-                    .primary(this.mark(span), null).build());
+                    .primary(this.mark(span), null).tag(DiagnosticTag.UNNECESSARY).build());
         }
     }
 
@@ -1610,7 +1610,7 @@ final class CheckReports {
             this.emit(Diagnostic.builder(XiniModifierCodes.DEPRECATED_OVERRIDE,
                             XiniModifierCodes.DEPRECATED_OVERRIDE.message(Arg.code("path", shown(path)),
                                     Arg.text("message", message.isEmpty() ? "no message given" : cut(message))))
-                    .primary(this.mark(span), "read here").build());
+                    .primary(this.mark(span), "read here").tag(DiagnosticTag.DEPRECATED).build());
         }
     }
 

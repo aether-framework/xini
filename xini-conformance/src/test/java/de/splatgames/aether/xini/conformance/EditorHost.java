@@ -28,6 +28,7 @@ import de.splatgames.aether.nodes.ide.FileLoader;
 import de.splatgames.aether.nodes.ide.FilePosition;
 import de.splatgames.aether.nodes.ide.IdeSettings;
 import de.splatgames.aether.nodes.ide.LanguageFeatures;
+import de.splatgames.aether.nodes.ide.TextReplacement;
 import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.ide.WorkspaceChange;
 import de.splatgames.aether.nodes.ide.WorkspaceEdit;
@@ -273,6 +274,26 @@ final class EditorHost implements AutoCloseable {
         }
         return edit.edits(this.file()).stream().map(one -> this.position(one.range().start()) + "-"
                 + this.position(one.range().end()) + " \"" + one.newText().replace("\n", "\\n") + "\"").toList();
+    }
+
+    /**
+     * Returns the text that the document has after an action.
+     *
+     * @param action an action of this host
+     * @return the whole text
+     * @throws NullPointerException if the action has no edit
+     * @since 0.2.0
+     */
+    @NotNull
+    String applied(@NotNull final CodeAction action) {
+        final StringBuilder text = new StringBuilder();
+        final String before = this.text().asString();
+        int end = 0;
+        for (final TextReplacement one : Objects.requireNonNull(action.edit()).edits(this.file())) {
+            text.append(before, end, one.range().start()).append(one.newText());
+            end = one.range().end();
+        }
+        return text.append(before, end, before.length()).toString();
     }
 
     /**

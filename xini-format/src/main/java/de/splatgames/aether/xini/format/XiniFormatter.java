@@ -21,6 +21,7 @@ import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.DiagnosticList;
 import de.splatgames.aether.nodes.diagnostic.Label;
 import de.splatgames.aether.nodes.diagnostic.Severity;
+import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.format.PrintOptions;
 import de.splatgames.aether.nodes.format.cst.FormatOptions;
@@ -42,6 +43,9 @@ import de.splatgames.aether.xini.syntax.LevelDetection;
 import de.splatgames.aether.xini.syntax.XiniLanguage;
 import de.splatgames.aether.xini.syntax.XiniLevel;
 import de.splatgames.aether.xini.syntax.XiniParse;
+import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
+import de.splatgames.aether.xini.syntax.diagnostic.XiniTypeSyntaxCodes;
+import de.splatgames.aether.xini.syntax.diagnostic.XiniValueSyntaxCodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKindSets;
 import de.splatgames.aether.xini.syntax.profile.XiniProfile;
 import org.jetbrains.annotations.Contract;
@@ -219,7 +223,8 @@ public final class XiniFormatter {
      * <p>INI-level input remains byte-identical unless INI formatting is enabled. The {@code configparser} profile is
      * always retained because leading indentation changes its continuation semantics. Script layout follows the
      * structure already present in {@code parse}; a parse made with {@code XiniParseOptions.defaults()} keeps all
-     * script forms verbatim. XINI syntax errors retain their outermost non-root regions. Every changed result has
+     * script forms verbatim. XINI syntax errors retain their outermost non-root regions, and the whole file where
+     * a closing bracket is missing and another layout would change what its lines mean. Every changed result has
      * line-aligned edits in input coordinates.
      *
      * @param parse parse whose language, profile, unit and tree are retained
@@ -262,6 +267,13 @@ public final class XiniFormatter {
                 && kept.add(parse.tree().root(), result.diagnostics(), cancellation)) {
             result = this.attempt(parse, input, separator, kept, cancellation);
         }
+        // a refusal because of the '#xini' line keeps its own reason
+        if (result.status() == XiniFormatResult.Status.REFUSED
+                && result.diagnostics().stream().noneMatch(
+                        diagnostic -> diagnostic.code() == XiniFormatCodes.MARKER_POSITION)
+                && hasUnclosedForm(parse, cancellation)) {
+            return keptWhole(parse);
+        }
         return result;
     }
 
@@ -303,7 +315,7 @@ public final class XiniFormatter {
                     SourceText.of(parse.unit().name(), first.text())), cancellation);
             final LayoutPass second = this.layout(outputParse, first.text(), separator, outputDetection, kept,
                     cancellation);
-            final Diagnostic failure = OutputCheck.verify(parse,
+            final List<Diagnostic> failures = OutputCheck.verify(parse,
                     outputParse,
                     this.options.sortModifiers(),
                     this.options.quoteIncludePaths(),
@@ -311,8 +323,8 @@ public final class XiniFormatter {
                     first.text(),
                     second.text(),
                     cancellation);
-            if (failure != null) {
-                diagnostics.add(failure);
+            if (!failures.isEmpty()) {
+                diagnostics.addAll(failures);
                 return refused(input, level, diagnostics);
             }
         }
@@ -515,6 +527,45 @@ public final class XiniFormatter {
     static XiniFormatResult refused(@NotNull final String input, @NotNull final XiniLevel level,
                                    @NotNull final List<Diagnostic> diagnostics) {
         return new XiniFormatResult(input, XiniFormatResult.Status.REFUSED, level, List.of(), sorted(diagnostics));
+    }
+
+    /**
+     * Reports whether a list, map or script region of a file lacks its closing bracket, or a unit is malformed, which
+     * is also the error of one without its closing brace.
+     *
+     * @param parse parse of the unchanged input
+     * @param cancellation token checked during the scan
+     * @return whether the indentation of its lines decides where a form ends
+     */
+    private static boolean hasUnclosedForm(@NotNull final XiniParse parse, @NotNull final Cancellation cancellation) {
+        for (final Diagnostic diagnostic : parse.diagnostics()) {
+            cancellation.checkCancelled();
+            if (diagnostic.code() == XiniValueSyntaxCodes.UNCLOSED_COLLECTION
+                    || diagnostic.code() == XiniTypeSyntaxCodes.MALFORMED_UNIT_DECLARATION
+                    || diagnostic.code() == XiniScriptSyntaxCodes.UNTERMINATED_REGION) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Keeps a file with a missing closing bracket as it is, because another layout would change what its lines mean.
+     *
+     * <p>The indentation of the lines below decides where a list, map or block without its closing bracket ends.
+     *
+     * @param parse parse of the unchanged input
+     * @return unchanged result with one informational diagnostic at the start of the file
+     */
+    @NotNull
+    private static XiniFormatResult keptWhole(@NotNull final XiniParse parse) {
+        final Diagnostic diagnostic = Diagnostic.builder(XiniFormatCodes.KEPT_ERROR_REGIONS,
+                        XiniFormatCodes.KEPT_ERROR_REGIONS.message(Arg.count("regions", 1, "region", "regions")))
+                .label(Label.primary(Span.of(parse.unit().id(), 0, 0)))
+                .note("another layout of this file would change what its lines mean")
+                .build();
+        return new XiniFormatResult(parse.tree().text(), XiniFormatResult.Status.UNCHANGED, parse.language().level(),
+                List.of(), List.of(diagnostic));
     }
 
     /**

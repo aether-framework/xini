@@ -36,8 +36,8 @@ import java.util.Map;
  * modifiers. It also adds a comma behind the last unit of a list, and a comma can move in front of a comment. A cut is
  * therefore only made where no comma of the text before is still missing behind it. Between two cuts the lines belong
  * together: a line that becomes several ones is taken over with all of them, and a line whose break moves to its
- * neighbour changes that one too. The edits of the formatter do not serve for this, because they may pair a closing
- * bracket with that of another block.
+ * neighbour changes that one too, as does a comma that moves over a line end. The edits of the formatter do not serve
+ * for this, because they may pair a closing bracket with that of another block.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -222,10 +222,25 @@ final class SelectedLines {
     }
 
     /**
+     * Counts the blanks at the start of a line.
+     *
+     * @param text the text
+     * @param start start of the line
+     * @param end its end
+     * @return their number
+     */
+    private static int blanks(@NotNull final String text, final int start, final int end) {
+        int at = start;
+        while (at < end && Character.isWhitespace(text.charAt(at))) {
+            at++;
+        }
+        return at - start;
+    }
+
+    /**
      * The characters of a text that tell its places apart.
      *
-     * @param text all of them but blanks, line ends, commas and quotes; the formatter adds quotes to the path of an
-     *         include
+     * @param text all of them but blanks, line ends, commas and the quotes of an include, which the formatter changes
      * @param commas number of commas in front of each character and at the end
      * @param lineEnds offsets of the first and of the last line end behind each number of characters and the number of
      *         commas in front of the last one, in the order of the text
@@ -253,11 +268,13 @@ final class SelectedLines {
             int start = 0;
             while (start < all.length()) {
                 final int end = nextLine(all, start);
+                final boolean include = all.startsWith("#include", start + blanks(all, start, end));
                 for (int at = start; at < end; at++) {
                     final char character = all.charAt(at);
                     if (character == ',') {
                         seen++;
-                    } else if (Character.isWhitespace(character) || character == '"' || character == '\'') {
+                    } else if (Character.isWhitespace(character)
+                            || include && (character == '"' || character == '\'')) {
                         continue;
                     } else if (characters.length() == from && left > 0) {
                         left--;

@@ -20,18 +20,22 @@ import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.Label;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
+import de.splatgames.aether.nodes.kind.KindSet;
 import de.splatgames.aether.nodes.lex.TokenFlags;
 import de.splatgames.aether.nodes.lex.TokenInput;
 import de.splatgames.aether.nodes.parse.Marker;
 import de.splatgames.aether.nodes.parse.Parser;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.xini.syntax.diagnostic.MissingPieces;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.kind.XiniKindSets;
+import de.splatgames.aether.xini.syntax.lex.XiniLexer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Arrays;
 import java.util.Objects;
 
 /**
@@ -62,6 +66,13 @@ final class ScriptContext {
     private static final int POLL_INTERVAL = 1_024;
 
     /**
+     * Tokens behind which a list, a block or a statement begins its next element, so nothing is missing there.
+     */
+    @NotNull
+    private static final KindSet BEFORE_ELEMENTS = XiniKind.KINDS.setOf(XiniKind.L_BRACE, XiniKind.L_PAREN,
+            XiniKind.L_BRACKET, XiniKind.COMMA, XiniKind.SEMI);
+
+    /**
      * Parser whose cursor defines the active script region.
      */
     @NotNull
@@ -79,10 +90,10 @@ final class ScriptContext {
     private final boolean library;
 
     /**
-     * Matching raw token indexes relative to {@link #regionStart}, or {@code -1}.
+     * Partners of the brackets of the active region.
      */
-    @NotNull
-    private int[] matches = new int[0];
+    @Nullable
+    private ScriptBrackets brackets;
 
     /**
      * Inclusive raw start of the current region.
@@ -103,6 +114,16 @@ final class ScriptContext {
      * Parser position at which the most recent script diagnostic was submitted.
      */
     private int reportedAt = -1;
+
+    /**
+     * Raw index of the token at which the last diagnostic was reported.
+     */
+    private int reportedFrom = -1;
+
+    /**
+     * Number of problems reported in the active region, apart from missing semicolons.
+     */
+    private int otherReports;
 
     /**
      * Number of bracket-free recursive grammar entries since the last matched group.
@@ -169,11 +190,12 @@ final class ScriptContext {
         this.regionEnd = regionEnd;
         this.bound = regionEnd;
         this.reportedAt = -1;
+        this.reportedFrom = -1;
+        this.otherReports = 0;
         this.openChain = 0;
         this.tooDeepReported = false;
-        this.matches = new int[regionEnd - regionStart];
-        Arrays.fill(this.matches, -1);
-        this.buildMatches();
+        this.brackets = new ScriptBrackets(this.parser, regionStart, regionEnd, regionEnd == size
+                ? (this.parser.tokens().flags(size - 1) & XiniLexer.REGION_END) != 0 : !this.line.isCut(regionEnd));
     }
 
     /**
@@ -183,11 +205,13 @@ final class ScriptContext {
      */
     void leave() {
         this.requireActive();
-        this.matches = new int[0];
+        this.brackets = null;
         this.regionStart = -1;
         this.regionEnd = -1;
         this.bound = -1;
         this.reportedAt = -1;
+        this.reportedFrom = -1;
+        this.otherReports = 0;
         this.openChain = 0;
         this.tooDeepReported = false;
     }
@@ -276,10 +300,121 @@ final class ScriptContext {
      */
     int closer(final int rawIndex) {
         this.requireActive();
-        if (rawIndex < this.regionStart || rawIndex >= this.regionEnd) {
-            return -1;
+        return this.brackets().partner(rawIndex);
+    }
+
+    /**
+     * Returns the token behind a bracket group or behind a single token.
+     *
+     * @param rawIndex raw index of any token
+     * @return raw index of the first significant token that belongs to neither, or the bound
+     * @throws IllegalStateException if no region is active
+     * @since 0.2.0
+     */
+    int after(final int rawIndex) {
+        final int closer = this.closer(rawIndex);
+        if (closer <= rawIndex) {
+            return this.next(rawIndex);
         }
-        return this.matches[rawIndex - this.regionStart];
+        return this.brackets().closes(closer, rawIndex) ? this.next(closer) : Math.min(closer, this.bound);
+    }
+
+    /**
+     * Leaves a bracket group, and reports its closing bracket when that is missing.
+     *
+     * <p>The parser stands behind the last part of the group, whose end was the bound.
+     *
+     * @param previous previous bound returned by {@link #narrow(int)}
+     * @param opener raw index of the opening bracket
+     * @throws IllegalStateException if no region is active
+     * @since 0.2.0
+     */
+    void close(final int previous, final int opener) {
+        this.widen(previous);
+        final int closer = this.closer(opener);
+        if (!this.brackets().closes(closer, opener)) {
+            final XiniKind kind = this.line.kindAt(opener);
+            // a group with a report of its own, and a text whose quote the lexer misses, need no second one
+            if (kind == XiniKind.L_BRACE || kind != XiniKind.TEMPLATE_START && this.reportedFrom < opener) {
+                this.missingCloser(opener, this.parser.currentIndex());
+            }
+        } else if (!this.atBound() && this.parser.currentIndex() == closer) {
+            this.parser.bump();
+        }
+    }
+
+    /**
+     * Returns the closing brace of the region when it stands inside the region.
+     *
+     * @return raw token index, or {@code -1}
+     * @throws IllegalStateException if no region is active
+     * @since 0.2.0
+     */
+    int regionCloser() {
+        return this.brackets().regionCloser();
+    }
+
+    /**
+     * Reports whether a place is the written closing bracket of an opener.
+     *
+     * @param closer raw index at which the group ends
+     * @param opener raw index of the opening bracket
+     * @return {@code false} when the group has no closing bracket
+     */
+    boolean closes(final int closer, final int opener) {
+        return this.brackets().closes(closer, opener);
+    }
+
+    /**
+     * Reports whether a brace block is closed although another one before it is not.
+     *
+     * @param opener raw index of the opening brace
+     * @return whether the missing brace of the region is reported, and is not the one of this block
+     * @throws IllegalStateException if no region is active
+     * @since 0.2.0
+     */
+    boolean closedAfterRepair(final int opener) {
+        return this.brackets().repaired() && this.brackets().closes(this.closer(opener), opener);
+    }
+
+    /**
+     * Reports the first block without a closing brace in a region that is not parsed further.
+     *
+     * @param function whether the region ends with the block that it begins with
+     * @return whether the closing bracket of the region stands inside it, because such a block took its place
+     */
+    boolean closedInside(final boolean function) {
+        final int unfinished = this.brackets().unfinished();
+        if (unfinished < 0) {
+            return false;
+        }
+        this.missingCloser(this.brackets().unfinishedOpener(), unfinished);
+        if (!function) {
+            return this.regionCloser() >= 0;
+        }
+        int opener = this.parser.currentIndex();
+        while (opener < this.regionEnd && this.kindAt(opener) != XiniKind.L_BRACE) {
+            this.poll(opener - this.regionStart);
+            opener++;
+        }
+        return opener < this.regionEnd && this.closedAfterRepair(opener);
+    }
+
+    /**
+     * Consumes the closing brace of the region when it stands inside the region.
+     *
+     * <p>A block without its closing brace takes the one of the region, so the region goes on behind it.
+     *
+     * @return whether the current token was that brace
+     * @throws IllegalStateException if no region is active
+     * @since 0.2.0
+     */
+    boolean closesRegion() {
+        if (this.atBound() || this.parser.currentIndex() != this.brackets().regionCloser()) {
+            return false;
+        }
+        this.parser.bump();
+        return true;
     }
 
     /**
@@ -292,7 +427,7 @@ final class ScriptContext {
      */
     int narrow(final int closerIndex) {
         this.requireActive();
-        if (closerIndex < this.regionStart || closerIndex >= this.bound) {
+        if (closerIndex < this.regionStart || closerIndex > this.bound) {
             throw new IllegalArgumentException("closer is outside the active script region: " + closerIndex);
         }
         final int previous = this.bound;
@@ -309,7 +444,7 @@ final class ScriptContext {
      */
     void widen(final int previous) {
         this.requireActive();
-        if (previous <= this.bound || previous > this.regionEnd) {
+        if (previous < this.bound || previous > this.regionEnd) {
             throw new IllegalArgumentException("previous bound does not widen the active region: " + previous);
         }
         this.bound = previous;
@@ -505,19 +640,206 @@ final class ScriptContext {
      * @throws NullPointerException if {@code expected} is {@code null}
      * @throws IllegalStateException if no region is active
      */
-    @SuppressWarnings("CheckReturnValue")
     void expected(@NotNull final String expected, @Nullable final String help, @Nullable final Suggestion fix) {
+        Objects.requireNonNull(expected, "expected");
+        this.requireActive();
+        final int before = this.startsLine() ? this.before() : -1;
+        if (before >= 0 && !BEFORE_ELEMENTS.contains(this.parser.tokens().kind(before))) {
+            this.missing(before, this.parser.currentIndex(), expected, help, fix);
+        } else {
+            this.unexpected(expected, help, fix);
+        }
+    }
+
+    /**
+     * Reports a missing semicolon, with a fix when the item or statement before it ends an earlier line.
+     *
+     * @param expected fixed grammar phrase
+     * @param help optional fixed help phrase
+     * @param begins whether the current token can only begin the next item or statement
+     * @throws NullPointerException if {@code expected} is {@code null}
+     * @throws IllegalStateException if no region is active
+     * @since 0.2.0
+     */
+    void expectedSemicolon(@NotNull final String expected, @Nullable final String help, final boolean begins) {
+        final int before = this.startsLine() ? this.before() : -1;
+        if (before < 0) {
+            this.expected(expected, help, null);
+            return;
+        }
+        final Span last = this.line.span(before);
+        final TextEdit edit = TextEdit.insert(last.unit(), last.end(), ";");
+        final int reported = this.otherReports;
+        // before a name an operator can be missing instead, and a text without its end has swallowed the semicolon
+        final boolean sure = begins && reported == 0 && (this.atBound() || this.kind() != XiniKind.IDENT)
+                && (this.parser.tokens().flags(before) & TokenFlags.UNTERMINATED) == 0;
+        this.expected(expected, help, sure ? TextFixes.certain("Add the missing `;`", edit)
+                : TextFixes.likely("Add the missing `;`", edit));
+        // a second forgotten semicolon makes the first fix no less sure
+        this.otherReports = reported;
+    }
+
+    /**
+     * Reports the current token as something that cannot stand here.
+     *
+     * @param expected fixed grammar phrase
+     * @param help optional fixed help phrase
+     * @param fix optional fix
+     * @throws NullPointerException if {@code expected} is {@code null}
+     * @throws IllegalStateException if no region is active
+     * @since 0.2.0
+     */
+    void unexpected(@NotNull final String expected, @Nullable final String help, @Nullable final Suggestion fix) {
+        final boolean ended = this.atBound();
+        this.reportExpected(expected, ended ? "the end of the script" : this.kind().kind().display(),
+                ended ? this.parser.insertionSpan() : this.line.span(this.parser.currentIndex()), help, fix,
+                null);
+    }
+
+    /**
+     * Reports something that is missing at the end of an earlier line, behind the last token before the current one.
+     *
+     * @param before raw index of that token
+     * @param index raw index of the token at which it was noticed
+     * @param expected fixed grammar phrase
+     * @param help optional fixed help phrase
+     * @param fix optional fix
+     */
+    private void missing(final int before,
+                         final int index,
+                         @NotNull final String expected,
+                         @Nullable final String help,
+                         @Nullable final Suggestion fix) {
+        final TokenInput tokens = this.parser.tokens();
+        final int end = tokens.end(before);
+        final CharSequence text = tokens.text(before);
+        // an empty place would show nothing in an editor, so the last character stands for it
+        final int width = text.length() > 1 && Character.isLowSurrogate(text.charAt(text.length() - 1)) ? 2 : 1;
+        this.reportExpected(expected, "the end of the line", Span.of(tokens.unitId(before), end - width, end), help,
+                fix, MissingPieces.noticedBehind((index >= this.bound ? end : tokens.start(index)) - end + width));
+    }
+
+    /**
+     * Reports a missing closing bracket where its group ends.
+     *
+     * <p>The place is behind the last token before it when the group ends with a line, and the token that is not part
+     * of the group otherwise.
+     *
+     * @param opener raw index of the opening bracket
+     * @param index raw index of the token before which the group ends
+     */
+    private void missingCloser(final int opener, final int index) {
+        final XiniKind kind = this.line.kindAt(opener);
+        final String help = kind == XiniKind.L_BRACE ? "the block that began with `{` ends here" : null;
+        final int before = this.startsLine(index) ? this.before(index) : -1;
+        final TokenInput tokens = this.parser.tokens();
+        if (before >= 0) {
+            this.missing(before, index, closerOf(kind), help, null);
+        } else if (index < tokens.size()) {
+            this.reportExpected(closerOf(kind), this.line.kindAt(index).kind().display(), this.line.span(index), help,
+                    null, null);
+        }
+    }
+
+    /**
+     * Returns the closing bracket of an opener as a message shows it.
+     *
+     * @param opener kind of the opening bracket
+     * @return closing bracket in code marks
+     */
+    @NotNull
+    private static String closerOf(@NotNull final XiniKind opener) {
+        return switch (opener) {
+            case L_PAREN -> "`)`";
+            case L_BRACKET -> "`]`";
+            default -> "`}`";
+        };
+    }
+
+    /**
+     * Reports whether the current token stands on a later line than the token before it.
+     *
+     * @return {@code true} when a line ends between the two
+     * @throws IllegalStateException if no region is active
+     * @since 0.2.0
+     */
+    boolean startsLine() {
+        this.requireActive();
+        return this.startsLine(this.parser.currentIndex());
+    }
+
+    /**
+     * Reports whether a line break stands between a place and the token before it.
+     *
+     * @param place raw index of the place
+     * @return whether only trivia with a line break precedes it
+     */
+    boolean startsLine(final int place) {
+        final TokenInput tokens = this.parser.tokens();
+        final int current = Math.min(place, tokens.size());
+        for (int index = current - 1; index >= 0 && tokens.kind(index).isTrivia(); index--) {
+            this.poll(current - index);
+            if (XiniKind.NEWLINE.kind().equals(tokens.kind(index))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Finds the last significant token before the current one.
+     *
+     * @return raw token index, or {@code -1} at the start of the file
+     */
+    private int before() {
+        return this.before(this.parser.currentIndex());
+    }
+
+    /**
+     * Finds the last token before a place that is no trivia.
+     *
+     * @param place raw index of the place
+     * @return raw token index, or {@code -1}
+     */
+    private int before(final int place) {
+        final TokenInput tokens = this.parser.tokens();
+        final int current = Math.min(place, tokens.size());
+        int index = current - 1;
+        while (index >= 0 && tokens.kind(index).isTrivia()) {
+            this.poll(current - index);
+            index--;
+        }
+        return index;
+    }
+
+    /**
+     * Reports one missing or wrong piece of syntax.
+     *
+     * @param expected fixed grammar phrase
+     * @param found what stands there instead
+     * @param place marked text
+     * @param help optional fixed help phrase
+     * @param fix optional fix
+     * @param noticed payload that says where it was noticed, or {@code null} when that is the marked text
+     * @throws NullPointerException if a required argument is {@code null}
+     */
+    @SuppressWarnings("CheckReturnValue")
+    private void reportExpected(@NotNull final String expected,
+                                @NotNull final String found,
+                                @NotNull final Span place,
+                                @Nullable final String help,
+                                @Nullable final Suggestion fix,
+                                @Nullable final String noticed) {
         Objects.requireNonNull(expected, "expected");
         this.requireActive();
         if (this.flagged() || this.line.truncatedAtBoundary()) {
             return;
         }
-        final boolean ended = this.atBound();
-        final String found = ended ? "the end of the script" : this.kind().kind().display();
         final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptSyntaxCodes.EXPECTED_SYNTAX,
                         XiniScriptSyntaxCodes.EXPECTED_SYNTAX.message(
                                 Arg.text("expected", expected), Arg.text("found", found)))
-                .label(Label.primary(ended ? this.parser.insertionSpan() : this.line.span(this.parser.currentIndex())));
+                .payload(noticed)
+                .label(Label.primary(place));
         if (help != null) {
             builder.help(help);
         }
@@ -537,7 +859,8 @@ final class ScriptContext {
     void report(@NotNull final Diagnostic diagnostic) {
         Objects.requireNonNull(diagnostic, "diagnostic");
         this.requireActive();
-        if (this.parser.atEof() && this.regionEnd == this.parser.tokens().size()) {
+        if (this.parser.atEof() ? this.regionEnd == this.parser.tokens().size()
+                : this.parser.currentIndex() >= this.regionEnd && this.line.formEnded()) {
             return;
         }
         final int position = this.parser.position();
@@ -545,6 +868,8 @@ final class ScriptContext {
             return;
         }
         this.reportedAt = position;
+        this.reportedFrom = this.parser.currentIndex();
+        this.otherReports++;
         this.parser.report(diagnostic);
     }
 
@@ -604,90 +929,17 @@ final class ScriptContext {
     }
 
     /**
-     * Builds the bracket table with an explicit stack and family counters.
-     */
-    private void buildMatches() {
-        final TokenInput tokens = this.parser.tokens();
-        final int[] stack = new int[this.regionEnd - this.regionStart];
-        final int[] counters = new int[5];
-        int top = 0;
-        for (int index = this.regionStart; index < this.regionEnd; index++) {
-            this.poll(index - this.regionStart);
-            if (tokens.kind(index).isTrivia()) {
-                continue;
-            }
-            final int opener = openerFamily(this.rawKind(index));
-            if (opener >= 0) {
-                stack[top] = index;
-                top++;
-                counters[opener]++;
-                continue;
-            }
-            final int closer = closerFamily(this.rawKind(index));
-            if (closer < 0 || counters[closer] == 0) {
-                continue;
-            }
-            int popped = 0;
-            while (top > 0) {
-                top--;
-                popped++;
-                this.poll(popped);
-                final int opening = stack[top];
-                final int family = openerFamily(this.rawKind(opening));
-                counters[family]--;
-                if (family == closer) {
-                    this.matches[opening - this.regionStart] = index;
-                    this.matches[index - this.regionStart] = opening;
-                    break;
-                }
-            }
-        }
-    }
-
-    /**
-     * Maps a raw input kind to the XINI declaration without applying the active bound.
+     * Returns the partners of the active region.
      *
-     * @param index raw token index
-     * @return declaration constant or the error-token fallback
+     * @return brackets of the region
+     * @throws IllegalStateException if no region is active
      */
     @NotNull
-    private XiniKind rawKind(final int index) {
-        final XiniKind kind = XiniKind.of(this.parser.tokens().kind(index));
-        return kind == null ? XiniKind.ERROR_TOKEN : kind;
-    }
-
-    /**
-     * Maps a bracket opener to its local family number.
-     *
-     * @param kind raw declaration kind
-     * @return family from zero through four, or {@code -1}
-     */
-    private static int openerFamily(@NotNull final XiniKind kind) {
-        return switch (kind) {
-            case L_PAREN -> 0;
-            case L_BRACKET -> 1;
-            case L_BRACE -> 2;
-            case INTERPOLATION_OPEN -> 3;
-            case TEMPLATE_START -> 4;
-            default -> -1;
-        };
-    }
-
-    /**
-     * Maps a bracket closer to its local family number.
-     *
-     * @param kind raw declaration kind
-     * @return family from zero through four, or {@code -1}
-     */
-    private static int closerFamily(@NotNull final XiniKind kind) {
-        return switch (kind) {
-            case R_PAREN -> 0;
-            case R_BRACKET -> 1;
-            case R_BRACE -> 2;
-            case INTERPOLATION_CLOSE -> 3;
-            case TEMPLATE_END -> 4;
-            default -> -1;
-        };
+    private ScriptBrackets brackets() {
+        if (this.brackets == null) {
+            throw new IllegalStateException("no script region is active");
+        }
+        return this.brackets;
     }
 
     /**
