@@ -45,7 +45,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Random;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -187,6 +189,32 @@ class XiniMovePropertyTest {
                 tally.wrong.size() + " of " + tally.moves);
         final String count = tally.moves + " moves, " + tally.back + " taken back, " + tally.several + " with two";
         assertTrue(tally.moves > 300 && tally.back > 300 && tally.several > 20, count);
+    }
+
+    @Test
+    @DisplayName("without one closing bracket, what moves still leaves every key and its value whole")
+    void missingBracket() {
+        final Random random = new Random(20_261_224);
+        final Tally tally = new Tally();
+        final List<SampleFiles.Sample> samples = SampleFiles.all();
+        int files = 0;
+        for (int index = 0; index < samples.size(); index += 4) {
+            final SampleFiles.Sample sample = samples.get(index);
+            final List<Integer> closing = IntStream.range(0, sample.text().length())
+                    .filter((final int offset) -> "]})".indexOf(sample.text().charAt(offset)) >= 0).boxed().toList();
+            if (closing.isEmpty() || errors(sample, sample.text()) > 0) {
+                continue;
+            }
+            final int gone = closing.get(random.nextInt(closing.size()));
+            final SampleFiles.Sample broken = new SampleFiles.Sample(sample.path() + " without " + gone,
+                    sample.name(), new StringBuilder(sample.text()).deleteCharAt(gone).toString(), sample.library());
+            files++;
+            check(broken, LINES, tally);
+        }
+
+        assertEquals(List.of(), tally.wrong.subList(0, Math.min(40, tally.wrong.size())),
+                tally.wrong.size() + " of " + tally.moves);
+        assertTrue(files > 100 && tally.moves > 300, files + " files, " + tally.moves + " moves");
     }
 
     /**

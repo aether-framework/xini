@@ -269,7 +269,8 @@ final class FormattingChecks {
      * @throws Exception if the IDE cannot answer
      */
     private void checkMistakes() throws Exception {
-        final String broken = "#xini 1.1\nport   =   [1 2\nz   =   3\n";
+        // Nothing but the list without its bracket has another layout, and that stays.
+        final String broken = "#xini 1.1\nport = [1   2\nz = 3\n";
         final Editor editor = this.open("broken.xini", broken);
         this.reformat(editor);
         this.expectHint("a syntax error is named", RecordedHints.ERRORS, "Not formatted: line 2 has a syntax error");
@@ -277,11 +278,18 @@ final class FormattingChecks {
                 RecordedHints.VISIBLE);
         this.expectText("a broken file stays as it is", editor, broken);
 
-        final Editor mixed = this.open("mixed.xini", "#xini 1.1\n[a]\nx   =   1\n[b]\ny   =   [1 2\nz   =   3\n");
+        final Editor beside = this.open("beside.xini", "#xini 1.1\nport   =   [1   2\nz   =   3\n");
+        this.reformat(beside);
+        this.expectText("only the list without its bracket keeps its layout", beside,
+                "#xini 1.1\nport = [1   2\nz = 3\n");
+        this.expectHint("the line of the list is named", RecordedHints.ERRORS,
+                "Formatted only in part: line 2 has a syntax error");
+
+        final Editor mixed = this.open("mixed.xini", "#xini 1.1\n[a]\nx   =   1\n[b]\ny   =   [1   2\nz   =   3\n");
         this.reformat(mixed);
-        this.expectText("the healthy sections are formatted", mixed,
-                "#xini 1.1\n[a]\nx = 1\n[b]\ny   =   [1 2\nz   =   3\n");
-        this.expectHint("the broken section is named", RecordedHints.ERRORS,
+        this.expectText("the healthy parts of all sections are formatted", mixed,
+                "#xini 1.1\n[a]\nx = 1\n[b]\ny = [1   2\nz = 3\n");
+        this.expectHint("the broken list is named", RecordedHints.ERRORS,
                 "Formatted only in part: line 5 has a syntax error");
     }
 

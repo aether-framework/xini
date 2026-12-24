@@ -172,7 +172,7 @@ class XiniMoveTest {
     @DisplayName("a blank line stays where a move would join a comment, leave its unit or enter a value")
     @ValueSource(strings = {"; note\n|\na = 1\n", "a = [\n  1,\n|\n  2\n]\n", "a = 1\n|", "a = 1\n\n|\n",
             "#xini 1.1\n\nscript {\n    fn f() -> int {\n        1\n|\n    }\n}\n", "", "|\n",
-            "a = [1,\n|\nb = 2\n"})
+            "a = [1,\n|\nb = 2\n", "a = {\n  x = [1]\n|\nb = 2\n", "#xini 1.1\na = ${ f(1\n|\nb = 2\n"})
     void blankStays(final String text) {
         final String marked = text.contains("|") ? text : "|" + text;
 
@@ -184,6 +184,14 @@ class XiniMoveTest {
     void blankStaysUp() {
         assertEquals("STAY", up("#xini 1\n|\na = 1\n"));
         assertEquals("STAY", up("; note\n|\na = 1\n"));
+    }
+
+    @Test
+    @DisplayName("behind a list without its closing bracket whole keys move, and no blank line comes below the list")
+    void behindAnUnclosedList() {
+        assertEquals("STAY", up("a = [1,\nb = 2\n|\nc = 3\n"));
+        assertEquals("a = [1,\nc = 3\nb = [\n  2\n]\n", down("a = [1,\n|b = [\n  2\n]\nc = 3\n"));
+        assertEquals("a = [1,\nb = 2\nc = 3\n\n", down("a = [1,\nb = 2\n|\nc = 3\n"));
     }
 
     @Test
