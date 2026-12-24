@@ -1116,12 +1116,12 @@ class DiagnosticCodeRegistryTest {
 
             assertThat(numberViolations(List.of(syntax, format))).containsExactly(
                     format.relativePath() + ": XINI7150 of " + format.binaryName()
-                            + " is outside its sub-ranges 7000-7007; a new code adds its number to the entry of "
+                            + " is outside its sub-ranges 7000-7008; a new code adds its number to the entry of "
                             + "its enum in CodeAllocations",
                     format.relativePath() + ": XINI7150 of " + format.binaryName()
                             + " lies in the block 7100-7199, which xini-format does not raise",
                     format.relativePath() + ": XINI7300 of " + format.binaryName()
-                            + " is outside its sub-ranges 7000-7007; a new code adds its number to the entry of "
+                            + " is outside its sub-ranges 7000-7008; a new code adds its number to the entry of "
                             + "its enum in CodeAllocations",
                     format.relativePath() + ": XINI7300 of " + format.binaryName()
                             + " lies in the block 7300-7999, which xini-format does not raise",

@@ -50,6 +50,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -217,14 +218,15 @@ final class MistakeFixes {
             return List.of();
         }
         final List<@Nullable Proposal> proposals = new ArrayList<>();
-        final Proposal first = switch (String.valueOf(diagnostic.code())) {
+        final FixGuard guard = this.proof.guard();
+        final Proposal first = guard.one(() -> switch (String.valueOf(diagnostic.code())) {
             case "XINI1013", "XINI1201" -> this.secondKey(token);
             case "XINI1100", "XINI2202" -> {
                 proposals.addAll(this.type(token, diagnostic));
                 yield null;
             }
             case "XINI1102" -> {
-                proposals.add(this.withUnit(span, diagnostic));
+                proposals.add(guard.one(() -> this.withUnit(span, diagnostic)));
                 yield this.declaredType(token, span, diagnostic);
             }
             case "XINI2301" -> this.declaredType(token, span, diagnostic);
@@ -239,11 +241,38 @@ final class MistakeFixes {
             case "XINI2305" -> this.arguments(token, span, diagnostic);
             case "XINI2402" -> this.arm(token, span);
             default -> null;
-        };
+        });
         proposals.add(first);
-        proposals.add(this.sourceType(span, diagnostic));
-        proposals.removeIf(proposal -> proposal == null || proposal.edits().isEmpty());
+        proposals.add(guard.one(() -> this.sourceType(span, diagnostic)));
+        proposals.removeIf(proposal -> proposal == null || !guard.holds(() -> !proposal.edits().isEmpty()
+                && (proposal.title().startsWith("Remove") || !this.losesComment(proposal.edits()))));
         return proposals;
+    }
+
+    /**
+     * Reports whether a comment is lost with the text that the edits replace.
+     *
+     * @param edits the edits
+     * @return whether words between two tokens there stand in no new text
+     */
+    private boolean losesComment(@NotNull final List<TextEdit> edits) {
+        final String written = edits.stream().map(TextEdit::replacement).collect(Collectors.joining("\n"));
+        for (final TextEdit edit : edits) {
+            final int end = edit.span().end();
+            int next = edit.span().start();
+            SyntaxToken token = next == end || this.root == null ? null
+                    : this.root.tokenAtOffset(next).preferRight();
+            while (next < end) {
+                final int start = token == null ? end : Math.clamp(token.range().start(), next, end);
+                if (this.text.substring(next, start).lines().map(line -> line.replaceAll("^[\\s#;/*]+|[\\s*/]+$", ""))
+                        .anyMatch(words -> !written.contains(words))) {
+                    return true;
+                }
+                next = token == null ? end : Math.max(start, token.range().end());
+                token = token == null ? null : token.nextToken();
+            }
+        }
+        return false;
     }
 
     /**
@@ -1024,14 +1053,14 @@ final class MistakeFixes {
      * Finds the start of a line.
      *
      * @param offset an offset in the line
-     * @return the start of the line
+     * @return the start of the line, in the first one behind a byte order mark
      */
     int lineStart(final int offset) {
         int start = offset;
         while (start > 0 && this.text.charAt(start - 1) != '\n' && this.text.charAt(start - 1) != '\r') {
             start--;
         }
-        return start;
+        return start == 0 && offset > 0 && this.text.charAt(0) == '\uFEFF' ? 1 : start;
     }
 
     /**

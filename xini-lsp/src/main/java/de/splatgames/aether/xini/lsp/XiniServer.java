@@ -29,10 +29,12 @@ import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentIdentifie
 import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentItem;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentPositionParams;
 import de.splatgames.aether.nodes.lsp.protocol.rename.LspRenameParams;
+import de.splatgames.aether.xini.lsp.completion.XiniCompletion;
 import de.splatgames.aether.xini.lsp.internal.DocPageJson;
 import de.splatgames.aether.xini.lsp.internal.LibraryDocuments;
 import de.splatgames.aether.xini.model.library.LibraryPart;
 import de.splatgames.aether.xini.model.library.LibraryTexts;
+import de.splatgames.aether.xini.syntax.XiniParseOptions;
 import org.jetbrains.annotations.Blocking;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
@@ -97,7 +99,11 @@ public final class XiniServer {
     @NotNull
     @Contract("-> new")
     public static LanguageServer.Builder builder() {
-        return builder(XiniLanguageFeatures.create());
+        final ClientFrames frames = new ClientFrames();
+        return builder(XiniLanguageFeatures.builder(XiniParseOptions.defaults())
+                .completion(frames, XiniCompletion.TRIGGERS)
+                .build())
+                .onInitialize(frames::learn);
     }
 
     /**
@@ -135,6 +141,10 @@ public final class XiniServer {
      * The answer is {@code null} for a document that is unknown. {@code xini/renameFiles} takes a
      * {@code newName} as well and answers the addresses of the files that the rename would change, or {@code null}
      * when it is refused. It changes nothing.
+     *
+     * <p>{@code xini/publishAgain} with {@code {"textDocument": {"uri": string}}} is for an editor that counts a new
+     * version of a document without a change of its text, and answers {@code null}. The server sends the diagnostics of
+     * the document again. They and all later ones name no version until the editor changes, closes or opens it.
      *
      * @param features immutable language registration
      * @return a new server builder
@@ -174,6 +184,8 @@ public final class XiniServer {
                 .request(NameRequests.RENAME_FILES, LspRenameParams.CODEC, JsonCodecs.listOf(JsonCodecs.STRING),
                         NameRequests::renameFiles)
                 .request(FormatRequest.METHOD, FormatRequest.PARAMS, FormatRequest.ANSWER, FormatRequest::format)
+                .request(PublishAgainRequest.METHOD, KeyOverridesCodec.PARAMS, JsonCodecs.RAW,
+                        PublishAgainRequest::answer)
                 .capabilities(XiniServer::announce);
     }
 

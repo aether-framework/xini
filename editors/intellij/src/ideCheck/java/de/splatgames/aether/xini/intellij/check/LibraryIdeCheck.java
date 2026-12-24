@@ -374,10 +374,20 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         CheckClock.step("hints", () -> new InlayHintChecks(this).check(project, folder));
         final RenameChecks rename =
                 new RenameChecks(this, project, Files.createDirectories(folder.resolve("rename")));
-        CheckClock.step("rename", rename::check);
+        final ReloadChecks reload =
+                new ReloadChecks(this, project, Files.createDirectories(folder.resolve("reload")));
+        CheckClock.step("reload", reload::check);
+        CheckClock.step("messages after a reload", reload::checkMessages);
+        CheckClock.step("rename", () -> reload.expectNone("rename", () -> {
+            rename.check();
+            return null;
+        }));
         final FormattingChecks formatting =
                 new FormattingChecks(this, project, Files.createDirectories(folder.resolve("layout")));
-        CheckClock.step("formatting", formatting::check);
+        CheckClock.step("formatting", () -> reload.expectNone("Reformat Code", () -> {
+            formatting.check();
+            return null;
+        }));
         CheckClock.step("formatting without the server", formatting::checkWithoutServer);
         CheckClock.step("a search without the server", () ->
                 new UsageChecks(this, project, Files.createDirectories(folder.resolve("uses"))).checkWithoutServer());

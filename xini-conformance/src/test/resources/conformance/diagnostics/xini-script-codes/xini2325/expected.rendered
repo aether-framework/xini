@@ -1,0 +1,15 @@
+error[XINI2325]: missing return statement
+ --> mem:/input.xini:8:9
+  |
+8 |         }
+  |         ^
+  |
+  | = help: add `return` with a value of type `int`
+
+error[XINI2325]: missing return statement
+  --> mem:/input.xini:15:5
+   |
+15 |     }
+   |     ^
+   |
+   | = help: add `return` with a value of type `int`

@@ -16,14 +16,18 @@
 
 package de.splatgames.aether.xini.intellij.typing;
 
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.WriteAction;
+import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.command.undo.UndoManager;
 import com.intellij.openapi.editor.Caret;
+import com.intellij.openapi.editor.CaretState;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.fileEditor.TextEditor;
 import com.intellij.openapi.fileEditor.impl.text.TextEditorProvider;
 import com.intellij.openapi.fileTypes.FileTypeManager;
 import com.intellij.openapi.util.Disposer;
+import com.intellij.psi.PsiDocumentManager;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.IdeaTestFixtureFactory;
@@ -31,10 +35,14 @@ import com.intellij.testFramework.fixtures.impl.LightTempDirTestFixtureImpl;
 import com.intellij.util.ThrowableRunnable;
 import de.splatgames.aether.xini.intellij.XiniFileType;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.Timeout;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
@@ -45,9 +53,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>Texts show a caret as {@code |}. The language server does not run; everything a key does here happens without it.
  *
+ * <p>The tests of a class share one project, because a new one for each row of a table costs more than the keys of the
+ * row. Each test opens its own text, and {@link #asXini} holds for one test only.
+ *
  * @author Erik Pförtner
  * @since 0.2.0
  */
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @Timeout(value = 2, unit = TimeUnit.MINUTES)
 abstract class EditorTest {
 
@@ -62,11 +74,16 @@ abstract class EditorTest {
     private CodeInsightTestFixture ide;
 
     /**
+     * What ends with a test.
+     */
+    private Disposable test;
+
+    /**
      * Starts the IDE, or takes the one that runs already, with an empty project.
      *
      * @throws Exception if the platform does not start
      */
-    @BeforeEach
+    @BeforeAll
     final void start() throws Exception {
         final IdeaTestFixtureFactory factory = IdeaTestFixtureFactory.getFixtureFactory();
         this.ide = factory.createCodeInsightFixture(
@@ -79,9 +96,25 @@ abstract class EditorTest {
      *
      * @throws Exception if the project does not close
      */
-    @AfterEach
+    @AfterAll
     final void stop() throws Exception {
         this.run(() -> this.ide.tearDown());
+    }
+
+    /**
+     * Begins a test.
+     */
+    @BeforeEach
+    final void begin() {
+        this.test = Disposer.newDisposable("test");
+    }
+
+    /**
+     * Takes back what one test set.
+     */
+    @AfterEach
+    final void end() {
+        this.run(() -> Disposer.dispose(this.test));
     }
 
     /**
@@ -104,7 +137,7 @@ abstract class EditorTest {
             final String text = this.ide.getEditor().getDocument().getText();
             final int caret = this.ide.getCaretOffset();
             WriteAction.run(() -> FileTypeManager.getInstance().associateExtension(XiniFileType.INSTANCE, extension));
-            Disposer.register(this.ide.getTestRootDisposable(), () -> WriteAction.run(() ->
+            Disposer.register(this.test, () -> WriteAction.run(() ->
                     FileTypeManager.getInstance().removeAssociatedExtension(XiniFileType.INSTANCE, extension)));
             this.ide.configureByText("mapped." + extension, text);
             this.editor().getCaretModel().moveToOffset(caret);
@@ -120,9 +153,37 @@ abstract class EditorTest {
      */
     @NotNull
     final String typed(@NotNull final String text, @NotNull final String keys) {
-        this.open("a.xini", text);
+        this.write("a.xini", text);
         this.press(keys);
         return this.shown();
+    }
+
+    /**
+     * Puts a text into the open file, or opens the file when another one is open. A sweep writes a thousand texts, and
+     * a new editor for each costs more than the keys.
+     *
+     * @param name name of the file
+     * @param text text with a mark at each caret
+     */
+    private void write(@NotNull final String name, @NotNull final String text) {
+        if (this.ide.getFile() == null || !name.equals(this.ide.getFile().getName()) || text.contains("<selection>")) {
+            this.open(name, text);
+            return;
+        }
+        final StringBuilder plain = new StringBuilder(text);
+        final List<Integer> carets = new ArrayList<>();
+        for (int at = plain.indexOf("|"); at >= 0; at = plain.indexOf("|", at)) {
+            carets.add(at);
+            plain.deleteCharAt(at);
+        }
+        this.run(() -> {
+            WriteCommandAction.runWriteCommandAction(this.ide.getProject(),
+                    () -> this.editor().getDocument().setText(plain));
+            PsiDocumentManager.getInstance(this.ide.getProject()).commitAllDocuments();
+            this.editor().getCaretModel().setCaretsAndSelections((carets.isEmpty() ? List.of(0) : carets).stream()
+                    .map(this.editor()::offsetToLogicalPosition)
+                    .map(place -> new CaretState(place, place, place)).toList());
+        });
     }
 
     /**

@@ -250,6 +250,7 @@
             <tr><td><a href="script-diagnostics.topic" anchor="XINI2322"><code>XINI2322</code></a></td><td>Error</td><td>string that is not one character</td><td><a href="script-diagnostics.topic"/></td></tr>
             <tr><td><a href="script-diagnostics.topic" anchor="XINI2323"><code>XINI2323</code></a></td><td>Error</td><td>postfix unit on a value that is no fitting integer</td><td><a href="script-diagnostics.topic"/></td></tr>
             <tr><td><a href="script-diagnostics.topic" anchor="XINI2324"><code>XINI2324</code></a></td><td>Error</td><td>malformed unit literal</td><td><a href="script-diagnostics.topic"/></td></tr>
+            <tr><td><a href="script-diagnostics.topic" anchor="XINI2325"><code>XINI2325</code></a></td><td>Error</td><td>body without its result</td><td><a href="script-diagnostics.topic"/></td></tr>
             <tr><td><a href="script-diagnostics.topic" anchor="XINI2401"><code>XINI2401</code></a></td><td>Error</td><td>match that does not cover every value</td><td><a href="script-diagnostics.topic"/></td></tr>
             <tr><td><a href="script-diagnostics.topic" anchor="XINI2402"><code>XINI2402</code></a></td><td>Warning</td><td>match arm that never runs</td><td><a href="script-diagnostics.topic"/></td></tr>
             <tr><td><a href="script-diagnostics.topic" anchor="XINI2403"><code>XINI2403</code></a></td><td>Error</td><td>pattern that can fail in a binding</td><td><a href="script-diagnostics.topic"/></td></tr>
@@ -397,6 +398,7 @@
             <tr><td><a href="tooling-diagnostics.topic" anchor="XINI7005"><code>XINI7005</code></a></td><td>Warning</td><td>formatting would move a `#xini` line into the marker position</td><td><a href="tooling-diagnostics.topic"/></td></tr>
             <tr><td><a href="tooling-diagnostics.topic" anchor="XINI7006"><code>XINI7006</code></a></td><td>Info</td><td>the file is at INI level and was left unchanged</td><td><a href="tooling-diagnostics.topic"/></td></tr>
             <tr><td><a href="tooling-diagnostics.topic" anchor="XINI7007"><code>XINI7007</code></a></td><td>Bug</td><td>the formatter would change what the parser reports</td><td><a href="tooling-diagnostics.topic"/></td></tr>
+            <tr><td><a href="tooling-diagnostics.topic" anchor="XINI7008"><code>XINI7008</code></a></td><td>Info</td><td>formatting kept a declaration without a safe layout unchanged</td><td><a href="tooling-diagnostics.topic"/></td></tr>
             <tr><td><a href="tooling-diagnostics.topic" anchor="XINI7100"><code>XINI7100</code></a></td><td>Error</td><td>the command line names an unknown command</td><td><a href="tooling-diagnostics.topic"/></td></tr>
             <tr><td><a href="tooling-diagnostics.topic" anchor="XINI7101"><code>XINI7101</code></a></td><td>Error</td><td>the command line names no command</td><td><a href="tooling-diagnostics.topic"/></td></tr>
             <tr><td><a href="tooling-diagnostics.topic" anchor="XINI7102"><code>XINI7102</code></a></td><td>Error</td><td>`explain` needs exactly one diagnostic code</td><td><a href="tooling-diagnostics.topic"/></td></tr>

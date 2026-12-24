@@ -20,6 +20,7 @@ import de.splatgames.aether.nodes.ide.completion.CompletionItem;
 import de.splatgames.aether.nodes.ide.completion.CompletionKind;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
+import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.model.header.XiniHeader;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
@@ -89,6 +90,11 @@ final class ScriptItemsSource {
             PathItems.modules(at, items, place.parts(), place);
             return items.items();
         }
+        if (isBehindElse(at, word.start())) {
+            items.add(ScopeItems.keyword(at, "if"), false);
+            Skeletons.add(at, items, "if");
+            return items.items();
+        }
         switch (place.kind()) {
             case NONE -> {
                 // the name is new, or nothing can stand here
@@ -114,6 +120,25 @@ final class ScriptItemsSource {
             case EXPRESSION, STATEMENT, PATTERN, MEMBER, FIELD, UNIT -> names(at, place, caret, items);
         }
         return items.items();
+    }
+
+    /**
+     * Reports whether the word under the caret follows {@code else}, behind which only {@code if} can be completed.
+     *
+     * @param at the caret
+     * @param start the start of the word
+     * @return whether the last token in front of the word is {@code else}
+     */
+    private static boolean isBehindElse(@NotNull final LoadedCaret at, final int start) {
+        final String text = at.document().text();
+        String last = "";
+        for (SyntaxToken token = at.context().syntax().tree().root().firstToken();
+                token != null && token.range().start() < start; token = token.nextToken()) {
+            if (!token.kind().isTrivia() && !token.kind().isComment() && !token.kind().isDocComment()) {
+                last = text.substring(token.range().start(), token.range().end());
+            }
+        }
+        return last.equals("else");
     }
 
     /**

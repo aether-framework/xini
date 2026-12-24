@@ -23,7 +23,6 @@ import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.ide.ParsedFile;
 import de.splatgames.aether.nodes.ide.WorkspaceEdit;
 import de.splatgames.aether.nodes.ide.assist.CodeAction;
-import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import org.jetbrains.annotations.NotNull;
@@ -121,15 +120,15 @@ final class MistakeActions {
                     offered);
         }
         final List<CodeAction> actions = new ArrayList<>();
-        offered.forEach((change, solved) -> {
+        offered.forEach((change, solved) -> actions.addAll(proof.guard().all(() -> {
             final WorkspaceEdit.Builder edit = WorkspaceEdit.builder();
             for (final TextEdit one : change.edits()) {
                 final WorkspaceEdit.Builder _ = edit.replace(context.file(),
                         TextRange.of(one.span().start(), one.span().end()), one.replacement());
             }
-            actions.add(CodeAction.of(change.title(), CodeActionKind.QUICK_FIX, edit.build())
-                    .withSolved(List.copyOf(solved)));
-        });
+            return List.of(CodeAction.of(change.title(), ValueSelection.of(change.edits(), ChangeProof.TODO),
+                    edit.build()).withSolved(List.copyOf(solved)));
+        })));
         return actions;
     }
 
@@ -150,7 +149,7 @@ final class MistakeActions {
         final MistakeFixes fixes = new MistakeFixes(context, proof);
         final Map<MistakeFixes.Proposal, List<FileDiagnostic>> proposals = new LinkedHashMap<>();
         for (final FileDiagnostic mistake : mistakes) {
-            for (final MistakeFixes.Proposal proposal : fixes.of(mistake.diagnostic())) {
+            for (final MistakeFixes.Proposal proposal : proof.guard().all(() -> fixes.of(mistake.diagnostic()))) {
                 // of two calls in each other, the one around the caret is meant
                 if (proposals.entrySet().stream().noneMatch(inner -> inner.getValue().getFirst() != mistake
                         && !inner.getKey().equals(proposal)
@@ -164,8 +163,8 @@ final class MistakeActions {
             // the same change with another type, for the case that the first one does not fit
             final boolean isAnother = offered.entrySet().stream().anyMatch(one -> one.getValue().getFirst()
                     == solved.getFirst() && one.getKey().title().equals(proposal.title()));
-            if (!isAnother && (proposal.key() == null || !isMentioned.test(proposal.key()))
-                    && proof.repairs(proposal.edits(), String.valueOf(solved.getFirst().diagnostic().code()))) {
+            if (!isAnother && proof.guard().holds(() -> (proposal.key() == null || !isMentioned.test(proposal.key()))
+                    && proof.repairs(proposal.edits(), String.valueOf(solved.getFirst().diagnostic().code())))) {
                 offered.computeIfAbsent(proposal, _ -> new ArrayList<>()).addAll(solved);
             }
         });

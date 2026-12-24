@@ -70,7 +70,12 @@
                 plain INI file never changes.</li>
             <li>The byte-order mark, the character set and the line endings of a file stay.</li>
             <li>A section with a syntax error stays as written, and the rest of the file is formatted.</li>
+            <li>A declaration for which no layout keeps every comment stays as written too, for example a unit with a
+                comment between <code>=</code> and its number.</li>
         </list>
+        <p>When you format a selection in an editor, only its lines change, with two exceptions. If formatting splits
+            a selected line or moves a line break between it and the next line, all lines of that place change
+            together. A comma that moves in front of a comment changes the lines on both sides of it.</p>
         <p>Every changed result is parsed again and compared with the input. When the tokens or the reported problems
             differ, the formatter returns the input unchanged and reports why.</p>
     </chapter>

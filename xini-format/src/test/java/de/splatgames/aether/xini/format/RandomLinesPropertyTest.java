@@ -114,8 +114,8 @@ final class RandomLinesPropertyTest {
                 }
             }
         }
-        // a layout changes the end of a list without its bracket in these two only, so another one is a mistake
-        assertThat(keptWhole).containsExactly("seed=2, sample=96, profile=0", "seed=3, sample=1844, profile=0");
+        // a layout changes the end of a list without its bracket in this one only, so another one is a mistake
+        assertThat(keptWhole).containsExactly("seed=3, sample=1844, profile=0");
     }
 
     @NotNull
