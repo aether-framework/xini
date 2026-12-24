@@ -36,6 +36,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -43,6 +44,10 @@ import java.util.Random;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.concurrent.ConcurrentSkipListSet;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
@@ -69,6 +74,16 @@ final class EditorFixesSweepTest {
      * Number of files that are open at the same time.
      */
     private static final int BATCH = 20;
+
+    /**
+     * Number of servers that work at the same time.
+     */
+    private static final int SERVERS = 4;
+
+    /**
+     * Longest time for all files, in seconds.
+     */
+    private static final int BOUND = 120;
 
     /**
      * Fewest fixes that the files get.
@@ -236,33 +251,29 @@ final class EditorFixesSweepTest {
      * Applies the fixes of every file.
      *
      * @param folder the workspace, which stays empty because the editor holds every file
+     * @throws Exception if a server fails
      */
     @Test
-    @Timeout(value = 120, unit = TimeUnit.SECONDS)
+    @Timeout(value = BOUND, unit = TimeUnit.SECONDS)
     @DisplayName("every quick fix repairs its message, adds no error and changes nothing else, also in another file")
-    void sweep(@NotNull @TempDir final Path folder) {
+    void sweep(@NotNull @TempDir final Path folder) throws Exception {
         final Random random = new Random(20_261_223L);
-        final Set<String> failures = new TreeSet<>();
-        final Set<String> kinds = new TreeSet<>();
-        int applied = 0;
-        try (EditorServer server = EditorServer.open(folder)) {
-            final Map<String, String> outers = new LinkedHashMap<>();
-            for (int index = 0; index < FILES; index++) {
-                final String text = "#xini 1.1\n#scripts allow\n#include 'lib.xini'\n#include 'base.xini'\n"
-                        + pick(random, HEADERS) + INACTIVE + pick(random, BLOCKS) + "port = 8080\nid = " + index + "\n"
-                        + pick(random, PLACES).formatted(LINES.get(index % LINES.size()))
-                        + "[z]\n; keep last\nz = 1\n" + HINT;
-                final String outer = "#xini 1.1\n#scripts allow\n#include 'a.xini'\n" + INACTIVE + pick(random, OUTER)
-                        + "[last]\n" + HINT;
-                Shown.open(server, "n" + index, text, outer);
-                outers.put(text, outer);
-                if (outers.size() < BATCH && index + 1 < FILES) {
-                    continue;
-                }
-                applied += batch(server, index + 1 - outers.size(), outers, kinds, failures);
-                outers.clear();
+        final Set<String> failures = new ConcurrentSkipListSet<>();
+        final Set<String> kinds = new ConcurrentSkipListSet<>();
+        final List<Map<String, String>> batches = new ArrayList<>();
+        for (int index = 0; index < FILES; index++) {
+            final String text = "#xini 1.1\n#scripts allow\n#include 'lib.xini'\n#include 'base.xini'\n"
+                    + pick(random, HEADERS) + INACTIVE + pick(random, BLOCKS) + "port = 8080\nid = " + index + "\n"
+                    + pick(random, PLACES).formatted(LINES.get(index % LINES.size()))
+                    + "[z]\n; keep last\nz = 1\n" + HINT;
+            final String outer = "#xini 1.1\n#scripts allow\n#include 'a.xini'\n" + INACTIVE + pick(random, OUTER)
+                    + "[last]\n" + HINT;
+            if (index % BATCH == 0) {
+                batches.add(new LinkedHashMap<>());
             }
+            batches.getLast().put(text, outer);
         }
+        final int applied = applied(folder, batches, kinds, failures);
         assertThat(failures.stream().limit(12)).as("%s failures", failures.size()).isEmpty();
         assertThat(applied).isGreaterThanOrEqualTo(MINIMUM_FIXES);
         assertThat(kinds).hasSizeGreaterThanOrEqualTo(MINIMUM_KINDS).contains("Create function ",
@@ -275,8 +286,47 @@ final class EditorFixesSweepTest {
     }
 
     /**
-     * Applies the fixes of some files that are open already. The files with the changes are opened together, so that
-     * the server works on them while the first ones are read.
+     * Applies the fixes of all files, on some servers at the same time.
+     *
+     * @param folder the workspace
+     * @param batches the files that are open together, each with the including file by the text of the file
+     * @param kinds receives the kinds of the fixes
+     * @param failures receives the fixes that are wrong
+     * @return the number of fixes
+     * @throws Exception if a server fails or does not end in time
+     */
+    private static int applied(@NotNull final Path folder, @NotNull final List<Map<String, String>> batches,
+                               @NotNull final Set<String> kinds, @NotNull final Set<String> failures)
+            throws Exception {
+        final ExecutorService runs = Executors.newFixedThreadPool(SERVERS,
+                task -> Thread.ofPlatform().daemon().name("editor-fixes-sweep").unstarted(task));
+        try {
+            final List<Future<Integer>> parts = new ArrayList<>();
+            for (int number = 0; number < SERVERS; number++) {
+                final int part = number;
+                parts.add(runs.submit(() -> {
+                    int applied = 0;
+                    try (EditorServer server = EditorServer.open(folder)) {
+                        for (int batch = part; batch < batches.size(); batch += SERVERS) {
+                            applied += batch(server, batch * BATCH, batches.get(batch), kinds, failures);
+                        }
+                    }
+                    return applied;
+                }));
+            }
+            int applied = 0;
+            for (final Future<Integer> part : parts) {
+                applied += part.get(BOUND, TimeUnit.SECONDS);
+            }
+            return applied;
+        } finally {
+            final List<Runnable> _ = runs.shutdownNow();
+        }
+    }
+
+    /**
+     * Applies the fixes of some files. The files with the changes are opened together, so that the server works on them
+     * while the first ones are read.
      *
      * @param server the server
      * @param first the number of the first file
@@ -290,6 +340,10 @@ final class EditorFixesSweepTest {
                              @NotNull final Set<String> failures) {
         final Map<EditorServer.Action, Shown> fixes = new LinkedHashMap<>();
         int index = first;
+        for (final Map.Entry<String, String> file : outers.entrySet()) {
+            Shown.open(server, "n" + index++, file.getKey(), file.getValue());
+        }
+        index = first;
         for (final Map.Entry<String, String> file : outers.entrySet()) {
             final Shown before = Shown.of(server, "n" + index, file.getKey(), file.getValue());
             if (!before.foreign().isEmpty()) {
