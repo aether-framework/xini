@@ -19,7 +19,7 @@ script {
     ///
     /// A file writes it in one of these forms:
     ///
-    /// - `Main server` is bare text. It ends with the line, or before a `#` or `;` that follows a blank.
+    /// - `Main server` is bare text. It ends with the line, or before a `#` or `;` after a word and a blank.
     /// - `"a\tb"` stands on one line and reads escapes: `\n`, `\t`, `\"`, `\\`, `\u{20AC}` and a few more.
     /// - `'C:\new'` stands on one line and keeps every backslash. It suits paths and patterns.
     /// - `"""` and `'''` hold several lines, the first form with escapes and the second without.
