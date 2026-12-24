@@ -73,6 +73,12 @@ class XiniPasteTest extends EditorTest {
             `[a]^k = [1^|`#                 `b = 2^  c = 3`#    `[a]^k = [1^b = 2^  c = 3|`
             `[a]^k = [1^|`#                 `  b = 2^  c = 3`#  `[a]^k = [1^  b = 2^  c = 3|`
             `[a]^k = [1^  b = 2^  |`#       `c = 3^ d = 4`#     `[a]^k = [1^  b = 2^  c = 3^ d = 4|`
+            `[a]^k = [1^    |`#             `c = 3^d = 4`#      `[a]^k = [1^    c = 3^    d = 4|`
+            `k = [^    [a]^    |`#          `[b]^[c]`#          `k = [^    [a]^    [b]^    [c]|`
+            `k = [^    [a]^    |`#          `[b]^^[c]^d = 1`#   `k = [^    [a]^    [b]^^[c]^d = 1|`
+            `k = [^    |`#  `1,^2^^b = 3^[s]^c = 4^`#  `k = [^    1,^    2^^    b = 3^[s]^c = 4^|`
+            `k = [|`#       `1,^2^^[s]^c = 4^`#        `k = [1,^    2^^[s]^c = 4^|`
+            `k = [^    |`#  `[a],^^[b]^]^`#            `k = [^    [a],^^    [b]^]^|`
             """)
     void takesItsPlaceInAnOpenValue(final String before, final String pasted, final String after) {
         this.open("a.xini", before.replace('^', '\n'));

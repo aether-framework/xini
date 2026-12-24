@@ -157,8 +157,8 @@ final class XiniStringPlace {
         final int name = previous(editor, opener);
         final XiniKind above = XiniTypingContext.kindAt(editor, previous(editor, name));
         return XiniTypingContext.kindAt(editor, name) == XiniKind.IDENT
-                && (above == XiniKind.AT || above == XiniKind.HASH || above == XiniKind.IDENT
-                && hasBefore(editor, name, EnumSet.of(XiniKind.EXTERN)));
+                && (above == XiniKind.AT || above == XiniKind.HASH || above == XiniKind.EXTERN
+                || above == XiniKind.IDENT && hasBefore(editor, name, EnumSet.of(XiniKind.EXTERN)));
     }
 
     /**

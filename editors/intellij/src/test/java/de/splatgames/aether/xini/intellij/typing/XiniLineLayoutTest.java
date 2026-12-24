@@ -340,6 +340,8 @@ class XiniLineLayoutTest extends EditorTest {
             "script {^    struct P { a: \"x|y\" }^}",
             "script {^    enum E { A { a: \"x|y\" } }^}",
             "script {^    @allow(\"x|y\")^    fn f() { 1 }^}",
+            "script {^    extern env(\"x|y\");^}",
+            "script {^    extern env(\"z\", \"x|y\");^}",
             "k = ${^    a.\"x|y\"^}",
             "k = ${^    let (a, b): \"x|y\" = c;^}"
     })
