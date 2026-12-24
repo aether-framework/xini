@@ -162,6 +162,10 @@
 ]]></code-block>
         <p>The places include the declaration. <code>inactive</code> is <code>true</code> in a branch that is not active,
             and <code>reason</code> is <code>null</code> when the list is complete.</p>
+        <p>The request ends with the error <code>ContentModified</code> when a closed file that the server has read
+            changed on the disk without a notice. Send it again, and the server has read the file anew. The standard
+            <code>textDocument/references</code> looks only at the files of its answer. If your editor does not watch
+            files, it can miss a use that is new in another closed file.</p>
     </chapter>
     <chapter title="Rename a key or a section" id="rename">
         <p>Rename changes a name in every file of the workspace that uses it, closed files included. This works for the

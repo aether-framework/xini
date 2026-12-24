@@ -172,6 +172,29 @@ final class NameRequestsTest {
     }
 
     @Test
+    @DisplayName("the uses are looked for again when a closed file without one has one by now, also at another name")
+    void newPlaceOnDisk() throws IOException {
+        final Path other = this.folder.resolve("other.xini");
+        final String without = "#xini 1\n#include 'steps.xini'\n#scripts allow\na = 1\n";
+        Files.writeString(other, without);
+        try (LspTestClient client = this.start()) {
+            assertThat(this.ask(client, "xini/uses", "steps.xini", 17, null))
+                    .contains("W/walker.xini", "\"complete\":true").doesNotContain("other.xini");
+
+            Files.writeString(other, WALKER);
+            assertThat(this.failure(client, "xini/uses", null)).isEqualTo(-32801);
+            assertThat(this.ask(client, "xini/uses", "steps.xini", 17, null))
+                    .contains("W/walker.xini", "W/other.xini", "\"complete\":true");
+
+            Files.writeString(other, without);
+            assertThat(client.requestRaw("xini/uses", this.params("steps.xini", 0, null)).error()).isNotNull();
+            assertThat(this.ask(client, "xini/uses", "steps.xini", 17, null))
+                    .contains("W/walker.xini", "\"complete\":true").doesNotContain("other.xini");
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
     @DisplayName("a rename is refused only for what the files have on the disk")
     void refusedForAnOldText() throws IOException {
         final Path walker = this.folder.resolve("walker.xini");
