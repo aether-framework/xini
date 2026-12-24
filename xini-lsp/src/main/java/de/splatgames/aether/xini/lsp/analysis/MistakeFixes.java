@@ -118,12 +118,6 @@ final class MistakeFixes {
     private static final Pattern FILE_COMMENT = Pattern.compile("[ \\t]*(?:;|#[ #])");
 
     /**
-     * A documentation comment on a line of its own.
-     */
-    @NotNull
-    private static final Pattern DOCUMENTATION = Pattern.compile("[ \\t]*///");
-
-    /**
      * What a file may have above its first comment: a byte order mark and a line for the system.
      */
     @NotNull
@@ -1102,13 +1096,12 @@ final class MistakeFixes {
     }
 
     /**
-     * Goes up over the comments that stand directly above a line. The comment that a file begins with is about the
-     * file, so what is added stands below it.
+     * Goes up over the comments that stand directly above a line. A blank line ends them, so a licence at the top of
+     * the file is none of them when such a line stands below it.
      *
      * @param line the start of the line
      * @param comment what a line with a comment begins with
-     * @return the start of the first line of these comments, or of the line itself; for comments that begin the file
-     *         the start of the documentation directly above the line, or of the line itself
+     * @return the start of the first line of these comments, or of the line itself
      */
     int commented(final int line, @NotNull final Pattern comment) {
         int start = line;
@@ -1119,13 +1112,13 @@ final class MistakeFixes {
             }
             start = above;
         }
-        return start < line && !comment.equals(DOCUMENTATION)
-                && FILE_START.matcher(this.text.substring(0, start)).matches()
-                ? this.commented(line, DOCUMENTATION) : start;
+        return start;
     }
 
     /**
-     * Finds the comments of a script that stand directly above a statement, on lines of their own.
+     * Finds the comments of a script that stand directly above a statement, on lines of their own. Lines that go on
+     * with a comment behind code are none of them: all that follow a comment behind an opening brace, and behind other
+     * code those that begin in the same column.
      *
      * @param from the end of the last token before the statement
      * @param start the start of the statement, which begins its line
@@ -1134,12 +1127,15 @@ final class MistakeFixes {
     int described(final int from, final int start) {
         int first = -1;
         int next = from;
+        // the column of a comment behind code that the next line can go on with
+        int behind = -1;
         boolean isCommented = false;
         while (next < start) {
             final char sign = this.text.charAt(next);
             if (sign == '\n' || sign == '\r') {
                 // a blank line, or one that only the preprocessor reads, ends what belongs together
                 first = isCommented ? first : -1;
+                behind = isCommented ? behind : -1;
                 isCommented = false;
                 next += this.text.startsWith("\r\n", next) ? 2 : 1;
             } else if (sign == ' ' || sign == '\t') {
@@ -1147,11 +1143,17 @@ final class MistakeFixes {
             } else if (this.text.startsWith("//", next) || this.text.startsWith("/*", next)) {
                 final int line = this.lineStart(next);
                 // a line that begins in another comment, or behind one, is no place for a statement
-                first = first < 0 && line >= from && this.text.substring(line, next).isBlank() ? line : first;
+                if (line < from) {
+                    behind = behind < 0 ? next - line : behind;
+                } else if (first < 0 && this.text.substring(line, next).isBlank()
+                        && (behind < 0 || this.text.charAt(from - 1) != '{' && behind != next - line)) {
+                    first = line;
+                }
                 isCommented = true;
                 next = this.text.startsWith("//", next) ? TextFixes.lineEnd(this.text, next) : this.commentEnd(next);
             } else {
                 first = -1;
+                behind = -1;
                 isCommented = false;
                 next = TextFixes.lineEnd(this.text, next);
             }

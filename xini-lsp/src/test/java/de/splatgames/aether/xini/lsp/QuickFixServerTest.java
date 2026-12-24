@@ -974,6 +974,27 @@ final class QuickFixServerTest {
                         "script {\n    fn q(n: int) -> int { // the sum\n        // of others\n\n"
                                 + "        let extra: int = todo();\n        n + extra\n    }\n}\n"
                                 + "a = ${ q(1) }\n"),
+                new Fix("Create local variable 'extra'", false,
+                        "script {\n    fn q(n: int) -> int { // the sum\n"
+                                + "        // of others\n        n + <|>extra\n    }\n}\na = ${ q(1) }\n",
+                        "script {\n    fn q(n: int) -> int { // the sum\n"
+                                + "        // of others\n        let extra: int = todo();\n"
+                                + "        n + extra\n    }\n}\n"
+                                + "a = ${ q(1) }\n"),
+                new Fix("Create local variable 'extra'", false,
+                        "script {\n    fn q(n: int) -> int {\n        let k = n; // one\n"
+                                + "                   // and more\n        n + k + <|>extra\n    }\n}\na = ${ q(1) }\n",
+                        "script {\n    fn q(n: int) -> int {\n        let k = n; // one\n"
+                                + "                   // and more\n        let extra: int = todo();\n"
+                                + "        n + k + extra\n    }\n}\n"
+                                + "a = ${ q(1) }\n"),
+                new Fix("Create local variable 'extra'", false,
+                        "script {\n    fn q(n: int) -> int {\n        let k = n; // one\n"
+                                + "        // The sum.\n        n + k + <|>extra\n    }\n}\na = ${ q(1) }\n",
+                        "script {\n    fn q(n: int) -> int {\n        let k = n; // one\n"
+                                + "        let extra: int = todo();\n        // The sum.\n"
+                                + "        n + k + extra\n    }\n}\n"
+                                + "a = ${ q(1) }\n"),
                 new Fix("Change to `s`", false, "t: duration = ${ <|>5sec }\n", "t: duration = ${ 5s }\n"),
                 new Fix("Move the unit out of the script", false,
                         "script {\n    <|>unit Health { hp = 1 }\n    fn q() -> int = 1;\n}\na = ${ q() }\n"
@@ -1402,6 +1423,65 @@ final class QuickFixServerTest {
     }
 
     @Test
+    @DisplayName("closing a file whose include line was deleted and not saved asks again")
+    void closedWithoutIncludeLine(@NotNull @TempDir final Path folder) throws IOException {
+        final String text = HEAD + "size: int = 1.5\n";
+        final Path file = folder.resolve("c.xini");
+        final String other = file.toUri().toString();
+        Files.writeString(file, HEAD + "#include 'a.xini'\nb: int = ${ self.size }\n");
+        final Queue<Runnable> searches = new ConcurrentLinkedQueue<>();
+        try (LspTestClient client = inFolder(server(new ClosedIncludingTexts(searches::add, () -> 0L), () -> 0L),
+                folder, text)) {
+            client.open(other, "xini", HEAD + "b: int = 3\n");
+            assertThat(isTypeOffered(client, folder, text)).isFalse();
+            while (!searches.isEmpty()) {
+                searches.remove().run();
+            }
+            assertThat(isTypeOffered(client, folder, text)).isTrue();
+
+            client.close(other);
+            assertThat(isTypeOffered(client, folder, text)).as("the file on disk includes the document").isFalse();
+            searches.remove().run();
+            assertThat(isTypeOffered(client, folder, text)).as("it names the key").isFalse();
+        }
+    }
+
+    @Test
+    @DisplayName("the check of a document reads no closed file, only a request does")
+    void observationReadsNothing(@NotNull @TempDir final Path folder) throws IOException {
+        final String text = HEAD + "size: int = 1.5\n";
+        final String uri = folder.resolve("a.xini").toUri().toString();
+        final Path file = folder.resolve("c.xini");
+        final String other = file.toUri().toString();
+        Files.writeString(file, HEAD + "#include 'a.xini'\nb: int = ${ self.size }\n");
+        Files.writeString(folder.resolve("d.xini"), HEAD + "d: int = 1\n");
+        final Queue<Runnable> searches = new ConcurrentLinkedQueue<>();
+        try (LspTestClient client = inFolder(observing(new ClosedIncludingTexts(searches::add, () -> 0L)),
+                folder, text)) {
+            client.open(other, "xini", HEAD + "#include 'd.xini'\nb: int = 3.5\n");
+            client.awaitDiagnostics(uri);
+            client.awaitDiagnostics(other);
+            assertThat(isTypeOffered(client, folder, text)).isFalse();
+            while (!searches.isEmpty()) {
+                searches.remove().run();
+            }
+            assertThat(isTypeOffered(client, folder, text)).isTrue();
+
+            client.close(other);
+            final String changed = text + "b: int = 2.5\n";
+            client.change(uri, List.of(new LspContentChange(null, changed)));
+            while (client.awaitDiagnostics(uri).diagnostics().size() < 2) {
+                // the messages for the text before
+                assertThat(searches).isEmpty();
+            }
+            assertThat(searches).as("nothing knows yet what the closed file says").isEmpty();
+
+            assertThat(isTypeOffered(client, folder, changed)).isFalse();
+            assertThat(searches).hasSize(1);
+        }
+    }
+
+    @Test
     @DisplayName("the server of a user finds the including files without being asked")
     void searchOfTheServer(@NotNull @TempDir final Path folder) throws InterruptedException {
         final String text = HEAD + "size: int = 1.5\n";
@@ -1696,15 +1776,7 @@ final class QuickFixServerTest {
         Files.writeString(folder.resolve("v.xini"), HEAD + "n: int = 1\n");
         final Queue<Runnable> searches = new ConcurrentLinkedQueue<>();
         final ClosedIncludingTexts including = new ClosedIncludingTexts(searches::add, () -> 0L);
-        final LanguageFeatures features = XiniLanguageFeatures.builder(XiniParseOptions.defaults())
-                .diagnostics((context, diagnostics) -> {
-                    including.observe(context);
-                    XiniDiagnostics.INSTANCE.diagnostics(context, diagnostics);
-                })
-                .codeActions(new XiniCodeActions(including, () -> 0L, QuickFixServerTest::unexpected),
-                        Set.of(CodeActionKind.QUICK_FIX)).build();
-        final LspTestClient client = LspTestClient.start(XiniServer.builder(features), Duration.ofSeconds(20));
-        try (client) {
+        try (LspTestClient client = LspTestClient.start(observing(including), Duration.ofSeconds(20))) {
             client.initialize(new LspInitializeParams(null, null, null, null, ClientCapabilityPresets.vscodeLike(),
                     null, null, List.of(new LspWorkspaceFolder(folder.toUri().toString(), "own"))));
             client.open(other, "xini", HEAD + line + "unit Weight: long { g = 1, kg = 1000g }\n");
@@ -1744,18 +1816,18 @@ final class QuickFixServerTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @DisplayName("a new item stands below the comment that a file begins with, and above documentation")
+    @DisplayName("a new item stands above the comments of its key, and below a licence with a blank line below it")
     @CsvSource(delimiter = '|', value = {
-            "; Licence\\n; of the shop\\nz: Zone = 5km\\n | ; Licence\\n; of the shop\\nunit Zone { km = 1 }\\n\\n"
+            "; how far\\nz: Zone = 5km\\n | unit Zone { km = 1 }\\n\\n; how far\\nz: Zone = 5km\\n",
+            "\uFEFF; how\\n; far\\nz: Zone = 5km\\n | \uFEFFunit Zone { km = 1 }\\n\\n; how\\n; far\\n"
                     + "z: Zone = 5km\\n",
-            "\uFEFF; Licence\\nz: Zone = 5km\\n | \uFEFF; Licence\\nunit Zone { km = 1 }\\n\\nz: Zone = 5km\\n",
-            "#!/usr/bin/xini\\n; Licence\\nz: Zone = 5km\\n | #!/usr/bin/xini\\n; Licence\\nunit Zone { km = 1 }\\n\\n"
-                    + "z: Zone = 5km\\n",
-            "; Licence\\n/// How far.\\nz: Zone = 5km\\n | ; Licence\\nunit Zone { km = 1 }\\n\\n/// How far.\\n"
-                    + "z: Zone = 5km\\n",
+            "#!/usr/bin/xini\\n; how far\\nz: Zone = 5km\\n | #!/usr/bin/xini\\nunit Zone { km = 1 }\\n\\n"
+                    + "; how far\\nz: Zone = 5km\\n",
+            "; Licence\\n\\n/// How far.\\nz: Zone = 5km\\n | ; Licence\\n\\nunit Zone { km = 1 }\\n\\n"
+                    + "/// How far.\\nz: Zone = 5km\\n",
             "; Licence\\n\\n; how far\\nz: Zone = 5km\\n | ; Licence\\n\\nunit Zone { km = 1 }\\n\\n; how far\\n"
                     + "z: Zone = 5km\\n"})
-    void belowLicence(@NotNull final String before, @NotNull final String after) {
+    void aboveComments(@NotNull final String before, @NotNull final String after) {
         final String text = before.replace("\\n", "\n");
         try (LspTestClient client = start(text)) {
             client.awaitDiagnostics(URI);
@@ -2065,6 +2137,23 @@ final class QuickFixServerTest {
         return XiniServer.builder(XiniLanguageFeatures.builder(XiniParseOptions.defaults()).codeActions(
                 new XiniCodeActions(including, clock, QuickFixServerTest::unexpected),
                 Set.of(CodeActionKind.QUICK_FIX)).build());
+    }
+
+    /**
+     * Prepares a server that shows a search every document that it checks, as the server of a user does.
+     *
+     * @param including the search
+     * @return the server
+     */
+    @NotNull
+    private static LanguageServer.Builder observing(@NotNull final ClosedIncludingTexts including) {
+        return XiniServer.builder(XiniLanguageFeatures.builder(XiniParseOptions.defaults())
+                .diagnostics((context, diagnostics) -> {
+                    including.observe(context);
+                    XiniDiagnostics.INSTANCE.diagnostics(context, diagnostics);
+                })
+                .codeActions(new XiniCodeActions(including, () -> 0L, QuickFixServerTest::unexpected),
+                        Set.of(CodeActionKind.QUICK_FIX)).build());
     }
 
     /**
