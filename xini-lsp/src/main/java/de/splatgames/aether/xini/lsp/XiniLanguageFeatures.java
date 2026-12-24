@@ -59,7 +59,8 @@ import java.util.Set;
  * Hover describes the key, section or include path under the caret in plain text: a key's type, its value as written,
  * its modifiers, where it is declared and which occurrences it overrides. Definition goes from a key to the occurrence
  * it overrides, from a section to its other headers and from an include path to the file. References list the
- * declarations of a key or section in the document's load and in the loads of other open documents that read it.
+ * declarations of a key or section in the document's load and in the loads of other open documents that read it, and
+ * for a symbol of a {@code #define} the places of the document that read it.
  * Document highlight marks the occurrences of the name under the caret in the open document alone, declarations and
  * assignments as writes and every other use as a read.
  * Quantity types and their units are navigable in their declaration, in factors, in key annotations and literals and
@@ -71,7 +72,8 @@ import java.util.Set;
  * The names that a script declares or imports, its locals, quantity types, units, keys, sections and the functions of a
  * section are renamed in every open and closed file that reads them. The changed files are loaded and compared before
  * anything is written: a rename that would change what a file means is refused, and the refusal names the place that is
- * in the way. An application that reads a key by its name is not found; the answer reminds of it.
+ * in the way. An application that reads a key by its name is not found; the answer reminds of it. The symbol of a
+ * {@code #define} is renamed in its own file, the only one that can read it.
  *
  * <h2>Completion</h2>
  * Completion suggests what may stand at the caret, also while the line does not parse: directives and their fixed

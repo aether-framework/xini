@@ -57,7 +57,11 @@ change what is marked experimental; each such change is listed here with the ste
   `[server.http]`. Other texts that spell the name stay as they are, and the message names the first one. The new name
   may need quotes, as in `"max conn"`. Java code that reads the key by its name is not found; the editor reminds you to
   change the application too.
-  `#define` symbols cannot be renamed yet. In IntelliJ IDEA rename is *Shift+F6*.
+  In IntelliJ IDEA rename is *Shift+F6*.
+- *Rename* and *Find references* work on the symbol of a `#define`: they reach its `#define` and `#undef` lines, the
+  conditions, values such as `${SLOW}` and the scripts of that file. A symbol does not cross an `#include`, so other
+  files stay as they are. A symbol that only the application or XINI sets cannot be renamed, and neither can one that a
+  script reads in an inactive `#if` branch, because the name may mean something else there.
 - Inlay hints in scripts: a number, text or `true` in a call shows the name of its parameter, `spawn(count: 3, loud: true)`,
   and a `let` shows its type where the value does not say it. Functions with one parameter and those of the language
   show no names. A third kind shows an amount in the base unit, `5minute = 6000 t`, and is off by default. The settings
