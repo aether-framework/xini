@@ -167,6 +167,7 @@ final class MissingBracketSweepTest {
 
         assertThat(harmful.getOrDefault("}", List.of())).as("removed }").isEmpty();
         assertThat(harmful.getOrDefault("]", List.of())).as("removed ]").isEmpty();
+        assertThat(harmful.getOrDefault("{", List.of())).as("removed {").isEmpty();
     }
 
     /**

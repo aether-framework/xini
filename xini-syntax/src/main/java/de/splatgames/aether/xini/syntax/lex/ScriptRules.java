@@ -147,6 +147,8 @@ final class ScriptRules {
                     || frame.region() == XiniMode.Script.Region.LINE_BODY) && frame.depth() == 0) {
                 if (frame.region() == XiniMode.Script.Region.LINE_BODY) {
                     this.checkContinuation(cx);
+                } else if (MissingOpener.opens(cx, XiniMode.Script.Region.BLOCK, frame, this.unrecovered)) {
+                    return XiniKind.NEWLINE;
                 }
                 cx.flag(XiniLexer.REGION_END);
                 leaveFrame(cx);
@@ -859,16 +861,38 @@ final class ScriptRules {
             return XiniKind.SCRIPT_CLOSE;
         }
         if ((frame.region() == XiniMode.Script.Region.BLOCK || frame.region() == XiniMode.Script.Region.ITEMS)
-                && frame.depth() == 1) {
-            cx.flag(XiniLexer.REGION_END);
-            cx.replace(new XiniMode.Trailer(false));
-            return XiniKind.R_BRACE;
+                && (frame.depth() == 1 || frame.resumed())) {
+            return this.closeBody(frame, cx);
         }
         if (frame.region() == XiniMode.Script.Region.INTERPOLATION && frame.depth() == 1) {
             leaveFrame(cx);
             return XiniKind.INTERPOLATION_CLOSE;
         }
         this.changeDepth(frame, cx, -1);
+        return XiniKind.R_BRACE;
+    }
+
+    /**
+     * Applies a closing curly bracket that can end a function body or a script block.
+     *
+     * @param frame region frame at token start
+     * @param cx active lexer context
+     * @return kind of the bracket
+     */
+    @NotNull
+    private XiniKind closeBody(@NotNull final XiniMode.Script frame, @NotNull final LexContext cx) {
+        final boolean ends = frame.resumed() ? MissingOpener.ends(cx, frame)
+                : !MissingOpener.goesOn(cx, frame, this.unrecovered);
+        if (ends ? frame.resumed() : frame.depth() == 1) {
+            // a brace was supplied before this one, which must not go without an error
+            cx.flag(XiniLexer.REGION_CUT);
+        }
+        if (ends) {
+            cx.flag(XiniLexer.REGION_END);
+            cx.replace(new XiniMode.Trailer(false));
+        } else if (frame.depth() > 1) {
+            this.changeDepth(frame, cx, -1);
+        }
         return XiniKind.R_BRACE;
     }
 

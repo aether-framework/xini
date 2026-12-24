@@ -345,10 +345,13 @@ public sealed interface XiniMode extends LexMode {
      * @param passed number of lines behind the next one that are known not to end the form, or {@link Form#UNREAD}
      * @param closes whether the form ends only at its closing bracket, because the bracket is known to stand further
      *         down in the file or a conditional directive stands in the form
+     * @param resumed whether the region goes on behind closing braces without an opening one, up to the first brace
+     *         that begins its line no deeper than the line that opens the form
      * @author Erik Pförtner
      * @since 0.1.0
      */
-    record Script(@NotNull Region region, int depth, int indent, int passed, boolean closes) implements Form {
+    record Script(@NotNull Region region, int depth, int indent, int passed, boolean closes, boolean resumed)
+            implements Form {
 
         /**
          * Validates the region and its depth invariant.
@@ -398,7 +401,7 @@ public sealed interface XiniMode extends LexMode {
          * @since 0.2.0
          */
         Script(@NotNull final Region region, final int depth, final int indent) {
-            this(region, depth, indent, Form.UNREAD, false);
+            this(region, depth, indent, Form.UNREAD, false, false);
         }
 
         /**
@@ -412,7 +415,7 @@ public sealed interface XiniMode extends LexMode {
          */
         @NotNull
         Script with(@NotNull final Region part, final int open) {
-            return new Script(part, open, this.indent, this.passed, this.closes);
+            return new Script(part, open, this.indent, this.passed, this.closes, this.resumed);
         }
 
         /**
@@ -425,7 +428,7 @@ public sealed interface XiniMode extends LexMode {
         @Override
         @NotNull
         public Script withPassed(final int lines) {
-            return new Script(this.region, this.depth, this.indent, lines, this.closes);
+            return new Script(this.region, this.depth, this.indent, lines, this.closes, this.resumed);
         }
 
         /**
@@ -436,7 +439,7 @@ public sealed interface XiniMode extends LexMode {
         @Override
         @NotNull
         public Script closing() {
-            return new Script(this.region, this.depth, this.indent, Form.UNREAD, true);
+            return new Script(this.region, this.depth, this.indent, Form.UNREAD, true, this.resumed);
         }
 
         /**

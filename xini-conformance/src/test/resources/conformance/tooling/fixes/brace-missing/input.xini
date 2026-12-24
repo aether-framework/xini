@@ -1,0 +1,20 @@
+#xini 1
+#scripts allow
+
+script {
+    fn price(base: int) -> int
+        base * 2
+    }
+
+    fn later(base: int) -> int {
+        if base > 3
+            base
+        } else {
+            3
+        }
+    }
+}
+
+[shop]
+price = ${ price(4) }
+later = ${ later(4) }

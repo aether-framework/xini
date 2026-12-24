@@ -139,6 +139,9 @@ public final class XiniLexer implements EnumLexer<XiniKind> {
      * form that has its closing bracket further down is never cut. For such a form the token is the line terminator.
      * An expression in a text also ends where the next expression of that text begins and at a quote that nothing
      * closes; the flag then stands on that token. INI-level lexing never sets it.
+     *
+     * <p>A block inside a region can lack its opening brace instead. The region then goes on behind closing braces that
+     * would end it, and the flag stands on each of them, the last one included.
      */
     public static final int REGION_CUT = TokenFlags.USER_2;
 

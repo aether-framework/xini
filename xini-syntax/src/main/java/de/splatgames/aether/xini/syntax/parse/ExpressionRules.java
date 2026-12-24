@@ -1181,8 +1181,7 @@ final class ExpressionRules extends ParserBase<XiniKind> {
             if (this.context.kind() == XiniKind.ARROW) {
                 this.bump();
                 this.scriptTypes.type();
-                if (this.context.kind() == XiniKind.L_BRACE
-                        && this.context.closer(this.parser().currentIndex()) >= 0) {
+                if (this.context.braceAt() != -1) {
                     this.blocks.block();
                 } else {
                     this.context.expected("a block", null);
@@ -1213,7 +1212,8 @@ final class ExpressionRules extends ParserBase<XiniKind> {
         CompletedMarker expression = Objects.requireNonNull(initial, "initial");
         boolean symbolShaped = initialSymbolShaped;
         boolean superPath = initialSuperPath;
-        while (!this.context.atBound()) {
+        // a block without its opening brace begins behind the expression, whatever its first token is
+        while (!this.context.atBound() && this.context.braceAt() >= -1) {
             if (this.context.kind() == XiniKind.AS) {
                 expression = this.castError(expression);
                 break;

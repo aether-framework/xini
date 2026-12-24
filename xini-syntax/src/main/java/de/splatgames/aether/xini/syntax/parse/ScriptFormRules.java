@@ -153,6 +153,8 @@ final class ScriptFormRules extends ParserBase<XiniKind> {
             final int opening = this.parser().currentIndex();
             this.bump();
             ended = this.regionEnded(opening, this.parser().currentIndex());
+        } else if (itemKind == XiniKind.KW_SCRIPT && !ended && !this.line.formEnded()) {
+            this.missingScriptBrace(keyword);
         }
         final Marker body = this.open();
         if (this.expressions == null) {
@@ -190,6 +192,9 @@ final class ScriptFormRules extends ParserBase<XiniKind> {
                     this.bump();
                 }
                 return true;
+            }
+            if (encoded >= 0) {
+                this.reportUnopened(encoded);
             }
         }
         if (itemKind == XiniKind.KW_SCRIPT) {
@@ -262,6 +267,52 @@ final class ScriptFormRules extends ParserBase<XiniKind> {
         context.enter(start, regionEnd);
         try {
             return context.closedInside(function);
+        } finally {
+            context.leave();
+        }
+    }
+
+    /**
+     * Reports that the opening brace of a script block is missing behind its keyword.
+     *
+     * @param keyword raw keyword index
+     */
+    private void missingScriptBrace(final int keyword) {
+        final int start = this.parser().currentIndex();
+        final int encoded = this.structuredRegionEnd(keyword, true);
+        final int regionEnd = encoded < 0 ? ~encoded : encoded;
+        if (start < regionEnd) {
+            final ScriptContext context = new ScriptContext(this.parser(), this.line);
+            context.enter(start, regionEnd);
+            try {
+                context.openBrace(~start, ScriptContext.LINE_END);
+            } finally {
+                context.leave();
+            }
+        }
+    }
+
+    /**
+     * Reports the first block without an opening brace, so that a file whose scripts are not read has an error too.
+     *
+     * @param regionEnd exclusive raw bound of the form
+     */
+    private void reportUnopened(final int regionEnd) {
+        final int start = this.parser().currentIndex();
+        boolean goesOn = false;
+        // the bound of a script block is its own brace, which is marked like the others
+        for (int index = start; !goesOn && index <= regionEnd && index < this.parser().tokens().size(); index++) {
+            this.poll(index - start);
+            goesOn = this.line.kindAt(index) == XiniKind.R_BRACE
+                    && (this.parser().tokens().flags(index) & XiniLexer.REGION_CUT) != 0;
+        }
+        if (!goesOn || start >= regionEnd) {
+            return;
+        }
+        final ScriptContext context = new ScriptContext(this.parser(), this.line);
+        context.enter(start, regionEnd);
+        try {
+            context.reportUnopened();
         } finally {
             context.leave();
         }

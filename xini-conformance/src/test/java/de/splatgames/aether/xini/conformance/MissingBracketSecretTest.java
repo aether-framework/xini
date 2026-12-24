@@ -121,6 +121,28 @@ final class MissingBracketSecretTest {
             secret last = \"""
             @
             \"""
+            """,
+            """
+            #scripts allow
+            secret first = "@"
+            script {
+              fn one() -> int {
+                1
+              }
+              fn two() -> int {
+                if true {
+                  2
+                } else {
+                  3
+                }
+              }
+            }
+              [db]
+              secret password = "@"
+              secret login = {
+                user = "@"
+            }
+              port = ${ two() }
             """);
 
     /**

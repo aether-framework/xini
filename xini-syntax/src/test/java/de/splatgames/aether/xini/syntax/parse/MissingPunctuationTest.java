@@ -65,6 +65,20 @@ final class MissingPunctuationTest {
             script {|fn f(x: int) -> int {|if x > 1^|x|}|}                      ~ missing `{` at the end of the line
             script {|fn f(x: int) -> int {|for i in 1..3^|x|}|}                 ~ missing `{` at the end of the line
             script {|fn f(x: int) -> int {|while x > 3^|x|}|}                   ~ missing `{` at the end of the line
+            fn f(a: int)^|  a|}|k = 1                                           ~ missing `{` after the function header
+            script {|  fn f(a: int)^|    a|  }|  fn g() -> int = 6;|}           ~ missing `{` after the function header
+            script {|  fn f(a: int)^ // one||    a|  }|  fn g()^|    1|  }|}    ~ missing `{` after the function header
+            script {|  fn f()^|    if a {|      1|    }|  }|}                   ~ missing `{` after the function header
+            script {|  enum E^|    A, B|  }|  fn g() -> int = 6;|}              ~ missing `{` at the end of the line
+            script {|  struct P^|    a: int|  }|  fn g() -> int = 6;|}          ~ missing `{` at the end of the line
+            script {|  impl E^|    fn f(self) -> int = 1;|  }|}                 ~ missing `{` at the end of the line
+            script {|  fn f() {|    match x^|      1 => 2,|      _ => 3|    }|  }|} ~ missing `{` at the end of the line
+            script {|  fn f() {|    if x > 1^|      x|    }|    y|  }|}         ~ missing `{` at the end of the line
+            script {|  fn f() {|    if a {|x|    } else^|      y|    }|  }|}   ~ missing `{` at the end of the line
+            script {|  fn f() {|    if a {|x|    } else if b^|      y|    }|  }|}  ~ missing `{` at the end of the line
+            script {|  fn f() {|    for i in 1..3^|      f(i);|    }|  }|}      ~ missing `{` at the end of the line
+            script {|  fn f() {|    while x > 3^|      f(x);|    }|  }|}        ~ missing `{` at the end of the line
+            script^|  fn g() -> int = 6;|}|k = 1                                ~ missing `{` at the end of the line
             """)
     @DisplayName("the mark stands on the last character before the missing token")
     void marksTheEndOfTheUnfinishedLine(@NotNull final String source, @NotNull final String message) {
@@ -148,6 +162,8 @@ final class MissingPunctuationTest {
             script {|fn f(x: int) {|if x > 1|}|}                 ~ Add a body           ~ if x > 1 { }
             script {|fn f(x: int) {|while x > 1|f(x);|}|}        ~ Add the missing `{`  ~ while x > 1 {
             script {|fn f(x: int) -> int {|match x|1 => 2|}|}    ~ Add the missing `{`  ~ match x {
+            fn f(a: int)|  a|}|k = 1                             ~ Add the missing `{`  ~ fn f(a: int) {
+            script|  fn g() -> int = 6;|}                        ~ Add the missing `{`  ~ script {
             """)
     @DisplayName("a missing body is offered as a body or as its opening bracket")
     void suggestsTheBody(@NotNull final String source, @NotNull final String title, @NotNull final String line) {

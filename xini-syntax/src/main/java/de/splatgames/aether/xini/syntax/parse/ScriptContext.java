@@ -58,6 +58,11 @@ final class ScriptContext {
     static final String LINE_END = "at the end of the line";
 
     /**
+     * Help for a block without its opening brace.
+     */
+    private static final String UNOPENED = "a `}` further down ends this block";
+
+    /**
      * Message of something that is missing at the end of a line.
      */
     @NotNull
@@ -314,6 +319,72 @@ final class ScriptContext {
     int closer(final int rawIndex) {
         this.requireActive();
         return this.brackets().partner(rawIndex);
+    }
+
+    /**
+     * Returns the opening brace at the cursor, or the number of the block that begins there without one.
+     *
+     * @return raw token index or number that the other methods accept as an opener, or {@code -1} when no block with
+     *         an end begins at the cursor
+     * @throws IllegalStateException if no region is active
+     */
+    int braceAt() {
+        return this.atBound() ? -1 : this.braceAt(this.parser.currentIndex());
+    }
+
+    /**
+     * Returns the opening brace at a token, or the number of the block that begins there without one.
+     *
+     * @param rawIndex raw token index
+     * @return raw token index or number that the other methods accept as an opener, or {@code -1} when no block with
+     *         an end begins there
+     * @throws IllegalStateException if no region is active
+     */
+    int braceAt(final int rawIndex) {
+        final int unopened = this.brackets().opener(rawIndex);
+        // inside the block, whose end is the bound, the number would begin it a second time
+        if (unopened != -1 && this.closer(unopened) < this.bound) {
+            return unopened;
+        }
+        return this.kindAt(rawIndex) == XiniKind.L_BRACE && this.closer(rawIndex) >= 0 ? rawIndex : -1;
+    }
+
+    /**
+     * Goes behind the opening brace of a block, or reports that it is missing.
+     *
+     * @param opener result of {@link #braceAt()}
+     * @param place where the brace is missing, for example {@link #LINE_END}
+     * @throws IllegalStateException if no region is active
+     */
+    void openBrace(final int opener, @NotNull final String place) {
+        if (opener >= 0) {
+            this.parser.bump();
+        } else {
+            this.expectedBody("`{`", place, UNOPENED, null);
+        }
+    }
+
+    /**
+     * Reports the first block without an opening brace, for a script that is not read.
+     */
+    void reportUnopened() {
+        final int opener = this.brackets().firstUnopened();
+        if (opener != -1) {
+            final int before = this.before(~opener);
+            this.missing(before, ~opener, "`{`", LINE_END, UNOPENED, this.missingBrace(before));
+        }
+    }
+
+    /**
+     * Offers to write the opening brace behind a token.
+     *
+     * @param before raw index of the token
+     * @return the fix
+     */
+    @NotNull
+    private Suggestion missingBrace(final int before) {
+        final Span last = this.line.span(before);
+        return TextFixes.likely("Add the missing `{`", TextEdit.insert(last.unit(), last.end(), " {"));
     }
 
     /**
@@ -684,7 +755,7 @@ final class ScriptContext {
         }
         final Span last = this.line.span(before);
         this.missing(before, this.parser.currentIndex(), "`{`", place, help, body == null
-                ? TextFixes.likely("Add the missing `{`", TextEdit.insert(last.unit(), last.end(), " {"))
+                ? this.missingBrace(before)
                 : TextFixes.likely("Add a body", TextEdit.insert(last.unit(), last.end(), " " + body)));
     }
 

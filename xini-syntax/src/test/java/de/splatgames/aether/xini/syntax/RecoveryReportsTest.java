@@ -61,7 +61,11 @@ final class RecoveryReportsTest {
     @ValueSource(strings = {
             "a = [1|b = 2|",
             "a = {|  x = 1|[section]|k = 1|",
-            "script {|  fn f() -> int {|    1|[section]|k = 1|"
+            "script {|  fn f() -> int {|    1|[section]|k = 1|",
+            "script {|  fn f() -> int|    1|  }|}|k = 1|",
+            "script {|  fn f() -> int {|    if true|      1|    }|  }|}|k = 1|",
+            "script|  fn f() -> int { 1 }|}|k = 1|",
+            "fn f() -> int|  1|}|k = 1|"
     })
     @DisplayName("a form that ends early always leaves an error that counts")
     void formsThatEndEarly(@NotNull final String source) {
