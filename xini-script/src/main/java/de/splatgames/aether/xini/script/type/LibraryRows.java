@@ -52,10 +52,10 @@ final class LibraryRows {
     static String text() {
         return """
 @xini:clock
-0 237 674 650 653 capability clock::now() -> offsetdatetime
-0 680 1112 1090 1101 capability clock::unix_millis() -> long
+0 832 1869 1845 1848 capability clock::now() -> offsetdatetime
+0 1875 2651 2629 2640 capability clock::unix_millis() -> long
 @xini:env
-0 237 804 775 778 capability env::get(name: string) -> string?
+0 792 1751 1722 1725 capability env::get(name: string) -> string?
 @xini:prelude/collections/list
 0 510 784 776 780 type List
 0 816 1245 1228 1231 method List.len() -> int
@@ -104,24 +104,24 @@ final class LibraryRows {
 0 6403 7091 7062 7068 method mut Map.insert(k: K, v: V) -> ()
 0 7101 7706 7683 7689 method mut Map.remove(k: K) -> ()
 @xini:prelude/config/section
-0 448 740 732 739 type Section
-0 769 1400 1373 1377 method Section.keys() -> List<string>
-0 1410 1914 1883 1891 method Section.sections() -> List<string>
-0 1924 2692 2660 2663 method Section.has(path: string) -> bool
-0 2702 4040 4006 4009 method Section.get(path: string) -> Value?
+0 578 2880 2872 2879 type Section
+0 2909 3693 3666 3670 method Section.keys() -> List<string>
+0 3703 4548 4517 4525 method Section.sections() -> List<string>
+0 4558 5619 5587 5590 method Section.has(path: string) -> bool
+0 5629 7441 7407 7410 method Section.get(path: string) -> Value?
 @xini:prelude/config/value
-0 410 1162 967 972 enum Value
-0 410 1162 983 987 variant Value.Bool
-0 410 1162 995 998 variant Value.Int
-0 410 1162 1006 1010 variant Value.UInt
-0 410 1162 1017 1022 variant Value.Float
-0 410 1162 1032 1036 variant Value.Char
-0 410 1162 1044 1048 variant Value.Text
-0 410 1162 1058 1066 variant Value.Duration
-0 410 1162 1078 1082 variant Value.Size
-0 410 1162 1098 1102 variant Value.List
-0 410 1162 1117 1120 variant Value.Map
-0 410 1162 1142 1147 variant Value.Other
+0 410 3273 3078 3083 enum Value
+0 410 3273 3094 3098 variant Value.Bool
+0 410 3273 3106 3109 variant Value.Int
+0 410 3273 3117 3121 variant Value.UInt
+0 410 3273 3128 3133 variant Value.Float
+0 410 3273 3143 3147 variant Value.Char
+0 410 3273 3155 3159 variant Value.Text
+0 410 3273 3169 3177 variant Value.Duration
+0 410 3273 3189 3193 variant Value.Size
+0 410 3273 3209 3213 variant Value.List
+0 410 3273 3228 3231 variant Value.Map
+0 410 3273 3253 3258 variant Value.Other
 @xini:prelude/core/any
 1 314 1073 1069 1072 type Any
 1 1129 2052 2026 2035 method Any.to_string() -> string
@@ -242,59 +242,59 @@ final class LibraryRows {
 0 4557 5199 5181 5187 method Result.unwrap() -> T
 0 5209 5919 5888 5894 method Result.expect(msg: string) -> T
 @xini:prelude/quantity/duration
-0 334 868 859 867 type duration
-0 898 1160 1149 1153 const duration: const ZERO: Self
-0 1170 1455 1445 1448 const duration: const MIN: Self
-0 1465 1731 1721 1724 const duration: const MAX: Self
-0 1741 2154 2131 2139 method duration.as_nanos() -> long
-0 2164 2636 2612 2621 method duration.as_millis() -> long
-0 2646 3110 3085 3095 method duration.as_seconds() -> long
+0 424 2950 2941 2949 type duration
+0 2980 3242 3231 3235 const duration: const ZERO: Self
+0 3252 3699 3689 3692 const duration: const MIN: Self
+0 3709 4248 4238 4241 const duration: const MAX: Self
+0 4258 4805 4782 4790 method duration.as_nanos() -> long
+0 4815 5391 5367 5376 method duration.as_millis() -> long
+0 5401 6115 6090 6100 method duration.as_seconds() -> long
 @xini:prelude/quantity/quantity
-0 401 698 687 691 quantity quantity.ZERO
-0 708 1049 1039 1042 quantity quantity.MIN
-0 1059 1392 1382 1385 quantity quantity.MAX
-0 1402 1869 1846 1851 quantity quantity.count
+0 1600 1897 1886 1890 quantity quantity.ZERO
+0 1907 2401 2391 2394 quantity quantity.MIN
+0 2411 2868 2858 2861 quantity quantity.MAX
+0 2878 3547 3524 3529 quantity quantity.count
 @xini:prelude/quantity/size
-0 278 877 872 876 type size
-0 903 1148 1137 1141 const size: const ZERO: Self
-0 1158 1432 1422 1425 const size: const MIN: Self
-0 1442 1718 1708 1711 const size: const MAX: Self
-0 1728 2124 2101 2109 method size.as_bytes() -> long
+0 259 2788 2783 2787 type size
+0 2814 3059 3048 3052 const size: const ZERO: Self
+0 3069 3343 3333 3336 const size: const MIN: Self
+0 3353 3888 3878 3881 const size: const MAX: Self
+0 3898 4505 4482 4490 method size.as_bytes() -> long
 @xini:prelude/temporal/date
-0 267 748 743 747 type date
-0 774 1146 1128 1132 method date.year() -> int
-0 1156 1548 1529 1534 method date.month() -> int
-0 1558 1968 1951 1954 method date.day() -> int
+0 303 2063 2058 2062 type date
+0 2089 2461 2443 2447 method date.year() -> int
+0 2471 2863 2844 2849 method date.month() -> int
+0 2873 3359 3342 3345 method date.day() -> int
 @xini:prelude/temporal/datetime
-0 255 785 776 784 type datetime
-0 815 1202 1184 1188 method datetime.year() -> int
-0 1212 1619 1600 1605 method datetime.month() -> int
-0 1629 2054 2037 2040 method datetime.day() -> int
-0 2064 2466 2448 2452 method datetime.hour() -> int
-0 2476 2887 2867 2873 method datetime.minute() -> int
-0 2897 3308 3288 3294 method datetime.second() -> int
-0 3318 3805 3781 3791 method datetime.nanosecond() -> int
+0 278 2003 1994 2002 type datetime
+0 2033 2420 2402 2406 method datetime.year() -> int
+0 2430 2837 2818 2823 method datetime.month() -> int
+0 2847 3272 3255 3258 method datetime.day() -> int
+0 3282 3684 3666 3670 method datetime.hour() -> int
+0 3694 4105 4085 4091 method datetime.minute() -> int
+0 4115 4526 4506 4512 method datetime.second() -> int
+0 4536 5077 5053 5063 method datetime.nanosecond() -> int
 @xini:prelude/temporal/offsetdatetime
-0 375 1324 1309 1323 type offsetdatetime
-0 1360 1759 1741 1745 method offsetdatetime.year() -> int
-0 1769 2188 2169 2174 method offsetdatetime.month() -> int
-0 2198 2635 2618 2621 method offsetdatetime.day() -> int
-0 2645 3059 3041 3045 method offsetdatetime.hour() -> int
-0 3069 3492 3472 3478 method offsetdatetime.minute() -> int
-0 3502 3925 3905 3911 method offsetdatetime.second() -> int
-0 3935 4434 4410 4420 method offsetdatetime.nanosecond() -> int
-0 4444 4932 4904 4918 method offsetdatetime.offset_seconds() -> int
+0 397 2795 2780 2794 type offsetdatetime
+0 2831 3230 3212 3216 method offsetdatetime.year() -> int
+0 3240 3659 3640 3645 method offsetdatetime.month() -> int
+0 3669 4106 4089 4092 method offsetdatetime.day() -> int
+0 4116 4530 4512 4516 method offsetdatetime.hour() -> int
+0 4540 4963 4943 4949 method offsetdatetime.minute() -> int
+0 4973 5396 5376 5382 method offsetdatetime.second() -> int
+0 5406 5959 5935 5945 method offsetdatetime.nanosecond() -> int
+0 5969 6667 6639 6653 method offsetdatetime.offset_seconds() -> int
 @xini:prelude/temporal/period
-0 319 881 874 880 type period
-0 909 1360 1341 1346 method period.years() -> int
-0 1370 1829 1809 1815 method period.months() -> int
-0 1839 2286 2268 2272 method period.days() -> int
+0 340 2289 2282 2288 type period
+0 2317 2768 2749 2754 method period.years() -> int
+0 2778 3237 3217 3223 method period.months() -> int
+0 3247 3694 3676 3680 method period.days() -> int
 @xini:prelude/temporal/time
-0 262 759 754 758 type time
-0 785 1172 1154 1158 method time.hour() -> int
-0 1182 1578 1558 1564 method time.minute() -> int
-0 1588 1984 1964 1970 method time.second() -> int
-0 1994 2466 2442 2452 method time.nanosecond() -> int
+0 311 1875 1870 1874 type time
+0 1901 2288 2270 2274 method time.hour() -> int
+0 2298 2694 2674 2680 method time.minute() -> int
+0 2704 3186 3166 3172 method time.second() -> int
+0 3196 3882 3858 3868 method time.nanosecond() -> int
 @xini:prelude/text/char
 0 233 692 687 691 type char
 0 718 1266 1238 1251 method char.is_alphabetic() -> bool
@@ -335,9 +335,9 @@ final class LibraryRows {
 @xini:prelude/text/uri
 0 206 780 776 779 type uri
 @xini:random
-0 349 675 655 664 capability random::next_long() -> long
-0 681 1136 1108 1116 capability random::next_int(bound: int) -> int
-0 1142 1489 1465 1476 capability random::next_double() -> double
+0 1034 1531 1511 1520 capability random::next_long() -> long
+0 1537 2372 2344 2352 capability random::next_int(bound: int) -> int
+0 2378 2934 2910 2921 capability random::next_double() -> double
 """;
     }
 
