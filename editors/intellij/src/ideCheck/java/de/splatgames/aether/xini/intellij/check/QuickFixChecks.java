@@ -85,7 +85,7 @@ final class QuickFixChecks {
      */
     @NotNull
     private static final String ALLOW =
-            "Request script execution with `#scripts allow` (the host must still grant it)";
+            "Request script execution with '#scripts allow' (the host must still grant it)";
 
     /**
      * First lines of a file with scripts.
@@ -467,7 +467,7 @@ final class QuickFixChecks {
      * @throws Exception if the IDE cannot answer
      */
     private void checkSameText() throws Exception {
-        final String title = "Change to `slots`";
+        final String title = "Change to 'slots'";
         final String text = HEAD + "slots = 1\na = ${ self.slost }\n";
         final Editor editor = this.open("same.xini", text.replace("slost", "sl|ost"));
         this.expectFirst(editor, title);

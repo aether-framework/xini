@@ -1836,7 +1836,7 @@ final class QuickFixServerTest {
         try (LspTestClient client = start(text)) {
             final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
             assertThat(actions(client, text, text.indexOf("Fast => 1"), "", shown)).extracting(LspCodeAction::title)
-                    .containsExactly("Change to `B::Fast`", "Change to `_Fast`");
+                    .containsExactly("Change to 'B::Fast'", "Change to '_Fast'");
         }
     }
 
@@ -1847,9 +1847,9 @@ final class QuickFixServerTest {
         try (LspTestClient client = start(text)) {
             final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
             assertThat(actions(client, text, text.indexOf("// two"), "", shown)).extracting(LspCodeAction::title)
-                    .containsExactly("Write the comment with `#`", "Write the 2 comment lines with `#`");
+                    .containsExactly("Write comment with '#'", "Write 2 comment lines with '#'");
             assertThat(actions(client, text, text.indexOf("// three"), "", shown)).extracting(LspCodeAction::title)
-                    .containsExactly("Write the comment with `#`");
+                    .containsExactly("Write comment with '#'");
         }
     }
 
@@ -2024,7 +2024,7 @@ final class QuickFixServerTest {
             final int offset = text.indexOf("1.5");
             for (int request = 0; request < 2; request++) {
                 assertThat(actions(client, uri, text, offset, offset, "", List.of())).extracting(LspCodeAction::title)
-                        .contains("Change the type to `double`");
+                        .contains("Change type to 'double'");
             }
         }
     }
