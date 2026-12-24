@@ -3,23 +3,68 @@
 //! Values that may be missing.
 //!
 //! `T?` is the type of such a value: `Some` holds one, `None` does not. [Option::unwrap] and [Option::expect] trap
-//! with `XINI3007` when the value is missing. [Option::unwrap_or] and `match` handle both cases.
+//! with `XINI3007` when the value is missing. [Option::unwrap_or], `??` and `match` handle both cases.
+//!
+//! [Option::map] and [Option::and_then] go on with a value that is there and pass `None` through. [Option::ok_or]
+//! turns the optional into a [Result] with a reason.
 //!
 //! @author Erik Pförtner
 
 script {
     /// A value that may be missing, written `T?`: `Some(x)` holds one, `None` does not.
     ///
-    /// There is no type name `Option` in a file; this declaration exists so that `Some` and `None` have a place.
+    /// XINI has no `null`. A value that may be missing says so in its type, and `int?` does not fit where an `int` is
+    /// expected. So the check of a script finds the place where a missing value was forgotten, before anything runs.
+    ///
+    /// `T?` is the only way to write the type; `Option<T>` is not accepted in a file or in a script.
+    ///
+    /// In a file `port: int? = 80` has a value. `port: int?` without `=` has none. The word `None` belongs to
+    /// scripts: in a file it is an error for an `int?` and an ordinary text for a `string?`.
+    ///
+    /// A script does not wrap a value by itself: write `Some(5)`. Methods such as [List::first], [Map::get] and
+    /// [string::find] return an optional.
+    ///
+    /// There are several ways to get at the value:
+    ///
+    /// - `o ?? 10` gives a default, which is computed only when the value is missing.
+    /// - `o.unwrap_or(10)` does the same, but always computes the default.
+    /// - `if let Some(p) = o { }` runs its block only for a value.
+    /// - `match o { Some(p) => p, None => 0 }` handles both cases, and forgetting `None` is an error.
+    /// - `o?` takes the value, or ends the function with `None`. The function must return an optional itself.
+    /// - `o.unwrap()` traps with `XINI3007` when the value is missing.
+    ///
+    /// `==` compares two optionals: `None` equals `None`, and `Some(1)` equals `Some(1)`. There is no `<`. An
+    /// optional of an optional is written `(int?)?`.
+    ///
+    /// Take a [Result] when the reader must learn why there is no value.
     ///
     /// ```xini
     /// #xini 1
     /// #scripts allow
     ///
-    /// [demo]
-    /// ports: List<int> = [80]
-    /// port = ${ match self.ports.first() { Some(p) => p, None => 0 } } # 80
+    /// [server]
+    /// ports: List<int> = []
+    /// port = ${ self.ports.first() ?? 8080 } # 8080
+    /// text = ${ match self.ports.first() { Some(p) => p.to_string(), None => "default" } } # "default"
     /// ```
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [shop]
+    /// prices: Map<string, int> = { tea = 4, cup = 9 }
+    /// fn total(a: string, b: string) -> int? { Some(self.prices.get(a)? + self.prices.get(b)?) }
+    /// gift = ${ self.total("tea", "cup") ?? 0 } # 13
+    /// lost = ${ self.total("tea", "pot") ?? 0 } # 0
+    /// ```
+    ///
+    /// The host reads the value as its own type. When it is missing, `getInt("server.port")` throws a
+    /// `XiniMissingKeyException`, `getInt("server.port", 8080)` returns the default and `findInt("server.port")`
+    /// returns `null`. A component of a record may be a `java.util.Optional`.
+    ///
+    /// @see Result
+    /// @see Map::get
     #[intrinsic]
     pub enum Option<T> { Some(T), None }
 
@@ -98,7 +143,7 @@ script {
 
         /// Returns the value, or `d` when it is missing.
         ///
-        /// `d` is computed in every case.
+        /// `d` is computed in every case. Write `o ?? d` to compute it only when it is needed.
         ///
         /// Cost: steps 1; allocation 0.
         ///
