@@ -65,6 +65,12 @@ public final class XiniSmartEnter extends SmartEnterProcessor {
     private static final Set<XiniKind> LISTS = EnumSet.of(XiniKind.MATCH, XiniKind.ENUM, XiniKind.STRUCT);
 
     /**
+     * Tokens in front of which a statement has not ended, whatever line they stand on.
+     */
+    @NotNull
+    private static final Set<XiniKind> CONTINUING = continuing();
+
+    /**
      * Creates the processor; the platform calls this.
      */
     public XiniSmartEnter() {
@@ -88,16 +94,26 @@ public final class XiniSmartEnter extends SmartEnterProcessor {
             return false;
         }
         final XiniKind end = XiniTypingContext.kindAt(editor, last);
+        final int offset = XiniTypingContext.tokensAt(editor, last).getEnd();
+        final XiniKind next = XiniTypingContext.kindAt(editor, nextCode(editor, offset));
+        if (next == XiniKind.COMMA || next != null && CONTINUING.contains(next) || isUnclosedText(editor, last)) {
+            return false;
+        }
         final int begin = beginning(editor, last);
-        final String closers = missingClosers(editor, begin, last);
+        final Brackets brackets = Brackets.of(editor, begin, last);
+        final String closers = brackets.closers();
         final Statement statement = Statement.of(editor, begin, last);
-        if (end == XiniKind.SEMI || end == XiniKind.COMMA || closers.isEmpty() && (!isComplete(end)
+        if (end == XiniKind.SEMI || end == XiniKind.COMMA || closers.isEmpty() && (brackets.goesOn()
+                || !isComplete(end)
                 || XiniTypingContext.shapeOf(end) == XiniKind.R_BRACE && !statement.isEnded())) {
             return false;
         }
-        final int offset = XiniTypingContext.tokensAt(editor, last).getEnd();
+        if (brackets.goesOn() || next == XiniKind.SEMI) {
+            document.insertString(offset, closers);
+            return false;
+        }
         if (statement.needsBlock()) {
-            if (XiniTypingContext.kindAt(editor, nextCode(editor, offset)) == XiniKind.L_BRACE) {
+            if (next == XiniKind.L_BRACE) {
                 document.insertString(offset, closers);
                 return false;
             }
@@ -110,6 +126,43 @@ public final class XiniSmartEnter extends SmartEnterProcessor {
         }
         document.insertString(offset, closers + ending(editor, statement, begin, offset));
         return false;
+    }
+
+    /**
+     * Returns the tokens in front of which a statement has not ended.
+     *
+     * @return the operators, and the words that go on with an expression
+     */
+    @NotNull
+    private static Set<XiniKind> continuing() {
+        final Set<XiniKind> kinds = EnumSet.copyOf(XiniLineLayout.UNFINISHED);
+        kinds.remove(XiniKind.BANG);
+        kinds.addAll(EnumSet.of(XiniKind.LT, XiniKind.GT, XiniKind.AS, XiniKind.ELSE));
+        return kinds;
+    }
+
+    /**
+     * Reports whether a token begins or continues a string that has no quotes at its end.
+     *
+     * @param editor editor with XINI
+     * @param last start of the last token on its line
+     * @return {@code true} when a sign behind it would belong to the text
+     */
+    private static boolean isUnclosedText(@NotNull final Editor editor, final int last) {
+        final HighlighterIterator tokens = XiniTypingContext.tokensAt(editor, last);
+        final XiniKind kind = XiniTypingContext.kindAt(tokens);
+        if (kind == XiniKind.TEMPLATE_START || kind == XiniKind.TEMPLATE_TEXT) {
+            return true;
+        }
+        if (kind != XiniKind.STRING && kind != XiniKind.RAW_STRING) {
+            return false;
+        }
+        final CharSequence text = editor.getDocument().getCharsSequence();
+        int index = last + 1;
+        while (index < tokens.getEnd() && text.charAt(index) != text.charAt(last)) {
+            index += kind == XiniKind.STRING && text.charAt(index) == '\\' ? 2 : 1;
+        }
+        return index >= tokens.getEnd();
     }
 
     /**
@@ -176,7 +229,7 @@ public final class XiniSmartEnter extends SmartEnterProcessor {
             if (kind == XiniKind.SEMI) {
                 return begin;
             }
-            if (begin != last && XiniLineLayout.UNFINISHED.contains(kind)
+            if (tokens.getStart() < begin && XiniLineLayout.UNFINISHED.contains(kind)
                     || !XiniTypingContext.isFirstOnLine(editor.getDocument(), begin)
                     || XiniBracketLayout.CONTINUING.contains(XiniTypingContext.kindAt(editor, begin))
                     || isInRoundOrSquare(editor, begin)) {
@@ -201,47 +254,6 @@ public final class XiniSmartEnter extends SmartEnterProcessor {
         final int opener = XiniTypingContext.openerBefore(editor, offset);
         return opener >= 0
                 && XiniTypingContext.shapeOf(XiniTypingContext.kindAt(editor, opener)) != XiniKind.R_BRACE;
-    }
-
-    /**
-     * Finds the brackets that a statement opens and nothing closes.
-     *
-     * @param editor editor with XINI
-     * @param begin offset in the first line of the statement
-     * @param last start of its last token on the line of the caret
-     * @return the round and square closing brackets, the innermost first
-     */
-    @NotNull
-    private static String missingClosers(@NotNull final Editor editor, final int begin, final int last) {
-        final Deque<XiniKind> open = new ArrayDeque<>();
-        final HighlighterIterator tokens = XiniTypingContext.tokensAt(editor, begin);
-        for (int count = 0; count < XiniTypingContext.MAX_TOKENS && !tokens.atEnd(); count++, tokens.advance()) {
-            final XiniKind kind = XiniTypingContext.kindAt(tokens);
-            final boolean below = tokens.getStart() > last;
-            if (below && (open.isEmpty() || kind == XiniKind.SEMI || kind != null && (ENDED.contains(kind)
-                    || BLOCKS.contains(kind)))) {
-                break;
-            }
-            if (XiniTypingContext.isOpener(kind)) {
-                if (below) {
-                    break;
-                }
-                open.push(XiniTypingContext.shapeOf(kind));
-            } else if (XiniTypingContext.isCloser(kind)) {
-                if (open.isEmpty() || open.peek() != XiniTypingContext.shapeOf(kind)) {
-                    break;
-                }
-                open.pop();
-            }
-        }
-        final StringBuilder closers = new StringBuilder();
-        for (final XiniKind shape : open) {
-            if (shape == XiniKind.R_BRACE) {
-                break;
-            }
-            closers.append(shape == XiniKind.R_PAREN ? ')' : ']');
-        }
-        return closers.toString();
     }
 
     /**
@@ -303,6 +315,83 @@ public final class XiniSmartEnter extends SmartEnterProcessor {
     private static boolean isBlank(@NotNull final HighlighterIterator tokens) {
         return XiniElementTypes.WHITE_SPACE.contains(tokens.getTokenType())
                 || XiniElementTypes.COMMENTS.contains(tokens.getTokenType());
+    }
+
+    /**
+     * The round and square brackets that are open at the end of a line.
+     *
+     * @param closers closing brackets that are missing, the innermost first
+     * @param goesOn whether one of the open brackets is closed further down, so that the statement does not end here
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Brackets(@NotNull String closers, boolean goesOn) {
+
+        /**
+         * Reads the brackets of a statement.
+         *
+         * @param editor editor with XINI
+         * @param begin offset in the first line of the statement
+         * @param last start of its last token on the line of the caret
+         * @return the brackets
+         */
+        @NotNull
+        static Brackets of(@NotNull final Editor editor, final int begin, final int last) {
+            final Deque<XiniKind> open = new ArrayDeque<>();
+            final HighlighterIterator tokens = XiniTypingContext.tokensAt(editor, begin);
+            for (; !tokens.atEnd() && tokens.getStart() <= last; tokens.advance()) {
+                final XiniKind kind = XiniTypingContext.kindAt(tokens);
+                if (XiniTypingContext.isOpener(kind)) {
+                    open.push(XiniTypingContext.shapeOf(kind));
+                } else if (XiniTypingContext.isCloser(kind) && open.peek() == XiniTypingContext.shapeOf(kind)) {
+                    open.pop();
+                }
+            }
+            // A block within the brackets has statements of its own.
+            final Deque<XiniKind> own = new ArrayDeque<>();
+            while (!open.isEmpty() && open.peek() != XiniKind.R_BRACE) {
+                own.add(open.pop());
+            }
+            final boolean goesOn = closeBelow(tokens, own);
+            final StringBuilder closers = new StringBuilder();
+            for (final XiniKind shape : own) {
+                closers.append(shape == XiniKind.R_PAREN ? ')' : ']');
+            }
+            return new Brackets(closers.toString(), goesOn);
+        }
+
+        /**
+         * Removes the brackets that are closed further down.
+         *
+         * @param tokens tokens of the editor behind the line; moved
+         * @param own shapes of the open brackets, the innermost first
+         * @return whether there was one
+         */
+        private static boolean closeBelow(@NotNull final HighlighterIterator tokens,
+                                          @NotNull final Deque<XiniKind> own) {
+            final Deque<XiniKind> nested = new ArrayDeque<>();
+            boolean closed = false;
+            for (int count = 0; count < XiniTypingContext.MAX_TOKENS && !tokens.atEnd() && !own.isEmpty();
+                    count++, tokens.advance()) {
+                final XiniKind kind = XiniTypingContext.kindAt(tokens);
+                final XiniKind shape = XiniTypingContext.shapeOf(kind);
+                if (kind == XiniKind.SEMI || kind != null && (ENDED.contains(kind) || BLOCKS.contains(kind))
+                        || XiniTypingContext.isOpener(kind) && shape == XiniKind.R_BRACE) {
+                    break;
+                }
+                if (XiniTypingContext.isOpener(kind)) {
+                    nested.push(shape);
+                } else if (XiniTypingContext.isCloser(kind)) {
+                    final Deque<XiniKind> from = nested.isEmpty() ? own : nested;
+                    if (from.peek() != shape) {
+                        break;
+                    }
+                    closed |= from == own;
+                    from.pop();
+                }
+            }
+            return closed;
+        }
     }
 
     /**

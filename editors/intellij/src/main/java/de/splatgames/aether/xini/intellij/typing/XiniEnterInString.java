@@ -23,13 +23,20 @@ import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.actionSystem.EditorActionHandler;
 import com.intellij.openapi.editor.highlighter.HighlighterIterator;
 import com.intellij.openapi.util.Ref;
+import com.intellij.psi.PsiComment;
+import com.intellij.psi.PsiDocumentManager;
+import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
+import com.intellij.psi.PsiWhiteSpace;
 import com.intellij.util.text.CharArrayUtil;
 import de.splatgames.aether.xini.intellij.lang.XiniElementTypes;
 import de.splatgames.aether.xini.intellij.lang.XiniPsiFile;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.EnumSet;
+import java.util.Set;
 
 /**
  * Splits a string of a script into two that are joined with {@code +} when Enter is pressed inside it.
@@ -41,6 +48,12 @@ import org.jetbrains.annotations.Nullable;
  * @since 0.2.0
  */
 public final class XiniEnterInString extends EnterHandlerDelegateAdapter {
+
+    /**
+     * Declarations that name a type before their value.
+     */
+    @NotNull
+    private static final Set<XiniKind> DECLARATIONS = EnumSet.of(XiniKind.LET_STMT, XiniKind.CONST_DECL);
 
     /**
      * Creates the handler; the platform calls this.
@@ -81,7 +94,8 @@ public final class XiniEnterInString extends EnterHandlerDelegateAdapter {
         final int end = template ? edge(editor, piece, true) : tokens.getEnd();
         final CharSequence text = document.getImmutableCharSequence();
         if (first < 0 || offset <= first || offset >= end || text.charAt(first) != '"' || text.charAt(end - 1) != '"'
-                || CharArrayUtil.regionMatches(text, first, "\"\"\"") || !XiniWordEnd.isInScript(editor, first)) {
+                || CharArrayUtil.regionMatches(text, first, "\"\"\"") || !XiniWordEnd.isInScript(editor, first)
+                || !isExpression(file, document, first)) {
             return Result.Continue;
         }
         final int split = beforeEscape(text, piece == first ? first + 1 : piece, offset);
@@ -97,6 +111,43 @@ public final class XiniEnterInString extends EnterHandlerDelegateAdapter {
         caret.set(split + (called ? 1 : 0) + "\" +".length());
         advance.set(1);
         return Result.DefaultForceIndent;
+    }
+
+    /**
+     * Reports whether a string is an expression, so that {@code +} can stand behind it.
+     *
+     * @param file file in the editor
+     * @param document its text
+     * @param first offset of the first character of the string
+     * @return {@code false} in a pattern, in an import and in the place of a type
+     */
+    private static boolean isExpression(@NotNull final PsiFile file, @NotNull final Document document,
+                                        final int first) {
+        PsiDocumentManager.getInstance(file.getProject()).commitDocument(document);
+        final PsiElement token = file.findElementAt(first);
+        final PsiElement parent = token == null ? null : token.getParent();
+        final XiniKind kind = parent == null || parent.getNode() == null ? null
+                : XiniTypingContext.kindOf(parent.getNode().getElementType());
+        return (kind == XiniKind.LITERAL_EXPR || kind == XiniKind.TEMPLATE_EXPR) && !isBehindTypeColon(parent);
+    }
+
+    /**
+     * Reports whether an expression stands where a declaration names its type.
+     *
+     * @param expression the expression, which the parser takes for the value when the type is missing
+     * @return {@code true} directly behind the colon of a variable or a constant
+     */
+    private static boolean isBehindTypeColon(@NotNull final PsiElement expression) {
+        final PsiElement owner = expression.getParent();
+        if (owner == null || !DECLARATIONS.contains(XiniTypingContext.kindOf(owner.getNode().getElementType()))) {
+            return false;
+        }
+        PsiElement above = expression.getPrevSibling();
+        while (above != null && (above instanceof PsiWhiteSpace || above instanceof PsiComment
+                || above.getTextLength() == 0)) {
+            above = above.getPrevSibling();
+        }
+        return above != null && XiniTypingContext.kindOf(above.getNode().getElementType()) == XiniKind.COLON;
     }
 
     /**

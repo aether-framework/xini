@@ -19,6 +19,9 @@ package de.splatgames.aether.xini.intellij.typing;
 import com.intellij.lang.LanguageFormatting;
 import com.intellij.openapi.actionSystem.IdeActions;
 import com.intellij.openapi.command.WriteCommandAction;
+import com.intellij.openapi.editor.Editor;
+import com.intellij.openapi.editor.highlighter.EditorHighlighter;
+import com.intellij.openapi.editor.highlighter.HighlighterIterator;
 import com.intellij.openapi.ide.CopyPasteManager;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.codeStyle.CodeStyleManager;
@@ -29,15 +32,18 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.awt.datatransfer.StringSelection;
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -94,6 +100,10 @@ class XiniLineLayoutTest extends EditorTest {
             `k = ${^    let a = "x\\{ b }y|z";^}`#          `k = ${^    let a = "x\\{ b }y" +^        "|z";^}`
             `k = ${^    let a = "x|y\\{ b }z";^}`#          `k = ${^    let a = "x" +^        "|y\\{ b }z";^}`
             `k = "x|y"`#                                    `k = "x^|y"`
+            `k = ${^    f("x|y", 1);^}`#                    `k = ${^    f("x" +^        "|y", 1);^}`
+            `k = ${^    match a {^        "x|y" => 1,^    }^}`#  `k = ${^    match a {^        "x^        |y" => 1,^    }^}`
+            `script {^    use "x|y";^}`#                    `script {^    use "x^    |y";^}`
+            `k = ${^    let a: "x|y" = 1;^}`#               `k = ${^    let a: "x^    |y" = 1;^}`
             """)
     void afterEnterInsideAToken(final String before, final String after) {
         assertEquals(after.replace('^', '\n'), this.typed(before.replace('^', '\n'), "\n"));
@@ -136,6 +146,26 @@ class XiniLineLayoutTest extends EditorTest {
             `k = ${^    g(1,^      2|^    b^}`#          `k = ${^    g(1,^      2);^    |^    b^}`
             `k = 1|`#                                    `k = 1^|`
             `k = [1|]`#                                  `k = [1]^|`
+            `k = ${^    let a = [^        1,^        2|^    ];^}`#  `k = ${^    let a = [^        1,^        2^        |^    ];^}`
+            `k = ${^    f(^        1|^    );^}`#         `k = ${^    f(^        1^        |^    );^}`
+            `k = ${^    f(^        1|^        // c^        , 2);^}`#  `k = ${^    f(^        1^        |^        // c^        , 2);^}`
+            `k = ${^    f(^        1|^        , {a = 2});^}`#  `k = ${^    f(^        1^        |^        , {a = 2});^}`
+            `k = ${^    f(^        a|^        b(2)^    );^}`#  `k = ${^    f(^        a^        |^        b(2)^    );^}`
+            `k = ${^    f(^        g(1|^    );^}`#       `k = ${^    f(^        g(1)^        |^    );^}`
+            `script {^    const A: list<int> = [^        1|^    ];^}`#  `script {^    const A: list<int> = [^        1^        |^    ];^}`
+            `script {^    fn f(^        a: int|^    ) { 1 }^}`#  `script {^    fn f(^        a: int^        |^    ) { 1 }^}`
+            `k = ${^    if a &&^        b|^    {^        c^    }^}`#  `k = ${^    if a &&^        b^        |^    {^        c^    }^}`
+            `k = ${^    if a &&^        b|^    c^}`#     `k = ${^    if a &&^        b {^        |^    }^    c^}`
+            `k = ${^    let a = b|^        .c();^}`#     `k = ${^    let a = b^    |^        .c();^}`
+            `k = ${^    let a = b|^        + c;^}`#      `k = ${^    let a = b^    |^        + c;^}`
+            `k = ${^    let a = b|^        - c;^}`#      `k = ${^    let a = b^    |^        - c;^}`
+            `k = ${^    let a = b|^        < c;^}`#      `k = ${^    let a = b^    |^        < c;^}`
+            `k = ${^    let a|^        = c;^}`#          `k = ${^    let a^    |^        = c;^}`
+            `k = ${^    let a = "x|^}`#                  `k = ${^    let a = "x^    |^}`
+            `k = ${^    let a = 'x|^}`#                  `k = ${^    let a = 'x^    |^}`
+            `k = ${^    let a = "|^}`#                   `k = ${^    let a = "^    |^}`
+            `k = ${^    let a = "x"|^    b^}`#           `k = ${^    let a = "x";^    |^    b^}`
+            `k = ${^    let a = ""|^    b^}`#            `k = ${^    let a = "";^    |^    b^}`
             """)
     void completed(final String before, final String after) {
         final String start = before.replace('^', '\n');
@@ -254,6 +284,10 @@ class XiniLineLayoutTest extends EditorTest {
             AutoIndentLines#`k = ${^    /* a^ b|^    */^}^`
             EditorLineEnd#`k = 1^|^b = 2^`
             ReformatCode#`k = ${^a|;^  b^}^`
+            AutoIndentLines#`[a]^k = [1^  other|=2^`
+            AutoIndentLines#`[a]^k = [1^  other|=2^    [b]^`
+            AutoIndentLines#`[a]^k = [^    2|^  other=2^ third=3^`
+            AutoIndentLines#`[a]^k = {b = 1^  other| = 2^`
             """)
     void staysThere(final String action, final String before) {
         final String start = before.replace('^', '\n');
@@ -291,6 +325,45 @@ class XiniLineLayoutTest extends EditorTest {
         final long took = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - begin);
         assertEquals(expected + "}\n", this.text());
         assertTrue(took < BOUND, () -> took + " ms");
+    }
+
+    @ParameterizedTest
+    @DisplayName("is found with about as many steps for each line of a long statement")
+    @ValueSource(strings = {"a +\n", "+ a\n", "a(\n1) +\n"})
+    void readsALongStatementOnce(final String line) {
+        this.open("a.xini", "k = ${\n" + line.repeat(4000) + "}\n");
+        final AtomicLong steps = new AtomicLong();
+        this.run(() -> {
+            final Editor counted = counting(Editor.class, this.editor(), steps);
+            assertTrue(XiniLineLayout.indents(counted, 0, 8001).size() >= 4000);
+        });
+        assertTrue(steps.get() > 8000 && steps.get() < 400_000, () -> steps + " steps");
+    }
+
+    /**
+     * Counts the steps that the tokens of an editor are moved.
+     *
+     * @param type type of the object
+     * @param real the object itself
+     * @param steps takes the number of steps
+     * @param <T> type of the object
+     * @return an object that hands everything on
+     */
+    @NotNull
+    private static <T> T counting(@NotNull final Class<T> type, @NotNull final Object real,
+                                  @NotNull final AtomicLong steps) {
+        return type.cast(Proxy.newProxyInstance(XiniLineLayoutTest.class.getClassLoader(), new Class<?>[]{type},
+                (self, method, arguments) -> {
+                    if (method.getName().equals("advance") || method.getName().equals("retreat")) {
+                        steps.incrementAndGet();
+                    }
+                    final Object result = method.invoke(real, arguments);
+                    return switch (method.getName()) {
+                        case "getHighlighter" -> counting(EditorHighlighter.class, result, steps);
+                        case "createIterator" -> counting(HighlighterIterator.class, result, steps);
+                        default -> result;
+                    };
+                }));
     }
 
     /**

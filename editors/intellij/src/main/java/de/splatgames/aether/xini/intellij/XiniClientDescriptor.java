@@ -21,6 +21,7 @@ import com.intellij.execution.configurations.GeneralCommandLine;
 import com.intellij.openapi.fileTypes.FileTypeRegistry;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.roots.ProjectFileIndex;
+import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.platform.eel.EelDescriptor;
@@ -140,7 +141,7 @@ final class XiniClientDescriptor extends ProjectWideLspClientDescriptor {
      */
     @Override
     public boolean isSupportedFile(@NotNull final VirtualFile file) {
-        return supports(file) && (isReal(this.getProject(), file) || isView(file));
+        return supports(file) && (isReal(this.getProject(), file) || isView(this.getProject(), file));
     }
 
     /**
@@ -153,18 +154,29 @@ final class XiniClientDescriptor extends ProjectWideLspClientDescriptor {
     @Override
     @NotNull
     public String getFileUri(@NotNull final VirtualFile file) {
-        return isView(file) ? VIEW + System.identityHashCode(file) + "/" + URLUtil.encodePath(file.getName())
+        return isView(this.getProject(), file) ? VIEW + System.identityHashCode(file) + "/"
+                + URLUtil.encodePath(file.getName())
                 : super.getFileUri(file);
     }
 
     /**
      * Reports whether a file only shows a text under the path of another file, such as an old revision.
      *
+     * <p>The platform asks for this on the dispatch thread, so the disk is not read. A file the IDE has not seen yet
+     * counts by its place below the project.
+     *
+     * @param project project that shows the file
      * @param file the file
      * @return {@code true} when the file on the disk is another one
      */
-    private static boolean isView(@NotNull final VirtualFile file) {
-        return !file.isInLocalFileSystem() && LocalFileSystem.getInstance().findFileByPath(file.getPath()) != null;
+    private static boolean isView(@NotNull final Project project, @NotNull final VirtualFile file) {
+        final String path = file.getPath();
+        if (file.isInLocalFileSystem() || path.contains(URLUtil.JAR_SEPARATOR)) {
+            return false;
+        }
+        final String base = project.getBasePath();
+        return base != null && FileUtil.startsWith(path, base)
+                || LocalFileSystem.getInstance().findFileByPathIfCached(path) != null;
     }
 
     /**

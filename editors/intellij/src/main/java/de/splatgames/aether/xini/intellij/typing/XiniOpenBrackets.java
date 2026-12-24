@@ -20,13 +20,18 @@ import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.highlighter.HighlighterIterator;
 import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.util.Key;
+import de.splatgames.aether.xini.intellij.lang.XiniElementTypes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Supplier;
 
@@ -45,6 +50,13 @@ final class XiniOpenBrackets {
     private static final Key<XiniOpenBrackets> KEY = Key.create("xini.open.brackets");
 
     /**
+     * Tokens behind which a curly bracket begins a map.
+     */
+    @NotNull
+    private static final Set<XiniKind> BEFORE_A_MAP = EnumSet.of(XiniKind.EQUALS, XiniKind.COLON, XiniKind.COMMA,
+            XiniKind.L_BRACKET, XiniKind.L_BRACE);
+
+    /**
      * Version of the text.
      */
     private final long stamp;
@@ -56,6 +68,24 @@ final class XiniOpenBrackets {
     private final TreeMap<Integer, Integer> openers = new TreeMap<>();
 
     /**
+     * Brackets of lists and maps outside of a script that nothing closes, by their start.
+     */
+    @NotNull
+    private final Set<Integer> unclosed = new HashSet<>();
+
+    /**
+     * Beginning of the lines that a statement continues, by the start of the last token, as far as it was asked for.
+     */
+    @NotNull
+    private final Map<Integer, Integer> lines = new HashMap<>();
+
+    /**
+     * Beginning of a whole statement by the start of a token at the end of a line, as far as it was asked for.
+     */
+    @NotNull
+    private final Map<Integer, Integer> statements = new HashMap<>();
+
+    /**
      * Reads the text of an editor.
      *
      * @param editor editor with XINI
@@ -65,25 +95,74 @@ final class XiniOpenBrackets {
         final Deque<Integer> open = new ArrayDeque<>();
         // A list within another value or a section header begins a line with the same bracket.
         final Deque<Boolean> certain = new ArrayDeque<>();
+        // Within a script nothing looks like an entry, so only a list or a map around none can be left there.
+        final Deque<Boolean> values = new ArrayDeque<>();
         int sure = 0;
+        int others = 0;
+        XiniKind previous = null;
         for (final HighlighterIterator tokens = XiniTypingContext.tokensAt(editor, 0); !tokens.atEnd();
                 tokens.advance()) {
             final XiniKind kind = XiniTypingContext.kindAt(tokens);
             final int start = tokens.getStart();
+            final XiniKind above = previous;
+            if (!XiniElementTypes.WHITE_SPACE.contains(tokens.getTokenType())
+                    && !XiniElementTypes.COMMENTS.contains(tokens.getTokenType())) {
+                previous = kind;
+            }
             if (XiniTypingContext.isOpener(kind)) {
                 ProgressManager.checkCanceled();
                 open.push(start);
                 certain.push(kind != XiniKind.L_BRACKET || !XiniTypingContext.isFirstOnLine(editor.getDocument(),
                         start));
                 sure += certain.peek() ? 1 : 0;
+                values.push(others == 0 && (kind == XiniKind.L_BRACKET || kind == XiniKind.L_BRACE && above != null
+                        && BEFORE_A_MAP.contains(above)));
+                others += values.peek() ? 0 : 1;
             } else if (XiniTypingContext.isCloser(kind) && !open.isEmpty()) {
                 open.pop();
                 sure -= certain.pop() ? 1 : 0;
+                others -= values.pop() ? 0 : 1;
             } else {
                 continue;
             }
             this.openers.put(start, sure == 0 ? -1 : open.element());
         }
+        while (!open.isEmpty()) {
+            final int start = open.pop();
+            if (values.pop()) {
+                this.unclosed.add(start);
+            }
+        }
+    }
+
+    /**
+     * Returns the brackets of lists and maps outside of a script that nothing closes.
+     *
+     * @return the start of each one
+     */
+    @NotNull
+    Set<Integer> unclosed() {
+        return this.unclosed;
+    }
+
+    /**
+     * Returns the known answers of {@link XiniBracketLayout#statementOf}.
+     *
+     * @return the answer by the start of the last token, open for more
+     */
+    @NotNull
+    Map<Integer, Integer> lines() {
+        return this.lines;
+    }
+
+    /**
+     * Returns the known beginnings of statements over several lines.
+     *
+     * @return an offset in the first line by the start of the last token, open for more
+     */
+    @NotNull
+    Map<Integer, Integer> statements() {
+        return this.statements;
     }
 
     /**

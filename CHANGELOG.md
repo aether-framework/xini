@@ -97,9 +97,10 @@ change what is marked experimental; each such change is listed here with the ste
   works for the whole file and for selected lines, in the dialog, for folders, before a commit and on save, where XINI
   is in the list of file types under *Tools | Actions on Save*, with the indentation of your code style and of
   `.editorconfig`. Undo takes one step and the caret stays at its text. Where a syntax error keeps lines as they are, a
-  message names its line. A selection changes only the selected lines in every editor, and a line beside them where a
-  line break or a comma moves between the two. Scripts are laid out whether `#scripts` allows them to run or not, and a
-  `#xini` line with only blanks in front of it moves to the start of the file.
+  message names its line, and before a commit a notification names the file. A selection changes only the selected lines
+  in every editor, and a line beside them where a line break or a comma moves between the two. Scripts are laid out
+  whether `#scripts` allows them to run or not, and a `#xini` line with only blanks in front of it moves to the start of
+  the file.
 - The formatter no longer gives up on a whole file because of one comment without a safe place: it keeps that declaration
   as it is, formats the rest and reports `XINI7008`. Two comments no longer become one, and a unit without its closing
   brace no longer gets a comma.

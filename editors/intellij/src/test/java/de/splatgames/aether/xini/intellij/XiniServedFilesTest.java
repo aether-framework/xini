@@ -111,6 +111,27 @@ class XiniServedFilesTest {
     }
 
     @Test
+    @DisplayName("knows an old revision without a look at the disk")
+    void revisionWithoutTheDisk() throws Exception {
+        // The temporary folder of the machine is the base of the test project.
+        final Path folder = Files.createTempDirectory(Path.of("build").toAbsolutePath(), "unseen");
+        final Path file = Files.writeString(folder.resolve("unseen.xini"), "a = 1\n");
+        try {
+            final String path = file.toString().replace('\\', '/');
+            assertFalse(this.isServed(new Revision("unseen.xini", path)));
+            assertNull(LocalFileSystem.getInstance().findFileByPathIfCached(path), "the disk was asked");
+        } finally {
+            Files.delete(file);
+            Files.delete(folder);
+        }
+        final String inside = this.ide.getProject().getBasePath() + "/unseen.xini";
+        assertTrue(this.isServed(new Revision("unseen.xini", inside)),
+                "the platform refuses the path of a file that is opened later otherwise");
+        assertFalse(this.isServed(new Revision("unseen.xini",
+                this.ide.getProject().getBasePath() + "/a.zip!/unseen.xini")));
+    }
+
+    @Test
     @DisplayName("knows files outside the project from IntelliJ IDEA 2026.3 on")
     void versions() {
         assertFalse(XiniServerFiles.isServedOutside(262));
@@ -163,8 +184,18 @@ class XiniServedFilesTest {
          * @param file the file
          */
         Revision(@NotNull final VirtualFile file) {
-            super(file.getName(), "a = 0\n");
-            this.path = file.getPath();
+            this(file.getName(), file.getPath());
+        }
+
+        /**
+         * Creates a revision of a file that may be unknown.
+         *
+         * @param name name of the file
+         * @param path path of the file
+         */
+        Revision(@NotNull final String name, @NotNull final String path) {
+            super(name, "a = 0\n");
+            this.path = path;
         }
 
         @Override

@@ -160,7 +160,7 @@ final class XiniBracketLayout {
         }
         final HighlighterIterator tokens = XiniTypingContext.tokensAt(editor, opener);
         tokens.retreat();
-        return beginning(document, tokens, opener);
+        return beginning(editor, tokens, opener);
     }
 
     /**
@@ -171,19 +171,26 @@ final class XiniBracketLayout {
      * @return an offset in the first line of the statement
      */
     static int statementOf(@NotNull final Editor editor, final int last) {
-        return beginning(editor.getDocument(), XiniTypingContext.tokensAt(editor, last), last);
+        final int start = beginning(editor, XiniTypingContext.tokensAt(editor, last), last);
+        final XiniOpenBrackets known = XiniOpenBrackets.of(editor);
+        if (known != null) {
+            known.lines().put(last, start);
+        }
+        return start;
     }
 
     /**
      * Goes back to the beginning of a statement.
      *
-     * @param document text
+     * @param editor editor with XINI
      * @param tokens tokens of the editor at the last one that may belong to the statement; moved
      * @param end offset in the last line of the statement
      * @return an offset in the first line of the statement
      */
-    private static int beginning(@NotNull final Document document, @NotNull final HighlighterIterator tokens,
+    private static int beginning(@NotNull final Editor editor, @NotNull final HighlighterIterator tokens,
                                  final int end) {
+        final Document document = editor.getDocument();
+        final XiniOpenBrackets known = XiniOpenBrackets.of(editor);
         int place = end;
         int closed = 0;
         boolean continued = false;
@@ -192,6 +199,13 @@ final class XiniBracketLayout {
             if (XiniElementTypes.WHITE_SPACE.contains(tokens.getTokenType())
                     || XiniElementTypes.COMMENTS.contains(tokens.getTokenType())) {
                 continue;
+            }
+            if (continued && closed == 0 && known != null && !XiniTypingContext.isOpener(kind)) {
+                // The statement goes on above, and the answer for the line there is the answer for this one.
+                final Integer start = known.lines().get(tokens.getStart());
+                if (start != null) {
+                    return start;
+                }
             }
             if (XiniTypingContext.isCloser(kind)) {
                 closed++;

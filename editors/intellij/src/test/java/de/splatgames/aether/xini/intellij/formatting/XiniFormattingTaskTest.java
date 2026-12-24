@@ -170,6 +170,6 @@ class XiniFormattingTaskTest {
                     throw new UnsupportedOperationException(method.getName());
                 });
         return new XiniFormattingTask(request, this.ide.getFile().getVirtualFile(),
-                this.ide.getEditor().getDocument(), this.ide.getEditor(), null, 4, true, false);
+                this.ide.getEditor().getDocument(), this.ide.getEditor(), null, 4, true, false, false);
     }
 }
