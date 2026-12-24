@@ -36,6 +36,7 @@ import com.intellij.openapi.editor.Caret;
 import com.intellij.openapi.editor.CaretState;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.LogicalPosition;
+import com.intellij.openapi.editor.actionSystem.EditorActionManager;
 import com.intellij.openapi.editor.actionSystem.TypedAction;
 import com.intellij.openapi.editor.impl.EditorImpl;
 import com.intellij.openapi.fileEditor.FileEditorManager;
@@ -785,10 +786,7 @@ final class ServerFeatureChecks {
                 "total = ${ self.port + 1 }", "script {", "fn twice(n: int) -> int {", "let m = n * 2;", "tw")) {
             this.type(editor, line);
             Thread.sleep(500);
-            final List<Boolean> open = new ArrayList<>();
-            ApplicationManager.getApplication().invokeAndWait(
-                    () -> open.add(LookupManager.getActiveLookup(editor) != null));
-            this.run(editor, open.getFirst() ? ENTER : "EditorEnter");
+            this.enter(editor);
         }
         this.expectText(editor, "a file that is typed line by line reads as it was typed", """
                 #xini 1.1
@@ -1029,6 +1027,19 @@ final class ServerFeatureChecks {
                     LibraryIdeCheck.context(this.project, editor), null, ActionPlaces.KEYBOARD_SHORTCUT,
                     ActionUiKind.NONE, null));
         });
+    }
+
+    /**
+     * Presses Enter as the keyboard does: it belongs to the list only while the user sees one. A list that is still
+     * being computed is open already but does not take the key.
+     *
+     * @param editor the editor
+     */
+    private void enter(@NotNull final Editor editor) {
+        ApplicationManager.getApplication().invokeAndWait(() -> this.run(editor,
+                EditorActionManager.getInstance().getActionHandler(ENTER).isEnabled(editor,
+                        editor.getCaretModel().getCurrentCaret(), LibraryIdeCheck.context(this.project, editor))
+                        ? ENTER : "EditorEnter"));
     }
 
     /**
