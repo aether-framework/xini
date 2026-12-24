@@ -38,6 +38,7 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -486,6 +487,30 @@ final class XiniFormatterTest {
                 assertThat(format(formatter, "app.xini", result.text()).text()).isEqualTo(result.text());
             }
         }
+    }
+
+    @Test
+    @DisplayName("a declaration without a safe layout stays as it is while the rest is formatted")
+    void keepsDeclarationWithoutSafeLayout() {
+        final String unit = "unit T: long {\n  t = # one tick\n    1\n}\n";
+        final XiniFormatResult result = format(XiniFormatter.create(), "app.xini",
+                "#xini 1\nx   =   1\n" + unit + "y   =   2\n" + unit.replace("T", "U"));
+
+        assertThat(result.status()).isEqualTo(XiniFormatResult.Status.FORMATTED);
+        assertThat(result.text()).isEqualTo("#xini 1\nx = 1\n" + unit + "y = 2\n" + unit.replace("T", "U"));
+        assertThat(codes(result)).containsExactly("XINI7008", "XINI7008");
+        assertThat(result.diagnostics().getFirst().labels()).extracting(label -> label.span().start())
+                .containsExactly(39, 18);
+        assertThat(format(XiniFormatter.create(), "app.xini", result.text()).text()).isEqualTo(result.text());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"#xini 1\nunit T: long {\n  t = 1,\n", "#xini 1\nunit T: long {\n  t = 1,",
+            "#xini 1\nunit T: long {\n  t = 1\n", "#xini 1\nunit T: long {\n"})
+    @DisplayName("a unit without its closing brace gets no comma")
+    void addsNoCommaToOpenUnit(@NotNull final String text) {
+        assertThat(format(XiniFormatter.create(), "app.xini", text).text().stripTrailing())
+                .isEqualTo(text.stripTrailing());
     }
 
     @NotNull

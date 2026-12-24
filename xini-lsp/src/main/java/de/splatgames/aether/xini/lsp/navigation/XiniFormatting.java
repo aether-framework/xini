@@ -17,19 +17,28 @@
 package de.splatgames.aether.xini.lsp.navigation;
 
 import de.splatgames.aether.nodes.control.Cancellation;
+import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.Severity;
 import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.format.FormattingOptions;
 import de.splatgames.aether.nodes.ide.format.FormattingProvider;
 import de.splatgames.aether.nodes.source.SourceUnit;
+import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
+import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.format.XiniFormatOptions;
 import de.splatgames.aether.xini.format.XiniFormatResult;
 import de.splatgames.aether.xini.format.XiniFormatter;
+import de.splatgames.aether.xini.format.diagnostic.XiniFormatCodes;
 import de.splatgames.aether.xini.lsp.internal.LibraryDocuments;
 import de.splatgames.aether.xini.syntax.LevelDetection;
+import de.splatgames.aether.xini.syntax.ScriptStructure;
 import de.splatgames.aether.xini.syntax.XiniLanguage;
+import de.splatgames.aether.xini.syntax.XiniLevel;
 import de.splatgames.aether.xini.syntax.XiniParse;
+import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -44,8 +53,9 @@ import java.util.Objects;
  *
  * <p>The editor's tab size becomes the indentation width, clamped to the formatter's range of 1 to 16, and its choice
  * of spaces or tabs is kept. A document the formatter refuses, for example one with a syntax error, or one that is
- * already formatted gets no edit. Formatter diagnostics are never published. A text of the standard library stays as it
- * is.
+ * already formatted gets no edit. Scripts are laid out whether they run or not, and a {@code #xini} line with only
+ * blanks in front of it moves to the start of the file. Formatter diagnostics are never published. A text of the
+ * standard library stays as it is.
  *
  * <p>The editor gets no reason when nothing changes, because the protocol has no place for one. {@link #outcome} gives
  * it to a request that has.
@@ -61,6 +71,12 @@ public final class XiniFormatting implements FormattingProvider {
      */
     @NotNull
     public static final XiniFormatting INSTANCE = new XiniFormatting();
+
+    /**
+     * Mark that may stand in front of everything else in a file.
+     */
+    @NotNull
+    private static final String BYTE_ORDER_MARK = "\uFEFF";
 
     /**
      * Largest indentation width the formatter accepts.
@@ -90,9 +106,8 @@ public final class XiniFormatting implements FormattingProvider {
         if (LibraryDocuments.isLibraryDocument(context)) {
             return null;
         }
-        final XiniFormatResult result = XiniFormatter.create(options(options.tabSize(), options.insertSpaces()))
-                .format(context.unit(), context.cancellation());
-        return result.succeeded() && result.changed() ? result.text() : null;
+        return outcome(context.unit(), null, options.tabSize(), options.insertSpaces(), context.cancellation())
+                .text();
     }
 
     /**
@@ -116,10 +131,8 @@ public final class XiniFormatting implements FormattingProvider {
         if (LibraryDocuments.isLibraryDocument(context)) {
             return null;
         }
-        final XiniFormatResult result = XiniFormatter.create(options(options.tabSize(), options.insertSpaces()))
-                .format(context.unit(), context.cancellation());
-        return result.succeeded() && result.changed()
-                ? SelectedLines.of(result, context.unit().text(), List.of(range)) : null;
+        return outcome(context.unit(), List.of(range), options.tabSize(), options.insertSpaces(),
+                context.cancellation()).text();
     }
 
     /**
@@ -139,57 +152,169 @@ public final class XiniFormatting implements FormattingProvider {
                                   final int tabSize, final boolean insertSpaces,
                                   @NotNull final Cancellation cancellation) {
         final XiniFormatOptions options = options(tabSize, insertSpaces);
-        final LevelDetection detection = XiniLanguage.detectLevel(unit.text(), null, unit.name());
-        final XiniParse parse = XiniLanguage.of(detection.level(), options.parseOptions().forVersion(detection))
-                .parse(unit, cancellation);
-        final XiniFormatResult result = XiniFormatter.create(options).format(parse, cancellation);
+        final SourceText original = unit.text();
         final List<TextRange> selected = ranges == null ? null
-                : ranges.stream().map(range -> SelectedLines.lines(unit.text().lines(), range)).toList();
-        final String text = !result.changed() ? null
-                : selected == null ? result.text() : SelectedLines.of(result, unit.text(), selected);
-        return new Outcome(text == null || text.equals(unit.text().asString()) ? null : text,
-                switch (result.status()) {
-                    case INI_LEVEL_KEPT -> "a file without a '#xini' line is plain INI and keeps its layout";
-                    case REFUSED -> "the formatter could not keep the meaning of this file";
-                    case FORMATTED, UNCHANGED -> syntaxError(parse, selected, cancellation);
-                });
+                : ranges.stream().map(range -> SelectedLines.lines(original.lines(), range)).toList();
+        final int removed = blanksBeforeMarker(original, unit.name());
+        final int marker = original.asString().startsWith(BYTE_ORDER_MARK) ? 1 : 0;
+        final LevelDetection before = XiniLanguage.detectLevel(original, null, unit.name());
+        if (removed > 0 && before.level() == XiniLevel.INI) {
+            return new Outcome(null, misplacedMarker(original));
+        }
+        final SourceUnit moved = removed == 0 ? unit : SourceUnit.standalone(SourceText.of(unit.name(),
+                original.asString().substring(0, marker) + original.asString().substring(marker + removed)));
+        final LevelDetection detection = removed == 0 ? before
+                : XiniLanguage.detectLevel(moved.text(), null, unit.name());
+        final XiniParse parse = XiniLanguage.of(detection.level(), options.parseOptions().forVersion(detection))
+                .parse(moved, cancellation);
+        final XiniFormatResult result = XiniFormatter.create(options).format(parse, cancellation);
+        final String text = selected == null ? result.text()
+                : SelectedLines.of(result.text(), original, selected, cancellation);
+        return new Outcome(text.equals(original.asString()) ? null : text,
+                reason(parse, result, original, removed, selected, cancellation));
     }
 
     /**
-     * Names the first syntax error that keeps a part of the text as it is.
+     * Says why a part of a text keeps its layout.
      *
      * @param parse the parsed text
+     * @param result what the formatter made of it
+     * @param original the text of the editor
+     * @param removed number of blanks that it has in front of the parsed text
      * @param selected the selected lines, or {@code null} for the whole text
      * @param cancellation token that ends the walk
      * @return the reason, or {@code null} when no selected part is kept
      */
     @Nullable
-    private static String syntaxError(@NotNull final XiniParse parse, @Nullable final List<TextRange> selected,
-                                      @NotNull final Cancellation cancellation) {
+    private static String reason(@NotNull final XiniParse parse, @NotNull final XiniFormatResult result,
+                                 @NotNull final SourceText original, final int removed,
+                                 @Nullable final List<TextRange> selected, @NotNull final Cancellation cancellation) {
+        if (result.status() == XiniFormatResult.Status.INI_LEVEL_KEPT) {
+            return "a file without a '#xini' line is plain INI and keeps its layout";
+        }
+        if (result.status() == XiniFormatResult.Status.REFUSED) {
+            for (final Diagnostic diagnostic : result.diagnostics()) {
+                final Span span = diagnostic.anchorSpan();
+                final int at = (span == null ? 0 : span.start()) + removed;
+                if (XiniFormatCodes.MARKER_POSITION.equals(diagnostic.code())) {
+                    return misplacedMarker(original);
+                }
+                if (diagnostic.severity() == Severity.BUG) {
+                    return "the formatter has no safe layout for line " + line(original, at)
+                            + " and leaves the file as it is";
+                }
+            }
+        }
+        final int error = syntaxError(parse, removed, selected, cancellation);
+        if (error >= 0) {
+            return "line " + line(original, error) + " has a syntax error";
+        }
+        for (final Diagnostic diagnostic : result.diagnostics()) {
+            if (XiniFormatCodes.DECLARATION_KEPT.equals(diagnostic.code())) {
+                final Span kept = diagnostic.labels().getLast().span();
+                if (selected == null
+                        || SelectedLines.touches(kept.start() + removed, kept.end() + removed, selected)) {
+                    return "the formatter has no safe layout for line "
+                            + line(original, diagnostic.labels().getFirst().span().start() + removed);
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Counts the blanks and line ends in front of a {@code #xini} line that has nothing else in front of it.
+     *
+     * <p>Such a line does not count as long as they are there. It can only be meant for its place at the start, so the
+     * formatter may move it there.
+     *
+     * @param text the text
+     * @param name name of the file
+     * @return their number, or 0 when the text does not start with them or has no such line behind them
+     */
+    private static int blanksBeforeMarker(@NotNull final SourceText text, @NotNull final String name) {
+        final String all = text.asString();
+        final int start = all.startsWith(BYTE_ORDER_MARK) ? 1 : 0;
+        int end = start;
+        while (end < all.length() && " \t\r\n".indexOf(all.charAt(end)) >= 0) {
+            end++;
+        }
+        return end > start && XiniLanguage.detectLevel(SourceText.of(name, all.substring(end)), null, name).marker()
+                == LevelDetection.MarkerState.VALID ? end - start : 0;
+    }
+
+    /**
+     * Returns the reason for a {@code #xini} line at the wrong place.
+     *
+     * @param text the text of the editor
+     * @return the reason
+     */
+    @NotNull
+    private static String misplacedMarker(@NotNull final SourceText text) {
+        return "line " + line(text, Math.max(0, text.asString().indexOf("#xini")))
+                + " has a '#xini' line that does not stand at the start of the file";
+    }
+
+    /**
+     * Returns the number of a line as an editor shows it.
+     *
+     * @param text the text of the editor
+     * @param offset an offset in the line
+     * @return the number, counted from 1
+     */
+    private static int line(@NotNull final SourceText text, final int offset) {
+        return text.lines().lineOf(Math.min(offset, text.length())) + 1;
+    }
+
+    /**
+     * Finds the first syntax error that keeps a part of the text as it is.
+     *
+     * @param parse the parsed text
+     * @param removed number of blanks that the text of the editor has in front of it
+     * @param selected the selected lines, or {@code null} for the whole text
+     * @param cancellation token that ends the walk
+     * @return its offset in the text of the editor, or -1 when no selected part is kept
+     */
+    private static int syntaxError(@NotNull final XiniParse parse, final int removed,
+                                   @Nullable final List<TextRange> selected,
+                                   @NotNull final Cancellation cancellation) {
         final Deque<SyntaxNode> open = new ArrayDeque<>();
         open.push(parse.tree().root());
         while (!open.isEmpty()) {
             cancellation.checkCancelled();
             final List<SyntaxNode> children = open.pop().children();
             for (final SyntaxNode child : children.reversed()) {
-                if (!child.containsError()) {
+                if (!isKept(child)) {
                     open.push(child);
                 }
             }
             for (final SyntaxNode child : children) {
                 final TextRange kept = child.range();
-                if (child.containsError()
-                        && (selected == null || SelectedLines.touches(kept.start(), kept.end(), selected))) {
-                    final int error = parse.diagnostics().stream()
+                if (isKept(child) && (selected == null
+                        || SelectedLines.touches(kept.start() + removed, kept.end() + removed, selected))) {
+                    return removed + parse.diagnostics().stream()
                             .filter(diagnostic -> diagnostic.severity().isError() && !diagnostic.labels().isEmpty())
                             .mapToInt(diagnostic -> diagnostic.labels().getFirst().span().start())
                             .filter(at -> at >= kept.start() && at <= kept.end())
                             .min().orElse(kept.start());
-                    return "line " + (parse.unit().text().lines().lineOf(error) + 1) + " has a syntax error";
                 }
             }
         }
-        return null;
+        return -1;
+    }
+
+    /**
+     * Reports whether the formatter keeps a node because of a syntax error in it.
+     *
+     * @param node the node
+     * @return whether it has one, or is a unit without its closing brace
+     */
+    private static boolean isKept(@NotNull final SyntaxNode node) {
+        if (node.containsError()) {
+            return true;
+        }
+        final SyntaxToken last = XiniKind.of(node.kind()) == XiniKind.UNIT_LIST ? node.lastToken() : null;
+        return last != null && XiniKind.of(last.kind()) != XiniKind.R_BRACE;
     }
 
     /**
@@ -204,6 +329,8 @@ public final class XiniFormatting implements FormattingProvider {
         return XiniFormatOptions.defaults().toBuilder()
                 .indentWidth(Math.clamp(tabSize, 1, MAX_INDENT))
                 .useTabs(!insertSpaces)
+                .parseOptions(XiniFormatOptions.defaults().parseOptions()
+                        .withScriptStructure(ScriptStructure.STRUCTURED))
                 .build();
     }
 

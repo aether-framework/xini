@@ -334,7 +334,7 @@ public final class CodeAllocations {
                 allocation("isolation.diagnostic.XiniIsolationCodes", "isolation",
                         range(6_000, 6_008, "isolation")),
                 allocation("format.diagnostic.XiniFormatCodes", "format",
-                        range(7_000, 7_007, "formatter")),
+                        range(7_000, 7_008, "formatter")),
                 allocation("cli.diagnostic.XiniCliCodes", "cli",
                         range(7_100, 7_112, "command line"), range(7_150, 7_153, "command line")),
                 allocation("lsp.diagnostic.XiniLspCodes", "lsp",
