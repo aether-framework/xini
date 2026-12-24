@@ -5,22 +5,52 @@
 //! A `char` is one Unicode character. A text literal of one character, such as `"a"`, becomes a `char` where one is
 //! expected.
 //!
+//! [char::is_digit], [char::is_alphabetic] and their relatives ask what kind of character it is. To check a whole
+//! text, ask them for each of [string::chars].
+//!
 //! @author Erik Pförtner
 
 script {
     /// One Unicode character. An emoji that is made of several characters does not fit.
     ///
+    /// In a file declare the type: `sep: char = ';'`. Only a blank needs quotes, and `"\t"` is a tab. Without the
+    /// type the value is a text. An empty value or one of two characters is an error.
+    ///
     /// A script has no form of its own for a character: a text of one character in double quotes, such as `"a"`,
-    /// becomes a `char` where one is expected.
+    /// becomes a `char` where one is expected, as in `let c: char = "a"` or in an arm of `match`. Next to `==` it
+    /// stays a text, so compare with a variable or write `c.to_string() == "a"`.
+    ///
+    /// `==` tells upper and lower case apart, and `<` goes by the Unicode numbers: `Z` stands before `a`.
+    ///
+    /// `+` does not join characters. Write `"\{a}\{b}"`, or `to_string()`. [string::char_at] and [string::chars] take
+    /// the characters out of a text, and [char::to] gives the number of one. No method turns a number into a
+    /// character.
+    ///
+    /// Take a [string] for anything that may be longer or empty.
     ///
     /// ```xini
     /// #xini 1
     /// #scripts allow
     ///
-    /// [demo]
-    /// sep: char = ';'
-    /// text = ${ self.sep.to_string() } # ";"
+    /// [import]
+    /// separator: char = ';'
+    /// row: string = "tea;4;12"
+    /// cells = ${ self.row.split(self.separator.to_string()) } # ["tea", "4", "12"]
     /// ```
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [shop]
+    /// code: string = "A7-20"
+    /// digits = ${ self.code.chars().filter(|c| c.is_digit()).len() } # 3
+    /// ```
+    ///
+    /// The host reads it as a `java.lang.Character`, with `get("import.separator", Character.class)`. A `Character`
+    /// holds one UTF-16 unit, so an emoji such as `👍` does not fit into it; read that as a `String`.
+    ///
+    /// @see string
     #[intrinsic]
     pub type char;
 
