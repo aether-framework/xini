@@ -142,31 +142,56 @@ final class ServerFeatureChecks {
     }
 
     /**
-     * Runs the checks.
+     * Checks completion.
+     *
+     * @throws Exception if the IDE cannot answer
+     */
+    void check() throws Exception {
+        this.prepare();
+        CheckClock.step("keys, sections, values and types", this::checkData);
+        CheckClock.step("paths", this::checkPaths);
+        CheckClock.step("scripts", this::checkScripts);
+        CheckClock.step("new names", this::checkNewNames);
+        CheckClock.step("insertions", this::checkInsertions);
+        CheckClock.step("Enter", this::checkEnter);
+        CheckClock.step("untyped lists", this::checkUntyped);
+        CheckClock.step("help in broken files", this::checkHelpInBrokenFiles);
+        CheckClock.step("bracket keys", this::checkBracketKeys);
+    }
+
+    /**
+     * Checks where no list opens, the parameters of a call, the ways through a file and a session of typing.
      *
      * @param library a file of the library
      * @throws Exception if the IDE cannot answer
      */
-    void check(@NotNull final VirtualFile library) throws Exception {
+    void checkMore(@NotNull final VirtualFile library) throws Exception {
+        this.prepare();
+        CheckClock.step("no list", () -> this.checkNoList(library));
+        CheckClock.step("signature help", this::checkSignatureHelp);
+        CheckClock.step("ways", this::checkWays);
+        CheckClock.step("session", this::checkSession);
+    }
+
+    /**
+     * Writes the files that others include.
+     *
+     * @throws Exception if the files cannot be written
+     */
+    void prepare() throws Exception {
         Files.createDirectories(this.folder.resolve("parts/deep"));
         Files.writeString(this.folder.resolve("parts/world.xini"), WORLD);
         LibraryIdeCheck.openText(this.project, this.folder.resolve("parts/keys.xini"), KEYS);
+    }
 
-        this.checkData();
-        this.checkPaths();
-        this.checkScripts();
-        this.checkNewNames();
-        this.checkInsertions();
-        this.checkEnter();
-        this.checkUntyped();
-        this.checkHelpInBrokenFiles();
-        this.checkBracketKeys();
-        this.checkNoList(library);
-        this.checkSignatureHelp();
-        this.checkWays();
-        this.checkSession();
-        new UsageChecks(this.check, this.project, this.folder).check();
-        new QuickFixChecks(this.check, this.project, this.folder).check(library);
+    /**
+     * Returns the folder with the files that {@link #prepare()} writes.
+     *
+     * @return the folder
+     */
+    @NotNull
+    Path folder() {
+        return this.folder;
     }
 
     /**

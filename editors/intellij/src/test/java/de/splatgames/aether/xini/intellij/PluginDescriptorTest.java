@@ -200,7 +200,7 @@ class PluginDescriptorTest {
     }
 
     @Test
-    @DisplayName("the project listens for XINI files that arrive")
+    @DisplayName("the plugin listens for early navigation and for XINI files that arrive")
     void listeners() throws Exception {
         final NodeList listeners = plugin.getElementsByTagName("listener");
         final List<String> found = new ArrayList<>();
@@ -211,7 +211,9 @@ class PluginDescriptorTest {
             found.add(listener.getAttribute("topic") + " " + name);
         }
 
-        assertEquals(List.of("com.intellij.openapi.vfs.newvfs.BulkFileListener "
+        assertEquals(List.of("com.intellij.openapi.actionSystem.ex.AnActionListener "
+                        + "de.splatgames.aether.xini.intellij.usages.XiniStartingNavigation",
+                "com.intellij.openapi.vfs.newvfs.BulkFileListener "
                         + "de.splatgames.aether.xini.intellij.XiniLibraryPresence$Arrival"), found);
     }
 

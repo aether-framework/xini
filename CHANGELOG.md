@@ -104,7 +104,8 @@ change what is marked experimental; each such change is listed here with the ste
   of an item without `pub`, has no hint.
 - Fields of structs and enum variants have a colour entry of their own, so a colour scheme can tell them from keys.
 - *Go to Declaration* in IntelliJ IDEA works in both directions, as in Java: from a use to the declaration, and on the
-  declared name itself to its uses, also in files that are not open. One use opens at once.
+  declared name itself to its uses, also in files that are not open. One use opens at once. Asked right after a file is
+  opened, it waits for the language server.
 - Typing in IntelliJ IDEA works as in Java. Comment actions write `;` in data and `//` or `/* */` in scripts. Brackets and
   quotes close themselves, and a third quote opens a text block. Enter indents between brackets and continues comments,
   and a closing bracket moves below the line that it closes. Backspace takes a pair back, and lines pasted into a comment

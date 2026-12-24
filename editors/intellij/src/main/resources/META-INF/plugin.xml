@@ -31,6 +31,10 @@
     <idea-version since-build="262"/>
     <depends>com.intellij.modules.platform</depends>
     <depends>com.intellij.modules.lsp</depends>
+    <applicationListeners>
+        <listener class="de.splatgames.aether.xini.intellij.usages.XiniStartingNavigation"
+                  topic="com.intellij.openapi.actionSystem.ex.AnActionListener"/>
+    </applicationListeners>
     <projectListeners>
         <listener class="de.splatgames.aether.xini.intellij.XiniLibraryPresence$Arrival"
                   topic="com.intellij.openapi.vfs.newvfs.BulkFileListener"/>
