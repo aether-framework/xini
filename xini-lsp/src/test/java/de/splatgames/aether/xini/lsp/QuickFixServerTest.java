@@ -1071,7 +1071,31 @@ final class QuickFixServerTest {
                         "base: decimal = 1.5\nprice: decimal = ${ self.base }\n"),
                 new Fix("Change to `self.port`", false,
                         "port = 1\ndeprecated(\"use `port`\") old = 2\na = ${ self.<|>old }\n",
-                        "port = 1\ndeprecated(\"use `port`\") old = 2\na = ${ self.port }\n"));
+                        "port = 1\ndeprecated(\"use `port`\") old = 2\na = ${ self.port }\n"),
+                new Fix("Add a value and remove `required`", false, "required <|>port: int\n",
+                        "port: int = ${ todo() }\n"),
+                new Fix("Add a value and remove `required`", false, "[s]\n; the port\n  required <|>port: int ; of the server\nx = 1\n",
+                        "[s]\n; the port\n  port: int = ${ todo() } ; of the server\nx = 1\n"),
+                new Fix("Add a value and remove `required`", false, "secret  required <|>port: string",
+                        "secret  port: string = ${ todo() }"),
+                new Fix("Change to `5`", false, "port: int = <|>\"5\"\n",
+                        "port: int = 5\n"),
+                new Fix("Change to `-5`", false, "port: long = <|>'-5' ; low\n",
+                        "port: long = -5 ; low\n"),
+                new Fix("Change to `5.5`", false, "port: decimal = <|>\"5.5\"\n",
+                        "port: decimal = 5.5\n"),
+                new Fix("Change to `true`", false, "on: boolean = <|>\"true\"\n",
+                        "on: boolean = true\n"),
+                new Fix("Change to `5s`", false, "wait: duration = <|>\"5s\"\n",
+                        "wait: duration = 5s\n"),
+                new Fix("Change to `5`", false, "port: int = <|>5.0\n",
+                        "port: int = 5\n"),
+                new Fix("Change to `5`", false, "port: long = ${ let n: long = <|>\"5\"; n }\n",
+                        "port: long = ${ let n: long = 5; n }\n"),
+                new Fix("Change to `5`", false, "port: int = ${ let n: int = <|>5.0; n }\n",
+                        "port: int = ${ let n: int = 5; n }\n"),
+                new Fix("Change to `5s`", false, "script { fn f(n: duration) -> duration = n; }\na = ${ f(<|>\"5s\") }\n",
+                        "script { fn f(n: duration) -> duration = n; }\na = ${ f(5s) }\n"));
     }
 
     @ParameterizedTest(name = "[{index}] {0}")
@@ -1180,6 +1204,17 @@ final class QuickFixServerTest {
     @NotNull
     static Stream<Arguments> unsureMistakes() {
         return Stream.of(
+                Arguments.of("#xini 1\n<|>required port: int\n", "Add a value"),
+                Arguments.of(HEAD + "<|>required [s]\n", "Add a value"),
+                Arguments.of(HEAD + "<|>required port: int\n#if DEBUG == 1\nport = 1\n#endif\n", "Add a value"),
+                Arguments.of(HEAD + "port: int = <|>\"007\"\n", "Change to"),
+                Arguments.of(HEAD + "port: int = <|>\"99999999999\"\n", "Change to"),
+                Arguments.of(HEAD + "port: int = <|>\"\\u0035\"\n", "Change to"),
+                Arguments.of(HEAD + "port: int = <|>5.5\n", "Change to"),
+                Arguments.of(HEAD + "on: boolean = <|>\"yes\"\n", "Change to"),
+                Arguments.of(HEAD + "on: boolean = <|>1\n", "Change to"),
+                Arguments.of(HEAD + "wait: duration = <|>\"5 apples\"\n", "Change to"),
+                Arguments.of(HEAD + "wait: duration = <|>\"5apples\"\n", "Change to"),
                 Arguments.of(HEAD + "<|>port: int\nd: int = ${ self.port + 1 }\n", "Allow no value"),
                 Arguments.of(HEAD + "script { fn w(n: int) -> int = n; }\n<|>port: int\nd: int = ${ w(self.port) }\n",
                         "Allow no value"),
@@ -1281,6 +1316,20 @@ final class QuickFixServerTest {
 
             assertThat(actions(client, text, text.indexOf("size: int"), "", shown).stream()
                     .anyMatch(one -> one.title().equals("Allow no value with `?`"))).isEqualTo(isOffered);
+        }
+    }
+
+    @ParameterizedTest(name = "beside `{0}`: {1}")
+    @DisplayName("a required key gets no value of its own when an open file includes it, which has to give the value")
+    @CsvSource({"#include 'a.xini', false", "#include 'b.xini', true"})
+    void requiredByAnotherFile(@NotNull final String include, final boolean isOffered) {
+        final String text = HEAD + "required size: int\n";
+        try (LspTestClient client = start(text)) {
+            final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
+            client.open("file:///w/c.xini", "xini", HEAD + include + "\nother = 3\n");
+
+            assertThat(actions(client, text, text.indexOf("size: int"), "", shown).stream()
+                    .anyMatch(one -> one.title().equals("Add a value and remove `required`"))).isEqualTo(isOffered);
         }
     }
 

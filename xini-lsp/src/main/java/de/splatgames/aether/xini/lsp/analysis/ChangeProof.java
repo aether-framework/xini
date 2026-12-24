@@ -650,14 +650,15 @@ final class ChangeProof implements AutoCloseable {
     }
 
     /**
-     * Writes modifiers with what stands in their parentheses.
+     * Writes modifiers with what stands in their parentheses, but without {@code required}, which only asks for a value
+     * and is gone when the key has one.
      *
      * @param modifiers the modifiers
      * @return a text that is the same for the same modifiers
      */
     @NotNull
     private static String modifiers(@NotNull final ModifierSet modifiers) {
-        return modifiers.asSet() + " " + modifiers.deprecation() + " " + modifiers.openTargets();
+        return modifiers.asSet().stream().filter(modifier -> modifier != XiniModifier.REQUIRED).toList() + " " + modifiers.deprecation() + " " + modifiers.openTargets();
     }
 
     /**

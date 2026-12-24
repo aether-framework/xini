@@ -73,8 +73,8 @@ final class MistakeFixes {
      */
     @NotNull
     static final Set<String> CODES = Set.of("XINI0003", "XINI1013", "XINI1100", "XINI1102", "XINI1106",
-            "XINI1201", "XINI1312", "XINI2117", "XINI2201", "XINI2202", "XINI2209", "XINI2211", "XINI2301", "XINI2305",
-            "XINI2402", "XINI2513");
+            "XINI1201", "XINI1310", "XINI1312", "XINI2117", "XINI2201", "XINI2202", "XINI2209", "XINI2211", "XINI2301",
+            "XINI2305", "XINI2402", "XINI2513");
 
     /**
      * Largest number of missing arguments that are added.
@@ -151,6 +151,18 @@ final class MistakeFixes {
     @NotNull
     private static final Pattern REFUSAL = Pattern.compile("\\b(?:not|never|cannot)\\b|n't\\b",
             Pattern.CASE_INSENSITIVE);
+
+    /**
+     * A text in quotes that is written with nothing but what it means.
+     */
+    @NotNull
+    private static final Pattern PLAIN_TEXT = Pattern.compile("([\"'])([^\"'\\\\\r\n]+)\\1");
+
+    /**
+     * A whole number without zeros in front, which could be a part of a name such as {@code 007}.
+     */
+    @NotNull
+    private static final Pattern WHOLE = Pattern.compile("-?(?:0|[1-9]\\d*)");
 
     /**
      * The context of the request.
@@ -245,6 +257,7 @@ final class MistakeFixes {
             }
             case "XINI2301" -> this.declaredType(token, span, diagnostic);
             case "XINI1106" -> this.optional(token, diagnostic);
+            case "XINI1310" -> this.value(token);
             case "XINI1312" -> this.successor(span, diagnostic);
             case "XINI2117" -> this.unitDeclaration(token);
             case "XINI2201", "XINI2209", "XINI2513" -> {
@@ -258,6 +271,7 @@ final class MistakeFixes {
         });
         proposals.add(first);
         proposals.add(guard.one(() -> this.sourceType(span, diagnostic)));
+        proposals.add(guard.one(() -> this.converted(span, diagnostic)));
         proposals.removeIf(proposal -> proposal == null || !guard.holds(() -> !proposal.edits().isEmpty()
                 && (proposal.title().startsWith("Remove") || !this.losesComment(proposal.edits()))));
         return proposals;
@@ -508,6 +522,59 @@ final class MistakeFixes {
         return type == null || !type.text().strip().equals(found) ? null
                 : new Proposal("Change the type of `" + shown(name) + "` to `" + shown(expected) + "`",
                 List.of(this.replace(type.range(), expected)), name);
+    }
+
+    /**
+     * Writes a literal as the type that the place asks for, such as a number that stands in quotes.
+     *
+     * @param span the span of the value
+     * @param diagnostic the diagnostic, which names both types
+     * @return the proposal, or {@code null} unless the value is a literal that says the same without its quotes or its
+     *         decimal places, and the message knows no conversion
+     */
+    @Nullable
+    private Proposal converted(@NotNull final Span span, @NotNull final Diagnostic diagnostic) {
+        final String code = String.valueOf(diagnostic.code());
+        final String expected = argument(diagnostic, argument(diagnostic, "kind") == null ? "expected" : "type");
+        if (!code.equals("XINI1102") && !code.equals("XINI2301") || expected == null
+                || !diagnostic.suggestions().isEmpty()) {
+            return null;
+        }
+        final String written = this.text.substring(span.start(), span.end());
+        final Matcher quoted = PLAIN_TEXT.matcher(written);
+        final String literal = quoted.matches() ? quoted.group(2) : written.replaceFirst("\\.0+$", "");
+        final boolean isType = switch (expected) {
+            case "int", "long" -> WHOLE.matcher(literal).matches();
+            case "float", "double", "decimal" -> WHOLE.matcher(literal.replaceFirst("\\.\\d+$", "")).matches();
+            case "boolean" -> literal.equals("true") || literal.equals("false");
+            case "string" -> false;
+            default -> WHOLE.matcher(literal.replaceFirst("(?:\\.\\d+)?\\p{L}+$", "")).matches()
+                    && Character.isLetter(literal.charAt(literal.length() - 1));
+        };
+        return !isType || literal.equals(written) ? null : new Proposal("Change to `" + shown(literal) + "`",
+                List.of(TextEdit.replace(span, literal)));
+    }
+
+    /**
+     * Gives a required key a value of its own, which the user has yet to write.
+     *
+     * @param key the first token of the key
+     * @return the proposal, or {@code null} for a section; it holds only while no file includes this one, because such a
+     *         file is asked for the value
+     */
+    @Nullable
+    private Proposal value(@NotNull final SyntaxToken key) {
+        final SyntaxNode entry = around(key, Set.of(XiniKind.ENTRY));
+        final SyntaxNode modifiers = entry == null ? null : entry.child(XiniKind.MODIFIER_LIST.kind());
+        for (final SyntaxNode modifier : modifiers == null ? List.<SyntaxNode>of() : modifiers.children()) {
+            final SyntaxToken next = modifier.lastToken() == null ? null : modifier.lastToken().nextToken();
+            if (modifier.text().strip().equals("required") && next != null) {
+                return new Proposal("Add a value and remove `required`", List.of(
+                        this.replace(TextRange.of(modifier.range().start(), next.range().start()), ""),
+                        this.insert(entry.range().end(), " = ${ " + ChangeProof.TODO + " }")), Proposal.ANY);
+            }
+        }
+        return null;
     }
 
     /**
@@ -1228,11 +1295,17 @@ final class MistakeFixes {
      *
      * @param title what the editor shows
      * @param edits the edits on the text of the editor
-     * @param key the key that changes for the files that include this one, or {@code null}
+     * @param key the key that changes for the files that include this one, {@link #ANY} for a change that is wrong
+     *            beside every such file, or {@code null}
      * @author Erik Pförtner
      * @since 0.2.0
      */
     record Proposal(@NotNull String title, @NotNull List<TextEdit> edits, @Nullable String key) {
+
+        /**
+         * A name that every text has in it.
+         */
+        static final String ANY = "";
 
         /**
          * Describes a change that no other file can see.
