@@ -24,7 +24,8 @@ import org.jetbrains.annotations.NotNull;
  * Lets the language server rename the name at the caret.
  *
  * <p>The platform asks a server only in files without a language of their own. XINI files have one, because the plugin
- * reads them itself, but the names and their uses are known to the server alone.
+ * reads them itself, but the names and their uses are known to the server alone. {@link XiniRenameHandler} looks first
+ * whether a rename can work, so the platform's own way is open only while that one hands over.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -38,13 +39,13 @@ final class XiniRenameSupport extends LspRenameSupport {
     }
 
     /**
-     * Allows the rename in every file of the client.
+     * Allows the rename while {@link XiniRenameHandler} hands over.
      *
      * @param psiFile file that the server has open
-     * @return {@code true}
+     * @return whether it does
      */
     @Override
     public boolean shouldRunRename(@NotNull final PsiFile psiFile) {
-        return true;
+        return XiniRenameHandler.isPassing();
     }
 }
