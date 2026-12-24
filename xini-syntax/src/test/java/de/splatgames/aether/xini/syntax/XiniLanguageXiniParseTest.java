@@ -675,7 +675,7 @@ final class XiniLanguageXiniParseTest {
 
         assertThat(ParserSupport.codes(parse)).containsExactly("XINI1010@9..10");
         assertThat(parse.tree().text()).isEqualTo(input);
-        assertThat(new FileView(parse.tree().root()).rootSection().entries()).hasSize(1);
+        assertThat(new FileView(parse.tree().root()).rootSection().entries()).hasSize(150_001);
     }
 
     @Test

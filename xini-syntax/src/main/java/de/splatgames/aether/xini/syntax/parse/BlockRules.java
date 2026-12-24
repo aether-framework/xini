@@ -65,6 +65,14 @@ final class BlockRules extends ParserBase<XiniKind> {
     private static final int LOOP_OTHER = 2;
 
     /**
+     * Tokens that begin a statement and continue none.
+     */
+    @NotNull
+    private static final KindSet STATEMENT_STARTS = XiniKind.KINDS.setOf(XiniKind.LET, XiniKind.RETURN, XiniKind.BREAK,
+            XiniKind.CONTINUE, XiniKind.IF, XiniKind.MATCH, XiniKind.FOR, XiniKind.WHILE, XiniKind.LOOP,
+            XiniKind.IDENT);
+
+    /**
      * Expressions that give a value other than {@code ()}, which their shape alone proves.
      *
      * <p>A call and a name can give {@code ()}, and a parenthesised or a tuple expression can be {@code ()}.
@@ -273,6 +281,12 @@ final class BlockRules extends ParserBase<XiniKind> {
         final boolean rightShiftEquals = this.context.kindAt(operator) == XiniKind.GT;
         final int previous = this.context.narrow(operator);
         this.expressions.assignmentPlace(rightShiftEquals);
+        if (this.beginsStatement()) {
+            this.context.widen(previous);
+            this.missingSemicolon("`;` or the end of the block");
+            this.complete(assignment, XiniKind.EXPR_STMT);
+            return true;
+        }
         if (!this.context.atBound()) {
             this.context.expected("an assignment operator",
                     "only a local, a field, an index or a key path can be assigned");
@@ -323,7 +337,9 @@ final class BlockRules extends ParserBase<XiniKind> {
             }
             return;
         }
-        this.context.expected("`;` or the end of the block", null);
+        if (this.parser().position() != before && this.missingSemicolon("`;` or the end of the block")) {
+            return;
+        }
         this.skipStatement();
         if (this.parser().position() == before && !this.context.atBound()) {
             this.consumeErrorToken();
@@ -354,10 +370,7 @@ final class BlockRules extends ParserBase<XiniKind> {
         this.tail = savedTail;
         this.lastStatementToken = savedLastStatementToken;
         this.context.chain(savedChain);
-        this.context.widen(previousBound);
-        if (!this.context.atBound() && this.parser().currentIndex() == closer) {
-            this.bump();
-        }
+        this.context.close(previousBound, opener);
         return this.complete(block, XiniKind.BLOCK_EXPR);
     }
 
@@ -411,13 +424,9 @@ final class BlockRules extends ParserBase<XiniKind> {
         final int index = this.parser().currentIndex();
         this.context.tooDeep(index, false);
         final Marker error = this.open();
-        final int closer = this.context.closer(index);
-        if (closer > index) {
-            do {
-                this.context.poll(this.parser().currentIndex() - index);
-                this.bump();
-            } while (!this.context.atBound() && this.parser().currentIndex() <= closer);
-        } else if (!this.context.atBound()) {
+        final int behind = this.context.after(index);
+        while (!this.context.atBound() && this.parser().currentIndex() < behind) {
+            this.context.poll(this.parser().currentIndex() - index);
             this.bump();
         }
         return this.complete(error, XiniKind.ERROR);
@@ -526,6 +535,32 @@ final class BlockRules extends ParserBase<XiniKind> {
     }
 
     /**
+     * Reports the semicolon that is missing behind a statement.
+     *
+     * @param expected fixed grammar phrase
+     * @return whether the next statement begins at the current token, so that nothing has to be skipped
+     * @since 0.2.0
+     */
+    private boolean missingSemicolon(@NotNull final String expected) {
+        final boolean begins = this.beginsStatement();
+        this.context.expectedSemicolon(expected, null, begins);
+        if (begins) {
+            this.statementTerminated(-1);
+        }
+        return begins;
+    }
+
+    /**
+     * Reports whether a statement begins at the current token, on a later line than the token before it.
+     *
+     * @return whether the token is the first of its line and can go on with no expression
+     * @since 0.2.0
+     */
+    private boolean beginsStatement() {
+        return STATEMENT_STARTS.contains(this.context.kind().kind()) && this.context.startsLine();
+    }
+
+    /**
      * Requires a statement semicolon and skips malformed trailing statement text.
      */
     void statementSemicolon() {
@@ -535,14 +570,15 @@ final class BlockRules extends ParserBase<XiniKind> {
             this.statementTerminated(token);
             return;
         }
-        this.context.expected("`;`", null);
+        if (this.missingSemicolon("`;`")) {
+            return;
+        }
         int cursor = this.parser().currentIndex();
         final int start = cursor;
         while (this.context.kindAt(cursor) != XiniKind.EOF
                 && this.context.kindAt(cursor) != XiniKind.SEMI) {
             this.context.poll(cursor - start);
-            final int closer = this.context.closer(cursor);
-            cursor = closer > cursor ? this.context.next(closer) : this.context.next(cursor);
+            cursor = this.context.after(cursor);
         }
         this.context.skipTo(cursor);
         if (this.context.kind() == XiniKind.SEMI) {
@@ -654,7 +690,8 @@ final class BlockRules extends ParserBase<XiniKind> {
             this.complete(this.open(), XiniKind.ERROR);
             return this.complete(match, XiniKind.MATCH_EXPR);
         }
-        final int closer = this.context.closer(this.parser().currentIndex());
+        final int opener = this.parser().currentIndex();
+        final int closer = this.context.closer(opener);
         this.bump();
         final int previousBound = this.context.narrow(closer);
         final int savedChain = this.context.openChain();
@@ -669,10 +706,7 @@ final class BlockRules extends ParserBase<XiniKind> {
             }
         }
         this.context.chain(savedChain);
-        this.context.widen(previousBound);
-        if (!this.context.atBound() && this.parser().currentIndex() == closer) {
-            this.bump();
-        }
+        this.context.close(previousBound, opener);
         return this.complete(match, XiniKind.MATCH_EXPR);
     }
 
@@ -710,7 +744,9 @@ final class BlockRules extends ParserBase<XiniKind> {
             this.bump();
         } else if (!this.context.atBound() && !blockLike) {
             this.context.expected("`,` or `}`", null);
-            this.skipArm(bound);
+            if (!this.context.startsLine()) {
+                this.skipArm(bound);
+            }
         }
         this.complete(arm, XiniKind.MATCH_ARM);
     }
@@ -885,10 +921,7 @@ final class BlockRules extends ParserBase<XiniKind> {
                 case EOF, SEMI, L_BRACE, R_BRACE, R_PAREN, R_BRACKET, FAT_ARROW, AMP_AMP, PIPE_PIPE -> {
                     return false;
                 }
-                default -> {
-                    final int closer = this.context.closer(cursor);
-                    cursor = this.context.next(closer < 0 ? cursor : closer);
-                }
+                default -> cursor = this.context.after(cursor);
             }
         }
     }
@@ -927,9 +960,8 @@ final class BlockRules extends ParserBase<XiniKind> {
                     || kind == XiniKind.IF || kind == XiniKind.WHILE) {
                 return -1;
             }
-            final int closer = this.context.closer(cursor);
-            if (closer > cursor) {
-                cursor = this.context.next(closer);
+            if (this.context.closer(cursor) > cursor) {
+                cursor = this.context.after(cursor);
                 continue;
             }
             if (kind == XiniKind.GT) {
@@ -984,8 +1016,7 @@ final class BlockRules extends ParserBase<XiniKind> {
         while (this.context.kindAt(cursor) != XiniKind.EOF
                 && this.context.kindAt(cursor) != XiniKind.SEMI) {
             this.context.poll(cursor - start);
-            final int closer = this.context.closer(cursor);
-            cursor = closer > cursor ? this.context.next(closer) : this.context.next(cursor);
+            cursor = this.context.after(cursor);
         }
         this.context.skipTo(cursor);
         if (this.context.kind() == XiniKind.SEMI) {
@@ -1006,8 +1037,7 @@ final class BlockRules extends ParserBase<XiniKind> {
         final int start = cursor;
         while (cursor < bound && this.context.kindAt(cursor) != XiniKind.COMMA) {
             this.context.poll(cursor - start);
-            final int closer = this.context.closer(cursor);
-            cursor = closer > cursor && closer < bound ? this.context.next(closer) : this.context.next(cursor);
+            cursor = this.context.after(cursor);
         }
         this.context.skipTo(cursor);
         if (this.context.kind() == XiniKind.COMMA) {

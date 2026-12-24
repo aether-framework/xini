@@ -563,6 +563,7 @@ public final class XiniNodeFormatter implements NodeFormatter {
                 || !(node.element(0) instanceof final SyntaxToken open)
                 || !(node.element(node.elementCount() - 1) instanceof final SyntaxToken close)
                 || !XiniKindSets.CLOSE_BRACKETS.contains(close.kind())) {
+            // without its closing bracket the form keeps its text
             return context.verbatim(node);
         }
         if (kind == XiniKind.UNIT_LIST && this.misplacedDoc(node)) {

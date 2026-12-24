@@ -218,7 +218,17 @@ final class EditorFixesSweepTest {
             "override a = 3\noverride hook = ${ 4 }\n", "b = ${ self.port + 1 }\n");
 
     /**
-     * A line with a hint, because the server sends nothing for a file without a message.
+     * A branch that is not taken. Only the check of the file itself says so, not that of a file that includes it.
+     */
+    private static final String INACTIVE = "#if 1 == 2\nnever = 1\n#endif\n";
+
+    /**
+     * Code of the message for {@link #INACTIVE}.
+     */
+    private static final String INACTIVE_CODE = "XINI7200";
+
+    /**
+     * A line with a mistake that every file has.
      */
     private static final String HINT = "last = ${ let unused = 1; 2 }\n";
 
@@ -239,10 +249,10 @@ final class EditorFixesSweepTest {
             final Map<String, String> outers = new LinkedHashMap<>();
             for (int index = 0; index < FILES; index++) {
                 final String text = "#xini 1.1\n#scripts allow\n#include 'lib.xini'\n#include 'base.xini'\n"
-                        + pick(random, HEADERS) + pick(random, BLOCKS) + "port = 8080\nid = " + index + "\n"
+                        + pick(random, HEADERS) + INACTIVE + pick(random, BLOCKS) + "port = 8080\nid = " + index + "\n"
                         + pick(random, PLACES).formatted(LINES.get(index % LINES.size()))
                         + "[z]\n; keep last\nz = 1\n" + HINT;
-                final String outer = "#xini 1.1\n#scripts allow\n#include 'a.xini'\n" + pick(random, OUTER)
+                final String outer = "#xini 1.1\n#scripts allow\n#include 'a.xini'\n" + INACTIVE + pick(random, OUTER)
                         + "[last]\n" + HINT;
                 Shown.open(server, "n" + index, text, outer);
                 outers.put(text, outer);
@@ -511,8 +521,9 @@ final class EditorFixesSweepTest {
         private static Shown of(@NotNull final EditorServer server, @NotNull final String folder,
                                 @NotNull final String text, @NotNull final String outer) {
             final Map<String, String> files = files(text, outer);
-            final List<EditorServer.Message> own = server.messages(folder + "/a.xini");
-            final List<EditorServer.Message> above = server.messages(folder + "/outer.xini");
+            // the check of the including file sends its messages of both files at the same time
+            final List<EditorServer.Message> above = server.messages(folder + "/outer.xini", INACTIVE_CODE);
+            final List<EditorServer.Message> own = server.messages(folder + "/a.xini", INACTIVE_CODE);
             final List<EditorServer.Action> actions = server.quickFixes(folder + "/a.xini", text);
             files.keySet().forEach(name -> server.hide(folder + "/" + name));
 

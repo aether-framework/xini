@@ -116,7 +116,8 @@ final class ScriptExpressionsParseTest {
         final ScriptParseSupport.Parsed parsed = ScriptParseSupport.parse("x = ${ \"a\\{x} }\nk = 1\n");
 
         assertThat(parsed.diagnostics()).containsExactly("XINI2009@13..15", "XINI2001@4..6");
-        assertThat(parsed.dump()).containsSubsequence("TEMPLATE_EXPR@7..22", "ERROR@8..22");
+        assertThat(parsed.dump()).containsSubsequence(
+                "TEMPLATE_EXPR@7..16", "INTERPOLATION_CLOSE@12..13", "ENTRY@16..22");
     }
 
     /**
