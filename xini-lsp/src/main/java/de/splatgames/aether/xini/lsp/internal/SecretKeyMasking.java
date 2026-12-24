@@ -17,16 +17,8 @@
 package de.splatgames.aether.xini.lsp.internal;
 
 import de.splatgames.aether.nodes.control.Cancellation;
-import de.splatgames.aether.nodes.diagnostic.Diagnostic;
-import de.splatgames.aether.nodes.diagnostic.DiagnosticTag;
-import de.splatgames.aether.nodes.diagnostic.Label;
-import de.splatgames.aether.nodes.diagnostic.Note;
-import de.splatgames.aether.nodes.diagnostic.TraceFrame;
-import de.splatgames.aether.nodes.diagnostic.message.Arg;
-import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.syntax.SyntaxElement;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
-import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.entry.EntryView;
 import de.splatgames.aether.xini.syntax.view.entry.KeyPathView;
@@ -39,13 +31,11 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * Masks the key argument of a missing-delimiter diagnostic when the key could be secret value text.
+ * Finds the keys of missing-delimiter entries that could be secret value text.
  *
  * <p>After an unrecognized modifier beside {@code secret}, the parser cannot tell an intended key from a value that
- * followed the modifier, so the recovered key of such an entry is never published. A syntax provider that reports the
- * host parse's diagnostics passes them through this masking: the set of offsets comes from one walk of the syntax
- * tree, and each diagnostic is then checked in constant time. The diagnostics of the XINI model need no such masking:
- * an entry like this writes or proposes {@code secret} and is an error, so the editor publishes them as summaries.
+ * followed the modifier, so a view that must not show a secret value treats the recovered key of such an entry as one.
+ * The set of offsets comes from one walk of the syntax tree.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -70,8 +60,7 @@ public final class SecretKeyMasking {
     /**
      * Finds recovered key-path offsets that become ambiguous in secret entries.
      *
-     * <p>The set makes diagnostic masking linear in the syntax tree plus its diagnostics rather than repeatedly
-     * searching the tree for every diagnostic.
+     * <p>The set lets a caller decide for each of its sites in constant time.
      *
      * @param root parsed file root
      * @param cancellation active cancellation
@@ -108,45 +97,5 @@ public final class SecretKeyMasking {
             }
         }
         return starts;
-    }
-
-    /**
-     * Replaces a potentially recovered secret key argument while retaining all other diagnostic data.
-     *
-     * @param diagnostic parser diagnostic
-     * @param ambiguousSecretKeys recovered key-path start offsets that must remain private
-     * @return original diagnostic, or an equivalent diagnostic with a fixed masking argument
-     * @throws NullPointerException if an argument is {@code null}
-     */
-    @NotNull
-    public static Diagnostic mask(@NotNull final Diagnostic diagnostic,
-                                  @NotNull final Set<Integer> ambiguousSecretKeys) {
-        Objects.requireNonNull(diagnostic, "diagnostic");
-        Objects.requireNonNull(ambiguousSecretKeys, "ambiguousSecretKeys");
-        if (diagnostic.code() != XiniSyntaxCodes.MISSING_DELIMITER
-                || diagnostic.anchorSpan() == null
-                || !ambiguousSecretKeys.contains(diagnostic.anchorSpan().start())) {
-            return diagnostic;
-        }
-        final Diagnostic.Builder masked = Diagnostic.builder(diagnostic.severity(),
-                        XiniSyntaxCodes.MISSING_DELIMITER.message(Arg.code("key", "<secret>")))
-                .code(diagnostic.code())
-                .payload(diagnostic.payload());
-        for (final Label label : diagnostic.labels()) {
-            Objects.requireNonNull(masked.label(label), "masked builder");
-        }
-        for (final Note note : diagnostic.notes()) {
-            Objects.requireNonNull(masked.child(note), "masked builder");
-        }
-        for (final Suggestion suggestion : diagnostic.suggestions()) {
-            Objects.requireNonNull(masked.suggest(suggestion), "masked builder");
-        }
-        for (final TraceFrame frame : diagnostic.trace()) {
-            Objects.requireNonNull(masked.trace(frame), "masked builder");
-        }
-        for (final DiagnosticTag tag : diagnostic.tags()) {
-            Objects.requireNonNull(masked.tag(tag), "masked builder");
-        }
-        return masked.build();
     }
 }

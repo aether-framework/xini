@@ -33,7 +33,6 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Objects;
-import java.util.Set;
 
 /**
  * Parses editor documents at the level selected by their marker and URI.
@@ -109,8 +108,7 @@ public final class XiniSyntaxProvider implements SyntaxProvider {
     }
 
     /**
-     * Parses the current host unit and, when reporting, forwards every XINI diagnostic with ambiguous secret recovery
-     * masked.
+     * Parses the current host unit and, when reporting, forwards every XINI diagnostic.
      *
      * @param text exact immutable document text
      * @param sources current source lineage
@@ -143,14 +141,12 @@ public final class XiniSyntaxProvider implements SyntaxProvider {
         if (!this.reportDiagnostics) {
             return new ParsedFile(text, result.tree());
         }
-        final Set<Integer> ambiguousSecretKeys =
-                SecretKeyMasking.ambiguousSecretKeys(result.tree().root(), cancellation);
         int diagnosticCount = 0;
         for (final Diagnostic diagnostic : result.diagnostics()) {
             if (diagnosticCount++ % POLL_INTERVAL == 0) {
                 cancellation.checkCancelled();
             }
-            diagnostics.emit(SecretKeyMasking.mask(diagnostic, ambiguousSecretKeys));
+            diagnostics.emit(diagnostic);
         }
         for (final Diagnostic diagnostic : detection.diagnostics(unit.id())) {
             if (diagnosticCount++ % POLL_INTERVAL == 0) {

@@ -31,6 +31,7 @@ import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.KeyRef;
 import de.splatgames.aether.xini.model.query.LoadKey;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
+import de.splatgames.aether.xini.model.secret.MessageMasking;
 import de.splatgames.aether.xini.script.CheckedScript;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.check.BodyKind;
@@ -133,7 +134,8 @@ public final class KeyChecks {
         if (script.node() != null && context.get(XiniScriptQueries.SCOPES, load).fileScope(file) != null) {
             final CheckEnvironment open = CheckEnvironments.forFile(context, load, file, context.diagnostics(),
                     budget(context)).withConfiguration(facts);
-            final CheckEnvironment environment = own.secret() ? open.masked() : open;
+            final CheckEnvironment environment = own.secret() && MessageMasking.masks(context, load)
+                    ? open.masked() : open;
             redundantFinal(context, script);
             final CheckedScript checked = switch (script.kind()) {
                 case COMPUTED -> computed(context, definition, new ComputedValueView(script.node()).body(), own,
