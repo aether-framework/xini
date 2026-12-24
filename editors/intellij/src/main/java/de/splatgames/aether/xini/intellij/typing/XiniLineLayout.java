@@ -48,7 +48,7 @@ public final class XiniLineLayout {
      * both also stand around the arguments of a type.
      */
     @NotNull
-    private static final Set<XiniKind> UNFINISHED = EnumSet.of(XiniKind.EQUALS, XiniKind.COLON, XiniKind.FAT_ARROW,
+    static final Set<XiniKind> UNFINISHED = EnumSet.of(XiniKind.EQUALS, XiniKind.COLON, XiniKind.FAT_ARROW,
             XiniKind.ARROW, XiniKind.DOT, XiniKind.COLON_COLON, XiniKind.EQ_EQ, XiniKind.BANG_EQ, XiniKind.LT_EQ,
             XiniKind.GT_EQ, XiniKind.PLUS, XiniKind.MINUS, XiniKind.STAR, XiniKind.SLASH, XiniKind.PERCENT,
             XiniKind.PLUS_PERCENT, XiniKind.MINUS_PERCENT, XiniKind.STAR_PERCENT, XiniKind.PLUS_PIPE,

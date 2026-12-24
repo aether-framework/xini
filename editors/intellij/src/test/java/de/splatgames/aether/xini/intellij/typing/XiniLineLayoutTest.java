@@ -97,6 +97,56 @@ class XiniLineLayoutTest extends EditorTest {
     }
 
     @ParameterizedTest
+    @DisplayName("is completed with its brackets, its block and its end")
+    @CsvSource(delimiter = '#', quoteCharacter = '`', commentCharacter = '~', textBlock = """
+            `script {^    fn f|^}`#                      `script {^    fn f() {^        |^    }^}`
+            `script {^    pub fn f(a: int|^}`#           `script {^    pub fn f(a: int) {^        |^    }^}`
+            `script {^    fn f() -> int|^}`#             `script {^    fn f() -> int {^        |^    }^}`
+            `script {^    fn f() = 1|^    fn g() = 1;^}`#  `script {^    fn f() = 1;^    |^    fn g() = 1;^}`
+            `script {^    fn f() { 1 }|^}`#              `script {^    fn f() { 1 }^    |^}`
+            `script {^    const A: int = 1|^}`#          `script {^    const A: int = 1;^    |^}`
+            `script {^    enum A|^}`#                    `script {^    enum A {^        |^    }^}`
+            `script {^    enum A {^        B|^    }^}`#  `script {^    enum A {^        B,^        |^    }^}`
+            `k = ${^    if a|^    b^}`#                  `k = ${^    if a {^        |^    }^    b^}`
+            `k = ${^    if f(a|^    b^}`#                `k = ${^    if f(a) {^        |^    }^    b^}`
+            `k = ${^    if a {^    } else|^}`#           `k = ${^    if a {^    } else {^        |^    }^}`
+            `k = ${^    while a > 1| // c^}`#            `k = ${^    while a > 1 {^        |^    } // c^}`
+            `k = ${^    let a = f(1, [2|^    b^}`#       `k = ${^    let a = f(1, [2]);^    |^    b^}`
+            `k = ${^    l|et a = 1^}`#                   `k = ${^    let a = 1;^    |^}`
+            `k = ${^    let a =|^}`#                     `k = ${^    let a =^        |^}`
+            `k = ${^    let a = 1;|^}`#                  `k = ${^    let a = 1;^    |^}`
+            `k = ${^    f(1|^}`#                         `k = ${^    f(1)^    |^}`
+            `k = ${^    f(1)|^    b^}`#                  `k = ${^    f(1);^    |^    b^}`
+            `k = ${^    f(|^        1^    )^    b^}`#    `k = ${^    f(^        |^        1^    )^    b^}`
+            `k = ${^    match a {^        1 => 2|^    }^}`#  `k = ${^    match a {^        1 => 2,^        |^    }^}`
+            `k = ${^    let a =^        1|^    b^}`#     `k = ${^    let a =^        1;^    |^    b^}`
+            `k = ${^    g(1,^      2|^    b^}`#          `k = ${^    g(1,^      2);^    |^    b^}`
+            `k = 1|`#                                    `k = 1^|`
+            `k = [1|]`#                                  `k = [1]^|`
+            """)
+    void completed(final String before, final String after) {
+        final String start = before.replace('^', '\n');
+        this.open("a.xini", start);
+        this.perform("EditorCompleteStatement");
+        assertEquals(after.replace('^', '\n'), this.shown());
+        this.undo();
+        assertEquals(start.replace("|", ""), this.text());
+    }
+
+    @ParameterizedTest
+    @DisplayName("has its closing bracket after Enter between the opening one and more text")
+    @CsvSource(delimiter = '#', quoteCharacter = '`', commentCharacter = '~', textBlock = """
+            `script {^    fn f() {|a^}`#                 `script {^    fn f() {^        |a^    }^}`
+            `script {^    fn f() {|a }^}`#               `script {^    fn f() {^        |a }^}`
+            `script {^    fn f() {|a;^        b^    }^}`#  `script {^    fn f() {^        |a;^        b^    }^}`
+            `script {^    f(() => {|a)^}`#               `script {^    f(() => {^        |a)^}`
+            `k = ${^    f(|1)^}`#                        `k = ${^    f(^        |1)^}`
+            """)
+    void afterEnterBehindABrace(final String before, final String after) {
+        assertEquals(after.replace('^', '\n'), this.typed(before.replace('^', '\n'), "\n"));
+    }
+
+    @ParameterizedTest
     @DisplayName("takes its place when a dot begins it, and its end is typed only once")
     @CsvSource(delimiter = '#', quoteCharacter = '`', commentCharacter = '~', textBlock = """
             .#`k = ${^    a^    |^}`#               `k = ${^    a^        .|^}`

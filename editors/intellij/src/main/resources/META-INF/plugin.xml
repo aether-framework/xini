@@ -104,6 +104,8 @@
         <lang.commenter language="XINI" implementationClass="de.splatgames.aether.xini.intellij.typing.XiniCommenter"/>
         <lang.braceMatcher language="XINI"
                            implementationClass="de.splatgames.aether.xini.intellij.typing.XiniBraceMatcher"/>
+        <lang.smartEnterProcessor language="XINI"
+                                  implementationClass="de.splatgames.aether.xini.intellij.typing.XiniSmartEnter"/>
         <lang.quoteHandler language="XINI"
                            implementationClass="de.splatgames.aether.xini.intellij.typing.XiniQuoteHandler"/>
         <lineIndentProvider implementation="de.splatgames.aether.xini.intellij.typing.XiniLineIndentProvider"/>
