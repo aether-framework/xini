@@ -67,7 +67,7 @@ final class XiniTypeSyntaxCodesTest {
         assertThat(malformed.defaultSeverity()).isEqualTo(Severity.ERROR);
         assertThat(malformed.summary()).isEqualTo("malformed unit declaration");
         assertThat(malformed.message(Arg.text("expected", "`{`")).toPlainString())
-                .isEqualTo("malformed unit declaration; expected `{`");
+                .isEqualTo("this `unit` is not written correctly; expected `{`");
         assertThat(malformed.lint()).isNull();
         assertThat(misplaced.id()).isEqualTo("XINI1131");
         assertThat(misplaced.defaultSeverity()).isEqualTo(Severity.ERROR);

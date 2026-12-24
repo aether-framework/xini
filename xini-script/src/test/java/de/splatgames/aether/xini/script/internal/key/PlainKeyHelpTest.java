@@ -69,8 +69,8 @@ class PlainKeyHelpTest {
             raise(2)            | XINI2201 `raise` is not defined
             v                   | XINI2201 `v` is not defined
             server              | XINI2201 `server` is not defined
-            self.slot           | XINI2501 no key or section `server.slot` ~ did you mean `slots`?
-            self.vv             | XINI2501 no key or section `server.vv`
+            self.slot           | XINI2501 there is no key or section `server.slot` ~ did you mean `slots`?
+            self.vv             | XINI2501 there is no key or section `server.vv`
             """)
     void values(@NotNull final String expression, @NotNull final String expected) {
         assertThat(KeyLoads.script(SERVER.formatted(expression)).verdict("server.v"))

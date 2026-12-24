@@ -1,4 +1,4 @@
-warning[XINI2610]: `m` needs the write capability, which is not granted; calls will be denied
+warning[XINI2610]: `m` writes keys, which this file may not do; calls to it will fail
  --> mem:/input.xini:4:8
   |
 4 | mut fn m() { }

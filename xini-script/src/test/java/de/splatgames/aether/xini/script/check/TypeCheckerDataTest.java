@@ -79,10 +79,10 @@ class TypeCheckerDataTest {
     @DisplayName("each wrong part is one report at the part")
     @CsvSource(delimiter = '~', quoteCharacter = '@', textBlock = """
             @@ ~ let v = [1, "a"]; 0 ~ 14 ~ XINI2301 ~ expected `int`, but this is `string`
-            @@ ~ let xs = []; 0 ~ 6 ~ XINI2304 ~ cannot infer the type of `xs`; add an annotation
-            @@ ~ let m = [:]; 0 ~ 6 ~ XINI2304 ~ cannot infer the type of `m`; add an annotation
-            @@ ~ let n = None; 0 ~ 6 ~ XINI2304 ~ cannot infer the type of `n`; add an annotation
-            @@ ~ let r = Ok(1); 0 ~ 6 ~ XINI2304 ~ cannot infer the type of `r`; add an annotation
+            @@ ~ let xs = []; 0 ~ 6 ~ XINI2304 ~ the type of `xs` is not clear; write it after the name
+            @@ ~ let m = [:]; 0 ~ 6 ~ XINI2304 ~ the type of `m` is not clear; write it after the name
+            @@ ~ let n = None; 0 ~ 6 ~ XINI2304 ~ the type of `n` is not clear; write it after the name
+            @@ ~ let r = Ok(1); 0 ~ 6 ~ XINI2304 ~ the type of `r` is not clear; write it after the name
             @@ ~ let xs = [nope]; 0 ~ 12 ~ XINI2201 ~ `nope` is not defined
             @@ ~ let xs = [nope]; let s = "a" + xs[0]; 0 ~ 12 ~ XINI2201 ~ `nope` is not defined
             @@ ~ let xs = [nope]; let i = xs[0] + 1; 0 ~ 12 ~ XINI2201 ~ `nope` is not defined
@@ -100,13 +100,13 @@ class TypeCheckerDataTest {
             m: Map<string, int> ~ m[1] ~ 4 ~ XINI2301 ~ expected `string`, but this is `int`
             n: int ~ n ?? 1 ~ 2 ~ XINI2307 ~ operator `??` is not defined for `int`
             a: int? ~ a ?? "x" ~ 7 ~ XINI2301 ~ expected `int`, but this is `string`
-            @@ ~ let v = Some(); 0 ~ 10 ~ XINI2305 ~ `Some` takes 1 argument, found 0
-            @@ ~ let v = Ok; 0 ~ 10 ~ XINI2305 ~ `Ok` takes 1 argument, found 0
-            @@ ~ let v = Err(1, 2); 0 ~ 10 ~ XINI2305 ~ `Err` takes 1 argument, found 2
+            @@ ~ let v = Some(); 0 ~ 10 ~ XINI2305 ~ `Some` takes 1 argument, but gets 0
+            @@ ~ let v = Ok; 0 ~ 10 ~ XINI2305 ~ `Ok` takes 1 argument, but gets 0
+            @@ ~ let v = Err(1, 2); 0 ~ 10 ~ XINI2305 ~ `Err` takes 1 argument, but gets 2
             @@ ~ let v = [[], [1], "a"]; 0 ~ 20 ~ XINI2301 ~ expected `List<int>`, but this is `string`
             @@ ~ let xs = []; let y = xs[0].a; 0 ~ 23 ~ XINI2304 ~ \
-            cannot infer the type of `expression`; add an annotation
-            @@ ~ let xs = []; let y = xs[0]; 0 ~ 6 ~ XINI2304 ~ cannot infer the type of `xs`; add an annotation
+            the type of `expression` is not clear; write it after the name
+            @@ ~ let xs = []; let y = xs[0]; 0 ~ 6 ~ XINI2304 ~ the type of `xs` is not clear; write it after the name
             """)
     void reportsMistakes(@NotNull final String parameters, @NotNull final String body, final int column,
                          @NotNull final String code, @NotNull final String message) {

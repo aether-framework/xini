@@ -4,7 +4,7 @@ warning[XINI2801]: variable `x` is never used
 3 | v = ${ { let x = 1; let x = "a"; x } }
   |              ^
 
-warning[XINI2802]: `x` is shadowed with a different type in the same block
+warning[XINI2802]: this second `x` has another type than the first one
  --> mem:/input.xini:3:25
   |
 3 | v = ${ { let x = 1; let x = "a"; x } }

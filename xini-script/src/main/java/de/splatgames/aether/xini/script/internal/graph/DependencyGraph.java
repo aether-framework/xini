@@ -278,7 +278,8 @@ public final class DependencyGraph {
         }
         chain.append(shown < ring.size() ? "... -> " : "").append('`').append(ring.getFirst().name).append('`');
         Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.VALUE_CYCLE,
-                XiniScriptCodes.VALUE_CYCLE.message(Arg.text("chain", chain.toString())));
+                XiniScriptCodes.VALUE_CYCLE.message(Arg.code("name", ring.getFirst().name),
+                        Arg.text("chain", chain.toString())));
         for (int index = 0; index < shown; index++) {
             final Node node = ring.get(index);
             final Node target = ring.get((index + 1) % ring.size());

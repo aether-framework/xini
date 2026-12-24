@@ -1,4 +1,4 @@
-error[XINI0220]: malformed `#undef` directive: expected a symbol name
+error[XINI0220]: `#undef` is not written correctly: expected a symbol name
  --> mem:/input.xini:2:1
   |
 2 | #undef

@@ -103,8 +103,8 @@ class TypeCheckerNominalTest {
             expected a struct variant, found tuple variant `Sink::File`
             @@ ~ let s = Sink::Console { }; 0 ~ 10 ~ XINI2208 ~ \
             expected a struct variant, found unit variant `Sink::Console`
-            @@ ~ let s = Sink::File; 0 ~ 10 ~ XINI2305 ~ `Sink::File` takes 2 arguments, found 0
-            @@ ~ let s = Sink::File("a"); 0 ~ 10 ~ XINI2305 ~ `Sink::File` takes 2 arguments, found 1
+            @@ ~ let s = Sink::File; 0 ~ 10 ~ XINI2305 ~ `Sink::File` takes 2 arguments, but gets 0
+            @@ ~ let s = Sink::File("a"); 0 ~ 10 ~ XINI2305 ~ `Sink::File` takes 2 arguments, but gets 1
             @@ ~ let s = Sink::Syslog { host: "a" }; 0 ~ 10 ~ XINI2310 ~ \
             struct `Sink::Syslog` needs field `port`
             @@ ~ let s = Sink::Nope; 0 ~ 16 ~ XINI2209 ~ no field or method `Nope` on type `Sink`

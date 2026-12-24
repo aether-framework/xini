@@ -1,4 +1,4 @@
-error[XINI0002]: malformed `#xini` marker; expected `#xini <major>[.<minor>]`
+error[XINI0002]: `#xini` needs a version, such as `#xini 1`
  --> mem:/app.xini:1:1
   |
 1 | #xini

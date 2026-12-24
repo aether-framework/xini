@@ -144,7 +144,7 @@ class PostfixUnitPathTest {
     @Test
     @DisplayName("post-symbol-range: a symbol that the base type cannot hold is XINI2303 and names the symbol")
     void symbolRange() {
-        assertThat(verdict("BIG.hp")).isEqualTo("XINI2303 literal `BIG` does not fit `int`");
+        assertThat(verdict("BIG.hp")).isEqualTo("XINI2303 `BIG` does not fit `int`");
     }
 
     @Test

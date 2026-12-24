@@ -57,7 +57,8 @@ class BodyFinisherTest {
 
         assertThat(sink.snapshot().all()).singleElement().satisfies(item -> {
             assertThat(item.code().id()).isEqualTo("XINI2304");
-            assertThat(item.message().toPlainString()).isEqualTo("cannot infer the type of `open`; add an annotation");
+            assertThat(item.message().toPlainString())
+                    .isEqualTo("the type of `open` is not clear; write it after the name");
         });
     }
 

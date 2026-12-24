@@ -91,7 +91,7 @@ class TypeCheckerMatchTest {
         final CheckSupport.Outcome outcome = check("int", "match s { \"a\" => 1, _ => 0, \"b\" => 2 }");
 
         assertThat(outcome.codes()).containsExactly("XINI2402");
-        assertThat(outcome.first("XINI2402").message()).isEqualTo("unreachable `match` arm");
+        assertThat(outcome.first("XINI2402").message()).isEqualTo("this arm never runs: the arms above cover it");
         assertThat(outcome.first("XINI2402").severity()).isEqualTo("WARNING");
         assertThat(outcome.first("XINI2402").column()).isEqualTo(30);
     }

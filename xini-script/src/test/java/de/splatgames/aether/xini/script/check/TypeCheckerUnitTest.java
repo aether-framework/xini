@@ -98,7 +98,7 @@ class TypeCheckerUnitTest {
         assertThat(smallest.codes()).isEmpty();
         assertThat(CheckSupport.show(CheckSupport.tail(smallest))).isEqualTo("duration:PT-2562047H-47M-16.854775808S");
         assertThat(CheckSupport.body("", "size", "-1KB").first("XINI2303").message())
-                .isEqualTo("literal `-1KB` does not fit `size`");
+                .isEqualTo("`-1KB` does not fit `size`");
         assertThat(CheckSupport.tail(CheckSupport.body("", "duration", "- -30s")))
                 .isInstanceOfSatisfying(HirExpr.Unary.class, negation ->
                         assertThat(CheckSupport.show(negation.operand())).isEqualTo("duration:PT-30S"));

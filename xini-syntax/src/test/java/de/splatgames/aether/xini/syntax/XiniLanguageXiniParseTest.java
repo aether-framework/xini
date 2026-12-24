@@ -184,22 +184,22 @@ final class XiniLanguageXiniParseTest {
     void malformedDirectiveDiagnosticsAreDetailed() {
         assertAll(
                 () -> assertThat(ParserSupport.messages(ParserSupport.parseXini("#include base.xini\n")))
-                        .containsExactly("XINI0220@9..18 malformed `#include` directive: expected a quoted path"),
+                        .containsExactly("XINI0220@9..18 `#include` is not written correctly: expected a quoted path"),
                 () -> assertThat(ParserSupport.messages(ParserSupport.parseXini("#define\n")))
-                        .containsExactly("XINI0220@0..7 malformed `#define` directive: expected a symbol name"),
+                        .containsExactly("XINI0220@0..7 `#define` is not written correctly: expected a symbol name"),
                 () -> assertThat(ParserSupport.messages(ParserSupport.parseXini("#error handling\n")))
-                        .containsExactly("XINI0220@7..15 malformed `#error` directive: expected a quoted message"),
+                        .containsExactly("XINI0220@7..15 `#error` is not written correctly: expected a quoted message"),
                 () -> assertThat(ParserSupport.messages(ParserSupport.parseXini("#module a 'b'\n")))
-                        .containsExactly("XINI0220@10..13 malformed `#module` directive: "
+                        .containsExactly("XINI0220@10..13 `#module` is not written correctly: "
                                 + "unexpected text after the module name"),
                 () -> assertThat(ParserSupport.messages(ParserSupport.parseXini("#scripts allow now\n")))
-                        .containsExactly("XINI0220@15..18 malformed `#scripts` directive: "
+                        .containsExactly("XINI0220@15..18 `#scripts` is not written correctly: "
                                 + "unexpected text after the script mode"),
                 () -> assertThat(ParserSupport.messages(ParserSupport.parseXini("#undef A 'b'\n")))
-                        .containsExactly("XINI0220@9..12 malformed `#undef` directive: "
+                        .containsExactly("XINI0220@9..12 `#undef` is not written correctly: "
                                 + "unexpected text after the symbol name"),
                 () -> assertThat(ParserSupport.messages(ParserSupport.parseXini("#error \"a\" b\n")))
-                        .containsExactly("XINI0220@11..12 malformed `#error` directive: unexpected text after the "
+                        .containsExactly("XINI0220@11..12 `#error` is not written correctly: unexpected text after the "
                                 + "message"),
                 () -> assertThat(render(ParserSupport.parseXini("#include base.xini\n"))).contains(
                         "help: to keep this line as a comment, write `# ...` or `; ...`"));
@@ -514,11 +514,11 @@ final class XiniLanguageXiniParseTest {
     @DisplayName("modifier argument recovery reports one local error per malformed modifier")
     void modifierArgumentRecoveryIsLocal() {
         assertThat(ParserSupport.messages(ParserSupport.parseXini("open() y = 1\n"))).containsExactly(
-                "XINI1305@5..6 malformed argument of `open`; expected a module name or a quoted file name");
+                "XINI1305@5..6 `open` needs a module name or a quoted file name");
         assertThat(ParserSupport.messages(ParserSupport.parseXini("secret(\"a\") y = 1\n"))).containsExactly(
-                "XINI1305@6..7 malformed argument of `secret`; expected no argument");
+                "XINI1305@6..7 `secret` needs no argument");
         assertThat(ParserSupport.messages(ParserSupport.parseXini("deprecated(x) y = 1\n"))).containsExactly(
-                "XINI1305@11..12 malformed argument of `deprecated`; expected one quoted message");
+                "XINI1305@11..12 `deprecated` needs one quoted message");
         assertThat(ParserSupport.codes(ParserSupport.parseXini("deprecated(\"a\", \"b\") y = 1\n")))
                 .containsExactly("XINI1305@14..15");
         assertThat(ParserSupport.codes(ParserSupport.parseXini("open(a b) y = 1\n")))

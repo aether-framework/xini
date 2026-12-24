@@ -4,7 +4,7 @@ warning[XINI2012]: this line starts with an operator, but the expression ended o
 4 |     - 2
   |     ^
 
-error[XINI0029]: invalid character `-` in a name; quote the segment
+error[XINI0029]: `-` cannot stand in a name without quotes
  --> mem:/input.xini:4:5
   |
 4 |     - 2

@@ -69,10 +69,10 @@ class TypeCheckerCallTest {
         final CheckSupport.Outcome mismatch = CheckSupport.bodyWith(DECLARATIONS, "", "int", "f(\"a\", zzz)");
 
         assertThat(many.codes()).containsExactly("XINI2305");
-        assertThat(many.first("XINI2305").message()).isEqualTo("`f` takes 1 argument, found 2");
+        assertThat(many.first("XINI2305").message()).isEqualTo("`f` takes 1 argument, but gets 2");
         assertThat(CheckSupport.tail(many)).isInstanceOf(HirExpr.Error.class);
         assertThat(few.codes()).containsExactly("XINI2305");
-        assertThat(few.first("XINI2305").message()).isEqualTo("`two` takes 2 arguments, found 1");
+        assertThat(few.first("XINI2305").message()).isEqualTo("`two` takes 2 arguments, but gets 1");
         assertThat(mismatch.codes()).containsExactly("XINI2305", "XINI2301", "XINI2201");
     }
 
@@ -85,10 +85,10 @@ class TypeCheckerCallTest {
                 CheckSupport.wrapWithHeader("#define PORT 8080\n", "", "int", "PORT(1)"), CheckSupport.NAME);
 
         assertThat(local.codes()).containsExactly("XINI2306");
-        assertThat(local.first("XINI2306").message()).isEqualTo("`int` is not callable");
+        assertThat(local.first("XINI2306").message()).isEqualTo("`int` is not a function");
         assertThat(constant.codes()).containsExactly("XINI2306");
         assertThat(symbol.codes()).containsExactly("XINI2306");
-        assertThat(symbol.first("XINI2306").message()).isEqualTo("`long` is not callable");
+        assertThat(symbol.first("XINI2306").message()).isEqualTo("`long` is not a function");
     }
 
     @Test

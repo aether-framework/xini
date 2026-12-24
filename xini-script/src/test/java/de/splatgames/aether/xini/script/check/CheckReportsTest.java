@@ -65,8 +65,8 @@ class CheckReportsTest {
 
         final List<Diagnostic> all = sink.snapshot().all();
         assertThat(all.get(0).message().toPlainString())
-                .isEqualTo("literal `" + "9".repeat(48) + "...` does not fit `u8`");
-        assertThat(all.get(1).message().toPlainString()).isEqualTo("literal `12` does not fit `u8`");
+                .isEqualTo("`" + "9".repeat(48) + "...` does not fit `u8`");
+        assertThat(all.get(1).message().toPlainString()).isEqualTo("`12` does not fit `u8`");
         assertThat(CheckReports.bounded("x".repeat(48))).hasSize(48);
         assertThat(CheckReports.bounded("x".repeat(49))).hasSize(51);
     }
@@ -93,7 +93,7 @@ class CheckReportsTest {
                         "XINI2300", "none");
         assertThat(all).extracting(item -> item.message().toPlainString()).containsExactly(
                 "`int` and `long` do not mix in `+`; convert one side explicitly",
-                "cannot infer the type of `x`; add an annotation", "`int` is not callable",
+                "the type of `x` is not clear; write it after the name", "`int` is not a function",
                 "expected `boolean`, but this is `int`", "this value is never used",
                 "a char is exactly one character, found 2",
                 "script nested deeper than 256", "type exceeds a structural limit", "broken contract");
@@ -129,7 +129,7 @@ class CheckReportsTest {
         }
 
         assertThat(open.snapshot().all()).extracting(item -> item.message().toPlainString()).containsExactly(
-                "variable `hidden` is never used", "`hidden` is shadowed with a different type in the same block",
+                "variable `hidden` is never used", "this second `hidden` has another type than the first one",
                 "`Hidden` binds a new variable; a variant is written `Color.Hidden`");
         assertThat(secret.snapshot().all()).extracting(item -> item.message().toPlainString())
                 .allSatisfy(text -> assertThat(text).doesNotContainIgnoringCase("hidden"))

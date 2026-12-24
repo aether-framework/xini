@@ -4,7 +4,7 @@ warning[XINI2801]: variable `x` is never used
 3 | a = ${ let x = 1; }
   |            ^
 
-error[XINI2111]: the body of a computed value must end with an expression
+error[XINI2111]: this block gives no value; its last line must be a value
  --> mem:/input.xini:3:17
   |
 3 | a = ${ let x = 1; }

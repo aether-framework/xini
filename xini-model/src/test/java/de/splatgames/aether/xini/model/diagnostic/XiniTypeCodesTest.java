@@ -106,7 +106,7 @@ class XiniTypeCodesTest {
                 () -> assertThat(XiniTypeCodes.MALFORMED_UNIT_LITERAL.message(
                                 Arg.code("text", "30sec1minute"), Arg.text("reason", "units must descend"))
                         .toPlainString()).isEqualTo(
-                                "malformed unit literal `30sec1minute`: units must descend"),
+                                "`30sec1minute` is not a valid amount: units must descend"),
                 () -> assertThat(XiniTypeCodes.UNIT_NAME_SCRIPT_WORD.message(Arg.code("unit", "in"),
                                 Arg.type("type", "Len"), Arg.code("example", "n * 1in")).toPlainString())
                         .isEqualTo("unit `in` of `Len` is a reserved word in scripts and has no postfix form;"

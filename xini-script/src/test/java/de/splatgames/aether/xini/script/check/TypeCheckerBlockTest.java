@@ -214,7 +214,7 @@ class TypeCheckerBlockTest {
 
         assertThat(same.codes()).contains("XINI2802");
         assertThat(same.first("XINI2802").message())
-                .isEqualTo("`x` is shadowed with a different type in the same block");
+                .isEqualTo("this second `x` has another type than the first one");
         assertThat(inner.codes()).doesNotContain("XINI2802");
         assertThat(sameType.codes()).doesNotContain("XINI2802");
     }

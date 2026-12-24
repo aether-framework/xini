@@ -48,7 +48,7 @@ public enum XiniSyntaxCodes implements CodeDeclaration {
      * Reports a marker whose version spelling or trailing text is malformed.
      */
     MALFORMED_MARKER(CodeSpec.of("XINI0002", Severity.ERROR, "malformed `#xini` marker",
-            "malformed `#xini` marker; expected `#xini <major>[.<minor>]`")),
+            "`#xini` needs a version, such as `#xini 1`")),
 
     /**
      * Reports a marker outside the only permitted marker positions.
@@ -160,7 +160,7 @@ public enum XiniSyntaxCodes implements CodeDeclaration {
      * Reports a character outside the bare-name production.
      */
     INVALID_NAME_CHARACTER(CodeSpec.of("XINI0029", Severity.ERROR, "invalid character in a name",
-            "invalid character {char} in a name; quote the segment")),
+            "{char} cannot stand in a name without quotes")),
 
     /**
      * Reports a character that cannot start any token in the active mode.

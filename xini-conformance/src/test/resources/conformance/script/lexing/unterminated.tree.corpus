@@ -36,7 +36,7 @@ FILE@0..33
             PLUS@32..33 "+"
             ERROR@33..33
   EOF@33..33 ""
-error[XINI2001]@27..29: unterminated script region opened here
+error[XINI2001]@27..29: the script that starts here is not closed
 ===
 value-before-section
 :error
@@ -93,7 +93,7 @@ FILE@0..46
       PLAIN_VALUE@45..46
         BARE_VALUE@45..46 "2"
   EOF@46..46 ""
-error[XINI2001]@27..29: unterminated script region opened here
+error[XINI2001]@27..29: the script that starts here is not closed
 ===
 item-block-missing-brace
 :error
@@ -146,7 +146,7 @@ FILE@0..56
             R_BRACE@54..55 "}"
             NEWLINE@55..56 "\n"
   EOF@56..56 ""
-error[XINI2001]@23..29: unterminated script region opened here
+error[XINI2001]@23..29: the script that starts here is not closed
 ===
 interpolation
 :error
@@ -188,7 +188,7 @@ FILE@0..38
               WHITESPACE@36..37 " "
               INTERPOLATION_CLOSE@37..38 "}"
   EOF@38..38 ""
-error[XINI2001]@27..29: unterminated script region opened here
+error[XINI2001]@27..29: the script that starts here is not closed
 ===
 string-literal
 :error
@@ -223,8 +223,8 @@ FILE@0..36
           LITERAL_EXPR@30..36
             STRING@30..36 "\"abc }"
   EOF@36..36 ""
-error[XINI2001]@27..29: unterminated script region opened here
-error[XINI2009]@30..31: unterminated string or block comment in a script
+error[XINI2001]@27..29: the script that starts here is not closed
+error[XINI2009]@30..31: this string is not closed
 ===
 block-comment
 :error
@@ -261,8 +261,8 @@ FILE@0..36
             WHITESPACE@31..32 " "
             BLOCK_COMMENT@32..36 "/* }"
   EOF@36..36 ""
-error[XINI2001]@27..29: unterminated script region opened here
-error[XINI2009]@32..34: unterminated string or block comment in a script
+error[XINI2001]@27..29: the script that starts here is not closed
+error[XINI2009]@32..34: this comment is not closed
 ===
 line-body-parenthesis
 :error
@@ -307,5 +307,5 @@ FILE@0..42
             INT_LITERAL@40..41 "1"
             NEWLINE@41..42 "\n"
   EOF@42..42 ""
-error[XINI2001]@23..25: unterminated script region opened here
+error[XINI2001]@23..25: the script that starts here is not closed
 error[XINI2100]@39..40: expected a closing `)`, found `(`

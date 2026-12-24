@@ -113,11 +113,11 @@ class XiniScriptCodesTest {
                 Arg.code("op", "*")).toPlainString())
                 .isEqualTo("`int` and `long` do not mix in `*`; convert one side explicitly");
         assertThat(XiniScriptCodes.LITERAL_DOES_NOT_FIT.message(Arg.code("text", "256"), Arg.type("type", "u8"))
-                .toPlainString()).isEqualTo("literal `256` does not fit `u8`");
+                .toPlainString()).isEqualTo("`256` does not fit `u8`");
         assertThat(XiniScriptCodes.CANNOT_INFER.message(Arg.code("name", "x")).toPlainString())
-                .isEqualTo("cannot infer the type of `x`; add an annotation");
+                .isEqualTo("the type of `x` is not clear; write it after the name");
         assertThat(XiniScriptCodes.NOT_CALLABLE.message(Arg.type("type", "int")).toPlainString())
-                .isEqualTo("`int` is not callable");
+                .isEqualTo("`int` is not a function");
         assertThat(XiniScriptCodes.OPERATOR_NOT_DEFINED.message(Arg.code("op", "+"), Arg.type("type", "bool"))
                 .toPlainString()).isEqualTo("operator `+` is not defined for `bool`");
         assertThat(XiniScriptCodes.NO_MEMBER.message(Arg.text("what", "field or method"), Arg.code("name", "cores"),
@@ -132,14 +132,14 @@ class XiniScriptCodesTest {
         assertThat(XiniScriptCodes.STRUCT_FIELD.message(Arg.code("name", "Server"), Arg.text("problem", "has no"),
                 Arg.code("field", "port")).toPlainString()).isEqualTo("struct `Server` has no field `port`");
         assertThat(XiniScriptCodes.NOT_DISPLAYABLE.message(Arg.type("type", "List<int>")).toPlainString())
-                .isEqualTo("`List<int>` is not displayable; convert it explicitly");
+                .isEqualTo("`List<int>` cannot be written as text; convert it first");
         assertThat(XiniScriptCodes.NOT_MUTABLE.message(Arg.code("name", "x"),
                 Arg.text("reason", ": it is declared without `mut`")).toPlainString())
                 .isEqualTo("`x` cannot be changed: it is declared without `mut`");
         assertThat(XiniScriptCodes.TRY_NOT_ALLOWED.message(Arg.type("type", "Result<_, string>")).toPlainString())
-                .isEqualTo("? cannot be used here: the body does not return `Result<_, string>`");
+                .isEqualTo("`?` needs a body that returns `Result<_, string>`");
         assertThat(XiniScriptCodes.CAPTURED_ASSIGNMENT.message(Arg.code("name", "sum")).toPlainString())
-                .isEqualTo("cannot assign to captured variable `sum` in a closure");
+                .isEqualTo("a closure cannot change `sum`, which is declared outside it");
         assertThat(XiniScriptCodes.EXPECTED_BOOLEAN.message(Arg.type("type", "int")).toPlainString())
                 .isEqualTo("expected `boolean`, but this is `int`");
         assertThat(XiniScriptCodes.NEGATED_UNSIGNED.message(Arg.type("type", "u8")).toPlainString())
@@ -149,9 +149,9 @@ class XiniScriptCodesTest {
         assertThat(XiniScriptCodes.UNUSED.message(Arg.text("what", "this value")).toPlainString())
                 .isEqualTo("this value is never used");
         assertThat(XiniScriptCodes.SHADOW_CHANGES_TYPE.message(Arg.code("name", "x")).toPlainString())
-                .isEqualTo("`x` is shadowed with a different type in the same block");
+                .isEqualTo("this second `x` has another type than the first one");
         assertThat(XiniScriptCodes.FLOAT_EQUALITY.message(Arg.code("op", "==")).toPlainString())
-                .isEqualTo("`==` between floating-point values");
+                .isEqualTo("`==` on decimal numbers is rarely exact");
         assertThat(XiniScriptCodes.WRONG_ARGUMENT_COUNT.spec().summary()).isEqualTo("wrong argument count");
         assertThat(XiniScriptCodes.UNKNOWN_UNIT.message(Arg.text("what", "unit `sec` in scope")).toPlainString())
                 .isEqualTo("no unit `sec` in scope");
@@ -161,7 +161,7 @@ class XiniScriptCodesTest {
                 Arg.type("b", "Frames")).toPlainString()).isEqualTo("unit `sec` is declared by `Ticks` and `Frames`");
         assertThat(XiniScriptCodes.MALFORMED_UNIT_LITERAL.message(Arg.code("text", "0.5hp"),
                 Arg.type("type", "Health"), Arg.text("reason", "a fraction before the last amount")).toPlainString())
-                .isEqualTo("malformed unit literal `0.5hp` of `Health`: a fraction before the last amount");
+                .isEqualTo("`0.5hp` is not a valid `Health`: a fraction before the last amount");
         assertThat(List.of(XiniScriptCodes.UNUSED, XiniScriptCodes.SHADOW_CHANGES_TYPE,
                 XiniScriptCodes.FLOAT_EQUALITY))
                 .allSatisfy(code -> assertThat(code.defaultSeverity().name()).isEqualTo("WARNING"));
@@ -190,7 +190,7 @@ class XiniScriptCodesTest {
                 Arg.type("expected", "u16")).toPlainString())
                 .isEqualTo("cannot write `string` to `app.port` of type `u16`");
         assertThat(XiniScriptCodes.WRITE_NOT_GRANTED.message(Arg.code("path", "app.reset")).toPlainString())
-                .isEqualTo("`app.reset` needs the write capability, which is not granted; calls will be denied");
+                .isEqualTo("`app.reset` writes keys, which this file may not do; calls to it will fail");
         assertThat(List.of(XiniScriptCodes.WRITE_NOT_GRANTED, XiniScriptCodes.REDUNDANT_FINAL))
                 .allSatisfy(code -> assertThat(code.defaultSeverity().name()).isEqualTo("WARNING"));
         assertThat(List.of(XiniScriptCodes.WRITE_OUTSIDE_MUT_FN, XiniScriptCodes.SECRET_WRITES_OPEN,

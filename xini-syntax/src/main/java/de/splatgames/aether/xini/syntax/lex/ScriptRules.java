@@ -436,7 +436,8 @@ final class ScriptRules {
                 }
             }
             cx.error(XiniScriptSyntaxCodes.UNTERMINATED_LITERAL,
-                    XiniScriptSyntaxCodes.UNTERMINATED_LITERAL.message(), opening, opening + 2);
+                    XiniScriptSyntaxCodes.UNTERMINATED_LITERAL.message(Arg.text("what", "comment")),
+                    opening, opening + 2);
             cx.flag(TokenFlags.UNTERMINATED);
             return XiniKind.BLOCK_COMMENT;
         }
@@ -662,7 +663,8 @@ final class ScriptRules {
     private XiniKind unterminated(@NotNull final LexContext cx, final int opening, final int length,
                                   @NotNull final XiniKind kind) {
         cx.error(XiniScriptSyntaxCodes.UNTERMINATED_LITERAL,
-                XiniScriptSyntaxCodes.UNTERMINATED_LITERAL.message(), opening, opening + length);
+                XiniScriptSyntaxCodes.UNTERMINATED_LITERAL.message(Arg.text("what", "string")),
+                opening, opening + length);
         cx.flag(TokenFlags.UNTERMINATED);
         if (length == 1 && cx.mode() instanceof final XiniMode.Script frame
                 && frame.region() == XiniMode.Script.Region.INTERPOLATION) {
@@ -702,7 +704,8 @@ final class ScriptRules {
             }
         }
         cx.error(XiniScriptSyntaxCodes.UNTERMINATED_LITERAL,
-                XiniScriptSyntaxCodes.UNTERMINATED_LITERAL.message(), start, cx.offset());
+                XiniScriptSyntaxCodes.UNTERMINATED_LITERAL.message(Arg.text("what", "string")),
+                start, cx.offset());
         cx.flag(TokenFlags.UNTERMINATED);
         leaveFrame(cx);
         return XiniKind.TEMPLATE_TEXT;
@@ -731,7 +734,8 @@ final class ScriptRules {
                 cx.advance();
             } else {
                 cx.error(XiniScriptSyntaxCodes.UNTERMINATED_LITERAL,
-                        XiniScriptSyntaxCodes.UNTERMINATED_LITERAL.message(), start, cx.offset());
+                        XiniScriptSyntaxCodes.UNTERMINATED_LITERAL.message(Arg.text("what", "string")),
+                        start, cx.offset());
                 cx.flag(TokenFlags.UNTERMINATED);
                 return XiniKind.TEMPLATE_TEXT;
             }

@@ -119,12 +119,12 @@ public enum XiniValueCodes implements CodeDeclaration {
      * Warns that text was written without quotes.
      */
     BARE_TEXT(CodeSpec.of("XINI1031", Severity.WARNING, "unquoted text value",
-            "value of {key} is unquoted text"), new LintInfo("bare-text", LintLevel.ALLOW, null)),
+            "the text of {key} stands without quotes"), new LintInfo("bare-text", LintLevel.ALLOW, null)),
     /**
      * Warns that a unit literal of a nameable quantity type stands on a key without a declared type.
      */
     UNTYPED_UNIT_LITERAL(CodeSpec.of("XINI1032", Severity.WARNING, "unit literal on an untyped key",
-            "{text} is text, not a {type}; {key} has no declared type"),
+            "{text} is read as text; give {key} the type {type}"),
             new LintInfo("untyped-unit-literal", LintLevel.WARN, null));
 
     /**

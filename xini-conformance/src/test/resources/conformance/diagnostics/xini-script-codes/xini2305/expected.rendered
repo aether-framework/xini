@@ -1,4 +1,4 @@
-error[XINI2305]: `count` takes 0 arguments, found 1
+error[XINI2305]: `count` takes 0 arguments, but gets 1
  --> mem:/input.xini:4:30
   |
 4 | r = ${ let a: Ticks = 40t; a.count(1) }

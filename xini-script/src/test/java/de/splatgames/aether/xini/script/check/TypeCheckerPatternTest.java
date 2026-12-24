@@ -93,8 +93,8 @@ class TypeCheckerPatternTest {
             match n { (_,) => 1 } ~ XINI2405 ~ (_,) / int
             match n { 5 ..= 4 => 1 } ~ XINI2406 ~ empty range pattern `5 ..= 4`
             match n { 5 .. 5 => 1 } ~ XINI2406 ~ empty range pattern `5 .. 5`
-            match t { (a, a) => 1 } ~ XINI2407 ~ `a` is bound more than once in this pattern
-            match p { Point { x, y: x } => 1 } ~ XINI2407 ~ `x` is bound more than once in this pattern
+            match t { (a, a) => 1 } ~ XINI2407 ~ `a` stands twice in this pattern
+            match p { Point { x, y: x } => 1 } ~ XINI2407 ~ `x` stands twice in this pattern
             match p { Point { z: 1, .. } => 1 } ~ XINI2310 ~ struct `Point` has no field `z`
             match p { Point { z, .. } => 1 } ~ XINI2310 ~ struct `Point` has no field `z`
             match p { Point { x: 1 } => 1 } ~ XINI2310 ~ struct `Point` needs field `y`
@@ -113,8 +113,8 @@ class TypeCheckerPatternTest {
         assertThat(outcome.errors()).containsExactly(code);
         assertThat(outcome.first(code).message()).isEqualTo(switch (code) {
             case "XINI2404" -> "alternatives of a pattern bind different names or types";
-            case "XINI2405" -> "pattern of type `" + message.substring(0, message.indexOf(" / "))
-                    + "` cannot match a value of type `" + message.substring(message.indexOf(" / ") + 3) + "`";
+            case "XINI2405" -> "expected `" + message.substring(message.indexOf(" / ") + 3)
+                    + "`, but this pattern is `" + message.substring(0, message.indexOf(" / ")) + "`";
             default -> message;
         });
         assertThat(outcome.codes()).doesNotContain("XINI2402");
@@ -136,7 +136,7 @@ class TypeCheckerPatternTest {
 
         assertThat(outcome.errors()).containsExactly("XINI2403");
         assertThat(outcome.first("XINI2403").message()).isEqualTo(
-                "refutable pattern in a `let`, `for` or closure parameter; use `match` or `if let`");
+                "this pattern does not fit every value; use `match` or `if let`");
         assertThat(CheckSupport.errorNodes(outcome.function().body())).isEmpty();
     }
 

@@ -72,7 +72,7 @@ class XiniValueCodesTest {
                         .isEqualTo("`\\n` is an escape; for a path use a raw string `'...'` or `\\\\`"),
                 () -> assertThat(XiniValueCodes.UNTYPED_UNIT_LITERAL.message(Arg.code("text", "40t"),
                         Arg.type("type", "Ticks"), Arg.code("key", "delay")).toPlainString())
-                        .isEqualTo("`40t` is text, not a `Ticks`; `delay` has no declared type"));
+                        .isEqualTo("`40t` is read as text; give `delay` the type `Ticks`"));
     }
 
     @Test

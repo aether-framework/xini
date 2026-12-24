@@ -180,7 +180,7 @@ class TypeCheckerOperatorTest {
         final CheckSupport.Outcome outcome = CheckSupport.body("b: u8", "u8", "b + 300");
 
         assertThat(outcome.codes()).containsExactly("XINI2303");
-        assertThat(outcome.first("XINI2303").message()).isEqualTo("literal `300` does not fit `u8`");
+        assertThat(outcome.first("XINI2303").message()).isEqualTo("`300` does not fit `u8`");
         assertThat(outcome.first("XINI2303").column()).isEqualTo(6);
     }
 
@@ -234,7 +234,7 @@ class TypeCheckerOperatorTest {
 
         assertThat(variable.codes()).containsExactly("XINI2806");
         assertThat(variable.first("XINI2806").severity()).isEqualTo("WARNING");
-        assertThat(variable.first("XINI2806").message()).isEqualTo("`==` between floating-point values");
+        assertThat(variable.first("XINI2806").message()).isEqualTo("`==` on decimal numbers is rarely exact");
         assertThat(literals.codes()).containsExactly("XINI2806");
         assertThat(ordering.codes()).isEmpty();
     }

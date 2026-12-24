@@ -4,7 +4,7 @@ warning[XINI2801]: variable `f` is never used
 3 | v = ${ { let mut x = 1; let f = || { x = 2; }; x } }
   |                             ^
 
-error[XINI2312]: cannot assign to captured variable `x` in a closure
+error[XINI2312]: a closure cannot change `x`, which is declared outside it
  --> mem:/input.xini:3:38
   |
 3 | v = ${ { let mut x = 1; let f = || { x = 2; }; x } }
