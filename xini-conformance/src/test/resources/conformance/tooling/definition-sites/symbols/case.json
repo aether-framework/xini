@@ -1,0 +1,14 @@
+{
+  "level": "xini",
+  "expect": "ok",
+  "snapshots": [
+    "definition"
+  ],
+  "editor": {
+    "symbols": {
+      "debug": {
+        "DEBUG": "true"
+      }
+    }
+  }
+}

@@ -1,0 +1,7 @@
+1:1-1:6 #xini: the version of the language this file is written in
+1:7-1:8 #xini: the version of the language this file is written in
+2:1-2:8 #define: gives a name a value that conditions and values of this file read
+3:1-3:7 #if and its branches: the lines of a branch are read only when its condition holds
+3:8-3:13 symbol TOKEN | value: hidden, a secret key uses it | defined in input.xini, line 2
+4:8-4:16 key password | value: *** | modifiers: secret | defined in input.xini, line 4
+5:1-5:7 #if and its branches: the lines of a branch are read only when its condition holds

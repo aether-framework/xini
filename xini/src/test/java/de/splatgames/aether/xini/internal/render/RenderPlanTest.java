@@ -219,6 +219,30 @@ class RenderPlanTest {
                 () -> assertThat(failure.plan().render(failure.shown(), false, 10_000)).doesNotContain(marker));
     }
 
+    @Test
+    @DisplayName("a report with shortened messages ends with one note, after the count of those left out")
+    void shortenedReportEndsWithOneNote() {
+        final Failure failure = load("note.xini", "#xini 1\nsecret k \"value\"\nsecret l \"value\"\n").failure();
+        final String note = "note: some messages are shortened, because this file may contain a secret; "
+                + "the editor shows them in full";
+
+        final String whole = failure.plan().render(failure.shown(), false, 10_000);
+        final String cut = failure.plan().render(failure.shown(), false, 1);
+
+        assertAll(
+                () -> assertThat(failure.shown()).hasSizeGreaterThan(1),
+                () -> assertThat(whole).endsWith("\n" + note).containsOnlyOnce("note: "),
+                () -> assertThat(cut).contains("more diagnostic").endsWith("\n" + note),
+                () -> assertThat(failure.message()).endsWith("\n" + note));
+    }
+
+    @Test
+    @DisplayName("a report that shortens no message has no note")
+    void reportWithFullMessagesHasNoNote() {
+        final Failure failure = load("open.xini", "#xini 1\nk = \"open\n").failure();
+        assertThat(failure.message()).doesNotContain("shortened");
+    }
+
     /**
      * Runs one in-memory load with facade defaults.
      *

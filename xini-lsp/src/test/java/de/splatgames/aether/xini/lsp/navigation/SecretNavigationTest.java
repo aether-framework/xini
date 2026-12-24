@@ -52,6 +52,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
@@ -400,6 +401,99 @@ final class SecretNavigationTest {
         return String.valueOf(client.request("textDocument/hover", LspTextDocumentPositionParams.CODEC.encode(
                 new LspTextDocumentPositionParams(new LspTextDocumentIdentifier(ROOT),
                         new LspPosition(line, character)))));
+    }
+
+    @ParameterizedTest
+    @DisplayName("a symbol that a secret uses shows where it comes from but not its value")
+    @ValueSource(strings = {"secret p = ${KEY}\n", "secret p = \"a ${KEY}\"\n",
+            "#scripts allow\nsecret p = ${ KEY }\n", "secret [db]\np = ${KEY}\n",
+            "secret p = \"" + MARKER + "\"\n", "p = 1\nsecret p = ${KEY}\n"})
+    void symbolOfSecretIsMasked(@NotNull final String lines) {
+        final String text = "#xini 1\n#define KEY \"" + MARKER + "\"\n#ifdef KEY\n#endif\n" + lines;
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
+            final Hover hover = hover(fixture.analysis(), fixture.file(), text.indexOf("#ifdef KEY") + 7);
+            assertThat(hover).isNotNull();
+            assertThat(hover.contents().value()).isEqualTo(
+                    "symbol KEY\nvalue: hidden, a secret key uses it\ndefined in a.xini, line 2");
+            assertThat(hover(fixture.analysis(), fixture.file(), text.lastIndexOf("KEY}") + 1))
+                    .satisfiesAnyOf(masked -> assertThat(masked).isNull(),
+                            masked -> assertThat(masked.contents().value()).doesNotContain(MARKER));
+            sweepText(fixture.analysis(), fixture.file(), text);
+        }
+    }
+
+    @Test
+    @DisplayName("a symbol that is defined again hides the earlier value too when a secret uses the name")
+    void redefinedSymbolOfSecretIsMasked() {
+        final String text = "#xini 1\n#define KEY \"" + MARKER + "\"\n#ifdef KEY\n#endif\n#undef KEY\n"
+                + "#define KEY \"x\"\nsecret p = ${KEY}\n";
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
+            final Hover hover = hover(fixture.analysis(), fixture.file(), text.indexOf("#ifdef KEY") + 7);
+            assertThat(hover).isNotNull();
+            assertThat(hover.contents().value()).isEqualTo(
+                    "symbol KEY\nvalue: hidden, a secret key uses it\ndefined in a.xini, line 2");
+            sweepText(fixture.analysis(), fixture.file(), text);
+        }
+    }
+
+    @Test
+    @DisplayName("a symbol of the host that a secret of an included file uses shows no value")
+    void hostSymbolOfIncludedSecretIsMasked() {
+        final String text = "#xini 1\n#include 'b.xini'\n#ifdef KEY\n#endif\nq = ${KEY}\n";
+        final MapFileLoader files = new MapFileLoader().put("file:///w/b.xini", "#xini 1\nsecret p = ${KEY}\n");
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text, XiniLanguageFeatures.create(), files)) {
+            fixture.settings(Map.of("xini.symbols.KEY", MARKER));
+            for (final int offset : new int[] {text.indexOf("#ifdef KEY") + 7, text.indexOf("${KEY") + 2}) {
+                final Hover hover = hover(fixture.analysis(), fixture.file(), offset);
+                assertThat(hover).isNotNull();
+                assertThat(hover.contents().value())
+                        .isEqualTo("symbol KEY\nvalue: hidden, a secret key uses it\nset by the host");
+            }
+            sweepText(fixture.analysis(), fixture.file(), text);
+        }
+    }
+
+    @ParameterizedTest
+    @DisplayName("override, units, modules and attributes beside a secret never show its value")
+    @ValueSource(strings = {
+            "#xini 1\nsecret p = \"" + MARKER + "\"\noverride secret p = \"" + MARKER + "\"\n",
+            "#xini 1\n#scripts allow\nsecret p = ${ let _ = 5.min; \"" + MARKER + "\" }\n",
+            "#xini 1.1\n#module a.b\nunit T { t = 1 }\nsecret p: a.b::T = " + MARKER + "\n",
+            "#xini 1.1\n#scripts allow\nsecret p = \"" + MARKER + "\"\nscript {\n@allow(\"" + MARKER
+                    + "\")\nfn f() -> int = 1\n}\n"})
+    void newSitesDoNotLeak(@NotNull final String text) {
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
+            sweepText(fixture.analysis(), fixture.file(), text);
+        }
+    }
+
+    @ParameterizedTest
+    @DisplayName("a symbol beside a secret that a misspelled load may hold shows no value")
+    @ValueSource(strings = {"secrte k = ${A}\n", "secrte k = \"" + MARKER + "\"\n"})
+    void symbolBesideMisspelledSecretIsMasked(@NotNull final String entry) {
+        final String text = "#xini 1\n#define A \"" + MARKER + "\"\n#ifdef A\n#endif\n" + entry;
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
+            final Hover hover = hover(fixture.analysis(), fixture.file(), text.indexOf("#ifdef A") + 7);
+            assertThat(hover).isNotNull();
+            assertThat(hover.contents().value()).startsWith("symbol A").doesNotContain(MARKER);
+        }
+    }
+
+    /**
+     * Requests the hover at every offset and checks that none shows the marker.
+     *
+     * @param analysis current analysis
+     * @param file open document
+     * @param text document text
+     */
+    private static void sweepText(@NotNull final Analysis analysis, @NotNull final FileId file,
+                                  @NotNull final String text) {
+        for (int offset = 0; offset <= text.length(); offset++) {
+            final Hover hover = hover(analysis, file, offset);
+            if (hover != null) {
+                assertThat(hover.contents().value()).as("offset %d", offset).doesNotContain(MARKER);
+            }
+        }
     }
 
     /**

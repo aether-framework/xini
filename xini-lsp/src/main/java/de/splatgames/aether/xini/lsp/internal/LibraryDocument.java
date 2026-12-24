@@ -18,9 +18,6 @@ package de.splatgames.aether.xini.lsp.internal;
 
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
-import de.splatgames.aether.nodes.diagnostic.code.DiagnosticCode;
-import de.splatgames.aether.nodes.diagnostic.Label;
-import de.splatgames.aether.nodes.diagnostic.message.Message;
 import de.splatgames.aether.nodes.ide.Analysis;
 import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.FileId;
@@ -36,7 +33,6 @@ import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.model.library.LibraryPart;
 import de.splatgames.aether.xini.model.library.LibraryTexts;
-import de.splatgames.aether.xini.model.secret.SecretSummaries;
 import de.splatgames.aether.xini.syntax.XiniLanguage;
 import de.splatgames.aether.xini.syntax.XiniParse;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
@@ -189,9 +185,7 @@ public final class LibraryDocument {
      * Collects what is wrong in a source file of the library: what the parser of library files finds and what
      * {@code LibrarySourceCheck} finds in its declarations.
      *
-     * <p>A text at its library address has no diagnostics, because nobody can repair it there. A source file has no
-     * secret by the rule of {@link #isSource(String)}; the messages are still reduced to their summary form when the
-     * tree holds one, so that a defect of that rule cannot show the text of a secret.
+     * <p>A text at its library address has no diagnostics, because nobody can repair it there.
      *
      * @param context context of the request
      * @return the diagnostics, empty for a text at its library address, or {@code null} when the document holds no
@@ -210,21 +204,17 @@ public final class LibraryDocument {
         }
         final Cancellation cancellation = context.cancellation();
         final XiniParse parse = parse(context);
-        final boolean secret = !SecretSyntax.valueRanges(parse.tree().root(), cancellation).isEmpty();
-        final Set<Integer> secrets = SecretKeyMasking.ambiguousSecretKeys(parse.tree().root(), cancellation);
         final List<Diagnostic> found = new ArrayList<>();
         int count = 0;
         for (final Diagnostic diagnostic : parse.diagnostics()) {
             if (++count % POLL_INTERVAL == 0) {
                 cancellation.checkCancelled();
             }
-            found.add(SecretKeyMasking.mask(diagnostic, secrets));
+            found.add(diagnostic);
         }
-        if (!secret) {
-            found.addAll(LibrarySourceCheck.check(context, new LibraryDocument(context.unit(), folder,
-                    address(context.path().value(), folder), parse.tree().root())));
-        }
-        return secret ? found.stream().map(LibraryDocument::summary).toList() : found;
+        found.addAll(LibrarySourceCheck.check(context, new LibraryDocument(context.unit(), folder,
+                address(context.path().value(), folder), parse.tree().root())));
+        return found;
     }
 
     /**
@@ -299,25 +289,6 @@ public final class LibraryDocument {
         }
         final String name = rest.strip().split("[\\s/]", 2)[0];
         return name.equals("xini") || name.startsWith("xini.") ? name : null;
-    }
-
-    /**
-     * Reduces a diagnostic to its summary form, which holds no text of the source.
-     *
-     * @param diagnostic the diagnostic
-     * @return the diagnostic with its labels and its code, and a fixed message
-     */
-    @NotNull
-    private static Diagnostic summary(@NotNull final Diagnostic diagnostic) {
-        final DiagnosticCode code = diagnostic.code();
-        if (code != null) {
-            return SecretSummaries.summary(diagnostic, code);
-        }
-        final Diagnostic.Builder builder = Diagnostic.builder(diagnostic.severity(), Message.text("internal error"));
-        for (final Label label : diagnostic.labels()) {
-            Objects.requireNonNull(builder.label(new Label(label.span(), null, label.style())), "summary builder");
-        }
-        return builder.build();
     }
 
     /**

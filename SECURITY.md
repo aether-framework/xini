@@ -73,9 +73,10 @@ We follow coordinated disclosure and will not publish before a fix is available,
   them. The command-line tool reads includes below the directory given with `--root`, by default the working directory.
   For a file outside that directory it uses the directory operand the file was found in, or the working directory for a
   file named directly.
-- **Secret values are masked** in diagnostics and their source lines, exception messages, string representations,
-  change events, audit records, the output of the command-line tool, the hover text and outline of the language
-  server, and exports unless the program asks for the values. The places where a secret is readable are listed next.
+- **Secret values are masked** in diagnostics of the library and the command-line tool and their source lines,
+  exception messages, string representations, change events, audit records, the output of the command-line tool, the
+  hover text and outline of the language server, and exports unless the program asks for the values. The places where
+  a secret is readable are listed next.
 
 ### 🙈 Where a secret value is readable
 
@@ -90,6 +91,7 @@ We follow coordinated disclosure and will not publish before a fix is available,
 - The experimental types of the layer modules whose JavaDoc says that they hold a revealed value, such as
   `ScriptOutcome`, `KeyWrite` and `PendingChange`.
 - A verbose trace of the language server, which contains the text of open files.
+- The diagnostics of the language server, which show the messages about an open file in full.
 - A formatting edit of the language server, which contains the lines it replaces, also the line of a `secret` key. The
   editor already holds that text.
 

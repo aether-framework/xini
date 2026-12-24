@@ -20,10 +20,13 @@ import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.ide.AnalysisHost;
 import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.ide.FileLoader;
+import de.splatgames.aether.nodes.ide.FilePosition;
 import de.splatgames.aether.nodes.ide.IdeSettings;
 import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.ide.WorkspaceChange;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
+import de.splatgames.aether.nodes.ide.navigation.Hover;
+import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
 import de.splatgames.aether.nodes.ide.structure.DocumentSymbol;
 import de.splatgames.aether.nodes.ide.structure.FoldingRange;
 import de.splatgames.aether.nodes.source.text.ColumnUnit;
@@ -31,8 +34,10 @@ import de.splatgames.aether.nodes.source.text.LineColumn;
 import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.xini.lsp.XiniLanguageFeatures;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -171,6 +176,49 @@ final class EditorHost implements AutoCloseable {
     }
 
     /**
+     * Returns the hover at a caret position of the document.
+     *
+     * @param offset caret position in {@code [0, text length]}
+     * @return hover, or {@code null} where the editor shows none
+     * @since 0.2.0
+     */
+    @Nullable
+    Hover hover(final int offset) {
+        return this.host.snapshot().hover(new FilePosition(this.file(), offset), Cancellation.NONE);
+    }
+
+    /**
+     * Returns the places where <em>Go to definition</em> leads from a caret position of the document.
+     *
+     * @param offset caret position in {@code [0, text length]}
+     * @return one text {@code <file name> L:C-L:C} per target in provider order, the range that of the name
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    List<String> definition(final int offset) {
+        final List<String> targets = new ArrayList<>();
+        for (final NavigationTarget target : this.host.snapshot()
+                .definition(new FilePosition(this.file(), offset), Cancellation.NONE)) {
+            final String file = this.host.snapshot().path(target.file()).value();
+            final SourceText text = this.host.snapshot().text(target.file());
+            targets.add(file.substring(file.lastIndexOf('/') + 1) + ' ' + position(text, target.focusRange().start())
+                    + '-' + position(text, target.focusRange().end()));
+        }
+        return List.copyOf(targets);
+    }
+
+    /**
+     * Returns the length of the document.
+     *
+     * @return length in UTF-16 units, the last caret position
+     * @since 0.2.0
+     */
+    int length() {
+        return this.text().length();
+    }
+
+    /**
      * Converts a UTF-16 offset of the document into a one-based line and a one-based UTF-16 column.
      *
      * @param offset offset in {@code [0, text length]}
@@ -179,7 +227,21 @@ final class EditorHost implements AutoCloseable {
      */
     @NotNull
     String position(final int offset) {
-        final LineColumn position = this.text().lines().lineColumn(offset, ColumnUnit.UTF16);
+        return position(this.text(), offset);
+    }
+
+    /**
+     * Converts a UTF-16 offset of a text into a one-based line and a one-based UTF-16 column.
+     *
+     * @param text text of a file
+     * @param offset offset in {@code [0, text length]}
+     * @return {@code line:column}
+     * @throws IndexOutOfBoundsException if the offset lies outside the text
+     * @since 0.2.0
+     */
+    @NotNull
+    private static String position(@NotNull final SourceText text, final int offset) {
+        final LineColumn position = text.lines().lineColumn(offset, ColumnUnit.UTF16);
         return (position.line() + 1) + ":" + (position.column() + 1);
     }
 

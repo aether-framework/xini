@@ -30,6 +30,13 @@ change what is marked experimental; each such change is listed here with the ste
   behind a key, such as `port: u16`, answer too, also in files without scripts.
 - The documentation of the XINI library names its authors. Hovering a library module, such as `clock` in
   `extern clock;`, shows what the module is for, who wrote it and the XINI version that added it.
+- Symbols answer wherever conditions and values read them, such as `FAST` in `#ifdef FAST` or `${FAST}`: hovering shows
+  the value and where it comes from, *Go to definition* opens the `#define` that is in force there. The value of a
+  symbol that the host sets is never shown, and no value is shown where it may be a secret.
+- More places explain themselves on hover: the words `#xini`, `#scripts` with the effective mode, `#define` and
+  `override` with the definition it overrides, also before a function or a section, the other directive words, `@allow` with what it silences, the wildcard `_`, and built-in units with
+  their factor, such as `1 h = 60 min`. *Go to definition* follows `override` to the overridden key, a built-in unit to
+  its type in the library and the module name in a type such as `shop.base::Wait` to its `#module` line.
 - Names that nothing uses are grey: variables, functions, methods, constants, types, imports and parameters. Names that
   begin with `_` and the `pub` items of a module keep their colour.
   `@allow("unused")` before an item keeps it and everything inside it from being grey or warned about in the editor.
@@ -126,6 +133,12 @@ change what is marked experimental; each such change is listed here with the ste
 ### 🔄 Changed
 
 - IntelliJ IDEA checks the spelling in XINI files only in comments, no longer in keys, values and scripts.
+- A report with shortened messages, which you get for a failed load of a file that may contain a `secret`, ends with a
+  note that says so and points to the editor. The output of `--diagnostic-format short` has no notes, so it has not
+  this one either.
+- The language server shows every diagnostic in full, also in a file that may contain a `secret`. Its log holds no value
+  of the file.
+- More spellings of the word `secret` count for shortened messages, so a report can be shorter than before.
 - The IntelliJ plugin has the id `de.splatgames.aether.xini`, the one it carries on the JetBrains Marketplace. An IDE
   sees a plugin with the former id `de.splatgames.aether.xini.intellij` as a different one: uninstall it before you
   install the new one.

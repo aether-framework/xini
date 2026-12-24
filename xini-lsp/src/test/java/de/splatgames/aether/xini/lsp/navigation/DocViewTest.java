@@ -273,6 +273,23 @@ final class DocViewTest {
     }
 
     @Test
+    @DisplayName("a refused definition of a secret key shows no documentation that repeats the value")
+    void refusedDefinitionOfSecretKey() {
+        final MapFileLoader disk = new MapFileLoader().put(INCLUDED, "#xini 1.1\nsecret final pin = \"q7z\"\n");
+        final String text = "#xini 1.1\n#include \"b.xini\"\n/// Not q7z.\npin = 1\n";
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text, XiniLanguageFeatures.create(), disk)) {
+            assertThat(value(fixture, text, "pin = 1")).doesNotContain("q7z");
+        }
+        // only the refused definition says that the key is secret, and it is no part of the chain
+        final MapFileLoader refused = new MapFileLoader()
+                .put("file:///w/low.xini", "#xini 1.1\npin = \"q7z\"\n")
+                .put(INCLUDED, "#xini 1.1\n#include \"low.xini\"\nsecret required pin\n");
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text, XiniLanguageFeatures.create(), refused)) {
+            assertThat(value(fixture, text, "pin = 1")).doesNotContain("q7z");
+        }
+    }
+
+    @Test
     @DisplayName("a key below a secret section is secret as the runtime says, and a section of a secret key is not")
     void inheritedSecrecy() {
         final String text = "#xini 1.1\n/// Is OTHERq7.\nplain = 1\n/// Also OTHERq7.\nsecret [db]\na = \"MARKERq7\"\n"

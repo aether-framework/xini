@@ -89,6 +89,25 @@ final class XiniDefinitionTest {
     }
 
     @Test
+    @DisplayName("a definition that the override rules refuse overrides nothing and is passed over")
+    void refusedDefinitionHasNoRelation() {
+        final MapFileLoader fixed = new MapFileLoader().put(INCLUDED, "#xini 1\nfinal x = 1\n");
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, OVERRIDING, XiniLanguageFeatures.create(), fixed)) {
+            assertThat(definition(fixture, 26)).isEmpty();
+        }
+        // b.xini is refused, so the document overrides what stands below it
+        final MapFileLoader disk = new MapFileLoader()
+                .put("file:///w/low.xini", "#xini 1\nx = 1\n")
+                .put(INCLUDED, "#xini 1\n#include 'low.xini'\nrequired x\n");
+        final String text = "#xini 1\n#include 'b.xini'\nx = 3\n";
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text, XiniLanguageFeatures.create(), disk)) {
+            final List<NavigationTarget> targets = definition(fixture, text.indexOf("x = 3"));
+            assertThat(targets).hasSize(1);
+            assertThat(targets.getFirst().file()).isEqualTo(fixture.file("file:///w/low.xini"));
+        }
+    }
+
+    @Test
     @DisplayName("an include path goes to the start of the included file, a missing one nowhere")
     void includePathGoesToFile() {
         final MapFileLoader disk = new MapFileLoader().put(INCLUDED, "#xini 1\nx = 1\n");
