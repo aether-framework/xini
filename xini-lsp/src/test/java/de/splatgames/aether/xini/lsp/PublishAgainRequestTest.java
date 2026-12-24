@@ -116,6 +116,20 @@ final class PublishAgainRequestTest {
     }
 
     @Test
+    @DisplayName("lets a quick fix name no version, until the document changes")
+    void fixesWithoutAVersion() {
+        final String mistake = "#xini 1.1\n#scripts allow\nslots = 1\na = ${ self.slost }\n";
+        this.client.change(MAIN, List.of(new LspContentChange(null, mistake)));
+        assertThat(this.fix()).contains("\"version\":2");
+
+        this.ask(MAIN);
+        assertThat(this.fix()).contains("\"newText\":\"slots\"").contains("\"version\":null");
+
+        this.client.change(MAIN, List.of(new LspContentChange(null, mistake + "b = 1\n")));
+        assertThat(this.fix()).contains("\"version\":3");
+    }
+
+    @Test
     @DisplayName("answers null for a document that is not open and for the library")
     void answersUnknownDocuments() {
         assertThat(this.ask("file:///w/other.xini")).isEqualTo("null");
@@ -132,6 +146,19 @@ final class PublishAgainRequestTest {
     private String ask(@NotNull final String uri) {
         final JsonValue params = Json.parse("{\"textDocument\": {\"uri\": \"" + uri + "\"}}");
         return Json.write(this.client.request("xini/publishAgain", params));
+    }
+
+    /**
+     * Asks for the quick fixes of the misspelled key in the fourth line of {@link #MAIN}.
+     *
+     * @return the answer as JSON
+     */
+    @NotNull
+    private String fix() {
+        final String place = "{\"line\": 3, \"character\": 13}";
+        final JsonValue params = Json.parse("{\"textDocument\": {\"uri\": \"" + MAIN + "\"}, \"range\": {\"start\": "
+                + place + ", \"end\": " + place + "}, \"context\": {\"diagnostics\": [], \"only\": [\"quickfix\"]}}");
+        return Json.write(this.client.request("textDocument/codeAction", params));
     }
 
     /**

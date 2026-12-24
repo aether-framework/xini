@@ -52,7 +52,7 @@ import java.util.function.Function;
  * handling; the one customization colours the server's {@code unit} token type like an enum constant.
  *
  * <p>Instances carry the immutable project roots held by the platform descriptor, the extension-provided plugin
- * directory and one stateless customization. They are safe for the platform's concurrent client queries.
+ * directory and one customization. They are safe for the platform's concurrent client queries.
  *
  * @author Erik Pförtner
  * @since 0.1.0

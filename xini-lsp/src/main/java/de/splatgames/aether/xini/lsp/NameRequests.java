@@ -20,6 +20,8 @@ import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.ide.FilePosition;
 import de.splatgames.aether.nodes.ide.FileRange;
 import de.splatgames.aether.nodes.ide.rename.RenameResult;
+import de.splatgames.aether.nodes.json.rpc.RpcErrorCodes;
+import de.splatgames.aether.nodes.json.rpc.RpcException;
 import de.splatgames.aether.nodes.lsp.LspRequestContext;
 import de.splatgames.aether.nodes.lsp.convert.PositionConverter;
 import de.splatgames.aether.nodes.lsp.protocol.LspPosition;
@@ -34,6 +36,7 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -83,6 +86,8 @@ final class NameRequests {
      * @param context the context of the request
      * @return the places by address and position, none when no name is there, or {@code null} for a document that is
      *         unknown
+     * @throws RpcException if a closed file of the answer has another text on the disk by now; the next request reads
+     *                      it again
      */
     @Blocking
     @Nullable
@@ -108,6 +113,7 @@ final class NameRequests {
             places.add(new NameUsesCodec.Place(context.uriOf(range.file()), positions.toRange(range.range()),
                     place.inactive()));
         }
+        requireCurrent(converters.keySet(), context);
         return new NameUsesCodec.Answer(places, uses.reason());
     }
 
@@ -118,6 +124,8 @@ final class NameRequests {
      * @param context the context of the request
      * @return the addresses of the files, or {@code null} for a document that is unknown and for a rename that is
      *         refused
+     * @throws RpcException if a closed file of the answer has another text on the disk by now; the next request reads
+     *                      it again
      */
     @Blocking
     @Nullable
@@ -128,7 +136,25 @@ final class NameRequests {
                 instanceof final RenameResult.Edits edits)) {
             return null;
         }
+        requireCurrent(edits.edit().files(), context);
         return edits.edit().files().stream().map(context::uriOf).toList();
+    }
+
+    /**
+     * Ends a request whose answer rests on an old text of a closed file.
+     *
+     * <p>An editor that does not watch files never reports such a change, and the places of the answer would point at
+     * other characters. The server forgets the old texts here, so the same request succeeds when it is sent again.
+     *
+     * @param files the files of the answer
+     * @param context the context of the request, outside the action of {@link LspRequestContext#inFile}
+     * @throws RpcException if a closed file has another text on the disk
+     */
+    @Blocking
+    static void requireCurrent(@NotNull final Collection<FileId> files, @NotNull final LspRequestContext context) {
+        if (!context.changedOnDisk(files).isEmpty()) {
+            throw new RpcException(RpcErrorCodes.CONTENT_MODIFIED, "content modified");
+        }
     }
 
     /**

@@ -144,7 +144,12 @@ public final class XiniServer {
      *
      * <p>{@code xini/publishAgain} with {@code {"textDocument": {"uri": string}}} is for an editor that counts a new
      * version of a document without a change of its text, and answers {@code null}. The server sends the diagnostics of
-     * the document again. They and all later ones name no version until the editor changes, closes or opens it.
+     * the document again. They and all later ones name no version until the editor changes, closes or opens it, and
+     * neither do the edits of quick fixes and renames. An editor waits for the answer before it asks for an edit.
+     *
+     * <p>{@code xini/keyOverrides}, {@code xini/uses} and {@code xini/renameFiles} end with the error
+     * {@code ContentModified} when a closed file of the answer has another text on the disk than the server read, which
+     * an editor that watches no files does not report. The same request succeeds when it is sent again.
      *
      * @param features immutable language registration
      * @return a new server builder

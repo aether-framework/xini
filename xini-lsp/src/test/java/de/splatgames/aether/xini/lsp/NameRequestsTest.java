@@ -35,6 +35,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -97,6 +98,39 @@ final class NameRequestsTest {
         }
     }
 
+    @Test
+    @DisplayName("both requests end when a closed file changed on the disk, and the next ones read it again")
+    void changedOnDisk() throws IOException {
+        try (LspTestClient client = this.start()) {
+            assertThat(this.ask(client, "xini/uses", "steps.xini", 17, null))
+                    .contains("W/walker.xini\",\"range\":{\"start\":{\"line\":3,");
+            Files.writeString(this.folder.resolve("walker.xini"), WALKER.replace("a = ", "; one more line\na = "));
+            assertThat(this.failure(client, "xini/uses", null)).isEqualTo(-32801);
+            assertThat(this.ask(client, "xini/uses", "steps.xini", 17, null))
+                    .contains("W/walker.xini\",\"range\":{\"start\":{\"line\":4,");
+
+            assertThat(this.ask(client, "xini/renameFiles", "steps.xini", 17, "pace")).contains("W/walker.xini");
+            Files.writeString(this.folder.resolve("walker.xini"), WALKER);
+            assertThat(this.failure(client, "xini/renameFiles", "pace")).isEqualTo(-32801);
+            assertThat(this.ask(client, "xini/renameFiles", "steps.xini", 17, "pace")).contains("W/walker.xini");
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    /**
+     * Asks about the function and returns the error.
+     *
+     * @param client the client
+     * @param method the request
+     * @param name the new name, or {@code null} for none
+     * @return the code of the error
+     */
+    private int failure(@NotNull final LspTestClient client, @NotNull final String method,
+                        @Nullable final String name) {
+        return Objects.requireNonNull(client.requestRaw(method, this.params("steps.xini", 17, name)).error(), "error")
+                .code();
+    }
+
     /**
      * Asks about a place in the line 4 of a file.
      *
@@ -110,13 +144,26 @@ final class NameRequestsTest {
     @NotNull
     private String ask(@NotNull final LspTestClient client, @NotNull final String method, @NotNull final String file,
                        final int character, @Nullable final String name) {
+        return Json.write(client.request(method, this.params(file, character, name))).replace(this.uri(""), "W/");
+    }
+
+    /**
+     * Makes the parameters for a place in the line 4 of a file.
+     *
+     * @param file name of the file
+     * @param character character in the line, counted from 0
+     * @param name the new name, or {@code null} for none
+     * @return the parameters
+     */
+    @NotNull
+    private JsonObject params(@NotNull final String file, final int character, @Nullable final String name) {
         final JsonObject.Builder params = JsonObject.builder()
                 .put("textDocument", JsonObject.builder().put("uri", this.uri(file)).build())
                 .put("position", JsonObject.builder().put("line", 3).put("character", character).build());
         if (name != null) {
             params.put("newName", name);
         }
-        return Json.write(client.request(method, params.build())).replace(this.uri(""), "W/");
+        return params.build();
     }
 
     /**

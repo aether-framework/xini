@@ -22,10 +22,12 @@ import de.splatgames.aether.nodes.lsp.LspRequestContext;
 import de.splatgames.aether.nodes.lsp.convert.PositionConverter;
 import de.splatgames.aether.nodes.lsp.protocol.LspLocation;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Turns the places of one answer into addresses and positions, reading the lines of each file once.
@@ -71,6 +73,17 @@ final class Places {
         final Target target = this.targets.computeIfAbsent(place.file(), file -> new Target(this.context.uriOf(file),
                 Objects.requireNonNull(this.context.positions(file), "a file that was read has a text")));
         return new LspLocation(target.uri(), target.positions().toRange(place.range()));
+    }
+
+    /**
+     * Returns the files of all places so far.
+     *
+     * @return the files, each once
+     */
+    @NotNull
+    @Unmodifiable
+    Set<FileId> files() {
+        return Set.copyOf(this.targets.keySet());
     }
 
     /**

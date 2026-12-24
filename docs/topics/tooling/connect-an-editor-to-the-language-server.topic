@@ -141,8 +141,9 @@
             also lists uses in an <code>#if</code> branch that is not active, and in a value that a later line of the
             file replaces.</p>
         <p>One search takes five seconds and reads 256 files at most. If that is not enough, or a file cannot be read,
-            you get what was found. The request <code>xini/uses</code> also tells you that something may be missing. It
-            takes a <code>textDocument</code> and a <code>position</code> and answers:</p>
+            you get what was found, and the editor shows a message that says why uses may be missing. The request
+            <code>xini/uses</code> has the reason in its answer. It takes a <code>textDocument</code> and a
+            <code>position</code> and answers:</p>
         <code-block lang="json"><![CDATA[
 {
   "places": [
@@ -241,8 +242,8 @@
                 changes. Never ask for each key typed.</li>
             <li>While <code>complete</code> is <code>false</code>, ask again: each request gets further. Stop when the
                 answers no longer grow, because a limit was reached.</li>
-            <li>When a request ends with an error, such as <code>ContentModified</code> after a change of a document,
-                keep the last answer and ask again later.</li>
+            <li>When a request ends with an error, such as <code>ContentModified</code> after a change of a document or
+                of a closed file on the disk, keep the last answer and ask again later.</li>
         </list>
     </chapter>
     <chapter title="Build your own documentation view" id="documentation-request">
@@ -273,6 +274,8 @@
             sends <code>xini/publishAgain</code> with a <code>textDocument</code>. The answer is <code>null</code>.</p>
         <p>The server sends the messages of the document again, without a version. All later ones have none either, until
             the editor changes, closes or opens the document.</p>
+        <p>The edits of quick fixes and renames name no version either during that time. Wait for the answer before you
+            ask for one: an edit from before still names the old version.</p>
     </chapter>
     <chapter title="What the server does not offer" id="not-in-this-version">
         <p>Version %version% lacks these features. The editor shows no menu entry for them.</p>

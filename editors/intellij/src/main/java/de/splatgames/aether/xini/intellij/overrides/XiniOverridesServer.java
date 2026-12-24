@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.intellij.overrides;
 import com.intellij.codeInspection.ProblemHighlightType;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.platform.lsp.api.LspClient;
+import com.intellij.platform.lsp.api.customization.LspCodeActionsSupport;
 import com.intellij.platform.lsp.api.customization.LspDiagnosticsSupport;
 import kotlin.Unit;
 import org.eclipse.lsp4j.Diagnostic;
@@ -184,6 +185,9 @@ public interface XiniOverridesServer extends LanguageServer {
      * Asks which files a rename would change and waits for the answer. Nothing is changed. Needs a background thread
      * without read access.
      *
+     * <p>An error is asked about once more: the server answers with one when a closed file changed on the disk, and has
+     * read that file again by the next question.
+     *
      * @param client client of the server
      * @param file the document
      * @param line line of the name, counted from 0
@@ -198,18 +202,27 @@ public interface XiniOverridesServer extends LanguageServer {
                                 final int character, @NotNull final String name) {
         final NameParams params = new NameParams(client.getDocumentIdentifier(file), line, character, name);
         final AtomicReference<CompletableFuture<?>> sent = new AtomicReference<>();
-        final List<String> addresses = client.sendRequestSync(SEARCH_MILLIS, server -> {
-            final CompletableFuture<@Nullable List<String>> answer =
-                    ((XiniOverridesServer) server).filesOfRename(params);
-            sent.set(answer);
-            return answer;
-        });
-        if (addresses != null) {
-            return List.copyOf(addresses);
+        for (int attempt = 0; attempt < 2; attempt++) {
+            sent.set(null);
+            final List<String> addresses = client.sendRequestSync(SEARCH_MILLIS, server -> {
+                final CompletableFuture<@Nullable List<String>> answer =
+                        ((XiniOverridesServer) server).filesOfRename(params);
+                sent.set(answer);
+                return answer;
+            });
+            if (addresses != null) {
+                return List.copyOf(addresses);
+            }
+            // The platform returns nothing for a refusal and for no answer alike.
+            final CompletableFuture<?> answer = sent.get();
+            if (answer != null && answer.state() == Future.State.SUCCESS) {
+                return List.of();
+            }
+            if (answer == null || answer.state() != Future.State.FAILED) {
+                return null;
+            }
         }
-        // The platform returns nothing for a refusal and for no answer alike.
-        final CompletableFuture<?> answer = sent.get();
-        return answer != null && answer.state() == Future.State.SUCCESS ? List.of() : null;
+        return null;
     }
 
     /**
@@ -236,17 +249,79 @@ public interface XiniOverridesServer extends LanguageServer {
 
     /**
      * Asks for the messages of a document again and waits for nothing. The server gets the question between the changes
-     * of the document that came before and after it.
+     * of the document that came before and after it. The {@link Fixes} of the client wait for the answer.
      *
      * @param client client of a server that knows the document
      * @param file the document
      */
     static void publishAgain(@NotNull final LspClient client, @NotNull final VirtualFile file) {
         final Params params = new Params(client.getDocumentIdentifier(file));
+        final CompletableFuture<Void> pending = client.getDescriptor().getLspCustomization().getCodeActionsCustomizer()
+                instanceof final Fixes fixes ? fixes.answers.ask() : new CompletableFuture<>();
         client.sendNotification(server -> {
-            ((XiniOverridesServer) server).messagesAgain(params);
+            ((XiniOverridesServer) server).messagesAgain(params)
+                    .whenComplete((nothing, failure) -> pending.complete(null));
             return Unit.INSTANCE;
         });
+    }
+
+    /**
+     * The quick fixes and intentions of the language server.
+     *
+     * <p>After {@link #publishAgain} they wait a short time for the server. A fix that the server makes before it has
+     * read that question names a version of the document that the IDE no longer has, and the IDE would refuse it. The
+     * platform reads both properties in the background, right before it asks the server.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    final class Fixes extends LspCodeActionsSupport {
+
+        /**
+         * The questions to wait for.
+         */
+        @NotNull
+        private final PendingAnswers answers;
+
+        /**
+         * Creates the support.
+         */
+        public Fixes() {
+            this(new PendingAnswers());
+        }
+
+        /**
+         * Creates the support with a list of questions.
+         *
+         * @param answers the questions to wait for
+         */
+        Fixes(@NotNull final PendingAnswers answers) {
+            this.answers = answers;
+        }
+
+        /**
+         * Tells that the server is asked for the fixes of a problem, after a wait for a pending answer.
+         *
+         * @return always {@code true}
+         * @throws com.intellij.openapi.progress.ProcessCanceledException if the caller is cancelled while it waits
+         */
+        @Override
+        public boolean getQuickFixesSupport() {
+            this.answers.await();
+            return true;
+        }
+
+        /**
+         * Tells that the server is asked for the intentions at the caret, after a wait for a pending answer.
+         *
+         * @return always {@code true}
+         * @throws com.intellij.openapi.progress.ProcessCanceledException if the caller is cancelled while it waits
+         */
+        @Override
+        public boolean getIntentionActionsSupport() {
+            this.answers.await();
+            return true;
+        }
     }
 
     /**
