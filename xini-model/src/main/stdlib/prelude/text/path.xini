@@ -5,21 +5,39 @@
 //! A path is kept as it was written. Nothing here looks at the disk, so a path in a file says nothing about whether
 //! the file exists.
 //!
+//! Scripts cannot open, read or list files. They can only turn a path into a text.
+//!
 //! @author Erik Pförtner
 
 script {
     /// A path of the file system, kept as written. It is never empty. Nothing checks whether it exists.
     ///
-    /// Two paths are equal when their texts are: `/srv/app` and `/srv/app/` differ.
+    /// Declare the type: `home: path = /srv/app`. Quotes are needed only for blanks at the ends and for a `#` or `;`
+    /// after a blank. Write a Windows path in single quotes, `'C:\srv\new'`, because double quotes read `\n` as a
+    /// line break.
+    ///
+    /// Nothing is made absolute or shortened, and `~` and `..` stay as they are. Two paths are equal when their texts
+    /// are: `/srv/app` and `/srv/app/` differ.
+    ///
+    /// A script can compare two paths with `==` and turn one into a text with `to_string()` or `"\{self.home}/log"`.
+    /// It cannot make a path, so a computed path is a [string].
+    ///
+    /// Take [uri] for an address with a scheme, such as `https:`.
     ///
     /// ```xini
     /// #xini 1
     /// #scripts allow
     ///
-    /// [demo]
-    /// home: path = "/srv/app"
-    /// text = ${ self.home.to_string() } # "/srv/app"
+    /// [server]
+    /// home: path = /srv/app
+    /// log = ${ "\{self.home}/log/web.log" } # "/srv/app/log/web.log"
     /// ```
+    ///
+    /// The host reads it as a `java.nio.file.Path`, with `get("server.home", Path.class)`. Whether a relative path
+    /// starts at the right folder is up to the host.
+    ///
+    /// @see uri
+    /// @see string
     #[intrinsic]
     pub type path;
 }
