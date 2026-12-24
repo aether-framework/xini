@@ -108,7 +108,8 @@ final class HostDiagnostics {
                                 final boolean marks) {
         Objects.requireNonNull(diagnostic, "diagnostic");
         Objects.requireNonNull(load, "load");
-        final Diagnostic.Builder builder = Diagnostic.builder(diagnostic.severity(), marked(diagnostic.message(), marks))
+        final Message text = marked(diagnostic.message(), marks);
+        final Diagnostic.Builder builder = Diagnostic.builder(diagnostic.severity(), text)
                 .code(diagnostic.code());
         final Span anchor = diagnostic.anchorSpan();
         if (anchor != null && load.hostSpan(anchor) != null) {
