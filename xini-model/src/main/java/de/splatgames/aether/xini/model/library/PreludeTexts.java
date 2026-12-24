@@ -57,7 +57,7 @@ final class PreludeTexts {
 //!
 //! - Yes and no: [boolean], also written `bool`.
 //! - Numbers: [int] and [long], [float] and [double], and the types of an exact width from [i8] to [u64].
-//! - Numbers without a largest value: [bigint] for whole ones, [decimal] for prices and other exact fractions.
+//! - Numbers of any size, only to compare and to print: [bigint] and [decimal].
 //! - Text: [string], [char], [path] and [uri].
 //! - Several values: [List] and [Map].
 //! - A value that may be missing or an action that may fail: [Option], also written `string?`, and [Result].
