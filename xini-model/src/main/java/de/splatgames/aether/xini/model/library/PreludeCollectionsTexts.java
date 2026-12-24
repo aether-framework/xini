@@ -52,25 +52,69 @@ final class PreludeCollectionsTexts {
 #module xini.prelude
 //! Methods of `List<T>`.
 //!
-//! A list keeps its order and counts positions from `0`. [List::push], [List::insert] and [List::remove] change the
-//! list itself, and the variable must be declared `let mut`; a copy taken before stays as it was. Every other method
-//! leaves the list as it is and returns a new value.
+//! [List::push], [List::insert] and [List::remove] change the list that a `let mut` variable holds. A copy taken
+//! before stays as it was. Every other method leaves the list as it is and returns a new value.
+//!
+//! Three groups cover most work: [List::filter], [List::map] and [List::sorted] make a new list, [List::fold],
+//! [List::sum] and [List::join] make one value of it, and [List::find], [List::any] and [List::contains] ask a
+//! question about it.
 //!
 //! Some methods take a function. They call it in the order of the elements, and a trap in it stops the script.
+//!
+//! [List::get], [List::first] and [List::last] return `None` when there is no element. `xs[i]` traps instead.
 //!
 //! @author Erik Pförtner
 
 script {
     /// Values of one type in a fixed order, counted from `0`.
     ///
+    /// A file writes a list in brackets, with commas between the elements: `[80, 443]`. It may span several lines,
+    /// hold comments and end with a comma. Texts need quotes, and every element has the same type. Write the type of
+    /// an empty list, `ports: List<int> = []`: without it a file takes `[]` for a list of texts, and a script reports
+    /// an error.
+    ///
+    /// The order is the one you write, and a value may occur more than once. No method sorts or removes duplicates
+    /// unless you ask for it.
+    ///
+    /// `xs[0]` reads an element and traps with `XINI3004` when there is none at that position. [List::get] gives
+    /// `None` instead. Negative positions do not count from the end; use [List::last].
+    ///
+    /// `for x in xs { }` walks the elements, and `for (i, x) in xs.enumerate() { }` their positions as well. The loop
+    /// walks the list as it was at the start, even when its body changes the variable.
+    ///
+    /// A list is a value of its own. `let mut b = a` gives a second list, and `b.push(1)` or `b[0] = 1` leaves `a` as
+    /// it was. Only a `let mut` variable can change; the value of a key cannot.
+    ///
+    /// Two lists are equal when they have the same length and equal elements at every position. There is no `<` for
+    /// lists.
+    ///
+    /// Take a [Map] to find values by a name.
+    ///
     /// ```xini
     /// #xini 1
     /// #scripts allow
     ///
-    /// [demo]
-    /// ports: List<int> = [80, 443]
-    /// second = ${ self.ports[1] } # 443
+    /// [server]
+    /// ports: List<int> = [8080, 443, 8443]
+    /// first = ${ self.ports[0] } # 8080
+    /// secure = ${ self.ports.filter(|p| p != 8080).sorted() } # [443, 8443]
+    /// text = ${ self.ports.map(|p| p.to_string()).join(", ") } # "8080, 443, 8443"
     /// ```
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [game]
+    /// maps: List<string> = ["harbour", "castle"]
+    /// rotation = ${ let mut all = self.maps; all.push("desert"); all } # ["harbour", "castle", "desert"]
+    /// count = ${ self.maps.len() } # 2
+    /// ```
+    ///
+    /// The host reads it as a `java.util.List` that cannot be changed, with `getList("server.ports", Integer.class)`.
+    ///
+    /// @see Map
+    /// @see string::split
     #[intrinsic]
     pub type List<T>;
 
@@ -111,7 +155,8 @@ script {
 
         /// Returns the element at position `i`, or `None` when the list has no such position.
         ///
-        /// Use `xs[i]` when a missing position is a mistake: it traps where `get` gives `None`.
+        /// Use `xs[i]` when a missing position is a mistake: it traps where `get` gives `None`. A negative position
+        /// gives `None` too.
         ///
         /// Cost: steps 1; allocation 1 + fields.
         ///
@@ -267,6 +312,8 @@ script {
         fn all(self, p: fn(T) -> bool) -> bool;
 
         /// Returns the elements for which `p` is `true`, in their order.
+        ///
+        /// Calls `p` once for each element. When none matches, the result is an empty list.
         ///
         /// Cost: steps 1 + elements walked + function calls; allocation 1 + elements of the result.
         ///
@@ -463,6 +510,8 @@ script {
 
         /// Returns the results of calling `f` for every element, in order.
         ///
+        /// The result is as long as this list, and its elements may have another type.
+        ///
         /// Cost: steps 1 + elements walked + function calls; allocation 1 + elements of the result.
         ///
         /// ```xini
@@ -480,6 +529,8 @@ script {
         fn map<U>(self, f: fn(T) -> U) -> List<U>;
 
         /// Calls `f` for every element and returns the elements of all the lists it gives, in order.
+        ///
+        /// An empty list from `f` leaves the element out, so one call can both change elements and drop some.
         ///
         /// Cost: steps 1 + elements walked + function calls + elements of the returned lists; allocation 1 + elements
         /// of the result.
@@ -597,6 +648,8 @@ script {
 
         /// Returns the strings in order as one string, with `sep` between them. An empty list gives `""`.
         ///
+        /// It works on a `List<string>` only. Turn other elements into texts first: `xs.map(|x| x.to_string())`.
+        ///
         /// Cost: steps 1 + elements or UTF-16 units walked; allocation UTF-16 length of the result.
         ///
         /// ```xini
@@ -690,27 +743,66 @@ script {
 //! Maps from keys to values.
 //!
 //! A map keeps the order in which its keys were added. [Map::insert] and [Map::remove] change the map itself, and the
-//! variable must be declared `let mut`; a copy taken before stays as it was.
-//! Every other method leaves the map as it is.
+//! variable must be declared `let mut`; a copy taken before stays as it was. Every other method leaves the map as it
+//! is.
+//!
+//! [Map::get] returns `None` for a missing key, while `m[k]` traps. [Map::keys], [Map::values] and [Map::entries] turn
+//! a map into a list, which has the methods for sorting and searching. [Map::merge] lays one map over another, such as
+//! own settings over defaults.
 //!
 //! @author Erik Pförtner
 
 script {
     /// Values that are found by a key. Each key occurs once, and the entries keep the order in which they were added.
     ///
-    /// The keys of a map in a file are texts. In a script they may also be integers, `bool`, characters, durations,
-    /// sizes, quantity types and enums without fields.
+    /// A file writes a map in braces: `{ web = 100, "api.v2" = 20 }`. The keys are texts, and one that is no plain
+    /// name needs quotes. A key that occurs twice is an error.
     ///
-    /// Two maps are equal when they have equal entries in the same order.
+    /// A script writes `["web": 100, "api": 20]`, and `[:]` for an empty map. When a key occurs twice there, the last
+    /// value counts. Keys in a script may also be integers, `bool`, characters, durations, sizes, quantity types and
+    /// enums without fields. Such a map stays inside the script: the value of a key needs texts as keys.
+    ///
+    /// Keys are compared exactly, so `"web"` and `"Web"` are two keys.
+    ///
+    /// `m["web"]` reads a value and traps with `XINI3005` when the key is missing. [Map::get] gives `None` instead,
+    /// and `m.get("web") ?? 10` puts a default in its place. In a `let mut` variable `m["web"] = 5` sets a value or
+    /// adds the key.
+    ///
+    /// `for (k, v) in m { }` walks the entries in their order. A new value leaves a key at its place; a key that was
+    /// removed and added again comes last. For another order sort the keys: `m.keys().sorted()`.
+    ///
+    /// A map is a value of its own: after `let mut b = a`, a change of `b` leaves `a` as it was.
+    ///
+    /// Two maps are equal when they have equal entries in the same order. The same entries in another order are not
+    /// equal.
+    ///
+    /// When the names are known beforehand and each has its own type, a section with one key each fits better. It
+    /// checks the names, which a map does not.
     ///
     /// ```xini
     /// #xini 1
     /// #scripts allow
     ///
-    /// [demo]
-    /// limits: Map<string, int> = { web = 100, api = 20 }
-    /// api = ${ self.limits["api"] } # 20
+    /// [limits]
+    /// requests: Map<string, int> = { web = 100, api = 20 }
+    /// api = ${ self.requests["api"] } # 20
+    /// mail = ${ self.requests.get("mail") ?? 10 } # 10
     /// ```
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [shop]
+    /// prices: Map<string, int> = { tea = 4, coffee = 6 }
+    /// winter = ${ self.prices.merge(["tea": 5, "punch": 7]) } # {tea = 5, coffee = 6, punch = 7}
+    /// names = ${ self.winter.keys().sorted().join(", ") } # "coffee, punch, tea"
+    /// ```
+    ///
+    /// The host reads it as a `java.util.Map` with `String` keys in the order of the file, which cannot be changed:
+    /// `getMap("limits.requests", Integer.class)`.
+    ///
+    /// @see List
     #[intrinsic]
     pub type Map<K, V>;
 
@@ -767,6 +859,8 @@ script {
         fn get(self, k: K) -> V?;
 
         /// Returns whether the map has the key `k`.
+        ///
+        /// To read the value as well, take [Map::get], which answers both questions in one call.
         ///
         /// Cost: steps 1 + elements or UTF-16 units walked; allocation 0.
         ///
@@ -833,7 +927,7 @@ script {
 
         /// Returns the entries of both maps. For a key that both have, the value of `other` wins.
         ///
-        /// A key keeps the place at which it was added first.
+        /// A key keeps the place at which it was added first. Neither of the two maps changes.
         ///
         /// Cost: steps 1 + elements or UTF-16 units walked; allocation 1 + 2 per entry of the result.
         ///
@@ -886,7 +980,8 @@ script {
 
         /// Gives the key `k` the value `v` in the map that a `let mut` variable holds.
         ///
-        /// A key that is already there keeps its place and gets the new value. A new key is added at the end.
+        /// A key that is already there keeps its place and gets the new value. A new key is added at the end. Writing
+        /// `m[k] = v` does the same.
         ///
         /// Cost: steps 1 + elements or UTF-16 units walked; allocation min(16, 1 + size) per container on the path.
         ///

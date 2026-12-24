@@ -152,7 +152,7 @@ script {
 
         /// Returns the result, or `d` when the operation failed.
         ///
-        /// `d` is computed in every case.
+        /// `d` is computed in every case. Write `r ?? d` to compute it only when it is needed.
         ///
         /// Cost: steps 1; allocation 0.
         ///
