@@ -132,6 +132,8 @@
             <li><code>#scripts allow</code> has a kind of its own, <code>quickfix.scripts.allow</code>. It is never
                 preferred, and the program that loads the file must still grant scripts.</li>
             <li>A file at the INI level has no quick fixes.</li>
+            <li>For selected statements of a script, <control>Surround with 'if'</control> has the kind
+                <code>refactor.rewrite</code>. Its condition is <code>todo()</code> until you write one.</li>
         </list>
     </chapter>
     <chapter title="Find every use of a name" id="find-usages">

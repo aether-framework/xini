@@ -83,7 +83,12 @@ public final class XiniEnterAfterBrace extends EnterHandlerDelegateAdapter {
             final HighlighterIterator comment = XiniTypingContext.tokensAt(editor, next);
             if (!XiniElementTypes.COMMENTS.contains(comment.getTokenType()) || comment.getEnd() < end
                     || document.getLineNumber(comment.getEnd() - 1) != document.getLineNumber(next)) {
-                return Result.Continue;
+                if (kind != XiniKind.L_BRACE || !isWhole(editor, next, end)
+                        || XiniBracketLayout.hasOwnCloser(editor, opener)) {
+                    return Result.Continue;
+                }
+                document.insertString(end, closer(editor, opener));
+                return Result.DefaultForceIndent;
             }
             // The comment says something about the line of the bracket and stays there.
             caret.set(end);
@@ -91,8 +96,45 @@ public final class XiniEnterAfterBrace extends EnterHandlerDelegateAdapter {
         if (XiniBracketLayout.hasOwnCloser(editor, opener)) {
             return Result.Default;
         }
-        document.insertString(end, "\n" + XiniTypingContext.indentOfLine(document,
-                XiniBracketLayout.statement(editor, opener)) + "}");
+        document.insertString(end, closer(editor, opener));
         return Result.DefaultForceIndent;
+    }
+
+    /**
+     * Writes the line that closes a block.
+     *
+     * @param editor editor with XINI
+     * @param opener start of the opening bracket
+     * @return a line break and the bracket below the statement of the block
+     */
+    @NotNull
+    private static String closer(@NotNull final Editor editor, final int opener) {
+        return "\n" + XiniTypingContext.indentOfLine(editor.getDocument(),
+                XiniBracketLayout.statement(editor, opener)) + "}";
+    }
+
+    /**
+     * Reports whether the rest of a line can become the whole content of a block.
+     *
+     * @param editor editor with XINI
+     * @param from start of the first token behind the opening bracket
+     * @param end end of the line
+     * @return {@code false} when it closes a bracket from before it, opens one, or ends within a token
+     */
+    private static boolean isWhole(@NotNull final Editor editor, final int from, final int end) {
+        final HighlighterIterator tokens = XiniTypingContext.tokensAt(editor, from);
+        int open = 0;
+        for (; !tokens.atEnd() && tokens.getStart() < end; tokens.advance()) {
+            final XiniKind kind = XiniTypingContext.kindAt(tokens);
+            if (XiniTypingContext.isOpener(kind)) {
+                open++;
+            } else if (XiniTypingContext.isCloser(kind) && --open < 0) {
+                return false;
+            }
+            if (tokens.getEnd() > end && !XiniElementTypes.WHITE_SPACE.contains(tokens.getTokenType())) {
+                return false;
+            }
+        }
+        return open == 0;
     }
 }

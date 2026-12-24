@@ -56,8 +56,12 @@ import java.util.regex.Pattern;
  *
  * <p>An answer counts as long as the open files have the same {@code #include} lines. Of a change in a closed file that
  * no open one includes the server learns nothing, not even when the editor reports it. So an answer older than
- * {@link #AGE} is renewed in the background while the user types or asks. What the found files say is read again for
- * each question.
+ * {@link #AGE} is renewed in the background while the user types or asks. A file that was closed counts with its text
+ * on disk, which the next request compares with the text that the editor had. What the found files say is read again
+ * for each question.
+ *
+ * <p>Only the background and a request that can be cancelled read files. An observation reads none, and nothing reads
+ * or parses while another document waits.
  *
  * <h2>Thread safety</h2>
  * Thread-safe. One thread searches, which ends when there is nothing to do.
@@ -146,28 +150,37 @@ public final class ClosedIncludingTexts implements IncludingTexts {
      * @throws NullPointerException if {@code context} is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
-    public synchronized void observe(@NotNull final FeatureContext context) {
+    public void observe(@NotNull final FeatureContext context) {
         Objects.requireNonNull(context, "context");
-        final Known before = this.texts.get(context.path());
-        final Known now = Known.of(context.text(), before, context.cancellation());
-        this.texts.put(context.path(), now);
+        final Place place = place(context);
         final Set<VfsPath> paths = new HashSet<>();
         for (final FileId file : context.analysis().openFiles()) {
             paths.add(context.analysis().path(file));
         }
-        final boolean _ = this.texts.keySet().retainAll(paths);
-        final Map<VfsPath, Known> open = Map.copyOf(this.texts);
-        final State _ = this.answer(context, open);
-        if (now.requests().equals(before == null ? Set.of() : before.requests())) {
-            return;
+        final Known earlier;
+        synchronized (this) {
+            earlier = this.texts.get(context.path());
         }
-        final List<Place> others;
-        synchronized (this.states) {
-            others = this.states.keySet().stream().filter(place -> !place.document().equals(context.path())
-                    && open.containsKey(place.document())).toList();
-        }
-        for (final Place other : others) {
-            final State _ = this.answer(other, open);
+        // a long text is read without the lock, which every other document waits for
+        final Known now = Known.of(context.path(), context.text(), earlier, context.cancellation());
+        synchronized (this) {
+            final Known before = this.texts.put(context.path(), now);
+            final boolean _ = this.texts.keySet().retainAll(paths);
+            final Map<VfsPath, Known> open = Map.copyOf(this.texts);
+            if (place != null) {
+                final State _ = this.answer(place, open);
+            }
+            if (now.requests().equals(before == null ? Set.of() : before.requests())) {
+                return;
+            }
+            final List<Place> others;
+            synchronized (this.states) {
+                others = this.states.keySet().stream().filter(other -> !other.document().equals(context.path())
+                        && open.containsKey(other.document())).toList();
+            }
+            for (final Place other : others) {
+                final State _ = this.answer(other, open);
+            }
         }
     }
 
@@ -195,23 +208,44 @@ public final class ClosedIncludingTexts implements IncludingTexts {
                 open.put(context.analysis().path(file), parsed.text());
             }
         }
+        final Place place = place(context);
+        if (place == null) {
+            return false;
+        }
+        final Map<VfsPath, Known> known = new HashMap<>();
+        synchronized (this) {
+            known.putAll(this.texts);
+        }
+        final boolean _ = known.keySet().retainAll(open.keySet());
+        open.forEach((path, text) -> known.put(path, Known.of(path, text, known.get(path),
+                context.cancellation())));
         final State state;
         synchronized (this) {
             // an observation on another thread knows less texts and must not come later
-            final Map<VfsPath, Known> known = new HashMap<>();
-            open.forEach((path, text) -> known.put(path,
-                    Known.of(text, this.texts.get(path), context.cancellation())));
-            state = this.answer(context, known);
-        }
-        if (state == null) {
-            return false;
+            state = this.answer(place, known);
         }
         final IncludingFiles.Found found;
+        final Map<VfsPath, Set<String>> closed;
         synchronized (this.states) {
             found = state.found;
+            closed = state.closed;
         }
         if (found == null || !found.complete()) {
             return true;
+        }
+        for (final Map.Entry<VfsPath, Set<String>> file : closed.entrySet()) {
+            if (spent.getAsBoolean()) {
+                return true;
+            }
+            if (!IncludingFiles.SHARED.isWritten(file.getKey(), file.getValue(), context.cancellation())) {
+                this.renew(place, state, found, known);
+                return true;
+            }
+        }
+        synchronized (this.states) {
+            if (found.equals(state.found) && state.closed.equals(closed)) {
+                state.closed = Map.of();
+            }
         }
         for (final VfsPath root : found.roots()) {
             context.cancellation().checkCancelled();
@@ -223,26 +257,22 @@ public final class ClosedIncludingTexts implements IncludingTexts {
     }
 
     /**
-     * Returns what is known about a document and starts a search if that is nothing or old.
+     * Returns the document of a request with the folders that are searched for it.
      *
      * @param context the context of the document
-     * @param open the texts of the open files
-     * @return the state, without an answer until the search has ended, or {@code null} without a folder to search
+     * @return the document in its workspace, or {@code null} without a folder to search
      */
     @Nullable
-    private State answer(@NotNull final FeatureContext context, @NotNull final Map<VfsPath, Known> open) {
-        final List<Path> folders = new ArrayList<>();
-        for (final VfsPath folder : context.folders()) {
-            final Path path = folder.resource().toPath();
-            if (path != null) {
-                folders.add(path);
-            }
-        }
-        return folders.isEmpty() ? null : this.answer(new Place(context.path(), List.copyOf(folders)), open);
+    private static Place place(@NotNull final FeatureContext context) {
+        final List<Path> folders = IncludingFiles.folders(context);
+        return folders.isEmpty() ? null : new Place(context.path(), folders);
     }
 
     /**
      * Returns what is known about a document in its workspace and starts a search if that is nothing or old.
+     *
+     * <p>It reads no file, because all documents wait for it. What a file says that was closed since the search is
+     * left to the next request.
      *
      * @param place the document and the folders
      * @param open the texts of the open files
@@ -252,50 +282,45 @@ public final class ClosedIncludingTexts implements IncludingTexts {
     private State answer(@NotNull final Place place, @NotNull final Map<VfsPath, Known> open) {
         final Map<VfsPath, Set<String>> includes = new HashMap<>();
         open.forEach((path, known) -> {
-            // a file without include lines changes no answer
-            if (!path.equals(place.document()) && !known.requests().isEmpty()) {
+            if (!path.equals(place.document())) {
                 includes.put(path, known.requests());
             }
         });
         final State state;
+        final Object task = new Object();
         synchronized (this.states) {
             state = this.states.computeIfAbsent(place, _ -> new State());
-            if (!includes.equals(state.includes)) {
-                // a file that was closed as it is on disk still includes the same files
-                if (state.found != null && !isOnlyClosed(state.includes, includes, open.keySet())) {
-                    state.found = null;
-                }
-                state.includes = includes;
-                state.isRunning = false;
-            }
+            state.follow(includes);
             final boolean isOld = state.found == null || this.clock.getAsLong() - state.time > AGE.toNanos();
-            if (state.isRunning || !isOld) {
+            if (state.task != null || !isOld) {
                 return state;
             }
-            state.isRunning = true;
+            state.task = task;
         }
         final List<IncludingFiles.Open> files = new ArrayList<>();
-        open.forEach((path, known) -> files.add(new IncludingFiles.Open(path, known.text())));
-        this.background.execute(() -> this.search(place, state, includes, files));
+        open.values().forEach(known -> files.add(known.file()));
+        this.background.execute(() -> this.search(place, state, task, files));
         return state;
     }
 
     /**
-     * Reports whether files were closed and nothing else happened to the include lines.
+     * Drops an answer that a closed file has made wrong and searches again.
      *
-     * @param before the include lines of the open files at the last question, or {@code null}
-     * @param now the include lines of the open files now
-     * @param open the open files, with and without include lines
-     * @return whether every file that is missing now is closed and has the same include lines on disk, so that the
-     *         same files include the document
+     * @param place the document and the folders
+     * @param state the state of the document
+     * @param found the answer
+     * @param open the texts of the open files
      */
-    private static boolean isOnlyClosed(@Nullable final Map<VfsPath, Set<String>> before,
-                                        @NotNull final Map<VfsPath, Set<String>> now,
-                                        @NotNull final Set<VfsPath> open) {
-        return before != null && before.entrySet().containsAll(now.entrySet()) && before.entrySet().stream()
-                .filter(file -> !now.containsKey(file.getKey()))
-                .allMatch(file -> !open.contains(file.getKey())
-                        && IncludingFiles.isWritten(file.getKey(), file.getValue(), Cancellation.NONE));
+    private synchronized void renew(@NotNull final Place place, @NotNull final State state,
+                                    @NotNull final IncludingFiles.Found found,
+                                    @NotNull final Map<VfsPath, Known> open) {
+        synchronized (this.states) {
+            if (!found.equals(state.found)) {
+                return;
+            }
+            state.forget();
+        }
+        final State _ = this.answer(place, open);
     }
 
     /**
@@ -303,41 +328,41 @@ public final class ClosedIncludingTexts implements IncludingTexts {
      *
      * @param place the document and the folders
      * @param state receives the answer
-     * @param includes the include lines of the open files
+     * @param task the search
      * @param open the open files
      */
-    private void search(@NotNull final Place place, @NotNull final State state,
-                        @NotNull final Map<VfsPath, Set<String>> includes,
+    private void search(@NotNull final Place place, @NotNull final State state, @NotNull final Object task,
                         @NotNull final List<IncludingFiles.Open> open) {
-        if (!this.isWanted(state, includes)) {
+        if (!this.isWanted(state, task)) {
             return;
         }
         final long since = System.nanoTime();
         IncludingFiles.Found found = null;
         try {
             found = IncludingFiles.SHARED.find(place.document(), open, place.folders(), Cancellation.NONE,
-                    () -> System.nanoTime() - since > LONGEST.toNanos());
+                    () -> System.nanoTime() - since > LONGEST.toNanos() || !this.isWanted(state, task));
         } finally {
             synchronized (this.states) {
-                if (this.isWanted(state, includes)) {
+                if (this.isWanted(state, task)) {
                     state.found = found;
+                    state.closed = Map.of();
                     state.time = this.clock.getAsLong();
-                    state.isRunning = false;
+                    state.task = null;
                 }
             }
         }
     }
 
     /**
-     * Reports whether an answer still belongs to what was asked last.
+     * Reports whether a search is still the one whose answer is wanted.
      *
      * @param state the state of the document
-     * @param includes the include lines of the open files
-     * @return whether nothing changed since
+     * @param task the search
+     * @return whether no other one took its place and nothing changed since
      */
-    private boolean isWanted(@NotNull final State state, @NotNull final Map<VfsPath, Set<String>> includes) {
+    private boolean isWanted(@NotNull final State state, @NotNull final Object task) {
         synchronized (this.states) {
-            return state.isRunning && includes.equals(state.includes);
+            return state.task == task;
         }
     }
 
@@ -369,18 +394,19 @@ public final class ClosedIncludingTexts implements IncludingTexts {
     }
 
     /**
-     * A text with the paths that its include lines name.
+     * An open file with the paths that its include lines name.
      *
-     * @param text the text
+     * @param file the file
      * @param requests the written paths
      * @author Erik Pförtner
      * @since 0.2.0
      */
-    private record Known(@NotNull SourceText text, @NotNull Set<String> requests) {
+    private record Known(@NotNull IncludingFiles.Open file, @NotNull Set<String> requests) {
 
         /**
          * Reads the include lines of a text, unless that was done before.
          *
+         * @param path the address of the file
          * @param text the text
          * @param before what is known about the file, or {@code null}
          * @param cancellation ends the work early
@@ -388,10 +414,13 @@ public final class ClosedIncludingTexts implements IncludingTexts {
          * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
          */
         @NotNull
-        private static Known of(@NotNull final SourceText text, @Nullable final Known before,
-                                @NotNull final Cancellation cancellation) {
-            return before != null && before.text().equals(text) ? before
-                    : new Known(text, IncludingFiles.requests(text, cancellation));
+        private static Known of(@NotNull final VfsPath path, @NotNull final SourceText text,
+                                @Nullable final Known before, @NotNull final Cancellation cancellation) {
+            if (before != null && before.file().text().equals(text)) {
+                return before;
+            }
+            final IncludingFiles.Open file = new IncludingFiles.Open(path, text);
+            return new Known(file, file.requests(cancellation));
         }
     }
 
@@ -410,11 +439,17 @@ public final class ClosedIncludingTexts implements IncludingTexts {
         private IncludingFiles.Found found;
 
         /**
-         * The include lines of the other open files that the answer belongs to, or {@code null} before the first
-         * question.
+         * The include lines of the other open files at the last question, also of those without one.
          */
-        @Nullable
-        private Map<VfsPath, Set<String>> includes;
+        @NotNull
+        private Map<VfsPath, Set<String>> open = Map.of();
+
+        /**
+         * The include lines of the files that were closed since the answer was found. The answer holds as long as they
+         * are the same on disk, which the next request looks up.
+         */
+        @NotNull
+        private Map<VfsPath, Set<String>> closed = Map.of();
 
         /**
          * When the answer was found.
@@ -422,15 +457,47 @@ public final class ClosedIncludingTexts implements IncludingTexts {
         private long time;
 
         /**
-         * Whether a search is on its way.
+         * The search that is on its way, or {@code null} without one.
          */
-        private boolean isRunning;
+        @Nullable
+        private Object task;
 
         /**
          * Creates a state without an answer.
          */
         private State() {
             // the first search fills it
+        }
+
+        /**
+         * Follows what happened to the other open files since the last question. Another include line ends the answer,
+         * a closed file is noted.
+         *
+         * @param now the include lines of the open files
+         */
+        private void follow(@NotNull final Map<VfsPath, Set<String>> now) {
+            final Map<VfsPath, Set<String>> before = new HashMap<>(this.closed);
+            before.putAll(this.open);
+            // a file that is opened without an include line adds no file to the answer
+            final boolean isSame = now.entrySet().stream()
+                    .allMatch(file -> file.getValue().equals(before.getOrDefault(file.getKey(), Set.of())));
+            if (!isSame) {
+                this.forget();
+            } else if (!now.keySet().containsAll(this.open.keySet())) {
+                this.task = null;
+            }
+            final boolean _ = before.keySet().removeAll(now.keySet());
+            this.closed = this.found == null ? Map.of() : Map.copyOf(before);
+            this.open = Map.copyOf(now);
+        }
+
+        /**
+         * Drops the answer and the search for one.
+         */
+        private void forget() {
+            this.found = null;
+            this.closed = Map.of();
+            this.task = null;
         }
     }
 }

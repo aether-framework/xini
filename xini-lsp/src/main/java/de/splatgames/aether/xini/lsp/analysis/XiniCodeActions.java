@@ -120,7 +120,10 @@ public final class XiniCodeActions implements CodeActionProvider {
                                     @NotNull final List<FileDiagnostic> diagnostics) {
         Objects.requireNonNull(context, "context");
         Objects.requireNonNull(diagnostics, "diagnostics");
-        if (!Objects.requireNonNull(request, "request").wants(CodeActionKind.QUICK_FIX) || diagnostics.isEmpty()) {
+        final boolean isFix = Objects.requireNonNull(request, "request").wants(CodeActionKind.QUICK_FIX)
+                && !diagnostics.isEmpty();
+        final boolean isSelection = !request.range().isEmpty() && request.wants(CodeActionKind.REFACTOR_REWRITE);
+        if (!isFix && !isSelection) {
             return List.of();
         }
         final FixGuard guard = new FixGuard(line -> {
@@ -130,9 +133,16 @@ public final class XiniCodeActions implements CodeActionProvider {
         });
         try (ChangeProof proof = new ChangeProof(context, new ProofTime(context.text().asString(), this.clock),
                 this.checked, guard)) {
-            final List<CodeAction> actions = new ArrayList<>(
-                    guard.all(() -> ProvenActions.actions(context, proof, diagnostics)));
-            actions.addAll(guard.all(() -> MistakeActions.actions(context, proof, this.including, diagnostics)));
+            final List<CodeAction> actions = new ArrayList<>();
+            if (isFix) {
+                actions.addAll(guard.all(() -> ProvenActions.actions(context, proof, diagnostics)));
+                actions.addAll(guard.all(() -> MistakeActions.actions(context, proof, this.including, diagnostics)));
+                // last, so that they take no time from the others, but in front of them
+                actions.addAll(0, guard.all(() -> ProvenActions.similar(context, proof, diagnostics, actions)));
+            }
+            if (isSelection) {
+                actions.addAll(guard.all(() -> SurroundActions.actions(context, proof, request.range())));
+            }
             return List.copyOf(actions);
         }
     }

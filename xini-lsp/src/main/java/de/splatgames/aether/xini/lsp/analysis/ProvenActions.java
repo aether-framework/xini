@@ -24,6 +24,7 @@ import de.splatgames.aether.nodes.ide.WorkspaceEdit;
 import de.splatgames.aether.nodes.ide.assist.CodeAction;
 import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
+import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -34,6 +35,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Offers the changes that are offered only after the changed file has been loaded, and the other changes at a name
@@ -79,6 +81,17 @@ final class ProvenActions {
     private static final String MISSING_RETURN = "XINI2325";
 
     /**
+     * Codes of the errors about a name that does not exist, for which the message may know a similar one.
+     */
+    @NotNull
+    private static final Set<String> UNKNOWN_NAMES = Set.of("XINI2201", "XINI2209", "XINI2501");
+
+    /**
+     * How the title of a change to another name begins.
+     */
+    private static final String CHANGE = "Change to `";
+
+    /**
      * How the title of every removal begins.
      */
     private static final String REMOVE = "Remove ";
@@ -94,8 +107,8 @@ final class ProvenActions {
      *
      * @param diagnostic the diagnostic that carries it
      * @param suggestion the suggestion
-     * @return whether it is a change at an unused name that is not certain, a conversion for a cast, or a change at a
-     *         missing return
+     * @return whether it is a change at an unused name that is not certain, a conversion for a cast, a change at a
+     *         missing return, or a similar name for one that does not exist
      * @throws NullPointerException if an argument is {@code null}
      */
     static boolean handles(@NotNull final Diagnostic diagnostic, @NotNull final Suggestion suggestion) {
@@ -103,11 +116,68 @@ final class ProvenActions {
         final boolean certain = Objects.requireNonNull(suggestion, "suggestion").applicability()
                 == Applicability.MACHINE_APPLICABLE;
         return code.equals(AS_CAST) || code.equals(MISSING_RETURN)
-                || !certain && (code.equals(UNUSED_VARIABLE) || code.equals(UNUSED_NAME));
+                || !certain && (code.equals(UNUSED_VARIABLE) || code.equals(UNUSED_NAME))
+                || isSimilar(diagnostic, suggestion);
     }
 
     /**
-     * Offers the changes of a place that this provider decides about.
+     * Reports whether a suggestion writes a similar name for one that does not exist.
+     *
+     * @param diagnostic the diagnostic that carries it
+     * @param suggestion the suggestion
+     * @return whether it is one that is not certain and changes nothing but a name in the file of the diagnostic
+     */
+    private static boolean isSimilar(@NotNull final Diagnostic diagnostic, @NotNull final Suggestion suggestion) {
+        final Span span = diagnostic.anchorSpan();
+        return UNKNOWN_NAMES.contains(String.valueOf(diagnostic.code())) && span != null
+                && suggestion.applicability() != Applicability.MACHINE_APPLICABLE && suggestion.edits().size() == 1
+                && suggestion.edits().getFirst().span().unit().equals(span.unit())
+                && suggestion.message().toPlainString().startsWith(CHANGE);
+    }
+
+    /**
+     * Offers similar names for those of a place that do not exist.
+     *
+     * <p>A name whose type does not fit is left out if there is another change for the mistake. The check takes what is
+     * left of the time of the request, and a name that was not checked is offered.
+     *
+     * @param context the context of the request
+     * @param proof the checks of the request
+     * @param diagnostics the diagnostics at the place
+     * @param others the other changes of the request
+     * @return the changes
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    static List<CodeAction> similar(@NotNull final FeatureContext context, @NotNull final ChangeProof proof,
+                                    @NotNull final List<FileDiagnostic> diagnostics,
+                                    @NotNull final List<CodeAction> others) {
+        Objects.requireNonNull(context, "context");
+        Objects.requireNonNull(proof, "proof");
+        Objects.requireNonNull(diagnostics, "diagnostics");
+        Objects.requireNonNull(others, "others");
+        final List<CodeAction> actions = new ArrayList<>();
+        for (final FileDiagnostic diagnostic : diagnostics) {
+            context.cancellation().checkCancelled();
+            final boolean isOnly = others.stream().noneMatch(other -> other.solved().contains(diagnostic));
+            for (final Suggestion suggestion : diagnostic.diagnostic().suggestions()) {
+                if (!isSimilar(diagnostic.diagnostic(), suggestion)
+                        || !suggestion.edits().getFirst().span().unit().equals(context.unit().id())
+                        || !isOnly && proof.guard().holds(() -> proof.misfits(suggestion.edits()))) {
+                    continue;
+                }
+                final TextEdit name = suggestion.edits().getFirst();
+                actions.add(CodeAction.of(XiniQuickFixes.titled(suggestion).title(), CodeActionKind.QUICK_FIX,
+                        WorkspaceEdit.builder().replace(context.file(), TextRange.of(name.span().start(),
+                                name.span().end()), name.replacement()).build()).withSolved(List.of(diagnostic)));
+            }
+        }
+        return actions;
+    }
+
+    /**
+     * Offers the changes of a place that this provider decides about, but for similar names.
      *
      * @param context the context of the request
      * @param proof the checks of the request
@@ -126,7 +196,8 @@ final class ProvenActions {
         for (final FileDiagnostic diagnostic : diagnostics) {
             context.cancellation().checkCancelled();
             for (final Suggestion suggestion : diagnostic.diagnostic().suggestions()) {
-                final Change change = handles(diagnostic.diagnostic(), suggestion) ? proof.guard().one(
+                final Change change = handles(diagnostic.diagnostic(), suggestion)
+                        && !isSimilar(diagnostic.diagnostic(), suggestion) ? proof.guard().one(
                         () -> Change.of(context, diagnostic.diagnostic(), suggestion)) : null;
                 if (change != null) {
                     changes.computeIfAbsent(change, _ -> new ArrayList<>()).add(diagnostic);

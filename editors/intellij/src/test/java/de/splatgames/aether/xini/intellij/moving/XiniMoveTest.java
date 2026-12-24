@@ -195,6 +195,25 @@ class XiniMoveTest {
     }
 
     @Test
+    @DisplayName("nothing that a list without its closing bracket would take in comes below it")
+    void unclosedListTakesNothingIn() {
+        final String group = "#if DEV\nc = 3\n#endif\n";
+        assertEquals("STAY", up("#xini 1.1\na = [1,\nb = 2\n|" + group));
+        assertEquals("STAY", down("#xini 1.1\na = [1,\n|b = 2\n" + group));
+        assertEquals("STAY", up("a = [1,\nb = 2\n  |c = 3\n"));
+        assertEquals("STAY", down("a = [1,\n|b = 2\n  c = 3\n"));
+        assertEquals("a = [1,\nc = 3\nb = [\n  2\n]\n", down("a = [1,\n|b = [\n  2\n]\nc = 3\n"));
+    }
+
+    @Test
+    @DisplayName("a comment behind a list without its closing bracket changes nothing about it")
+    void unclosedListWithComment() {
+        assertEquals("STAY", up("a = [1, ; note\nb = 2\n|\nc = 3\n"));
+        assertEquals("STAY", down("a = [1, ; note\n|\nb = 2\n"));
+        assertEquals("STAY", up("a = [1, ; note\nb = 2\n  |c = 3\n"));
+    }
+
+    @Test
     @DisplayName("the last line passes the one above it without a line break")
     void lastLine() {
         assertEquals("b = 2\na = 1", up("a = 1\n|b = 2"));

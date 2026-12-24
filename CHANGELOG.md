@@ -53,21 +53,31 @@ change what is marked experimental; each such change is listed here with the ste
 - A name that a script uses and nobody declares always gets fixes: create the local variable, parameter, constant, key
   or function, for a type the struct, enum, type alias or quantity type, and the missing variant, field or method of a
   type in the same file. The spelling decides the order, so `MAX_SPEED` begins with the constant. A similar name that
-  exists stands above all of these. The types come from the place, else the type is `int`. A variable that a loop or
+  exists stands above all of these, unless its type does not fit. The types come from the place, else the type is `int`. A variable that a loop or
   several branches write to is declared in front of them, and a comment stays with what it describes. A new variant
   also adds the arm that a `match` lacks then, a method that `string` does not have becomes a function that takes the
   value, and `Zed::new(1)` becomes `Zed { a: 1 }`.
+- A literal that only its quotes or its decimal places keep from the declared type is changed to that type: `"5"` becomes
+  `5`, `"true"` becomes `true`, and `5.0` becomes `5` for an `int`. A `required` key that no other file includes gets a
+  value of its own instead.
+- Statements that you select in a script can be put into an `if`, where that takes nothing from the lines behind them.
+  In IntelliJ IDEA the entry stands in the list of *Alt+Enter* and under *Code | Surround With* (`Ctrl+Alt+T`), and the
+  condition is selected so that you can type yours.
 - An unknown type of a key gets the fix that fits its value: a similar type, a new enum for a word, a new quantity type
   for `5km`, and `int` for `1`, because a struct or an enum cannot hold a number.
 - In a file of thousands of lines the first *Alt+Enter* shows more of its fixes at once: a check leaves out the plain
   keys that nothing else names. A type that is nearly the name of a public one in an included file gets that one first,
   and the title names the file.
+- *Alt+Enter* knows more mistakes that people bring from other languages: `let` for `var`, `val` and `const` in a block,
+  `Mode::Fast` for a lone `Fast`, a conversion for `n * 1.5`, `"n: \{n}"` for `"n: " + n`, `#` for a comment that begins
+  with `//` outside scripts, and `long` for an `int` whose number is too large. *Surround with `if`* also takes whole
+  statements directly in `${ }`.
 - More fixes for *Alt+Enter*: add the missing argument or remove the one too many; give a declaration the type of its
   value; move a `unit` out of `script { }`; write `s` for `5sec`; remove a match arm that never runs or the second line
   of a key; use the key that a deprecation recommends; write `string` for `String`. The editor applies each in memory
   first, in files of up to 4,000 lines, and offers it only when the mistake is gone, no new one has come, and all other
-  keys keep their modifiers and declared types. A request takes about half a second at most: the first change is always
-  checked, and what does not fit in the rest of the time comes with the next request at the same place. New code
+  keys keep their modifiers and declared types. The first change is always checked, two more have half a second, and further
+  ones a fifth of a second; the rest comes with the next request at the same place. New code
   contains `todo()` where you decide, for a value and for a body, and the first `todo()` is selected. A `unit` takes its
   comments along. Where another file
   of the workspace includes this one and names the key, function or constant, open or closed, a fix that would change
@@ -94,12 +104,13 @@ change what is marked experimental; each such change is listed here with the ste
   files stay as they are. A symbol that only the application or XINI sets cannot be renamed, and neither can one that a
   script reads in an inactive `#if` branch, because the name may mean something else there.
 - *Reformat Code* in IntelliJ IDEA lays out a XINI file; until now it always said the file was formatted already. It
-  works for the whole file and for selected lines, in the dialog, for folders, on save and before a commit, with the
-  indentation of your code style and of `.editorconfig`. Undo takes one step and the caret stays at its text. Where a
-  syntax error keeps lines as they are, a message names its line. A selection changes only the selected lines in every
-  editor, and a line beside them where a line break or a comma moves between the two. Scripts are laid out whether
-  `#scripts` allows them to run or not; where it does not, a script with an error stays as it is and the others are laid
-  out. A `#xini` line with only blanks in front of it moves to the start of the file.
+  works for the whole file and for selected lines, in the dialog, for folders, before a commit and on save, where XINI
+  is in the list of file types under *Tools | Actions on Save*, with the indentation of your code style and of
+  `.editorconfig`. Undo takes one step and the caret stays at its text. Where a syntax error keeps lines as they are, a
+  message names its line, and before a commit a notification names the file. A selection changes only the selected lines
+  in every editor, and a line beside them where a line break or a comma moves between the two. Scripts are laid out
+  whether `#scripts` allows them to run or not; where it does not, a script with an error stays as it is and the others
+  are laid out. A `#xini` line with only blanks in front of it moves to the start of the file.
 - The formatter no longer gives up on a whole file because of one comment without a safe place: it keeps that declaration
   as it is, formats the rest and reports `XINI7008`. Two comments no longer become one, and a unit without its closing
   brace no longer gets a comma.
@@ -177,6 +188,10 @@ change what is marked experimental; each such change is listed here with the ste
   stay in the comment. In front of a `{` or a statement that slipped to a deeper line, Backspace first goes back to the
   indentation of the line above and then joins the two lines. Behind a line comment and in a text block it joins
   nothing and removes one character at a time.
+- In IntelliJ IDEA lines within brackets take their place on Enter, on paste and with *Auto-Indent Lines*, also in a file
+  with mistakes and without the language server. Enter splits a string in a script and closes a `/*` comment or a block
+  that has text behind its `{`. *Complete Current Statement* (*Ctrl+Shift+Enter*) adds missing brackets, the block behind
+  `fn`, `if` or `while`, and the `;` at the end.
 - The errors of a file in IntelliJ IDEA are right again after the file was read again from the disk without a difference,
   for example after a `git checkout`. Before, they could be missing, or stay after the mistake was repaired in an
   included file. Quick fixes work again after it as well. Other editors that drop messages and refuse fixes in the same

@@ -168,7 +168,7 @@ final class XiniMove {
                 ? null : XiniUnit.at(near);
         if (unit == null || (down ? unit.first().getStartOffset() <= end : unit.end() > start)
                 || XiniContents.of(unit.first(), unit.end()).broken()
-                || leavesOpen(down ? above : XiniNodes.visible(unit.first(), false), down ? below : unit.first())
+                || unclosed(XiniUnit.code(down ? blank.getNode() : unit.first(), false), unit.first()) != null
                 // A file has to begin with its version line, if it has one.
                 || !down && unit.node() != null && XiniNodes.kindOf(unit.node()) == XiniKind.HEADER
                 // Behind a last line without a break, the blank line would be that break and so be gone.
@@ -227,7 +227,8 @@ final class XiniMove {
                 || mixesSections(first, moved, partner, passed)
                 || !keepsRegions(single ? first : null, moved, partner, passed)
                 || becomesValue(upper, down ? partner : last)
-                || joinsHeader(down ? first : partner, lower)) {
+                || joinsHeader(down ? first : partner, lower)
+                || extendsUnclosed(down ? first : partner, upper, lower, down ? partner : last)) {
             return Stay.INSTANCE;
         }
         return new Swap(line(text, first.first().getStartOffset()), line(text, last.end()) + 1,
@@ -360,33 +361,148 @@ final class XiniMove {
     }
 
     /**
-     * Reports whether something ends between two leaves without its closing bracket, so that only the parser's guess
-     * says where it ends.
+     * Reports whether a value or block without its closing bracket would take in code that comes to stand below it.
      *
-     * @param upper leaf above, or {@code null} at the start of the file
-     * @param lower leaf below, or {@code null} at the end of the file
-     * @return {@code true} when a node around the upper leaf only has an opening bracket and no closing one
+     * @param upperFirst first unit that comes to stand below
+     * @param upperLast last unit that comes to stand below
+     * @param lowerFirst first unit that comes to stand above
+     * @param lowerLast last unit that comes to stand above
+     * @return {@code true} when a condition or code further to the right comes below something without its closing
+     *         bracket
      */
-    private static boolean leavesOpen(@Nullable final ASTNode upper, @Nullable final ASTNode lower) {
-        ASTNode node = upper == null ? null : upper.getTreeParent();
-        while (node != null && (lower == null
-                || node.getStartOffset() + node.getTextLength() <= lower.getStartOffset())) {
-            int brackets = 0;
-            for (ASTNode child = node.getFirstChildNode(); child != null; child = child.getTreeNext()) {
-                ProgressManager.checkCanceled();
-                final XiniKind kind = XiniNodes.kindOf(child);
-                // As an operator, "<" and ">" need no partner.
-                if (kind != null && kind != XiniKind.LT && kind != XiniKind.GT) {
-                    brackets += XiniNodes.OPENING.containsValue(kind) ? 1
-                            : XiniNodes.OPENING.containsKey(kind) ? -1 : 0;
-                }
-            }
-            if (brackets > 0) {
+    private static boolean extendsUnclosed(@NotNull final XiniUnit upperFirst, @NotNull final XiniUnit upperLast,
+                                           @NotNull final XiniUnit lowerFirst, @NotNull final XiniUnit lowerLast) {
+        final ASTNode upperCode = firstCode(upperFirst.first(), upperLast.end());
+        final ASTNode lowerCode = firstCode(lowerFirst.first(), lowerLast.end());
+        // A comment is part of no value, so passing one changes nothing about what follows what.
+        return upperCode != null && lowerCode != null
+                && (takesIn(XiniUnit.code(upperFirst.first(), false), upperFirst.first(), lowerCode)
+                || takesIn(lastCode(lowerLast), XiniNodes.next(lowerLast.last()), upperCode)
+                || takesIn(lastCode(upperLast), XiniNodes.next(upperLast.last()),
+                        XiniUnit.code(lowerLast.last(), true)));
+    }
+
+    /**
+     * Reports whether something without its closing bracket would go on in the code that comes to stand below it.
+     *
+     * @param upper last code above, or {@code null} at the start of the file
+     * @param lower leaf that stands behind it now, or {@code null} at the end of the file
+     * @param code first leaf of the code that comes to stand below, or {@code null} for the end of the file
+     * @return {@code true} for a condition and for code further to the right than the line with the opening bracket
+     */
+    private static boolean takesIn(@Nullable final ASTNode upper, @Nullable final ASTNode lower,
+                                   @Nullable final ASTNode code) {
+        final ASTNode open = code == null ? null : unclosed(upper, lower);
+        return open != null && (startsCondition(code) || indent(code) > indent(open));
+    }
+
+    /**
+     * Returns the first leaf of code from a leaf on.
+     *
+     * @param first leaf to start with
+     * @param end where to stop
+     * @return the leaf, or {@code null} when only comments stand there
+     */
+    @Nullable
+    private static ASTNode firstCode(@NotNull final ASTNode first, final int end) {
+        final ASTNode leaf = XiniNodes.isComment(first) ? XiniUnit.code(first, true) : first;
+        return leaf == null || leaf.getStartOffset() >= end ? null : leaf;
+    }
+
+    /**
+     * Returns the last leaf of code up to the end of a unit.
+     *
+     * @param unit unit with code in it
+     * @return the leaf, or {@code null} when there is none
+     */
+    @Nullable
+    private static ASTNode lastCode(@NotNull final XiniUnit unit) {
+        return XiniNodes.isComment(unit.last()) ? XiniUnit.code(unit.last(), false) : unit.last();
+    }
+
+    /**
+     * Reports whether a conditional group starts with a leaf.
+     *
+     * @param leaf leaf of code
+     * @return {@code true} for the first leaf of a group
+     */
+    private static boolean startsCondition(@NotNull final ASTNode leaf) {
+        ASTNode node = leaf;
+        while (node != null && node.getStartOffset() == leaf.getStartOffset()) {
+            if (XiniNodes.kindOf(node) == XiniKind.CONDITIONAL_GROUP) {
                 return true;
             }
             node = node.getTreeParent();
         }
         return false;
+    }
+
+    /**
+     * Counts the characters before the first one on the line of a node that is not blank.
+     *
+     * @param node node of the tree
+     * @return the number of blanks and tabs
+     */
+    private static int indent(@NotNull final ASTNode node) {
+        final CharSequence text = node.getPsi().getContainingFile().getNode().getChars();
+        int start = node.getStartOffset();
+        while (start > 0 && text.charAt(start - 1) != '\n') {
+            start--;
+        }
+        int end = start;
+        while (end < text.length() && (text.charAt(end) == ' ' || text.charAt(end) == '\t')) {
+            end++;
+        }
+        return end - start;
+    }
+
+    /**
+     * Returns what ends between two leaves without its closing bracket, so that only the parser's guess says where it
+     * ends.
+     *
+     * @param upper last code above, or {@code null} at the start of the file
+     * @param lower leaf below, or {@code null} at the end of the file
+     * @return the innermost opening bracket around the upper leaf without a closing one, or {@code null}
+     */
+    @Nullable
+    private static ASTNode unclosed(@Nullable final ASTNode upper, @Nullable final ASTNode lower) {
+        ASTNode node = upper == null ? null : upper.getTreeParent();
+        while (node != null && (lower == null
+                || node.getStartOffset() + node.getTextLength() <= lower.getStartOffset())) {
+            final ASTNode open = openBracket(node);
+            if (open != null) {
+                return open;
+            }
+            node = node.getTreeParent();
+        }
+        return null;
+    }
+
+    /**
+     * Returns the first opening bracket of a node that has more of them than closing ones.
+     *
+     * @param node composite
+     * @return the bracket, or {@code null} when every bracket is closed
+     */
+    @Nullable
+    static ASTNode openBracket(@NotNull final ASTNode node) {
+        int brackets = 0;
+        ASTNode first = null;
+        for (ASTNode child = node.getFirstChildNode(); child != null; child = child.getTreeNext()) {
+            ProgressManager.checkCanceled();
+            final XiniKind kind = XiniNodes.kindOf(child);
+            // As an operator, "<" and ">" need no partner.
+            if (kind == null || kind == XiniKind.LT || kind == XiniKind.GT) {
+                continue;
+            }
+            if (XiniNodes.OPENING.containsValue(kind)) {
+                brackets++;
+                first = first == null ? child : first;
+            } else if (XiniNodes.OPENING.containsKey(kind)) {
+                brackets--;
+            }
+        }
+        return brackets > 0 ? first : null;
     }
 
     /**

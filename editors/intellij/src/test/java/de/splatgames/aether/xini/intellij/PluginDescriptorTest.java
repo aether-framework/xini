@@ -153,6 +153,7 @@ class PluginDescriptorTest {
             "lang.commenter, implementationClass, typing.XiniCommenter",
             "lang.braceMatcher, implementationClass, typing.XiniBraceMatcher",
             "lang.quoteHandler, implementationClass, typing.XiniQuoteHandler",
+            "lang.surroundDescriptor, implementationClass, XiniSurroundDescriptor",
             "lineIndentProvider, implementation, typing.XiniLineIndentProvider",
             "enterBetweenBracesDelegate, implementationClass, typing.XiniEnterBetweenBraces",
             "typingActionsExtension, implementation, typing.XiniTypingActions",
@@ -171,7 +172,7 @@ class PluginDescriptorTest {
     }
 
     @Test
-    @DisplayName("Enter has a handler for comments and one for open brackets")
+    @DisplayName("Enter has a handler for comments, one for open brackets and one for strings")
     void enterHandlers() throws Exception {
         final NodeList nodes = plugin.getElementsByTagName("enterHandlerDelegate");
         final List<String> names = new ArrayList<>();
@@ -180,7 +181,7 @@ class PluginDescriptorTest {
             names.add(Class.forName(name, false, PluginDescriptorTest.class.getClassLoader()).getSimpleName());
         }
 
-        assertEquals(List.of("XiniEnterInComment", "XiniEnterAfterBrace"), names);
+        assertEquals(List.of("XiniEnterInComment", "XiniEnterAfterBrace", "XiniEnterInString"), names);
     }
 
     @Test
@@ -238,7 +239,8 @@ class PluginDescriptorTest {
     void languageKeys() {
         for (final String tag : List.of("fileType", "lang.parserDefinition", "lang.syntaxHighlighterFactory",
                 "psi.referenceContributor", "lang.psiStructureViewFactory", "lang.commenter", "lang.braceMatcher",
-                "lang.quoteHandler", "completion.contributor", "enterBetweenBracesDelegate", "codeInsight.lineMarkerProvider")) {
+                "lang.quoteHandler", "lang.surroundDescriptor", "completion.contributor", "enterBetweenBracesDelegate",
+                "codeInsight.lineMarkerProvider")) {
             assertEquals("XINI", only(tag).getAttribute("language"), tag);
         }
         assertEquals("XINI", XiniPsiLanguage.INSTANCE.getID());

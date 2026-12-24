@@ -16,7 +16,13 @@
 
 package de.splatgames.aether.xini.intellij.check;
 
+import com.intellij.CodeStyleBundle;
+import com.intellij.codeInsight.actions.ReformatCodeProcessor;
+import com.intellij.codeInsight.actions.onSave.FormatOnSaveOptions;
 import com.intellij.formatting.service.AsyncDocumentFormattingService;
+import com.intellij.formatting.service.StructuredAsyncDocumentFormatting;
+import com.intellij.notification.Notification;
+import com.intellij.notification.Notifications;
 import com.intellij.openapi.actionSystem.ActionManager;
 import com.intellij.openapi.actionSystem.ActionPlaces;
 import com.intellij.openapi.actionSystem.ActionUiKind;
@@ -26,6 +32,8 @@ import com.intellij.openapi.actionSystem.DataContext;
 import com.intellij.openapi.actionSystem.IdeActions;
 import com.intellij.openapi.actionSystem.ex.ActionUtil;
 import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.command.CommandEvent;
+import com.intellij.openapi.command.CommandListener;
 import com.intellij.openapi.command.CommandProcessor;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.command.undo.UndoManager;
@@ -35,17 +43,26 @@ import com.intellij.openapi.editor.RangeMarker;
 import com.intellij.openapi.editor.actionSystem.EditorActionManager;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.fileEditor.FileEditorManager;
+import com.intellij.openapi.progress.CoroutinesKt;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiFile;
+import com.intellij.psi.PsiManager;
 import com.intellij.psi.codeStyle.CodeStyleManager;
+import com.intellij.util.messages.MessageBusConnection;
+import kotlin.coroutines.EmptyCoroutineContext;
+import kotlinx.coroutines.BuildersKt;
 import org.jetbrains.annotations.NotNull;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Checks that Reformat Code lays out a XINI file, or says why not.
@@ -77,6 +94,12 @@ final class FormattingChecks {
     @NotNull
     private static final String GOOD = "#xini 1.1\n#scripts allow\nscript {\n    fn a() -> int {\n        1\n    }\n"
             + "    fn b() -> int {\n        2\n    }\n}\nport = 1\n";
+
+    /**
+     * Name of the platform's step before a commit.
+     */
+    @NotNull
+    private static final String BEFORE_COMMIT = CodeStyleBundle.message("process.reformat.code.before.commit");
 
     /**
      * Check that counts the failures.
@@ -124,6 +147,8 @@ final class FormattingChecks {
             this.checkMistakes();
             this.checkIndents();
             this.checkWaiting();
+            this.checkSaving();
+            this.checkCommit();
         } finally {
             System.clearProperty(AS_WITH_SCREEN);
         }
@@ -162,6 +187,19 @@ final class FormattingChecks {
             this.expectHint("an edit while the server starts is named", RecordedHints.ERRORS,
                     "Not formatted: the text changed in the meantime");
             this.expectText("an edit while the server starts stays", typed, BAD + "late = 2\n");
+
+            final Editor saved = this.open("saved-late.xini", GOOD);
+            this.stopServer(saved);
+            this.onSave(() -> this.save(saved, BAD, GOOD, "a save starts a server that does not run"));
+
+            final Editor committed = this.open("committed-late.xini", BAD);
+            this.stopServer(committed);
+            this.commit(List.of(committed.getVirtualFile()));
+            this.expectNow("a commit starts a server that does not run", committed.getVirtualFile(), GOOD);
+
+            final Editor edited = this.open("commit-edited.xini", BAD);
+            this.stopServer(edited);
+            this.checkEditedCommit(edited);
         } finally {
             System.clearProperty(AS_WITH_SCREEN);
         }
@@ -333,6 +371,178 @@ final class FormattingChecks {
                 }));
         this.check.expect("a closed file is formatted while the platform waits", document.getText().equals(GOOD),
                 document.getText());
+    }
+
+    /**
+     * Checks a save that formats, as the settings under Actions on Save switch it on.
+     *
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkSaving() throws Exception {
+        this.onSave(() -> {
+            this.save(this.open("saved.xini", "#xini 1.1\n"), BAD, GOOD, "a save formats the file");
+            this.save(this.open("saved-broken.xini", "#xini 1.1\n"), "#xini 1.1\nport   =   [1   2\nz   =   3\n",
+                    "#xini 1.1\nport = [1   2\nz = 3\n", "a save keeps a list without its bracket");
+        });
+    }
+
+    /**
+     * Runs a check while a save formats.
+     *
+     * @param check the check
+     * @throws Exception if the check fails to run
+     */
+    private void onSave(@NotNull final CheckClock.Step check) throws Exception {
+        final FormatOnSaveOptions options = FormatOnSaveOptions.getInstance(this.project);
+        options.setRunOnSaveEnabled(true);
+        try {
+            check.run();
+        } finally {
+            options.setRunOnSaveEnabled(false);
+        }
+    }
+
+    /**
+     * Changes the text of a file, saves everything and expects the text on the disk.
+     *
+     * @param editor the editor of the file
+     * @param text the new text
+     * @param expected the text after the save
+     * @param expectation what is checked
+     * @throws Exception if the IDE cannot answer
+     */
+    private void save(@NotNull final Editor editor, @NotNull final String text, @NotNull final String expected,
+                      @NotNull final String expectation) throws Exception {
+        final Path path = editor.getVirtualFile().toNioPath();
+        RecordedHints.ERRORS.clear();
+        RecordedHints.VISIBLE.clear();
+        ApplicationManager.getApplication().invokeAndWait(() -> {
+            WriteCommandAction.runWriteCommandAction(this.project, () -> editor.getDocument().setText(text));
+            FileDocumentManager.getInstance().saveAllDocuments();
+        });
+        this.check.expect(expectation, LibraryIdeCheck.await(20, () -> Files.readString(path).equals(expected)),
+                Files.readString(path));
+        this.check.expect(expectation + " without a message", RecordedHints.ERRORS.isEmpty()
+                && RecordedHints.VISIBLE.isEmpty(), RecordedHints.ERRORS + " " + RecordedHints.VISIBLE);
+    }
+
+    /**
+     * Checks that the files of a commit are formatted before the commit takes their text.
+     *
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkCommit() throws Exception {
+        final String broken = "#xini 1.1\nport   =   [1   2\nz   =   3\n";
+        final Path path = this.folder.resolve("commit-closed.xini");
+        Files.writeString(path, BAD);
+        final VirtualFile first = this.open("commit-first.xini", BAD).getVirtualFile();
+        final VirtualFile second = this.open("commit-broken.xini", broken).getVirtualFile();
+        final VirtualFile closed = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(path);
+        final List<String> shown = this.commit(List.of(first, second, closed));
+        this.expectNow("a commit formats an open file first", first, GOOD);
+        this.expectNow("a commit keeps a list without its bracket", second, "#xini 1.1\nport = [1   2\nz = 3\n");
+        this.expectNow("a commit formats a closed file first", closed, GOOD);
+        this.check.expect("a commit names the file that is formatted only in part", LibraryIdeCheck.await(5,
+                () -> shown.size() == 1 && shown.getFirst()
+                        .startsWith("'commit-broken.xini' is formatted only in part: ")), shown);
+    }
+
+    /**
+     * Checks that a commit names a file that somebody changed while it was formatted.
+     *
+     * @param editor editor of the file, for which no server runs
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkEditedCommit(@NotNull final Editor editor) throws Exception {
+        final MessageBusConnection connection = ApplicationManager.getApplication().getMessageBus().connect();
+        connection.subscribe(CommandListener.TOPIC, new CommandListener() {
+            /**
+             * Changes the text once the step before the commit has asked for the layout.
+             *
+             * @param event the end of a command
+             */
+            @Override
+            public void commandFinished(@NotNull final CommandEvent event) {
+                if (BEFORE_COMMIT.equals(event.getCommandName())) {
+                    connection.disconnect();
+                    ApplicationManager.getApplication().invokeLater(() -> WriteCommandAction.runWriteCommandAction(
+                            FormattingChecks.this.project,
+                            () -> editor.getDocument().insertString(BAD.length(), "late = 2\n")));
+                }
+            }
+        });
+        final List<String> shown = this.commit(List.of(editor.getVirtualFile()));
+        this.expectNow("an edit during a commit stays", editor.getVirtualFile(), BAD + "late = 2\n");
+        this.check.expect("a commit names the file that changed meanwhile", LibraryIdeCheck.await(5,
+                () -> shown.equals(List.of("'commit-edited.xini' is not formatted: The text changed in the meantime"))),
+                shown);
+    }
+
+    /**
+     * Formats files with the calls of the platform's step before a commit, and waits for the end as the commit does.
+     *
+     * <p>The commit formats only changed lines. The project of the check has no version control that could name them, so
+     * all lines count here.
+     *
+     * @param files the files
+     * @return title and text of the notifications, also of later ones
+     * @throws Exception if the IDE cannot answer
+     */
+    @NotNull
+    private List<String> commit(@NotNull final List<VirtualFile> files) throws Exception {
+        final PsiFile[] texts = LibraryIdeCheck.read(() -> files.stream()
+                .map(file -> PsiManager.getInstance(this.project).findFile(file)).toArray(PsiFile[]::new));
+        final ReformatCodeProcessor step =
+                new ReformatCodeProcessor(this.project, texts, BEFORE_COMMIT, null, false);
+        final List<String> shown = this.record();
+        final CompletableFuture<Object> end = new CompletableFuture<>();
+        ApplicationManager.getApplication().executeOnPooledThread(() -> {
+            try {
+                end.complete(BuildersKt.runBlocking(EmptyCoroutineContext.INSTANCE, (scope, next) ->
+                        StructuredAsyncDocumentFormatting.structuredAsyncDocumentFormattingScope((inner, then) ->
+                                CoroutinesKt.coroutineToIndicator(step::processFilesUnderProgress, then), next)));
+            } catch (final Throwable failure) {
+                end.completeExceptionally(failure);
+            }
+        });
+        end.get(30, TimeUnit.SECONDS);
+        return shown;
+    }
+
+    /**
+     * Records the notifications of the IDE until the project closes.
+     *
+     * @return title and text of each one
+     */
+    @NotNull
+    private List<String> record() {
+        final List<String> shown = new CopyOnWriteArrayList<>();
+        this.project.getMessageBus().connect().subscribe(Notifications.TOPIC, new Notifications() {
+            /**
+             * Records a notification.
+             *
+             * @param message the notification
+             */
+            @Override
+            public void notify(@NotNull final Notification message) {
+                shown.add(StringUtil.unescapeXmlEntities(message.getTitle() + ": " + message.getContent()));
+            }
+        });
+        return shown;
+    }
+
+    /**
+     * Expects the text of a file without any wait.
+     *
+     * @param expectation what is checked
+     * @param file the file
+     * @param text the text
+     * @throws Exception if the IDE cannot answer
+     */
+    private void expectNow(@NotNull final String expectation, @NotNull final VirtualFile file,
+                           @NotNull final String text) throws Exception {
+        final String now = LibraryIdeCheck.read(() -> FileDocumentManager.getInstance().getDocument(file).getText());
+        this.check.expect(expectation, now.equals(text), now);
     }
 
     /**

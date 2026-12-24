@@ -192,7 +192,7 @@ public final class XiniRenameHandler implements RenameHandler {
                 if (file == null || !file.isValid()) {
                     return "The file '" + address.substring(address.lastIndexOf('/') + 1) + "' was not found";
                 }
-                if (!files.isPart(file)) {
+                if (!files.isPart(file) && files.client(file) == null) {
                     return files.outside(file);
                 }
                 if (!file.isWritable()) {

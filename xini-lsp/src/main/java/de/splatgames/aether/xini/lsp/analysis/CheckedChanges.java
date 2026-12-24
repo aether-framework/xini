@@ -62,6 +62,12 @@ final class CheckedChanges {
     private final Map<List<TextEdit>, List<TextEdit>> arms = new HashMap<>();
 
     /**
+     * The shorter text of the document, or {@code null} while no request has made one or one uses it.
+     */
+    @Nullable
+    private ChangeProof.Shorter shorter;
+
+    /**
      * The state of the workspace that the results belong to, or {@code null} before the first one.
      */
     @Nullable
@@ -104,6 +110,33 @@ final class CheckedChanges {
     }
 
     /**
+     * Takes the shorter text that an earlier request made, which no other request then has.
+     *
+     * @param context the context of the request
+     * @return the text with its load, or {@code null} when there is none in this state of the workspace
+     * @throws NullPointerException if {@code context} is {@code null}
+     */
+    @Nullable
+    synchronized ChangeProof.Shorter takeShorter(@NotNull final FeatureContext context) {
+        final ChangeProof.Shorter known = State.of(context).equals(this.state) ? this.shorter : null;
+        this.shorter = known == null ? this.shorter : null;
+        return known;
+    }
+
+    /**
+     * Keeps a shorter text for the next request.
+     *
+     * @param context the context of the request
+     * @param made the text with its load, which the request uses no longer
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    synchronized void giveShorter(@NotNull final FeatureContext context, @NotNull final ChangeProof.Shorter made) {
+        Objects.requireNonNull(made, "made");
+        this.enter(context);
+        this.shorter = made;
+    }
+
+    /**
      * Finds the arms that a change makes necessary.
      *
      * @param context the context of the request
@@ -142,6 +175,7 @@ final class CheckedChanges {
         if (!current.equals(this.state) || this.results.size() + this.arms.size() >= MAX_RESULTS) {
             this.results.clear();
             this.arms.clear();
+            this.shorter = null;
             this.state = current;
         }
     }

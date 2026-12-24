@@ -20,10 +20,13 @@ import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.fileEditor.FileEditorManager;
+import com.intellij.openapi.fileEditor.FileEditorManagerEvent;
+import com.intellij.openapi.fileEditor.FileEditorManagerListener;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.platform.lsp.api.LspServerState;
 import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.util.messages.MessageBusConnection;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -148,9 +151,12 @@ class XiniOverridesServiceTest extends OverridesTestCase {
     void asksOnceForManyKeys() throws Exception {
         final VirtualFile file = this.show(this.inside, "app.xini");
         this.awaitMarks(file, 1);
-        for (int key = 0; key < 20; key++) {
-            this.insert(file, TEXT.length() + key, "x");
-        }
+        // All in one step of the UI thread, so that a busy machine puts no pause between two of them.
+        EdtTestUtil.runInEdtAndWait(() -> {
+            for (int key = 0; key < 20; key++) {
+                this.insert(file, TEXT.length() + key, "x");
+            }
+        });
         this.settle();
 
         assertEquals(List.of("app.xini", "app.xini"), this.asked);
@@ -283,11 +289,11 @@ class XiniOverridesServiceTest extends OverridesTestCase {
         this.settle();
         assertEquals(List.of("second.xini"), this.asked);
 
-        this.show(this.inside, "first.xini");
+        this.select("first.xini");
         this.settle();
         assertEquals(List.of("second.xini", "first.xini"), this.asked);
 
-        this.show(this.inside, "second.xini");
+        this.select("second.xini");
         this.settle();
         assertEquals(2, this.asked.size(), "a complete answer is kept");
     }
@@ -511,6 +517,33 @@ class XiniOverridesServiceTest extends OverridesTestCase {
     private List<String> awaitMarks(@NotNull final VirtualFile file, final int count) throws InterruptedException {
         assertTrue(until(() -> this.marks(file).size() == count), () -> count + " expected, but " + this.marks(file));
         return this.marks(file);
+    }
+
+    /**
+     * Selects a file that is open and waits until the platform has told the service about it, which may happen after
+     * the editor is shown.
+     *
+     * @param name name of the file
+     * @throws Exception if the test ends or the file is gone
+     */
+    private void select(@NotNull final String name) throws Exception {
+        final CountDownLatch told = new CountDownLatch(1);
+        final MessageBusConnection connection = this.ide.getProject().getMessageBus().connect();
+        try {
+            // The service listens already, so it hears of the selection before this listener does.
+            connection.subscribe(FileEditorManagerListener.FILE_EDITOR_MANAGER, new FileEditorManagerListener() {
+                @Override
+                public void selectionChanged(@NotNull final FileEditorManagerEvent event) {
+                    if (event.getNewFile() != null && event.getNewFile().getName().equals(name)) {
+                        told.countDown();
+                    }
+                }
+            });
+            this.show(this.inside, name);
+            await(told);
+        } finally {
+            connection.disconnect();
+        }
     }
 
     /**
