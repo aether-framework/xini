@@ -592,6 +592,263 @@ final class QuickFixServerTest {
                         "script {\n    fn q() -> int = 1;\n}\nm: <|>Mode = Fast\na = ${ q() }\n",
                         "script {\n    fn q() -> int = 1;\n\n    enum Mode { Fast }\n}\n"
                                 + "m: Mode = Fast\na = ${ q() }\n"),
+                new Fix("Create local variable 'total'", false, """
+                        script {
+                            fn g(n: int) -> int {
+                                if n > 1 { <|>total = 5; } else { total = 6; }
+                                total
+                            }
+                        }
+                        a = ${ g(1) }
+                        """, """
+                        script {
+                            fn g(n: int) -> int {
+                                let mut total: int = todo();
+                                if n > 1 { total = 5; } else { total = 6; }
+                                total
+                            }
+                        }
+                        a = ${ g(1) }
+                        """),
+                new Fix("Create local variable 'total'", false, """
+                        script {
+                            fn g(n: int) -> int {
+                                if n > 1 { total = 5; } else { total = 6; }
+                                <|>total
+                            }
+                        }
+                        a = ${ g(1) }
+                        """, """
+                        script {
+                            fn g(n: int) -> int {
+                                let mut total: int = todo();
+                                if n > 1 { total = 5; } else { total = 6; }
+                                total
+                            }
+                        }
+                        a = ${ g(1) }
+                        """),
+                new Fix("Create local variable 'sum'", false, """
+                        script {
+                            fn g(l: List<int>) -> int {
+                                for x in l {
+                                    <|>sum += x;
+                                }
+                                sum
+                            }
+                        }
+                        a = ${ g([1]) }
+                        """, """
+                        script {
+                            fn g(l: List<int>) -> int {
+                                let mut sum: int = todo();
+                                for x in l {
+                                    sum += x;
+                                }
+                                sum
+                            }
+                        }
+                        a = ${ g([1]) }
+                        """),
+                new Fix("Create local variable 'sum'", false, """
+                        script {
+                            fn g(l: List<int>) -> int {
+                                for x in l {
+                                    <|>sum = sum + x;
+                                }
+                                sum
+                            }
+                        }
+                        a = ${ g([1]) }
+                        """, """
+                        script {
+                            fn g(l: List<int>) -> int {
+                                let mut sum: int = todo();
+                                for x in l {
+                                    sum = sum + x;
+                                }
+                                sum
+                            }
+                        }
+                        a = ${ g([1]) }
+                        """),
+                new Fix("Create local variable 'total'", false, """
+                        script {
+                            fn g(n: int) -> int {
+                                if n > 1 { <|>total } else { total + 1 }
+                            }
+                        }
+                        a = ${ g(1) }
+                        """, """
+                        script {
+                            fn g(n: int) -> int {
+                                let total: int = todo();
+                                if n > 1 { total } else { total + 1 }
+                            }
+                        }
+                        a = ${ g(1) }
+                        """),
+                new Fix("Create variant 'Lazy' in 'M'", false, """
+                        script {
+                            enum M {
+                                Fast, // the fast one
+                                Slow // the slow one
+                            }
+                        }
+                        a = ${ M::<|>Lazy == M::Slow }
+                        """, """
+                        script {
+                            enum M {
+                                Fast, // the fast one
+                                Slow, // the slow one
+                                Lazy
+                            }
+                        }
+                        a = ${ M::Lazy == M::Slow }
+                        """),
+                new Fix("Create variant 'Lazy' in 'M'", false, """
+                        script {
+                            enum M {
+                                Fast, // the fast one
+                                Slow, // the slow one
+                            }
+                        }
+                        a = ${ M::<|>Lazy == M::Slow }
+                        """, """
+                        script {
+                            enum M {
+                                Fast, // the fast one
+                                Slow, // the slow one
+                                Lazy,
+                            }
+                        }
+                        a = ${ M::Lazy == M::Slow }
+                        """),
+                new Fix("Create variant 'Lazy' in 'M'", false, """
+                        script { enum M { Slow /* the /* slow */ one */ } }
+                        a = ${ M::<|>Lazy == M::Slow }
+                        """, """
+                        script { enum M { Slow, /* the /* slow */ one */ Lazy } }
+                        a = ${ M::Lazy == M::Slow }
+                        """),
+                new Fix("Create field 'width' in 'B'", false, """
+                        script {
+                            struct B { // the box
+                            }
+                        }
+                        a: int = ${ B { }.<|>width }
+                        """, """
+                        script {
+                            struct B { // the box
+                                width: int
+                            }
+                        }
+                        a: int = ${ B { width: todo() }.width }
+                        """),
+                new Fix("Create field 'width' in 'B'", false, """
+                        script {
+                            struct B {
+                                a: int // the a
+                            }
+                            fn f(b: B) -> int = b.<|>width;
+                        }
+                        b: int = ${ f(B {
+                            a: 1 // one
+                        }) }
+                        """, """
+                        script {
+                            struct B {
+                                a: int, // the a
+                                width: int
+                            }
+                            fn f(b: B) -> int = b.width;
+                        }
+                        b: int = ${ f(B {
+                            a: 1, // one
+                            width: todo()
+                        }) }
+                        """),
+                new Fix("Create parameter 'width'", false, """
+                        script {
+                            fn f(
+                                a: int // the a
+                            ) -> int { a + <|>width }
+                        }
+                        b: int = ${ f(
+                            1 // one
+                        ) }
+                        """, """
+                        script {
+                            fn f(
+                                a: int, // the a
+                                width: int
+                            ) -> int { a + width }
+                        }
+                        b: int = ${ f(
+                            1, // one
+                            todo()
+                        ) }
+                        """),
+                new Fix("Add the missing argument as `todo()`", false, """
+                        script { fn f(a: int, b: int) -> int = a + b; }
+                        b: int = ${ f<|>(
+                            1 // one
+                        ) }
+                        """, """
+                        script { fn f(a: int, b: int) -> int = a + b; }
+                        b: int = ${ f(
+                            1, // one
+                            todo()
+                        ) }
+                        """),
+                new Fix("Create enum 'B' with 'Y'", false, """
+                        script { enum A { X } // the a
+                        }
+                        b = ${ <|>B::Y == B::Y }
+                        c = ${ A::X == A::X }
+                        """, """
+                        script { enum A { X } // the a
+                            enum B { Y }
+                        }
+                        b = ${ B::Y == B::Y }
+                        c = ${ A::X == A::X }
+                        """),
+                new Fix("Create enum 'Zone' with 'Fast'", false, "z: <|>Zone? = Fast\n",
+                        "\nscript {\n    enum Zone { Fast }\n}\n\nz: Zone? = Fast\n"),
+                new Fix("Create quantity type 'Zone'", false,
+                        "; how far\nz: <|>Zone = 5km\n", "unit Zone { km = 1 }\n\n; how far\nz: Zone = 5km\n"),
+                new Fix("Create struct 'Zone'", false, "z: <|>Zone = ${ todo() }\n",
+                        "\nscript {\n    struct Zone { }\n}\n\nz: Zone = ${ todo() }\n"),
+                new Fix("Change to `app.lib::Shade`", true, "#include 'lib.xini'\nz: <|>Shade = Dark\n",
+                        "#include 'lib.xini'\nz: app.lib::Shade = Dark\n"),
+                new Fix("Change to `Zone`", false, "script { enum Zone { Fast } }\nz: <|>Zon = Fast\n",
+                        "script { enum Zone { Fast } }\nz: Zone = Fast\n"),
+                new Fix("Change to `Zone`", false, "unit Zone { km = 1 }\nz: List<<|>zone> = [5km]\n",
+                        "unit Zone { km = 1 }\nz: List<Zone> = [5km]\n"),
+                new Fix("Change the type to `int`", false, "z: <|>Zone = 1\n", "z: int = 1\n"),
+                new Fix("Change the type to `Map<string, int>`", false, "z: <|>Zone = { a = 1 }\n",
+                        "z: Map<string, int> = { a = 1 }\n"),
+                new Fix("Change the type to `duration`", false, "z: <|>Zone = 5s\n", "z: duration = 5s\n"),
+                new Fix("Change the type to `long`", false, "z: <|>Zone = ${ 1L + 2L }\n",
+                        "z: long = ${ 1L + 2L }\n"),
+                new Fix("Change to `Zed { a: 1, b: todo() }`", false,
+                        "script { struct Zed { a: int, b: string } }\na: int = ${ let z = Zed::<|>new(1); z.a }\n",
+                        "script { struct Zed { a: int, b: string } }\n"
+                                + "a: int = ${ let z = Zed { a: 1, b: todo() }; z.a }\n"),
+                new Fix("Create variant 'Slow' in 'M' and the missing arms", false,
+                        "script {\n    enum M { Fast }\n    fn q(m: M) -> int {\n        match m {\n"
+                                + "            M::Fast => 1,\n        }\n    }\n}\na: int = ${ q(M::<|>Slow) }\n",
+                        "script {\n    enum M { Fast, Slow }\n    fn q(m: M) -> int {\n        match m {\n"
+                                + "            M::Fast => 1,\n            M::Slow => todo(),\n        }\n    }\n}\n"
+                                + "a: int = ${ q(M::Slow) }\n"),
+                new Fix("Create variant 'Slow' in 'M'", false,
+                        "script { enum M { Fast } }\na: int = ${ match M::Fast { M::Fast => 1, M::<|>Slow => 2 } }\n",
+                        "script { enum M { Fast, Slow } }\n"
+                                + "a: int = ${ match M::Fast { M::Fast => 1, M::Slow => 2 } }\n"),
+                new Fix("Create function 'half'", false,
+                        "script {\n    fn q(s: string) -> int = s.<|>half(2);\n}\na = ${ q(\"x\") }\n",
+                        "script {\n    fn q(s: string) -> int = half(s, 2);\n\n"
+                                + "    fn half(s: string, value: int) -> int = todo();\n}\na = ${ q(\"x\") }\n"),
                 new Fix("Change to `s`", false, "t: duration = ${ <|>5sec }\n", "t: duration = ${ 5s }\n"),
                 new Fix("Move the unit out of the script", false,
                         "script {\n    <|>unit Health { hp = 1 }\n    fn q() -> int = 1;\n}\na = ${ q() }\n"
@@ -719,6 +976,11 @@ final class QuickFixServerTest {
                         List.of("field 'asd' in 'P'")),
                 Arguments.of("script { struct P { w: int } fn q(p: P) -> int = p.<|>asd(1); }",
                         List.of("method 'asd' in 'P'")),
+                Arguments.of("z: <|>Zone?", List.of("enum 'Zone'", "struct 'Zone'", "quantity type 'Zone'")),
+                Arguments.of("z: List<<|>Zone> = []", List.of("enum 'Zone'", "struct 'Zone'",
+                        "quantity type 'Zone'")),
+                Arguments.of("a: int = ${ 5.<|>half() }", List.of("function 'half'")),
+                Arguments.of("a: int = ${ \"x\".<|>half() }", List.of("function 'half'")),
                 Arguments.of("script { struct P { w: int } }\na: int = ${ P::<|>neu(1).w }",
                         List.of("function 'neu' in 'P'")));
     }
@@ -768,6 +1030,15 @@ final class QuickFixServerTest {
                         "Change the type"),
                 Arguments.of(HEAD + "z: <|>zone = 1\n", "Create"),
                 Arguments.of(HEAD + "a: List<<|>Mode> = [Fast]\n", "Create"),
+                Arguments.of(HEAD + "z: <|>Zone = 1\n", "Create"),
+                // the constant would turn the binding into a comparison
+                Arguments.of(HEAD + "script { fn f(n: int) -> int = match n { limit if limit > 5 => limit, _ => 0 };\n"
+                        + "fn g(n: int) -> int { n + <|>limit } }\na = ${ f(7) + g(1) }\n", "Create constant"),
+                Arguments.of(HEAD + "script { struct Zed { a: int } }\na = ${ Zed::<|>new(1, 2).a }\n", "Change to"),
+                Arguments.of(HEAD + "script { struct Zed { a: int } }\na = ${ Zed::<|>new(\"x\").a }\n", "Change to"),
+                Arguments.of(HEAD + "script { struct Zed { a: int } }\na = ${ Zed::<|>new(/* one */ 1).a }\n",
+                        "Change to"),
+                Arguments.of(HEAD + "a = ${ gone.<|>half() }\n", "Create function"),
                 Arguments.of(HEAD + "t: duration = ${ <|>5parsec }\n", "Change to"),
                 Arguments.of(HEAD + "script { unit <|>Health { hp = 1 } const F: Health = 1hp; }\na = 1\n", "Create"),
                 Arguments.of(HEAD + "a = ${ match 1 { _ => 3, /* why */ <|>4 => 5 } }\n", "Remove the arm"),
@@ -964,7 +1235,7 @@ final class QuickFixServerTest {
     void timeLimit() {
         final String text = HEAD + "port = 1\nport = 2\nhost = 1\nhost = 2\n";
         final AtomicLong clock = new AtomicLong();
-        for (final long step : new long[] {0, 100}) {
+        for (final long step : new long[] {0, 300}) {
             try (LspTestClient client = LspTestClient.start(
                     server(() -> clock.addAndGet(TimeUnit.MILLISECONDS.toNanos(step))), Duration.ofSeconds(20))) {
                 client.initialize(ClientCapabilityPresets.vscodeLike());
@@ -973,6 +1244,45 @@ final class QuickFixServerTest {
                 assertThat(actions(client, text, 0, text.length(), "", shown)).extracting(LspCodeAction::title)
                         .filteredOn(title -> title.startsWith("Remove the second")).hasSize(step == 0 ? 2 : 1);
             }
+        }
+    }
+
+    @Test
+    @DisplayName("the next request at a mistake checks what the one before did not reach, and an edit begins anew")
+    void timeLimitGoesOn() {
+        final String text = HEAD + "script { fn f() -> int { if 20 >= asdasd { 0 } else { 5 } } }\n";
+        final AtomicLong clock = new AtomicLong();
+        try (LspTestClient client = LspTestClient.start(
+                server(() -> clock.addAndGet(TimeUnit.MILLISECONDS.toNanos(300))), Duration.ofSeconds(20))) {
+            client.initialize(ClientCapabilityPresets.vscodeLike());
+            client.open(URI, "xini", text);
+            final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
+            final List<String> all = List.of("Create local variable 'asdasd'", "Create parameter 'asdasd'",
+                    "Create constant 'asdasd'", "Create function 'asdasd'");
+            for (int request = 1; request <= 5; request++) {
+                assertThat(actions(client, text, text.indexOf("asdasd"), "", shown)).extracting(LspCodeAction::title)
+                        .as("request %d", request).containsExactlyElementsOf(all.subList(0, Math.min(request, 4)));
+            }
+            final String edited = text + "a = 1\n";
+            client.change(URI, List.of(new LspContentChange(null, edited)));
+            assertThat(actions(client, edited, edited.indexOf("asdasd"), "", client.awaitDiagnostics(URI)
+                    .diagnostics())).hasSize(1);
+        }
+    }
+
+    @ParameterizedTest(name = "a load takes {0} ms: {1} offers")
+    @DisplayName("a request has half a second for its checks")
+    @CsvSource({"40, 4", "1000, 1"})
+    void timeOfRequest(final long load, final int offers) {
+        final String text = HEAD + "script { fn f() -> int { if 20 >= asdasd { 0 } else { 5 } } }\n";
+        final AtomicLong clock = new AtomicLong();
+        // the clock is read three times for a check
+        try (LspTestClient client = LspTestClient.start(
+                server(() -> clock.addAndGet(TimeUnit.MILLISECONDS.toNanos(load))), Duration.ofSeconds(20))) {
+            client.initialize(ClientCapabilityPresets.vscodeLike());
+            client.open(URI, "xini", text);
+            assertThat(actions(client, text, text.indexOf("asdasd"), "", client.awaitDiagnostics(URI).diagnostics()))
+                    .hasSize(offers);
         }
     }
 
@@ -1256,6 +1566,7 @@ final class QuickFixServerTest {
                 script {
                     pub fn helper(x: int) -> int = x * 2;
                     pub const LIMIT: int = 5;
+                    pub enum Shade { Dark }
                 }
                 """);
         client.open(URI, "xini", text);

@@ -98,12 +98,6 @@ final class MistakeFixes {
     private static final Pattern PATH = Pattern.compile("[\\p{L}_][\\p{L}\\p{N}_-]*(\\.[\\p{L}_][\\p{L}\\p{N}_-]*)*");
 
     /**
-     * A type or a variant by convention.
-     */
-    @NotNull
-    private static final Pattern TYPE = Pattern.compile("[A-Z][A-Za-z0-9_]*");
-
-    /**
      * The read of a key.
      */
     @NotNull
@@ -297,14 +291,17 @@ final class MistakeFixes {
             return new NameFixes(this, this.proof).ofType(name);
         }
         final SyntaxNode entry = annotation.parent();
-        final SyntaxNode value = entry == null ? null : entry.child(XiniKind.PLAIN_VALUE.kind());
-        final String variant = value == null ? "" : value.text().strip();
-        final Proposal created = !annotation.text().replaceAll("[\\s:]", "").equals(type)
-                || !TYPE.matcher(type).matches() || !TYPE.matcher(variant).matches() ? null
-                : this.item(name, "Create enum '" + shown(type) + "' with '" + shown(variant) + "'",
-                "enum " + type + " { " + variant + " }");
-        return created == null ? List.of()
-                : List.of(new Proposal(created.title(), created.edits(), lastSegment(entry)));
+        if (entry == null || !entry.kind().equals(XiniKind.ENTRY.kind())) {
+            return List.of();
+        }
+        // the message is about the whole type, also when only an argument of it is unknown
+        final Matcher unknown = QUOTED.matcher(diagnostic.message().toPlainString());
+        SyntaxToken part = unknown.find() ? annotation.firstToken() : name;
+        while (part != name && part != null && !part.text().equals(unknown.group(1))) {
+            part = part.range().end() < annotation.range().end() ? part.nextToken() : name;
+        }
+        return new KeyTypeFixes(this, this.proof).of(part == null ? name : part, annotation,
+                diagnostic.suggestions().isEmpty(), lastSegment(entry));
     }
 
     /**
@@ -665,9 +662,11 @@ final class MistakeFixes {
         final int end = arguments.isEmpty() ? open.range().end() : arguments.getLast().range().end();
         if (missing > 0 && missing <= MAX_ADDED) {
             final String added = String.join(", ", Collections.nCopies(missing, TODO));
+            final List<TextEdit> commented = this.behindComment(
+                    arguments.isEmpty() ? null : arguments.getLast().range(), end, added);
             return new Proposal(missing == 1 ? "Add the missing argument as `todo()`"
-                    : "Add the missing arguments, each as `todo()`",
-                    List.of(this.insert(end, (arguments.isEmpty() ? "" : ", ") + added)));
+                    : "Add the missing arguments, each as `todo()`", !commented.isEmpty() ? commented
+                    : List.of(this.insert(end, (arguments.isEmpty() ? "" : ", ") + added)));
         }
         if (missing >= 0) {
             return null;
@@ -750,11 +749,12 @@ final class MistakeFixes {
         final int end = before.range().end();
         final int lineEnd = TextFixes.lineEnd(this.text, end);
         final String indentation = this.text.substring(this.lineStart(start), start);
-        final String rest = this.text.substring(end, lineEnd).strip();
-        if (!indentation.isBlank() || !rest.isEmpty() && !rest.startsWith("//")) {
-            return new Proposal(title, List.of(this.insert(end, " " + item)));
-        }
         final String line = TextFixes.terminatorAt(this.text, lineEnd);
+        final Comments comments = this.comments(end, false);
+        if (!indentation.isBlank() || !this.text.substring(comments.end(), lineEnd).isBlank()) {
+            return new Proposal(title, List.of(this.insert(comments.end(),
+                    (comments.isLine() ? line + this.deeper(start) : " ") + item)));
+        }
         return new Proposal(title, List.of(this.insert(lineEnd, line + line + indentation + item)));
     }
 
@@ -912,6 +912,96 @@ final class MistakeFixes {
     }
 
     /**
+     * Adds an element to a list whose last element has a comment behind it, which stays with that element.
+     *
+     * @param last the range of the last element, or {@code null} for an empty list
+     * @param open the offset behind the bracket that opens the list, for an empty list
+     * @param element the source of the new element
+     * @return the edits, or none when there is no comment
+     */
+    @NotNull
+    List<TextEdit> behindComment(@Nullable final TextRange last, final int open, @NotNull final String element) {
+        final int end = last == null ? open : last.end();
+        final Comments comments = this.comments(end, last == null);
+        if (comments.start() < 0) {
+            return List.of();
+        }
+        final int start = last == null ? comments.start() : last.start();
+        final String before = this.text.substring(this.lineStart(start), start);
+        final String line = TextFixes.terminatorAt(this.text, TextFixes.lineEnd(this.text, start));
+        final TextEdit added = this.insert(comments.end(), (before.isBlank() ? line + before
+                : comments.isLine() ? line + this.deeper(start) : " ") + element + (comments.isEnded() ? "," : ""));
+        return last == null || comments.isEnded() ? List.of(added) : List.of(this.insert(end, ","), added);
+    }
+
+    /**
+     * Writes the indentation of what stands one level below a line.
+     *
+     * @param offset an offset in the line
+     * @return the blanks at the start of the line and four more
+     */
+    @NotNull
+    private String deeper(final int offset) {
+        final int line = this.lineStart(offset);
+        int end = line;
+        while (end < offset && (this.text.charAt(end) == ' ' || this.text.charAt(end) == '\t')) {
+            end++;
+        }
+        return this.text.substring(line, end) + "    ";
+    }
+
+    /**
+     * Finds the comments of a script that follow a place, before anything else but a comma.
+     *
+     * @param offset the place
+     * @param isAcross whether comments on the following lines count
+     * @return the comments
+     */
+    @NotNull
+    private Comments comments(final int offset, final boolean isAcross) {
+        int start = -1;
+        int end = offset;
+        int next = offset;
+        boolean isEnded = false;
+        boolean isLine = false;
+        while (next < this.text.length()) {
+            final char sign = this.text.charAt(next);
+            if (sign == ' ' || sign == '\t' || isAcross && (sign == '\n' || sign == '\r')) {
+                next++;
+            } else if (sign == ',' && !isAcross && !isEnded) {
+                isEnded = true;
+                end = ++next;
+            } else if (this.text.startsWith("//", next) || this.text.startsWith("/*", next)) {
+                isLine = this.text.startsWith("//", next);
+                start = next;
+                next = isLine ? TextFixes.lineEnd(this.text, next) : this.commentEnd(next);
+                end = next;
+            } else {
+                break;
+            }
+        }
+        return new Comments(start, end, isEnded, isLine);
+    }
+
+    /**
+     * Finds the end of a comment between slashes and stars, which can hold others.
+     *
+     * @param start the start of the comment
+     * @return the offset behind it, or the end of the text when it has none
+     */
+    private int commentEnd(final int start) {
+        int depth = 1;
+        int next = start + 2;
+        while (next < this.text.length() && depth > 0) {
+            final boolean isOpen = this.text.startsWith("/*", next);
+            final boolean isEnd = this.text.startsWith("*/", next);
+            depth += isOpen ? 1 : isEnd ? -1 : 0;
+            next += isOpen || isEnd ? 2 : 1;
+        }
+        return next;
+    }
+
+    /**
      * Goes up over the comments that stand directly above a line.
      *
      * @param line the start of the line
@@ -977,6 +1067,19 @@ final class MistakeFixes {
     @NotNull
     TextEdit insert(final int offset, @NotNull final String inserted) {
         return TextEdit.insert(this.context.unit().id(), offset, inserted);
+    }
+
+    /**
+     * Comments behind a place.
+     *
+     * @param start where the last one starts, or -1 without a comment
+     * @param end where the last one ends, or the place itself
+     * @param isEnded whether a comma follows the place
+     * @param isLine whether the last one goes to the end of its line
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Comments(int start, int end, boolean isEnded, boolean isLine) {
     }
 
     /**

@@ -51,13 +51,18 @@ change what is marked experimental; each such change is listed here with the ste
 - A name that a script uses and nobody declares always gets fixes: create the local variable, parameter, constant, key
   or function, for a type the struct, enum, type alias or quantity type, and the missing variant, field or method of a
   type in the same file. The spelling decides the order, so `MAX_SPEED` begins with the constant. A similar name that
-  exists stands above all of these. The types come from the place, else the type is `int`.
-- More fixes for *Alt+Enter*: create the enum of a key from its value; add the missing argument or remove the one too
-  many; give a declaration the type of its value; move a `unit` out of `script { }`; write `s` for `5sec`; remove a
-  match arm that never runs or the second line of a key; use the key that a deprecation recommends; write `string` for
-  `String`. The editor applies each in memory first, in files of up to 4,000 lines, and offers it only when the mistake
-  is gone, no new one has come, and all other keys keep their modifiers and declared types. This takes about 150 ms at
-  most: the first change is always checked, and what does not fit in the rest of the time is not offered. New code
+  exists stands above all of these. The types come from the place, else the type is `int`. A variable that a loop or
+  several branches write to is declared in front of them, and a comment stays with what it describes. A new variant
+  also adds the arm that a `match` lacks then, a method that `string` does not have becomes a function that takes the
+  value, and `Zed::new(1)` becomes `Zed { a: 1 }`.
+- An unknown type of a key gets the fix that fits its value: a similar type, a new enum for a word, a new quantity type
+  for `5km`, and `int` for `1`, because a struct or an enum cannot hold a number.
+- More fixes for *Alt+Enter*: add the missing argument or remove the one too many; give a declaration the type of its
+  value; move a `unit` out of `script { }`; write `s` for `5sec`; remove a match arm that never runs or the second line
+  of a key; use the key that a deprecation recommends; write `string` for `String`. The editor applies each in memory
+  first, in files of up to 4,000 lines, and offers it only when the mistake is gone, no new one has come, and all other
+  keys keep their modifiers and declared types. A request takes about half a second at most: the first change is always
+  checked, and what does not fit in the rest of the time comes with the next request at the same place. New code
   contains `todo()` where you decide, for a value and for a body. A `unit` takes its comments along. Where another file
   of the workspace includes this one and names the key, function or constant, open or closed, a fix that would change
   what that file reads is not offered.
