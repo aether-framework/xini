@@ -1349,7 +1349,29 @@ final class QuickFixServerTest {
                 Arguments.of(start + "        k = 2;\n<|" + end.replaceFirst("k\n", "k|>\n"), ""),
                 Arguments.of("script {\n    fn q(n: int) -> int {\n        <|let k = n;|>\n" + end, ""),
                 Arguments.of("script { <|fn q() -> int = 1;|> }\na = ${ q() }\n", ""),
-                Arguments.of("<|a = 1|>\n", ""));
+                Arguments.of("<|a = 1|>\n", ""),
+                // another value of the same name would take the place of the one in the block
+                Arguments.of("script { fn a() -> int { let x = 1; <|let x = 2;|> x } }\n", ""),
+                Arguments.of("script { fn a() -> int { let x = 1; <|let x = 2; let y = x;|> x } }\n", ""),
+                Arguments.of("script { fn a() -> int { let x = 1; <|let (y, x) = (2, 3);|> x } }\n", ""),
+                Arguments.of("script { fn a() -> int { let x = 1; <|let x = 2;|> let f = || x; f() } }\n", ""),
+                Arguments.of("script { fn a() -> string { let x = 1; <|let x = 2;|> \"is \\{x}\" } }\n", ""),
+                Arguments.of("script { fn a() -> int { let x = 1; <|let x = 2;|> gone(x) } }\n", ""),
+                Arguments.of("script { fn a() -> int { let mut x = 1; <|let mut x = 2;|> x = 3; 4 } }\n", ""),
+                Arguments.of("script { struct Box { x: int } "
+                        + "fn a() -> int { let x = 1; <|let Box { x } = Box { x: 2 };|> x } }\n", ""),
+                Arguments.of("script {\n    fn q(n: int) -> int {\n        <|let n = n * 2;|>\n        n\n    }\n}\n",
+                        ""),
+                Arguments.of("script { const N: int = 1; fn a() -> int { <|let N = 2;|> N } }\n", ""),
+                Arguments.of("script { fn q() -> int = 1; fn a() -> int { <|let q = || 2;|> q() } }\n", ""),
+                Arguments.of("script { struct Box { x: int } impl Box { fn a(self) -> int { "
+                                + "let x = 1; <|let y = 2; let z = y;|> self.x + x } } }\n",
+                        "script { struct Box { x: int } impl Box { fn a(self) -> int { "
+                                + "let x = 1; if todo() { let y = 2; let z = y; } self.x + x } } }\n"),
+                Arguments.of("script { struct Box { x: int } impl Box { fn a(self) -> int { "
+                                + "<|let x = 2;|> self.x } } }\n",
+                        "script { struct Box { x: int } impl Box { fn a(self) -> int { "
+                                + "if todo() { let x = 2; } self.x } } }\n"));
     }
 
     @ParameterizedTest(name = "[{index}]")

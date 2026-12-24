@@ -28,14 +28,19 @@ import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.nodes.syntax.SyntaxTree;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
+import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import de.splatgames.aether.xini.syntax.view.script.pattern.PatternView;
+import de.splatgames.aether.xini.syntax.view.script.statement.LetStmtView;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -43,8 +48,8 @@ import java.util.regex.Pattern;
  * Offers to put selected statements of a script into an {@code if}, whose condition the user has yet to write.
  *
  * <p>The selection has to hold whole statements of one block; blanks and comments around them may be selected too. The
- * change is loaded in memory first and offered only without a new message, so that no variable is taken from a
- * statement behind the selection and no block loses its value.
+ * change is loaded in memory first and offered only without a new message, so that no block loses its value. It is not
+ * offered either when a statement behind the selection has a name that the selection declares.
  *
  * <h2>Thread safety</h2>
  * Stateless and thread-safe.
@@ -163,7 +168,46 @@ final class SurroundActions {
             }
             next = filler.region(range.end(), part.end()).lookingAt() ? filler.end() : range.end();
         }
-        return block != null && next == part.end();
+        return block != null && next == part.end() && !takesName(block, part);
+    }
+
+    /**
+     * Reports whether a name that the statements declare stands behind them in the block.
+     *
+     * <p>In the {@code if} its variable is out of reach there. The name can then mean another variable, a parameter or
+     * a constant, and no message says so.
+     *
+     * @param block the block
+     * @param part the statements
+     * @return whether one of the names is used there, or declared once more
+     */
+    private static boolean takesName(@NotNull final SyntaxNode block, @NotNull final TextRange part) {
+        final Set<String> names = new HashSet<>();
+        for (final SyntaxNode child : block.children()) {
+            final PatternView pattern = child.range().start() >= part.start() && child.range().end() <= part.end()
+                    && child.kind().equals(XiniKind.LET_STMT.kind()) ? new LetStmtView(child).pattern() : null;
+            if (pattern == null) {
+                continue;
+            }
+            // the names of types and fields in a pattern count too, which only leaves out more
+            for (final SyntaxToken token : pattern.syntax().descendantTokens()) {
+                if (token.kind().equals(XiniKind.IDENT.kind())) {
+                    final boolean _ = names.add(ScriptIdentifiers.normalize(token.text()));
+                }
+            }
+        }
+        SyntaxToken token = names.isEmpty() ? null : block.firstToken();
+        SyntaxToken previous = null;
+        while (token != null && token.range().start() < block.range().end()) {
+            if (token.range().start() >= part.end() && token.kind().equals(XiniKind.IDENT.kind())
+                    && (previous == null || !previous.kind().equals(XiniKind.DOT.kind()))
+                    && names.contains(ScriptIdentifiers.normalize(token.text()))) {
+                return true;
+            }
+            previous = token;
+            token = token.nextToken();
+        }
+        return false;
     }
 
     /**
