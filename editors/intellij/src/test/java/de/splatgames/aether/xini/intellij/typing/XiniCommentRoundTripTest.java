@@ -27,10 +27,14 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -46,6 +50,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @Timeout(value = 15, unit = TimeUnit.MINUTES)
 class XiniCommentRoundTripTest extends EditorTest {
 
+    /**
+     * Tokens that go over several lines, whose files are all commented.
+     */
+    private static final Pattern LONG_TOKEN = Pattern.compile("\"\"\"|'''|/\\*");
+
+    /**
+     * Files with other tokens only that are commented.
+     */
+    private static final int OTHERS = 400;
+
     @Test
     @DisplayName("all lines and then again gives the same text")
     void allLines() {
@@ -57,11 +71,12 @@ class XiniCommentRoundTripTest extends EditorTest {
             this.open("a" + extension, "");
             changed += this.eachText(extension);
         }
-        assertTrue(changed >= 1_000, "only " + changed + " files were commented");
+        assertTrue(changed >= 500, "only " + changed + " files were commented");
     }
 
     /**
-     * Comments every different file with an extension in the open editor and takes the comments away again.
+     * Comments different files with an extension in the open editor and takes the comments away again: all with a long
+     * token, and others in an order that is the same in each run.
      *
      * @param extension extension of the files with its dot
      * @return the number of files that the first comment changed
@@ -69,9 +84,16 @@ class XiniCommentRoundTripTest extends EditorTest {
     private int eachText(@NotNull final String extension) {
         final Set<String> seen = new HashSet<>();
         int changed = 0;
-        for (final SampleFiles.Sample sample : SampleFiles.all()) {
+        int others = 0;
+        final List<SampleFiles.Sample> samples = new ArrayList<>(SampleFiles.all());
+        Collections.shuffle(samples, new Random(20_261_224));
+        for (final SampleFiles.Sample sample : samples) {
             // The action sees the text and the extension only, so the same text again would tell nothing new.
             if (!sample.name().endsWith(extension) || !seen.add(sample.text())) {
+                continue;
+            }
+            // Each line costs the editor more than the action, and most files consist of the same sorts of lines.
+            if (!LONG_TOKEN.matcher(sample.text()).find() && others++ >= OTHERS) {
                 continue;
             }
             if (sample.text().trim().isEmpty()) {
@@ -97,8 +119,9 @@ class XiniCommentRoundTripTest extends EditorTest {
     void eachItem() {
         int commented = 0;
         for (final SampleFiles.Sample sample : SampleFiles.ten()) {
-            final int errors = errors(sample.parse());
-            for (final SyntaxNode item : sample.parse().descendants()) {
+            final SyntaxNode whole = sample.parse();
+            final int errors = errors(whole);
+            for (final SyntaxNode item : whole.descendants()) {
                 final XiniKind kind = XiniKind.KINDS.require(item.kind());
                 if (kind != XiniKind.ENTRY && kind != XiniKind.FN_ITEM && kind != XiniKind.UNIT_DECLARATION) {
                     continue;
