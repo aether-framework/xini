@@ -1,5 +1,6 @@
 import org.jetbrains.intellij.platform.gradle.tasks.PrepareSandboxTask
 import java.time.Duration
+import java.util.zip.ZipFile
 
 plugins {
     java
@@ -46,7 +47,7 @@ intellijPlatform {
 }
 
 // Every packaging and runIde sandbox receives the separate server process below server/.
-// The server is never a library on the plugin class path.
+// The server runs only there. The plugin's class path has nothing of it but the parser, see xiniParserJar.
 // The default path in gradle.properties is relative to this directory and names the shaded jar of xini-lsp.
 // Pass -PserverJar=<path> to package a different jar. The copy is renamed so the bundled name carries no version.
 val serverJar = providers.gradleProperty("serverJar")
@@ -73,6 +74,41 @@ tasks.withType<PrepareSandboxTask>().configureEach {
             rename { "xini-lsp-all.jar" }
         }
     }
+}
+
+// XINI's own parser, cut out of the server jar: plugin and server come from the same commit and read a file the same way.
+val xiniParserJar = tasks.register<Jar>("xiniParserJar") {
+    description = "Packs the parser of the bundled language server as a library of the plugin."
+    inputs.property("serverJarPath", serverJar.map { it.asFile.path })
+    archiveBaseName = "xini-parser"
+    destinationDirectory = layout.buildDirectory.dir("xini-parser")
+    includeEmptyDirs = false
+    from(serverJar.map { zipTree(it) }) {
+        include("de/splatgames/aether/xini/syntax/**", "de/splatgames/aether/nodes/*.class")
+        listOf("control", "diagnostic", "kind", "lex", "parse", "pipeline", "source", "syntax", "tree").forEach {
+            include("de/splatgames/aether/nodes/$it/**")
+        }
+        include("META-INF/LICENSE", "META-INF/NOTICE")
+    }
+    val packed = archiveFile
+    doFirst { requireServerJar() }
+    // A renamed package would leave the jar without its classes, and the first to notice would be a user.
+    doLast {
+        ZipFile(packed.get().asFile).use { jar ->
+            listOf(
+                "de/splatgames/aether/xini/syntax/XiniLanguage.class",
+                "de/splatgames/aether/nodes/Language.class",
+            ).forEach {
+                if (jar.getEntry(it) == null) {
+                    throw GradleException("The parser jar has no $it. Correct the packages xiniParserJar selects.")
+                }
+            }
+        }
+    }
+}
+
+dependencies {
+    implementation(files(xiniParserJar))
 }
 
 // The texts the XINI library is declared in, and what the server knows about them. The bundled server writes both, so

@@ -1,9 +1,9 @@
 # XINI plugin for IntelliJ IDEA
 
 This directory builds the XINI plugin for IntelliJ-based IDEs. It connects `.xini` files to the XINI language server
-(`xini-lsp`) through the LSP client that the IntelliJ Platform provides. The server runs as a separate Java process;
-the plugin contains no parser of its own, only a small reader that finds documentation comments. Version 0.1.1 is
-experimental.
+(`xini-lsp`) through the LSP client that the IntelliJ Platform provides. The server runs as a separate Java process.
+The plugin itself carries XINI's parser, cut out of the same server jar, and gives the IDE the tree of a file. Version
+0.1.1 is experimental.
 
 The [XINI releases](https://github.com/aether-framework/xini/releases) carry the plugin as `xini-intellij-0.1.1.zip`; it
 has no marketplace listing. The
@@ -58,16 +58,19 @@ The installable archive is `build/distributions/xini-intellij-0.2.0.zip`. In an 
 Disk** and select that archive. After the first successful build, use `./gradlew --offline test buildPlugin`.
 `./gradlew runIde` starts a sandbox IDE, includes the bundled server jar, and requires a graphical display.
 
-The archive holds the plugin jar below `xini-intellij/lib/` and the server below `xini-intellij/server/`:
+The archive holds the plugin jar and the parser below `xini-intellij/lib/` and the server below
+`xini-intellij/server/`:
 
 ```text
 xini-intellij/lib/xini-intellij-0.2.0.jar
+xini-intellij/lib/xini-parser-0.2.0.jar
 xini-intellij/server/xini-lsp-all.jar
 ```
 
 The server jar is read from `../../xini-lsp/target/xini-lsp-0.2.0-SNAPSHOT-all.jar` (set in `gradle.properties`). Pass
 `-PserverJar=<path>` to package a different jar. The jar is copied to `server/xini-lsp-all.jar` inside the plugin, not
-to `lib/`: it runs as a separate process and never enters the plugin class path.
+to `lib/`: it runs as a separate process and never enters the plugin class path. The task `xiniParserJar` packs only
+the packages of the parser from it and fails when they are not where it looks for them.
 
 ## Server process
 
@@ -134,9 +137,9 @@ documentation and foldable parts. Both are packed into the plugin jar, below `xi
 so they belong to the version of the plugin, also when `XINI_SERVER_JAR` selects another server. The IDE asks a language
 server only about files of the project, so these files are never sent to it: the plugin answers from the index. Find
 usages and the structure view do not cover them. An address without a text opens nothing. The colour element types
-of these texts are registered for plain text and are not released when the plugin is unloaded; installing or updating
-the plugin therefore asks for a restart of the IDE. A XINI file that is created, copied, moved or renamed into a
-project later also brings the library entries.
+of these texts are registered for the XINI language and are not released when the plugin is unloaded; installing or
+updating the plugin therefore asks for a restart of the IDE. A XINI file that is created, copied, moved or renamed
+into a project later also brings the library entries.
 
 Documentation comments take part in the rendered view of the IDE, with the icon beside the comment, **Toggle Rendered
 View** and the setting for all files. These are the `///` comments in scripts, in library texts and in files of the
@@ -147,8 +150,17 @@ them as HTML. It shows HTML inside a comment as text and loads no image. The tag
 brackets are links in library texts, where the index knows the declaration. The view is built on
 `InlineDocumentation`, an API that the platform marks as experimental.
 
-Semantic highlighting relies on the file keeping the plain-text language; the XINI file type is a plain file type for
-that reason.
+## The tree of a file
+
+XINI files have a language of their own in the IDE. `XiniParserDefinition` builds their tree with XINI's parser, so it
+has the parser's nodes, tokens and ranges, also for a broken file. The elements have no names, references or errors:
+colours, problems, declarations and usages come from the language server, and each appears once.
+`XiniSemanticTokensSupport` asks for the server's colours, which the platform otherwise leaves out for a file with a
+language of its own. The IDE checks the spelling of comments; keys and values are not checked.
+
+The tree is built in the background after an edit. While you type, the editor needs only the tokens near the caret.
+`XiniEditorLexer` starts at the last place where a token can begin on its own; inside a script it reads on to the end
+of that script.
 
 ## Semantic colours
 
