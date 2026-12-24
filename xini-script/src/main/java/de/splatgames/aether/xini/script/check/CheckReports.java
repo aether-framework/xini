@@ -480,7 +480,7 @@ final class CheckReports {
     void wrongArgumentCount(@NotNull final Span span, @NotNull final String name, final int expected,
                             final int found) {
         if (this.reserve()) {
-            this.emit(ArgumentReports.wrongCount(span, name, expected, found));
+            this.emit(ArgumentReports.wrongCount(this.mark(span), name, expected, found));
         }
     }
 
@@ -657,7 +657,7 @@ final class CheckReports {
      */
     void unused(@NotNull final Span span, @NotNull final String what) {
         if (this.reserveWarning()) {
-            this.emit(unusedReport(span, what).build());
+            this.emit(unusedReport(this.mark(span), what).build());
         }
     }
 
@@ -671,7 +671,7 @@ final class CheckReports {
     @NotNull
     private static Diagnostic.Builder unusedReport(@NotNull final Span span, @NotNull final String what) {
         return Diagnostic.builder(XiniScriptCodes.UNUSED, XiniScriptCodes.UNUSED.message(Arg.text("what", what)))
-                .primary(this.mark(span), null);
+                .primary(span, null);
     }
 
     /**
@@ -686,7 +686,7 @@ final class CheckReports {
      */
     void unusedVariable(@NotNull final Span span, @NotNull final String name, @Nullable final Suggestion fix) {
         if (this.reserveWarning()) {
-            final Diagnostic.Builder builder = unusedReport(span, "variable `" + this.name(name) + "`")
+            final Diagnostic.Builder builder = unusedReport(this.mark(span), "variable `" + this.name(name) + "`")
                     .tag(DiagnosticTag.UNNECESSARY);
             this.offer(builder, Repair.of(null, fix));
             this.emit(builder.build());
@@ -793,7 +793,7 @@ final class CheckReports {
      */
     void needsVersion(@NotNull final Span span, @NotNull final String member, final int needed, final int declared) {
         if (this.reserve()) {
-            this.emit(PreludeReports.needsVersion(span, member, needed, declared).build());
+            this.emit(PreludeReports.needsVersion(this.mark(span), member, needed, declared).build());
         }
     }
 
@@ -808,7 +808,8 @@ final class CheckReports {
     void checkFunctionHidden(@NotNull final Span span, @NotNull final String name) {
         if (this.diagnostics.isEnabled(XiniScriptCodes.CHECK_FUNCTION_HIDDEN, span) && this.reserveWarning()) {
             final String path = PreludeNames.path(this.name(name));
-            final Diagnostic.Builder builder = PreludeReports.checkFunctionHidden(span, this.name(name), path);
+            final Diagnostic.Builder builder =
+                    PreludeReports.checkFunctionHidden(this.mark(span), this.name(name), path);
             if (!this.masked) {
                 builder.help(PreludeReports.checkFunctionHelp(path));
             }

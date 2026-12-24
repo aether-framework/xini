@@ -324,6 +324,9 @@ final class PatternTyping {
     private Draft typed(@NotNull final PatternView view, @NotNull final CheckType scrutinee,
                         @NotNull final Names names) {
         final Span span = view.syntax().span();
+        if (TypeChecker.spansLines(view.syntax())) {
+            this.reports.narrow(span, anchor(view).span());
+        }
         this.checker.step();
         if (!this.checker.enter(span)) {
             return this.abandoned(view, names);
@@ -353,6 +356,25 @@ final class PatternTyping {
         } finally {
             this.checker.leave();
         }
+    }
+
+    /**
+     * Returns the token that stands for a pattern written over several lines.
+     *
+     * @param view the pattern
+     * @return the operator of a range, else the first token
+     */
+    @NotNull
+    private static SyntaxToken anchor(@NotNull final PatternView view) {
+        final SyntaxNode syntax = view.syntax();
+        if (view instanceof RangePatternView) {
+            for (int index = 0; index < syntax.elementCount(); index++) {
+                if (syntax.element(index) instanceof final SyntaxToken token && token.text().startsWith("..")) {
+                    return token;
+                }
+            }
+        }
+        return syntax.firstToken();
     }
 
     /**

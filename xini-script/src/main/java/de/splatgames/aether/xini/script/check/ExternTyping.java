@@ -201,7 +201,7 @@ final class ExternTyping {
      * Not even its sound parameters are compared: the author changes the declaration first.
      *
      * @param name the function name
-     * @param moduleSpan the span of the capability's name in the path
+     * @param calleeSpan the span of the path
      * @param span the span of the call
      * @return the node without arguments, or {@code null} if the file declares no usable function of the name
      */
@@ -254,7 +254,7 @@ final class ExternTyping {
      * @param module the name of the capability
      * @param name the function name
      * @param nameSpan the span of the function name
-     * @param calleeSpan the span of the path
+     * @param moduleSpan the span of the capability's name in the path
      * @param span the span of the call
      * @return the node without arguments, or {@code null} after a report
      */

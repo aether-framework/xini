@@ -236,10 +236,10 @@ final class LoadCacheTest {
     }
 
     /**
-     * Verifies that an error over a whole function covers it after an edit of its body.
+     * Verifies that an error on the heading of a function follows an edit of the heading.
      */
     @Test
-    @DisplayName("an error over a function grows with its body")
+    @DisplayName("an error on the heading of a function grows with the heading")
     void grownFunction() {
         final String before = "#xini 1.0 full\n#scripts allow\noverride fn add(): int { return 1 }\n";
         final List<Span> spans = new ArrayList<>();
@@ -253,10 +253,10 @@ final class LoadCacheTest {
         });
         try (XiniAnalysis open = XiniAnalysis.open("file:///w/grown.xini", before, probing, new MapFileLoader())) {
             request(open);
-            open.overlay("file:///w/grown.xini", before.replace("return 1", "return 12"));
+            open.overlay("file:///w/grown.xini", before.replace("add()", "adds()"));
             request(open);
         }
-        assertThat(spans).extracting(Span::length).containsExactly(35, 36);
+        assertThat(spans).extracting(Span::length).containsExactly(15, 16);
     }
 
     /**
