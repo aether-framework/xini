@@ -586,6 +586,16 @@ final class QuickFixServerTest {
                         "a = ${ let mut n = 2; n = 3; n }\n"),
                 new Fix("Create local variable 'n'", false, "a = ${ <|>n += 2; n }\n",
                         "a = ${ let mut n: int = todo(); n += 2; n }\n"),
+                new Fix("Create local variable 'sum'", false,
+                        "script {\n    fn q() -> int {\n        /* one\n        two */ // three\n        <|>sum\n"
+                                + "    }\n}\na = ${ q() }\n",
+                        "script {\n    fn q() -> int {\n        let sum: int = todo();\n        /* one\n"
+                                + "        two */ // three\n        sum\n    }\n}\na = ${ q() }\n"),
+                new Fix("Create local variable 'sum'", false,
+                        "script {\n    fn q() -> int { /* one\n        two */ // three\n        <|>sum\n    }\n}\n"
+                                + "a = ${ q() }\n",
+                        "script {\n    fn q() -> int { /* one\n        two */ // three\n"
+                                + "        let sum: int = todo();\n        sum\n    }\n}\na = ${ q() }\n"),
                 new Fix("Create constant 'asdasd'", false,
                         "script {\n    fn q() -> int = <|>asdasd;\n}\na = ${ q() }\n",
                         "script {\n    const asdasd: int = todo();\n    fn q() -> int = asdasd;\n}\na = ${ q() }\n"),
@@ -1165,6 +1175,10 @@ final class QuickFixServerTest {
                 // the comment between the value and the call would be lost
                 Arguments.of(HEAD + "a = ${ [1, 2] // the numbers\n    .<|>total() }\n", "Create function"),
                 Arguments.of(HEAD + "a = ${ [1, 2] /* the numbers */ .<|>total(1) }\n", "Create function"),
+                // the words of the comment stand in the new text, but as code
+                Arguments.of(HEAD + "a = ${ let prices = [1, 2]; prices // prices\n    .<|>total() }\n",
+                        "Create function"),
+                Arguments.of(HEAD + "a = ${ \"// two\" // two\n    .<|>total() }\n", "Create function"),
                 Arguments.of(HEAD + "a = ${ [1, 2]. /* all */ <|>total() }\n", "Create function"),
                 Arguments.of(HEAD + "t: duration = ${ <|>5parsec }\n", "Change to"),
                 Arguments.of(HEAD + "script { unit <|>Health { hp = 1 } const F: Health = 1hp; }\na = 1\n", "Create"),
@@ -1674,7 +1688,8 @@ final class QuickFixServerTest {
                     including.observe(context);
                     XiniDiagnostics.INSTANCE.diagnostics(context, diagnostics);
                 })
-                .codeActions(new XiniCodeActions(including, () -> 0L), Set.of(CodeActionKind.QUICK_FIX)).build();
+                .codeActions(new XiniCodeActions(including, () -> 0L, QuickFixServerTest::unexpected),
+                        Set.of(CodeActionKind.QUICK_FIX)).build();
         final LspTestClient client = LspTestClient.start(XiniServer.builder(features), Duration.ofSeconds(20));
         try (client) {
             client.initialize(new LspInitializeParams(null, null, null, null, ClientCapabilityPresets.vscodeLike(),
@@ -1715,6 +1730,45 @@ final class QuickFixServerTest {
         }
     }
 
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a new item stands below the comment that a file begins with, and above documentation")
+    @CsvSource(delimiter = '|', value = {
+            "; Licence\\n; of the shop\\nz: Zone = 5km\\n | ; Licence\\n; of the shop\\nunit Zone { km = 1 }\\n\\n"
+                    + "z: Zone = 5km\\n",
+            "\uFEFF; Licence\\nz: Zone = 5km\\n | \uFEFF; Licence\\nunit Zone { km = 1 }\\n\\nz: Zone = 5km\\n",
+            "#!/usr/bin/xini\\n; Licence\\nz: Zone = 5km\\n | #!/usr/bin/xini\\n; Licence\\nunit Zone { km = 1 }\\n\\n"
+                    + "z: Zone = 5km\\n",
+            "; Licence\\n/// How far.\\nz: Zone = 5km\\n | ; Licence\\nunit Zone { km = 1 }\\n\\n/// How far.\\n"
+                    + "z: Zone = 5km\\n",
+            "; Licence\\n\\n; how far\\nz: Zone = 5km\\n | ; Licence\\n\\nunit Zone { km = 1 }\\n\\n; how far\\n"
+                    + "z: Zone = 5km\\n"})
+    void belowLicence(@NotNull final String before, @NotNull final String after) {
+        final String text = before.replace("\\n", "\n");
+        try (LspTestClient client = start(text)) {
+            client.awaitDiagnostics(URI);
+            final LspCodeAction action = actions(client, text, text.indexOf("Zone"), "quickfix", List.of()).stream()
+                    .filter(one -> one.title().equals("Create quantity type 'Zone'")).findFirst().orElseThrow();
+
+            assertThat(apply(text, action)).isEqualTo(after.replace("\\n", "\n"));
+        }
+    }
+
+    @Test
+    @DisplayName("a quantity type can go in a long file when a key above it has documentation")
+    void removalBehindDocumentation() {
+        final StringBuilder lines = new StringBuilder(HEAD);
+        for (int key = 0; key < 250; key++) {
+            final StringBuilder _ = lines.append("k").append(key).append(" = 1\n");
+        }
+        final String text = lines + "/// Where it listens.\nport = 80\nunit Health { hp = 1 }\nlast = 1\n";
+        try (LspTestClient client = start(text)) {
+            final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
+
+            assertThat(actions(client, text, text.indexOf("Health"), "", shown)).extracting(LspCodeAction::title)
+                    .contains("Remove the quantity type `Health`");
+        }
+    }
+
     @Test
     @DisplayName("a fix that fails leaves the others, and the log names the failure without a text of the file")
     void failure() {
@@ -1730,9 +1784,12 @@ final class QuickFixServerTest {
             client.initialize(ClientCapabilityPresets.vscodeLike());
             client.open(URI, "xini", text);
             client.awaitDiagnostics(URI);
-            assertThat(actions(client, URI, text, 0, text.length(), "quickfix", List.of()))
-                    .extracting(LspCodeAction::title).contains("Create function 'double'")
-                    .doesNotContain("Create quantity type 'Wight'");
+            // the second request fails at the same place, which the log has already
+            for (int request = 0; request < 2; request++) {
+                assertThat(actions(client, URI, text, 0, text.length(), "quickfix", List.of()))
+                        .extracting(LspCodeAction::title).contains("Create function 'double'")
+                        .doesNotContain("Create quantity type 'Wight'");
+            }
         } finally {
             System.setErr(before);
         }
@@ -1960,7 +2017,18 @@ final class QuickFixServerTest {
     private static LanguageServer.Builder server(@NotNull final ClosedIncludingTexts including,
                                                  @NotNull final LongSupplier clock) {
         return XiniServer.builder(XiniLanguageFeatures.builder(XiniParseOptions.defaults()).codeActions(
-                new XiniCodeActions(including, clock), Set.of(CodeActionKind.QUICK_FIX)).build());
+                new XiniCodeActions(including, clock, QuickFixServerTest::unexpected),
+                Set.of(CodeActionKind.QUICK_FIX)).build());
+    }
+
+    /**
+     * Ends a request in which a fix failed, which would look like a mistake without a fix otherwise.
+     *
+     * @param line the line for the log
+     * @throws AssertionError always
+     */
+    private static void unexpected(@NotNull final String line) {
+        throw new AssertionError(line);
     }
 
     /**

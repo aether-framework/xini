@@ -118,6 +118,25 @@ final class MistakeFixes {
     private static final Pattern FILE_COMMENT = Pattern.compile("[ \\t]*(?:;|#[ #])");
 
     /**
+     * A documentation comment on a line of its own.
+     */
+    @NotNull
+    private static final Pattern DOCUMENTATION = Pattern.compile("[ \\t]*///");
+
+    /**
+     * What a file may have above its first comment: a byte order mark and a line for the system.
+     */
+    @NotNull
+    private static final Pattern FILE_START = Pattern.compile("\uFEFF?(?:#![^\r\n]*\\R)?");
+
+    /**
+     * A comment of a script or of the file, or a quoted text, which can hold the signs of one.
+     */
+    @NotNull
+    private static final Pattern COMMENT_OR_TEXT = Pattern.compile("\"(?:[^\"\\\\\r\n]++|\\\\.)*+\"|'[^'\r\n]*+'"
+            + "|(?<comment>//[^\r\n]*|/\\*(?s:.*?)\\*/|(?<![^\\s])[;#][^\r\n]*)");
+
+    /**
      * The built-in types that a message recommends for the name of another language.
      */
     @NotNull
@@ -253,10 +272,11 @@ final class MistakeFixes {
      * Reports whether a comment is lost with the text that the edits replace.
      *
      * @param edits the edits
-     * @return whether words between two tokens there stand in no new text
+     * @return whether a comment there stands in no comment of the new text, or other words between two tokens nowhere
      */
     private boolean losesComment(@NotNull final List<TextEdit> edits) {
         final String written = edits.stream().map(TextEdit::replacement).collect(Collectors.joining("\n"));
+        final String comments = comments(written);
         for (final TextEdit edit : edits) {
             final int end = edit.span().end();
             int next = edit.span().start();
@@ -264,8 +284,8 @@ final class MistakeFixes {
                     : this.root.tokenAtOffset(next).preferRight();
             while (next < end) {
                 final int start = token == null ? end : Math.clamp(token.range().start(), next, end);
-                if (this.text.substring(next, start).lines().map(line -> line.replaceAll("^[\\s#;/*]+|[\\s*/]+$", ""))
-                        .anyMatch(words -> !written.contains(words))) {
+                final String between = this.text.substring(next, start);
+                if (!holdsWords(comments, comments(between)) || !holdsWords(written, between)) {
                     return true;
                 }
                 next = token == null ? end : Math.max(start, token.range().end());
@@ -273,6 +293,29 @@ final class MistakeFixes {
             }
         }
         return false;
+    }
+
+    /**
+     * Collects the comments of a text.
+     *
+     * @param text the text
+     * @return the comments, each on lines of its own
+     */
+    @NotNull
+    private static String comments(@NotNull final String text) {
+        return COMMENT_OR_TEXT.matcher(text).results().map(found -> found.group("comment")).filter(Objects::nonNull)
+                .collect(Collectors.joining("\n"));
+    }
+
+    /**
+     * Reports whether a text holds the words of every line of another one.
+     *
+     * @param text the text
+     * @param lines the other text, whose signs of comments do not count
+     * @return whether it does
+     */
+    private static boolean holdsWords(@NotNull final String text, @NotNull final String lines) {
+        return lines.lines().map(line -> line.replaceAll("^[\\s#;/*]+|[\\s*/]+$", "")).allMatch(text::contains);
     }
 
     /**
@@ -1031,11 +1074,13 @@ final class MistakeFixes {
     }
 
     /**
-     * Goes up over the comments that stand directly above a line.
+     * Goes up over the comments that stand directly above a line. The comment that a file begins with is about the
+     * file, so what is added stands below it.
      *
      * @param line the start of the line
      * @param comment what a line with a comment begins with
-     * @return the start of the first line of these comments, or of the line itself
+     * @return the start of the first line of these comments, or of the line itself; for comments that begin the file
+     *         the start of the documentation directly above the line, or of the line itself
      */
     int commented(final int line, @NotNull final Pattern comment) {
         int start = line;
@@ -1046,7 +1091,9 @@ final class MistakeFixes {
             }
             start = above;
         }
-        return start;
+        return start < line && !comment.equals(DOCUMENTATION)
+                && FILE_START.matcher(this.text.substring(0, start)).matches()
+                ? this.commented(line, DOCUMENTATION) : start;
     }
 
     /**
@@ -1071,7 +1118,8 @@ final class MistakeFixes {
                 next++;
             } else if (this.text.startsWith("//", next) || this.text.startsWith("/*", next)) {
                 final int line = this.lineStart(next);
-                first = first < 0 && line >= from ? line : first;
+                // a line that begins in another comment, or behind one, is no place for a statement
+                first = first < 0 && line >= from && this.text.substring(line, next).isBlank() ? line : first;
                 isCommented = true;
                 next = this.text.startsWith("//", next) ? TextFixes.lineEnd(this.text, next) : this.commentEnd(next);
             } else {
