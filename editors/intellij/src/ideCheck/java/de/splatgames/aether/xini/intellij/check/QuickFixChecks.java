@@ -85,7 +85,7 @@ final class QuickFixChecks {
      */
     @NotNull
     private static final String ALLOW =
-            "Request script execution with `#scripts allow` (the host must still grant it)";
+            "Request script execution with '#scripts allow' (the host must still grant it)";
 
     /**
      * First lines of a file with scripts.
