@@ -17,6 +17,11 @@
 package de.splatgames.aether.xini.syntax.diagnostic;
 
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.DiagnosticTag;
+import de.splatgames.aether.nodes.diagnostic.Label;
+import de.splatgames.aether.nodes.diagnostic.Note;
+import de.splatgames.aether.nodes.diagnostic.TraceFrame;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.source.Span;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
@@ -34,6 +39,9 @@ import java.util.function.IntPredicate;
  * counts, because without it the text behind the place would not be what it is read as.
  *
  * <p>The answer travels in the payload of the diagnostic, which no rendered output shows.
+ *
+ * <p>An error about something forgotten marks the place where it belongs, and its payload also holds where it was
+ * noticed. A rendering that marks the latter takes it from there.
  *
  * <h2>Thread safety</h2>
  * The helper is stateless and thread-safe.
@@ -57,6 +65,19 @@ public final class MissingPieces {
     private static final String NOTICED = "xini:noticed:";
 
     /**
+     * Start of the payload of something forgotten: the offset where it was noticed, a colon and either the distance
+     * that counts for the branches or {@link #ALWAYS}.
+     */
+    @NotNull
+    private static final String FORGOTTEN = "xini:forgotten:";
+
+    /**
+     * Last part of the payload of something forgotten that stays an error in every branch.
+     */
+    @NotNull
+    private static final String ALWAYS = "kept";
+
+    /**
      * Prevents construction of the static helper.
      */
     private MissingPieces() {
@@ -76,6 +97,81 @@ public final class MissingPieces {
     }
 
     /**
+     * Returns the payload of an error about something forgotten.
+     *
+     * @param noticed offset in the unit of the mark where the parser noticed that it is missing
+     * @param distance number of characters from the start of the mark to the place that counts for the branches
+     * @return payload for the diagnostic
+     * @since 0.2.0
+     */
+    @NotNull
+    @Contract(pure = true)
+    public static String forgotten(final int noticed, final int distance) {
+        return FORGOTTEN + noticed + ':' + distance;
+    }
+
+    /**
+     * Returns an error about something forgotten with its mark where the parser noticed it.
+     *
+     * @param error any diagnostic
+     * @return a copy with the moved primary label, or the given one if it is not about something forgotten
+     * @throws NullPointerException if {@code error} is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    @Contract(pure = true)
+    public static Diagnostic whereNoticed(@NotNull final Diagnostic error) {
+        final Span anchor = Objects.requireNonNull(error, "error").anchorSpan();
+        final String payload = error.payload();
+        if (anchor == null || payload == null || !payload.startsWith(FORGOTTEN)) {
+            return error;
+        }
+        final int noticed = Integer.parseInt(payload, FORGOTTEN.length(), payload.indexOf(':', FORGOTTEN.length()), 10);
+        return moved(error, anchor, Span.of(anchor.unit(), noticed, noticed));
+    }
+
+    /**
+     * Returns a copy of a diagnostic whose primary labels at one place point at another one.
+     *
+     * @param diagnostic the diagnostic
+     * @param from the place of the labels to move
+     * @param to where they go
+     * @return the copy
+     * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    @Contract(pure = true)
+    public static Diagnostic moved(@NotNull final Diagnostic diagnostic, @NotNull final Span from,
+                                   @NotNull final Span to) {
+        Objects.requireNonNull(from, "from");
+        Objects.requireNonNull(to, "to");
+        Diagnostic.Builder builder = Diagnostic.builder(diagnostic.severity(), diagnostic.message())
+                .code(diagnostic.code());
+        for (final Label label : diagnostic.labels()) {
+            builder = builder.label(label.isPrimary() && label.span().equals(from)
+                    ? new Label(to, label.message(), label.style()) : label);
+        }
+        for (final Note note : diagnostic.notes()) {
+            builder = builder.child(note);
+        }
+        for (final Suggestion suggestion : diagnostic.suggestions()) {
+            builder = builder.suggest(suggestion);
+        }
+        for (final TraceFrame frame : diagnostic.trace()) {
+            builder = builder.trace(frame);
+        }
+        for (final DiagnosticTag tag : diagnostic.tags()) {
+            builder = builder.tag(tag);
+        }
+        final String payload = diagnostic.payload();
+        if (payload != null) {
+            builder = builder.payload(payload);
+        }
+        return builder.build();
+    }
+
+    /**
      * Returns an error that stays one in every branch.
      *
      * @param error error about a missing piece
@@ -85,7 +181,9 @@ public final class MissingPieces {
     @NotNull
     @Contract(pure = true)
     public static Diagnostic kept(@NotNull final Diagnostic error) {
-        return Objects.requireNonNull(error, "error").toBuilder().payload(KEPT).build();
+        final String payload = Objects.requireNonNull(error, "error").payload();
+        return error.toBuilder().payload(payload != null && payload.startsWith(FORGOTTEN)
+                ? payload.substring(0, payload.lastIndexOf(':') + 1) + ALWAYS : KEPT).build();
     }
 
     /**
@@ -103,6 +201,10 @@ public final class MissingPieces {
         final String payload = error.payload();
         if (anchor == null || KEPT.equals(payload)) {
             return true;
+        }
+        if (payload != null && payload.startsWith(FORGOTTEN)) {
+            final String distance = payload.substring(payload.lastIndexOf(':') + 1);
+            return ALWAYS.equals(distance) || active.test(anchor.start() + Integer.parseInt(distance));
         }
         return active.test(payload != null && payload.startsWith(NOTICED)
                 ? anchor.start() + Integer.parseInt(payload, NOTICED.length(), payload.length(), 10)

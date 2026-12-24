@@ -52,6 +52,20 @@ class FormatSecretTest {
     }
 
     @Test
+    @DisplayName("what format prints about a script does not depend on the length of a secret")
+    void reportsDoNotDependOnLength(@TempDir @NotNull final Path directory) throws IOException {
+        final String text = "#xini 1\n#scripts allow\n[a]\nsecret p: string = ${ let a = \"@\"\n a }\n";
+        final Path file = directory.resolve("s.xini");
+        Files.writeString(file, text.replace("@", MARKER));
+        final CliRun shortOne = CliRun.run(directory, "format", "--check", "s.xini");
+        Files.writeString(file, text.replace("@", MARKER + MARKER));
+        final CliRun longOne = CliRun.run(directory, "format", "--check", "s.xini");
+
+        assertThat(shortOne.err()).contains("XINI2100");
+        assertThat(longOne.err()).isEqualTo(shortOne.err());
+    }
+
+    @Test
     @DisplayName("neither stdout nor stderr of format shows a secret value")
     void noOutputShowsSecret(@TempDir @NotNull final Path directory) throws IOException {
         Files.writeString(directory.resolve("broken.xini"),

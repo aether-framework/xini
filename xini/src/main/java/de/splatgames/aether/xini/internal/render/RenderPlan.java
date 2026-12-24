@@ -52,9 +52,11 @@ import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.LoadKey;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
+import de.splatgames.aether.xini.model.secret.MessageMasking;
 import de.splatgames.aether.xini.model.secret.SecretSummaries;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.audit.XiniAuditReport;
+import de.splatgames.aether.xini.syntax.diagnostic.MissingPieces;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniCodeSpace;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
 import org.jetbrains.annotations.NotNull;
@@ -147,6 +149,12 @@ public final class RenderPlan {
     private final boolean namesModifiers;
 
     /**
+     * Whether an error about something forgotten marks the place where it was noticed, as a load does that masks and
+     * whose files mention {@code secret}.
+     */
+    private boolean marksWhereNoticed;
+
+    /**
      * Stores one validated rendering strategy.
      *
      * @param mode selected mode
@@ -208,6 +216,29 @@ public final class RenderPlan {
                                 @NotNull final LoadKey key,
                                 @NotNull final DiagnosticList diagnostics,
                                 @NotNull final Cancellation cancellation) {
+        final RenderPlan plan = select(graph, evaluator, key, diagnostics, cancellation);
+        plan.marksWhereNoticed = evaluator.get(MessageMasking.MARKS_KEEP_STARTS, key);
+        return plan;
+    }
+
+    /**
+     * Selects the strategy for {@link #of}.
+     *
+     * @param graph complete or failed load graph
+     * @param evaluator evaluator that owns model query results
+     * @param key root load key
+     * @param diagnostics complete policy diagnostics after load-level projection
+     * @param cancellation cooperative cancellation token
+     * @return a new rendering plan
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    private static RenderPlan select(@NotNull final XiniSourceGraph graph,
+                                     @NotNull final QueryEvaluator evaluator,
+                                     @NotNull final LoadKey key,
+                                     @NotNull final DiagnosticList diagnostics,
+                                     @NotNull final Cancellation cancellation) {
         Objects.requireNonNull(graph, "graph");
         Objects.requireNonNull(evaluator, "evaluator");
         Objects.requireNonNull(key, "key");
@@ -501,6 +532,7 @@ public final class RenderPlan {
      */
     @NotNull
     private ShownDiagnostic show(@NotNull final Diagnostic source) {
+        final Diagnostic placed = this.marksWhereNoticed ? MissingPieces.whereNoticed(source) : source;
         final DiagnosticCode sourceCode = source.code();
         if (sourceCode == null && source.severity() != de.splatgames.aether.nodes.diagnostic.Severity.BUG) {
             throw new IllegalStateException("a non-BUG diagnostic needs a XINI code");
@@ -508,8 +540,8 @@ public final class RenderPlan {
         final DiagnosticCode code = publicCode(sourceCode);
         final String frameworkCode = sourceCode != null && sourceCode.space() != XiniCodeSpace.SPACE
                 ? sourceCode.id() : null;
-        final Diagnostic shown = this.mode == Mode.SUMMARY ? SecretSummaries.summary(source, code, this.namesModifiers)
-                : flatten(source, code, frameworkCode);
+        final Diagnostic shown = this.mode == Mode.SUMMARY ? SecretSummaries.summary(placed, code, this.namesModifiers)
+                : flatten(placed, code, frameworkCode);
         final Span anchor = shown.anchorSpan();
         final String file;
         final String resource;

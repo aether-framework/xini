@@ -41,6 +41,7 @@ import de.splatgames.aether.xini.model.source.XiniFileImage;
 import de.splatgames.aether.xini.store.io.AtomicFileWriter;
 import de.splatgames.aether.xini.store.io.WriteOutcome;
 import de.splatgames.aether.xini.store.io.XiniFileStore;
+import de.splatgames.aether.xini.syntax.diagnostic.MissingPieces;
 import org.jetbrains.annotations.Blocking;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -153,7 +154,7 @@ final class FileFormatter {
             }
             bug |= diagnostic.severity() == Severity.BUG;
             try {
-                ShortRenderer.standard().render(diagnostic, sources, report);
+                ShortRenderer.standard().render(MissingPieces.whereNoticed(diagnostic), sources, report);
             } catch (final IOException exception) {
                 throw new AssertionError("a string builder does not fail", exception);
             }

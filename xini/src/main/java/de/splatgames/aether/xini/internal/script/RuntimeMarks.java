@@ -17,22 +17,18 @@
 package de.splatgames.aether.xini.internal.script;
 
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
-import de.splatgames.aether.nodes.diagnostic.DiagnosticTag;
-import de.splatgames.aether.nodes.diagnostic.Label;
-import de.splatgames.aether.nodes.diagnostic.Note;
-import de.splatgames.aether.nodes.diagnostic.TraceFrame;
-import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.pipeline.query.QueryEvaluator;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxTree;
+import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.LoadKey;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.secret.MessageMasking;
-import de.splatgames.aether.xini.model.load.XiniDocument;
-import de.splatgames.aether.xini.script.check.TypeChecker;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
+import de.splatgames.aether.xini.script.check.TypeChecker;
+import de.splatgames.aether.xini.syntax.diagnostic.MissingPieces;
 import de.splatgames.aether.xini.syntax.view.script.expression.ExprView;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -78,7 +74,7 @@ public final class RuntimeMarks {
         if (node == null || !TypeChecker.spansLines(node)) {
             return diagnostic;
         }
-        return moved(diagnostic, span, TypeChecker.mark(node));
+        return MissingPieces.moved(diagnostic, span, TypeChecker.mark(node));
     }
 
     /**
@@ -117,41 +113,5 @@ public final class RuntimeMarks {
             }
         }
         return node;
-    }
-
-    /**
-     * Returns a copy of a diagnostic whose primary labels at one place point at another one.
-     *
-     * @param diagnostic the diagnostic
-     * @param from the place of the labels to move
-     * @param to where they go
-     * @return the copy
-     */
-    @NotNull
-    private static Diagnostic moved(@NotNull final Diagnostic diagnostic, @NotNull final Span from,
-                                    @NotNull final Span to) {
-        Diagnostic.Builder builder = Diagnostic.builder(diagnostic.severity(), diagnostic.message())
-                .code(diagnostic.code());
-        for (final Label label : diagnostic.labels()) {
-            builder = builder.label(label.isPrimary() && label.span().equals(from)
-                    ? new Label(to, label.message(), label.style()) : label);
-        }
-        for (final Note note : diagnostic.notes()) {
-            builder = builder.child(note);
-        }
-        for (final Suggestion suggestion : diagnostic.suggestions()) {
-            builder = builder.suggest(suggestion);
-        }
-        for (final TraceFrame frame : diagnostic.trace()) {
-            builder = builder.trace(frame);
-        }
-        for (final DiagnosticTag tag : diagnostic.tags()) {
-            builder = builder.tag(tag);
-        }
-        final String payload = diagnostic.payload();
-        if (payload != null) {
-            builder = builder.payload(payload);
-        }
-        return builder.build();
     }
 }

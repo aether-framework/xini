@@ -34,6 +34,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.NavigableMap;
@@ -55,6 +56,18 @@ import static org.assertj.core.api.Assertions.assertThat;
  * @since 0.2.0
  */
 final class ReportMarksSecretTest {
+
+    /**
+     * The signs that end or separate something in a script.
+     */
+    @NotNull
+    private static final List<String> SIGNS = List.of(";", ",", "{", "}", ")", "]", "=>");
+
+    /**
+     * A secret key to add to a file.
+     */
+    @NotNull
+    private static final String SECRET_KEY = "\n[zz_secret]\nsecret zz_key: string = \"q\"\n";
 
     /**
      * Loads one script twice and compares the reports.
@@ -82,6 +95,19 @@ final class ReportMarksSecretTest {
             "script {\n    fn f(s: string) -> int { match s { \"@\"\n | \"b\" =>\n 1, \"@\"\n | 2 => 2, _ => 3 } }\n}\n"
                     + "[a]\nsecret p: int = ${ f(\"q\") }\n",
             "[a]\nsecrte p: int = ${ \"@\" +\n   \"x\" }\n",
+            "[a]\nsecret p: string = ${ let a = \"@\"\n a }\n",
+            "[a]\nsecret p: string = ${ let a = \"@\"; a.len()\n a }\n",
+            "[a]\nsecret p: string = ${ if \"@\" == \"x\"\n else { \"y\" } }\n",
+            "[a]\nsecret p: string = ${ if \"@\" == \"x\"\n \"z\" } }\n",
+            "[a]\nsecret p: string = ${ match \"x\" { \"@\"\n \"z\" } }\n",
+            "[a]\nsecret p: string = ${ match \"x\" { \"x\" => \"@\"\n _ => \"y\" } }\n",
+            "[a]\nsecret p: string = ${ max(\"@\"\n \"b\") }\n",
+            "[a]\nsecret p: string = ${ [\"@\"\n \"b\"].len() }\n",
+            "[a]\nsecret p: string = ${ let b = \"@\" ==\n ; b }\n",
+            "[a]\nsecret p: string = \"@${ 1 +\n 2 }\"\n",
+            "script {\n    const C: string = \"@\"\n const D: int = 1;\n}\n[a]\nsecret p: string = ${ C }\n",
+            "script {\n    const C: string = \"@\" +\n ;\n}\n[a]\nsecret p: string = ${ C }\n",
+            "script {\n    fn f() -> string { \"@\"\n}\n[a]\nsecret p: string = ${ f() }\n",
     })
     void sameReports(@NotNull final String script) {
         final String shortOne = script.replace("@", "hunter2");
@@ -107,8 +133,8 @@ final class ReportMarksSecretTest {
                     .noneMatch(bytes -> new String(bytes, StandardCharsets.UTF_8).startsWith("#xini"))) {
                 continue;
             }
-            final List<String> shortOnes = places(input, "");
-            final List<String> longOnes = places(input, "zzzzzzzzzzzz");
+            final List<String> shortOnes = overLines(input, "");
+            final List<String> longOnes = overLines(input, "zzzzzzzzzzzz");
             padded++;
             // a longer literal is another value, so a report may come or go; one that stays must not move
             if (codes(shortOnes).equals(codes(longOnes)) && !shortOnes.equals(longOnes)) {
@@ -117,6 +143,144 @@ final class ReportMarksSecretTest {
         }
         assertThat(differing.stream().limit(20)).as("%s inputs differ", differing.size()).isEmpty();
         assertThat(padded).isGreaterThanOrEqualTo(500);
+    }
+
+    /**
+     * Takes a closing sign or a separator behind a string literal out of the corpus, marks the file as one with a
+     * secret and compares where the reports start for a short and for a long literal.
+     */
+    @Test
+    @Timeout(value = 240, unit = TimeUnit.SECONDS)
+    @DisplayName("no start of a report depends on a literal in front of a sign that was forgotten")
+    void samePlacesWithoutASign() {
+        final Set<String> differing = new TreeSet<>();
+        int cases = 0;
+        for (final CorpusInputs.Input input : CorpusInputs.every(ConformanceLayout.resolved())) {
+            final byte[] root = input.files().get(input.rootName());
+            if (!input.text() || root == null) {
+                continue;
+            }
+            final String text = new String(root, StandardCharsets.UTF_8);
+            if (!text.startsWith("#xini")) {
+                continue;
+            }
+            for (final SyntaxToken literal : literalsBeforeASign(text)) {
+                final List<String> shortOnes = places(input, without(text, literal, ""));
+                final List<String> longOnes = places(input, without(text, literal, "zzzzzzzzzzzz"));
+                cases++;
+                if (codes(shortOnes).equals(codes(longOnes)) && !shortOnes.equals(longOnes)) {
+                    differing.add(input.label() + "@" + literal.span().start() + " " + shortOnes + " / " + longOnes);
+                }
+            }
+        }
+        assertThat(differing.stream().limit(20)).as("%s cases differ", differing.size()).isEmpty();
+        assertThat(cases).isGreaterThanOrEqualTo(100);
+    }
+
+    /**
+     * Finds the string literals of the scripts that a closing sign or a separator follows.
+     *
+     * @param text a file
+     * @return at most four of them
+     */
+    @NotNull
+    private static List<SyntaxToken> literalsBeforeASign(@NotNull final String text) {
+        final List<SyntaxToken> result = new ArrayList<>();
+        for (final SyntaxNode node : XiniSyntax.parse(XiniParseOptions.defaults(), text).tree().root().descendants()) {
+            if (XiniKind.of(node.kind()) != XiniKind.SCRIPT_BODY) {
+                continue;
+            }
+            for (final SyntaxToken token : node.descendantTokens()) {
+                if (result.size() < 4 && isLiteral(token.text()) && SIGNS.stream()
+                        .anyMatch(sign -> text.startsWith(sign, signAt(text, token.span().end())))) {
+                    result.add(token);
+                }
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Returns where the first character behind a place stands that is no blank.
+     *
+     * @param text the text
+     * @param from the place
+     * @return the offset
+     */
+    private static int signAt(@NotNull final String text, final int from) {
+        int at = from;
+        while (at < text.length() && Character.isWhitespace(text.charAt(at))) {
+            at++;
+        }
+        return at;
+    }
+
+    /**
+     * Breaks the line where the sign behind a literal stands, and makes the literal longer.
+     *
+     * @param text a file
+     * @param literal a literal that a sign follows
+     * @param padding the characters to add to the literal
+     * @return the changed file
+     */
+    @NotNull
+    private static String without(@NotNull final String text, @NotNull final SyntaxToken literal,
+                                  @NotNull final String padding) {
+        final int end = literal.span().end();
+        final int at = signAt(text, end);
+        final int length = SIGNS.stream().filter(sign -> text.startsWith(sign, at)).findFirst().orElseThrow()
+                .length();
+        return text.substring(0, end - 1) + padding + text.substring(end - 1, at) + "\n" + text.substring(at + length);
+    }
+
+    /**
+     * Returns whether a token is a string literal on one line.
+     *
+     * @param written the token
+     * @return whether it is
+     */
+    private static boolean isLiteral(@NotNull final String written) {
+        return written.length() >= 2 && written.startsWith("\"") && written.endsWith("\"")
+                && !written.startsWith("\"\"\"") && written.indexOf('\n') < 0;
+    }
+
+    /**
+     * Loads one input of the corpus with another root file and a secret key at the end of it.
+     *
+     * @param input the input
+     * @param root the text of the root file
+     * @return the codes and starts of the reports
+     */
+    @NotNull
+    private static List<String> places(@NotNull final CorpusInputs.Input input, @NotNull final String root) {
+        final XiniMemoryFiles files = XiniMemoryFiles.create();
+        for (final Map.Entry<String, byte[]> file : input.files().entrySet()) {
+            if (file.getKey().equals(input.rootName())) {
+                files.put(file.getKey(), root + SECRET_KEY);
+            } else {
+                files.putBytes(file.getKey(), file.getValue());
+            }
+        }
+        return places(input, files);
+    }
+
+    /**
+     * Loads one input of the corpus from its files.
+     *
+     * @param input the input
+     * @param files the files
+     * @return the codes and starts of the reports
+     */
+    @NotNull
+    private static List<String> places(@NotNull final CorpusInputs.Input input,
+                                       @NotNull final XiniMemoryFiles files) {
+        XiniLoader.Builder loader = Xini.loader().profile(input.profile()).scripts(ScriptMode.ALLOW);
+        if (input.level() != null) {
+            loader = loader.level(input.level());
+        }
+        return loader.build().tryLoad(XiniSource.memory(files, input.rootName())).diagnostics().stream()
+                .map(report -> report.code() + " " + report.line() + ":" + report.column())
+                .toList();
     }
 
     /**
@@ -138,7 +302,7 @@ final class ReportMarksSecretTest {
      * @return the codes and starts of the reports
      */
     @NotNull
-    private static List<String> places(@NotNull final CorpusInputs.Input input, @NotNull final String padding) {
+    private static List<String> overLines(@NotNull final CorpusInputs.Input input, @NotNull final String padding) {
         final XiniMemoryFiles files = XiniMemoryFiles.create();
         for (final Map.Entry<String, byte[]> file : input.files().entrySet()) {
             final String text = new String(file.getValue(), StandardCharsets.UTF_8);
@@ -147,16 +311,9 @@ final class ReportMarksSecretTest {
                 continue;
             }
             final String lines = padded(ReportMarksSweepTest.overLines(text), padding);
-            files.put(file.getKey(), file.getKey().equals(input.rootName())
-                    ? lines + "\n[zz_secret]\nsecret zz_key: string = \"q\"\n" : lines);
+            files.put(file.getKey(), file.getKey().equals(input.rootName()) ? lines + SECRET_KEY : lines);
         }
-        XiniLoader.Builder loader = Xini.loader().profile(input.profile()).scripts(ScriptMode.ALLOW);
-        if (input.level() != null) {
-            loader = loader.level(input.level());
-        }
-        return loader.build().tryLoad(XiniSource.memory(files, input.rootName())).diagnostics().stream()
-                .map(report -> report.code() + " " + report.line() + ":" + report.column())
-                .toList();
+        return places(input, files);
     }
 
     /**

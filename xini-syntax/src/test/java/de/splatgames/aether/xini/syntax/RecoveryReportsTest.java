@@ -91,6 +91,21 @@ final class RecoveryReportsTest {
     }
 
     /**
+     * Checks that something forgotten can be shown where it was noticed, also when it stays an error everywhere.
+     */
+    @Test
+    @DisplayName("something forgotten knows where it was noticed")
+    void forgottenKnowsWhereItWasNoticed() {
+        final String source = "#xini 1\n#scripts allow\nscript {\n  fn a() -> int {\n    let b = 1\n    b\n  }\n}\n";
+        final Diagnostic error = errors(ScriptStructure.STRUCTURED, source).getFirst();
+        final int noticed = source.indexOf("    b\n") + 4;
+
+        assertThat(MissingPieces.whereNoticed(error).anchorSpan().start()).isEqualTo(noticed);
+        assertThat(MissingPieces.whereNoticed(MissingPieces.kept(error)).anchorSpan().start()).isEqualTo(noticed);
+        assertThat(MissingPieces.counts(MissingPieces.kept(error), offset -> false)).isTrue();
+    }
+
+    /**
      * Checks that directives inside a script that never closes are not reported one by one.
      */
     @Test
