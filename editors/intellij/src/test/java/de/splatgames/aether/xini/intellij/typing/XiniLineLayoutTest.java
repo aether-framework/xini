@@ -16,13 +16,18 @@
 
 package de.splatgames.aether.xini.intellij.typing;
 
+import com.intellij.codeInsight.editorActions.enter.EnterHandlerDelegate;
 import com.intellij.lang.LanguageFormatting;
+import com.intellij.openapi.actionSystem.DataContext;
 import com.intellij.openapi.actionSystem.IdeActions;
 import com.intellij.openapi.command.WriteCommandAction;
+import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.highlighter.EditorHighlighter;
 import com.intellij.openapi.editor.highlighter.HighlighterIterator;
 import com.intellij.openapi.ide.CopyPasteManager;
+import com.intellij.openapi.util.Ref;
+import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.codeStyle.CodeStyleManager;
 import de.splatgames.aether.xini.intellij.lang.XiniPsiLanguage;
@@ -166,6 +171,16 @@ class XiniLineLayoutTest extends EditorTest {
             `k = ${^    let a = "|^}`#                   `k = ${^    let a = "^    |^}`
             `k = ${^    let a = "x"|^    b^}`#           `k = ${^    let a = "x";^    |^    b^}`
             `k = ${^    let a = ""|^    b^}`#            `k = ${^    let a = "";^    |^    b^}`
+            `k = ${^    let a = g()|^        ?;^}`#  `k = ${^    let a = g()^    |^        ?;^}`
+            `k = ${^    let a = g()|^    ?;^}`#  `k = ${^    let a = g()^    |^    ?;^}`
+            `k = ${^    let a = b|^        [0];^}`#  `k = ${^    let a = b^    |^        [0];^}`
+            `k = ${^    let a = b|^        (0);^}`#  `k = ${^    let a = b^    |^        (0);^}`
+            `k = ${^    let a = b|^    [0]^}`#  `k = ${^    let a = b;^    |^    [0]^}`
+            `k = ${^    let a = b|^    (0)^}`#  `k = ${^    let a = b;^    |^    (0)^}`
+            `k = ${^    let a = "x \\{ b }|^}`#  `k = ${^    let a = "x \\{ b }^    |^}`
+            `k = ${^    let a = "x \\{ b|^}`#  `k = ${^    let a = "x \\{ b^    |^}`
+            `k = ${^    let a = "x \\{ f(b|^}`#  `k = ${^    let a = "x \\{ f(b^    |^}`
+            `k = ${^    let a = "x \\{ b }"|^    c^}`#  `k = ${^    let a = "x \\{ b }";^    |^    c^}`
             """)
     void completed(final String before, final String after) {
         final String start = before.replace('^', '\n');
@@ -273,6 +288,93 @@ class XiniLineLayoutTest extends EditorTest {
         assertEquals(after.replace('^', '\n'), this.shown());
         this.undo();
         assertEquals(start.replace("<selection>", "").replace("</selection>", ""), this.shown());
+    }
+
+    @ParameterizedTest
+    @DisplayName("is split within a string only where an expression stands")
+    @ValueSource(strings = {
+            "script {^    const A: string = \"x|y\";^}",
+            "k = ${^    [a: \"x|y\"]^}",
+            "k = ${^    [\"x|y\": 1]^}",
+            "k = ${^    [\"a\": 1, \"x|y\": 1]^}",
+            "k = ${^    P { a: \"x|y\" }^}",
+            "k = ${^    P { b, a: \"x|y\" }^}",
+            "k = ${^    match a {^        1 => \"x|y\",^        \"z\" => 2,^    }^}",
+            "k = ${^    match a {^        1 => f(\"x|y\"),^        \"z\" => 2,^    }^}",
+            "k = ${^    match a {^        n if n == \"x|y\" => 1,^    }^}",
+            "k = ${^    match a {^        n if f(\"x|y\") => 1,^    }^}",
+            "k = ${^    match f(\"x|y\") {^        1 => 2,^    }^}",
+            "k = ${^    if a == \"x|y\" { 1 } else { 2 }^}",
+            "k = ${^    if a { \"x|y\" }^    if b { c }^}",
+            "k = ${^    b[\"x|y\"] = 1;^}",
+            "k = ${^    for a in f(\"x|y\") { a }^}",
+            "k = ${^    return \"x|y\";^}",
+            "k = ${^    f(a, \"x|y\")^}",
+            "k = ${^    (\"x|y\", 1)^}",
+            "k = ${^    let a = b || \"x|y\" == c;^}",
+            "k = ${^    let (a, b) = (\"x|y\", 1);^}"
+    })
+    void splitsAnExpression(final String text) {
+        assertEquals(text.replace('^', '\n').replace("x|y", "x\" + \"|y").replaceAll("\\s+", " "),
+                this.enterWithinXy(text));
+    }
+
+    @ParameterizedTest
+    @DisplayName("is not split within a string where no operator may stand")
+    @ValueSource(strings = {
+            "k = ${^    match a {^        1 => 2,^        \"x|y\" => 1,^    }^}",
+            "k = ${^    match a {^        1 => { 2 }^        \"x|y\" => 1,^    }^}",
+            "k = ${^    match a {^        \"z\" | \"x|y\" => 1,^    }^}",
+            "k = ${^    match a {^        \"x|y\" | \"z\" => 1,^    }^}",
+            "k = ${^    match a {^        \"x|y\" if b => 1,^    }^}",
+            "k = ${^    match a {^        Some(\"x|y\") => 1,^    }^}",
+            "k = ${^    match a {^        (\"x|y\", b) => 1,^    }^}",
+            "k = ${^    match a {^        P { a: \"x|y\", b } => 1,^    }^}",
+            "k = ${^    match a {^        [\"z\", \"x|y\"] if b => 1,^    }^}",
+            "k = ${^    if let Some(\"x|y\") = a { 1 }^}",
+            "k = ${^    let (\"x|y\", b) = c;^}",
+            "k = ${^    for (\"x|y\", b) in c { b }^}",
+            "script {^    fn f(a: \"x|y\") -> int { 1 }^}",
+            "script {^    fn f(a: int) -> \"x|y\" { 1 }^}",
+            "script {^    const A: \"x|y\" = 1;^}",
+            "script {^    struct P { a: \"x|y\" }^}",
+            "script {^    enum E { A { a: \"x|y\" } }^}",
+            "script {^    @allow(\"x|y\")^    fn f() { 1 }^}",
+            "k = ${^    a.\"x|y\"^}",
+            "k = ${^    let (a, b): \"x|y\" = c;^}"
+    })
+    void splitsNothingElse(final String text) {
+        assertEquals(text.replace('^', '\n').replace("x|y", "x |y").replaceAll("\\s+", " "), this.enterWithinXy(text));
+    }
+
+    @Test
+    @DisplayName("looks at the place of a string without reading the whole file again")
+    void readsNothingAgain() {
+        this.open("a.xini", "k = ${\n    match a {\n        \"x|y\" => 1,\n    }\n}");
+        final Document document = this.editor().getDocument();
+        final PsiFile file = this.ide().getFile();
+        final PsiDocumentManager documents = PsiDocumentManager.getInstance(this.ide().getProject());
+        this.run(() -> WriteCommandAction.runWriteCommandAction(this.ide().getProject(), () -> {
+            document.insertString(document.getTextLength(), "\n");
+            assertEquals(EnterHandlerDelegate.Result.Continue, new XiniEnterInString().preprocessEnter(file,
+                    this.editor(), new Ref<>(this.editor().getCaretModel().getOffset()), new Ref<>(0),
+                    DataContext.EMPTY_CONTEXT, null));
+            assertTrue(documents.isUncommited(document), "the file was read again");
+        }));
+    }
+
+    /**
+     * Presses Enter between the letters of a string {@code "xy"}. The bar in it marks the caret, and every other bar is
+     * a part of the text.
+     *
+     * @param text text of the file, with a circumflex for each line end
+     * @return the text after the key with a mark at the caret and one blank for all blanks between two words
+     */
+    @NotNull
+    private String enterWithinXy(@NotNull final String text) {
+        this.run(() -> this.ide().configureByText("a.xini", text.replace('^', '\n').replace("x|y", "x<caret>y")));
+        this.press("\n");
+        return this.shown().replaceAll("\\s+", " ");
     }
 
     @ParameterizedTest

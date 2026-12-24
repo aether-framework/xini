@@ -166,7 +166,47 @@ public final class XiniLineLayout {
      */
     @NotNull
     public static NavigableMap<Integer, String> indents(@NotNull final Editor editor, final int from, final int to) {
-        return XiniOpenBrackets.during(editor, () -> read(editor, from, to));
+        return XiniOpenBrackets.during(editor, () -> read(editor, from, to, -1));
+    }
+
+    /**
+     * Returns the indentation of pasted lines, as {@link #indents} does for other lines.
+     *
+     * <p>Lines pasted into a list or a map belong to it, even while its closing bracket is missing.
+     *
+     * @param editor editor with XINI
+     * @param from first line
+     * @param to last line
+     * @param start offset at which the pasted text begins
+     * @return the blanks in front of each line, by its number
+     */
+    @NotNull
+    static NavigableMap<Integer, String> indentsOfPasted(@NotNull final Editor editor, final int from, final int to,
+                                                         final int start) {
+        return XiniOpenBrackets.during(editor, () -> read(editor, from, to, openValueAround(editor, start)));
+    }
+
+    /**
+     * Finds the list or map that text is pasted into.
+     *
+     * @param editor editor with XINI
+     * @param start offset at which the pasted text begins
+     * @return the start of its opening bracket, or -1 when the text stands at the level of the entries: on a line
+     *         that is not deeper than the bracket, or in a list behind a line that looks like an entry
+     */
+    private static int openValueAround(@NotNull final Editor editor, final int start) {
+        final Document document = editor.getDocument();
+        final int opener = XiniTypingContext.openerBefore(editor, start);
+        if (opener < 0 || document.getLineNumber(opener) == document.getLineNumber(start)) {
+            return opener;
+        }
+        // The text may bring blanks of its own.
+        final int column = Math.min(XiniTypingContext.indentOfLine(document, start).length(),
+                start - document.getLineStartOffset(document.getLineNumber(start)));
+        final boolean deeper = column > XiniTypingContext.indentOfLine(document, opener).length();
+        final boolean list = XiniTypingContext.shapeOf(XiniTypingContext.kindAt(editor, opener))
+                == XiniKind.R_BRACKET;
+        return deeper && !(list && hasEntry(editor, opener, document.getLineNumber(start))) ? opener : -1;
     }
 
     /**
@@ -175,10 +215,12 @@ public final class XiniLineLayout {
      * @param editor editor with XINI
      * @param from first line
      * @param to last line
+     * @param value start of the bracket of a list or a map whose lines all belong to it, or -1
      * @return the blanks in front of each line, by its number
      */
     @NotNull
-    private static NavigableMap<Integer, String> read(@NotNull final Editor editor, final int from, final int to) {
+    private static NavigableMap<Integer, String> read(@NotNull final Editor editor, final int from, final int to,
+                                                      final int value) {
         final Document document = editor.getDocument();
         final NavigableMap<Integer, String> indents = new TreeMap<>();
         final Map<Integer, Boolean> broken = new HashMap<>();
@@ -191,7 +233,7 @@ public final class XiniLineLayout {
             if (first == document.getLineEndOffset(line) || before.atEnd()
                     || before.getTokenType() != TokenType.WHITE_SPACE
                     || XiniTypingContext.openerBefore(editor, first) < 0
-                    || isBehindBrokenValue(editor, line, first, broken)) {
+                    || isBehindBrokenValue(editor, line, first, value, broken)) {
                 continue;
             }
             Place place = XiniLineIndentProvider.placeOf(editor, first, before);
@@ -215,26 +257,40 @@ public final class XiniLineLayout {
      * @param editor editor with XINI, while {@link XiniOpenBrackets} knows its brackets
      * @param line number of the line
      * @param first offset of its first text
+     * @param value start of the bracket of a list or a map whose lines all belong to it, or -1
      * @param broken whether such a line was found, by the bracket; the answer for this line is added
      * @return {@code true} when the line keeps its indentation
      */
     private static boolean isBehindBrokenValue(@NotNull final Editor editor, final int line, final int first,
-                                               @NotNull final Map<Integer, Boolean> broken) {
+                                               final int value, @NotNull final Map<Integer, Boolean> broken) {
         final XiniOpenBrackets known = XiniOpenBrackets.of(editor);
         final int opener = XiniTypingContext.openerBefore(editor, first);
-        if (known == null || !known.unclosed().contains(opener)) {
+        if (known == null || opener == value || !known.unclosed().contains(opener)) {
             return false;
         }
-        final Document document = editor.getDocument();
         // Lines above the first one that is asked for have not been looked at.
-        for (int above = document.getLineNumber(opener) + 1; !broken.containsKey(opener) && above < line; above++) {
+        broken.computeIfAbsent(opener, bracket -> hasEntry(editor, bracket, line));
+        return broken.merge(opener, looksLikeEntry(editor, first), Boolean::logicalOr);
+    }
+
+    /**
+     * Reports whether a line directly within a bracket looks like an entry or a section header.
+     *
+     * @param editor editor with XINI
+     * @param opener start of the bracket
+     * @param line number of the line up to which the lines count
+     * @return {@code true} when there is one below the bracket
+     */
+    private static boolean hasEntry(@NotNull final Editor editor, final int opener, final int line) {
+        final Document document = editor.getDocument();
+        for (int above = document.getLineNumber(opener) + 1; above < line; above++) {
             final int start = CharArrayUtil.shiftForward(document.getCharsSequence(),
                     document.getLineStartOffset(above), XiniTypingContext.BLANKS);
             if (XiniTypingContext.openerBefore(editor, start) == opener && looksLikeEntry(editor, start)) {
-                broken.put(opener, true);
+                return true;
             }
         }
-        return broken.merge(opener, looksLikeEntry(editor, first), Boolean::logicalOr);
+        return false;
     }
 
     /**

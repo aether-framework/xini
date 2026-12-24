@@ -21,8 +21,7 @@ import com.intellij.execution.configurations.GeneralCommandLine;
 import com.intellij.openapi.fileTypes.FileTypeRegistry;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.roots.ProjectFileIndex;
-import com.intellij.openapi.util.io.FileUtil;
-import com.intellij.openapi.vfs.LocalFileSystem;
+import com.intellij.openapi.util.io.OSAgnosticPathUtil;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.platform.eel.EelDescriptor;
 import com.intellij.platform.eel.provider.EelProviderUtil;
@@ -131,17 +130,17 @@ final class XiniClientDescriptor extends ProjectWideLspClientDescriptor {
      * Tests whether the XINI language server handles a file.
      *
      * <p>The platform remembers the path of a file that is refused, and an old revision has the path of the file
-     * itself. So such a view is served too, under the address that {@link #getFileUri} gives it, or the file would get no help
-     * from the server any more.
+     * itself. So such a view is served too, under the address that {@link #getFileUri} gives it, or the file would get
+     * no help from the server any more.
      *
      * @param file file considered by the LSP client manager
      * @return {@code true} when the file has the {@code xini} extension or a name mapped to the XINI file type, and
-     *         when it is on the disk or has the path of a file there
+     *         when it is on the disk or has the full path of a file
      * @throws NullPointerException if {@code file} is {@code null}
      */
     @Override
     public boolean isSupportedFile(@NotNull final VirtualFile file) {
-        return supports(file) && (isReal(this.getProject(), file) || isView(this.getProject(), file));
+        return supports(file) && (isReal(this.getProject(), file) || isView(file));
     }
 
     /**
@@ -154,29 +153,24 @@ final class XiniClientDescriptor extends ProjectWideLspClientDescriptor {
     @Override
     @NotNull
     public String getFileUri(@NotNull final VirtualFile file) {
-        return isView(this.getProject(), file) ? VIEW + System.identityHashCode(file) + "/"
-                + URLUtil.encodePath(file.getName())
+        return isView(file) ? VIEW + System.identityHashCode(file) + "/" + URLUtil.encodePath(file.getName())
                 : super.getFileUri(file);
     }
 
     /**
      * Reports whether a file only shows a text under the path of another file, such as an old revision.
      *
-     * <p>The platform asks for this on the dispatch thread, so the disk is not read. A file the IDE has not seen yet
-     * counts by its place below the project.
+     * <p>The path alone decides. The platform asks on the dispatch thread, where the disk is not read, and it remembers
+     * the path of a file that is refused for good, so a file that the IDE does not know yet would get no help later.
      *
-     * @param project project that shows the file
      * @param file the file
-     * @return {@code true} when the file on the disk is another one
+     * @return {@code true} for a text with the full path of a file; a text without a file has only its name as a path,
+     *         and a file in an archive has the path of the archive
      */
-    private static boolean isView(@NotNull final Project project, @NotNull final VirtualFile file) {
+    private static boolean isView(@NotNull final VirtualFile file) {
         final String path = file.getPath();
-        if (file.isInLocalFileSystem() || path.contains(URLUtil.JAR_SEPARATOR)) {
-            return false;
-        }
-        final String base = project.getBasePath();
-        return base != null && FileUtil.startsWith(path, base)
-                || LocalFileSystem.getInstance().findFileByPathIfCached(path) != null;
+        return !file.isInLocalFileSystem() && !path.contains(URLUtil.JAR_SEPARATOR)
+                && OSAgnosticPathUtil.isAbsolute(path) && !path.equals("/" + file.getName());
     }
 
     /**
