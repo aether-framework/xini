@@ -19,6 +19,9 @@ package de.splatgames.aether.xini.format.internal;
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.Label;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
+import de.splatgames.aether.nodes.format.cst.TextDiff;
+import de.splatgames.aether.nodes.source.SourceId;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
@@ -26,20 +29,25 @@ import de.splatgames.aether.nodes.syntax.SyntaxTrivia;
 import de.splatgames.aether.xini.format.diagnostic.XiniFormatCodes;
 import de.splatgames.aether.xini.syntax.XiniParse;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import de.splatgames.aether.xini.syntax.kind.XiniKindSets;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Deque;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.NavigableMap;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 
 /**
  * Verifies intended syntax rewrites, parser findings and formatter idempotence without exposing source text.
@@ -47,9 +55,11 @@ import java.util.TreeMap;
  * <p>Token comparison canonicalizes only the rewrites performed by the node formatter: modifier order when enabled,
  * include quote style when enabled, marker version spelling, a trailing unit-list comma, and physical terminators
  * inside tokens. A requested marker insertion is omitted from the output sequence for comparison. BOM and end-of-file
- * trivia are compared separately because the framework token verifier intentionally ignores trivia.
+ * trivia are compared separately because the framework token verifier intentionally ignores trivia. The comments are
+ * compared as a list as well, because two of them on one line would become a single one without any other difference.
  *
- * <p>Every failure becomes one fixed-text bug diagnostic. Walks are iterative, poll cancellation for every visited
+ * <p>Every place that differs becomes one fixed-text bug diagnostic, so that the formatter can keep the declarations
+ * around all of them at once. Walks are iterative, poll cancellation for every visited
  * element, and are bounded by the syntax frontend limits. Operations are stateless and thread-safe.
  *
  * @author Erik Pförtner
@@ -74,7 +84,9 @@ public final class OutputCheck {
     }
 
     /**
-     * Returns the first safety failure in token, diagnostic and idempotence order.
+     * Returns the safety failures in token, comment, diagnostic and idempotence order.
+     *
+     * <p>Changed tokens leave no way to find the other places in the input, so they are reported alone.
      *
      * @param input original parse
      * @param output parse of first-pass output
@@ -84,19 +96,19 @@ public final class OutputCheck {
      * @param once complete first-pass output
      * @param twice complete second-pass output
      * @param cancellation token checked during every proportional comparison
-     * @return one fixed-text bug diagnostic, or {@code null} when every check succeeds
+     * @return a fixed-text bug diagnostic for each place, or nothing when every check succeeds
      * @throws NullPointerException if an argument is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is requested
      */
-    @Nullable
-    public static Diagnostic verify(@NotNull final XiniParse input,
-                                    @NotNull final XiniParse output,
-                                    final boolean sortModifiers,
-                                    final boolean quoteIncludePaths,
-                                    final boolean markerInserted,
-                                    @NotNull final String once,
-                                    @NotNull final String twice,
-                                    @NotNull final Cancellation cancellation) {
+    @NotNull
+    public static @Unmodifiable List<Diagnostic> verify(@NotNull final XiniParse input,
+                                                        @NotNull final XiniParse output,
+                                                        final boolean sortModifiers,
+                                                        final boolean quoteIncludePaths,
+                                                        final boolean markerInserted,
+                                                        @NotNull final String once,
+                                                        @NotNull final String twice,
+                                                        @NotNull final Cancellation cancellation) {
         Objects.requireNonNull(input, "input");
         Objects.requireNonNull(output, "output");
         Objects.requireNonNull(once, "once");
@@ -108,20 +120,33 @@ public final class OutputCheck {
                 input, sortModifiers, quoteIncludePaths, false, cancellation);
         final List<TokenValue> actual = normalizedTokens(
                 output, sortModifiers, quoteIncludePaths, markerInserted, cancellation);
-        final int mismatch = firstMismatch(expected, actual, cancellation);
-        if (mismatch >= 0 || !retainedTrivia(input, cancellation).equals(retainedTrivia(output, cancellation))) {
-            final Span span = mismatch >= 0 && mismatch < expected.size()
-                    ? expected.get(mismatch).span()
-                    : Span.of(input.unit().id(), input.tree().textLength(), input.tree().textLength());
-            return diagnostic(XiniFormatCodes.TOKENS_CHANGED, span);
+        final SourceId unit = input.unit().id();
+        final List<Diagnostic> failures = new ArrayList<>(
+                changed(expected, actual, XiniFormatCodes.TOKENS_CHANGED, unit, cancellation));
+        if (failures.isEmpty() && !retainedTrivia(input, cancellation).equals(retainedTrivia(output, cancellation))) {
+            failures.add(diagnostic(XiniFormatCodes.TOKENS_CHANGED, Span.empty(unit, input.tree().textLength())));
         }
+        if (!failures.isEmpty()) {
+            return List.copyOf(failures);
+        }
+        final List<TokenValue> comments = comments(input, cancellation);
+        final List<TokenValue> kept = comments(output, cancellation);
+        failures.addAll(changed(comments, kept, comments.size() > kept.size() ? XiniFormatCodes.COMMENT_DROPPED
+                : comments.size() < kept.size() ? XiniFormatCodes.COMMENT_DUPLICATED
+                : XiniFormatCodes.TOKENS_CHANGED, unit, cancellation));
         if (!diagnosticMultiset(input, cancellation).equals(diagnosticMultiset(output, cancellation))) {
-            return diagnostic(XiniFormatCodes.DIAGNOSTICS_CHANGED, Span.of(input.unit().id(), 0, 0));
+            for (final int place : changedDiagnostics(input, output, expected, actual, cancellation)) {
+                failures.add(diagnostic(XiniFormatCodes.DIAGNOSTICS_CHANGED, Span.empty(unit, place)));
+            }
         }
         if (!once.equals(twice)) {
-            return diagnostic(XiniFormatCodes.NOT_IDEMPOTENT, Span.of(input.unit().id(), 0, 0));
+            final NavigableMap<Integer, Integer> starts = starts(actual, cancellation);
+            for (final int place : changedPlaces(unit, once, twice, cancellation)) {
+                failures.add(diagnostic(XiniFormatCodes.NOT_IDEMPOTENT,
+                        Span.empty(unit, start(expected, tokenAt(starts, place)))));
+            }
         }
-        return null;
+        return List.copyOf(failures);
     }
 
     /**
@@ -225,6 +250,10 @@ public final class OutputCheck {
      */
     private static boolean pushCanonicalUnitList(@NotNull final SyntaxNode node, @NotNull final Deque<Object> stack,
                                                  @NotNull final Cancellation cancellation) {
+        if (!(node.element(node.elementCount() - 1) instanceof final SyntaxToken close)
+                || !XiniKindSets.CLOSE_BRACKETS.contains(close.kind())) {
+            return false;
+        }
         int lastEntry = -1;
         for (int index = 0; index < node.elementCount(); index++) {
             cancellation.checkCancelled();
@@ -323,6 +352,122 @@ public final class OutputCheck {
     }
 
     /**
+     * Collects the comments of a parse in document order.
+     *
+     * @param parse parse to inspect
+     * @param cancellation token checked for each token and trivia piece
+     * @return each comment with its place, its text without the blanks around its lines
+     */
+    @NotNull
+    private static @Unmodifiable List<TokenValue> comments(
+            @NotNull final XiniParse parse, @NotNull final Cancellation cancellation) {
+        final ArrayList<TokenValue> result = new ArrayList<>();
+        for (final SyntaxToken token : parse.tree().root().descendantTokens()) {
+            for (final List<SyntaxTrivia> side : List.of(token.leadingTrivia(), token.trailingTrivia())) {
+                cancellation.checkCancelled();
+                for (final SyntaxTrivia piece : side) {
+                    cancellation.checkCancelled();
+                    if (XiniKindSets.COMMENTS.contains(piece.kind())) {
+                        result.add(new TokenValue(XiniKind.of(piece.kind()).name(),
+                                String.join("\n", piece.text().lines().map(String::strip).toList()),
+                                Span.of(parse.unit().id(), piece.range().start(), piece.range().end())));
+                    }
+                }
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    /**
+     * Reports the values that are not the same in two lists.
+     *
+     * @param expected values of the input
+     * @param actual values of the output
+     * @param code what the difference means
+     * @param unit source of the input
+     * @param cancellation token checked during comparison
+     * @return a diagnostic at each value of the input that differs, or nothing when the lists are equal
+     */
+    @NotNull
+    private static List<Diagnostic> changed(@NotNull final List<TokenValue> expected,
+                                            @NotNull final List<TokenValue> actual,
+                                            @NotNull final XiniFormatCodes code, @NotNull final SourceId unit,
+                                            @NotNull final Cancellation cancellation) {
+        if (firstMismatch(expected, actual, cancellation) < 0) {
+            return List.of();
+        }
+        if (expected.isEmpty()) {
+            return List.of(diagnostic(code, Span.empty(unit, 0)));
+        }
+        final NavigableMap<Integer, Integer> lines = new TreeMap<>();
+        final String before = lines(expected, lines, cancellation);
+        final String after = lines(actual, new TreeMap<>(), cancellation);
+        final Set<Span> spans = new LinkedHashSet<>();
+        for (final int place : changedPlaces(unit, before, after, cancellation)) {
+            spans.add(expected.get(lines.floorEntry(place).getValue()).span());
+        }
+        return spans.stream().map(span -> diagnostic(code, span)).toList();
+    }
+
+    /**
+     * Writes each value on a line of its own, in the form that the comparison of lines needs.
+     *
+     * @param values the values
+     * @param starts receives the index of each value by the offset of its line
+     * @param cancellation token checked for each value
+     * @return the lines
+     */
+    @NotNull
+    private static String lines(@NotNull final List<TokenValue> values,
+                                @NotNull final NavigableMap<Integer, Integer> starts,
+                                @NotNull final Cancellation cancellation) {
+        final StringBuilder lines = new StringBuilder();
+        for (int index = 0; index < values.size(); index++) {
+            cancellation.checkCancelled();
+            starts.put(lines.length(), index);
+            lines.append(values.get(index).kind()).append(' ').append(values.get(index).text()
+                    .replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r")).append('\n');
+        }
+        return lines.toString();
+    }
+
+    /**
+     * Finds the places at which two texts differ.
+     *
+     * @param unit source of the texts
+     * @param before the first text
+     * @param after the second text
+     * @param cancellation token checked during comparison
+     * @return offsets in the first text in their order: the first difference of each changed part and the start of
+     *         every further line in it; for added lines the end of the line in front of them
+     */
+    @NotNull
+    private static List<Integer> changedPlaces(@NotNull final SourceId unit, @NotNull final String before,
+                                               @NotNull final String after,
+                                               @NotNull final Cancellation cancellation) {
+        final List<Integer> places = new ArrayList<>();
+        for (final TextEdit edit : TextDiff.minimalEdits(unit, before, after, cancellation)) {
+            final int end = edit.span().end();
+            int place = edit.span().start();
+            if (place == end) {
+                places.add(Math.max(0, place - 1));
+                continue;
+            }
+            for (int same = 0; place < end - 1 && same < edit.replacement().length()
+                    && before.charAt(place) == edit.replacement().charAt(same); same++) {
+                place++;
+            }
+            places.add(place);
+            for (int line = before.indexOf('\n', place) + 1; line > 0 && line < end;
+                    line = before.indexOf('\n', line) + 1) {
+                cancellation.checkCancelled();
+                places.add(line);
+            }
+        }
+        return places;
+    }
+
+    /**
      * Counts parse diagnostic identifiers in deterministic key order.
      *
      * @param parse parse whose findings are counted
@@ -339,6 +484,103 @@ public final class OutputCheck {
             counts.merge(id, 1, Integer::sum);
         }
         return Map.copyOf(counts);
+    }
+
+    /**
+     * Finds the places in the input of the findings that only one of two parses has.
+     *
+     * @param input original parse
+     * @param output parse of the formatted text
+     * @param expected normalized tokens of the original parse
+     * @param actual the equal tokens of the formatted text
+     * @param cancellation token checked for every finding
+     * @return offsets in the input in their order, or its start when no single finding differs
+     */
+    @NotNull
+    private static Set<Integer> changedDiagnostics(@NotNull final XiniParse input, @NotNull final XiniParse output,
+                                                   @NotNull final List<TokenValue> expected,
+                                                   @NotNull final List<TokenValue> actual,
+                                                   @NotNull final Cancellation cancellation) {
+        final Set<Map.Entry<String, Integer>> before = findings(input, expected, cancellation);
+        final Set<Map.Entry<String, Integer>> after = findings(output, actual, cancellation);
+        final Set<Integer> places = new TreeSet<>();
+        for (final Map.Entry<String, Integer> finding : before) {
+            if (!after.contains(finding)) {
+                places.add(start(expected, finding.getValue()));
+            }
+        }
+        for (final Map.Entry<String, Integer> finding : after) {
+            if (!before.contains(finding)) {
+                places.add(start(expected, finding.getValue()));
+            }
+        }
+        return places.isEmpty() ? Set.of(0) : places;
+    }
+
+    /**
+     * Returns the findings of a parse by code and token.
+     *
+     * @param parse the parse
+     * @param tokens its normalized tokens
+     * @param cancellation token checked for every finding
+     * @return each code with the index of the token that it stands at
+     */
+    @NotNull
+    private static Set<Map.Entry<String, Integer>> findings(@NotNull final XiniParse parse,
+                                                            @NotNull final List<TokenValue> tokens,
+                                                            @NotNull final Cancellation cancellation) {
+        final Set<Map.Entry<String, Integer>> findings = new HashSet<>();
+        final NavigableMap<Integer, Integer> starts = starts(tokens, cancellation);
+        for (final Diagnostic diagnostic : parse.diagnostics()) {
+            cancellation.checkCancelled();
+            final Span span = diagnostic.anchorSpan();
+            findings.add(Map.entry(diagnostic.code() == null ? "<uncoded>" : diagnostic.code().id(),
+                    span == null ? 0 : tokenAt(starts, span.start())));
+        }
+        return findings;
+    }
+
+    /**
+     * Returns the tokens by their place.
+     *
+     * @param tokens normalized tokens
+     * @param cancellation token checked for every token
+     * @return the index of each token by its offset, without the added comma of a unit, which has no place
+     */
+    @NotNull
+    private static NavigableMap<Integer, Integer> starts(@NotNull final List<TokenValue> tokens,
+                                                         @NotNull final Cancellation cancellation) {
+        final NavigableMap<Integer, Integer> starts = new TreeMap<>();
+        for (int index = 0; index < tokens.size(); index++) {
+            cancellation.checkCancelled();
+            if (!tokens.get(index).span().isEmpty()) {
+                starts.put(tokens.get(index).span().start(), index);
+            }
+        }
+        return starts;
+    }
+
+    /**
+     * Finds the token at an offset.
+     *
+     * @param starts the tokens by their place
+     * @param offset offset in their text
+     * @return index of the last token that does not start behind the offset, or 0
+     */
+    private static int tokenAt(@NotNull final NavigableMap<Integer, Integer> starts, final int offset) {
+        final Map.Entry<Integer, Integer> token = starts.floorEntry(offset);
+        return token == null ? 0 : token.getValue();
+    }
+
+    /**
+     * Returns where a token starts.
+     *
+     * @param tokens normalized tokens
+     * @param index index of the token
+     * @return its offset, or 0 when there is no such token
+     */
+    private static int start(@NotNull final List<TokenValue> tokens, final int index) {
+        return index < tokens.size() ? tokens.get(index).span().start() : 0;
     }
 
     /**

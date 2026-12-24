@@ -71,6 +71,15 @@ class OverridesRequestTest {
     }
 
     @Test
+    @DisplayName("and the one for the messages of a document has the method and the parameters the server reads")
+    void asksForMessagesAsTheServerReads() throws NoSuchMethodException {
+        final String again = List.of(XiniOverridesServer.class
+                .getMethod("messagesAgain", XiniOverridesServer.Params.class).getAnnotations()).toString();
+
+        assertTrue(again.contains("\"xini/publishAgain\""), again);
+    }
+
+    @Test
     @DisplayName("has a field for each name in the server's answer and no other")
     void readsWhatTheServerWrites(@NotNull @TempDir final Path folder) throws IOException {
         Files.writeString(folder.resolve("base.xini"), "#xini 1\na = 1\n");
@@ -84,6 +93,21 @@ class OverridesRequestTest {
             assertEquals(fields(XiniOverridesServer.Answer.class, XiniOverridesServer.Key.class,
                     XiniOverridesServer.Location.class, XiniOverridesServer.Range.class,
                     XiniOverridesServer.Position.class), names, answer);
+        }
+    }
+
+    @Test
+    @DisplayName("and one for each name in its answer about the uses")
+    void readsTheUsesThatTheServerWrites(@NotNull @TempDir final Path folder) throws IOException {
+        try (ServerProcess server = new ServerProcess()) {
+            final String answer = server.ask(folder.resolve("uses.xini").toUri().toString(),
+                    "#xini 1\nport = 1\n", "xini/uses", ",\"position\":{\"line\":1,\"character\":1}");
+            final String result = answer.substring(answer.indexOf("\"result\"") + "\"result\"".length());
+            final Set<String> names = Pattern.compile("\"(\\w+)\"\\s*:").matcher(result).results()
+                    .map(name -> name.group(1)).collect(Collectors.toCollection(TreeSet::new));
+
+            assertEquals(fields(XiniOverridesServer.UsesAnswer.class, XiniOverridesServer.NamePlace.class,
+                    XiniOverridesServer.Range.class, XiniOverridesServer.Position.class), names, answer);
         }
     }
 

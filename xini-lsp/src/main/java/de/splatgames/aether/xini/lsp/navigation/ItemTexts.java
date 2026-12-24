@@ -23,6 +23,7 @@ import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxTree;
 import de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad;
+import de.splatgames.aether.xini.lsp.internal.DocPage;
 import de.splatgames.aether.xini.model.condition.ActiveItems;
 import de.splatgames.aether.xini.model.condition.XiniSymbols;
 import de.splatgames.aether.xini.model.entry.DeclaredType;
@@ -146,15 +147,14 @@ public final class ItemTexts {
     }
 
     /**
-     * Returns the first line of a directive's hover without the directive.
+     * Says what a directive does.
      *
      * @param directive the directive
      * @return the text
      */
     @NotNull
     private static String summary(@NotNull final Site.Directive directive) {
-        final String hover = HoverText.directive(directive, "").lines().findFirst().orElse("");
-        return hover.substring(hover.indexOf(": ") + 2);
+        return HoverText.directive(directive);
     }
 
     /**
@@ -204,7 +204,7 @@ public final class ItemTexts {
      */
     @NotNull
     public static String quantity(@NotNull final QuantityDeclaration declaration) {
-        return HoverText.quantity(declaration, 1).lines().findFirst().orElse("");
+        return HoverPages.quantityHead(Objects.requireNonNull(declaration, "declaration"));
     }
 
     /**
@@ -551,20 +551,21 @@ public final class ItemTexts {
     /**
      * Builds the documentation of what the language declares, as its hover shows it.
      *
+     * @param context the context of the request
      * @param name the name of a type or constructor, or the id of a function, method or constant
      * @return the documentation, or {@code null} when the language has no such declaration
-     * @throws NullPointerException if {@code name} is {@code null}
+     * @throws NullPointerException if an argument is {@code null}
      */
     @Nullable
-    public static Markup builtInDocumentation(@NotNull final String name) {
+    public static Markup builtInDocumentation(@NotNull final FeatureContext context, @NotNull final String name) {
+        Objects.requireNonNull(context, "context");
         final BuiltinSignatures standard = BuiltinSignatures.standard();
         final BuiltinSignature signature = standard.find(Objects.requireNonNull(name, "name"));
         final BuiltinDeclaration type = standard.typeDeclaration(name);
         final BuiltinDeclaration declaration = signature != null ? signature.declaration()
                 : type != null ? type : standard.constructorDeclaration(name);
-        final String hover = declaration == null ? null
-                : NavigationLoad.libraryHover(declaration, signature == null ? 0 : signature.minor());
-        return hover == null ? null : Markup.markdown(hover);
+        return declaration == null ? null : markup(
+                NavigationLoad.libraryHover(context, declaration, signature == null ? 0 : signature.minor()));
     }
 
     /**
@@ -590,7 +591,9 @@ public final class ItemTexts {
                     new FileKey(load.load().key(), file));
             for (final Declaration declaration : entries.writtenKeys()) {
                 if (declaration.path().equals(path)) {
-                    return XiniHover.key(load, declaration);
+                    // The list names the file of a key, but not the section that holds it.
+                    final DocPage page = XiniHover.key(load, declaration);
+                    return page == null ? null : Markup.markdown(page.markdown());
                 }
             }
             return null;
@@ -618,9 +621,8 @@ public final class ItemTexts {
             final QuantityDeclaration quantity = load.load().evaluator().get(XiniModelQueries.QUANTITY_TYPES,
                     new FileKey(load.load().key(), file)).find(name);
             if (quantity != null) {
-                final Integer line = load.line(file, quantity.nameSpan());
-                return new DocView(load).declaration(line == null ? null : HoverText.quantity(quantity, line), file,
-                        quantity.nameSpan());
+                return markup(new DocView(load).declaration(new HoverPages(load).quantity(quantity), file,
+                        quantity.nameSpan()));
             }
             return declared(load, file, name, TYPES);
         }
@@ -675,14 +677,14 @@ public final class ItemTexts {
                     new Site.MethodName(owner.symbol(), name, true, false, owner.nameSpan(), file),
                     new Site.VariantName(owner.symbol(), name, false, owner.nameSpan(), file))) {
                 final Site declared = load.declared(site);
-                final String hover = declared == null ? null : switch (site) {
+                final DocPage hover = declared == null ? null : switch (site) {
                     case final Site.FieldName field -> load.fieldHover(field);
                     case final Site.MethodName method -> load.methodHover(method);
                     case final Site.VariantName variant -> load.variantHover(variant);
                     default -> null;
                 };
                 if (hover != null) {
-                    return new DocView(load).item(hover, file, declared.span());
+                    return markup(new DocView(load).item(hover, file, declared.span()));
                 }
             }
             return null;
@@ -722,7 +724,18 @@ public final class ItemTexts {
                                    @NotNull final String name, @NotNull final Set<ItemKind> kinds) {
         final ScriptItems.Declaration declaration = find(load, file, name, kinds);
         return declaration == null ? null
-                : new DocView(load).item(load.itemHover(declaration.symbol()), file, declaration.nameSpan());
+                : markup(new DocView(load).item(load.itemHover(declaration.symbol()), file, declaration.nameSpan()));
+    }
+
+    /**
+     * Writes a page for the list of completions, which begins with the declaration.
+     *
+     * @param page the page, or {@code null}
+     * @return the page as Markdown, or {@code null} without one
+     */
+    @Nullable
+    private static Markup markup(@Nullable final DocPage page) {
+        return page == null ? null : Markup.markdown(page.withoutPlace().markdown());
     }
 
     /**

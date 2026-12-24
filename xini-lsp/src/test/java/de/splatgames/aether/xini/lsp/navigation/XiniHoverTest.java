@@ -54,15 +54,25 @@ final class XiniHoverTest {
     private static final String INCLUDED = "file:///w/b.xini";
 
     @Test
-    @DisplayName("a key shows its path, classified type, written value and defining line")
+    @DisplayName("a key shows its file, its name, its value and the type that its value has")
     void keyShowsTypeValueAndLine() {
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, "#xini 1\na = 1\n")) {
             final Hover hover = hover(fixture, 8);
             assertThat(hover).isNotNull();
             assertThat(hover.range()).isEqualTo(TextRange.of(8, 9));
-            assertThat(hover.contents().kind()).isEqualTo(MarkupKind.PLAINTEXT);
-            assertThat(hover.contents().value())
-                    .isEqualTo("key a: int\nvalue: 1\ndefined in a.xini, line 2");
+            assertThat(hover.contents().kind()).isEqualTo(MarkupKind.MARKDOWN);
+            assertThat(hover.contents().value()).isEqualTo("""
+                    ```xini
+                    a
+                    ```
+
+                    ---
+
+                    **Value:** `1`
+
+                    **Type:** `int`
+
+                    *a.xini, line 2*""");
         }
     }
 
@@ -81,14 +91,22 @@ final class XiniHoverTest {
     }
 
     @Test
-    @DisplayName("an annotation names the type and the written modifiers are listed")
+    @DisplayName("a written type and the modifiers stand at the name, as in the file")
     void annotationAndModifiers() {
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, "#xini 1\nread-only port: int = 8080\n")) {
             final Hover hover = hover(fixture, 18);
             assertThat(hover).isNotNull();
             assertThat(hover.range()).isEqualTo(TextRange.of(18, 22));
-            assertThat(hover.contents().value()).isEqualTo(
-                    "key port: int\nvalue: 8080\nmodifiers: read-only\ndefined in a.xini, line 2");
+            assertThat(hover.contents().value()).isEqualTo("""
+                    ```xini
+                    read-only port: int
+                    ```
+
+                    ---
+
+                    **Value:** `8080`
+
+                    *a.xini, line 2*""");
         }
     }
 
@@ -98,21 +116,28 @@ final class XiniHoverTest {
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, "#xini 1\n#scripts allow\nn: int = ${ 1 + 2 }\n")) {
             final Hover hover = hover(fixture, 23);
             assertThat(hover).isNotNull();
-            assertThat(hover.contents().value()).isEqualTo("key n: int\n"
-                    + "value: computed by a script, not evaluated in the editor\n"
-                    + "defined in a.xini, line 3");
+            assertThat(hover.contents().value()).isEqualTo("""
+                    ```xini
+                    n: int
+                    ```
+
+                    ---
+
+                    **Value:** computed by a script
+
+                    *a.xini, line 3*""");
         }
     }
 
     @Test
-    @DisplayName("names of built-ins in an INI-level file are plain text")
+    @DisplayName("names of built-ins in an INI-level file are text")
     void iniLevelBuiltInNamesAreText() {
         final String text = "[s]\nk: u16 = max(1, 2)\n";
         try (XiniAnalysis fixture = XiniAnalysis.open("file:///w/a.ini", text)) {
             for (int offset = 0; offset <= text.length(); offset++) {
                 final Hover hover = hover(fixture, offset);
-                assertThat(hover == null ? MarkupKind.PLAINTEXT : hover.contents().kind()).as("offset %d", offset)
-                        .isEqualTo(MarkupKind.PLAINTEXT);
+                assertThat(hover == null ? "" : hover.contents().value()).as("offset %d", offset)
+                        .doesNotContain("xini:prelude").doesNotContain("Since XINI");
             }
         }
     }
@@ -124,8 +149,20 @@ final class XiniHoverTest {
             final Hover hover = hover(fixture, 4);
             assertThat(hover).isNotNull();
             assertThat(hover.range()).isEqualTo(TextRange.of(4, 5));
-            assertThat(hover.contents().value())
-                    .isEqualTo("key s.k: text\nvalue: 1\ndefined in a.ini, line 2");
+            assertThat(hover.contents().value()).isEqualTo("""
+                    \\[s\\]
+
+                    ```xini
+                    k
+                    ```
+
+                    ---
+
+                    **Value:** `1`
+
+                    **Type:** `text`
+
+                    *a.ini, line 2*""");
         }
     }
 
@@ -136,8 +173,12 @@ final class XiniHoverTest {
             final Hover hover = hover(fixture, 15);
             assertThat(hover).isNotNull();
             assertThat(hover.range()).isEqualTo(TextRange.of(15, 17));
-            assertThat(hover.contents().value())
-                    .isEqualTo("section db\nmodifiers: final\ndefined in a.xini, line 2");
+            assertThat(hover.contents().value()).isEqualTo("""
+                    ```xini
+                    final [db]
+                    ```
+
+                    *a.xini, line 2*""");
         }
     }
 
@@ -149,8 +190,20 @@ final class XiniHoverTest {
                 ROOT, "#xini 1\n#include 'b.xini'\nx = 2\n", XiniLanguageFeatures.create(), disk)) {
             final Hover hover = hover(fixture, 26);
             assertThat(hover).isNotNull();
-            assertThat(hover.contents().value()).isEqualTo("key x: int\nvalue: 2\n"
-                    + "defined in a.xini, line 3\noverrides b.xini, line 2");
+            assertThat(hover.contents().value()).isEqualTo("""
+                    ```xini
+                    x
+                    ```
+
+                    ---
+
+                    **Value:** `2`
+
+                    **Type:** `int`
+
+                    **Overrides:** b.xini, line 2
+
+                    *a.xini, line 3*""");
         }
     }
 
@@ -163,11 +216,23 @@ final class XiniHoverTest {
             final Hover found = hover(fixture, 18);
             assertThat(found).isNotNull();
             assertThat(found.range()).isEqualTo(TextRange.of(17, 25));
-            assertThat(found.contents().value()).isEqualTo("include b.xini");
+            assertThat(found.contents().value()).isEqualTo("""
+                    ```xini
+                    #include "b.xini"
+                    ```
+
+                    *b.xini*""");
             final Hover missing = hover(fixture, 36);
             assertThat(missing).isNotNull();
             assertThat(missing.range()).isEqualTo(TextRange.of(35, 43));
-            assertThat(missing.contents().value()).isEqualTo("include m.xini: not found");
+            assertThat(missing.contents().value()).isEqualTo("""
+                    ```xini
+                    #include "m.xini"
+                    ```
+
+                    ---
+
+                    Not found.""");
         }
     }
 
@@ -180,7 +245,14 @@ final class XiniHoverTest {
                 if (text.startsWith("#xini")) {
                     assertThat(start).as(text).isNotNull();
                     assertThat(start.contents().value()).as(text)
-                            .isEqualTo("#xini: the version of the language this file is written in");
+                            .isEqualTo("""
+                                    ```xini
+                                    #xini
+                                    ```
+
+                                    ---
+
+                                    The version of the language this file is written in.""");
                 } else {
                     assertThat(start).as(text).isNull();
                 }
@@ -210,10 +282,10 @@ final class XiniHoverTest {
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
             final Hover section = hover(fixture, 9);
             assertThat(section).isNotNull();
-            assertThat(section.contents().value()).startsWith("section " + path + "\n");
+            assertThat(section.contents().value()).contains("\n[" + path + "]\n");
             final Hover key = hover(fixture, text.length() - 6);
             assertThat(key).isNotNull();
-            assertThat(key.contents().value()).startsWith("key " + path + ".k: int\n");
+            assertThat(key.contents().value()).startsWith("\\[" + path + "\\]\n\n```xini\nk\n```\n");
         }
         for (int level = 31; level < 64; level++) {
             path.append(".s").append(level);

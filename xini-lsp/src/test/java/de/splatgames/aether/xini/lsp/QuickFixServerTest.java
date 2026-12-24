@@ -48,7 +48,10 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -426,7 +429,9 @@ final class QuickFixServerTest {
                 final LspCodeAction action = offered.stream()
                         .filter(one -> one.title().equals(fix.title())).findFirst().orElseThrow();
 
-                assertThat(action.kind()).isEqualTo("quickfix");
+                // a fix that writes a todo() names it for selection
+                assertThat(action.kind()).matches(fix.after().contains("todo()") && !fix.before().contains("todo()")
+                        ? "quickfix\\.xini\\.select\\.\\d+\\.6" : "quickfix");
                 assertThat(Boolean.TRUE.equals(action.isPreferred())).isEqualTo(fix.preferred());
                 assertThat(action.diagnostics()).isNotEmpty();
                 final String changed = apply(text, action);
@@ -1686,6 +1691,54 @@ final class QuickFixServerTest {
             assertThat(actions(client, uri, text, place, place, "quickfix", List.of()))
                     .extracting(LspCodeAction::title).contains("Create quantity type 'Wight'");
         }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a file that begins with a comment, or has no place for a new item, has its other fixes")
+    @CsvSource(delimiter = '|', value = {
+            "#!/usr/bin/xini\\n#xini 1\\nname: strin = \"a\"\\n | strin | Change to `string`",
+            "; Server settings of the shop\\n; Do not edit by hand\\n[server]\\nport = 8080\\nname: strin = \"a\"\\n"
+                    + "| strin | Change to `string`",
+            "; my file\\n#xini 1\\n#scripts allow\\nfn f(n: int) -> int = n\\nname: strin = \"a\"\\n | strin "
+                    + "| Change to `string`",
+            "#xini 1\\n#scripts allow\\n#scripts allow\\nname: strin = ${ double(2) }\\n | strin | Change to `string`",
+            "; my file\\n#xini 1\\n#scripts allow\\nname: strin = ${ Color::Red }\\n | strin | Change to `string`"})
+    void behindComment(@NotNull final String written, @NotNull final String word, @NotNull final String title) {
+        final String text = written.replace("\\n", "\n");
+        try (LspTestClient client = start(text)) {
+            client.awaitDiagnostics(URI);
+            assertThat(actions(client, text, text.indexOf(word), "quickfix", List.of()))
+                    .extracting(LspCodeAction::title).contains(title);
+            // the whole file, with every mistake in it
+            assertThat(actions(client, URI, text, 0, text.length(), "quickfix", List.of()))
+                    .extracting(LspCodeAction::title).contains(title);
+        }
+    }
+
+    @Test
+    @DisplayName("a fix that fails leaves the others, and the log names the failure without a text of the file")
+    void failure() {
+        final String text = HEAD + "name: Wight = 5kg\nn: int = ${ double(2) }\n";
+        final PrintStream before = System.err;
+        final ByteArrayOutputStream errors = new ByteArrayOutputStream();
+        System.setErr(new PrintStream(errors, true, StandardCharsets.UTF_8));
+        final LanguageFeatures features = XiniLanguageFeatures.builder(XiniParseOptions.defaults()).codeActions(
+                new XiniCodeActions((_, word, _) -> {
+                    throw new IllegalStateException(word.pattern());
+                }, () -> 0L), Set.of(CodeActionKind.QUICK_FIX)).build();
+        try (LspTestClient client = LspTestClient.start(XiniServer.builder(features), Duration.ofSeconds(20))) {
+            client.initialize(ClientCapabilityPresets.vscodeLike());
+            client.open(URI, "xini", text);
+            client.awaitDiagnostics(URI);
+            assertThat(actions(client, URI, text, 0, text.length(), "quickfix", List.of()))
+                    .extracting(LspCodeAction::title).contains("Create function 'double'")
+                    .doesNotContain("Create quantity type 'Wight'");
+        } finally {
+            System.setErr(before);
+        }
+        assertThat(errors.toString(StandardCharsets.UTF_8).lines()).singleElement().asString()
+                .matches("a quick fix failed and is left out: java\\.lang\\.IllegalStateException at "
+                        + "QuickFixServerTest\\.java:\\d+");
     }
 
     @Test

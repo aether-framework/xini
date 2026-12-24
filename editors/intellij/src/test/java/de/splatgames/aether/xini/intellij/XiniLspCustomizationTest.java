@@ -21,6 +21,7 @@ import com.intellij.platform.lsp.api.customization.LspDocumentHighlightsSupport;
 import com.intellij.platform.lsp.api.customization.LspDocumentLinkDisabled;
 import com.intellij.platform.lsp.api.customization.LspDocumentSymbolDisabled;
 import com.intellij.platform.lsp.api.customization.LspFoldingRangeDisabled;
+import com.intellij.platform.lsp.api.customization.LspHoverDisabled;
 import com.intellij.platform.lsp.api.customization.LspSelectionRangeDisabled;
 import de.splatgames.aether.xini.intellij.lang.PlatformProject;
 import org.junit.jupiter.api.DisplayName;
@@ -84,6 +85,12 @@ class XiniLspCustomizationTest {
     @DisplayName("turns the links of the server off, because colours get lost beside them")
     void links() {
         assertSame(LspDocumentLinkDisabled.INSTANCE, new XiniLspCustomization().getDocumentLinkCustomizer());
+    }
+
+    @Test
+    @DisplayName("turns the hovers of the server off, because the documentation in its parts replaces them")
+    void hovers() {
+        assertSame(LspHoverDisabled.INSTANCE, new XiniLspCustomization().getHoverCustomizer());
     }
 
     @Test

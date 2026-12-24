@@ -159,7 +159,7 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
                 greyed.add(place(translated));
             }
         }
-        // names that nothing reads are help, so they are greyed also where the library checks no script
+        // text that does nothing is grey as a help, so it is greyed also where the library checks no script
         if (isUnread) {
             try (XiniEditorLoad help = XiniEditorLoad.openAssumed(context, context.path())) {
                 for (final Diagnostic diagnostic : shown(help, cancellation)) {

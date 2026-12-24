@@ -17,6 +17,7 @@
 package de.splatgames.aether.xini.intellij;
 
 import com.intellij.platform.lsp.api.customization.LspCustomization;
+import com.intellij.platform.lsp.api.customization.LspDiagnosticsCustomizer;
 import com.intellij.platform.lsp.api.customization.LspDocumentHighlightsCustomizer;
 import com.intellij.platform.lsp.api.customization.LspDocumentLinkCustomizer;
 import com.intellij.platform.lsp.api.customization.LspDocumentLinkDisabled;
@@ -24,20 +25,25 @@ import com.intellij.platform.lsp.api.customization.LspDocumentSymbolCustomizer;
 import com.intellij.platform.lsp.api.customization.LspDocumentSymbolDisabled;
 import com.intellij.platform.lsp.api.customization.LspFoldingRangeCustomizer;
 import com.intellij.platform.lsp.api.customization.LspFoldingRangeDisabled;
+import com.intellij.platform.lsp.api.customization.LspHoverCustomizer;
+import com.intellij.platform.lsp.api.customization.LspHoverDisabled;
 import com.intellij.platform.lsp.api.customization.LspRenameCustomizer;
 import com.intellij.platform.lsp.api.customization.LspSelectionRangeCustomizer;
 import com.intellij.platform.lsp.api.customization.LspSelectionRangeDisabled;
 import com.intellij.platform.lsp.api.customization.LspSemanticTokensCustomizer;
+import de.splatgames.aether.xini.intellij.overrides.XiniOverridesServer;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Customizes the XINI language client: semantic tokens use {@code XiniSemanticTokensSupport}, and highlights of the
- * name at the caret use {@code XiniDocumentHighlightsSupport}. The selection ranges, the outline and the folds of the
+ * Customizes the XINI language client: semantic tokens use {@code XiniSemanticTokensSupport}, highlights of the
+ * name at the caret use {@code XiniDocumentHighlightsSupport}, and problems get the look that Java gives them. The selection ranges, the outline and the folds of the
  * server are off, because {@code XiniSelectionHandler}, {@code XiniStructureViewFactory} and {@code XiniFolding} find
  * them in the tree. The links of the server are off too, because <em>Go to definition</em> opens the same files and the
  * platform can lose colours when links are drawn as well.
  *
- * <p>Every other customizer - diagnostics, hover, navigation, formatting and the rest - stays the platform default. The
+ * <p>Hovers are off as well, because {@code XiniDocumentation} asks for the same documentation in its parts. Every other
+ * customizer - navigation and the rest - stays the platform default. Formatting does
+ * too, but the platform never gets to it: {@code XiniFormattingService} stands in front. The
  * customization members take and return plain strings and platform types, so the plugin needs no LSP4J type.
  *
  * <p>The support instances are created with the customization and returned on every call; they hold no state and
@@ -72,6 +78,14 @@ final class XiniLspCustomization extends LspCustomization {
      */
     @NotNull
     private final XiniRenameSupport rename = new XiniRenameSupport();
+
+    /**
+     * Support that gives the problems of the server their look.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    private final XiniOverridesServer.Problems problems = new XiniOverridesServer.Problems();
 
     /**
      * Creates the customization of the XINI client.
@@ -126,6 +140,30 @@ final class XiniLspCustomization extends LspCustomization {
     @NotNull
     public LspRenameCustomizer getRenameCustomizer() {
         return this.rename;
+    }
+
+    /**
+     * Returns the support for the problems that the server reports.
+     *
+     * @return the same support on every call
+     * @since 0.2.0
+     */
+    @Override
+    @NotNull
+    public LspDiagnosticsCustomizer getDiagnosticsCustomizer() {
+        return this.problems;
+    }
+
+    /**
+     * Turns the hovers of the server off, because the same documentation would appear twice.
+     *
+     * @return the platform's mark for a feature that is off
+     * @since 0.2.0
+     */
+    @Override
+    @NotNull
+    public LspHoverCustomizer getHoverCustomizer() {
+        return LspHoverDisabled.INSTANCE;
     }
 
     /**

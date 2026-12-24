@@ -30,6 +30,8 @@ import org.junit.jupiter.api.DynamicNode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -126,6 +128,63 @@ final class ToolingConformanceTest {
     @NotNull
     Stream<DynamicNode> quickFix() {
         return BoundedNodes.bound(cases("quick-fix"), LIMIT);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
+    @DisplayName("every quick-fix case offers the same changes behind a line for the system or a byte order mark")
+    @ValueSource(strings = {"#!/usr/bin/env xini\n", "\uFEFF", "\uFEFF#!/usr/bin/env xini\n"})
+    void quickFixBehind(@NotNull final String front) throws IOException {
+        assertThat(offers(front, false)).hasSizeGreaterThan(6).containsExactlyEntriesOf(offers("", false));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
+    @DisplayName("every quick-fix case without a version line offers the same changes behind a comment or a blank line")
+    @ValueSource(strings = {"; a comment\n", "; one\n; two\n\n", "\n", "#!/usr/bin/env xini\n", "\uFEFF",
+            "\uFEFF; a comment\n"})
+    void quickFixBehindComment(@NotNull final String front) throws IOException {
+        assertThat(offers(front, true)).hasSizeGreaterThan(6).containsExactlyEntriesOf(offers("", true));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
+    @DisplayName("every quick-fix case has no other changes when its version line is not the first line, an error")
+    @ValueSource(strings = {"; a comment\n", "\n", "\uFEFF; a comment\n"})
+    void quickFixMisplaced(@NotNull final String front) throws IOException {
+        final Map<String, Map<String, String>> expected = offers("", false);
+        final Map<String, Map<String, String>> actual = offers(front, false);
+
+        assertThat(actual).hasSameSizeAs(expected);
+        actual.forEach((name, offers) -> assertThat(expected.get(name)).as(name).containsAllEntriesOf(offers));
+        assertThat(actual.values().stream().filter(offers -> !offers.isEmpty())).hasSizeGreaterThan(30);
+    }
+
+    /**
+     * Collects what every quick-fix case offers behind another text.
+     *
+     * @param front the text in front of the file
+     * @param isUnmarked whether to leave out the version line
+     * @return the actions by the name of the case
+     * @throws IOException if a case cannot be read
+     */
+    @NotNull
+    private static Map<String, Map<String, String>> offers(@NotNull final String front, final boolean isUnmarked)
+            throws IOException {
+        final Map<String, Map<String, String>> offers = new TreeMap<>();
+        try (Stream<Path> files = Files.walk(TOOLING.resolve("quick-fix"))) {
+            for (final Path file : files.filter(one -> one.endsWith(ConformanceLayout.MANIFEST)).sorted().toList()) {
+                final Path directory = file.getParent();
+                final String name = directory.getFileName().toString();
+                final ConformanceCase subject = new ConformanceCase(name, directory,
+                        CaseManifest.parse(CaseDirectories.readManifest(file, name), name));
+                final String root = subject.manifest().root();
+                final String text = subject.text(root);
+                offers.put(name, ToolingCaseSubject.offers(root, front,
+                        isUnmarked ? text.replaceFirst("\\A#xini [^\n]*\n", "") : text));
+            }
+        }
+        return offers;
     }
 
     @TestFactory

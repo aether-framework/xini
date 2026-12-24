@@ -34,6 +34,10 @@
     <applicationListeners>
         <listener class="de.splatgames.aether.xini.intellij.usages.XiniStartingNavigation"
                   topic="com.intellij.openapi.actionSystem.ex.AnActionListener"/>
+        <listener class="de.splatgames.aether.xini.intellij.XiniValueSelection"
+                  topic="com.intellij.openapi.command.CommandListener"/>
+        <listener class="de.splatgames.aether.xini.intellij.formatting.XiniAskedFormatting"
+                  topic="com.intellij.openapi.actionSystem.ex.AnActionListener"/>
     </applicationListeners>
     <projectListeners>
         <listener class="de.splatgames.aether.xini.intellij.XiniLibraryPresence$Arrival"
@@ -63,6 +67,8 @@
         <renameHandler implementation="de.splatgames.aether.xini.intellij.XiniRenameHandler" order="first"/>
         <psi.declarationProvider implementation="de.splatgames.aether.xini.intellij.usages.XiniDeclarations"/>
         <notificationGroup id="XINI" displayType="BALLOON"/>
+        <formattingService implementation="de.splatgames.aether.xini.intellij.formatting.XiniFormattingService"
+                           order="first"/>
         <searcher forClass="com.intellij.find.usages.api.UsageSearchParameters"
                   implementationClass="de.splatgames.aether.xini.intellij.usages.XiniUsageSearcher"/>
         <codeInsight.gotoSuper language="XINI"
@@ -78,6 +84,10 @@
                                   implementation="de.splatgames.aether.xini.intellij.XiniLibraryReferences"/>
         <platform.backend.documentation.targetProvider
                 implementation="de.splatgames.aether.xini.intellij.XiniLibraryDocumentation"/>
+        <platform.backend.documentation.targetProvider
+                implementation="de.splatgames.aether.xini.intellij.XiniDocumentation"/>
+        <psi.implicitReferenceProvider implementation="de.splatgames.aether.xini.intellij.XiniUses" id="xiniUses"
+                                       order="last"/>
         <platform.backend.documentation.inlineDocumentationProvider
                 implementation="de.splatgames.aether.xini.intellij.XiniInlineDocumentation"/>
         <platform.backend.documentation.linkHandler
@@ -105,7 +115,9 @@
                 implementationClass="de.splatgames.aether.xini.intellij.typing.XiniEnterInList"/>
         <typingActionsExtension implementation="de.splatgames.aether.xini.intellij.typing.XiniTypingActions"/>
         <typedHandler implementation="de.splatgames.aether.xini.intellij.typing.XiniBracketHandler"/>
-        <backspaceHandlerDelegate implementation="de.splatgames.aether.xini.intellij.typing.XiniBackspaceHandler"/>
+        <!-- Before that of the platform, which would join a line with a comment. -->
+        <backspaceHandlerDelegate order="first"
+                                  implementation="de.splatgames.aether.xini.intellij.typing.XiniBackspaceHandler"/>
         <copyPastePreProcessor implementation="de.splatgames.aether.xini.intellij.typing.XiniPasteHandler"/>
         <completion.contributor language="XINI" order="first"
                 implementationClass="de.splatgames.aether.xini.intellij.typing.XiniItemInsertion"/>

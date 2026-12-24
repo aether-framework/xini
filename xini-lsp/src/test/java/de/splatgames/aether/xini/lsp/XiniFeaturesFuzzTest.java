@@ -44,6 +44,7 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.fail;
@@ -91,6 +92,12 @@ final class XiniFeaturesFuzzTest {
      * The included file of every navigation input.
      */
     private static final String INCLUDED = "#xini 1\n#module base\npub unit Ticks { t = 1 }\ny = 2\n";
+
+    /**
+     * Start of the hover of a unit: the type that holds it, then its worth.
+     */
+    @NotNull
+    private static final Pattern UNIT_HOVER = Pattern.compile("[^\\n]+\\n\\n```xini\\n[\\w#]+ = ");
 
     /**
      * The head of every generated postfix input: a quantity type with three units and the include of a named file.
@@ -232,7 +239,7 @@ final class XiniFeaturesFuzzTest {
                     written++;
                     final Hover hover = fixture.analysis().hover(new FilePosition(fixture.file(), offset),
                             Cancellation.NONE);
-                    if (hover != null && hover.contents().value().startsWith("unit ")
+                    if (hover != null && UNIT_HOVER.matcher(hover.contents().value()).lookingAt()
                             && hover.range().start() == offset) {
                         reached++;
                     }

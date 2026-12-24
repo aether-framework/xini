@@ -31,7 +31,9 @@ import de.splatgames.aether.nodes.format.cst.TextDiff;
 import de.splatgames.aether.nodes.source.SourceUnit;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.source.text.SourceText;
+import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.xini.format.diagnostic.XiniFormatCodes;
+import de.splatgames.aether.xini.format.internal.KeptDeclarations;
 import de.splatgames.aether.xini.format.internal.LineEndings;
 import de.splatgames.aether.xini.format.internal.OutputCheck;
 import de.splatgames.aether.xini.format.internal.ProblemTranslation;
@@ -48,6 +50,7 @@ import org.jetbrains.annotations.NotNull;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Formats one lossless XINI syntax tree and refuses output that fails semantic-preservation checks.
@@ -64,7 +67,9 @@ import java.util.Objects;
  *
  * <p>Error retention follows the formatter framework's outermost non-root policy. Consequently an error in one entry
  * keeps its containing section, root section or header verbatim. An informational diagnostic reports the retained
- * region count. Physical terminators inside verbatim token forms are normalized to the selected output separator.
+ * region count. A declaration for which no layout keeps every comment and token stays as it is too; an informational
+ * diagnostic names its place, and the rest of the file is formatted. Physical terminators inside verbatim token forms
+ * are normalized to the selected output separator.
  *
  * <p>Typical use parses and formats in one call:
  *
@@ -251,8 +256,32 @@ public final class XiniFormatter {
             case CR -> "\r";
         };
         final String separator = LineEndings.choose(explicitSeparator, input, cancellation);
+        final KeptDeclarations kept = new KeptDeclarations();
+        XiniFormatResult result = this.attempt(parse, input, separator, kept, cancellation);
+        while (result.status() == XiniFormatResult.Status.REFUSED
+                && kept.add(parse.tree().root(), result.diagnostics(), cancellation)) {
+            result = this.attempt(parse, input, separator, kept, cancellation);
+        }
+        return result;
+    }
+
+    /**
+     * Formats a parse once and checks the output.
+     *
+     * @param parse the parse
+     * @param input its text
+     * @param separator terminator of the output lines
+     * @param kept declarations that stay as they are
+     * @param cancellation token checked throughout proportional work
+     * @return the result, refused when a check fails
+     */
+    @NotNull
+    private XiniFormatResult attempt(@NotNull final XiniParse parse, @NotNull final String input,
+                                     @NotNull final String separator, @NotNull final KeptDeclarations kept,
+                                     @NotNull final Cancellation cancellation) {
+        final XiniLevel level = parse.language().level();
         final LevelDetection inputDetection = detect(parse.unit(), input);
-        final LayoutPass first = this.layout(parse, input, separator, inputDetection, cancellation);
+        final LayoutPass first = this.layout(parse, input, separator, inputDetection, kept, cancellation);
         final ArrayList<Diagnostic> diagnostics = new ArrayList<>(ProblemTranslation.translate(
                 first.framework().problems(), parse.tree(), parse.unit().id(), cancellation));
         final LevelDetection layoutDetection = XiniLanguage.detectLevel(
@@ -272,8 +301,9 @@ public final class XiniFormatter {
         if (!first.text().equals(input)) {
             final XiniParse outputParse = parse.language().parse(SourceUnit.standalone(
                     SourceText.of(parse.unit().name(), first.text())), cancellation);
-            final LayoutPass second = this.layout(outputParse, first.text(), separator, outputDetection, cancellation);
-            final Diagnostic failure = OutputCheck.verify(parse,
+            final LayoutPass second = this.layout(outputParse, first.text(), separator, outputDetection, kept,
+                    cancellation);
+            final List<Diagnostic> failures = OutputCheck.verify(parse,
                     outputParse,
                     this.options.sortModifiers(),
                     this.options.quoteIncludePaths(),
@@ -281,12 +311,13 @@ public final class XiniFormatter {
                     first.text(),
                     second.text(),
                     cancellation);
-            if (failure != null) {
-                diagnostics.add(failure);
+            if (!failures.isEmpty()) {
+                diagnostics.addAll(failures);
                 return refused(input, level, diagnostics);
             }
         }
 
+        diagnostics.addAll(kept.notes(parse.unit().id()));
         final List<Diagnostic> finished = sorted(diagnostics);
         if (first.text().equals(input)) {
             return new XiniFormatResult(input, XiniFormatResult.Status.UNCHANGED, level, List.of(), finished);
@@ -315,13 +346,14 @@ public final class XiniFormatter {
      * @param input exact source text already materialized for this pass
      * @param separator selected physical line separator
      * @param detection marker state of the pass input
+     * @param kept declarations that stay as they are
      * @param cancellation request cancellation token
      * @return pass output, framework findings and marker-insertion state
      */
     @NotNull
     private LayoutPass layout(@NotNull final XiniParse parse, @NotNull final String input,
                               @NotNull final String separator, @NotNull final LevelDetection detection,
-                              @NotNull final Cancellation cancellation) {
+                              @NotNull final KeptDeclarations kept, @NotNull final Cancellation cancellation) {
         cancellation.checkCancelled();
         final PrintOptions print = PrintOptions.defaults()
                 .withLineSeparator(separator)
@@ -333,11 +365,12 @@ public final class XiniFormatter {
                 .maxBlankLines(this.options.maxBlankLines())
                 .errorPolicy(SyntaxErrorPolicy.VERBATIM)
                 .build();
-        final FormatResult framework = Formatter.create(
-                        new XiniNodeFormatter(parse.tree().root(), input, parse.language().level(),
-                                this.options.indentBranches(), this.options.sortModifiers(),
-                                this.options.quoteIncludePaths(), this.options.maxBlankLines(), cancellation),
-                        frameworkOptions)
+        final XiniNodeFormatter nodes = new XiniNodeFormatter(parse.tree().root(), input, parse.language().level(),
+                this.options.indentBranches(), this.options.sortModifiers(),
+                this.options.quoteIncludePaths(), this.options.maxBlankLines(), cancellation);
+        final Set<SyntaxNode> verbatim = kept.nodes(parse.tree().root(), cancellation);
+        final FormatResult framework = Formatter.create((node, context) -> verbatim.contains(node)
+                        ? context.verbatim(node) : nodes.format(node, context), frameworkOptions)
                 .format(parse.tree(), cancellation);
         final boolean insert = this.options.addMarker()
                 && parse.language().level() == XiniLevel.XINI

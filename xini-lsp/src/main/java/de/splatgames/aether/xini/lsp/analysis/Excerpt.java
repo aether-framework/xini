@@ -106,7 +106,7 @@ record Excerpt(@NotNull String text, @NotNull List<Cut> cuts, @NotNull Set<Strin
     @Nullable
     static Excerpt of(@NotNull final SyntaxNode root, @NotNull final List<String> others,
                       @NotNull final Set<Integer> places) {
-        final String whole = Objects.requireNonNull(root, "root").text();
+        final String whole = Objects.requireNonNull(root, "root").fullText();
         Objects.requireNonNull(places, "places");
         if (whole.lines().limit(MIN_LINES + 1L).count() <= MIN_LINES) {
             return null;

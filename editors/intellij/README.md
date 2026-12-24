@@ -140,6 +140,10 @@ The IntelliJ 2026.2 client shows the XINI server's diagnostics, semantic highlig
 to declaration, find usages, the occurrences of the name under the caret, completion, the parameters of a call, quick
 fixes, rename, and whole-file or selection reformatting.
 
+Every way to format a file goes through `XiniFormattingService`, which sends the text in the request `xini/format`. The
+platform itself would ask only a server that registers formatting for the file while it runs, and report every other
+file as formatted.
+
 The platform renames through a server only in files without a language of their own. `XiniRenameSupport` allows it in
 XINI files as well, and `XiniRenameHandler` stands in front of it: it asks the server which files a rename would change.
 If one of them is read-only, in an excluded folder or not part of the project, nothing is renamed and a message names
@@ -176,13 +180,25 @@ The structure view, the breadcrumbs, the sticky lines and the folds come from th
 they also cover the functions in scripts and work before the server has started. The plugin turns the server's document
 symbols and folding ranges off, so no part appears twice.
 
+The documentation of a name looks like that of Java: what holds it, the declaration in the colours of the file, the
+comment, then the facts beside grey labels and the file. A click on the place, a type or the file leads there. The server sends the
+parts with its own request `xini/documentation`, `XiniPage` reads them, and `XiniPageHtml` lays them out with the elements
+and colours of the platform, so the plugin turns the server's hovers off. `XiniPages` waits at most 300 ms for an answer
+and adds the places that override a key, which the icons in the gutter know already. While the key for *Go to
+declaration* is held, the small hint shows the declaration alone; `XiniUses` finds it, because the platform asks a
+server only when an action runs.
+
 Icons in the gutter mark the keys that override an entry of another place and those that are overridden, like the icons
 of overriding methods in Java. The answers come from the server's own request `xini/keyOverrides`, which
-`XiniOverridesServer` declares, together with `xini/uses` and `xini/renameFiles` for the uses and the rename. It is the
-only class of the plugin that names the types with which the IDE speaks the protocol: the platform takes such an
-interface in no other form, and `PluginSourcesTest` keeps them out of every other class. `XiniOverridesService` asks in
-the background, for the files that are shown only, and once after a pause of 0.7 seconds, however many keys were
-pressed. Until the next answer the icons move with their lines.
+`XiniOverridesServer` declares, together with `xini/documentation` for the documentation and with `xini/uses` and
+`xini/renameFiles` for the uses and the rename. It is the only class of the plugin that names the types with which the
+IDE speaks the protocol: the platform takes such an interface in no other form, and `PluginSourcesTest` keeps them out
+of every other class. `XiniOverridesService` asks in the background, for the files that are shown only, and once after a
+pause of 0.7 seconds, however many keys were pressed. Until the next answer the icons move with their lines.
+
+When a file is read again from the disk without a difference, the platform counts a new version of its text and tells the
+server nothing. It would then drop every message, which is about the version before. `XiniReloadedFiles` notices such a
+change and sends `xini/publishAgain`, after which the server sends the messages without a version.
 
 The types, functions and methods that XINI brings along are declared in texts that exist in no directory. The server
 names them by addresses such as `xini:prelude/collections/list`, and the plugin opens such an address as a read-only
@@ -217,6 +233,14 @@ language of its own. The IDE checks the spelling of comments; keys and values ar
 The tree is built in the background after an edit. While you type, the editor needs only the tokens near the caret.
 `XiniEditorLexer` can start again at the beginning of each line, also inside a script, and the editor stops reading as
 soon as the tokens after the change are the old ones.
+
+## Problems
+
+The language server finds the problems, and `XiniOverridesServer.Problems` gives them the look that Java gives its own.
+`XiniProblems` lists the codes for a name that leads nowhere, such as a type, a key, a unit or an included file: these
+have the colour scheme's entry for an unknown symbol, and other errors have the wavy line. What is unused is grey and
+what is deprecated is struck through; the server marks both. A new code for a name that is not found belongs into the
+list.
 
 ## Colours
 

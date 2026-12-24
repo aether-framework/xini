@@ -218,14 +218,15 @@ final class MistakeFixes {
             return List.of();
         }
         final List<@Nullable Proposal> proposals = new ArrayList<>();
-        final Proposal first = switch (String.valueOf(diagnostic.code())) {
+        final FixGuard guard = this.proof.guard();
+        final Proposal first = guard.one(() -> switch (String.valueOf(diagnostic.code())) {
             case "XINI1013", "XINI1201" -> this.secondKey(token);
             case "XINI1100", "XINI2202" -> {
                 proposals.addAll(this.type(token, diagnostic));
                 yield null;
             }
             case "XINI1102" -> {
-                proposals.add(this.withUnit(span, diagnostic));
+                proposals.add(guard.one(() -> this.withUnit(span, diagnostic)));
                 yield this.declaredType(token, span, diagnostic);
             }
             case "XINI2301" -> this.declaredType(token, span, diagnostic);
@@ -240,11 +241,11 @@ final class MistakeFixes {
             case "XINI2305" -> this.arguments(token, span, diagnostic);
             case "XINI2402" -> this.arm(token, span);
             default -> null;
-        };
+        });
         proposals.add(first);
-        proposals.add(this.sourceType(span, diagnostic));
-        proposals.removeIf(proposal -> proposal == null || proposal.edits().isEmpty()
-                || !proposal.title().startsWith("Remove") && this.losesComment(proposal.edits()));
+        proposals.add(guard.one(() -> this.sourceType(span, diagnostic)));
+        proposals.removeIf(proposal -> proposal == null || !guard.holds(() -> !proposal.edits().isEmpty()
+                && (proposal.title().startsWith("Remove") || !this.losesComment(proposal.edits()))));
         return proposals;
     }
 
@@ -1086,14 +1087,14 @@ final class MistakeFixes {
      * Finds the start of a line.
      *
      * @param offset an offset in the line
-     * @return the start of the line
+     * @return the start of the line, in the first one behind a byte order mark
      */
     int lineStart(final int offset) {
         int start = offset;
         while (start > 0 && this.text.charAt(start - 1) != '\n' && this.text.charAt(start - 1) != '\r') {
             start--;
         }
-        return start;
+        return start == 0 && offset > 0 && this.text.charAt(0) == '\uFEFF' ? 1 : start;
     }
 
     /**

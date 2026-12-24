@@ -1,2 +1,2 @@
-Change to `Zed { a: 1, b: todo() }`	quickfix
+Change to `Zed { a: 1, b: todo() }`	quickfix.xini.select.106.6
   6:21-6:32 "Zed { a: 1, b: todo() }"

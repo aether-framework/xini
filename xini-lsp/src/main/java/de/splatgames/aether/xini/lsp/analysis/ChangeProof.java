@@ -98,6 +98,11 @@ final class ChangeProof implements AutoCloseable {
     private static final Set<String> UNUSED = Set.of("XINI2801", UNUSED_ITEM);
 
     /**
+     * Code of the note about a missing version line, which stands at the start of the file whatever is inserted there.
+     */
+    private static final String NO_VERSION = "XINI0005";
+
+    /**
      * Code of the error about a value whose type is {@code never}.
      */
     private static final String NO_TYPE = "XINI2308";
@@ -129,6 +134,12 @@ final class ChangeProof implements AutoCloseable {
      */
     @NotNull
     private final CheckedChanges checked;
+
+    /**
+     * Keeps the other changes when one fails.
+     */
+    @NotNull
+    private final FixGuard guard;
 
     /**
      * The load of the document, or {@code null} before the first question and after a load that failed.
@@ -177,13 +188,25 @@ final class ChangeProof implements AutoCloseable {
      * @param context the context of the request
      * @param time the limits of the request
      * @param checked the results of earlier requests, which receives those of this one
+     * @param guard keeps the other changes when one fails
      * @throws NullPointerException if an argument is {@code null}
      */
     ChangeProof(@NotNull final FeatureContext context, @NotNull final ProofTime time,
-                @NotNull final CheckedChanges checked) {
+                @NotNull final CheckedChanges checked, @NotNull final FixGuard guard) {
         this.context = Objects.requireNonNull(context, "context");
         this.time = Objects.requireNonNull(time, "time");
         this.checked = Objects.requireNonNull(checked, "checked");
+        this.guard = Objects.requireNonNull(guard, "guard");
+    }
+
+    /**
+     * Returns what keeps the other changes when one fails.
+     *
+     * @return the guard of the request
+     */
+    @NotNull
+    FixGuard guard() {
+        return this.guard;
     }
 
     /**
@@ -319,7 +342,7 @@ final class ChangeProof implements AutoCloseable {
      * Takes the result of an earlier request, or checks a change if there is time for it.
      *
      * @param edits the edits
-     * @param code the code of the mistake, or an empty text for a removal
+     * @param code the code of the mistake, an empty text for a removal, or {@code as} and the type of a conversion
      * @param check the check
      * @return whether the change is good; {@code false} when nobody knows
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
@@ -345,19 +368,22 @@ final class ChangeProof implements AutoCloseable {
      * @param edits the edits on the text of the editor, which do not overlap; the new expression ends where
      *              the last one ends
      * @param type the type that the new expression has to have
-     * @return whether the changed text loads and the expression has the type
+     * @return whether the changed text loads and the expression has the type; {@code false} too when there was no
+     * time to check
      * @throws NullPointerException if an argument is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     boolean yields(@NotNull final List<TextEdit> edits, @NotNull final String type) {
-        Objects.requireNonNull(type, "type");
-        final Change change = this.change(Objects.requireNonNull(edits, "edits"));
-        if (change == null || !change.addsNoMessage() || !change.keepsKeys(true)) {
-            return false;
-        }
-        final Places places = change.places();
-        final int end = places.after(places.edits().getLast().span().end(), true);
-        return change.after().types().stream().anyMatch(typed -> typed.end() == end && typed.type().equals(type));
+        Objects.requireNonNull(edits, "edits");
+        return this.check(edits, "as " + Objects.requireNonNull(type, "type"), () -> {
+            final Change change = this.change(edits);
+            if (change == null || !change.addsNoMessage() || !change.keepsKeys(true)) {
+                return false;
+            }
+            final Places places = change.places();
+            final int end = places.after(places.edits().getLast().span().end(), true);
+            return change.after().types().stream().anyMatch(typed -> typed.end() == end && typed.type().equals(type));
+        });
     }
 
     /**
@@ -594,7 +620,7 @@ final class ChangeProof implements AutoCloseable {
                     this.context.cancellation()::checkCancelled, expression -> meaning.types().add(new Typed(
                             expression.span().start(), expression.span().end(), expression.type().toString())));
         }
-        final String text = document.syntax().root().text();
+        final String text = document.syntax().text();
         for (final Declaration key : current.evaluator().get(XiniModelQueries.FILE_ENTRIES, current.rootFile())
                 .declarations()) {
             this.context.cancellation().checkCancelled();
@@ -844,12 +870,13 @@ final class ChangeProof implements AutoCloseable {
             final boolean isOpen = this.edits.stream().anyMatch(edit -> edit.replacement().contains(TODO));
             final Map<Message, Integer> known = new HashMap<>();
             for (final Message message : before.messages()) {
-                known.merge(message.isOwn() ? new Message(message.code(), message.text(),
-                        this.first(this.after(message.start(), false)), true) : message, 1, Integer::sum);
+                known.merge(message.isOwn() && !message.code().equals(NO_VERSION) ? new Message(message.code(),
+                        message.text(), this.first(this.after(message.start(), false)), true) : message, 1,
+                        Integer::sum);
             }
             for (final Message message : after.messages()) {
-                final Message placed = message.isOwn() ? new Message(message.code(), message.text(),
-                        this.first(message.start()), true) : message;
+                final Message placed = message.isOwn() && !message.code().equals(NO_VERSION)
+                        ? new Message(message.code(), message.text(), this.first(message.start()), true) : message;
                 if (!UNUSED.contains(message.code()) && !(isOpen && message.code().equals(NO_TYPE)
                         && message.text().contains("`never`")) && known.merge(placed, -1, Integer::sum) < 0) {
                     return false;

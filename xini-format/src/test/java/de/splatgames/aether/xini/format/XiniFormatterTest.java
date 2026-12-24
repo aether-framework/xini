@@ -38,6 +38,7 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -486,6 +487,70 @@ final class XiniFormatterTest {
                 assertThat(format(formatter, "app.xini", result.text()).text()).isEqualTo(result.text());
             }
         }
+    }
+
+    @Test
+    @DisplayName("a declaration without a safe layout stays as it is while the rest is formatted")
+    void keepsDeclarationWithoutSafeLayout() {
+        final String unit = "unit T: long {\n  t = # one tick\n    1\n}\n";
+        final XiniFormatResult result = format(XiniFormatter.create(), "app.xini",
+                "#xini 1\nx   =   1\n" + unit + "y   =   2\n" + unit.replace("T", "U"));
+
+        assertThat(result.status()).isEqualTo(XiniFormatResult.Status.FORMATTED);
+        assertThat(result.text()).isEqualTo("#xini 1\nx = 1\n" + unit + "y = 2\n" + unit.replace("T", "U"));
+        assertThat(codes(result)).containsExactly("XINI7008", "XINI7008");
+        assertThat(result.diagnostics().getFirst().labels()).extracting(label -> label.span().start())
+                .containsExactly(39, 18);
+        assertThat(format(XiniFormatter.create(), "app.xini", result.text()).text()).isEqualTo(result.text());
+    }
+
+    @Test
+    @DisplayName("any number of declarations without a safe layout stay as they are")
+    void keepsManyDeclarations() {
+        final StringBuilder input = new StringBuilder("#xini 1\n");
+        final StringBuilder expected = new StringBuilder("#xini 1\n");
+        for (int index = 0; index < 40; index++) {
+            final String list = "l" + index + " = [1 ; c\n, # one\n 2]\n";
+            input.append(list).append("x").append(index).append("   =   1\n");
+            expected.append(list).append("x").append(index).append(" = 1\n");
+        }
+        final XiniFormatResult result = format(XiniFormatter.create(), "app.xini", input.toString());
+
+        assertThat(result.text()).isEqualTo(expected.toString());
+        assertThat(codes(result)).hasSize(40).containsOnly("XINI7008");
+    }
+
+    @Test
+    @DisplayName("two comments never become one, and only their declaration keeps its layout")
+    void keepsEveryComment() {
+        final String list = "l = [1 ; c\n, # one\n 2]\n";
+        final XiniFormatResult result = format(XiniFormatter.create(), "app.xini",
+                "#xini 1\nx   =   1\n" + list + "y   =   2\n");
+
+        assertThat(result.text()).isEqualTo("#xini 1\nx = 1\n" + list + "y = 2\n");
+        assertThat(codes(result)).containsExactly("XINI7008");
+        assertThat(result.diagnostics().getFirst().labels().getFirst().span().start()).isEqualTo(25);
+    }
+
+    @Test
+    @DisplayName("a struct value with a comment behind its brace keeps only its declaration")
+    void keepsStructWithCommentBehindBrace() {
+        final String function = "    fn f() -> Env {\n        Env { // c\n  a:1,\n        }\n    }\n}\n";
+        final XiniFormatResult result = format(XiniFormatter.create(), "app.xini", "#xini 1\n#scripts allow\n"
+                + "x   =   1\nscript {\n  struct Env { a: int }\n" + function + "y   =   2\n");
+
+        assertThat(result.text()).isEqualTo("#xini 1\n#scripts allow\nx = 1\nscript {\n"
+                + "    struct Env { a: int }\n" + function + "y = 2\n");
+        assertThat(codes(result)).containsExactly("XINI7008");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"#xini 1\nunit T: long {\n  t = 1,\n", "#xini 1\nunit T: long {\n  t = 1,",
+            "#xini 1\nunit T: long {\n  t = 1\n", "#xini 1\nunit T: long {\n"})
+    @DisplayName("a unit without its closing brace gets no comma")
+    void addsNoCommaToOpenUnit(@NotNull final String text) {
+        assertThat(format(XiniFormatter.create(), "app.xini", text).text().stripTrailing())
+                .isEqualTo(text.stripTrailing());
     }
 
     @NotNull

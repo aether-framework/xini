@@ -149,10 +149,43 @@ final class ServerProcess implements AutoCloseable {
     @NotNull
     String ask(@NotNull final String uri, @NotNull final String text, @NotNull final String method)
             throws IOException {
+        return this.ask(uri, text, method, "");
+    }
+
+    /**
+     * Opens a text, asks one question about a place in it and closes it.
+     *
+     * @param uri address of its file
+     * @param text the text, with {@code \\n} as its only line end
+     * @param method name of a request that takes the document and a position
+     * @param line zero-based line
+     * @param character number of UTF-16 units before the place in its line
+     * @return the answer as JSON
+     * @throws IOException if the server does not answer
+     */
+    @NotNull
+    String ask(@NotNull final String uri, @NotNull final String text, @NotNull final String method, final int line,
+               final int character) throws IOException {
+        return this.ask(uri, text, method, ",\"position\":{\"line\":" + line + ",\"character\":" + character + "}");
+    }
+
+    /**
+     * Opens a text, asks one question about it and closes it.
+     *
+     * @param uri address of its file
+     * @param text the text
+     * @param method name of the request
+     * @param more further parameters as JSON, each behind a comma
+     * @return the answer as JSON
+     * @throws IOException if the server does not answer
+     */
+    @NotNull
+    String ask(@NotNull final String uri, @NotNull final String text, @NotNull final String method,
+               @NotNull final String more) throws IOException {
         final String document = "{\"uri\":\"" + uri + "\"";
         this.send("{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didOpen\",\"params\":{\"textDocument\":" + document
                 + ",\"languageId\":\"xini\",\"version\":1,\"text\":" + quoted(text) + "}}}");
-        final String answer = this.ask(method, "{\"textDocument\":" + document + "}}");
+        final String answer = this.ask(method, "{\"textDocument\":" + document + "}" + more + "}");
         this.send("{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didClose\",\"params\":{\"textDocument\":" + document
                 + "}}}");
         return answer;

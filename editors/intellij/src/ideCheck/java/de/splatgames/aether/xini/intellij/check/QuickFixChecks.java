@@ -47,6 +47,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Checks the quick fixes of the language server the way a user reaches them.
@@ -135,6 +136,7 @@ final class QuickFixChecks {
         final long start = System.nanoTime();
         this.checkShownOnce();
         this.checkFixes();
+        this.checkSelected();
         this.checkPlaces();
         this.checkLists();
         this.checkEditInBetween();
@@ -203,6 +205,46 @@ final class QuickFixChecks {
                     .undo(FileEditorManager.getInstance(this.project).getSelectedEditor()));
             this.expectText(editor, fix.title() + " is taken back in one step", before);
         }
+    }
+
+    /**
+     * Checks that the value a fix made up is selected once the fix has run.
+     *
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkSelected() throws Exception {
+        for (final String[] written : new String[][] {
+                {"script {\n    fn f() -> int { |count }\n}\n",
+                        "script {\n    fn f() -> int { let count: int = todo(); count }\n}\n", "todo()",
+                        "Create local variable 'count'"},
+                {"script {\n    fn f() -> int {\n    |}\n}\n",
+                        "script {\n    fn f() -> int {\n        return 0;\n    }\n}\n", "0",
+                        "Add 'return' statement"},
+                {"script {\n    fn f() -> string {|}\n}\n",
+                        "script {\n    fn f() -> string {\n        return \"\";\n    }\n}\n", "\"\"",
+                        "Add 'return' statement"}}) {
+            final String title = written[3];
+            final Editor editor = this.open("returns.xini", HEAD + written[0]);
+            LibraryIdeCheck.await(WAIT, () -> this.titles(editor).contains(title));
+            this.accept(editor, title);
+            this.expectText(editor, title + " adds its text", HEAD + written[1]);
+            this.check.expect(title + " selects its value", LibraryIdeCheck.await(WAIT,
+                    () -> written[2].equals(selected(editor))), selected(editor));
+        }
+    }
+
+    /**
+     * Returns what is selected.
+     *
+     * @param editor the editor
+     * @return the selected text, or nothing
+     */
+    @NotNull
+    private static String selected(@NotNull final Editor editor) {
+        final AtomicReference<String> selected = new AtomicReference<>("");
+        ApplicationManager.getApplication().invokeAndWait(() ->
+                selected.set(Objects.requireNonNullElse(editor.getSelectionModel().getSelectedText(), "")));
+        return selected.get();
     }
 
     /**

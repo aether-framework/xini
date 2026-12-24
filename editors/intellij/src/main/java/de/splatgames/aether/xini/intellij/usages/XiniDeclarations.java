@@ -28,6 +28,7 @@ import de.splatgames.aether.xini.intellij.lang.XiniPsiFile;
 import de.splatgames.aether.xini.intellij.moving.XiniNodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
 import java.util.List;
@@ -87,12 +88,32 @@ public final class XiniDeclarations implements PsiSymbolDeclarationProvider {
         if (kind == null || around == null) {
             return false;
         }
+        if (around == XiniKind.DEFINE_DIRECTIVE) {
+            // The parser takes any one word as the name of a symbol, also a word of the language.
+            return !XiniNodes.isBlank(node) && !XiniNodes.isComment(node) && node != parent.getFirstChildNode()
+                    && previousWord(node) == parent.getFirstChildNode();
+        }
         return switch (kind) {
             case KEY_PATH, KEY_TEXT -> around == XiniKind.ENTRY;
             case SECTION_PATH, SECTION_TEXT -> around == XiniKind.SECTION_HEADER;
             case IDENT -> declares(parent, around) && XiniNodes.child(parent, XiniKind.IDENT) == node;
             default -> false;
         };
+    }
+
+    /**
+     * Returns the node in front of another one, blanks aside.
+     *
+     * @param node a node
+     * @return the node, or {@code null} for the first one
+     */
+    @Nullable
+    private static ASTNode previousWord(@NotNull final ASTNode node) {
+        ASTNode previous = node.getTreePrev();
+        while (previous != null && XiniNodes.isBlank(previous)) {
+            previous = previous.getTreePrev();
+        }
+        return previous;
     }
 
     /**

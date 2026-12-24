@@ -65,7 +65,8 @@ class XiniDeclarationsTest {
     @ParameterizedTest
     @ValueSource(strings = {"«port» = 1\n«next» = ${ self.port }\n",
             "read-only «a.b» = 1\n", "[«server.http»]\n«host» = 'a'\n",
-            "#define FAST\n#if FAST\n«a» = 1\n#endif\n", "unit «Weight»: long { «g» = 1, «kg» = 1000g }\n",
+            "#define «FAST»\n#define «if» // why\n#undef FAST\n#if FAST\n«a» = 1\n#endif\n",
+            "unit «Weight»: long { «g» = 1, «kg» = 1000g }\n",
             "fn «f»(«a»: int) -> int { a }\n"})
     @DisplayName("stands in the data of a file")
     void data(final String marked) {
