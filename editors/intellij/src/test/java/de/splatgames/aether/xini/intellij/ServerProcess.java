@@ -153,12 +153,29 @@ final class ServerProcess implements AutoCloseable {
     }
 
     /**
-     * Opens a document, asks one question about it and closes it.
+     * Opens a text, asks one question about a place in it and closes it.
      *
      * @param uri address of its file
      * @param text the text, with {@code \\n} as its only line end
+     * @param method name of a request that takes the document and a position
+     * @param line zero-based line
+     * @param character number of UTF-16 units before the place in its line
+     * @return the answer as JSON
+     * @throws IOException if the server does not answer
+     */
+    @NotNull
+    String ask(@NotNull final String uri, @NotNull final String text, @NotNull final String method, final int line,
+               final int character) throws IOException {
+        return this.ask(uri, text, method, ",\"position\":{\"line\":" + line + ",\"character\":" + character + "}");
+    }
+
+    /**
+     * Opens a text, asks one question about it and closes it.
+     *
+     * @param uri address of its file
+     * @param text the text
      * @param method name of the request
-     * @param more JSON of the parameters behind the document, beginning with a comma, or an empty text
+     * @param more further parameters as JSON, each behind a comma
      * @return the answer as JSON
      * @throws IOException if the server does not answer
      */

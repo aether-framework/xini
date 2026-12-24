@@ -18,6 +18,7 @@ package de.splatgames.aether.xini.lsp;
 
 import de.splatgames.aether.nodes.ide.LanguageFeatures;
 import de.splatgames.aether.nodes.ide.VfsPath;
+import de.splatgames.aether.nodes.json.JsonObject;
 import de.splatgames.aether.nodes.json.codec.JsonCodecs;
 import de.splatgames.aether.nodes.lsp.LanguageServer;
 import de.splatgames.aether.nodes.lsp.LspLauncher;
@@ -28,6 +29,7 @@ import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentIdentifie
 import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentItem;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentPositionParams;
 import de.splatgames.aether.nodes.lsp.protocol.rename.LspRenameParams;
+import de.splatgames.aether.xini.lsp.internal.DocPageJson;
 import de.splatgames.aether.xini.lsp.internal.LibraryDocuments;
 import de.splatgames.aether.xini.model.library.LibraryPart;
 import de.splatgames.aether.xini.model.library.LibraryTexts;
@@ -73,6 +75,12 @@ public final class XiniServer {
     public static final String SERVER_VERSION = "0.2.0";
 
     /**
+     * Name of the object in the server capabilities that holds what the protocol does not define.
+     */
+    @NotNull
+    private static final String EXPERIMENTAL = "experimental";
+
+    /**
      * Prevents construction of the server namespace.
      *
      * @throws AssertionError always
@@ -111,6 +119,12 @@ public final class XiniServer {
      * includes the document. It stops after about three seconds and then answers what it has, with {@code complete}
      * set to {@code false}. Other requests are answered meanwhile, and a change of a document or a cancellation ends
      * the request.
+     *
+     * <p>The request {@code xini/documentation} with the parameters {@code {"textDocument": {"uri": string},
+     * "position": Position}} answers with what a hover shows, but in parts: what holds the declaration, the
+     * declaration with the semantic token type of each of its words, the text as Markdown, the facts by their labels
+     * and the file. {@code null} says that no name is at the position. The capability
+     * {@code experimental.xiniDocumentation} announces it.
      *
      * <p>Two requests serve the plugin of an editor that cannot use the standard ones itself. {@code xini/uses} takes
      * {@code {"textDocument": {"uri": string}, "position": Position}} and answers
@@ -153,12 +167,38 @@ public final class XiniServer {
                          @NotNull final LspRequestContext context) -> libraryText(document.uri()))
                 .request(KeyOverridesRequest.METHOD, KeyOverridesCodec.PARAMS, KeyOverridesCodec.ANSWER,
                         overrides::answer)
+                .request(DocumentationRequest.METHOD, LspTextDocumentPositionParams.CODEC, DocPageJson.CODEC,
+                        DocumentationRequest::answer)
                 .request(NameRequests.USES, LspTextDocumentPositionParams.CODEC,
                         NameUsesCodec.ANSWER, NameRequests::uses)
                 .request(NameRequests.RENAME_FILES, LspRenameParams.CODEC, JsonCodecs.listOf(JsonCodecs.STRING),
                         NameRequests::renameFiles)
                 .request(FormatRequest.METHOD, FormatRequest.PARAMS, FormatRequest.ANSWER, FormatRequest::format)
-                .capabilities(KeyOverridesRequest::announce);
+                .capabilities(XiniServer::announce);
+    }
+
+    /**
+     * Adds the announcement of the own requests to the server capabilities.
+     *
+     * @param capabilities the capabilities so far
+     * @return the capabilities with the announcement; every other member is kept
+     */
+    @NotNull
+    static JsonObject announce(@NotNull final JsonObject capabilities) {
+        final JsonObject.Builder experimental = JsonObject.builder();
+        if (capabilities.find(EXPERIMENTAL) instanceof final JsonObject present) {
+            present.members().forEach(experimental::put);
+        }
+        final JsonObject.Builder result = JsonObject.builder();
+        capabilities.members().forEach((name, value) -> {
+            if (!name.equals(EXPERIMENTAL)) {
+                result.put(name, value);
+            }
+        });
+        return result.put(EXPERIMENTAL, experimental
+                .put(KeyOverridesRequest.CAPABILITY, true)
+                .put(DocumentationRequest.CAPABILITY, true)
+                .build()).build();
     }
 
     /**

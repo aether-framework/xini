@@ -26,6 +26,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicReference;
@@ -34,8 +35,8 @@ import java.util.concurrent.atomic.AtomicReference;
  * The language server with the requests that only XINI has.
  *
  * <p>The platform speaks to a language server through LSP4J and creates the connection from this interface. It is the
- * only type of the plugin that names LSP4J, which the platform may replace one day:
- * the static methods take and return nothing of it, and the answers have types of their own.
+ * only type of the plugin that names LSP4J, which the platform may replace one day: the static
+ * methods take and return nothing of it, and the answers have types of their own.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -46,6 +47,11 @@ public interface XiniOverridesServer extends LanguageServer {
      * Longest time to wait for an answer in milliseconds. The server ends a long search by itself before that.
      */
     int TIMEOUT_MILLIS = 5_000;
+
+    /**
+     * Longest time to wait for a documentation in milliseconds, the time the platform gives to a hover.
+     */
+    int DOCUMENTATION_MILLIS = 300;
 
     /**
      * Longest time to wait for a search in the whole workspace in milliseconds.
@@ -61,6 +67,35 @@ public interface XiniOverridesServer extends LanguageServer {
     @JsonRequest("xini/keyOverrides")
     @NotNull
     CompletableFuture<Answer> keyOverrides(@NotNull Params params);
+
+    /**
+     * Asks for the documentation at a place, in its parts.
+     *
+     * @param params the document and the place
+     * @return the answer of the server as maps, lists, strings, numbers and booleans
+     */
+    @JsonRequest("xini/documentation")
+    @NotNull
+    CompletableFuture<Map<String, Object>> documentation(@NotNull NameParams params);
+
+    /**
+     * Asks a running server for the documentation at a place and waits for its answer for a short time.
+     *
+     * @param client client of the server
+     * @param file the document
+     * @param line zero-based line
+     * @param character number of UTF-16 units before the place in its line
+     * @return the members of the answer, or {@code null} when there is no documentation, when the server needs too
+     *         long and when it answers with an error
+     * @throws com.intellij.openapi.progress.ProcessCanceledException if the caller is cancelled while it waits
+     */
+    @Nullable
+    static Map<String, Object> document(@NotNull final LspClient client, @NotNull final VirtualFile file,
+                                        final int line, final int character) {
+        final NameParams params = new NameParams(client.getDocumentIdentifier(file), line, character, null);
+        return client.sendRequestSync(DOCUMENTATION_MILLIS,
+                server -> ((XiniOverridesServer) server).documentation(params));
+    }
 
     /**
      * Asks for the declaration and the uses of a name.

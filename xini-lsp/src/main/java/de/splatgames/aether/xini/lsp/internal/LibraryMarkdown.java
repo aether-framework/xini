@@ -16,12 +16,14 @@
 
 package de.splatgames.aether.xini.lsp.internal;
 
+import de.splatgames.aether.nodes.ide.FileRange;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.xini.model.library.LibraryDoc;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayList;
@@ -29,10 +31,12 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * Renders the documentation of library declarations as Markdown for an editor.
@@ -110,6 +114,11 @@ public final class LibraryMarkdown {
     private static final Pattern MARKS = Pattern.compile("[\\\\`*_\\[\\]<>#~|!&]");
 
     /**
+     * Largest number of characters of the summary of a documentation.
+     */
+    private static final int MAX_SUMMARY = 900;
+
+    /**
      * Prevents construction of the namespace.
      *
      * @throws AssertionError always
@@ -119,41 +128,99 @@ public final class LibraryMarkdown {
     }
 
     /**
-     * Renders the hover of one library declaration.
+     * Describes one library declaration.
      *
-     * <p>The declaration comes first, then its description with cost and examples, its parameters, its result, its
-     * traps, its references and its authors, and last the language version that introduced it and the text that
-     * declares it. What the documentation does not state is left out. A library module is rendered the same way, with
-     * its header line as the declaration.
+     * <p>The description with cost and examples is the text of the page; the parameters, the result, the traps, the
+     * references and the authors are its rows. What the documentation does not state is left out. A library module is
+     * described the same way, with its header line as the declaration.
      *
+     * @param kind what is declared
      * @param head the declaration without its body
      * @param doc documentation of the declaration
      * @param minor minor number of the XINI 1 version that introduced the declaration
      * @param source address of the text that declares it
-     * @return Markdown without a line end at its end
+     * @param target the place of the declaration, or {@code null} when an editor cannot open it
+     * @param places finds the declaration of a type by its name
+     * @return the page
+     * @throws NullPointerException if a required argument is {@code null}
+     */
+    @NotNull
+    @Contract(pure = true)
+    public static DocPage page(@NotNull final DocPage.Kind kind,
+                               @NotNull final String head,
+                               @NotNull final LibraryDoc doc,
+                               final int minor,
+                               @NotNull final ResourceId source,
+                               @Nullable final FileRange target,
+                               @NotNull final Function<String, FileRange> places) {
+        Objects.requireNonNull(head, "head");
+        Objects.requireNonNull(doc, "doc");
+        final String address = Objects.requireNonNull(source, "source").canonical();
+        return new DocPage(kind, new DocPage.Place(address.replace("/", " › "), target),
+                DocSignature.of(head, places), null, doc.markdown().isEmpty() ? "" : description(doc.markdown()),
+                summary(doc), rows(doc, LibraryMarkdown::names), null, "1." + minor);
+    }
+
+    /**
+     * Adds the documentation that a user wrote to a page.
+     *
+     * <p>The text is one of a stranger: HTML and images do nothing, and only {@code http}, {@code https} and
+     * {@code mailto} addresses are links.
+     *
+     * @param page the page of the declaration
+     * @param doc documentation of the declaration
+     * @return the page with the text and the rows of the documentation
      * @throws NullPointerException if an argument is {@code null}
      */
     @NotNull
     @Contract(pure = true)
-    public static String hover(@NotNull final String head,
-                               @NotNull final LibraryDoc doc,
-                               final int minor,
-                               @NotNull final ResourceId source) {
-        Objects.requireNonNull(head, "head");
-        Objects.requireNonNull(doc, "doc");
-        Objects.requireNonNull(source, "source");
-        final List<String> blocks = new ArrayList<>();
-        blocks.add("```" + LANGUAGE + "\n" + head + "\n```");
-        blocks.addAll(blocks(doc, doc.markdown().isEmpty() ? "" : description(doc.markdown()),
-                LibraryMarkdown::names));
-        blocks.add("Since XINI 1." + minor + ", declared in `" + source.canonical() + "`");
-        return String.join("\n\n", blocks);
+    public static DocPage documented(@NotNull final DocPage page, @NotNull final LibraryDoc doc) {
+        final List<DocPage.Row> rows = new ArrayList<>(rows(doc, StrangerMarkdown::line));
+        if (doc.since() != null) {
+            rows.add(DocPage.Row.of("Since", DocPage.Entry.text(StrangerMarkdown.line(doc.since()))));
+        }
+        return page.withText(StrangerMarkdown.description(doc.markdown()),
+                StrangerMarkdown.line(DocPage.cut(doc.summary(), MAX_SUMMARY))).withRows(rows);
+    }
+
+    /**
+     * Collects what the tags of a documentation state.
+     *
+     * @param doc the documentation
+     * @param text renders the text of a tag
+     * @return one row for each kind of tag that is used
+     */
+    @NotNull
+    private static List<DocPage.Row> rows(@NotNull final LibraryDoc doc, @NotNull final UnaryOperator<String> text) {
+        final List<DocPage.Row> rows = new ArrayList<>();
+        if (!doc.parameters().isEmpty()) {
+            rows.add(new DocPage.Row("Params", doc.parameters().entrySet().stream().map(parameter ->
+                    new DocPage.Entry(parameter.getKey(), text.apply(parameter.getValue()).strip(), null, false))
+                    .toList()));
+        }
+        if (doc.returns() != null) {
+            rows.add(DocPage.Row.of("Returns", DocPage.Entry.text(text.apply(doc.returns()))));
+        }
+        if (!doc.traps().isEmpty()) {
+            rows.add(new DocPage.Row("Traps", doc.traps().entrySet().stream()
+                    .map(trap -> DocPage.Entry.text((code(trap.getKey()) + ' ' + text.apply(trap.getValue())).strip()))
+                    .toList()));
+        }
+        if (!doc.see().isEmpty()) {
+            rows.add(DocPage.Row.of("See also", DocPage.Entry.text(
+                    doc.see().stream().map(LibraryMarkdown::span).collect(Collectors.joining(", ")))));
+        }
+        if (!doc.authors().isEmpty()) {
+            rows.add(DocPage.Row.of(doc.authors().size() == 1 ? "Author" : "Authors", DocPage.Entry.text(
+                    doc.authors().stream().map(LibraryMarkdown::person).collect(Collectors.joining(", ")))));
+        }
+        return rows;
     }
 
     /**
      * Renders the documentation of a declaration of an ordinary file, or of the file itself.
      *
-     * <p>The order is the one of {@link #hover}, followed by the version of the {@code @since} tag. The text is one of
+     * <p>The order is the one of {@link #page}, followed by the version of the {@code @since} tag. The text is one of
      * a stranger: HTML and images do nothing, and only {@code http}, {@code https} and {@code mailto} addresses are
      * links.
      *
@@ -171,20 +238,6 @@ public final class LibraryMarkdown {
             blocks.add("**Since** " + StrangerMarkdown.line(doc.since()));
         }
         return String.join("\n\n", blocks);
-    }
-
-    /**
-     * Renders plain facts as a block of code that their text cannot end.
-     *
-     * @param text the facts, one in each line
-     * @return Markdown without a line end at its end
-     * @throws NullPointerException if {@code text} is {@code null}
-     */
-    @NotNull
-    @Contract(pure = true)
-    public static String facts(@NotNull final String text) {
-        final String mark = "`".repeat(Math.max(3, longestRun(Objects.requireNonNull(text, "text")) + 1));
-        return mark + "\n" + text + "\n" + mark;
     }
 
     /**
@@ -252,9 +305,22 @@ public final class LibraryMarkdown {
      */
     @NotNull
     private static String person(@NotNull final LibraryDoc.Author author) {
-        final String name = LINKED.matcher(MARKS.matcher(author.name()).replaceAll("\\\\$0"))
-                .replaceAll("$1\\\\$2");
+        final String name = plain(author.name());
         return author.url() == null ? name : "[" + name + "](<" + author.url().replace("\\", "%5C") + ">)";
+    }
+
+    /**
+     * Renders a text so that an editor shows it as it is: no mark, no link.
+     *
+     * @param text the text, without a line end
+     * @return Markdown without a line end
+     * @throws NullPointerException if {@code text} is {@code null}
+     */
+    @NotNull
+    @Contract(pure = true)
+    public static String plain(@NotNull final String text) {
+        return LINKED.matcher(MARKS.matcher(Objects.requireNonNull(text, "text")).replaceAll("\\\\$0"))
+                .replaceAll("$1\\\\$2");
     }
 
     /**
@@ -325,7 +391,7 @@ public final class LibraryMarkdown {
     /**
      * Finds the names of declarations that a documentation comment refers to.
      *
-     * <p>These are the names in square brackets that {@link #hover} writes as code spans, and the names of the
+     * <p>These are the names in square brackets that {@link #page} writes as code spans, and the names of the
      * {@code @see} tags. Code is left out.
      *
      * @param comment text of the comment without its marks, with the line end {@code \n}

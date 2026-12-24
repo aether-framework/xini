@@ -251,8 +251,9 @@ final class KeyItemsTest {
             final String many = item(list, "list").data();
             assertThat(port).isNotNull();
             assertThat(many).isNotNull();
-            assertThat(documentation(fixture, port)).contains("Port of the server.").contains("server.port: u16");
-            assertThat(documentation(fixture, many)).contains("server.list");
+            assertThat(documentation(fixture, port)).contains("Port of the server.")
+                    .startsWith("\\[server\\]\n\n```xini\nport: u16\n```");
+            assertThat(documentation(fixture, many)).startsWith("\\[server\\]\n\n```xini\nlist\n```");
             fixture.update("#xini 1\n[server]\n\n", List.of());
             assertThat(documentation(fixture, port)).isEmpty();
         }

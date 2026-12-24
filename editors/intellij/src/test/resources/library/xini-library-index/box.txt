@@ -1,6 +1,6 @@
-xini-library-index	1	121	1090258876
-d	0	```xini\ntype Box<T>\n```\n\nKeeps a\tvalue, not a \\ path.
-d	1	type Lid
+xini-library-index	2	121	1090258876
+d	0	{"kind":"type","place":{"text":"xini:box"},"signature":{"text":"type Box<T>","tokens":[{"start":0,"end":4,"type":"keyword"},{"start":5,"end":8,"type":"type","modifiers":["declaration"]}]},"text":"Keeps a\tvalue, not a \\ path."}
+d	1	{"kind":"type","signature":{"text":"type Lid","tokens":[]}}
 t	0	5	macro	-
 t	10	17	macro	-
 t	62	65	type	defaultLibrary

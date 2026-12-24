@@ -30,6 +30,7 @@ import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
+import de.splatgames.aether.xini.lsp.internal.DocPage;
 import de.splatgames.aether.xini.lsp.internal.LibraryDocument;
 import de.splatgames.aether.xini.lsp.internal.LibraryMarkdown;
 import de.splatgames.aether.xini.model.library.LibraryDoc;
@@ -225,19 +226,37 @@ final class SourceLibrary implements LibraryNames {
     /**
      * Describes a declaration from the current text of its file.
      *
+     * @param context context of the request
      * @param declaration the declaration
-     * @return Markdown, or {@code null}
+     * @return the page, or {@code null}
      */
     @Nullable
     @Override
-    public String hover(@NotNull final BuiltinDeclaration declaration) {
+    public DocPage hover(@NotNull final FeatureContext context, @NotNull final BuiltinDeclaration declaration) {
         final SourceFile file = this.files.get(declaration.source());
         if (file == null) {
             return null;
         }
         final String text = file.text().asString();
-        return LibraryMarkdown.hover(signature(LibraryDoc.head(text, declaration.range())),
-                LibraryDoc.of(text, declaration.range()), this.minor(declaration), file.source());
+        final String head = signature(LibraryDoc.head(text, declaration.range()));
+        return LibraryMarkdown.page(NavigationLoad.kind(head), head, LibraryDoc.of(text, declaration.range()),
+                this.minor(declaration), file.source(), this.place(context, declaration), name -> {
+                    final BuiltinDeclaration type = this.type(name);
+                    return type == null ? null : this.place(context, type);
+                });
+    }
+
+    /**
+     * Returns the place of the name of a declaration.
+     *
+     * @param context context of the request
+     * @param declaration a declaration of this library
+     * @return the place, or {@code null} when the host has no equal text
+     */
+    @Nullable
+    private FileRange place(@NotNull final FeatureContext context, @NotNull final BuiltinDeclaration declaration) {
+        final NavigationTarget target = this.target(context, declaration);
+        return target == null ? null : target.focus();
     }
 
     /**
