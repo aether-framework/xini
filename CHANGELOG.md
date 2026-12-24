@@ -52,6 +52,8 @@ change what is marked experimental; each such change is listed here with the ste
   `node_modules`, another Git checkout inside the workspace, and backups such as `base.xini.bak`: a file there that uses
   the name keeps the old one. A name written as text, such as the variant in `s == "Fast"`, is not changed either.
   Keys, sections and the functions of a section cannot be renamed yet. In IntelliJ IDEA it is *Shift+F6*.
+  There, nothing is renamed when one of the files is read-only, in an excluded folder or not part of the project; a
+  message names the file.
 - Inlay hints in scripts: a number, text or `true` in a call shows the name of its parameter, `spawn(count: 3, loud: true)`,
   and a `let` shows its type where the value does not say it. Functions with one parameter and those of the language
   show no names. A third kind shows an amount in the base unit, `5minute = 6000 t`, and is off by default. The settings
@@ -97,7 +99,9 @@ change what is marked experimental; each such change is listed here with the ste
   In a file with an error, a constant, function or type is grey when its name stands nowhere else in the file.
 - Built-in names have their own colour in scripts, so they differ from functions the file declares itself.
 - Fields, methods, variants, local variables and modules in scripts answer: hovering shows the type or the signature,
-  *Go to definition* opens the declaration, and *Find usages* lists every use, also across files.
+  *Go to definition* opens the declaration, and *Find usages* lists every use, also across files and in files that are
+  not open. When the workspace is too large to search all of it, a name for which nothing was found gives an error and
+  not an empty list.
 - A type of the file that has the name of a built-in type, such as `List`, has the colour, the hover text and the
   definition of the file's own type. At a declaration, an import or a unit with the name of something in the library, the
   hint `XINI7205` says so and shows the path of the one in the library. A name that the file rejected, such as an import
