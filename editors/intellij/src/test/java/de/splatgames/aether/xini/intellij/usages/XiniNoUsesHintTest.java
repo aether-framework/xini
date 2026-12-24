@@ -23,6 +23,7 @@ import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.EditorFactory;
 import com.intellij.openapi.editor.ex.EditorEx;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
+import com.intellij.openapi.project.ProjectManager;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.LightVirtualFile;
@@ -40,11 +41,15 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
 import javax.swing.JLabel;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
  * Tests the reason that takes the place of the platform's hint without uses.
@@ -131,10 +136,54 @@ class XiniNoUsesHintTest {
     @DisplayName("is not shown for a later search that is complete")
     void staysWithItsSearch() throws Exception {
         this.search("first");
-        XiniNoUsesHint.forget(this.ide.getProject());
+        XiniNoUsesHint.begin(this.ide.getProject());
         this.hint();
 
         assertEquals(List.of(), this.shown);
+    }
+
+    @Test
+    @DisplayName("is the one of the search that began last, also when the search before ends after it")
+    void ordersByTheStart() throws Exception {
+        final XiniNoUsesHint older = XiniNoUsesHint.begin(this.ide.getProject());
+        final XiniNoUsesHint newer = XiniNoUsesHint.begin(this.ide.getProject());
+        this.end(newer, "newer");
+        this.end(older, "older");
+        this.hint();
+
+        assertEquals(List.of("newer"), this.shown);
+    }
+
+    @Test
+    @DisplayName("does not appear in another project that shows the same file")
+    void staysInItsProject() throws Exception {
+        final Editor own = this.editor;
+        this.search("first");
+        this.editor = (Editor) Proxy.newProxyInstance(Editor.class.getClassLoader(), new Class<?>[]{Editor.class},
+                (self, method, arguments) -> switch (method.getName()) {
+                    case "getProject" -> ProjectManager.getInstance().getDefaultProject();
+                    case "getVirtualFile" -> this.file;
+                    case "isDisposed" -> false;
+                    default -> throw new UnsupportedOperationException(method.getName());
+                });
+        this.hint();
+        this.editor = own;
+        assertEquals(List.of(), this.shown);
+
+        this.hint();
+        assertEquals(List.of("first"), this.shown);
+    }
+
+    @Test
+    @DisplayName("is one message for files that cannot be shown and a limit of the server")
+    void joinsReasons() {
+        final String limit = "One search reads 256 files, so uses may be missing.";
+        final String files = "There are more uses in files that cannot be shown: a.xini, b.xini";
+
+        assertEquals(files + ". " + limit, XiniUsageSearcher.reason(new TreeSet<>(List.of("b.xini", "a.xini")), limit));
+        assertEquals(files, XiniUsageSearcher.reason(new TreeSet<>(List.of("b.xini", "a.xini")), null));
+        assertEquals(limit, XiniUsageSearcher.reason(Set.of(), limit));
+        assertNull(XiniUsageSearcher.reason(Set.of(), null));
     }
 
     /**
@@ -143,8 +192,17 @@ class XiniNoUsesHintTest {
      * @param reason why uses may be missing
      */
     private void search(@NotNull final String reason) {
-        XiniNoUsesHint.forget(this.ide.getProject());
-        XiniNoUsesHint.replace(this.file, reason, this.ide.getProject(),
+        this.end(XiniNoUsesHint.begin(this.ide.getProject()), reason);
+    }
+
+    /**
+     * Ends a search that has begun before.
+     *
+     * @param search the search
+     * @param reason why uses may be missing
+     */
+    private void end(@NotNull final XiniNoUsesHint search, @NotNull final String reason) {
+        search.replace(this.file, reason,
                 (@NotNull final Editor place, @NotNull final String message) -> this.shown.add(message));
     }
 

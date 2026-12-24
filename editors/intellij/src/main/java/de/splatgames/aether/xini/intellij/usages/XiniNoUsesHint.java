@@ -42,7 +42,10 @@ import java.util.function.BiConsumer;
  * Puts the reason of an incomplete search in the place of the platform's hint that a name has no uses.
  *
  * <p>The platform counts what a search found and has no way to hear that something may be missing. Its hint comes a
- * moment after the search.
+ * moment after the search. It does not say which name it is about, so only the search that began last in a project may
+ * wait for it.
+ *
+ * <p>Instances are thread-safe.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -55,47 +58,86 @@ final class XiniNoUsesHint {
     private static final long LONGEST = 10;
 
     /**
-     * The wait of the last search in a project. The hint does not say which name it is about, so only one may wait.
+     * The search that began last in a project.
      */
     @NotNull
-    private static final Key<MessageBusConnection> WAITING = Key.create("xini.usages.hint");
+    private static final Key<XiniNoUsesHint> LAST = Key.create("xini.usages.hint");
 
     /**
-     * Prevents construction of the namespace.
-     *
-     * @throws AssertionError always
+     * Project of the search.
      */
-    private XiniNoUsesHint() {
-        throw new AssertionError("no instances");
+    @NotNull
+    private final Project project;
+
+    /**
+     * Waits for the hint, {@code null} while the search has no reason.
+     */
+    @Nullable
+    private MessageBusConnection waiting;
+
+    /**
+     * Whether a later search has begun.
+     */
+    private boolean over;
+
+    /**
+     * Creates the hint of one search.
+     *
+     * @param project project of the search
+     */
+    private XiniNoUsesHint(@NotNull final Project project) {
+        this.project = project;
     }
 
     /**
-     * Waits for the hint of the platform in the editor of a file and replaces it. The wait of an earlier search in the
-     * project ends.
+     * Begins a search. The search before no longer waits for a hint, also when it ends after this one.
+     *
+     * @param project project of the search
+     * @return the hint of the new search
+     */
+    @NotNull
+    static XiniNoUsesHint begin(@NotNull final Project project) {
+        final XiniNoUsesHint next = new XiniNoUsesHint(project);
+        final XiniNoUsesHint before;
+        synchronized (LAST) {
+            before = project.getUserData(LAST);
+            project.putUserData(LAST, next);
+        }
+        if (before != null) {
+            before.end();
+        }
+        return next;
+    }
+
+    /**
+     * Waits for the hint of the platform in the editor of a file and replaces it.
      *
      * @param file file with the name
      * @param message why uses may be missing
-     * @param project project of the search
      */
-    static void replace(@NotNull final VirtualFile file, @NotNull final String message,
-                        @NotNull final Project project) {
-        replace(file, message, project, XiniServerFiles::show);
+    void replace(@NotNull final VirtualFile file, @NotNull final String message) {
+        this.replace(file, message, XiniServerFiles::show);
     }
 
     /**
      * Waits for the hint of the platform in the editor of a file and replaces it by a message shown in another way.
-     * The wait of an earlier search in the project ends.
      *
      * @param file file with the name
      * @param message why uses may be missing
-     * @param project project of the search
      * @param shown shows the message in the editor
      */
-    static void replace(@NotNull final VirtualFile file, @NotNull final String message,
-                        @NotNull final Project project, @NotNull final BiConsumer<Editor, String> shown) {
+    synchronized void replace(@NotNull final VirtualFile file, @NotNull final String message,
+                              @NotNull final BiConsumer<Editor, String> shown) {
+        if (this.over) {
+            return;
+        }
+        if (this.waiting != null) {
+            this.waiting.disconnect();
+        }
+        final Project own = this.project;
         final MessageBusConnection connection =
-                ApplicationManager.getApplication().getMessageBus().connect(XiniServerFiles.of(project));
-        waitWith(connection, project);
+                ApplicationManager.getApplication().getMessageBus().connect(XiniServerFiles.of(own));
+        this.waiting = connection;
         connection.subscribe(EditorHintListener.TOPIC, new EditorHintListener() {
 
             /**
@@ -109,7 +151,9 @@ final class XiniNoUsesHint {
             @Override
             public void hintShown(@NotNull final Editor editor, @NotNull final LightweightHint hint, final int flags,
                                   @NotNull final HintHint place) {
-                if (!file.equals(editor.getVirtualFile()) || !saysNone(hint.getComponent())) {
+                // The bus belongs to all projects, and two of them can show the same file.
+                if (!own.equals(editor.getProject()) || !file.equals(editor.getVirtualFile())
+                        || !saysNone(hint.getComponent())) {
                     return;
                 }
                 connection.disconnect();
@@ -119,35 +163,19 @@ final class XiniNoUsesHint {
                     if (!editor.isDisposed()) {
                         shown.accept(editor, message);
                     }
-                }, project.getDisposed());
+                }, own.getDisposed());
             }
         });
         AppExecutorUtil.getAppScheduledExecutorService().schedule(connection::disconnect, LONGEST, TimeUnit.SECONDS);
     }
 
     /**
-     * Forgets the reason of the search before, for which the platform showed no hint. Every search begins with this.
-     *
-     * @param project project of the search
+     * Ends the wait, also one that has not begun.
      */
-    static void forget(@NotNull final Project project) {
-        waitWith(null, project);
-    }
-
-    /**
-     * Ends the wait of the search before.
-     *
-     * @param next the connection that waits from now on, or {@code null} for none
-     * @param project project of the searches
-     */
-    private static void waitWith(@Nullable final MessageBusConnection next, @NotNull final Project project) {
-        final MessageBusConnection before;
-        synchronized (WAITING) {
-            before = project.getUserData(WAITING);
-            project.putUserData(WAITING, next);
-        }
-        if (before != null) {
-            before.disconnect();
+    private synchronized void end() {
+        this.over = true;
+        if (this.waiting != null) {
+            this.waiting.disconnect();
         }
     }
 
