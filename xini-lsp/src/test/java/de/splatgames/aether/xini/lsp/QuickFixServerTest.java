@@ -1323,6 +1323,53 @@ final class QuickFixServerTest {
     }
 
     @Test
+    @DisplayName("closing a file as it is on disk asks nothing new, and its text on disk counts from then on")
+    void closedFile(@NotNull @TempDir final Path folder) throws IOException {
+        final String text = HEAD + "size: int = 1.5\n";
+        final Path file = folder.resolve("c.xini");
+        final String other = file.toUri().toString();
+        final String including = HEAD + "#include 'a.xini'\nb: int = 3\n";
+        Files.writeString(file, including);
+        final Queue<Runnable> searches = new ConcurrentLinkedQueue<>();
+        try (LspTestClient client = inFolder(server(new ClosedIncludingTexts(searches::add, () -> 0L), () -> 0L),
+                folder, text)) {
+            client.open(other, "xini", including);
+            assertThat(isTypeOffered(client, folder, text)).isFalse();
+            searches.remove().run();
+            assertThat(isTypeOffered(client, folder, text)).isTrue();
+
+            client.close(other);
+            assertThat(isTypeOffered(client, folder, text)).isTrue();
+            assertThat(searches).isEmpty();
+            Files.writeString(file, HEAD + "#include 'a.xini'\nb: int = ${ self.size }\n");
+            assertThat(isTypeOffered(client, folder, text)).as("the closed file names the key").isFalse();
+        }
+    }
+
+    @Test
+    @DisplayName("closing a file whose include lines were never saved asks again")
+    void closedUnsavedFile(@NotNull @TempDir final Path folder) throws IOException {
+        final String text = HEAD + "size: int = 1.5\n";
+        final Path file = folder.resolve("c.xini");
+        final String other = file.toUri().toString();
+        Files.writeString(file, HEAD + "#include 'a.xini'\nb: int = ${ self.size }\n");
+        Files.writeString(folder.resolve("d.xini"), HEAD + "d: int = 1\n");
+        final Queue<Runnable> searches = new ConcurrentLinkedQueue<>();
+        try (LspTestClient client = inFolder(server(new ClosedIncludingTexts(searches::add, () -> 0L), () -> 0L),
+                folder, text)) {
+            client.open(other, "xini", HEAD + "#include 'd.xini'\nb: int = 3\n");
+            assertThat(isTypeOffered(client, folder, text)).isFalse();
+            searches.remove().run();
+            assertThat(isTypeOffered(client, folder, text)).isTrue();
+
+            client.close(other);
+            assertThat(isTypeOffered(client, folder, text)).as("what the file on disk includes is unknown").isFalse();
+            searches.remove().run();
+            assertThat(isTypeOffered(client, folder, text)).as("it names the key").isFalse();
+        }
+    }
+
+    @Test
     @DisplayName("the server of a user finds the including files without being asked")
     void searchOfTheServer(@NotNull @TempDir final Path folder) throws InterruptedException {
         final String text = HEAD + "size: int = 1.5\n";

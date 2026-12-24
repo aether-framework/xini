@@ -261,8 +261,11 @@ public final class ClosedIncludingTexts implements IncludingTexts {
         synchronized (this.states) {
             state = this.states.computeIfAbsent(place, _ -> new State());
             if (!includes.equals(state.includes)) {
+                // a file that was closed as it is on disk still includes the same files
+                if (state.found != null && !isOnlyClosed(state.includes, includes, open.keySet())) {
+                    state.found = null;
+                }
                 state.includes = includes;
-                state.found = null;
                 state.isRunning = false;
             }
             final boolean isOld = state.found == null || this.clock.getAsLong() - state.time > AGE.toNanos();
@@ -275,6 +278,24 @@ public final class ClosedIncludingTexts implements IncludingTexts {
         open.forEach((path, known) -> files.add(new IncludingFiles.Open(path, known.text())));
         this.background.execute(() -> this.search(place, state, includes, files));
         return state;
+    }
+
+    /**
+     * Reports whether files were closed and nothing else happened to the include lines.
+     *
+     * @param before the include lines of the open files at the last question, or {@code null}
+     * @param now the include lines of the open files now
+     * @param open the open files, with and without include lines
+     * @return whether every file that is missing now is closed and has the same include lines on disk, so that the
+     *         same files include the document
+     */
+    private static boolean isOnlyClosed(@Nullable final Map<VfsPath, Set<String>> before,
+                                        @NotNull final Map<VfsPath, Set<String>> now,
+                                        @NotNull final Set<VfsPath> open) {
+        return before != null && before.entrySet().containsAll(now.entrySet()) && before.entrySet().stream()
+                .filter(file -> !now.containsKey(file.getKey()))
+                .allMatch(file -> !open.contains(file.getKey())
+                        && IncludingFiles.isWritten(file.getKey(), file.getValue(), Cancellation.NONE));
     }
 
     /**
