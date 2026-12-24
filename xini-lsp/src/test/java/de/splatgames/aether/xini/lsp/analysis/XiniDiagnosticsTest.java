@@ -136,7 +136,7 @@ final class XiniDiagnosticsTest {
             "a ` b|`a `\u2060 b` is a string, but `sp` needs `int`",
             "`|``\u2060` is a string, but `sp` needs `int`",
             "0123456789012345678901234567890123456789012345678901234567`8`0|"
-                    + "`0123456789012345678901234567890123456789012345678901234567`\u20608…` is a string, "
+                    + "`0123456789012345678901234567890123456789012345678901234567`\u20608...` is a string, "
                     + "but `sp` needs `int`"})
     @DisplayName("a backquote inside a value is told from one that ends it for a client that asks for it only")
     void backquotesInValues(@NotNull final String value, @NotNull final String message) {
@@ -157,13 +157,13 @@ final class XiniDiagnosticsTest {
     @Test
     @DisplayName("a backquote inside a key is marked in a note as well")
     void backquotesInNotes() {
-        final String text = "#xini 1\n\"a`b\" = 5s\n";
+        final String text = "#xini 1\nunit Ticks { t = 1 }\n\"a`b\" = 40t\n";
         final LanguageFeatures asking = XiniLanguageFeatures.builder(XiniParseOptions.defaults())
                 .diagnostics(XiniDiagnostics.marking(() -> true))
                 .build();
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text, asking, new MapFileLoader())) {
             assertThat(only(diagnostics(fixture)).diagnostic().notes()).extracting(note -> note.message()
-                    .toPlainString()).containsExactly("declare `a`\u2060b: duration`");
+                    .toPlainString()).containsExactly("declare `a`\u2060b: Ticks`");
         }
     }
 
