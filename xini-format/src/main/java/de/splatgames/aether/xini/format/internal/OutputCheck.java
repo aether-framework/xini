@@ -59,8 +59,11 @@ import java.util.TreeSet;
  * compared as a list as well, because two of them on one line would become a single one without any other difference.
  *
  * <p>Every place that differs becomes one fixed-text bug diagnostic, so that the formatter can keep the declarations
- * around all of them at once. Walks are iterative, poll cancellation for every visited
- * element, and are bounded by the syntax frontend limits. Operations are stateless and thread-safe.
+ * around all of them at once. Walks are iterative, poll cancellation for every visited element, and are bounded by the
+ * syntax frontend limits. Operations are stateless and thread-safe.
+ *
+ * <p>{@code SelectionCheck} of the language server repeats the rewrites that are allowed here, for a file of which only
+ * the selected lines were formatted. A new rewrite belongs in both.
  *
  * @author Erik Pförtner
  * @since 0.1.0

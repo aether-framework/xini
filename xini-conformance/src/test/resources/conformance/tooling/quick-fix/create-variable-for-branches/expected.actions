@@ -1,2 +1,2 @@
-Create local variable 'total'	quickfix
+Create local variable 'total'	quickfix.xini.select.87.6
   5:9-5:9 "let mut total: int = todo();\n        "

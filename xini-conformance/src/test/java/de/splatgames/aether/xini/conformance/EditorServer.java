@@ -327,19 +327,29 @@ final class EditorServer implements AutoCloseable {
     }
 
     /**
-     * Waits for the first messages of a file that was shown.
+     * Waits for the messages of a file that was shown.
+     *
+     * <p>A file that includes this one reports messages of it as well, and the server sends them on their own when they
+     * are ready first. The wait therefore ends with a message that only the check of the file itself reports.
      *
      * @param file file name inside the workspace
+     * @param own code that only the check of the file itself reports
      * @return the messages
-     * @throws NullPointerException if {@code file} is {@code null}
+     * @throws NullPointerException if an argument is {@code null}
      */
     @NotNull
     @Unmodifiable
-    List<Message> messages(@NotNull final String file) {
+    List<Message> messages(@NotNull final String file, @NotNull final String own) {
+        Objects.requireNonNull(own, "own");
         final String address = this.folder + Objects.requireNonNull(file, "file");
         final long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(ANSWER_SECONDS);
         synchronized (this.messages) {
-            while (!this.messages.containsKey(address)) {
+            while (true) {
+                final JsonArray latest = this.messages.get(address);
+                final List<Message> sent = latest == null ? List.of() : Message.list(latest);
+                if (sent.stream().anyMatch(message -> message.code().equals(own))) {
+                    return sent;
+                }
                 final long left = TimeUnit.NANOSECONDS.toMillis(end - System.nanoTime());
                 assertThat(left).as("time left for the messages of %s", file).isPositive();
                 try {
@@ -349,7 +359,6 @@ final class EditorServer implements AutoCloseable {
                     throw new AssertionError("the wait was interrupted", interrupted);
                 }
             }
-            return Message.list(this.messages.get(address));
         }
     }
 

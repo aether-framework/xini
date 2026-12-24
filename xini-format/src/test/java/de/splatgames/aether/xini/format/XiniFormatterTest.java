@@ -156,6 +156,15 @@ final class XiniFormatterTest {
     }
 
     @Test
+    @DisplayName("a marker at the wrong place is the reason also when a bracket is missing below it")
+    void namesTheMarkerBeforeAMissingBracket() {
+        final XiniFormatResult result = format(XiniFormatter.create(), "app.xini", "\n#xini 1\nk = [1,\nx=2\n");
+
+        assertThat(result.status()).isEqualTo(XiniFormatResult.Status.REFUSED);
+        assertThat(codes(result)).contains("XINI7005").doesNotContain("XINI7001", "XINI7002", "XINI7003", "XINI7004");
+    }
+
+    @Test
     @DisplayName("unsupported and malformed markers are never rewritten or removed")
     void keepsUnrecognizedMarkers() {
         for (final String input : List.of("#xini 2\nk=v\n", "#xini one\nk=v\n")) {
@@ -166,9 +175,55 @@ final class XiniFormatterTest {
     }
 
     @Test
+    @DisplayName("lines behind a list without its closing bracket are formatted")
+    void formatsBehindAnUnclosedList() {
+        final XiniFormatResult result = format(XiniFormatter.create(), "error.xini", "[a]\nk = [1\nother=2\n");
+
+        assertThat(result.status()).isEqualTo(XiniFormatResult.Status.FORMATTED);
+        assertThat(result.text()).isEqualTo("[a]\nk = [1\nother = 2\n");
+    }
+
+    @Test
+    @DisplayName("a body that ends with a comma instead of its bracket gets no second comma")
+    void addsNoCommaToAnUnclosedBody() {
+        final XiniFormatResult units = format(
+                XiniFormatter.create(), "error.xini", "#xini 1\nunit T {\n    t = 1,\nx=5\n");
+        final XiniFormatResult list = format(XiniFormatter.create(), "error.xini", "a = [\n    1,\nx=5\n");
+
+        assertThat(units.text()).isEqualTo("#xini 1\nunit T {\n    t = 1,\nx = 5\n");
+        assertThat(list.text()).isEqualTo("a = [\n    1,\nx = 5\n");
+    }
+
+    @Test
+    @DisplayName("a broken file whose lines would change their meaning stays as it is")
+    void keepsABrokenFileThatALayoutWouldChange() {
+        final String input = "#xini 1\nmap = {a = [1,2]\n#warning warning\ntrue\n #xini 1\n"
+                + "\n#undef X\nunit Time: long {\n";
+        final XiniFormatResult result = format(XiniFormatter.create(), "error.xini", input);
+
+        assertThat(result.status()).isEqualTo(XiniFormatResult.Status.UNCHANGED);
+        assertThat(result.text()).isEqualTo(input);
+        assertThat(codes(result)).containsExactly("XINI7008");
+    }
+
+    @Test
+    @DisplayName("a file whose parts have no safe layout because of a missing bracket stays whole without an error")
+    void keepsAWholeFileWithAMissingBracket() {
+        for (final String input : new String[] {
+                "list = [1,\n #xini 1\n[a]\n   \n#error failed\n   \ncheck ok {\n[a.b]\n",
+                "unit Time: long {\ntrue\n #xini 1\n[a.b]\nk=v\nunit Time: long {\n"}) {
+            final XiniFormatResult result = format(XiniFormatter.create(), "error.xini", input);
+
+            assertThat(result.status()).as(input).isEqualTo(XiniFormatResult.Status.UNCHANGED);
+            assertThat(result.text()).isEqualTo(input);
+            assertThat(codes(result)).as(input).containsExactly("XINI7000");
+        }
+    }
+
+    @Test
     @DisplayName("syntax-error sections stay verbatim and report translated retained regions")
     void keepsErrorRegionsVerbatim() {
-        final String input = "[a]\nk = [1\nother=2\n";
+        final String input = "[a]\nk = [1\n  other=2\n";
         final XiniFormatResult result = format(XiniFormatter.create(), "error.xini", input);
 
         assertThat(result.text()).isEqualTo(input);

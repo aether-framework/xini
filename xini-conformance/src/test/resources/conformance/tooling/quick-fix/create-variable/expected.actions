@@ -1,10 +1,10 @@
-Create local variable 'sum'	quickfix
+Create local variable 'sum'	quickfix.xini.select.50.6
   3:13-3:13 "let sum: int = todo(); "
-Create constant 'sum'	quickfix
+Create constant 'sum'	quickfix.xini.select.54.6
   2:15-2:15 "\n\nscript {\n    const sum: int = todo();\n}\n"
-Create key 'sum'	quickfix
+Create key 'sum'	quickfix.xini.select.37.6
   3:1-3:1 "sum: int = ${ todo() }\n"
   3:13-3:13 "self."
-Create function 'sum'	quickfix
+Create function 'sum'	quickfix.xini.select.55.6
   2:15-2:15 "\n\nscript {\n    fn sum() -> int = todo();\n}\n"
   3:16-3:16 "()"

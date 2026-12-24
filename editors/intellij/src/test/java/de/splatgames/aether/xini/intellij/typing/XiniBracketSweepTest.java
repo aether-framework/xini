@@ -16,7 +16,6 @@
 
 package de.splatgames.aether.xini.intellij.typing;
 
-import com.intellij.psi.util.PsiTreeUtil;
 import de.splatgames.aether.xini.intellij.lang.SampleFiles;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.NotNull;
@@ -419,14 +418,11 @@ class XiniBracketSweepTest extends EditorTest {
         for (final SampleFiles.Sample sample : SampleFiles.all()) {
             final String text = sample.text();
             // In an INI file a brace is a part of the value and needs no other one.
-            if (!sample.name().endsWith(".xini") || !text.contains("{\n")) {
+            if (!sample.name().endsWith(".xini") || !text.contains("{\n") || sample.errors(text) > 0) {
                 continue;
             }
             this.run(() -> {
                 this.ide().configureByText("a.xini", text);
-                if (PsiTreeUtil.hasErrorElements(this.ide().getFile())) {
-                    return;
-                }
                 for (int at = text.indexOf("{\n"); at >= 0; at = text.indexOf("{\n", at + 1)) {
                     final XiniKind kind = XiniTypingContext.kindAt(this.editor(), at);
                     if (kind == XiniKind.L_BRACE || kind == XiniKind.SCRIPT_OPEN) {

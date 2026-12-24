@@ -450,14 +450,17 @@ final class ExpressionRules extends ParserBase<XiniKind> {
      *
      * @param regionStart first significant body token
      * @param regionEnd exclusive raw region end
+     * @return whether the closing brace of the value was found behind a block that has none, and was consumed
      */
-    void valueBody(final int regionStart, final int regionEnd) {
+    boolean valueBody(final int regionStart, final int regionEnd) {
         this.context.enter(regionStart, regionEnd);
         try {
             this.blocks.bodyContext(false);
             if (this.symbolBody(regionStart, regionEnd)) {
-                return;
+                return false;
             }
+            final int closer = this.context.regionCloser();
+            final int previous = closer < 0 ? -1 : this.context.narrow(closer);
             this.blocks.statements();
             if (!this.blocks.hasTail() && this.blocks.lastStatementToken() >= 0) {
                 final int token = this.blocks.lastStatementToken();
@@ -475,6 +478,11 @@ final class ExpressionRules extends ParserBase<XiniKind> {
                 this.context.report(missing.build());
             }
             this.trailingScriptTokens();
+            if (closer < 0) {
+                return false;
+            }
+            this.context.widen(previous);
+            return this.context.closesRegion();
         } finally {
             this.context.leave();
         }
@@ -714,12 +722,8 @@ final class ExpressionRules extends ParserBase<XiniKind> {
         final int index = this.parser().currentIndex();
         this.context.tooDeep(index, chain);
         final Marker error = this.open();
-        final int closer = this.context.closer(index);
-        if (closer > index) {
-            do {
-                this.bump();
-            } while (!this.context.atBound() && this.parser().currentIndex() <= closer);
-        } else if (!this.context.atBound()) {
+        final int end = this.context.after(index);
+        while (!this.context.atBound() && this.parser().currentIndex() < end) {
             this.bump();
         }
         return this.complete(error, XiniKind.ERROR);
@@ -918,14 +922,13 @@ final class ExpressionRules extends ParserBase<XiniKind> {
         final int opener = this.parser().currentIndex();
         final int closer = this.context.closer(opener);
         if (!this.groupMayNest(opener)) {
-            return this.tooDeepGroup(opener, closer);
+            return this.tooDeepGroup(opener);
         }
         final Marker group = this.open();
         this.bump();
         final int previousBound = this.context.narrow(closer);
         if (this.context.atBound()) {
-            this.context.widen(previousBound);
-            this.bump();
+            this.context.close(previousBound, opener);
             return this.complete(group, XiniKind.TUPLE_EXPR);
         }
         final int inner = this.parser().currentIndex();
@@ -935,24 +938,24 @@ final class ExpressionRules extends ParserBase<XiniKind> {
                 this.blocks.expectedBehind(opener == this.conditionStart ? inner : -1, "`)`");
                 this.context.skipTo(closer);
             }
-            this.context.widen(previousBound);
-            this.bump();
+            this.context.close(previousBound, opener);
             return this.complete(group, XiniKind.PAREN_EXPR);
         }
 
-        return this.tupleTail(group, closer, previousBound);
+        return this.tupleTail(group, opener, previousBound);
     }
 
     /**
      * Parses the remaining elements of a tuple whose first element and first comma are known.
      *
      * @param group marker of the open group
-     * @param closer raw matching closer index
+     * @param opener raw index of the opening parenthesis
      * @param previousBound bound to restore before the closer
      * @return completed tuple
      */
     @NotNull
-    private CompletedMarker tupleTail(@NotNull final Marker group, final int closer, final int previousBound) {
+    private CompletedMarker tupleTail(@NotNull final Marker group, final int opener, final int previousBound) {
+        final int closer = this.context.closer(opener);
         int elementCount = 1;
         while (this.context.kind() == XiniKind.COMMA) {
             this.bump();
@@ -963,7 +966,9 @@ final class ExpressionRules extends ParserBase<XiniKind> {
             elementCount++;
             if (this.context.kind() != XiniKind.COMMA && !this.context.atBound()) {
                 this.context.expected("`,` or `)`", null);
-                this.skipListElement(closer);
+                if (!this.context.startsLine()) {
+                    this.skipListElement(closer);
+                }
             }
         }
         if (elementCount == 1) {
@@ -974,8 +979,7 @@ final class ExpressionRules extends ParserBase<XiniKind> {
             this.context.expected("`,` or `)`", null);
             this.context.skipTo(closer);
         }
-        this.context.widen(previousBound);
-        this.bump();
+        this.context.close(previousBound, opener);
         return this.complete(group, XiniKind.TUPLE_EXPR);
     }
 
@@ -989,14 +993,13 @@ final class ExpressionRules extends ParserBase<XiniKind> {
         final int opener = this.parser().currentIndex();
         final int closer = this.context.closer(opener);
         if (!this.groupMayNest(opener)) {
-            return this.tooDeepGroup(opener, closer);
+            return this.tooDeepGroup(opener);
         }
         final Marker collection = this.open();
         this.bump();
         final int previousBound = this.context.narrow(closer);
         if (this.context.atBound()) {
-            this.context.widen(previousBound);
-            this.bump();
+            this.context.close(previousBound, opener);
             return this.complete(collection, XiniKind.LIST_EXPR);
         }
         if (this.context.kind() == XiniKind.COLON) {
@@ -1005,8 +1008,7 @@ final class ExpressionRules extends ParserBase<XiniKind> {
                 this.context.expected("`]`", null);
                 this.context.skipTo(closer);
             }
-            this.context.widen(previousBound);
-            this.bump();
+            this.context.close(previousBound, opener);
             return this.complete(collection, XiniKind.MAP_EXPR);
         }
 
@@ -1021,12 +1023,16 @@ final class ExpressionRules extends ParserBase<XiniKind> {
         while (!this.context.atBound()) {
             if (this.context.kind() != XiniKind.COMMA) {
                 this.context.expected("`,` or `]`", null);
-                this.skipListElement(closer);
-                if (this.context.kind() != XiniKind.COMMA) {
-                    break;
+                if (!this.context.startsLine()) {
+                    this.skipListElement(closer);
+                    if (this.context.kind() != XiniKind.COMMA) {
+                        break;
+                    }
                 }
             }
-            this.bump();
+            if (this.context.kind() == XiniKind.COMMA) {
+                this.bump();
+            }
             if (this.context.atBound()) {
                 break;
             }
@@ -1046,15 +1052,16 @@ final class ExpressionRules extends ParserBase<XiniKind> {
                 this.expression();
                 if (this.context.kind() == XiniKind.COLON) {
                     this.context.expected("`,` or `]`", null);
-                    this.skipListElement(closer);
+                    if (!this.context.startsLine()) {
+                        this.skipListElement(closer);
+                    }
                 }
             }
             if (this.parser().position() == before && !this.context.atBound()) {
                 this.consumeErrorToken();
             }
         }
-        this.context.widen(previousBound);
-        this.bump();
+        this.context.close(previousBound, opener);
         return this.complete(collection, map ? XiniKind.MAP_EXPR : XiniKind.LIST_EXPR);
     }
 
@@ -1097,8 +1104,7 @@ final class ExpressionRules extends ParserBase<XiniKind> {
                 this.consumeErrorToken();
             }
         }
-        this.context.widen(previousBound);
-        this.bump();
+        this.context.close(previousBound, opener);
         return this.complete(template, XiniKind.TEMPLATE_EXPR);
     }
 
@@ -1107,11 +1113,12 @@ final class ExpressionRules extends ParserBase<XiniKind> {
      */
     private void interpolation() {
         final Marker interpolation = this.open();
-        final int closer = this.context.closer(this.parser().currentIndex());
+        final int opener = this.parser().currentIndex();
+        final int closer = this.context.closer(opener);
         this.bump();
         final int previousBound = this.context.narrow(closer);
         this.expression();
-        if (this.context.kind() == XiniKind.COLON) {
+        if (this.context.kind() == XiniKind.COLON && this.context.closes(closer, opener)) {
             final int colon = this.parser().currentIndex();
             this.context.report(Diagnostic.builder(XiniScriptSyntaxCodes.FORMAT_SPECIFICATION_RESERVED,
                             XiniScriptSyntaxCodes.FORMAT_SPECIFICATION_RESERVED.message())
@@ -1123,8 +1130,7 @@ final class ExpressionRules extends ParserBase<XiniKind> {
             this.context.expected("`}`", null);
             this.context.skipTo(closer);
         }
-        this.context.widen(previousBound);
-        this.bump();
+        this.context.close(previousBound, opener);
         this.complete(interpolation, XiniKind.INTERPOLATION);
     }
 
@@ -1384,7 +1390,7 @@ final class ExpressionRules extends ParserBase<XiniKind> {
         final int opener = this.parser().currentIndex();
         final int closer = this.context.closer(opener);
         if (!this.groupMayNest(opener)) {
-            this.tooDeepGroup(opener, closer);
+            this.tooDeepGroup(opener);
         } else {
             this.bump();
             final int previousBound = this.context.narrow(closer);
@@ -1393,8 +1399,7 @@ final class ExpressionRules extends ParserBase<XiniKind> {
                 this.context.expected("`]`", null);
                 this.context.skipTo(closer);
             }
-            this.context.widen(previousBound);
-            this.bump();
+            this.context.close(previousBound, opener);
         }
         return this.complete(index, XiniKind.INDEX_EXPR);
     }
@@ -1506,7 +1511,8 @@ final class ExpressionRules extends ParserBase<XiniKind> {
     @NotNull
     private CompletedMarker structLiteral(@NotNull final CompletedMarker name) {
         final Marker struct = Objects.requireNonNull(name, "name").precede();
-        final int closer = this.context.closer(this.parser().currentIndex());
+        final int opener = this.parser().currentIndex();
+        final int closer = this.context.closer(opener);
         this.bump();
         final int previousBound = this.context.narrow(closer);
         while (!this.context.atBound()) {
@@ -1541,14 +1547,15 @@ final class ExpressionRules extends ParserBase<XiniKind> {
                 this.bump();
             } else if (!this.context.atBound()) {
                 this.context.expected("`,` or `}`", null);
-                this.skipListElement(closer);
+                if (!this.context.startsLine()) {
+                    this.skipListElement(closer);
+                }
             }
             if (this.parser().position() == before && !this.context.atBound()) {
                 this.consumeErrorToken();
             }
         }
-        this.context.widen(previousBound);
-        this.bump();
+        this.context.close(previousBound, opener);
         return this.complete(struct, XiniKind.STRUCT_EXPR);
     }
 
@@ -1565,7 +1572,7 @@ final class ExpressionRules extends ParserBase<XiniKind> {
         final int opener = this.parser().currentIndex();
         final int closer = this.context.closer(opener);
         if (!this.groupMayNest(opener)) {
-            this.tooDeepGroup(opener, closer);
+            this.tooDeepGroup(opener);
             return this.finishArguments(arguments, call);
         }
         this.bump();
@@ -1577,14 +1584,15 @@ final class ExpressionRules extends ParserBase<XiniKind> {
                 this.bump();
             } else if (!this.context.atBound()) {
                 this.context.expected("`,` or `)`", null);
-                this.skipListElement(closer);
+                if (!this.context.startsLine()) {
+                    this.skipListElement(closer);
+                }
             }
             if (this.parser().position() == before && !this.context.atBound()) {
                 this.consumeErrorToken();
             }
         }
-        this.context.widen(previousBound);
-        this.bump();
+        this.context.close(previousBound, opener);
         return this.finishArguments(arguments, call);
     }
 
@@ -1776,16 +1784,16 @@ final class ExpressionRules extends ParserBase<XiniKind> {
      * Consumes a refused matched group into one error node.
      *
      * @param opener raw opener index
-     * @param closer raw matching closer index
      * @return recovery node
      */
     @NotNull
-    private CompletedMarker tooDeepGroup(final int opener, final int closer) {
+    private CompletedMarker tooDeepGroup(final int opener) {
         this.context.tooDeep(opener, false);
         final Marker error = this.open();
-        do {
+        final int end = this.context.after(opener);
+        while (!this.context.atBound() && this.parser().currentIndex() < end) {
             this.bump();
-        } while (!this.context.atBound() && this.parser().currentIndex() <= closer);
+        }
         return this.complete(error, XiniKind.ERROR);
     }
 
@@ -1884,8 +1892,7 @@ final class ExpressionRules extends ParserBase<XiniKind> {
     private void skipListElement(final int bound) {
         int cursor = this.parser().currentIndex();
         while (cursor < bound && this.context.kindAt(cursor) != XiniKind.COMMA) {
-            final int closer = this.context.closer(cursor);
-            cursor = closer > cursor && closer < bound ? this.context.next(closer) : this.context.next(cursor);
+            cursor = this.context.after(cursor);
         }
         this.context.skipTo(cursor);
     }
@@ -1897,7 +1904,7 @@ final class ExpressionRules extends ParserBase<XiniKind> {
         if (this.context.atBound()) {
             return;
         }
-        this.context.expected("an operator or the end of the expression", null);
+        this.context.unexpected("an operator or the end of the expression", null, null);
         int cursor = this.parser().currentIndex();
         while (this.context.kindAt(cursor) != XiniKind.EOF) {
             final int next = this.context.next(cursor);

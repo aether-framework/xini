@@ -118,7 +118,7 @@
             The framework XINI is built on, a released version from Maven Central. A snapshot is set here only while
             XINI is built against an unreleased framework.
         -->
-        <aether-nodes.version>0.2.0-rc.1</aether-nodes.version>
+        <aether-nodes.version>0.2.0-SNAPSHOT</aether-nodes.version>
 
         <!-- Runtime and test dependency versions -->
         <jetbrains-annotations.version>26.1.0</jetbrains-annotations.version>

@@ -28,6 +28,8 @@ import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.lex.UnitLiteralShape;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -108,17 +110,40 @@ class XiniSteadyColorsTest {
             XiniColors.METHOD_CALL, XiniColors.MODULE, XiniColors.NUMBER, XiniColors.PARAMETER, XiniColors.SECTION,
             XiniColors.STRUCT, XiniColors.TYPE, XiniColors.TYPE_PARAMETER, XiniColors.UNIT);
 
+    /**
+     * Server for all tests.
+     */
+    private static ServerProcess server;
+
+    /**
+     * Starts the server.
+     *
+     * @throws IOException if it does not start
+     */
+    @BeforeAll
+    static void start() throws IOException {
+        server = new ServerProcess();
+    }
+
+    /**
+     * Ends the server.
+     */
+    @AfterAll
+    static void stop() {
+        if (server != null) {
+            server.close();
+        }
+    }
+
     @Test
     @DisplayName("agree on lines that look like something else")
     void agreeOnLookalikes() throws IOException {
         final Map<String, List<String>> flickers = new TreeMap<>();
-        try (ServerProcess server = new ServerProcess()) {
-            for (final String text : List.of("#xini 1\n" + LOOKALIKES, "#xini 1.1\n" + LOOKALIKES,
-                    "#xini 1\n//! About.\n/// Of a.\na = 1\n")) {
-                compare(server, "x.xini", text, new TreeMap<>(), new EnumMap<>(XiniKind.class), flickers);
-            }
-            compare(server, "x.ini", LOOKALIKES, new TreeMap<>(), new EnumMap<>(XiniKind.class), flickers);
+        for (final String text : List.of("#xini 1\n" + LOOKALIKES, "#xini 1.1\n" + LOOKALIKES,
+                "#xini 1\n//! About.\n/// Of a.\na = 1\n")) {
+            compare("x.xini", text, new TreeMap<>(), new EnumMap<>(XiniKind.class), flickers);
         }
+        compare("x.ini", LOOKALIKES, new TreeMap<>(), new EnumMap<>(XiniKind.class), flickers);
         assertEquals(Map.of(), flickers);
     }
 
@@ -133,9 +158,7 @@ class XiniSteadyColorsTest {
             text.append('k').append(key++).append(": ").append(type).append(" = 4KB\n");
         }
         final Map<String, List<String>> flickers = new TreeMap<>();
-        try (ServerProcess server = new ServerProcess()) {
-            compare(server, "x.xini", text.toString(), new TreeMap<>(), new EnumMap<>(XiniKind.class), flickers);
-        }
+        compare("x.xini", text.toString(), new TreeMap<>(), new EnumMap<>(XiniKind.class), flickers);
         assertEquals(Map.of(), flickers);
     }
 
@@ -145,10 +168,8 @@ class XiniSteadyColorsTest {
         final Map<String, Integer> found = new TreeMap<>();
         final Map<XiniKind, Integer> steady = new EnumMap<>(XiniKind.class);
         final Map<String, List<String>> flickers = new TreeMap<>();
-        try (ServerProcess server = new ServerProcess()) {
-            for (final SampleFiles.Sample sample : SampleFiles.all()) {
-                compare(server, sample.name(), sample.text(), found, steady, flickers);
-            }
+        for (final SampleFiles.Sample sample : SampleFiles.all()) {
+            compare(sample.name(), sample.text(), found, steady, flickers);
         }
         assertEquals(Map.of(), flickers);
         for (final XiniKind kind : List.of(XiniKind.KEY_TEXT, XiniKind.SECTION_TEXT, XiniKind.BARE_VALUE,
@@ -163,9 +184,7 @@ class XiniSteadyColorsTest {
     void differWhereTheMeaningDecides() throws IOException {
         final Map<String, Integer> found = new TreeMap<>();
         final Map<String, List<String>> flickers = new TreeMap<>();
-        try (ServerProcess server = new ServerProcess()) {
-            compare(server, "x.xini", MEANINGS, found, new EnumMap<>(XiniKind.class), flickers);
-        }
+        compare("x.xini", MEANINGS, found, new EnumMap<>(XiniKind.class), flickers);
         assertEquals(Map.of(), flickers);
         assertTrue(found.keySet().containsAll(List.of("AT XINI_OPERATOR", "DOC_COMMENT XINI_COMMENT",
                 "IDENT XINI_DECORATOR", "IDENT XINI_FUNCTION_DECLARATION", "UNDERSCORE XINI_WILDCARD",
@@ -178,9 +197,7 @@ class XiniSteadyColorsTest {
     void agreeInThePreview() throws IOException {
         final Map<String, List<String>> flickers = new TreeMap<>();
         final String text = new XiniColorSettingsPage().getDemoText().replaceAll("</?[A-Za-z]+>", "");
-        try (ServerProcess server = new ServerProcess()) {
-            compare(server, "demo.xini", text, new TreeMap<>(), new EnumMap<>(XiniKind.class), flickers);
-        }
+        compare("demo.xini", text, new TreeMap<>(), new EnumMap<>(XiniKind.class), flickers);
         assertEquals(Map.of(), flickers);
     }
 
@@ -190,15 +207,13 @@ class XiniSteadyColorsTest {
         final Map<String, List<String>> flickers = new TreeMap<>();
         final Map<String, Integer> found = new TreeMap<>();
         final Map<XiniKind, Integer> steady = new EnumMap<>(XiniKind.class);
-        try (ServerProcess server = new ServerProcess()) {
-            for (final String text : List.of("", "\n", "#xini 1\na = \"open\nb = 1\n",
-                    "#xini 1\na = \"\"\"\nopen\nb = 1\n", "#xini 1\nscript {\n/* open\nlet a = 1;\n",
-                    "#xini 1\na = ${ 1 + \nb = 2\n", "#xini 1\n[open\na = 1\n", "#xini 1\n}{)( @ \\ = ]\n",
-                    "#xini 1\na = \"x \\{ \"y \\{ 1 } z\" } w\"\n", "; c\n# d\nkey: value\na = \"b\"\n",
-                    "[s]\nscript {\nfn = 1\n}\n#if x\nlet = 2 ; c\n")) {
-                compare(server, "x.xini", text, found, steady, flickers);
-                compare(server, "x.ini", text, found, steady, flickers);
-            }
+        for (final String text : List.of("", "\n", "#xini 1\na = \"open\nb = 1\n",
+                "#xini 1\na = \"\"\"\nopen\nb = 1\n", "#xini 1\nscript {\n/* open\nlet a = 1;\n",
+                "#xini 1\na = ${ 1 + \nb = 2\n", "#xini 1\n[open\na = 1\n", "#xini 1\n}{)( @ \\ = ]\n",
+                "#xini 1\na = \"x \\{ \"y \\{ 1 } z\" } w\"\n", "; c\n# d\nkey: value\na = \"b\"\n",
+                "[s]\nscript {\nfn = 1\n}\n#if x\nlet = 2 ; c\n")) {
+            compare("x.xini", text, found, steady, flickers);
+            compare("x.ini", text, found, steady, flickers);
         }
         assertEquals(Map.of(), flickers);
     }
@@ -225,7 +240,6 @@ class XiniSteadyColorsTest {
     /**
      * Compares the colours of one text.
      *
-     * @param server the server
      * @param name name of the file
      * @param text the text
      * @param found gets each allowed difference with its number
@@ -233,8 +247,8 @@ class XiniSteadyColorsTest {
      * @param flickers gets the places of every other difference, a few of each sort
      * @throws IOException if the server does not answer
      */
-    private static void compare(@NotNull final ServerProcess server, @NotNull final String name,
-                                @NotNull final String text, @NotNull final Map<String, Integer> found,
+    private static void compare(@NotNull final String name, @NotNull final String text,
+                                @NotNull final Map<String, Integer> found,
                                 @NotNull final Map<XiniKind, Integer> steady,
                                 @NotNull final Map<String, List<String>> flickers) throws IOException {
         final List<Token> tokens = tokens(name, text);

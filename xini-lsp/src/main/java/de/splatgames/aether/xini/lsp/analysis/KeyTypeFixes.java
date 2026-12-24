@@ -19,6 +19,8 @@ package de.splatgames.aether.xini.lsp.analysis;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.lsp.analysis.MistakeFixes.Proposal;
+import de.splatgames.aether.xini.model.header.ModuleTable;
+import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
@@ -33,8 +35,10 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -129,9 +133,19 @@ final class KeyTypeFixes {
         final SyntaxNode value = last.equals(annotation) ? null : last;
         final String written = value == null ? "" : value.text().strip();
         final List<@Nullable Proposal> proposals = new ArrayList<>();
-        for (final String existing : isNear ? this.existing(type) : List.<String>of()) {
-            proposals.add(new Proposal("Change to '" + MistakeFixes.shown(existing) + "'",
-                    List.of(this.fixes.replace(name.range(), existing)), key));
+        if (isNear) {
+            final Map<String, Included> read = this.proof.guard().one(this::included);
+            final Map<String, Included> included = read == null ? Map.of() : read;
+            for (final String existing : nearest(type, included.keySet())) {
+                final Included found = Objects.requireNonNull(included.get(existing));
+                proposals.add(new Proposal("Change to '" + MistakeFixes.shown(found.path()) + "' from '"
+                        + MistakeFixes.shown(found.file()) + "'",
+                        List.of(this.fixes.replace(name.range(), found.path())), key));
+            }
+            for (final String existing : nearest(type, this.existing())) {
+                proposals.add(new Proposal("Change to '" + MistakeFixes.shown(existing) + "'",
+                        List.of(this.fixes.replace(name.range(), existing)), key));
+            }
         }
         final String whole = annotation.text().replaceAll("[\\s:?]", "");
         final String found = value == null ? null : this.literal(value);
@@ -157,19 +171,58 @@ final class KeyTypeFixes {
     }
 
     /**
-     * Finds types of this file that may be meant. The message about a type of another file has its own suggestion.
+     * Finds the types that a key can name by the module of an included file.
      *
-     * @param type the name that is written
-     * @return the similar names, the nearest first
+     * @return the types by their names; of two with one name, that of the first file
      */
     @NotNull
-    private List<String> existing(@NotNull final String type) {
+    private Map<String, Included> included() {
+        final XiniEditorLoad load = this.proof.load();
+        final Map<String, Included> types = new TreeMap<>();
+        for (final ModuleTable.Entry module : load.evaluator().get(XiniModelQueries.MODULE_TABLE,
+                load.key()).named()) {
+            if (module.name() == null || module.resource().equals(load.rootFile().resource())) {
+                continue;
+            }
+            final FileKey file = new FileKey(load.key(), module.resource());
+            final Set<String> names = new TreeSet<>();
+            load.evaluator().get(XiniModelQueries.QUANTITY_TYPES, file).declarations().stream()
+                    .filter(QuantityDeclaration::isPublic).map(QuantityDeclaration::name).forEach(names::add);
+            load.evaluator().get(XiniScriptQueries.SCRIPT_ITEMS, file).declarations().stream()
+                    .filter(declaration -> declaration.isPublic() && isType(declaration))
+                    .map(declaration -> declaration.symbol().name().text()).forEach(names::add);
+            final String address = module.resource().canonical();
+            for (final String name : names) {
+                final Included _ = types.putIfAbsent(name, new Included(module.name().text() + "::" + name,
+                        address.substring(address.lastIndexOf('/') + 1)));
+            }
+        }
+        return types;
+    }
+
+    /**
+     * Reports whether an item of a script is a struct or an enum that a key can have.
+     *
+     * @param declaration the item
+     * @return whether it is one
+     */
+    private static boolean isType(@NotNull final ScriptItems.Declaration declaration) {
+        final ItemKind kind = declaration.symbol().kind();
+        return declaration.isAccepted() && (kind == ItemKind.STRUCT || kind == ItemKind.ENUM);
+    }
+
+    /**
+     * Finds the types that this file can write without a module.
+     *
+     * @return the names
+     */
+    @NotNull
+    private Set<String> existing() {
         final XiniEditorLoad load = this.proof.load();
         final Set<String> names = new TreeSet<>();
         final ScriptItems items = load.evaluator().get(XiniScriptQueries.SCRIPT_ITEMS, load.rootFile());
         for (final ScriptItems.Declaration declaration : items.declarations()) {
-            final ItemKind kind = declaration.symbol().kind();
-            if (declaration.isAccepted() && (kind == ItemKind.STRUCT || kind == ItemKind.ENUM)) {
+            if (isType(declaration)) {
                 names.add(declaration.symbol().name().text());
             }
         }
@@ -182,6 +235,18 @@ final class KeyTypeFixes {
                 load.rootFile()).declarations()) {
             names.add(declaration.name());
         }
+        return names;
+    }
+
+    /**
+     * Finds the names that may be meant.
+     *
+     * @param type the name that is written
+     * @param names the names that exist
+     * @return the similar names, the nearest first
+     */
+    @NotNull
+    private static List<String> nearest(@NotNull final String type, @NotNull final Set<String> names) {
         final List<String> found = NearNames.nearest(type, names);
         return found.subList(0, Math.min(MAX_NEAR, found.size()));
     }
@@ -267,5 +332,16 @@ final class KeyTypeFixes {
     @NotNull
     private static String title(@NotNull final String kind, @NotNull final String name) {
         return "Create " + kind + " '" + MistakeFixes.shown(name) + "'";
+    }
+
+    /**
+     * A type of an included file.
+     *
+     * @param path the module and the name, as a key writes them
+     * @param file the name of the file
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Included(@NotNull String path, @NotNull String file) {
     }
 }

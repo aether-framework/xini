@@ -182,13 +182,16 @@ final class ValueRules extends ParserBase<XiniKind> {
             }
             final XiniKind kind = this.line.kindAt(index);
             if (kind == XiniKind.SCRIPT_OPEN) {
-                while (index + 1 < tokens.size() && this.line.kindAt(index) != XiniKind.SCRIPT_CLOSE) {
+                while (index + 1 < tokens.size() && this.line.kindAt(index) != XiniKind.SCRIPT_CLOSE
+                        && !this.line.isCut(index)) {
                     index++;
                     if ((index - open) % POLL_INTERVAL == 0) {
                         this.parser().options().cancellation().checkCancelled();
                     }
                 }
-                continue;
+            }
+            if (this.line.isCut(index)) {
+                break;
             }
             if (kind == XiniKind.NEWLINE) {
                 openerLine = false;
@@ -240,7 +243,7 @@ final class ValueRules extends ParserBase<XiniKind> {
             final XiniKind closer = list ? XiniKind.R_BRACKET : XiniKind.R_BRACE;
             final Marker composite = this.open();
             this.bump();
-            while (!this.atEof()) {
+            while (!this.line.formEnded()) {
                 final int before = this.parser().position();
                 final XiniKind kind = this.current();
                 if (kind == XiniKind.R_BRACKET || kind == XiniKind.R_BRACE) {
@@ -255,7 +258,7 @@ final class ValueRules extends ParserBase<XiniKind> {
                 } else {
                     this.mapEntry();
                 }
-                if (!this.atEof()) {
+                if (!this.line.formEnded()) {
                     final XiniKind following = this.current();
                     if (following == XiniKind.COMMA) {
                         this.bump();
@@ -346,7 +349,7 @@ final class ValueRules extends ParserBase<XiniKind> {
         } else {
             this.bump();
         }
-        if (this.atEof()) {
+        if (this.line.formEnded()) {
             this.complete(entry, XiniKind.MAP_ENTRY);
             return;
         }
@@ -356,7 +359,7 @@ final class ValueRules extends ParserBase<XiniKind> {
             return;
         }
         this.bump();
-        if (this.atEof()) {
+        if (this.line.formEnded()) {
             this.complete(entry, XiniKind.MAP_ENTRY);
             return;
         }

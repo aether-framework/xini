@@ -23,6 +23,7 @@ import com.intellij.platform.lsp.api.LspClient;
 import com.intellij.platform.lsp.api.customization.LspDiagnosticsSupport;
 import com.intellij.ui.ColorUtil;
 import com.intellij.util.ui.UIUtil;
+import kotlin.Unit;
 import org.eclipse.lsp4j.Diagnostic;
 import org.eclipse.lsp4j.TextDocumentIdentifier;
 import org.eclipse.lsp4j.jsonrpc.messages.Either;
@@ -34,7 +35,6 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicReference;
@@ -136,6 +136,17 @@ public interface XiniOverridesServer extends LanguageServer {
     CompletableFuture<FormatAnswer> layoutOf(@NotNull FormatParams params);
 
     /**
+     * Asks for the messages of a document again, and for all later ones until its text changes, without the version of
+     * the document.
+     *
+     * @param params the document
+     * @return an answer without a content
+     */
+    @JsonRequest("xini/publishAgain")
+    @NotNull
+    CompletableFuture<@Nullable Object> messagesAgain(@NotNull Params params);
+
+    /**
      * Asks a running server once and waits for its answer. Needs a background thread without read access.
      *
      * @param client client of the server
@@ -227,6 +238,21 @@ public interface XiniOverridesServer extends LanguageServer {
     }
 
     /**
+     * Asks for the messages of a document again and waits for nothing. The server gets the question between the changes
+     * of the document that came before and after it.
+     *
+     * @param client client of a server that knows the document
+     * @param file the document
+     */
+    static void publishAgain(@NotNull final LspClient client, @NotNull final VirtualFile file) {
+        final Params params = new Params(client.getDocumentIdentifier(file));
+        client.sendNotification(server -> {
+            ((XiniOverridesServer) server).messagesAgain(params);
+            return Unit.INSTANCE;
+        });
+    }
+
+    /**
      * The look and the texts of the problems that the language server reports.
      *
      * <p>The platform hands over the problems as types of LSP4J. This class reads them, and {@link XiniProblems}
@@ -253,7 +279,7 @@ public interface XiniOverridesServer extends LanguageServer {
         @Override
         @Nullable
         public ProblemHighlightType getSpecialHighlightType(@NotNull final Diagnostic diagnostic) {
-            final ProblemHighlightType look = XiniProblems.look(code(diagnostic), text(diagnostic));
+            final ProblemHighlightType look = XiniProblems.look(code(diagnostic), this.text(diagnostic));
             return look == null ? super.getSpecialHighlightType(diagnostic) : look;
         }
 
@@ -266,7 +292,7 @@ public interface XiniOverridesServer extends LanguageServer {
         @Override
         @NotNull
         public String getMessage(@NotNull final Diagnostic diagnostic) {
-            return XiniProblems.message(code(diagnostic), text(diagnostic));
+            return XiniProblems.message(code(diagnostic), this.text(diagnostic));
         }
 
         /**
@@ -278,7 +304,7 @@ public interface XiniOverridesServer extends LanguageServer {
         @Override
         @NotNull
         public String getTooltip(@NotNull final Diagnostic diagnostic) {
-            return XiniProblems.tooltip(code(diagnostic), text(diagnostic),
+            return XiniProblems.tooltip(code(diagnostic), this.text(diagnostic),
                     ColorUtil.toHtmlColor(UIUtil.getContextHelpForeground()),
                     EditorColorsManager.getInstance().getGlobalScheme().getEditorFontName(), XiniProblems::find);
         }
@@ -298,12 +324,15 @@ public interface XiniOverridesServer extends LanguageServer {
         /**
          * Returns the text of a problem as the server sent it.
          *
+         * <p>The platform reads it, because the type of the message differs between versions of LSP4J. The override of
+         * this class would give the text in its final form instead.
+         *
          * @param diagnostic the problem
          * @return the text, which is empty when there is none
          */
         @NotNull
-        private static String text(@NotNull final Diagnostic diagnostic) {
-            return Objects.requireNonNullElse(diagnostic.getMessage(), "");
+        private String text(@NotNull final Diagnostic diagnostic) {
+            return super.getMessage(diagnostic);
         }
     }
 

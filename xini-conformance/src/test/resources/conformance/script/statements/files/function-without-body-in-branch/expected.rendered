@@ -1,0 +1,7 @@
+error[XINI2100]: expected `=`, `->` or a block, found the end of the line
+ --> mem:/input.xini:4:13
+  |
+4 | fn a() -> int
+  |             ^
+
+error: aborting due to 1 previous error

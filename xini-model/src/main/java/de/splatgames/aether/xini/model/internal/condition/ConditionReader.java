@@ -31,6 +31,7 @@ import de.splatgames.aether.xini.model.condition.XiniSymbols;
 import de.splatgames.aether.xini.model.internal.merge.ModelProviders;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.load.XiniLoadOptions;
+import de.splatgames.aether.xini.syntax.diagnostic.MissingPieces;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniDirectiveCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniPreprocessSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
@@ -410,9 +411,8 @@ public final class ConditionReader {
             if ((index & 1_023) == 0) {
                 cancellation.checkCancelled();
             }
-            final Span anchor = diagnostic.anchorSpan();
             if (regions.withholds(diagnostic)) {
-                if (anchor == null || active.isActive(anchor.start()) || !isDemotable(diagnostic)) {
+                if (MissingPieces.counts(diagnostic, active::isActive) || !isDemotable(diagnostic)) {
                     reports.unchanged(diagnostic);
                 } else {
                     reports.demoted(diagnostic);

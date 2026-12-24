@@ -17,7 +17,16 @@
 package de.splatgames.aether.xini.intellij.lang;
 
 import com.intellij.openapi.util.text.StringUtil;
+import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.Severity;
+import de.splatgames.aether.nodes.source.SourceUnit;
+import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
+import de.splatgames.aether.xini.syntax.LevelDetection;
+import de.splatgames.aether.xini.syntax.ScriptStructure;
+import de.splatgames.aether.xini.syntax.XiniLanguage;
+import de.splatgames.aether.xini.syntax.XiniLevel;
+import de.splatgames.aether.xini.syntax.XiniParseOptions;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
@@ -185,6 +194,24 @@ public final class SampleFiles {
         public SyntaxNode parse(@NotNull final String other) {
             return XiniTreeSource.parse(other, this.name, this.library, () -> {
             });
+        }
+
+        /**
+         * Counts the errors the parser reports in a text under the name of this file.
+         *
+         * @param other text to parse
+         * @return the number
+         */
+        public int errors(@NotNull final String other) {
+            final SourceText source = SourceText.of(this.name, other);
+            final LevelDetection detection = XiniLanguage.detectLevel(source, null, source.name());
+            final XiniLanguage language = this.library ? XiniLanguage.library()
+                    : detection.level() == XiniLevel.INI ? XiniLanguage.ini()
+                    : XiniLanguage.xini(XiniParseOptions.defaults()
+                            .withScriptStructure(ScriptStructure.STRUCTURED).forVersion(detection));
+            return (int) language.parse(SourceUnit.standalone(source)).diagnostics().stream()
+                    .filter((@NotNull final Diagnostic found) -> found.severity() == Severity.ERROR)
+                    .count();
         }
     }
 }

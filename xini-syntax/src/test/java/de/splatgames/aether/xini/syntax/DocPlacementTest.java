@@ -98,7 +98,7 @@ class DocPlacementTest {
         assertAll(
                 () -> assertCodes("a = [\n/// d\n1\n", "XINI1010"),
                 () -> assertCodes("a = [\n/// d\n", "XINI1010"),
-                () -> assertCodes("a = [1\n/// d\nb = [2]\n//! f\n", "XINI1010"),
+                () -> assertCodes("a = [1\n/// d\nb = [2]\n", "XINI1010"),
                 () -> assertCodes("a = {\n//! d\n", "XINI1010"),
                 () -> assertCodes("unit T: long {\n  t = 1\n/// d\na = 1\n", "XINI1120"));
     }

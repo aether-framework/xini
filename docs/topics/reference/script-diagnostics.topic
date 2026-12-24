@@ -215,6 +215,12 @@
         <p>Reorder the parts from the largest unit to the smallest, move the fraction to the last amount, or write the value in a smaller unit so that it is whole.</p>
         <p>For example: <code>let wait: Ticks = 30sec1minute;</code>, which is written <code>1minute30sec</code>, or <code>let life: Health = 0.5hp;</code> when <code>hp</code> is the base unit of <code>Health</code>.</p>
     </chapter>
+    <chapter title="XINI2325: missing return statement" id="XINI2325">
+        <secondary-label ref="error"/>
+        <p>A function or a closure has a result type, and its body can reach the closing brace without giving a value. The mark is on that brace.</p>
+        <p>End the body with the value to give back, either as <code>return</code> with a value or as a last expression without a semicolon. An <code>if</code> without <code>else</code>, a loop and a value that is followed by <code>;</code> give no value.</p>
+        <p>For example: <code>fn port() -> int { let port = 8080; }</code> declares an <code>int</code> and gives nothing; <code>fn port() -> int { return 8080; }</code> does.</p>
+    </chapter>
     <chapter title="XINI2401: match that does not cover every value" id="XINI2401">
         <secondary-label ref="error"/>
         <p>A <code>match</code> has no arm for some values of the type it tests. Every value needs an arm, because <code>match</code> yields a value. The message names examples that are not covered. An arm with an <code>if</code> guard does not count as covering anything, because the guard may be false. Neither does an arm that tests a constant or a symbol of the host, because their values are not known while the file is checked.</p>

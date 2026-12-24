@@ -1,0 +1,30 @@
+#xini 1
+#scripts allow
+title = "plain"
+
+[one]
+list = [
+  "a",
+  "b"
+]
+map = {
+  first = [1, 2],
+  second = [3]
+}
+# The next key stands behind a comment.
+deep = { third = { fourth = 4 } }
+after = 12
+
+[two]
+value: int = ${
+  let factor = 2;
+  factor * 4
+}
+next = "text"
+
+; A comment above a header.
+[three]
+key: int = ${ self.other + 1 }
+other: int = 5
+secret token = "top-hidden"
+last = [true, false]

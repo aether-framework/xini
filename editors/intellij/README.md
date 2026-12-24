@@ -196,6 +196,10 @@ IDE speaks the protocol: the platform takes such an interface in no other form, 
 of every other class. `XiniOverridesService` asks in the background, for the files that are shown only, and once after a
 pause of 0.7 seconds, however many keys were pressed. Until the next answer the icons move with their lines.
 
+When a file is read again from the disk without a difference, the platform counts a new version of its text and tells the
+server nothing. It would then drop every message, which is about the version before. `XiniReloadedFiles` notices such a
+change and sends `xini/publishAgain`, after which the server sends the messages without a version.
+
 The types, functions and methods that XINI brings along are declared in texts that exist in no directory. The server
 names them by addresses such as `xini:prelude/collections/list`, and the plugin opens such an address as a read-only
 file. In a project with a XINI file, the library modules are listed under **External Libraries**.

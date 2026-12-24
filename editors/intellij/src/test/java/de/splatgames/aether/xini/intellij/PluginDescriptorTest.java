@@ -212,7 +212,7 @@ class PluginDescriptorTest {
     }
 
     @Test
-    @DisplayName("the plugin listens for early navigation, for a wish to format and for XINI files that arrive")
+    @DisplayName("the plugin listens for early navigation, made-up values, a wish to format and new XINI files")
     void listeners() throws Exception {
         final NodeList listeners = plugin.getElementsByTagName("listener");
         final List<String> found = new ArrayList<>();
@@ -225,6 +225,8 @@ class PluginDescriptorTest {
 
         assertEquals(List.of("com.intellij.openapi.actionSystem.ex.AnActionListener "
                         + "de.splatgames.aether.xini.intellij.usages.XiniStartingNavigation",
+                "com.intellij.openapi.command.CommandListener "
+                        + "de.splatgames.aether.xini.intellij.XiniValueSelection",
                 "com.intellij.openapi.actionSystem.ex.AnActionListener "
                         + "de.splatgames.aether.xini.intellij.formatting.XiniAskedFormatting",
                 "com.intellij.openapi.vfs.newvfs.BulkFileListener "

@@ -131,6 +131,12 @@ final class ToolingCaseSubject implements CaseSubject {
     private static final Pattern NEW_NAME = Pattern.compile("<\\|([^<>|\\s]+)>");
 
     /**
+     * The place that the editor selects after an action, at the end of its kind.
+     */
+    @NotNull
+    private static final Pattern SELECTED = Pattern.compile("\\.select\\.(\\d+)\\.(\\d+)$");
+
+    /**
      * Upper bound of outline symbols rendered for one document.
      */
     private static final int MAX_SYMBOLS = 100_000;
@@ -485,6 +491,43 @@ final class ToolingCaseSubject implements CaseSubject {
             }
         }
         return text.toString();
+    }
+
+    /**
+     * Collects what a quick-fix case offers when something stands in front of its text.
+     *
+     * @param root the name of the file
+     * @param front the text in front
+     * @param marked the text of the file with the mark of the caret
+     * @return the kind with the selected words and the changed text without {@code front}, by the title of the action
+     * @throws AssertionError if an action writes before a byte order mark or a line for the system, or changes a
+     *                        comment in front
+     */
+    @NotNull
+    static Map<String, String> offers(@NotNull final String root, @NotNull final String front,
+                                      @NotNull final String marked) {
+        final int caret = front.length() + marked.indexOf(CARET);
+        final String rest = front.replaceFirst("\\A\uFEFF?(#![^\n]*\n)?", "");
+        final String first = front.substring(0, front.length() - rest.length());
+        final Map<String, String> offers = new TreeMap<>();
+        try (EditorHost host = EditorHost.open("file:///w/" + root, front + marked.replace(CARET, ""))) {
+            for (final CodeAction action : host.actions(TextRange.of(caret, caret), Set.of())) {
+                final String text = host.applied(action);
+                if (!text.startsWith(first) || !text.contains(rest)) {
+                    throw new AssertionError(action.title() + " changes what stands in front");
+                }
+                // the place moves with the text, so the words there are compared
+                final String kind = SELECTED.matcher(action.kind().value()).replaceFirst(place -> {
+                    final int start = Integer.parseInt(place.group(1));
+                    return Matcher.quoteReplacement(" of "
+                            + text.substring(start, start + Integer.parseInt(place.group(2))));
+                });
+                offers.put(action.title(), kind + (action.isPreferred() ? " preferred" : "") + '\n'
+                        // a comment right above a key belongs to it, so a new item can stand above the comment
+                        + text.substring(first.length()).replaceFirst(Pattern.quote(rest), ""));
+            }
+        }
+        return offers;
     }
 
     /**

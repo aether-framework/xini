@@ -516,7 +516,8 @@ public final class XiniLanguage {
         final Diagnostics rewritten = this.language.newDiagnostics();
         FrontendConditions.rewrite(rawList, unit, tokens, tree, this.options.limits(),
                 this.language.parseOptions().maxEvents(), rewritten, cancellation);
-        final DiagnosticList diagnostics = rewritten.finish().sortedByLocation();
+        final DiagnosticList diagnostics = RecoveryReports.settle(
+                rewritten.finish().sortedByLocation(), unit, tokens, cancellation);
         return new XiniParse(this, unit, tree, diagnostics, status);
     }
 
