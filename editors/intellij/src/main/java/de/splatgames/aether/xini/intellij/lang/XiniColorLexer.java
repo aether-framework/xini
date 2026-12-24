@@ -29,6 +29,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -44,6 +45,8 @@ import java.util.regex.Pattern;
  *   <li>A value of XINI in the form of an amount of a unit, as {@code 20t}, may be an amount or a plain text, which
  *       only its type decides. It stays plain unless the line names a built-in type that holds no amount. INI has no
  *       amounts.
+ *   <li>The name of a built-in type behind a colon or an arrow is that type. A word that a variable may have too, as
+ *       {@code path}, is one behind a colon only when a value or a question mark follows.
  * </ul>
  *
  * <p>The names and amounts get the kind of a name, {@link XiniKind#IDENT}. The lexer looks at the same line only, so
@@ -68,6 +71,21 @@ public final class XiniColorLexer extends DelegateLexer implements RestartableLe
     private static final Pattern WITHOUT_AMOUNTS = Pattern.compile(":[ \\t]*(string|char|bool|boolean|i8|i16|i32|int"
             + "|i64|long|u8|u16|u32|u64|f32|float|f64|double|bigint|decimal|period|date|time|datetime|offsetdatetime"
             + "|path|uri)[ \\t]*\\??[ \\t]*=[ \\t]*$");
+
+    /**
+     * Names of built-in types that nobody gives to a variable.
+     */
+    @NotNull
+    private static final Set<String> TYPES = Set.of("string", "bool", "boolean", "i8", "i16", "i32", "int", "i64",
+            "long", "u8", "u16", "u32", "u64", "f32", "float", "f64", "double", "bigint", "decimal", "datetime",
+            "offsetdatetime");
+
+    /**
+     * Names of built-in types that may be a variable as well.
+     */
+    @NotNull
+    private static final Set<String> TYPES_OR_VARIABLES =
+            Set.of("char", "path", "date", "time", "uri", "period", "size", "duration");
 
     /**
      * Beginning of an integer in another base, which has the form of an amount and is none.
@@ -145,7 +163,34 @@ public final class XiniColorLexer extends DelegateLexer implements RestartableLe
                 && (this.characterAt(this.next()) == '=' || this.mayBeAmount())) {
             return XiniElementTypes.of(XiniKind.IDENT.kind());
         }
-        return type;
+        return type == XiniElementTypes.of(XiniKind.IDENT.kind()) && this.isBuiltInType()
+                ? XiniElementTypes.BUILTIN_TYPE : type;
+    }
+
+    /**
+     * Tells whether the current name is a built-in type.
+     *
+     * @return whether the text is XINI and the name is one of a built-in type at a place for a type
+     */
+    private boolean isBuiltInType() {
+        final String name = this.getTokenText();
+        final boolean variable = TYPES_OR_VARIABLES.contains(name);
+        if (!variable && !TYPES.contains(name) || !this.lexer.readsXini()) {
+            return false;
+        }
+        int before = this.getTokenStart() - 1;
+        while (before > 0 && (this.characterAt(before) == ' ' || this.characterAt(before) == '\t')) {
+            before--;
+        }
+        if (before < 1) {
+            return false;
+        }
+        if (this.characterAt(before) == '>') {
+            return this.characterAt(before - 1) == '-';
+        }
+        final char next = this.characterAt(this.next());
+        return this.characterAt(before) == ':' && this.characterAt(before - 1) != ':'
+                && (!variable || next == '=' || next == '?');
     }
 
     /**

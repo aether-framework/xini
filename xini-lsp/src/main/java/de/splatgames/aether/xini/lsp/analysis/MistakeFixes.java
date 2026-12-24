@@ -381,12 +381,12 @@ final class MistakeFixes {
         }
         final int end = TextFixes.lineEnd(this.text, offset);
         if (start == place) {
-            return new Proposal("Remove the indentation of `#xini`",
+            return new Proposal("Remove indentation of '#xini'",
                     List.of(this.replace(TextRange.of(start, offset), "")));
         }
         final String line = TextFixes.terminatorAt(this.text, end);
         final int next = this.text.startsWith(line, end) ? end + line.length() : end;
-        return new Proposal("Move `#xini` to the top", List.of(
+        return new Proposal("Move '#xini' to the top", List.of(
                 this.insert(place, this.text.substring(offset, end) + line),
                 this.replace(TextRange.of(start, next), "")));
     }
@@ -424,9 +424,9 @@ final class MistakeFixes {
             }
             edits.add(below);
         }
-        final Proposal alone = new Proposal("Write the comment with `#`", List.of(edit));
+        final Proposal alone = new Proposal("Write comment with '#'", List.of(edit));
         return edits.size() == 1 ? List.of(alone)
-                : List.of(alone, new Proposal("Write the " + edits.size() + " comment lines with `#`", edits));
+                : List.of(alone, new Proposal("Write " + edits.size() + " comment lines with '#'", edits));
     }
 
     /**
@@ -468,7 +468,7 @@ final class MistakeFixes {
                 || !name.kind().equals(XiniKind.IDENT.kind())) {
             return List.of();
         }
-        final String title = "Declare the variable with `let`";
+        final String title = "Declare variable with 'let'";
         return List.of(new Proposal(title, List.of(this.replace(word.range(), "let"))),
                 new Proposal(title, List.of(this.replace(word.range(), "let mut"))));
     }
@@ -484,7 +484,7 @@ final class MistakeFixes {
     private Proposal variant(@NotNull final Span name, @NotNull final Diagnostic diagnostic) {
         final String path = argument(diagnostic, "path");
         return path == null || !path.endsWith("::" + this.text.substring(name.start(), name.end())) ? null
-                : new Proposal("Change to `" + shown(path) + "`", List.of(TextEdit.replace(name, path)));
+                : new Proposal("Change to '" + shown(path) + "'", List.of(TextEdit.replace(name, path)));
     }
 
     /**
@@ -517,7 +517,7 @@ final class MistakeFixes {
             edits.add(this.insert(range.start(), "("));
         }
         edits.add(this.insert(range.end(), (isSimple ? "" : ")") + ".to<" + type + ">()"));
-        return new Proposal("Convert `" + shown(operand.text().strip()) + "` to `" + type + "`", edits);
+        return new Proposal("Convert '" + shown(operand.text().strip()) + "' to '" + type + "'", edits);
     }
 
     /**
@@ -631,7 +631,7 @@ final class MistakeFixes {
             }
             edits.add(this.replace(TextRange.of(from, to), (isText ? "" : "}") + (isNextText ? "" : "\\{")));
         }
-        return texts == 0 || texts == parts.size() ? null : new Proposal("Write the value into the text", edits);
+        return texts == 0 || texts == parts.size() ? null : new Proposal("Write value into the text", edits);
     }
 
     /**
@@ -682,7 +682,7 @@ final class MistakeFixes {
         final String written = kind == XiniKind.FN_ITEM ? new FunctionItemView(entry).name()
                 : kind == XiniKind.ENTRY ? key(entry) : null;
         final String name = written == null ? key.text() : written;
-        return new Proposal("Remove the second `" + shown(name) + "`",
+        return new Proposal("Remove second '" + shown(name) + "'",
                 isLine ? this.removal(entry.range()) : this.element(entry),
                 kind == XiniKind.ENTRY ? lastSegment(entry) : kind == XiniKind.FN_ITEM ? name : decoded(key));
     }
@@ -702,7 +702,7 @@ final class MistakeFixes {
         final String builtIn = builtIn(type, annotation == null, diagnostic);
         if (builtIn != null) {
             // the name of another language, where a type of the user would only confuse
-            return diagnostic.suggestions().isEmpty() ? List.of(new Proposal("Change to `" + builtIn + "`",
+            return diagnostic.suggestions().isEmpty() ? List.of(new Proposal("Change to '" + builtIn + "'",
                     List.of(this.replace(name.range(), builtIn)))) : List.of();
         }
         if (annotation == null) {
@@ -764,7 +764,7 @@ final class MistakeFixes {
                 final String written = quoted.group(1);
                 if (written.length() > number.length() && written.startsWith(number)
                         && Character.isLetter(written.charAt(number.length()))) {
-                    return new Proposal("Change to `" + shown(written) + "`", List.of(TextEdit.replace(span, written)));
+                    return new Proposal("Change to '" + shown(written) + "'", List.of(TextEdit.replace(span, written)));
                 }
             }
         }
@@ -796,7 +796,7 @@ final class MistakeFixes {
         final SyntaxNode annotation = declaration.child(XiniKind.TYPE_ANNOTATION.kind());
         for (final SyntaxNode child : (annotation == null ? declaration : annotation).children()) {
             if (child.range().end() <= span.start() && child.text().strip().equals(expected)) {
-                return new Proposal("Change the type to `" + shown(found) + "`",
+                return new Proposal("Change type to '" + shown(found) + "'",
                         List.of(this.replace(child.range(), found)), nameOf(declaration));
             }
         }
@@ -833,7 +833,7 @@ final class MistakeFixes {
         final SyntaxNode annotation = source == null ? null : source.child(XiniKind.TYPE_ANNOTATION.kind());
         final SyntaxNode type = annotation == null ? null : annotation.firstChild();
         return type == null || !type.text().strip().equals(found) ? null
-                : new Proposal("Change the type of `" + shown(name) + "` to `" + shown(expected) + "`",
+                : new Proposal("Change type of '" + shown(name) + "' to '" + shown(expected) + "'",
                 List.of(this.replace(type.range(), expected)), name);
     }
 
@@ -864,7 +864,7 @@ final class MistakeFixes {
             default -> WHOLE.matcher(literal.replaceFirst("(?:\\.\\d+)?\\p{L}+$", "")).matches()
                     && Character.isLetter(literal.charAt(literal.length() - 1));
         };
-        return !isType || literal.equals(written) ? null : new Proposal("Change to `" + shown(literal) + "`",
+        return !isType || literal.equals(written) ? null : new Proposal("Change to '" + shown(literal) + "'",
                 List.of(TextEdit.replace(span, literal)));
     }
 
@@ -882,7 +882,7 @@ final class MistakeFixes {
         for (final SyntaxNode modifier : modifiers == null ? List.<SyntaxNode>of() : modifiers.children()) {
             final SyntaxToken next = modifier.lastToken() == null ? null : modifier.lastToken().nextToken();
             if (modifier.text().strip().equals("required") && next != null) {
-                return new Proposal("Add a value and remove `required`", List.of(
+                return new Proposal("Add value and remove 'required'", List.of(
                         this.replace(TextRange.of(modifier.range().start(), next.range().start()), ""),
                         this.insert(entry.range().end(), " = ${ " + ChangeProof.TODO + " }")), Proposal.ANY);
             }
@@ -952,11 +952,11 @@ final class MistakeFixes {
     @Nullable
     private static String typeOf(@NotNull final String kind) {
         return switch (kind) {
-            case "text", "string" -> "string";
-            case "integer" -> "int";
-            case "long" -> "long";
-            case "real" -> "double";
-            case "boolean" -> "boolean";
+            case "text", "a string" -> "string";
+            case "an integer" -> "int";
+            case "of type `long`" -> "long";
+            case "a decimal number" -> "double";
+            case "a boolean" -> "boolean";
             default -> null;
         };
     }
@@ -1020,7 +1020,7 @@ final class MistakeFixes {
         final int last = old.lastIndexOf('.') + 1;
         final String changed = name.indexOf('.') < 0 ? old.substring(0, last) + name : name;
         return !PATH.matcher(old).matches() || changed.equals(old) ? null
-                : new Proposal("Change to `" + shown(changed) + "`",
+                : new Proposal("Change to '" + shown(changed) + "'",
                 List.of(TextEdit.replace(span, changed)));
     }
 
@@ -1079,7 +1079,7 @@ final class MistakeFixes {
         final String lineEnd = TextFixes.terminatorAt(this.text, TextFixes.lineEnd(this.text, place));
         edits.addFirst(TextEdit.insert(this.context.unit().id(), place,
                 String.join(lineEnd, moved) + lineEnd + lineEnd));
-        return new Proposal("Move the unit out of the script", edits);
+        return new Proposal("Move unit out of the script", edits);
     }
 
     /**
@@ -1104,7 +1104,7 @@ final class MistakeFixes {
         }
         final Matcher place = Pattern.compile("(?<!\\p{L})" + Pattern.quote(wrong.group(1)) + "(?!\\p{L})")
                 .matcher(this.text.substring(span.start(), span.end()));
-        return place.find() ? new Proposal("Change to `" + shown(similar) + "`", List.of(TextEdit.replace(
+        return place.find() ? new Proposal("Change to '" + shown(similar) + "'", List.of(TextEdit.replace(
                 Span.of(span.unit(), span.start() + place.start(), span.start() + place.end()), similar))) : null;
     }
 
@@ -1139,8 +1139,8 @@ final class MistakeFixes {
             final String added = String.join(", ", Collections.nCopies(missing, TODO));
             final List<TextEdit> commented = this.behindComment(
                     arguments.isEmpty() ? null : arguments.getLast().range(), end, added);
-            return new Proposal(missing == 1 ? "Add the missing argument as `todo()`"
-                    : "Add the missing arguments, each as `todo()`", !commented.isEmpty() ? commented
+            return new Proposal(missing == 1 ? "Add missing argument as 'todo()'"
+                    : "Add missing arguments, each as 'todo()'", !commented.isEmpty() ? commented
                     : List.of(this.insert(end, (arguments.isEmpty() ? "" : ", ") + added)));
         }
         if (missing >= 0) {
@@ -1148,8 +1148,8 @@ final class MistakeFixes {
         }
         final int kept = arguments.size() + missing;
         final int start = kept == 0 ? open.range().end() : arguments.get(kept - 1).range().end();
-        return hasComment(list) ? null : new Proposal(missing == -1 ? "Remove the last argument"
-                : "Remove the last " + -missing + " arguments", List.of(this.replace(TextRange.of(start, end), "")));
+        return hasComment(list) ? null : new Proposal(missing == -1 ? "Remove last argument"
+                : "Remove last " + -missing + " arguments", List.of(this.replace(TextRange.of(start, end), "")));
     }
 
     /**
@@ -1172,7 +1172,7 @@ final class MistakeFixes {
         final SyntaxToken last = arm.lastToken();
         final boolean isWhole = last != null && last.kind().equals(XiniKind.COMMA.kind())
                 || this.text.substring(this.lineStart(arm.range().start()), arm.range().start()).isBlank();
-        return new Proposal("Remove the arm that never runs", isWhole ? this.removal(arm.range()) : this.element(arm));
+        return new Proposal("Remove arm that never runs", isWhole ? this.removal(arm.range()) : this.element(arm));
     }
 
     /**
@@ -1357,7 +1357,7 @@ final class MistakeFixes {
     }
 
     /**
-     * Reads a part of a message.
+     * Reads a part of a message; the type of what has no value is put in words there and comes back as {@code ()}.
      *
      * @param diagnostic the diagnostic
      * @param name the name of the part
@@ -1368,7 +1368,7 @@ final class MistakeFixes {
         if (diagnostic.message() instanceof final Message.Formatted formatted) {
             for (final Arg argument : formatted.args()) {
                 if (argument.name().equals(name)) {
-                    return argument.value();
+                    return "no value".equals(argument.value()) ? "()" : argument.value();
                 }
             }
         }

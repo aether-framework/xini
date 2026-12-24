@@ -67,7 +67,7 @@ final class UnusedNamesTest {
                 + "fn busy() -> int = 2;\n"
                 + "}\n"
                 + "k = ${ busy() }\n"))
-                .containsExactly("unused function `idle`");
+                .containsExactly("function `idle` is never used");
     }
 
     @Test
@@ -80,7 +80,7 @@ final class UnusedNamesTest {
                 + "use xini.prelude::min as least;\n"
                 + "}\n"
                 + "k = ${ least(1, 2) }\n"))
-                .containsExactly("unused import `limit`", "unused import `max`");
+                .containsExactly("import `limit` is never used", "import `max` is never used");
     }
 
     @Test
@@ -89,10 +89,10 @@ final class UnusedNamesTest {
         final String list = "unit List: long { li = 1 }\n";
         assertThat(unused(HEADER + list + "a: List = 1li\n")).isEmpty();
         assertThat(unused(HEADER + list + "a: xini.prelude::List<int> = [1]\n"))
-                .containsExactly("unused quantity type `List`");
+                .containsExactly("quantity type `List` is never used");
         assertThat(unused(HEADER + "script {\nuse xini.prelude::List as Seq;\n}\na: Seq<int> = [1]\n")).isEmpty();
         assertThat(unused(HEADER + "script {\nuse xini.prelude::List as Seq;\n}\na: List<int> = [1]\n"))
-                .containsExactly("unused import `Seq`");
+                .containsExactly("import `Seq` is never used");
     }
 
     @Test
@@ -102,7 +102,7 @@ final class UnusedNamesTest {
                 + "script {\n"
                 + "fn down(n: int) -> int = if n == 0 { 0 } else { down(n - 1) };\n"
                 + "}\n"))
-                .containsExactly("unused function `down`");
+                .containsExactly("function `down` is never used");
     }
 
     @Test
@@ -113,7 +113,7 @@ final class UnusedNamesTest {
                 + "fn outer() -> int = inner();\n"
                 + "fn inner() -> int = outer();\n"
                 + "}\n"))
-                .containsExactly("unused function `outer`", "unused function `inner`");
+                .containsExactly("function `outer` is never used", "function `inner` is never used");
     }
 
     @Test
@@ -137,8 +137,9 @@ final class UnusedNamesTest {
                 + "struct Point { x: int }\n"
                 + "enum Mode { On, Off }\n"
                 + "}\n"))
-                .containsExactly("unused constant `MAX`", "unused type alias `Name`", "unused struct `Point`",
-                        "unused enum `Mode`");
+                .containsExactly("constant `MAX` is never used", "type alias `Name` is never used",
+                        "struct `Point` is never used",
+                        "enum `Mode` is never used");
     }
 
     @Test
@@ -171,7 +172,7 @@ final class UnusedNamesTest {
                 + "}\n"
                 + "}\n"
                 + "k = ${ Point::at(3).left() }\n"))
-                .containsExactly("unused associated function `origin`", "unused method `right`");
+                .containsExactly("associated function `origin` is never used", "method `right` is never used");
     }
 
     @Test
@@ -187,7 +188,7 @@ final class UnusedNamesTest {
                 + "fn rate(mode: Mode) -> int = mode.rate();\n"
                 + "}\n"
                 + "k = ${ Mode::On.rate() }\n"))
-                .containsExactly("unused function `rate`");
+                .containsExactly("function `rate` is never used");
     }
 
     @Test
@@ -201,7 +202,7 @@ final class UnusedNamesTest {
                 + "}\n"
                 + "}\n"
                 + "k = ${ Point { x: 1 }.x }\n"))
-                .containsExactly("unused method `to_string`");
+                .containsExactly("method `to_string` is never used");
     }
 
     @Test
@@ -227,7 +228,7 @@ final class UnusedNamesTest {
                 + "fn h(z: int) -> int = 3\n";
         try (XiniAnalysis fixture = XiniAnalysis.open(URI, text)) {
             fixture.overlay("file:///w/base.xini", HEADER + "open fn f(x: int) -> int = 1\n");
-            assertThat(unused(fixture, text)).containsExactly("unused parameter `z`");
+            assertThat(unused(fixture, text)).containsExactly("parameter `z` is never used");
         }
     }
 
@@ -240,7 +241,7 @@ final class UnusedNamesTest {
                 + "fn idle(p: int) -> int { let q = 1; 2 }\n"
                 + "fn other(p: int) -> int = 3;\n"
                 + "}\n";
-        assertThat(unused(text)).containsExactly("unused function `other`", "unused parameter `p`");
+        assertThat(unused(text)).containsExactly("function `other` is never used", "parameter `p` is never used");
         try (XiniAnalysis fixture = XiniAnalysis.open(URI, text)) {
             final List<String> warnings = new ArrayList<>();
             for (final FileDiagnostic item : fixture.analysis().diagnostics(fixture.file(), Cancellation.NONE)) {
@@ -265,7 +266,8 @@ final class UnusedNamesTest {
                 + "}\n"
                 + "k = ${ Point { x: 1 }.add(1, 2) + pick(1, 2) }\n"
                 + "fn scale(by: int, offset: int) -> int = by * 2\n"))
-                .containsExactly("unused parameter `right`", "unused parameter `first`", "unused parameter `offset`");
+                .containsExactly("parameter `right` is never used", "parameter `first` is never used",
+                        "parameter `offset` is never used");
     }
 
     @Test
@@ -274,7 +276,7 @@ final class UnusedNamesTest {
         assertThat(unused(HEADER
                 + "k: List<int> = ${ [1, 2].map(|n| 3) }\n"
                 + "j: List<int> = ${ [1, 2].map(|n| n + 1) }\n"))
-                .containsExactly("unused parameter `n`");
+                .containsExactly("parameter `n` is never used");
     }
 
     @Test
@@ -285,7 +287,7 @@ final class UnusedNamesTest {
                 + "fn f(n: int) -> List<int> = [1].map(|n| n + 1);\n"
                 + "}\n"
                 + "k = ${ f(1) }\n"))
-                .containsExactly("unused parameter `n`");
+                .containsExactly("parameter `n` is never used");
     }
 
     @Test
@@ -330,7 +332,7 @@ final class UnusedNamesTest {
                 + "}\n"
                 + "}\n"
                 + "pub unit Ticks { t = 1 }\n"))
-                .containsExactly("unused function `idle`");
+                .containsExactly("function `idle` is never used");
     }
 
     @Test
@@ -375,7 +377,7 @@ final class UnusedNamesTest {
                 + "}\n"
                 + "a = plain()\n"
                 + "b = ${ missing(named) }\n"))
-                .containsExactly("unused function `wrong`", "unused function `idle`");
+                .containsExactly("function `wrong` is never used", "function `idle` is never used");
     }
 
     @Test
@@ -403,7 +405,7 @@ final class UnusedNamesTest {
                 + "unit Mana { mp = 1 }\n"
                 + "a: Ticks = 5t\n"
                 + "b: List<Mana> = [1mp]\n"))
-                .containsExactly("unused quantity type `Health`");
+                .containsExactly("quantity type `Health` is never used");
     }
 
     @Test
@@ -415,7 +417,7 @@ final class UnusedNamesTest {
                 + "unit Mana { mp = 1 }\n"
                 + "a = ${ 5t / 1t }\n"
                 + "b = ${ 3.hp / 1.hp }\n"))
-                .containsExactly("unused quantity type `Mana`");
+                .containsExactly("quantity type `Mana` is never used");
     }
 
     @Test
@@ -423,7 +425,7 @@ final class UnusedNamesTest {
     void secretFunction() {
         assertThat(unused(HEADER
                 + "secret fn f(password: int) -> int = 1\n"))
-                .containsExactly("unused parameter `password`");
+                .containsExactly("parameter `password` is never used");
     }
 
     @Test
@@ -449,7 +451,8 @@ final class UnusedNamesTest {
             fixture.overlay("file:///w/base.xini", HEADER + "#module demo.base\npub unit Ticks { t = 1 }\n"
                     + "pub unit Health { hp = 1 }\nscript {\npub fn one() -> int = 1;\npub fn two() -> int = 2;\n"
                     + "pub fn three() -> int = 3;\n}\n");
-            assertThat(unused(fixture, text)).containsExactly("unused import `Health`", "unused import `zwei`");
+            assertThat(unused(fixture, text)).containsExactly("import `Health` is never used",
+                    "import `zwei` is never used");
         }
     }
 
@@ -543,7 +546,8 @@ final class UnusedNamesTest {
             final String message = item.diagnostic().message().toPlainString();
             assertThat(item.diagnostic().severity()).isEqualTo(Severity.HINT);
             assertThat(item.diagnostic().tags()).containsExactly(DiagnosticTag.UNNECESSARY);
-            assertThat(message).endsWith("`" + text.substring(item.range().start(), item.range().end()) + "`");
+            assertThat(message).endsWith("`" + text.substring(item.range().start(), item.range().end())
+                    + "` is never used");
             messages.add(message);
         }
         return messages;

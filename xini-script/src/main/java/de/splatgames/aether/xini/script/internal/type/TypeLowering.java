@@ -654,7 +654,8 @@ final class TypeLowering {
     private void nestedOptional(@NotNull final Span span, @NotNull final String type) {
         if (this.reserve()) {
             this.diagnostics.emit(Diagnostic.builder(XiniScriptCodes.NESTED_OPTIONAL,
-                            XiniScriptCodes.NESTED_OPTIONAL.message(Arg.code("type", type)))
+                            XiniScriptCodes.NESTED_OPTIONAL.message(Arg.code("type", type),
+                                    Arg.code("optional", "(" + type + "?)?")))
                     .primary(span, null)
                     .build());
         }

@@ -230,7 +230,8 @@ final class XiniRules implements LevelRules {
                 && template.form() == XiniMode.Template.Form.STRING && (current == '\n' || current == '\r'))) {
             if (cx.mode() instanceof XiniMode.Template) {
                 cx.error(XiniScriptSyntaxCodes.UNTERMINATED_LITERAL,
-                        XiniScriptSyntaxCodes.UNTERMINATED_LITERAL.message(), cx.tokenStart(), cx.tokenStart() + 1);
+                        XiniScriptSyntaxCodes.UNTERMINATED_LITERAL.message(Arg.text("what", "string")),
+                        cx.tokenStart(), cx.tokenStart() + 1);
             }
             this.leaveFrame(cx);
             current = cx.peek();

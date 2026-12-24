@@ -66,6 +66,8 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -108,6 +110,11 @@ final class QuickFixServerTest {
     private static final String NARROW = HEAD + "#module app.lib\nscript { pub fn lim(n: int) { let _ = n; } }\n";
 
     /**
+     * Complete title of the change that removes a variable together with its value; another one keeps the value.
+     */
+    private static final String WHOLE_REMOVAL = "Remove unused variable 'n'\n";
+
+    /**
      * A struct with a method that gives nothing back.
      */
     private static final String BOX = "script { struct Box { w: int } impl Box { fn go(self) { } } }\n";
@@ -130,7 +137,7 @@ final class QuickFixServerTest {
     @NotNull
     static Stream<Fix> fixes() {
         return Stream.of(
-                new Fix("Add the missing fields", false, """
+                new Fix("Add missing fields", false, """
                         script {
                             struct Box { width: int, height: string }
                             fn width(b: Box) -> int = b.width;
@@ -143,7 +150,7 @@ final class QuickFixServerTest {
                         }
                         a = ${ width(Box { width: 3, height: "" }) }
                         """),
-                new Fix("Convert it with `.to<long>()`", true, """
+                new Fix("Convert with '.to<long>()'", true, """
                         script { fn wide(x: long) -> long = x; }
                         n: int = 3
                         a = ${ wide(<|>self.n + 1) }
@@ -152,7 +159,7 @@ final class QuickFixServerTest {
                         n: int = 3
                         a = ${ wide((self.n + 1).to<long>()) }
                         """),
-                new Fix("Convert it with `.to_string()`", false, """
+                new Fix("Convert with '.to_string()'", false, """
                         script { fn text(x: string) -> string = x; }
                         n: int = 3
                         a = ${ text(<|>self.n) }
@@ -161,7 +168,7 @@ final class QuickFixServerTest {
                         n: int = 3
                         a = ${ text(self.n.to_string()) }
                         """),
-                new Fix("Add the missing arms (each stops with `todo()`)", false, """
+                new Fix("Add missing arms, each with 'todo()'", false, """
                         script {
                             enum Mode { Fast, Slow }
                             fn mode(m: Mode) -> int = match <|>m { Mode::Fast => 1 };
@@ -174,40 +181,40 @@ final class QuickFixServerTest {
                         }
                         a = ${ mode(Mode::Fast) }
                         """),
-                new Fix("Add the missing arms (each stops with `todo()`)", false,
+                new Fix("Add missing arms, each with 'todo()'", false,
                         "script { enum M { A, B } }\nm: M = A\n"
                                 + "a: int = ${ match <|>self.m { M::A => 1 /* one */ } }\n",
                         "script { enum M { A, B } }\nm: M = A\n"
                                 + "a: int = ${ match self.m { M::A => 1, /* one */ M::B => todo() } }\n"),
-                new Fix("Add the missing arms (each stops with `todo()`)", false,
+                new Fix("Add missing arms, each with 'todo()'", false,
                         "script { enum M { A, B } }\nm: M = A\n"
                                 + "a: int = ${ match <|>self.m { M::A => 1, /* one */ } }\n",
                         "script { enum M { A, B } }\nm: M = A\n"
                                 + "a: int = ${ match self.m { M::A => 1, /* one */ M::B => todo(), } }\n"),
-                new Fix("Add the missing arms (each stops with `todo()`)", false,
+                new Fix("Add missing arms, each with 'todo()'", false,
                         "script { enum M { A, B } }\nm: M = A\n"
                                 + "a: int = ${ match <|>self.m { \n    M::A => 1, /* one */\n } }\n",
                         "script { enum M { A, B } }\nm: M = A\n"
                                 + "a: int = ${ match self.m { \n    M::A => 1, /* one */\n    M::B => todo(),\n } }\n"),
-                new Fix("Add the missing arms (each stops with `todo()`)", false,
+                new Fix("Add missing arms, each with 'todo()'", false,
                         "script { enum M { A, B } }\nm: M = A\n"
                                 + "a: int = ${ match <|>self.m { \n    M::A => 1 /* one\n    more */\n } }\n",
                         "script { enum M { A, B } }\nm: M = A\n"
                                 + "a: int = ${ match self.m { \n    M::A => 1, /* one\n    more */\n"
                                 + "    M::B => todo()\n } }\n"),
-                new Fix("Add the missing arms (each stops with `todo()`)", false,
+                new Fix("Add missing arms, each with 'todo()'", false,
                         "script { enum M { A, B } }\nm: M = A\n"
                                 + "a: int = ${ match <|>self.m { M::A => 1 // one\n } }\n",
                         "script { enum M { A, B } }\nm: M = A\n"
                                 + "a: int = ${ match self.m { M::A => 1, // one\n    M::B => todo()\n } }\n"),
-                new Fix("Convert it with `.to<long>()`", false, "n: int = 3\na = ${ (self.n + 1) <|>as long }\n",
+                new Fix("Convert with '.to<long>()'", false, "n: int = 3\na = ${ (self.n + 1) <|>as long }\n",
                         "n: int = 3\na = ${ (self.n + 1).to<long>() }\n"),
-                new Fix("Convert it with `.to<long>()`", false, "n: int = 3\na = ${ self.n + 1 <|>as long }\n",
+                new Fix("Convert with '.to<long>()'", false, "n: int = 3\na = ${ self.n + 1 <|>as long }\n",
                         "n: int = 3\na = ${ (self.n + 1).to<long>() }\n"),
-                new Fix("Add `override`", false, "#include 'b.xini'\n<|>fn rate(x: int) -> int = x * 2\n",
+                new Fix("Add 'override'", false, "#include 'b.xini'\n<|>fn rate(x: int) -> int = x * 2\n",
                         "#include 'b.xini'\noverride fn rate(x: int) -> int = x * 2\n"),
-                new Fix("Write the backslash as `\\\\`", false, "text = \"a\\nb<|>\\q\"\n", "text = \"a\\nb\\\\q\"\n"),
-                new Fix("Remove the unused import", true, """
+                new Fix("Write backslash as '\\\\'", false, "text = \"a\\nb<|>\\q\"\n", "text = \"a\\nb\\\\q\"\n"),
+                new Fix("Remove unused import 'min'", true, """
                         script {
                             /// About it.
                             /// More.
@@ -221,10 +228,10 @@ final class QuickFixServerTest {
                         }
                         a = ${ one() }
                         """),
-                new Fix("Add `override`", false, "#include 'b.xini'\n<|>hook = ${ 2 }\n",
+                new Fix("Add 'override'", false, "#include 'b.xini'\n<|>hook = ${ 2 }\n",
                         "#include 'b.xini'\noverride hook = ${ 2 }\n"),
-                new Fix("Remove the variable `n`", false, "a = ${ let <|>n = 2; 1 }\n", "a = ${ 1 }\n"),
-                new Fix("Remove the variable `n`", false, """
+                new Fix("Remove unused variable 'n'", false, "a = ${ let <|>n = 2; 1 }\n", "a = ${ 1 }\n"),
+                new Fix("Remove unused variable 'n'", false, """
                         a = ${
                             let m = 1;
 
@@ -239,7 +246,7 @@ final class QuickFixServerTest {
                             m
                         }
                         """),
-                new Fix("Remove only the name `n`, its value still runs", false, """
+                new Fix("Remove unused variable 'n' but keep its value", false, """
                         script {
                             fn one(items: List<int>) -> int {
                                 let <|>n = items.len(); // the size
@@ -256,31 +263,31 @@ final class QuickFixServerTest {
                         }
                         a = ${ one([]) }
                         """),
-                new Fix("Remove only the name `n`, its value still runs", false,
+                new Fix("Remove unused variable 'n' but keep its value", false,
                         "script { fn one() -> int = 1; }\na = ${ let mut <|>n: int = one() + 1; 1 }\n",
                         "script { fn one() -> int = 1; }\na = ${ let _: int = one() + 1; 1 }\n"),
-                new Fix("Remove only the name `n`, its value still runs", false,
+                new Fix("Remove unused variable 'n' but keep its value", false,
                         "a = ${ let <|>n = assert(1 < 2, \"x\"); 1 }\n", "a = ${ assert(1 < 2, \"x\"); 1 }\n"),
-                new Fix("Remove only the name `n`, its value still runs", false,
+                new Fix("Remove unused variable 'n' but keep its value", false,
                         "a = ${ let <|>n = debug(\"x\"); 1 }\n", "a = ${ debug(\"x\"); 1 }\n"),
-                new Fix("Remove only the name `n`, its value still runs", false,
+                new Fix("Remove unused variable 'n' but keep its value", false,
                         "xs: List<int> = [1]\na = ${ let i = 3; let <|>n = self.xs[i]; i }\n",
                         "xs: List<int> = [1]\na = ${ let i = 3; let _ = self.xs[i]; i }\n"),
-                new Fix("Remove only the name `n`, its value still runs", false,
+                new Fix("Remove unused variable 'n' but keep its value", false,
                         BOX + "a = ${ let <|>n = match 1 { _ => Box { w: 1 } }.go(); 1 }\n",
                         BOX + "a = ${ let _ = match 1 { _ => Box { w: 1 } }.go(); 1 }\n"),
-                new Fix("Remove only the name `n`, its value still runs", false,
+                new Fix("Remove unused variable 'n' but keep its value", false,
                         BOX + "a = ${ let <|>n = if 1 < 2 { Box { w: 1 } } else { Box { w: 2 } }.go(); 1 }\n",
                         BOX + "a = ${ let _ = if 1 < 2 { Box { w: 1 } } else { Box { w: 2 } }.go(); 1 }\n"),
-                new Fix("Remove only the name `n`, its value still runs", false,
+                new Fix("Remove unused variable 'n' but keep its value", false,
                         BOX + "a = ${ let <|>n = { Box { w: 1 } }.go(); 1 }\n",
                         BOX + "a = ${ let _ = { Box { w: 1 } }.go(); 1 }\n"),
-                new Fix("Remove only the name `n`, its value still runs", false,
+                new Fix("Remove unused variable 'n' but keep its value", false,
                         BOX + "a = ${ let <|>n = Box { w: 1 }.go(); 1 }\n", BOX + "a = ${ Box { w: 1 }.go(); 1 }\n"),
-                new Fix("Remove only the name `n`, its value still runs", false,
+                new Fix("Remove unused variable 'n' but keep its value", false,
                         "script { fn one() -> int = 1; }\na = ${ let mut /* c */ <|>n = one(); 1 }\n",
                         "script { fn one() -> int = 1; }\na = ${ let /* c */ _ = one(); 1 }\n"),
-                new Fix("Remove the constant `A`", false, """
+                new Fix("Remove unused constant 'A'", false, """
                         script {
                             fn one() -> int = 1;
 
@@ -303,7 +310,7 @@ final class QuickFixServerTest {
                         }
                         a = ${ one() + B }
                         """),
-                new Fix("Remove the constant `A`", false, """
+                new Fix("Remove unused constant 'A'", false, """
                         script {
                             /// Doc of A.
 
@@ -318,7 +325,7 @@ final class QuickFixServerTest {
                         }
                         a = ${ B }
                         """),
-                new Fix("Remove the function `idle`", false, """
+                new Fix("Remove unused function 'idle'", false, """
                         script {
                             fn one() -> int = 1;
 
@@ -340,14 +347,14 @@ final class QuickFixServerTest {
                         }
                         a = ${ one() + TWO }
                         """),
-                new Fix("Remove the constant `S`", false, "script {\n    const <|>S: int = 1;\n}\na = 1\n",
+                new Fix("Remove unused constant 'S'", false, "script {\n    const <|>S: int = 1;\n}\na = 1\n",
                         "script {\n}\na = 1\n"),
-                new Fix("Remove the constant `S`", false,
+                new Fix("Remove unused constant 'S'", false,
                         "script {\n    fn one() -> int = 1;\n\n    const <|>S: int = 1;\n}\na = ${ one() }\n",
                         "script {\n    fn one() -> int = 1;\n}\na = ${ one() }\n"),
-                new Fix("Remove the constant `S`", false, "script { const <|>S: int = 1; }\na = 1\n",
+                new Fix("Remove unused constant 'S'", false, "script { const <|>S: int = 1; }\na = 1\n",
                         "script { }\na = 1\n"),
-                new Fix("Remove the constant `S`", false, """
+                new Fix("Remove unused constant 'S'", false, """
                         script {
                             const <|>S: int = 1
 
@@ -360,12 +367,12 @@ final class QuickFixServerTest {
                         }
                         a = ${ one() }
                         """),
-                new Fix("Remove the type alias `Name`", false,
+                new Fix("Remove unused type alias 'Name'", false,
                         "script {\n    /** About it. */\n    type <|>Name = string;\n}\na = 1\n",
                         "script {\n}\na = 1\n"),
-                new Fix("Remove the enum `Mode`", false, "script {\n    enum <|>Mode { Fast, Slow }\n}\na = 1\n",
+                new Fix("Remove unused enum 'Mode'", false, "script {\n    enum <|>Mode { Fast, Slow }\n}\na = 1\n",
                         "script {\n}\na = 1\n"),
-                new Fix("Remove the struct `Box`", false, """
+                new Fix("Remove unused struct 'Box'", false, """
                         script {
                             fn one() -> int = 1;
 
@@ -385,7 +392,7 @@ final class QuickFixServerTest {
                         }
                         a = ${ one() }
                         """),
-                new Fix("Remove the method `twice`", false, """
+                new Fix("Remove unused method 'twice'", false, """
                         script {
                             struct Box { width: int }
                             impl Box {
@@ -403,15 +410,16 @@ final class QuickFixServerTest {
                         }
                         a = ${ Box { width: 3 }.half() }
                         """),
-                new Fix("Remove the quantity type `Health`", false, "/// Hearts.\nunit <|>Health { hp = 1 }\n\na = 1\n",
+                new Fix("Remove unused quantity type 'Health'", false,
+                        "/// Hearts.\nunit <|>Health { hp = 1 }\n\na = 1\n",
                         "\na = 1\n"),
-                new Fix("Change to `_n`", false, "a = ${ let <|>n = 2; 1 }\n", "a = ${ let _n = 2; 1 }\n"),
-                new Fix("Write it as a raw string", false, "dir = \"C:<|>\\data\"\n", "dir = 'C:\\data'\n"),
-                new Fix("Declare it with `let mut`", false, "a = ${ let n = 1; <|>n = 2; n }\n",
+                new Fix("Change to '_n'", false, "a = ${ let <|>n = 2; 1 }\n", "a = ${ let _n = 2; 1 }\n"),
+                new Fix("Write as raw string", false, "dir = \"C:<|>\\data\"\n", "dir = 'C:\\data'\n"),
+                new Fix("Declare with 'let mut'", false, "a = ${ let n = 1; <|>n = 2; n }\n",
                         "a = ${ let mut n = 1; n = 2; n }\n"),
-                new Fix("Add the result type `-> int`", false, "script { fn one() { <|>1 } }\na = ${ one() }\n",
+                new Fix("Add result type '-> int'", false, "script { fn one() { <|>1 } }\na = ${ one() }\n",
                         "script { fn one() -> int { 1 } }\na = ${ one() }\n"),
-                new Fix("Remove the unused import", true, """
+                new Fix("Remove unused import 'min'", true, """
                         script {
                             // the smaller one
                             use xini.prelude::<|>min;
@@ -425,28 +433,28 @@ final class QuickFixServerTest {
                         }
                         a = ${ max(1, 2) }
                         """),
-                new Fix("Remove the unused import", true, "script { use xini.prelude::<|>min; }\na = 1\n",
+                new Fix("Remove unused import 'min'", true, "script { use xini.prelude::<|>min; }\na = 1\n",
                         "script { }\na = 1\n"),
-                new Fix("Change to `slots`", false, "slots = 1\na = ${ self.<|>slost }\n",
+                new Fix("Change to 'slots'", false, "slots = 1\na = ${ self.<|>slost }\n",
                         "slots = 1\na = ${ self.slots }\n"),
-                new Fix("Compare with `==`", false, "a = ${ let b = true; if b <|>= true { 1 } else { 2 } }\n",
+                new Fix("Compare with '=='", false, "a = ${ let b = true; if b <|>= true { 1 } else { 2 } }\n",
                         "a = ${ let b = true; if b == true { 1 } else { 2 } }\n"),
-                new Fix("Write `=` between key and value", false, "<|>port 80\n", "port = 80\n"),
-                new Fix("Convert it with `.to<long>()`", false, "n: int = 3\na = ${ self.n <|>as long }\n",
+                new Fix("Write '=' between key and value", false, "<|>port 80\n", "port = 80\n"),
+                new Fix("Convert with '.to<long>()'", false, "n: int = 3\na = ${ self.n <|>as long }\n",
                         "n: int = 3\na = ${ self.n.to<long>() }\n"),
-                new Fix("Change to `true`", false, "debug: bool = <|>yes\n", "debug: bool = true\n"),
-                new Fix("Remove `final`", false, "<|>final a = ${ 1 }\n", "a = ${ 1 }\n"),
-                new Fix("Remove `pub`", false, "script { <|>pub fn one() -> int = 1; }\na = ${ one() }\n",
+                new Fix("Change to 'true'", false, "debug: bool = <|>yes\n", "debug: bool = true\n"),
+                new Fix("Remove 'final'", false, "<|>final a = ${ 1 }\n", "a = ${ 1 }\n"),
+                new Fix("Remove 'pub'", false, "script { <|>pub fn one() -> int = 1; }\na = ${ one() }\n",
                         "script { fn one() -> int = 1; }\na = ${ one() }\n"),
-                new Fix("Remove `override`", false, "<|>override a = 1\n", "a = 1\n"),
-                new Fix("Remove the last `;`", false, "a = ${ 1<|>; }\n", "a = ${ 1 }\n"),
-                new Fix("Change to `hook`", false, "#include 'b.xini'\n<|>override hoook = ${ 2 }\n",
+                new Fix("Remove 'override'", false, "<|>override a = 1\n", "a = 1\n"),
+                new Fix("Remove last ';'", false, "a = ${ 1<|>; }\n", "a = ${ 1 }\n"),
+                new Fix("Change to 'hook'", false, "#include 'b.xini'\n<|>override hoook = ${ 2 }\n",
                         "#include 'b.xini'\noverride hook = ${ 2 }\n"),
-                new Fix("Allow no value with `?`", false, "<|>a: int\n", "a: int?\n"),
-                new Fix("Change to `#include`", false, "<|>#inlcude 'b.xini'\n", "#include 'b.xini'\n"),
-                new Fix("Allow the file to be absent with `#include?`", false, "#include <|>'gone.xini'\n",
+                new Fix("Allow no value with '?'", false, "<|>a: int\n", "a: int?\n"),
+                new Fix("Change to '#include'", false, "<|>#inlcude 'b.xini'\n", "#include 'b.xini'\n"),
+                new Fix("Allow missing file with '#include?'", false, "#include <|>'gone.xini'\n",
                         "#include? 'gone.xini'\n"),
-                new Fix("Declare it with `let mut`", false, "secret a = ${ let n = 1; <|>n = 2; n }\n",
+                new Fix("Declare with 'let mut'", false, "secret a = ${ let n = 1; <|>n = 2; n }\n",
                         "secret a = ${ let mut n = 1; n = 2; n }\n"));
     }
 
@@ -476,7 +484,7 @@ final class QuickFixServerTest {
                 // a new declaration has no use yet for its own parameters
                 assertThat(client.awaitDiagnostics(URI).diagnostics()).extracting(LspDiagnostic::message)
                         .allMatch(message -> fix.title().startsWith("Create ")
-                                && message.startsWith("unused parameter"));
+                                && message.startsWith("parameter `") && message.endsWith("` is never used"));
                 assertThat(client.serverRequests()).noneMatch(sent -> sent.method().equals("workspace/applyEdit"));
             }
         }
@@ -493,51 +501,51 @@ final class QuickFixServerTest {
                         "-1 <|>as long", "self.n <|>as /* why */ long", "self.n /* why */ <|>as long",
                         "(self.n == 1) <|>as int", "self.n == 1 <|>as int", "self.n <|>as long + self.n",
                         "\"x\" + self.n <|>as int", "[1] <|>as int", "self.n <|>as Mode")
-                .map(cast -> Arguments.of(HEAD + "n: int = 3\na = ${ " + cast + " }\n", "Convert it")),
-                Stream.of(Arguments.of(HEAD + "open [s]\n<|>final a = ${ 1 }\n", "Remove `final`"),
+                .map(cast -> Arguments.of(HEAD + "n: int = 3\na = ${ " + cast + " }\n", "Convert with")),
+                Stream.of(Arguments.of(HEAD + "open [s]\n<|>final a = ${ 1 }\n", "Remove 'final'"),
                 Arguments.of(HEAD + "a = ${ let mut <|>n = 2; n = 3; 1 }\n", "Remove"),
                 Arguments.of(HEAD + "a = ${ let mut <|>n = [1]; n = [2]; 1 }\n", "Remove"),
                 Arguments.of(HEAD + "a = ${ let (<|>n, m) = (1, 2); m }\n", "Remove"),
                 Arguments.of(HEAD + "script { fn one() -> int = 1; }\na = ${ let <|>n = one(); 1 }\n",
-                        "Remove the variable"),
-                Arguments.of(HEAD + "a = ${ let <|>n = todo(); 1 }\n", "Remove the variable"),
+                        WHOLE_REMOVAL),
+                Arguments.of(HEAD + "a = ${ let <|>n = todo(); 1 }\n", WHOLE_REMOVAL),
                 Arguments.of(HEAD + "a = ${ let m = None; let <|>n: int? = m; 1 }\n", "Remove"),
                 Arguments.of(HEAD + "a = ${ let m = None; let k = m; let <|>n: int? = k; 1 }\n", "Remove"),
                 Arguments.of(HEAD + "a = ${ let (m, k) = (None, 1); let <|>n: int? = m; k }\n", "Remove"),
                 Arguments.of(HEAD + "a = ${ for x in [] { let <|>n: int = x; } 1 }\n", "Remove"),
                 Arguments.of(HEAD + "a = ${ match None { x => { let <|>n: int? = x; 1 } } }\n", "Remove"),
                 Arguments.of(HEAD + "m: Map<string, int> = { a = 1 }\na = ${ let <|>n = self.m[\"b\"]; 1 }\n",
-                        "Remove the variable"),
-                Arguments.of(HEAD + "min: int = 0\na = ${ let <|>n = 10 / self.min; 1 }\n", "Remove the variable"),
-                Arguments.of(HEAD + "a = ${ let m = 100000; let <|>n = m * m; m }\n", "Remove the variable"),
-                Arguments.of(HEAD + "a = ${ let m = -1; let <|>n = 1 << m; m }\n", "Remove the variable"),
+                        WHOLE_REMOVAL),
+                Arguments.of(HEAD + "min: int = 0\na = ${ let <|>n = 10 / self.min; 1 }\n", WHOLE_REMOVAL),
+                Arguments.of(HEAD + "a = ${ let m = 100000; let <|>n = m * m; m }\n", WHOLE_REMOVAL),
+                Arguments.of(HEAD + "a = ${ let m = -1; let <|>n = 1 << m; m }\n", WHOLE_REMOVAL),
                 Arguments.of(HEAD + "b: int = ${ 1 / self.z }\nz: int = 0\na = ${ let <|>n = root.b; 1 }\n",
-                        "Remove the variable"),
+                        WHOLE_REMOVAL),
                 Arguments.of(HEAD + "script { fn <|>zaehlen(x: int) -> int = x; }\na = ${ zaelen(1) }\n",
-                        "Remove the function"),
-                Arguments.of(HEAD + "script { const <|>LIMIT: int = 1; }\na = ${ LIMT }\n", "Remove the constant"),
-                Arguments.of(HEAD + "script { enum <|>Modus { An, Aus } }\na: Modu = An\n", "Remove the enum"),
+                        "Remove unused function"),
+                Arguments.of(HEAD + "script { const <|>LIMIT: int = 1; }\na = ${ LIMT }\n", "Remove unused constant"),
+                Arguments.of(HEAD + "script { enum <|>Modus { An, Aus } }\na: Modu = An\n", "Remove unused enum"),
                 Arguments.of(HEAD + "a = ${ let <|>zaehler = 1; zaeler }\n", "Remove"),
                 Arguments.of(HEAD + "script { fn one(<|>n: int) -> int = 1; }\na = ${ one(1) }\n", "Remove"),
                 Arguments.of(HEAD + "script { fn <|>one() -> int = 1; fn two() -> int = one(); }\na = 1\n",
-                        "Remove the function `one`"),
+                        "Remove unused function 'one'"),
                 Arguments.of(HEAD + "script { struct <|>Box { w: int } fn two(b: Box) -> int = b.w; }\na = 1\n",
-                        "Remove the struct"),
+                        "Remove unused struct"),
                 Arguments.of(HEAD + "script { fn <|>helper(x: int) -> int = x; }\na = helper(1)\n",
-                        "Remove the function"),
-                Arguments.of(HEAD + "script { pub fn <|>one() -> int = 1; }\na = 1\n", "Remove the function"),
+                        "Remove unused function"),
+                Arguments.of(HEAD + "script { pub fn <|>one() -> int = 1; }\na = 1\n", "Remove unused function"),
                 Arguments.of("#xini 1\n#module app.lib\n#scripts allow\nscript { pub fn <|>one() -> int = 1; }\n"
-                        + "a = ${ let unused = 1; 2 }\n", "Remove the function"),
-                Arguments.of(HEAD + "pub unit <|>Health { hp = 1 }\na = 1\n", "Remove the quantity"),
+                        + "a = ${ let unused = 1; 2 }\n", "Remove unused function"),
+                Arguments.of(HEAD + "pub unit <|>Health { hp = 1 }\na = 1\n", "Remove unused quantity"),
                 Arguments.of(HEAD + "script {\n    fn <|>one() -> int = 1;\n    const = ;\n}\na = 1\n",
-                        "Remove the function"),
+                        "Remove unused function"),
                 Arguments.of("#xini 1\na = 1\n<|>#inlcude 'b.xini'\n", "Change to"),
                 Arguments.of("#xini 1\n[s]\n<|>#defin Q 4\n", "Change to"),
-                Arguments.of(HEAD + "a = ${ <|>null }\n", "Change to `None`"),
-                Arguments.of(HEAD + "open [s]\n[s.t]\n<|>final a = ${ 1 }\n", "Remove `final`"),
-                Arguments.of(HEAD + "<|>final open a = ${ 1 }\n", "Remove `final`"),
+                Arguments.of(HEAD + "a = ${ <|>null }\n", "Change to 'None'"),
+                Arguments.of(HEAD + "open [s]\n[s.t]\n<|>final a = ${ 1 }\n", "Remove 'final'"),
+                Arguments.of(HEAD + "<|>final open a = ${ 1 }\n", "Remove 'final'"),
                 Arguments.of(HEAD + "script { fn helper(x: int) -> int = x; fn q() -> { <|>helper(1) } }\n",
-                        "Add the result type"),
+                        "Add result type"),
                 Arguments.of(HEAD + """
                         script {
                             const None: int = 5;
@@ -545,21 +553,21 @@ final class QuickFixServerTest {
                             fn width(b: Box) -> int = b.width;
                         }
                         a = ${ width(<|>Box { width: 3 }) + None }
-                        """, "Add the missing fields"),
+                        """, "Add missing fields"),
                 Arguments.of(HEAD + """
                         script {
                             const None: int = 5;
                             fn mode(m: int?) -> int = match <|>m { Some(x) => x };
                         }
                         a = ${ mode(1) + None }
-                        """, "Add the missing arms"),
+                        """, "Add missing arms"),
                 Arguments.of(HEAD + "#include 'b.xini'\noverride hook = ${ 2 }\n<|>override hoook = ${ 3 }\n",
                         "Change to"),
                 Arguments.of(HEAD + "#include 'b.xini'\n<|>override hoook = ${ 3 }\noverride hook = ${ 2 }\n",
                         "Change to"),
-                Arguments.of("// About it.\n<|>#xini 1\na = 1\n", "Add `#xini"),
-                Arguments.of("\n<|>#xini 1.1\na = 1\n", "Add `#xini"),
-                Arguments.of("<|>a = 1\n\n  #xini 1\n", "Add `#xini"),
+                Arguments.of("// About it.\n<|>#xini 1\na = 1\n", "Add '#xini"),
+                Arguments.of("\n<|>#xini 1.1\na = 1\n", "Add '#xini"),
+                Arguments.of("<|>a = 1\n\n  #xini 1\n", "Add '#xini"),
                 Arguments.of(HEAD + "a = 1\n<|>#end\n", "Change to"),
                 Arguments.of(HEAD + "a = 1\n<|>#includes some notes\n", "Change to"),
                 Arguments.of(HEAD + "a = 1\n<|>#include? some notes\n", "Change to"),
@@ -568,19 +576,19 @@ final class QuickFixServerTest {
                 Arguments.of(HEAD + "a = 1\n<|>#defin the word\n", "Change to"),
                 Arguments.of(HEAD + "script {\n<|>#if DEBUG == 1\n    fn q() -> int = 1;\n#endif\n}\na = ${ q() }\n",
                         "script comments"),
-                Arguments.of(HEAD + "<|>int port 80\n", "Write `=`"),
-                Arguments.of(HEAD + "text = \"a\\nb<|>\\q\"\n", "Write it as a raw string"),
-                Arguments.of(HEAD + "a = ${ let n = 1; <|>n = \"x\"; n }\n", "Declare it with"),
+                Arguments.of(HEAD + "<|>int port 80\n", "Write '='"),
+                Arguments.of(HEAD + "text = \"a\\nb<|>\\q\"\n", "Write as raw string"),
+                Arguments.of(HEAD + "a = ${ let n = 1; <|>n = \"x\"; n }\n", "Declare with"),
                 Arguments.of(HEAD + "#include 'lib.xini'\nscript { use app.lib::<|>helper; }\na = helper(1)\n"
                                 + "last = ${ let unused = 1; 2 }\n",
-                        "Remove the unused import")));
+                        "Remove unused import")));
     }
 
     /**
      * Checks that a change which could be wrong is not offered.
      *
      * @param marked the file, with {@code <|>} at the mistake
-     * @param title the start of the title
+     * @param title the start of the title, whose end is a line break
      */
     @ParameterizedTest(name = "[{index}] {1}: {0}")
     @DisplayName("a change that could be wrong is not offered")
@@ -590,7 +598,7 @@ final class QuickFixServerTest {
         try (LspTestClient client = start(text)) {
             client.awaitDiagnostics(URI);
             assertThat(actions(client, text, 0, text.length(), "", List.of())).extracting(LspCodeAction::title)
-                    .noneMatch(offered -> offered.startsWith(title));
+                    .noneMatch(offered -> (offered + "\n").startsWith(title));
         }
     }
 
@@ -606,69 +614,69 @@ final class QuickFixServerTest {
                         "script {\n    const N: int = 1;\n}\nn: int = 3\na: int = ${ <|>cost(self.n, N) }\n",
                         "script {\n    const N: int = 1;\n\n    fn cost(n: int, value: int) -> int = todo();\n}\n"
                                 + "n: int = 3\na: int = ${ cost(self.n, N) }\n"),
-                new Fix("Declare the variable with `let`", false,
+                new Fix("Declare variable with 'let'", false,
                         "a = ${ <|>var n = 1; n }\n",
                         "a = ${ let n = 1; n }\n"),
-                new Fix("Declare the variable with `let`", false,
+                new Fix("Declare variable with 'let'", false,
                         "a = ${ <|>var n = 1; n += 1; n }\n",
                         "a = ${ let mut n = 1; n += 1; n }\n"),
-                new Fix("Declare the variable with `let`", false,
+                new Fix("Declare variable with 'let'", false,
                         "a = ${ <|>val n: int = 1; n }\n",
                         "a = ${ let n: int = 1; n }\n"),
-                new Fix("Declare the variable with `let`", false,
+                new Fix("Declare variable with 'let'", false,
                         "script { fn q() -> int { <|>const n = 1; n } }\na = ${ q() }\n",
                         "script { fn q() -> int { let n = 1; n } }\na = ${ q() }\n"),
-                new Fix("Change to `Mode::Fast`", false,
+                new Fix("Change to 'Mode::Fast'", false,
                         "script { enum Mode { Fast, Slow } fn q() -> Mode = <|>Fast; }\na = ${ q() == Mode::Fast }\n",
                         "script { enum Mode { Fast, Slow } fn q() -> Mode = Mode::Fast; }\n"
                                 + "a = ${ q() == Mode::Fast }\n"),
-                new Fix("Change to `Mode::Slow`", false,
+                new Fix("Change to 'Mode::Slow'", false,
                         "script { enum Mode { Fast, Slow }\n"
                                 + "    fn q(m: Mode) -> int = match m { Mode::Fast => 1, <|>Slow => 2 }; }\n"
                                 + "a = ${ q(Mode::Fast) }\n",
                         "script { enum Mode { Fast, Slow }\n"
                                 + "    fn q(m: Mode) -> int = match m { Mode::Fast => 1, Mode::Slow => 2 }; }\n"
                                 + "a = ${ q(Mode::Fast) }\n"),
-                new Fix("Convert `n` to `double`", false,
+                new Fix("Convert 'n' to 'double'", false,
                         "script { fn q(n: int) -> double = <|>n * 1.5; }\na = ${ q(2) }\n",
                         "script { fn q(n: int) -> double = n.to<double>() * 1.5; }\na = ${ q(2) }\n"),
-                new Fix("Convert `n + 1` to `long`", false,
+                new Fix("Convert 'n + 1' to 'long'", false,
                         "script { fn q(n: int, m: long) -> boolean = <|>m > n + 1; }\na = ${ q(2, 3L) }\n",
                         "script { fn q(n: int, m: long) -> boolean = m > (n + 1).to<long>(); }\na = ${ q(2, 3L) }\n"),
-                new Fix("Write the value into the text", false,
+                new Fix("Write value into the text", false,
                         "script { fn q(n: int) -> string = <|>\"n: \" + n; }\na = ${ q(2) }\n",
                         "script { fn q(n: int) -> string = \"n: \\{n}\"; }\na = ${ q(2) }\n"),
-                new Fix("Write the value into the text", false,
+                new Fix("Write value into the text", false,
                         "a = ${ <|>self.b * 2 + \" pieces\" }\nb: int = 3\n",
                         "a = ${ \"\\{self.b * 2} pieces\" }\nb: int = 3\n"),
-                new Fix("Write the value into the text", false,
+                new Fix("Write value into the text", false,
                         "a = ${ <|>\"n: \" + self.n + self.m }\nn: int = 1\nm: int = 2\n",
                         "a = ${ \"n: \\{self.n}\\{self.m}\" }\nn: int = 1\nm: int = 2\n"),
-                new Fix("Write the value into the text", false,
+                new Fix("Write value into the text", false,
                         "a = ${ <|>\"n: \" + self.n + \" of \" + self.m + \".\" }\nn: int = 1\nm: int = 2\n",
                         "a = ${ \"n: \\{self.n} of \\{self.m}.\" }\nn: int = 1\nm: int = 2\n"),
-                new Fix("Write the value into the text", false,
+                new Fix("Write value into the text", false,
                         "a = ${ <|>self.n + 1 + \" of \" + self.m }\nn: int = 1\nm: int = 2\n",
                         "a = ${ \"\\{self.n + 1} of \\{self.m}\" }\nn: int = 1\nm: int = 2\n"),
-                new Fix("Write the value into the text", false,
+                new Fix("Write value into the text", false,
                         "a = ${ <|>\"Hi \" + self.s + self.n * 2 }\ns: string = \"x\"\nn: int = 1\n",
                         "a = ${ \"Hi \\{self.s}\\{self.n * 2}\" }\ns: string = \"x\"\nn: int = 1\n"),
-                new Fix("Write the 3 comment lines with `#`", false,
+                new Fix("Write 3 comment lines with '#'", false,
                         "port = 1\n// one\n  <|>//two\n//\nhost = 2\n",
                         "port = 1\n# one\n  # two\n#\nhost = 2\n"),
-                new Fix("Write the comment with `#`", false,
+                new Fix("Write comment with '#'", false,
                         "<|>// how many\nport = 1\n",
                         "# how many\nport = 1\n"),
-                new Fix("Write the comment with `#`", false,
+                new Fix("Write comment with '#'", false,
                         "port = 1\n  <|>//define later = 5\n",
                         "port = 1\n  # define later = 5\n"),
-                new Fix("Change the type to `long`", false,
+                new Fix("Change type to 'long'", false,
                         "port: int = <|>3000000000\n",
                         "port: long = 3000000000\n"),
-                new Fix("Change the type to `long`", false,
+                new Fix("Change type to 'long'", false,
                         "port: int = <|>5L\n",
                         "port: long = 5L\n"),
-                new Fix("Change the type to `long`", false,
+                new Fix("Change type to 'long'", false,
                         "a = ${ let n: int = <|>3000000000; n }\n",
                         "a = ${ let n: long = 3000000000; n }\n"),
                 new Fix("Create constant 'LIMIT'", false,
@@ -775,7 +783,7 @@ final class QuickFixServerTest {
                 new Fix("Create quantity type 'Health'", false,
                         "script {\n    const F: <|>Health = 1hp;\n}\na: Health = ${ F }\n",
                         "unit Health { hp = 1 }\n\nscript {\n    const F: Health = 1hp;\n}\na: Health = ${ F }\n"),
-                new Fix("Change to `None`", true, "a: int? = ${ <|>nil }\n", "a: int? = ${ None }\n"),
+                new Fix("Change to 'None'", true, "a: int? = ${ <|>nil }\n", "a: int? = ${ None }\n"),
                 new Fix("Create struct 'Zone'", false,
                         "script {\n    fn q(z: <|>Zone?) -> int = 1;\n}\na = ${ q(None) }\n",
                         "script {\n    fn q(z: Zone?) -> int = 1;\n\n    struct Zone { }\n}\na = ${ q(None) }\n"),
@@ -980,7 +988,7 @@ final class QuickFixServerTest {
                             todo()
                         ) }
                         """),
-                new Fix("Add the missing argument as `todo()`", false, """
+                new Fix("Add missing argument as 'todo()'", false, """
                         script { fn f(a: int, b: int) -> int = a + b; }
                         b: int = ${ f<|>(
                             1 // one
@@ -1010,19 +1018,19 @@ final class QuickFixServerTest {
                         "; how far\nz: <|>Zone = 5km\n", "unit Zone { km = 1 }\n\n; how far\nz: Zone = 5km\n"),
                 new Fix("Create struct 'Zone'", false, "z: <|>Zone = ${ todo() }\n",
                         "\nscript {\n    struct Zone { }\n}\n\nz: Zone = ${ todo() }\n"),
-                new Fix("Change to `app.lib::Shade`", true, "#include 'lib.xini'\nz: <|>Shade = Dark\n",
+                new Fix("Change to 'app.lib::Shade'", true, "#include 'lib.xini'\nz: <|>Shade = Dark\n",
                         "#include 'lib.xini'\nz: app.lib::Shade = Dark\n"),
-                new Fix("Change to `Zone`", false, "script { enum Zone { Fast } }\nz: <|>Zon = Fast\n",
+                new Fix("Change to 'Zone'", false, "script { enum Zone { Fast } }\nz: <|>Zon = Fast\n",
                         "script { enum Zone { Fast } }\nz: Zone = Fast\n"),
-                new Fix("Change to `Zone`", false, "unit Zone { km = 1 }\nz: List<<|>zone> = [5km]\n",
+                new Fix("Change to 'Zone'", false, "unit Zone { km = 1 }\nz: List<<|>zone> = [5km]\n",
                         "unit Zone { km = 1 }\nz: List<Zone> = [5km]\n"),
-                new Fix("Change the type to `int`", false, "z: <|>Zone = 1\n", "z: int = 1\n"),
-                new Fix("Change the type to `Map<string, int>`", false, "z: <|>Zone = { a = 1 }\n",
+                new Fix("Change type to 'int'", false, "z: <|>Zone = 1\n", "z: int = 1\n"),
+                new Fix("Change type to 'Map<string, int>'", false, "z: <|>Zone = { a = 1 }\n",
                         "z: Map<string, int> = { a = 1 }\n"),
-                new Fix("Change the type to `duration`", false, "z: <|>Zone = 5s\n", "z: duration = 5s\n"),
-                new Fix("Change the type to `long`", false, "z: <|>Zone = ${ 1L + 2L }\n",
+                new Fix("Change type to 'duration'", false, "z: <|>Zone = 5s\n", "z: duration = 5s\n"),
+                new Fix("Change type to 'long'", false, "z: <|>Zone = ${ 1L + 2L }\n",
                         "z: long = ${ 1L + 2L }\n"),
-                new Fix("Change to `Zed { a: 1, b: todo() }`", false,
+                new Fix("Change to 'Zed { a: 1, b: todo() }'", false,
                         "script { struct Zed { a: int, b: string } }\na: int = ${ let z = Zed::<|>new(1); z.a }\n",
                         "script { struct Zed { a: int, b: string } }\n"
                                 + "a: int = ${ let z = Zed { a: 1, b: todo() }; z.a }\n"),
@@ -1083,107 +1091,107 @@ final class QuickFixServerTest {
                                 + "        let extra: int = todo();\n        // The sum.\n"
                                 + "        n + k + extra\n    }\n}\n"
                                 + "a = ${ q(1) }\n"),
-                new Fix("Change to `s`", false, "t: duration = ${ <|>5sec }\n", "t: duration = ${ 5s }\n"),
-                new Fix("Move the unit out of the script", false,
+                new Fix("Change to 's'", false, "t: duration = ${ <|>5sec }\n", "t: duration = ${ 5s }\n"),
+                new Fix("Move unit out of the script", false,
                         "script {\n    <|>unit Health { hp = 1 }\n    fn q() -> int = 1;\n}\na = ${ q() }\n"
                                 + "h: Health = 3hp\n",
                         "unit Health { hp = 1 }\n\nscript {\n    fn q() -> int = 1;\n}\na = ${ q() }\n"
                                 + "h: Health = 3hp\n"),
-                new Fix("Add the missing argument as `todo()`", false,
+                new Fix("Add missing argument as 'todo()'", false,
                         "script { fn q(n: int, m: int) -> int = n + m; }\na: int = ${ <|>q(1) }\n",
                         "script { fn q(n: int, m: int) -> int = n + m; }\na: int = ${ q(1, todo()) }\n"),
-                new Fix("Remove the last argument", false,
+                new Fix("Remove last argument", false,
                         "script { fn q(n: int) -> int = n; }\na = ${ <|>q(1, 2) }\n",
                         "script { fn q(n: int) -> int = n; }\na = ${ q(1) }\n"),
-                new Fix("Change the type to `string`", false, "a = ${ let n: int = <|>\"x\"; n }\n",
+                new Fix("Change type to 'string'", false, "a = ${ let n: int = <|>\"x\"; n }\n",
                         "a = ${ let n: string = \"x\"; n }\n"),
-                new Fix("Change the type to `string`", false, "port: int = <|>\"many\"\n", "port: string = \"many\"\n"),
-                new Fix("Change the type to `string`", false, "port: int = <|>many\n", "port: string = many\n"),
-                new Fix("Change the type to `double`", false, "size: int = <|>1.5\n", "size: double = 1.5\n"),
-                new Fix("Change the type to `boolean`", false, "loud: int = <|>true\n", "loud: boolean = true\n"),
-                new Fix("Remove the arm that never runs", false,
+                new Fix("Change type to 'string'", false, "port: int = <|>\"many\"\n", "port: string = \"many\"\n"),
+                new Fix("Change type to 'string'", false, "port: int = <|>many\n", "port: string = many\n"),
+                new Fix("Change type to 'double'", false, "size: int = <|>1.5\n", "size: double = 1.5\n"),
+                new Fix("Change type to 'boolean'", false, "loud: int = <|>true\n", "loud: boolean = true\n"),
+                new Fix("Remove arm that never runs", false,
                         "a = ${ match 1 { 1 => 2, _ => 3, <|>4 => 5 } }\n", "a = ${ match 1 { 1 => 2, _ => 3 } }\n"),
-                new Fix("Remove the second `port`", false, "port = 1\n<|>port = 2\nb = 3\n", "port = 1\nb = 3\n"),
-                new Fix("Change to `5s`", false, "timeout: duration = <|>5\n", "timeout: duration = 5s\n"),
-                new Fix("Change to `float`", false,
+                new Fix("Remove second 'port'", false, "port = 1\n<|>port = 2\nb = 3\n", "port = 1\nb = 3\n"),
+                new Fix("Change to '5s'", false, "timeout: duration = <|>5\n", "timeout: duration = 5s\n"),
+                new Fix("Change to 'float'", false,
                         "script { fn q(x: <|>Float) -> float = x; }\na = ${ q(1.5f) }\n",
                         "script { fn q(x: float) -> float = x; }\na = ${ q(1.5f) }\n"),
-                new Fix("Remove the second `port`", false,
+                new Fix("Remove second 'port'", false,
                         "secret port: int = 1\nsecret <|>port: int = 2\n", "secret port: int = 1\n"),
-                new Fix("Remove the second `b`", false,
+                new Fix("Remove second 'b'", false,
                         "m: Map<string, int> = { b = 1, <|>b = 2 }\n", "m: Map<string, int> = { b = 1 }\n"),
-                new Fix("Remove the second `a.b`", false, "a.b = 1\n<|>a.b = 2\n", "a.b = 1\n"),
-                new Fix("Remove the second `half`", false,
+                new Fix("Remove second 'a.b'", false, "a.b = 1\n<|>a.b = 2\n", "a.b = 1\n"),
+                new Fix("Remove second 'half'", false,
                         "fn half(n: int) -> int = n\n<|>fn half(n: int) -> int = n / 2\n",
                         "fn half(n: int) -> int = n\n"),
                 new Fix("Create function 'check'", false,
                         "script {\n    fn q(n: int) -> int { <|>check(n); n }\n}\na = ${ q(-4) }\n",
                         "script {\n    fn q(n: int) -> int { check(n); n }\n\n    fn check(n: int) { todo(); }\n}\n"
                                 + "a = ${ q(-4) }\n"),
-                new Fix("Remove the arm that never runs", false,
+                new Fix("Remove arm that never runs", false,
                         "a = ${ match 1 { 1 => 2, <|>1 => 3, _ => 4 } }\n", "a = ${ match 1 { 1 => 2, _ => 4 } }\n"),
-                new Fix("Remove the arm that never runs", false,
+                new Fix("Remove arm that never runs", false,
                         "a = ${\n    match 1 {\n        1 => 2,\n        <|>1 => 3,\n        _ => 4,\n    }\n}\n",
                         "a = ${\n    match 1 {\n        1 => 2,\n        _ => 4,\n    }\n}\n"),
-                new Fix("Remove the arm that never runs", false,
+                new Fix("Remove arm that never runs", false,
                         "a = ${\n    match 1 {\n        _ => 3,\n        <|>4 => 5,\n    }\n}\n",
                         "a = ${\n    match 1 {\n        _ => 3,\n    }\n}\n"),
-                new Fix("Remove the arm that never runs", false,
+                new Fix("Remove arm that never runs", false,
                         "a = ${\n    match 1 {\n        _ => 3,\n        <|>4 => 5\n    }\n}\n",
                         "a = ${\n    match 1 {\n        _ => 3,\n    }\n}\n"),
-                new Fix("Change to `string`", false,
+                new Fix("Change to 'string'", false,
                         "script { fn q(n: <|>String?) -> string? = n; }\na = ${ q(None) }\n",
                         "script { fn q(n: string?) -> string? = n; }\na = ${ q(None) }\n"),
-                new Fix("Change to `int`", false,
+                new Fix("Change to 'int'", false,
                         "script { fn q(n: <|>Integer?) -> int? = n; }\na = ${ q(None) }\n",
                         "script { fn q(n: int?) -> int? = n; }\na = ${ q(None) }\n"),
-                new Fix("Move the unit out of the script", false,
+                new Fix("Move unit out of the script", false,
                         "script {\n    fn q() -> int = 1;\n\n    // About it.\n    /// More.\n    <|>unit Health {\n"
                                 + "        hp = 1,\n        big = 20\n    } // Points.\n}\n"
                                 + "a = ${ q() }\nh: Health = 3hp\n",
                         "# About it.\n# More.\n# Points.\nunit Health {\n    hp = 1,\n    big = 20\n}\n\n"
                                 + "script {\n    fn q() -> int = 1;\n}\na = ${ q() }\nh: Health = 3hp\n"),
-                new Fix("Move the unit out of the script", false,
+                new Fix("Move unit out of the script", false,
                         "#module app.own\nscript {\n    /// More.\n    pub <|>unit Health { hp = 1 }\n"
                                 + "    fn q() -> int = 1;\n}\na = ${ q() }\nh: Health = 3hp\n",
                         "#module app.own\n# More.\npub unit Health { hp = 1 }\n\n"
                                 + "script {\n    fn q() -> int = 1;\n}\na = ${ q() }\nh: Health = 3hp\n"),
-                new Fix("Change to `self.port`", false,
+                new Fix("Change to 'self.port'", false,
                         "port = 1\ndeprecated(\"Replaced by `port`.\") old = 2\na = ${ self.<|>old }\n",
                         "port = 1\ndeprecated(\"Replaced by `port`.\") old = 2\na = ${ self.port }\n"),
-                new Fix("Change the type to `double`", false,
+                new Fix("Change type to 'double'", false,
                         "base: double = 1.5\nprice: decimal = ${ <|>self.base }\n",
                         "base: double = 1.5\nprice: double = ${ self.base }\n"),
-                new Fix("Change the type of `base` to `decimal`", false,
+                new Fix("Change type of 'base' to 'decimal'", false,
                         "base: double = 1.5\nprice: decimal = ${ <|>self.base }\n",
                         "base: decimal = 1.5\nprice: decimal = ${ self.base }\n"),
-                new Fix("Change to `self.port`", false,
+                new Fix("Change to 'self.port'", false,
                         "port = 1\ndeprecated(\"use `port`\") old = 2\na = ${ self.<|>old }\n",
                         "port = 1\ndeprecated(\"use `port`\") old = 2\na = ${ self.port }\n"),
-                new Fix("Add a value and remove `required`", false, "required <|>port: int\n",
+                new Fix("Add value and remove 'required'", false, "required <|>port: int\n",
                         "port: int = ${ todo() }\n"),
-                new Fix("Add a value and remove `required`", false,
+                new Fix("Add value and remove 'required'", false,
                         "[s]\n; the port\n  required <|>port: int ; of the server\nx = 1\n",
                         "[s]\n; the port\n  port: int = ${ todo() } ; of the server\nx = 1\n"),
-                new Fix("Add a value and remove `required`", false, "secret  required <|>port: string",
+                new Fix("Add value and remove 'required'", false, "secret  required <|>port: string",
                         "secret  port: string = ${ todo() }"),
-                new Fix("Change to `5`", false, "port: int = <|>\"5\"\n",
+                new Fix("Change to '5'", false, "port: int = <|>\"5\"\n",
                         "port: int = 5\n"),
-                new Fix("Change to `-5`", false, "port: long = <|>'-5' ; low\n",
+                new Fix("Change to '-5'", false, "port: long = <|>'-5' ; low\n",
                         "port: long = -5 ; low\n"),
-                new Fix("Change to `5.5`", false, "port: decimal = <|>\"5.5\"\n",
+                new Fix("Change to '5.5'", false, "port: decimal = <|>\"5.5\"\n",
                         "port: decimal = 5.5\n"),
-                new Fix("Change to `true`", false, "on: boolean = <|>\"true\"\n",
+                new Fix("Change to 'true'", false, "on: boolean = <|>\"true\"\n",
                         "on: boolean = true\n"),
-                new Fix("Change to `5s`", false, "wait: duration = <|>\"5s\"\n",
+                new Fix("Change to '5s'", false, "wait: duration = <|>\"5s\"\n",
                         "wait: duration = 5s\n"),
-                new Fix("Change to `5`", false, "port: int = <|>5.0\n",
+                new Fix("Change to '5'", false, "port: int = <|>5.0\n",
                         "port: int = 5\n"),
-                new Fix("Change to `5`", false, "port: long = ${ let n: long = <|>\"5\"; n }\n",
+                new Fix("Change to '5'", false, "port: long = ${ let n: long = <|>\"5\"; n }\n",
                         "port: long = ${ let n: long = 5; n }\n"),
-                new Fix("Change to `5`", false, "port: int = ${ let n: int = <|>5.0; n }\n",
+                new Fix("Change to '5'", false, "port: int = ${ let n: int = <|>5.0; n }\n",
                         "port: int = ${ let n: int = 5; n }\n"),
-                new Fix("Change to `5s`", false,
+                new Fix("Change to '5s'", false,
                         "script { fn f(n: duration) -> duration = n; }\na = ${ f(<|>\"5s\") }\n",
                         "script { fn f(n: duration) -> duration = n; }\na = ${ f(5s) }\n"));
     }
@@ -1275,6 +1283,31 @@ final class QuickFixServerTest {
         }
     }
 
+    @ParameterizedTest(name = "[{index}] {0}: {1}")
+    @DisplayName("an unknown name in a script has a quick fix for every name that its message suggests")
+    @CsvSource(delimiter = '~', quoteCharacter = '^', value = {
+            "XINI2201 ~ a: int = ${ let count = 1; <|>cuont }",
+            "XINI2202 ~ script { struct Point { x: int } fn f(p: <|>Piont) -> int = 1; }",
+            "XINI2209 ~ a: string = ${ 1.<|>to_strin() }",
+            "XINI2209 ~ script { enum Mode { Fast } }\\na: int = ${ let m = Mode::<|>Fats; 1 }",
+            "XINI2209 ~ script { struct Point { width: int } }\\na: int = ${ Point { width: 1 }.<|>widht }",
+            "XINI2310 ~ script { struct Point { width: int } }\\na: int = ${ Point { <|>widht: 1 }.width }",
+            "XINI2501 ~ port = 1\\na: int = ${ self.<|>prot }",
+            "XINI2513 ~ #include 'lib.xini'\\nscript { use <|>app.lbi::helper; }"})
+    void suggested(@NotNull final String code, @NotNull final String lines) {
+        final String marked = HEAD + lines.replace("\\n", "\n") + "\n";
+        final String text = marked.replace("<|>", "");
+        try (LspTestClient client = start(text)) {
+            final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
+            final LspDiagnostic mistake = shown.stream().filter(one -> code.equals(one.code())).findFirst()
+                    .orElseThrow();
+            final Matcher meant = Pattern.compile("help: did you mean `([^`]+)`\\?").matcher(mistake.message());
+            assertThat(meant.find()).as(mistake.message()).isTrue();
+            assertThat(actions(client, text, marked.indexOf("<|>"), "", List.of(mistake)))
+                    .extracting(LspCodeAction::title).contains("Change to '" + meant.group(1) + "'");
+        }
+    }
+
     @Test
     @DisplayName("a similar name stands above the declarations of an unknown one")
     void similarNameFirst() {
@@ -1282,7 +1315,7 @@ final class QuickFixServerTest {
         try (LspTestClient client = start(text)) {
             final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
             assertThat(actions(client, text, text.indexOf("shiping"), "", shown)).extracting(LspCodeAction::title)
-                    .containsExactly("Change to `shipping`", "Create function 'shiping'");
+                    .containsExactly("Change to 'shipping'", "Create function 'shiping'");
         }
     }
 
@@ -1294,24 +1327,24 @@ final class QuickFixServerTest {
     @NotNull
     static Stream<Arguments> unsureMistakes() {
         return Stream.of(
-                Arguments.of(HEAD + "a: int = ${ let n: int = <|>3000000000; n }\n", "Change the type"),
-                Arguments.of(HEAD + "port: int = <|>99999999999999999999\n", "Change the type"),
+                Arguments.of(HEAD + "a: int = ${ let n: int = <|>3000000000; n }\n", "Change type"),
+                Arguments.of(HEAD + "port: int = <|>99999999999999999999\n", "Change type"),
                 Arguments.of(HEAD + "script { fn q(n: int, m: float) -> float = <|>n * m; }\n", "Convert"),
                 Arguments.of(HEAD + "script { fn q(n: int, m: double) -> int = <|>n * m; }\n", "Convert"),
                 Arguments.of(HEAD + "script { fn q(n: int, s: string) -> boolean = <|>n == s; }\n", "Convert"),
                 Arguments.of(HEAD + "script { fn q(n: int) -> string = <|>\"n: \" /* keep */ + n; }\n",
-                        "Write the value"),
-                Arguments.of(HEAD + "script { fn q(n: int, s: string) -> string = <|>s + n; }\n", "Write the value"),
+                        "Write value"),
+                Arguments.of(HEAD + "script { fn q(n: int, s: string) -> string = <|>s + n; }\n", "Write value"),
                 Arguments.of(HEAD + "a = ${ <|>\"n: \" + self.n /* keep */ + self.m }\nn: int = 1\nm: int = 2\n",
-                        "Write the value"),
-                Arguments.of(HEAD + "a = ${ <|>\"n: $\" + \"{\" + self.n }\nn: int = 1\n", "Write the value"),
-                Arguments.of(HEAD + "a = ${ <|>\"n: \" + self.n - 1 }\nn: int = 1\n", "Write the value"),
-                Arguments.of(HEAD + "<|>// one\nport = 1\n// two\n", "Write the 2 comment"),
-                Arguments.of(HEAD + "script { fn q() { <|>var = 1; } }\n", "Declare the variable"),
-                Arguments.of(HEAD + "a: int = <|>5 // five\n", "Write the comment"),
-                Arguments.of("#xini 1\n<|>required port: int\n", "Add a value"),
-                Arguments.of(HEAD + "<|>required [s]\n", "Add a value"),
-                Arguments.of(HEAD + "<|>required port: int\n#if DEBUG == 1\nport = 1\n#endif\n", "Add a value"),
+                        "Write value"),
+                Arguments.of(HEAD + "a = ${ <|>\"n: $\" + \"{\" + self.n }\nn: int = 1\n", "Write value"),
+                Arguments.of(HEAD + "a = ${ <|>\"n: \" + self.n - 1 }\nn: int = 1\n", "Write value"),
+                Arguments.of(HEAD + "<|>// one\nport = 1\n// two\n", "Write 2 comment"),
+                Arguments.of(HEAD + "script { fn q() { <|>var = 1; } }\n", "Declare variable"),
+                Arguments.of(HEAD + "a: int = <|>5 // five\n", "Write comment"),
+                Arguments.of("#xini 1\n<|>required port: int\n", "Add value"),
+                Arguments.of(HEAD + "<|>required [s]\n", "Add value"),
+                Arguments.of(HEAD + "<|>required port: int\n#if DEBUG == 1\nport = 1\n#endif\n", "Add value"),
                 Arguments.of(HEAD + "port: int = <|>\"007\"\n", "Change to"),
                 Arguments.of(HEAD + "port: int = <|>\"99999999999\"\n", "Change to"),
                 Arguments.of(HEAD + "port: int = <|>\"\\u0035\"\n", "Change to"),
@@ -1325,12 +1358,12 @@ final class QuickFixServerTest {
                         "Allow no value"),
                 Arguments.of(HEAD + "<|>host: string\nd: string = ${ \"http://\" + self.host }\n", "Allow no value"),
                 Arguments.of(HEAD + "script { enum M { Fast, Slow } fn q(m: M) -> int = "
-                        + "match m { fast => 1, <|>M::Slow => 2 }; }\na = ${ q(M::Fast) }\n", "Remove the arm"),
+                        + "match m { fast => 1, <|>M::Slow => 2 }; }\na = ${ q(M::Fast) }\n", "Remove arm"),
                 Arguments.of(HEAD + "deprecated(\"a\") port = 1\n<|>deprecated(\"b\") port = 2\n",
-                        "Remove the second"),
+                        "Remove second"),
                 Arguments.of(HEAD + "m: <|>String = Fast\n", "Create"),
                 Arguments.of(HEAD + "size: int = <|>1.5\n#if DEBUG == 1\nb: int = ${ self.size }\n#endif\n",
-                        "Change the type"),
+                        "Change type"),
                 Arguments.of(HEAD + "z: <|>zone = 1\n", "Create"),
                 Arguments.of(HEAD + "a: List<<|>Mode> = [Fast]\n", "Create"),
                 Arguments.of(HEAD + "z: <|>Zone = 1\n", "Create"),
@@ -1356,26 +1389,26 @@ final class QuickFixServerTest {
                 Arguments.of(HEAD + "a = ${ [1, 2]. /* all */ <|>total() }\n", "Create function"),
                 Arguments.of(HEAD + "t: duration = ${ <|>5parsec }\n", "Change to"),
                 Arguments.of(HEAD + "script { unit <|>Health { hp = 1 } const F: Health = 1hp; }\na = 1\n", "Create"),
-                Arguments.of(HEAD + "a = ${ match 1 { _ => 3, /* why */ <|>4 => 5 } }\n", "Remove the arm"),
+                Arguments.of(HEAD + "a = ${ match 1 { _ => 3, /* why */ <|>4 => 5 } }\n", "Remove arm"),
                 Arguments.of(HEAD + "script { fn q(n: int) -> int = n; }\na = ${ <|>q(1, /* why */ 2) }\n", "Remove"),
-                Arguments.of(HEAD + "a = ${ let n: int = <|>\"x\"; n + 1 }\n", "Change the type"),
-                Arguments.of(HEAD + "a: int = <|>[1, 2]\n", "Change the type"),
-                Arguments.of(HEAD + "a: int = <|>1.5\nscript { fn q() -> int = root.a; }\n", "Change the type"),
+                Arguments.of(HEAD + "a = ${ let n: int = <|>\"x\"; n + 1 }\n", "Change type"),
+                Arguments.of(HEAD + "a: int = <|>[1, 2]\n", "Change type"),
+                Arguments.of(HEAD + "a: int = <|>1.5\nscript { fn q() -> int = root.a; }\n", "Change type"),
                 Arguments.of(HEAD + "deprecated(\"use `gone`\") old = 2\na = ${ self.<|>old }\n", "Change to"),
                 Arguments.of(HEAD + "p = 1\nq = 1\ndeprecated(\"use `p` or `q`\") old = 2\na = ${ self.<|>old }\n",
                         "Change to"),
-                Arguments.of(HEAD + "port = 1\n#if DEBUG == 1\n<|>port = 2\n#endif\n", "Remove the second"),
-                Arguments.of(HEAD + "password = \"one\"\n<|>secret password = \"two\"\n", "Remove the second"),
-                Arguments.of(HEAD + "timeout = 5\n<|>timeout: duration = 5s\n", "Remove the second"),
-                Arguments.of(HEAD + "timeout: duration = 5s\n<|>timeout = 5\n", "Remove the second"),
-                Arguments.of(HEAD + "fn q(n: int) -> int = n\n<|>fn q() -> int = 2\n", "Remove the second"),
+                Arguments.of(HEAD + "port = 1\n#if DEBUG == 1\n<|>port = 2\n#endif\n", "Remove second"),
+                Arguments.of(HEAD + "password = \"one\"\n<|>secret password = \"two\"\n", "Remove second"),
+                Arguments.of(HEAD + "timeout = 5\n<|>timeout: duration = 5s\n", "Remove second"),
+                Arguments.of(HEAD + "timeout: duration = 5s\n<|>timeout = 5\n", "Remove second"),
+                Arguments.of(HEAD + "fn q(n: int) -> int = n\n<|>fn q() -> int = 2\n", "Remove second"),
                 Arguments.of(HEAD + "script { enum M { Fast, Slow } fn q(m: M) -> int = "
-                        + "match m { Fast => 1, <|>M::Slow => 2 }; }\na = ${ q(M::Fast) }\n", "Remove the arm"),
+                        + "match m { Fast => 1, <|>M::Slow => 2 }; }\na = ${ q(M::Fast) }\n", "Remove arm"),
                 Arguments.of(HEAD + "script { struct P { name: <|>String } }\na = 1\n", "Create"),
                 Arguments.of(HEAD + "script { fn q(n: <|>Integer) -> int = 1; }\na = 1\n", "Create"),
                 Arguments.of(HEAD + "script {\n    /* About it. */\n    <|>unit Health { hp = 1 }\n}\n"
                         + "h: Health = 3hp\n",
-                        "Move the unit"),
+                        "Move unit"),
                 Arguments.of(HEAD + "script { fn q<T>(n: <|>T) -> int = 1; }\na = 1\n", "Create"),
                 Arguments.of(HEAD + "script { const F: <|>Health = 1hp; }\na = 1\n", "Create struct"),
                 Arguments.of(HEAD + "script { fn q(h: <|>Health) -> int = 1; }\na = ${ q(1hp) }\n",
@@ -1404,7 +1437,7 @@ final class QuickFixServerTest {
         try (LspTestClient client = start(text)) {
             final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
             assertThat(actions(client, text, text.lastIndexOf("port"), "", shown)).singleElement()
-                    .satisfies(one -> assertThat(one.title()).isEqualTo("Remove the second `port`"))
+                    .satisfies(one -> assertThat(one.title()).isEqualTo("Remove second 'port'"))
                     .satisfies(one -> assertThat(apply(text, one)).isEqualTo("#xini 1\nport = 1\n"));
         }
     }
@@ -1420,7 +1453,7 @@ final class QuickFixServerTest {
             client.open("file:///w/c.xini", "xini", HEAD + include + "\n" + line + "\n");
 
             assertThat(actions(client, text, text.indexOf("size: int"), "", shown).stream()
-                    .anyMatch(one -> one.title().equals("Allow no value with `?`"))).isEqualTo(isOffered);
+                    .anyMatch(one -> one.title().equals("Allow no value with '?'"))).isEqualTo(isOffered);
         }
     }
 
@@ -1548,9 +1581,9 @@ final class QuickFixServerTest {
                     .map(LspCodeAction::title).toList();
 
             assertThat(titles).isNotEmpty();
-            assertThat(titles.getFirst().equals("Change to `" + name + "`")).as(titles.toString())
+            assertThat(titles.getFirst().equals("Change to '" + name + "'")).as(titles.toString())
                     .isEqualTo(isOffered);
-            assertThat(titles.contains("Change to `" + name + "`")).isEqualTo(isOffered);
+            assertThat(titles.contains("Change to '" + name + "'")).isEqualTo(isOffered);
         }
     }
 
@@ -1564,7 +1597,7 @@ final class QuickFixServerTest {
             client.open("file:///w/c.xini", "xini", HEAD + include + "\nother = 3\n");
 
             assertThat(actions(client, text, text.indexOf("size: int"), "", shown).stream()
-                    .anyMatch(one -> one.title().equals("Add a value and remove `required`"))).isEqualTo(isOffered);
+                    .anyMatch(one -> one.title().equals("Add value and remove 'required'"))).isEqualTo(isOffered);
         }
     }
 
@@ -1603,7 +1636,7 @@ final class QuickFixServerTest {
 
                 final int offset = text.indexOf(line.contains("5L") ? "5L" : "1.5");
                 assertThat(actions(client, uri, text, offset, offset, "", shown).stream()
-                        .anyMatch(one -> one.title().startsWith("Change the type to"))).isEqualTo(isOffered);
+                        .anyMatch(one -> one.title().startsWith("Change type to"))).isEqualTo(isOffered);
             }
         }
     }
@@ -1792,7 +1825,7 @@ final class QuickFixServerTest {
                                          @NotNull final String text) {
         final int offset = text.indexOf("1.5");
         return actions(client, folder.resolve("a.xini").toUri().toString(), text, offset, offset, "", List.of())
-                .stream().anyMatch(one -> one.title().startsWith("Change the type to"));
+                .stream().anyMatch(one -> one.title().startsWith("Change type to"));
     }
 
     @Test
@@ -2051,7 +2084,7 @@ final class QuickFixServerTest {
                 client.open(URI, "xini", text);
                 final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
                 assertThat(actions(client, text, 0, text.length(), "", shown)).extracting(LspCodeAction::title)
-                        .filteredOn(title -> title.startsWith("Remove the second")).hasSize(step == 0 ? 2 : 1);
+                        .filteredOn(title -> title.startsWith("Remove second")).hasSize(step == 0 ? 2 : 1);
             }
         }
     }
@@ -2107,16 +2140,16 @@ final class QuickFixServerTest {
             final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
             for (int round = 0; round < 2; round++) {
                 assertThat(actions(client, text, text.indexOf("\"5\""), "", shown)).extracting(LspCodeAction::title)
-                        .containsExactly("Change the type to `string`", "Change to `5`");
+                        .containsExactly("Change type to 'string'", "Change to '5'");
                 assertThat(actions(client, text, text.indexOf("\"true\""), "", shown))
                         .extracting(LspCodeAction::title)
-                        .containsExactly("Change the type to `string`", "Change to `true`");
+                        .containsExactly("Change type to 'string'", "Change to 'true'");
             }
             // now another place needs the type of the first key
             final String edited = text.replace("[b]\n", "[b]\nsum: int = ${ root.a.port + 1 }\n");
             client.change(URI, List.of(new LspContentChange(null, edited)));
             assertThat(actions(client, edited, edited.indexOf("\"5\""), "", client.awaitDiagnostics(URI)
-                    .diagnostics())).extracting(LspCodeAction::title).containsExactly("Change to `5`");
+                    .diagnostics())).extracting(LspCodeAction::title).containsExactly("Change to '5'");
         }
     }
 
@@ -2127,7 +2160,7 @@ final class QuickFixServerTest {
         try (LspTestClient client = start(text)) {
             final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
             final LspCodeAction action = actions(client, text, text.indexOf("max"), "", shown).stream()
-                    .filter(one -> one.title().startsWith("Add the missing")).findFirst().orElseThrow();
+                    .filter(one -> one.title().startsWith("Add missing")).findFirst().orElseThrow();
             final String changed = apply(text, action);
             assertThat(changed).isEqualTo(HEAD + "a = ${ max(1, todo()) }\n");
 
@@ -2144,10 +2177,10 @@ final class QuickFixServerTest {
         try (LspTestClient client = start(text)) {
             final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
             assertThat(actions(client, text, text.indexOf("q(1"), "", shown)).filteredOn(
-                    one -> one.title().startsWith("Remove the last")).singleElement()
+                    one -> one.title().startsWith("Remove last")).singleElement()
                     .satisfies(one -> assertThat(apply(text, one)).endsWith("a = ${ q(q(1), 3) }\n"));
             assertThat(actions(client, text, text.indexOf("q(q"), "", shown)).filteredOn(
-                    one -> one.title().startsWith("Remove the last")).singleElement()
+                    one -> one.title().startsWith("Remove last")).singleElement()
                     .satisfies(one -> assertThat(apply(text, one)).endsWith("a = ${ q(q(1, 2)) }\n"));
         }
     }
@@ -2177,8 +2210,8 @@ final class QuickFixServerTest {
             final List<String> titles = actions(client, text, text.indexOf("n = 2"), "", shown).stream()
                     .map(LspCodeAction::title).toList();
 
-            assertThat(titles).contains("Change to `_n`");
-            assertThat(titles.contains("Remove the variable `n`")).isEqualTo(isOffered);
+            assertThat(titles).contains("Change to '_n'");
+            assertThat(titles.contains("Remove unused variable 'n'")).isEqualTo(isOffered);
         }
     }
 
@@ -2189,15 +2222,15 @@ final class QuickFixServerTest {
         try (LspTestClient client = start(text)) {
             final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
             final LspCodeAction first = actions(client, text, text.indexOf("n = m"), "", shown).stream()
-                    .filter(one -> one.title().equals("Remove the variable `n`")).findFirst().orElseThrow();
+                    .filter(one -> one.title().equals("Remove unused variable 'n'")).findFirst().orElseThrow();
             final String between = apply(text, first);
             assertThat(between).isEqualTo(HEAD + "a = ${ let m = 1; 3 }\n");
 
             client.change(URI, List.of(new LspContentChange(null, between)));
             final List<LspDiagnostic> left = client.awaitDiagnostics(URI).diagnostics();
-            assertThat(left).extracting(LspDiagnostic::message).containsExactly("unused variable `m`");
+            assertThat(left).extracting(LspDiagnostic::message).containsExactly("variable `m` is never used");
             final LspCodeAction second = actions(client, between, between.indexOf("m = 1"), "", left).stream()
-                    .filter(one -> one.title().equals("Remove the variable `m`")).findFirst().orElseThrow();
+                    .filter(one -> one.title().equals("Remove unused variable 'm'")).findFirst().orElseThrow();
             assertThat(apply(between, second)).isEqualTo(HEAD + "a = ${ 3 }\n");
         }
     }
@@ -2216,7 +2249,7 @@ final class QuickFixServerTest {
         try (LspTestClient client = start(text)) {
             final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
             final LspCodeAction action = actions(client, text, text.indexOf("Box()"), "", shown).stream()
-                    .filter(one -> one.title().equals("Remove the function `Box`")).findFirst().orElseThrow();
+                    .filter(one -> one.title().equals("Remove unused function 'Box'")).findFirst().orElseThrow();
 
             assertThat(apply(text, action)).isEqualTo(HEAD + """
                     script {
@@ -2236,7 +2269,7 @@ final class QuickFixServerTest {
             final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
 
             assertThat(actions(client, text, text.indexOf("n = 2"), "", shown)).extracting(LspCodeAction::title)
-                    .startsWith("Remove the variable `n`", "Change to `_n`");
+                    .startsWith("Remove unused variable 'n'", "Change to '_n'");
             assertThat(actions(client, text, 0, "source.fixAll", List.of())).isEmpty();
         }
     }
@@ -2248,7 +2281,7 @@ final class QuickFixServerTest {
         try (LspTestClient client = start(text)) {
             final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
             final LspCodeAction action = actions(client, text, text.indexOf("S:"), "", shown).stream()
-                    .filter(one -> one.title().equals("Remove the constant `S`")).findFirst().orElseThrow();
+                    .filter(one -> one.title().equals("Remove unused constant 'S'")).findFirst().orElseThrow();
 
             assertThat(apply(text, action)).isEqualTo(HEAD
                     + "script {\n    type ZoneName = string;\n}\na = 1\n");
@@ -2263,7 +2296,7 @@ final class QuickFixServerTest {
             assertThat(client.awaitDiagnostics(URI).diagnostics()).hasSize(1);
             final LspCodeAction action = actions(client, text, 0, "", List.of()).getFirst();
 
-            assertThat(action.title()).isEqualTo("Add `#xini 1` as the first line");
+            assertThat(action.title()).isEqualTo("Add '#xini 1' as first line");
             assertThat(apply(text, action)).isEqualTo("#xini 1\na = 1\n");
         }
     }
@@ -2349,13 +2382,13 @@ final class QuickFixServerTest {
     @ParameterizedTest(name = "{0}")
     @DisplayName("a file that begins with a comment, or has no place for a new item, has its other fixes")
     @CsvSource(delimiter = '|', value = {
-            "#!/usr/bin/xini\\n#xini 1\\nname: strin = \"a\"\\n | strin | Change to `string`",
+            "#!/usr/bin/xini\\n#xini 1\\nname: strin = \"a\"\\n | strin | Change to 'string'",
             "; Server settings of the shop\\n; Do not edit by hand\\n[server]\\nport = 8080\\nname: strin = \"a\"\\n"
-                    + "| strin | Change to `string`",
+                    + "| strin | Change to 'string'",
             "; my file\\n#xini 1\\n#scripts allow\\nfn f(n: int) -> int = n\\nname: strin = \"a\"\\n | strin "
-                    + "| Change to `string`",
-            "#xini 1\\n#scripts allow\\n#scripts allow\\nname: strin = ${ double(2) }\\n | strin | Change to `string`",
-            "; my file\\n#xini 1\\n#scripts allow\\nname: strin = ${ Color::Red }\\n | strin | Change to `string`"})
+                    + "| Change to 'string'",
+            "#xini 1\\n#scripts allow\\n#scripts allow\\nname: strin = ${ double(2) }\\n | strin | Change to 'string'",
+            "; my file\\n#xini 1\\n#scripts allow\\nname: strin = ${ Color::Red }\\n | strin | Change to 'string'"})
     void behindComment(@NotNull final String written, @NotNull final String word, @NotNull final String title) {
         final String text = written.replace("\\n", "\n");
         try (LspTestClient client = start(text)) {
@@ -2393,14 +2426,14 @@ final class QuickFixServerTest {
 
     @ParameterizedTest(name = "{0}")
     @DisplayName("a `#xini` line that is not the first one moves to the top")
-    @CsvSource(delimiter = '|', value = {
-            "; my file\\n#xini 1\\na = 1\\n | Move `#xini` to the top | #xini 1\\n; my file\\na = 1\\n",
-            "; my file\\r\\n#xini 1\\r\\na = 1\\r\\n | Move `#xini` to the top "
+    @CsvSource(delimiter = '|', quoteCharacter = '^', value = {
+            "; my file\\n#xini 1\\na = 1\\n | Move '#xini' to the top | #xini 1\\n; my file\\na = 1\\n",
+            "; my file\\r\\n#xini 1\\r\\na = 1\\r\\n | Move '#xini' to the top "
                     + "| #xini 1\\r\\n; my file\\r\\na = 1\\r\\n",
-            "\uFEFF; my file\\n#xini 1 | Move `#xini` to the top | \uFEFF#xini 1\\n; my file\\n",
-            "#!/usr/bin/xini\\n; my file\\n  #xini 1\\na = 1\\n | Move `#xini` to the top "
+            "\uFEFF; my file\\n#xini 1 | Move '#xini' to the top | \uFEFF#xini 1\\n; my file\\n",
+            "#!/usr/bin/xini\\n; my file\\n  #xini 1\\na = 1\\n | Move '#xini' to the top "
                     + "| #!/usr/bin/xini\\n#xini 1\\n; my file\\na = 1\\n",
-            "'  #xini 1\\na = 1\\n' | Remove the indentation of `#xini` | #xini 1\\na = 1\\n"})
+            "^  #xini 1\\na = 1\\n^ | Remove indentation of '#xini' | #xini 1\\na = 1\\n"})
     void marker(@NotNull final String before, @NotNull final String title, @NotNull final String after) {
         final String text = before.replace("\\n", "\n").replace("\\r", "\r");
         try (LspTestClient client = start(text)) {
@@ -2420,7 +2453,7 @@ final class QuickFixServerTest {
         try (LspTestClient client = start(text)) {
             client.awaitDiagnostics(URI);
             assertThat(actions(client, text, text.lastIndexOf("#xini"), "quickfix", List.of()))
-                    .extracting(LspCodeAction::title).doesNotContain("Move `#xini` to the top");
+                    .extracting(LspCodeAction::title).doesNotContain("Move '#xini' to the top");
         }
     }
 
@@ -2436,7 +2469,7 @@ final class QuickFixServerTest {
             final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
 
             assertThat(actions(client, text, text.indexOf("Health"), "", shown)).extracting(LspCodeAction::title)
-                    .contains("Remove the quantity type `Health`");
+                    .contains("Remove unused quantity type 'Health'");
         }
     }
 
@@ -2482,7 +2515,7 @@ final class QuickFixServerTest {
 
             final List<LspCodeAction> offered = actions(client, text, text.indexOf("Wight ="), "quickfix", List.of());
             assertThat(offered).extracting(LspCodeAction::title)
-                    .containsExactly("Change to `app.u::Weight` from 'u.xini'", "Change to `Wights`",
+                    .containsExactly("Change to 'app.u::Weight' from 'u.xini'", "Change to 'Wights'",
                             "Create quantity type 'Wight'");
             assertThat(apply(text, offered.getFirst())).contains("m: app.u::Weight = 5kg");
         }
@@ -2552,7 +2585,7 @@ final class QuickFixServerTest {
             final List<LspCodeAction> actions = actions(client, text, text.indexOf("helper"),
                     text.lastIndexOf("helper") + 1, "quickfix", shown);
 
-            assertThat(actions).extracting(LspCodeAction::title).containsExactly("Add `use app.lib::helper;`",
+            assertThat(actions).extracting(LspCodeAction::title).containsExactly("Add 'use app.lib::helper;'",
                     "Create function 'helper'");
             assertThat(actions).allSatisfy(action -> assertThat(action.diagnostics()).hasSize(2));
         }
@@ -2566,7 +2599,7 @@ final class QuickFixServerTest {
             client.awaitDiagnostics(URI);
             final LspCodeAction action = actions(client, text, text.indexOf("${"), "", List.of()).getFirst();
 
-            assertThat(action.title()).isEqualTo("Request script execution with `#scripts allow` "
+            assertThat(action.title()).isEqualTo("Request script execution with '#scripts allow' "
                     + "(the host must still grant it)");
             assertThat(action.kind()).isEqualTo("quickfix.scripts.allow");
             assertThat(action.isPreferred()).isNotEqualTo(Boolean.TRUE);

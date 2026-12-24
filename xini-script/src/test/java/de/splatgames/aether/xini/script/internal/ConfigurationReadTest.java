@@ -100,7 +100,7 @@ class ConfigurationReadTest {
                 fixed = 2
                 """, "base.xini", base);
 
-        assertThat(loads.verdict("base.xini", "v")).isEqualTo("XINI2301 mismatched types: expected `int`, found"
+        assertThat(loads.verdict("base.xini", "v")).isEqualTo("XINI2301 expected `int`, but this is"
                 + " `long` | convert it with `.to<int>()` | `root.xini` defines `port` as `long`");
         assertThat(loads.verdict("base.xini", "w")).isEqualTo("int");
     }
@@ -144,7 +144,7 @@ class ConfigurationReadTest {
                 v: int = ${ root.server.port }
                 """);
 
-        assertThat(loads.verdict("t.v")).isEqualTo("XINI2501 no key or section `server.port`"
+        assertThat(loads.verdict("t.v")).isEqualTo("XINI2501 there is no key or section `server.port`"
                 + " | `server.port` stands in a branch that is not active");
     }
 
@@ -171,11 +171,11 @@ class ConfigurationReadTest {
                 own: int = ${ self.hidden }
                 """);
 
-        assertThat(loads.verdict("v")).isEqualTo("XINI2501 no key or section `hidde`");
-        assertThat(loads.verdict("w")).isEqualTo("XINI2501 no key or section `hidden`");
-        assertThat(loads.verdict("x")).isEqualTo("XINI2501 no key or section `inactiv`");
-        assertThat(loads.verdict("y")).isEqualTo("XINI2501 no key or section `hidden`");
-        assertThat(loads.verdict("z")).isEqualTo("XINI2201 cannot find `hidden` in module `base`");
+        assertThat(loads.verdict("v")).isEqualTo("XINI2501 there is no key or section `hidde`");
+        assertThat(loads.verdict("w")).isEqualTo("XINI2501 there is no key or section `hidden`");
+        assertThat(loads.verdict("x")).isEqualTo("XINI2501 there is no key or section `inactiv`");
+        assertThat(loads.verdict("y")).isEqualTo("XINI2501 there is no key or section `hidden`");
+        assertThat(loads.verdict("z")).isEqualTo("XINI2201 `hidden` is not defined in module `base`");
         assertThat(loads.verdict("base.xini", "own")).isEqualTo("int");
     }
 
@@ -233,7 +233,7 @@ class ConfigurationReadTest {
 
         assertThat(loads.verdict("a")).isEqualTo("int");
         assertThat(loads.verdict("b")).isEqualTo("string");
-        assertThat(loads.verdict("c")).isEqualTo("XINI2501 no key or section `main` | did you mean `Main`?");
+        assertThat(loads.verdict("c")).isEqualTo("XINI2501 there is no key or section `main` | did you mean `Main`?");
     }
 
     @Test
@@ -247,9 +247,9 @@ class ConfigurationReadTest {
                 """);
 
         assertThat(loads.verdict("a")).isEqualTo("long");
-        assertThat(loads.verdict("b")).isEqualTo("XINI2301 mismatched types: expected `long`, found `int`"
+        assertThat(loads.verdict("b")).isEqualTo("XINI2301 expected `long`, but this is `int`"
                 + " | convert it with `.to<long>()`");
-        assertThat(loads.verdict("c")).isEqualTo("XINI2301 mismatched types: expected `long`, found `int`"
+        assertThat(loads.verdict("c")).isEqualTo("XINI2301 expected `long`, but this is `int`"
                 + " | convert it with `.to<long>()`");
     }
 
@@ -279,8 +279,8 @@ class ConfigurationReadTest {
                 .extracting(found -> found.code().id() + " " + found.message().toPlainString())
                 .containsExactlyInAnyOrder("XINI1312 `old` is deprecated: use new",
                         "XINI1312 `old` is deprecated: use new",
-                        "XINI2511 read of `old`, which has no declared type",
-                        "XINI2511 read of `old`, which has no declared type",
+                        "XINI2511 `old` is read here, but has no declared type",
+                        "XINI2511 `old` is read here, but has no declared type",
                         "XINI1312 `f` is deprecated: no more");
     }
 
@@ -289,8 +289,8 @@ class ConfigurationReadTest {
     @CsvSource(delimiter = '|', quoteCharacter = '^', textBlock = """
             self.f(1)                         | int
             let g = self.f; g(1)              | int
-            self.f("x")                       | XINI2301 mismatched types: expected `int`, found `string`
-            let s = "1"; self.f(s)            | XINI2301 mismatched types: expected `int`, found `string` ~ read \
+            self.f("x")                       | XINI2301 expected `int`, but this is `string`
+            let s = "1"; self.f(s)            | XINI2301 expected `int`, but this is `string` ~ read \
             the text with `.parse<int>()`, which gives a `Result`
             self.m                            | XINI2618 a `mut fn` cannot be used as a value ~ call it where the \
             change belongs
@@ -313,7 +313,7 @@ class ConfigurationReadTest {
         final String v = first.verdict("v");
         final String w = first.verdict("w");
 
-        assertThat(second.verdict("w")).isEqualTo(w).isEqualTo("XINI2501 no key or section `nope`");
+        assertThat(second.verdict("w")).isEqualTo(w).isEqualTo("XINI2501 there is no key or section `nope`");
         assertThat(second.verdict("v")).isEqualTo(v).isEqualTo("int");
         assertThat(first.verdict("w")).isEqualTo(w);
         assertThat(first.check("w").reads()).isEqualTo(second.check("w").reads());
@@ -378,7 +378,7 @@ class ConfigurationReadTest {
         final KeyLoads loads = KeyLoads.script("v: int = ${ " + read + " }\n#if false\n" + header
                 + "\nk: int = 1\nfn g() -> int = 1\n#endif\n");
 
-        assertThat(loads.verdict("v")).isEqualTo("XINI2501 no key or section `" + unknown + "` | `" + inactive
+        assertThat(loads.verdict("v")).isEqualTo("XINI2501 there is no key or section `" + unknown + "` | `" + inactive
                 + "` stands in a branch that is not active");
     }
 
@@ -394,7 +394,7 @@ class ConfigurationReadTest {
                 """.formatted(path), "lib.xini", KeyLoads.ALLOW + "#if false\n" + outer
                 + (path.equals("zone") ? "" : "\n[" + path + "]") + "\nfn g() -> int = 1\n#endif\n");
 
-        assertThat(loads.verdict("v")).isEqualTo("XINI2501 no key or section `zone`");
+        assertThat(loads.verdict("v")).isEqualTo("XINI2501 there is no key or section `zone`");
     }
 
     @ParameterizedTest(name = "{0}")

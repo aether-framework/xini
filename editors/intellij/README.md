@@ -249,7 +249,8 @@ list.
 A file has colours from two sources. `XiniLexerColors` gives each kind of token its colour at once and while you type:
 keys, sections, values, numbers, comments, keywords, directives and operators. It needs no server. The server adds the
 names in scripts, the types and the units, because only it knows what a name stands for; until it answers they have the
-plain text colour.
+plain text colour. A built-in type behind a colon or an arrow, as in `n: int`, has its colour at once, also in the
+examples of a documentation, which no server colours.
 
 Both sources use the same words, such as `property` for a key, and `XiniColors` turns a word into a colour. So nothing
 changes its colour when the answer arrives. `XiniLexerColorsTest` compares every kind with the table inside the bundled

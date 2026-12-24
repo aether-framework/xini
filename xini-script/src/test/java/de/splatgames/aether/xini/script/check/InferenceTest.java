@@ -49,7 +49,7 @@ class InferenceTest {
     @Test
     @DisplayName("an open part of a composite takes the type of the part it meets")
     void unifiesComposites() {
-        final CheckType open = this.inference.site("[]", SPAN);
+        final CheckType open = this.inference.site(SPAN);
         final CheckType solved = this.inference.unifyOperands(CheckType.listOf(open),
                 CheckType.listOf(CheckType.LONG));
 
@@ -61,7 +61,7 @@ class InferenceTest {
     @Test
     @DisplayName("a type that would contain itself is a mismatch, not a bug")
     void rejectsInfiniteTypes() {
-        final CheckType open = this.inference.site("[]", SPAN);
+        final CheckType open = this.inference.site(SPAN);
         final Draft draft = Draft.of(Draft.Kind.LIST, SPAN, CheckType.listOf(open));
 
         assertThat(this.inference.coerce(draft, open, Inference.Style.MISMATCH)).isFalse();
@@ -72,8 +72,8 @@ class InferenceTest {
     @Test
     @DisplayName("a variable that met an error type is poisoned, also after it joined another one")
     void poisonsVariables() {
-        final CheckType first = this.inference.site("None", SPAN);
-        final CheckType second = this.inference.site("None", SPAN);
+        final CheckType first = this.inference.site(SPAN);
+        final CheckType second = this.inference.site(SPAN);
         this.inference.coerce(Draft.error(SPAN), first, Inference.Style.MISMATCH);
         this.inference.unifyOperands(first, second);
 
@@ -86,7 +86,7 @@ class InferenceTest {
     @Test
     @DisplayName("an unsolved root is claimed once, whatever the number of types it occurs in")
     void claimsUnsolvedOnce() {
-        final CheckType open = this.inference.site("Ok", SPAN);
+        final CheckType open = this.inference.site(SPAN);
 
         assertThat(this.inference.claimUnsolved(CheckType.resultOf(CheckType.INT, open))).isTrue();
         assertThat(this.inference.claimUnsolved(open)).isFalse();
@@ -96,7 +96,7 @@ class InferenceTest {
     @Test
     @DisplayName("an operand whose type is needed now and that nothing determines is XINI2304 once")
     void reportsUnknownOperands() {
-        final Draft draft = Draft.of(Draft.Kind.INDEX, SPAN, this.inference.site("[]", SPAN));
+        final Draft draft = Draft.of(Draft.Kind.INDEX, SPAN, this.inference.site(SPAN));
 
         assertThat(this.inference.known(draft)).isEqualTo(CheckType.ERROR);
         assertThat(this.inference.known(draft)).isEqualTo(CheckType.ERROR);

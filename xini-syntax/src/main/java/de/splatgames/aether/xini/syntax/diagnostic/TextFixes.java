@@ -226,7 +226,7 @@ public final class TextFixes {
         }
         final int start = MarkerScan.position(text, true);
         final String line = "#xini 1";
-        return likely("Add `" + line + "` as the first line", start < 0
+        return likely("Add `" + line + "` as first line", start < 0
                 ? TextEdit.insert(unit, text.length(), terminatorAt(text, 0) + line)
                 : TextEdit.insert(unit, start, line + terminatorAt(text, start)));
     }
@@ -266,7 +266,7 @@ public final class TextFixes {
                 || !isPlain(text.substring(open + 1, close))) {
             return null;
         }
-        return likely("Write it as a raw string", TextEdit.replace(Span.of(unit, base + open, base + open + 1), "'"),
+        return likely("Write as raw string", TextEdit.replace(Span.of(unit, base + open, base + open + 1), "'"),
                 TextEdit.replace(Span.of(unit, base + close, base + close + 1), "'"));
     }
 
@@ -302,7 +302,7 @@ public final class TextFixes {
                 return null;
             }
             if (unitAt == '"') {
-                return !escape ? null : likely("Write the backslash as `\\\\`",
+                return !escape ? null : likely("Write backslash as `\\\\`",
                         TextEdit.insert(unit, base + at, "\\"));
             }
             if (unitAt == '\\' && index + 1 < text.length()) {

@@ -1,4 +1,4 @@
-error[XINI2201]: cannot find LIMTI in this scope
+error[XINI2201]: LIMTI is not defined
  --> mem:/input.xini:4:8
   |
 4 | v = ${ LIMTI }

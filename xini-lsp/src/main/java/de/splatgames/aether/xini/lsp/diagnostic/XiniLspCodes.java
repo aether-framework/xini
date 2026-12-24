@@ -65,7 +65,7 @@ public enum XiniLspCodes implements CodeDeclaration {
      */
     UNUSED_NAME(CodeSpec.of("XINI7202", Severity.HINT,
             "unused name",
-            "unused {what}")),
+            "{what} is never used")),
 
     /**
      * Reports a declaration or an item in a source file of the standard library that the library cannot have: a key

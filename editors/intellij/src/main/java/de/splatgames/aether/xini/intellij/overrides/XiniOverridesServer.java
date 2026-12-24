@@ -17,10 +17,13 @@
 package de.splatgames.aether.xini.intellij.overrides;
 
 import com.intellij.codeInspection.ProblemHighlightType;
+import com.intellij.openapi.editor.colors.EditorColorsManager;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.platform.lsp.api.LspClient;
 import com.intellij.platform.lsp.api.customization.LspCodeActionsSupport;
 import com.intellij.platform.lsp.api.customization.LspDiagnosticsSupport;
+import com.intellij.ui.ColorUtil;
+import com.intellij.util.ui.UIUtil;
 import kotlin.Unit;
 import org.eclipse.lsp4j.Diagnostic;
 import org.eclipse.lsp4j.TextDocumentIdentifier;
@@ -325,7 +328,7 @@ public interface XiniOverridesServer extends LanguageServer {
     }
 
     /**
-     * The look of the problems that the language server reports.
+     * The look and the texts of the problems that the language server reports.
      *
      * <p>The platform hands over the problems as types of LSP4J. This class reads them, and {@link XiniProblems}
      * decides. The text of a problem has another type in the LSP4J of newer versions of the IDE, so it comes from the
@@ -352,10 +355,59 @@ public interface XiniOverridesServer extends LanguageServer {
         @Override
         @Nullable
         public ProblemHighlightType getSpecialHighlightType(@NotNull final Diagnostic diagnostic) {
-            final Either<String, Integer> code = diagnostic.getCode();
-            final ProblemHighlightType look = XiniProblems.look(code == null ? null : code.getLeft(),
-                    super.getMessage(diagnostic));
+            final ProblemHighlightType look = XiniProblems.look(code(diagnostic), this.text(diagnostic));
             return look == null ? super.getSpecialHighlightType(diagnostic) : look;
+        }
+
+        /**
+         * Returns the text of a problem for the status bar and the list of problems.
+         *
+         * @param diagnostic the problem
+         * @return the text without formatting
+         */
+        @Override
+        @NotNull
+        public String getMessage(@NotNull final Diagnostic diagnostic) {
+            return XiniProblems.message(code(diagnostic), this.text(diagnostic));
+        }
+
+        /**
+         * Returns the text of a problem for its tooltip.
+         *
+         * @param diagnostic the problem
+         * @return the text as HTML, in the look that Java gives its problems
+         */
+        @Override
+        @NotNull
+        public String getTooltip(@NotNull final Diagnostic diagnostic) {
+            return XiniProblems.tooltip(code(diagnostic), this.text(diagnostic),
+                    ColorUtil.toHtmlColor(UIUtil.getContextHelpForeground()),
+                    EditorColorsManager.getInstance().getGlobalScheme().getEditorFontName(), XiniProblems::find);
+        }
+
+        /**
+         * Returns the code of a problem.
+         *
+         * @param diagnostic the problem
+         * @return the code, or {@code null} when it has none
+         */
+        @Nullable
+        private static String code(@NotNull final Diagnostic diagnostic) {
+            final Either<String, Integer> code = diagnostic.getCode();
+            return code == null ? null : code.getLeft();
+        }
+
+        /**
+         * Returns the text of a problem as the server sent it.
+         *
+         * <p>The override of this class would give the text in its final form instead.
+         *
+         * @param diagnostic the problem
+         * @return the text, which is empty when there is none
+         */
+        @NotNull
+        private String text(@NotNull final Diagnostic diagnostic) {
+            return super.getMessage(diagnostic);
         }
     }
 

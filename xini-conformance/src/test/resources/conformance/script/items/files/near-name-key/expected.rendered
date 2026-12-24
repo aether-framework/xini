@@ -1,4 +1,4 @@
-error[XINI2501]: no key or section slot
+error[XINI2501]: there is no key or section slot
  --> mem:/input.xini:4:8
   |
 4 | v = ${ self.slot }

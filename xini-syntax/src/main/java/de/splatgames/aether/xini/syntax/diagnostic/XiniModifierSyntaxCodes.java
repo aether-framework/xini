@@ -52,7 +52,7 @@ public enum XiniModifierSyntaxCodes implements CodeDeclaration {
      * Reports an argument list that does not match its modifier.
      */
     MALFORMED_MODIFIER_ARGUMENT(CodeSpec.of("XINI1305", Severity.ERROR, "malformed modifier argument",
-            "malformed argument of {name}; expected {expected}"));
+            "{name} needs {expected}"));
 
     /**
      * Immutable declaration metadata.

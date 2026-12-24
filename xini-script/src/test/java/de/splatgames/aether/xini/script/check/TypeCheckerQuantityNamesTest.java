@@ -241,7 +241,7 @@ class TypeCheckerQuantityNamesTest {
         assertAll(
                 () -> assertThat(outcome.errors()).containsExactly("XINI2301"),
                 () -> assertThat(outcome.first("XINI2301").message())
-                        .isEqualTo("mismatched types: expected `Ticks`, found `Ticks`"));
+                        .isEqualTo("expected `Ticks`, but this is `Ticks`"));
     }
 
     @Test
@@ -256,7 +256,7 @@ class TypeCheckerQuantityNamesTest {
                     0
                   }
                 }
-                """)).containsExactly("XINI2301 mismatched types: expected `Ticks`, found `Ticks` @ a"
+                """)).containsExactly("XINI2301 expected `Ticks`, but this is `Ticks` @ a"
                 + " | the expected `Ticks` is declared in `root.xini`, the found `Ticks` in `base.xini`");
     }
 

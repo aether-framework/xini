@@ -1,4 +1,4 @@
-error[XINI2301]: mismatched types: expected int, found string
+error[XINI2301]: expected int, but this is string
  --> mem:/input.xini:4:12
   |
 4 | a = ${ [1, "a"].to_string() }

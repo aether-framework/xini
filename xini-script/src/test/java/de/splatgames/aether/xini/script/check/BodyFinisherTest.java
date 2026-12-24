@@ -46,7 +46,7 @@ class BodyFinisherTest {
         final Inference inference = new Inference(reports, new Conversions(TypeTable.empty(), 0), _ -> false);
         final LocalScopes scopes = new LocalScopes();
         scopes.open();
-        scopes.declare("open", inference.literals().fresh(), false, SPAN, false).read();
+        scopes.declare("open", inference.literals().fresh(), true, SPAN, false).read();
         scopes.declare("done", CheckType.INT, false, SPAN, false).read();
         final BodyFinisher finisher = new BodyFinisher(inference, reports, scopes, new ArrayList<>(),
                 new ArrayList<>(), TypeTable.empty(),
@@ -57,7 +57,8 @@ class BodyFinisherTest {
 
         assertThat(sink.snapshot().all()).singleElement().satisfies(item -> {
             assertThat(item.code().id()).isEqualTo("XINI2304");
-            assertThat(item.message().toPlainString()).isEqualTo("cannot infer the type of `open`; add an annotation");
+            assertThat(item.message().toPlainString())
+                    .isEqualTo("the type of `open` is not clear; write it after the name");
         });
     }
 

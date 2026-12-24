@@ -1,3 +1,3 @@
-Add the missing arms (each stops with `todo()`)	quickfix.xini.select.107.6
+Add missing arms, each with 'todo()'	quickfix.xini.select.107.6
   3:65-3:65 ","
   3:75-3:75 " M::B => todo()"

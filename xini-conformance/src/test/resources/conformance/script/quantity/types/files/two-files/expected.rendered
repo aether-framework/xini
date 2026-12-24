@@ -16,7 +16,7 @@ error[XINI2302]: Ticks and Ticks do not mix in +; convert one side explicitly
   | = help: convert one side with a function
   | = note: the expected `Ticks` is declared in `input.xini`, the found `Ticks` in `base.xini`
 
-error[XINI2301]: mismatched types: expected Ticks, found Ticks
+error[XINI2301]: expected Ticks, but this is Ticks
   --> mem:/input.xini:11:52
    |
 11 | e = ${ let a: Ticks = 40t; let bt: BT = 5t; min(a, bt) }

@@ -18,8 +18,11 @@ package de.splatgames.aether.xini.syntax;
 
 import de.splatgames.aether.nodes.source.SourceUnit;
 import de.splatgames.aether.nodes.source.text.SourceText;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
@@ -60,6 +63,30 @@ final class LevelDetectionTest {
         assertThat(newer.reason()).isEqualTo(LevelDetection.Reason.MARKER);
         assertThat(newer.marker()).isEqualTo(LevelDetection.MarkerState.UNSUPPORTED);
         assertThat(malformed.marker()).isEqualTo(LevelDetection.MarkerState.MALFORMED);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '%', value = {
+            "#xini | `#xini` needs a version, such as `#xini 1` or `#xini 1.1`",
+            "%#xini \t % | `#xini` needs a version, such as `#xini 1` or `#xini 1.1`",
+            "#xini one | this is not a version of XINI; write `#xini 1` or `#xini 1.1`",
+            "#xini v1 | this is not a version of XINI; write `#xini 1` or `#xini 1.1`",
+            "#xini 1,1 | this is not a version of XINI; write `#xini 1` or `#xini 1.1`",
+            "#xini 1. | this is not a version of XINI; write `#xini 1` or `#xini 1.1`",
+            "#xini 01 | this is not a version of XINI; write `#xini 1` or `#xini 1.1`",
+            "#xini 0 | this is not a version of XINI; write `#xini 1` or `#xini 1.1`",
+            "#xini(1) | this is not a version of XINI; write `#xini 1` or `#xini 1.1`",
+            "#xini 99999999999999999999 | this is not a version of XINI; write `#xini 1` or `#xini 1.1`",
+            "#xini 1.0 extra | nothing may follow the version here, not even a comment",
+            "#xini 1 ; c | nothing may follow the version here, not even a comment",
+            "#xini 1.1;c | nothing may follow the version here, not even a comment",
+            "#xini 1 # c | nothing may follow the version here, not even a comment"})
+    @DisplayName("a malformed marker is told apart by what is wrong with it")
+    void malformedMarkers(@NotNull final String line, @NotNull final String message) {
+        final SourceUnit unit = SourceUnit.standalone(SourceText.of("a.xini", line + "\n"));
+
+        assertThat(XiniLanguage.detectLevel(unit.text(), null, "a.xini").diagnostics(unit.id())).singleElement()
+                .satisfies(diagnostic -> assertThat(diagnostic.message().toPlainString()).isEqualTo(message));
     }
 
     @Test

@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.xini.script.type;
 
+import de.splatgames.aether.xini.script.name.NearNames;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
@@ -62,8 +63,8 @@ class PreludeNamesTest {
                 () -> assertThat(PreludeNames.isCheckFunction("clamp")).isFalse(),
                 () -> assertThat(PreludeNames.isCheckFunction("assert_eq")).isFalse(),
                 () -> assertThat(PreludeNames.path("clamp")).isEqualTo("xini.prelude::clamp"),
-                () -> assertThat(PreludeNames.closest("clmp", 1)).isEqualTo("clamp"),
-                () -> assertThat(PreludeNames.closest("qqqqqqqq", 1)).isNull()
+                () -> assertThat(NearNames.closest("clmp", PreludeNames.values(1))).isEqualTo("clamp"),
+                () -> assertThat(NearNames.closest("qqqqqqqq", PreludeNames.values(1))).isNull()
         );
     }
 

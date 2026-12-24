@@ -167,6 +167,10 @@ change what is marked experimental; each such change is listed here with the ste
   an unknown symbol, a straight red underline in the usual colour schemes, and only real mistakes have the wavy line. A
   `final` that says nothing, a second `#include` of the same file and a `match` arm that never runs are grey, and a
   deprecated key is struck through where a script reads it or a file overrides it.
+- The tooltip of a problem in IntelliJ IDEA reads like one of Java: a sentence with the names as code, the needed and the
+  found type below each other, a help on a line of its own, other places as links and the code small and grey at the end.
+- IntelliJ IDEA colours a built-in type such as `int` behind a colon or an arrow without the server, also in the
+  examples of a documentation.
 - Built-in names have their own colour in scripts, so they differ from functions the file declares itself.
 - Fields, methods, variants, local variables and modules in scripts answer: hovering shows the type or the signature,
   *Go to definition* opens the declaration, and *Find usages* lists every use, also across files and in files that are
@@ -347,6 +351,11 @@ change what is marked experimental; each such change is listed here with the ste
 
 ### 🔄 Changed
 
+- The messages you meet most often name your mistake in plain words, in the editors and on the command line:
+  "`cuont` is not defined", "`8080` is a string, but `port` needs `int`", "variable `x` is never used", "`x` cannot be
+  changed: it is declared without `mut`". No code changed. Code that compares message texts needs the new ones.
+- Quick fixes have short titles of one form with the name in them, such as "Remove unused function 'idle'" and
+  "Declare with 'let mut'".
 - A forgotten `}` or `]` no longer takes the rest of the file with it. The list, map, block or script ends before the
   line that can only be a new section, key or item, the missing bracket is reported there, and everything behind it keeps
   its meaning, its colours and its names. A file that loads is read exactly as before, and a file with an unclosed

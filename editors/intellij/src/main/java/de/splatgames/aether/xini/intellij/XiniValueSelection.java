@@ -62,8 +62,8 @@ final class XiniValueSelection implements CommandListener {
     private static final Map<String, Pattern> VALUES = Map.of(
             "Add 'return' statement", Pattern.compile("return (.*);"),
             "Create ", Pattern.compile("(todo\\(\\))"),
-            "Add the missing ar", Pattern.compile("(todo\\(\\))"),
-            "Change to `", Pattern.compile("(todo\\(\\))"),
+            "Add missing ar", Pattern.compile("(todo\\(\\))"),
+            "Change to '", Pattern.compile("(todo\\(\\))"),
             "Surround with ", Pattern.compile("(todo\\(\\))"));
 
     /**

@@ -42,6 +42,7 @@ import java.util.Set;
 import java.util.TreeMap;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -186,8 +187,9 @@ class XiniSteadyColorsTest {
         compare("x.xini", MEANINGS, found, new EnumMap<>(XiniKind.class), flickers);
         assertEquals(Map.of(), flickers);
         assertTrue(found.keySet().containsAll(List.of("AT XINI_OPERATOR", "DOC_COMMENT XINI_COMMENT",
-                "IDENT XINI_DECORATOR", "IDENT XINI_FUNCTION_DECLARATION", "IDENT XINI_BUILTIN_TYPE",
-                "UNDERSCORE XINI_WILDCARD", "UNIT_LITERAL XINI_UNIT")), found.toString());
+                "IDENT XINI_DECORATOR", "IDENT XINI_FUNCTION_DECLARATION", "UNDERSCORE XINI_WILDCARD",
+                "UNIT_LITERAL XINI_UNIT")), found.toString());
+        assertFalse(found.containsKey("IDENT XINI_BUILTIN_TYPE"), found.toString());
     }
 
     @Test

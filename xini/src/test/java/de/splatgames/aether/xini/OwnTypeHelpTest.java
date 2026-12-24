@@ -78,7 +78,7 @@ class OwnTypeHelpTest {
                 + "script { struct Box { n: int } fn f(b: Box) -> int = 1; }\n[t]\nk: int = ${ f(m::make()) }\n",
                 files);
 
-        assertThat(shown).contains("XINI2301").contains("expected `Box`, found `Box`")
+        assertThat(shown).contains("XINI2301").contains("expected `Box`, but this is `Box`")
                 .contains("the expected `Box` is declared in").contains("m.xini");
     }
 }

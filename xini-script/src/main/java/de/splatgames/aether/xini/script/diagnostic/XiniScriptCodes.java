@@ -51,7 +51,7 @@ public enum XiniScriptCodes implements CodeDeclaration {
      * Reports an imported name that a visible module does not declare.
      */
     NAME_NOT_FOUND(CodeSpec.of("XINI2201", Severity.ERROR, "script name not found",
-            "cannot find {name} in {scope}")),
+            "{name} is not defined{place}")),
     /**
      * Reports a name that resolves to no script type.
      */
@@ -105,7 +105,7 @@ public enum XiniScriptCodes implements CodeDeclaration {
      * Reports a value whose type differs from the expected type.
      */
     MISMATCHED_TYPES(CodeSpec.of("XINI2301", Severity.ERROR, "mismatched types",
-            "mismatched types: expected {expected}, found {found}")),
+            "expected {expected}, but this {verb} {found}")),
     /**
      * Reports two operands of different types.
      */
@@ -115,22 +115,22 @@ public enum XiniScriptCodes implements CodeDeclaration {
      * Reports a literal that its type cannot hold.
      */
     LITERAL_DOES_NOT_FIT(CodeSpec.of("XINI2303", Severity.ERROR, "literal outside its type",
-            "literal {text} does not fit {type}")),
+            "{text} does not fit {type}")),
     /**
      * Reports a local whose type stays unsolved.
      */
     CANNOT_INFER(CodeSpec.of("XINI2304", Severity.ERROR, "type that cannot be inferred",
-            "cannot infer the type of {name}; add an annotation")),
+            "the type of {name} is not clear; {advice}")),
     /**
      * Reports the wrong number of arguments applied to a built-in or nominal type, or passed to a function.
      */
     WRONG_ARGUMENT_COUNT(CodeSpec.of("XINI2305", Severity.ERROR, "wrong argument count",
-            "{name} takes {expected}, found {found}")),
+            "{name} takes {expected}, but gets {found}")),
     /**
      * Reports a call of something that is not a function.
      */
     NOT_CALLABLE(CodeSpec.of("XINI2306", Severity.ERROR, "value that is not callable",
-            "{type} is not callable")),
+            "{type} is not a function")),
     /**
      * Reports an operator applied to a type it is not defined for.
      */
@@ -145,7 +145,7 @@ public enum XiniScriptCodes implements CodeDeclaration {
      * Reports a {@code ?} in a body whose result cannot carry what the operand holds without a value.
      */
     TRY_NOT_ALLOWED(CodeSpec.of("XINI2309", Severity.ERROR, "`?` in a body that cannot return the failure",
-            "? cannot be used here: the body does not return {type}")),
+            "`?` {problem}")),
     /**
      * Reports a struct or variant value whose fields do not match its declaration.
      */
@@ -155,17 +155,17 @@ public enum XiniScriptCodes implements CodeDeclaration {
      * Reports an assignment to a binding that is not declared mutable.
      */
     NOT_MUTABLE(CodeSpec.of("XINI2311", Severity.ERROR, "assignment to an immutable binding",
-            "cannot assign to {name}: it is not declared mut")),
+            "{name} {problem}")),
     /**
      * Reports an assignment inside a closure to a local declared outside of it.
      */
     CAPTURED_ASSIGNMENT(CodeSpec.of("XINI2312", Severity.ERROR, "assignment to a captured variable",
-            "cannot assign to captured variable {name} in a closure")),
+            "a closure cannot change {name}, which is declared outside it")),
     /**
      * Reports a condition or logical operand that is not a boolean.
      */
     EXPECTED_BOOLEAN(CodeSpec.of("XINI2313", Severity.ERROR, "condition that is not a boolean",
-            "expected boolean, found {type}")),
+            "expected `boolean`, but this {verb} {type}")),
     /**
      * Reports the negation of an unsigned value.
      */
@@ -180,7 +180,7 @@ public enum XiniScriptCodes implements CodeDeclaration {
      * Reports a value that has no text form inside an interpolated string.
      */
     NOT_DISPLAYABLE(CodeSpec.of("XINI2316", Severity.ERROR, "value without a text form",
-            "{type} is not displayable; convert it explicitly")),
+            "{type} cannot be written as text; convert it first")),
     /**
      * Reports something in a constant that only a script with a key around it can do.
      */
@@ -200,7 +200,7 @@ public enum XiniScriptCodes implements CodeDeclaration {
      * Reports two optional markers applied without an intervening parenthesized type.
      */
     NESTED_OPTIONAL(CodeSpec.of("XINI2320", Severity.ERROR, "nested optional type",
-            "nested optional {type}??; write ({type}?)?")),
+            "`??` is not possible after {type}; write {optional}")),
     /**
      * Reports a conversion method between two types that have no such conversion.
      */
@@ -220,7 +220,7 @@ public enum XiniScriptCodes implements CodeDeclaration {
      * Reports a unit literal whose amounts and units do not form a value of its quantity type.
      */
     MALFORMED_UNIT_LITERAL(CodeSpec.of("XINI2324", Severity.ERROR, "malformed unit literal",
-            "malformed unit literal {text} of {type}: {reason}")),
+            "{text} is not a valid {type}: {reason}")),
     /**
      * Reports a body that has to give a result and ends without one.
      */
@@ -230,17 +230,17 @@ public enum XiniScriptCodes implements CodeDeclaration {
      * Reports a match that has no arm for some value of its scrutinee.
      */
     NON_EXHAUSTIVE_MATCH(CodeSpec.of("XINI2401", Severity.ERROR, "match that does not cover every value",
-            "non-exhaustive `match`: {witnesses} not covered")),
+            "this `match` has no arm for {witnesses}")),
     /**
      * Reports an arm of a match that earlier arms always win over.
      */
     UNREACHABLE_ARM(CodeSpec.of("XINI2402", Severity.WARNING, "match arm that never runs",
-            "unreachable `match` arm")),
+            "this arm never runs: the arms above cover it")),
     /**
      * Reports a pattern that can fail in a place that has no other branch.
      */
     REFUTABLE_PATTERN(CodeSpec.of("XINI2403", Severity.ERROR, "pattern that can fail in a binding",
-            "refutable pattern in a `let`, `for` or closure parameter; use `match` or `if let`")),
+            "this pattern does not fit every value; use `match` or `if let`")),
     /**
      * Reports alternatives of one pattern that do not bind the same names with the same types.
      */
@@ -250,7 +250,7 @@ public enum XiniScriptCodes implements CodeDeclaration {
      * Reports a pattern that cannot match a value of the tested type.
      */
     PATTERN_TYPE(CodeSpec.of("XINI2405", Severity.ERROR, "pattern of another type",
-            "pattern of type {found} cannot match a value of type {expected}")),
+            "expected {expected}, but this pattern {verb} {found}")),
     /**
      * Reports a range pattern whose bounds leave no value between them.
      */
@@ -260,7 +260,7 @@ public enum XiniScriptCodes implements CodeDeclaration {
      * Reports a name that one pattern binds twice.
      */
     REPEATED_BINDING(CodeSpec.of("XINI2407", Severity.ERROR, "name bound twice in a pattern",
-            "{name} is bound more than once in this pattern")),
+            "{name} stands twice in this pattern")),
     /**
      * Reports a match or a pattern in a binding whose coverage cannot be decided within the limits of the checker.
      */
@@ -270,7 +270,7 @@ public enum XiniScriptCodes implements CodeDeclaration {
      * Reports a path that names neither a key nor a section visible from its file.
      */
     KEY_NOT_FOUND(CodeSpec.of("XINI2501", Severity.ERROR, "configuration path not found",
-            "no key or section {path}")),
+            "there is no key or section {path}")),
     /**
      * Reports an anchor that needs a section in a body that belongs to none.
      */
@@ -290,7 +290,7 @@ public enum XiniScriptCodes implements CodeDeclaration {
      * Reports computed values or constants that need each other.
      */
     VALUE_CYCLE(CodeSpec.of("XINI2505", Severity.ERROR, "cycle between computed values",
-            "cycle between computed values: {chain}")),
+            "{name} needs its own value: {chain}")),
     /**
      * Reports a script that can read a secret key and is not declared secret itself.
      */
@@ -310,7 +310,7 @@ public enum XiniScriptCodes implements CodeDeclaration {
      * Reports a read of a key without a declared type.
      */
     UNDECLARED_KEY_READ(CodeSpec.of("XINI2511", Severity.WARNING, "read of a key without a declared type",
-            "read of {path}, which has no declared type"),
+            "{path} is read here, but has no declared type"),
             new LintInfo("undeclared-key-read", LintLevel.ALLOW, null)),
     /**
      * Reports a quoted path segment with interpolation or an invalid escape.
@@ -366,7 +366,7 @@ public enum XiniScriptCodes implements CodeDeclaration {
      * Reports a {@code mut fn} whose writes the host does not allow.
      */
     WRITE_NOT_GRANTED(CodeSpec.of("XINI2610", Severity.WARNING, "write without the capability",
-            "{path} needs the write capability, which is not granted; calls will be denied")),
+            "{path} writes keys, which this file may not do; calls to it will fail")),
     /**
      * Reports a declared host function that the host does not register.
      */
@@ -416,17 +416,17 @@ public enum XiniScriptCodes implements CodeDeclaration {
      * Reports an unused value or variable.
      */
     UNUSED(CodeSpec.of("XINI2801", Severity.WARNING, "unused value or variable",
-            "unused {what}")),
+            "{what} is never used")),
     /**
      * Reports a local that is shadowed in its own block with a different type.
      */
     SHADOW_CHANGES_TYPE(CodeSpec.of("XINI2802", Severity.WARNING, "shadowing that changes the type",
-            "{name} is shadowed with a different type in the same block")),
+            "this second {name} has another type than the first one")),
     /**
      * Reports an equality test between floating-point values.
      */
     FLOAT_EQUALITY(CodeSpec.of("XINI2806", Severity.WARNING, "equality between floating-point values",
-            "{op} between floating-point values")),
+            "{op} on {type} values is rarely exact")),
     /**
      * Reports {@code final} on a script in a section, which no other file can replace anyway.
      */

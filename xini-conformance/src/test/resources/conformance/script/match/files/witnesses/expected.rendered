@@ -1,40 +1,40 @@
-error[XINI2401]: non-exhaustive `match`: `Env::Stage`, `Env::Prod` not covered
+error[XINI2401]: this `match` has no arm for `Env::Stage`, `Env::Prod`
  --> mem:/input.xini:5:17
   |
 5 | enum = ${ match Env::Dev { Env::Dev => 1 } }
   |                 ^^^^^^^^
 
-error[XINI2401]: non-exhaustive `match`: `-2147483648 ..= -1`, `1 ..= 2147483647` not covered
+error[XINI2401]: this `match` has no arm for `-2147483648 ..= -1`, `1 ..= 2147483647`
  --> mem:/input.xini:7:29
   |
 7 | guard = ${ let n = 1; match n { x if x > 0 => 1, 0 => 0 } }
   |                             ^
 
-error[XINI2401]: non-exhaustive `match`: `None` not covered
+error[XINI2401]: this `match` has no arm for `None`
  --> mem:/input.xini:9:39
   |
 9 | option = ${ let o: int? = None; match o { Some(n) => n } }
   |                                       ^
 
-error[XINI2401]: non-exhaustive `match`: `(true, false)` not covered
+error[XINI2401]: this `match` has no arm for `(true, false)`
  --> mem:/input.xini:8:18
   |
 8 | pairs = ${ match (true, false) { (false, _) => "none", (true, true) => "a" } }
   |                  ^^^^^^^^^^^^^
 
-error[XINI2401]: non-exhaustive `match`: `128` not covered
+error[XINI2401]: this `match` has no arm for `128`
  --> mem:/input.xini:6:33
   |
 6 | range = ${ let b: u8 = 1; match b { 0 ..= 127 => "low", 129 ..= 255 => "high" } }
   |                                 ^
 
-error[XINI2401]: non-exhaustive `match`: `Err(_)` not covered
+error[XINI2401]: this `match` has no arm for `Err(_)`
   --> mem:/input.xini:10:55
    |
 10 | result = ${ let r: Result<int, string> = Ok(1); match r { Ok(v) => v } }
    |                                                       ^
 
-error[XINI2401]: non-exhaustive `match`: `_` not covered
+error[XINI2401]: this `match` has no arm for `_`
   --> mem:/input.xini:11:19
    |
 11 | string = ${ match "a" { "a" => 1 } }

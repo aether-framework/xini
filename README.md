@@ -86,7 +86,7 @@ check bounds = self.min <= self.max
 Somebody puts a port in quotes, and the load stops right there:
 
 ```text
-error[XINI1102]: `client.port` expects `int`, found string `8080`
+error[XINI1102]: `8080` is a string, but `client.port` needs `int`
   ╭▸ config/client.xini:5:13
   │
 5 │ port: int = "8080"

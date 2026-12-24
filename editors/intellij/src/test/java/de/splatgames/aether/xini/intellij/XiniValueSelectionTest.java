@@ -59,7 +59,7 @@ class XiniValueSelectionTest {
     @DisplayName("is looked for after every fix that writes todo()")
     void titles() {
         for (final String title : List.of("Create variant 'Slow' in 'M' and the missing arms",
-                "Add the missing argument as `todo()`", "Change to `Zed { a: 1, b: todo() }`",
+                "Add missing argument as 'todo()'", "Change to 'Zed { a: 1, b: todo() }'",
                 "Surround with 'if'")) {
             final Pattern written = XiniValueSelection.written(title);
             assertEquals("(todo\\(\\))", written == null ? null : written.pattern(), title);

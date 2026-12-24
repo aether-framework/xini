@@ -1,4 +1,4 @@
-error[XINI2111]: the body of a computed value must end with an expression
+error[XINI2111]: this block gives no value; its last line must be a value
  --> mem:/input.xini:4:22
   |
 4 | a = ${ self.slots + 1; }

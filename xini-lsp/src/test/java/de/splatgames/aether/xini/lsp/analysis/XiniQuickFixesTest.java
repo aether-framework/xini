@@ -120,7 +120,7 @@ final class XiniQuickFixesTest {
         try (XiniAnalysis open = XiniAnalysis.open(ROOT, text)) {
             assertThat(open.analysis().diagnostics(open.file(), Cancellation.NONE)).isNotEmpty();
             assertThat(actions(open, text, Set.of())).extracting(CodeAction::title)
-                    .doesNotContain("Declare it with `let mut`");
+                    .doesNotContain("Declare with 'let mut'");
         }
     }
 
@@ -131,7 +131,7 @@ final class XiniQuickFixesTest {
         final String text = HEAD + "a = ${ " + body + " }\n";
         try (XiniAnalysis open = XiniAnalysis.open(ROOT, text)) {
             assertThat(actions(open, text, Set.of())).extracting(CodeAction::title)
-                    .contains("Declare it with `let mut`");
+                    .contains("Declare with 'let mut'");
         }
     }
 
@@ -146,7 +146,7 @@ final class XiniQuickFixesTest {
         final String text = HEAD + "script { " + parts[0] + " }\n";
         try (XiniAnalysis open = XiniAnalysis.open(ROOT, text)) {
             assertThat(actions(open, text, Set.of())).extracting(CodeAction::title)
-                    .anyMatch(title -> title.startsWith("Convert it with"));
+                    .anyMatch(title -> title.startsWith("Convert with"));
         }
     }
 
@@ -163,7 +163,7 @@ final class XiniQuickFixesTest {
         try (XiniAnalysis open = XiniAnalysis.open(ROOT, text)) {
             assertThat(open.analysis().diagnostics(open.file(), Cancellation.NONE)).isNotEmpty();
             assertThat(actions(open, text, Set.of())).extracting(CodeAction::title)
-                    .noneMatch(title -> title.startsWith("Convert it with"));
+                    .noneMatch(title -> title.startsWith("Convert with"));
         }
     }
 
@@ -176,11 +176,11 @@ final class XiniQuickFixesTest {
         final String text = HEAD + "script {\n" + functions + "}\n";
         try (XiniAnalysis open = XiniAnalysis.open(ROOT, text)) {
             final List<String> first = actions(open, text, Set.of()).stream().map(CodeAction::title)
-                    .filter(title -> title.startsWith("Convert it with")).toList();
+                    .filter(title -> title.startsWith("Convert with")).toList();
             assertThat(first).hasSizeBetween(1, ProofTime.MAX_PROOFS);
             // what is checked costs nothing the next time, so the next request reaches further
             assertThat(actions(open, text, Set.of())).extracting(CodeAction::title)
-                    .filteredOn(title -> title.startsWith("Convert it with")).hasSizeGreaterThan(first.size());
+                    .filteredOn(title -> title.startsWith("Convert with")).hasSizeGreaterThan(first.size());
         }
     }
 
@@ -190,7 +190,7 @@ final class XiniQuickFixesTest {
         final String text = HEAD + "n: double = 1.5\na = ${ self.n as int }\n";
         try (XiniAnalysis open = XiniAnalysis.open(ROOT, text)) {
             assertThat(actions(open, text, Set.of())).extracting(CodeAction::title)
-                    .contains("Convert it with `.to<int>()`");
+                    .contains("Convert with '.to<int>()'");
         }
     }
 
@@ -213,7 +213,7 @@ final class XiniQuickFixesTest {
             assertThatThrownBy(() -> open.analysis().codeActions(CodeActionRequest.of(open.file(),
                     TextRange.of(0, text.length())), source.token())).isInstanceOf(CancelledException.class);
             assertThat(actions(open, text, Set.of())).extracting(CodeAction::title)
-                    .containsExactly("Declare it with `let mut`");
+                    .containsExactly("Declare with 'let mut'");
         }
     }
 

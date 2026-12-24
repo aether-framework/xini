@@ -1,2 +1,2 @@
-Request script execution with `#scripts allow` (the host must still grant it)	quickfix.scripts.allow
+Request script execution with '#scripts allow' (the host must still grant it)	quickfix.scripts.allow
   1:8-1:8 "\n#scripts allow"

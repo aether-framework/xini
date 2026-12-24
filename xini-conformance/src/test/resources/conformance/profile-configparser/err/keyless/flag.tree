@@ -9,4 +9,4 @@ FILE@0..9
       KEY_TEXT@4..8 "flag"
       NEWLINE@8..9 "\n"
   EOF@9..9 ""
-error[XINI0023]@4..8: expected `=` or `:` after key `flag`
+error[XINI0023]@4..8: `=` or `:` is missing after `flag`

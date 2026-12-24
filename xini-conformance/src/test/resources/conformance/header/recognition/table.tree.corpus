@@ -324,7 +324,7 @@ FILE@0..41
       PLAIN_VALUE@40..41
         BARE_VALUE@40..41 "1"
   EOF@41..41 ""
-error[XINI0220]@17..18: malformed `#include` directive: expected a quoted path
+error[XINI0220]@17..18: `#include` is not written correctly: expected a quoted path
 ===
 row-11
 :ok
@@ -435,7 +435,7 @@ FILE@0..47
       PLAIN_VALUE@46..47
         BARE_VALUE@46..47 "1"
   EOF@47..47 ""
-error[XINI0220]@17..20: malformed `#include` directive: expected a quoted path
+error[XINI0220]@17..20: `#include` is not written correctly: expected a quoted path
 ===
 row-14
 :error
@@ -487,7 +487,7 @@ FILE@0..46
               BARE_VALUE@45..46 "1"
   EOF@46..46 ""
 error[XINI1712]@8..11: `#if` is not closed by `#endif`
-error[XINI1720]@16..22: invalid condition: expected an operator or the end of the line, found identifier
+error[XINI1720]@16..22: this condition is not valid: expected an operator or the end of the line, found identifier
 ===
 row-15
 :ok
@@ -762,7 +762,7 @@ FILE@0..49
       ENDIF_DIRECTIVE@43..49
         KW_ENDIF@43..49 "#endif"
   EOF@49..49 ""
-error[XINI0220]@27..30: malformed `#else` directive: `#else` takes no argument
+error[XINI0220]@27..30: `#else` is not written correctly: `#else` takes no argument
 ===
 row-23
 :ok
@@ -910,7 +910,7 @@ FILE@0..39
       PLAIN_VALUE@38..39
         BARE_VALUE@38..39 "1"
   EOF@39..39 ""
-error[XINI0220]@15..23: malformed `#error` directive: expected a quoted message
+error[XINI0220]@15..23: `#error` is not written correctly: expected a quoted message
 ===
 row-27
 :error

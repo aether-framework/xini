@@ -76,7 +76,7 @@ final class UnfinishedItemTest {
         assertThat(errors(text)).containsExactly(
                 "error[XINI2100]: expected a block or `=`, found the end of the line (mem:/main.xini:34:36)");
         assertThat(errors(text.replace(END, "    }\n\n[game]"))).containsExactly(
-                "error[XINI2001]: unterminated script region opened here (mem:/main.xini:6:1)",
+                "error[XINI2001]: the script that starts here is not closed (mem:/main.xini:6:1)",
                 "error[XINI2100]: expected a block or `=`, found the end of the line (mem:/main.xini:34:36)");
         assertThat(errors(text.replace("1hb;", "1hb"))).containsExactly(
                 "error[XINI2100]: expected `;`, found the end of the line (mem:/main.xini:17:25)",

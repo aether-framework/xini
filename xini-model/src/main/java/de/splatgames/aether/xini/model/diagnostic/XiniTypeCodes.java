@@ -54,7 +54,7 @@ public enum XiniTypeCodes implements CodeDeclaration {
      * Reports a value whose kind differs from its declared type.
      */
     TYPE_MISMATCH(CodeSpec.of("XINI1102", Severity.ERROR, "value of another type than declared",
-            "{key} expects {type}, found {kind} {text}")),
+            "{text} is {kind}, but {key} needs {type}")),
     /**
      * Reports a value outside the inclusive range of its declared type.
      */
@@ -75,7 +75,7 @@ public enum XiniTypeCodes implements CodeDeclaration {
      * Reports an empty value under a declared type.
      */
     EMPTY_TYPED_VALUE(CodeSpec.of("XINI1107", Severity.ERROR, "empty value under a declared type",
-            "empty value for {key} of type {type}")),
+            "{key} has no value, but needs {type}")),
     /**
      * Reports two declarations of one path with different types.
      */
@@ -163,7 +163,7 @@ public enum XiniTypeCodes implements CodeDeclaration {
      * Reports an invalid ordering or fraction position in a unit literal.
      */
     MALFORMED_UNIT_LITERAL(CodeSpec.of("XINI1130", Severity.ERROR,
-            "malformed unit literal", "malformed unit literal {text}: {reason}")),
+            "malformed unit literal", "{text} is not a valid amount: {reason}")),
     /**
      * Reports a qualified quantity type name whose declaration carries no {@code pub}.
      */

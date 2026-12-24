@@ -598,11 +598,15 @@ final class MemberTyping {
      */
     void notMutable(@NotNull final LocalScopes.Binding local, @NotNull final Span span, final boolean fits) {
         final String name = local.id().name();
-        this.reports.notMutable(span, name, name.equals(PathTyping.RECEIVER)
+        final boolean receiver = name.equals(PathTyping.RECEIVER);
+        if (!receiver && !local.changeable()) {
+            this.reports.neverMutable(span, name, local.parameter());
+            return;
+        }
+        this.reports.notMutable(span, name, receiver
                 ? new Repair("a method cannot change its receiver; return the changed value")
-                : Repair.of("declare it `let mut " + name + "`", !fits || !local.changeable() ? null
-                : TextFixes.likely("Declare it with `let mut`",
-                TextEdit.insert(local.span().unit(), local.span().start(), "mut "))));
+                : Repair.of("declare it `let mut " + name + "`", !fits ? null : TextFixes.likely(
+                "Declare with `let mut`", TextEdit.insert(local.span().unit(), local.span().start(), "mut "))));
     }
 
     /**
