@@ -52,25 +52,70 @@ final class PreludeQuantityTexts {
 #module xini.prelude
 //! Lengths of time.
 //!
-//! A duration is written with its unit, such as `1h30min` in a value or `30.s` in a script. It has a fixed length;
-//! days, months and years of the calendar are a `period`. A calculation that leaves the range traps with `XINI3001`.
+//! Begin with [duration], the type of every timeout, interval and delay. Its page lists the units, the forms in a file
+//! and in a script, and what a calculation gives.
+//!
+//! A length in days, months or years of the calendar is a [period]. A point in time is a [date], a [time], a [datetime]
+//! or an [offsetdatetime].
 //!
 //! @author Erik Pförtner
 
 script {
-    /// A length of time, counted in nanoseconds in a signed 64-bit number. It can be negative.
+    /// A length of time that is always the same, such as `30s` or `1h30min`.
     ///
-    /// Its units are `h`, `min`, `s`, `ms`, `us` and `ns`. A file writes `30s`, `1.5h` or `1h30min`; a script can also
-    /// write `n.s` for a whole number `n`. Arithmetic that leaves the range traps with `XINI3001`.
+    /// It is counted in whole nanoseconds and can be negative. The units are `h`, `min`, `s`, `ms`, `us` and `ns`.
+    /// There is no unit for a day: write `24h`, because `1d` is the number `1.0`. A file and a script write these
+    /// forms, without blanks:
+    ///
+    /// - `30s`, a number and its unit. A number alone is no duration.
+    /// - `1h30min`, several units from the largest to the smallest.
+    /// - `1.5h`, with a fraction in the last part, if the result is a whole number of nanoseconds.
+    /// - `-30s`, with one sign in front that holds for all parts.
+    /// - `n.s`, only in a script: the whole number `n` counted in a unit.
+    ///
+    /// A script calculates with durations `a` and `b` and a `long` `n`:
+    ///
+    /// - `a + b`, `a - b`, `-a` and the remainder `a % b` are durations.
+    /// - `a * n`, `n * a` and `a / n` are durations. A division drops what is smaller than a nanosecond.
+    /// - `a / b` is a `long`: how many times `b` fits into `a`.
+    ///
+    /// An `int` from a key is first converted with `n.to<long>()`. There is no `a * 1.5`; write `a * 3 / 2`.
+    ///
+    /// Durations are compared by their length, so `90min` equals `1h30min`. The range is about 292 years in each
+    /// direction. A value beyond it does not load, and a calculation that leaves it traps with `XINI3001`. Dividing by
+    /// zero traps with `XINI3002`.
+    ///
+    /// As text, a duration has the largest unit that needs no fraction: `1h30min` becomes `90min`. [string::parse]
+    /// reads one from text. For a length in days or months of the calendar take a [period].
     ///
     /// ```xini
     /// #xini 1
     /// #scripts allow
     ///
-    /// [demo]
-    /// timeout: duration = 30s
-    /// twice = ${ self.timeout * 2 } # 1min
+    /// [server]
+    /// timeout: duration = 1h30min
+    /// retries: int = 3
+    /// minutes = ${ self.timeout / 1min } # 90L
+    /// per_try = ${ self.timeout / self.retries.to<long>() } # 30min
+    /// text = ${ "closes after \\{self.timeout}" } # "closes after 90min"
     /// ```
+    ///
+    /// A number from another key becomes a duration through its unit:
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [backup]
+    /// every_hours: int = 6
+    /// interval = ${ self.every_hours.h } # 6h
+    /// grace = ${ min(self.interval / 10, 30min) } # 30min
+    /// ```
+    ///
+    /// A Java host reads a `java.time.Duration`, for example with `getDuration`.
+    ///
+    /// @see period
+    /// @see size
     #[intrinsic]
     pub type duration;
 
@@ -87,7 +132,9 @@ script {
         #[intrinsic]
         const ZERO: Self;
 
-        /// The smallest duration, about minus 292 years.
+        /// The smallest duration, `-9223372036854775808ns`, which is about minus 292 years.
+        ///
+        /// Its opposite is one nanosecond larger than [duration::MAX], so `-duration::MIN` traps with `XINI3001`.
         ///
         /// ```xini
         /// #xini 1
@@ -99,7 +146,10 @@ script {
         #[intrinsic]
         const MIN: Self;
 
-        /// The largest duration, about 292 years.
+        /// The largest duration, `9223372036854775807ns`, which is about 292 years.
+        ///
+        /// It can stand for "no limit" where a duration is needed. Adding to it traps with `XINI3001`; `+|` stays at
+        /// the largest value instead.
         ///
         /// ```xini
         /// #xini 1
@@ -107,11 +157,12 @@ script {
         ///
         /// [demo]
         /// result = ${ duration::MAX > 1h } # true
+        /// capped = ${ duration::MAX +| 1h == duration::MAX } # true
         /// ```
         #[intrinsic]
         const MAX: Self;
 
-        /// Returns the length in nanoseconds.
+        /// Returns the length in nanoseconds. Nothing is lost, because a duration is counted in nanoseconds.
         ///
         /// Cost: steps 1; allocation 0.
         ///
@@ -124,11 +175,13 @@ script {
         /// result = ${ self.t.as_nanos() } # 2000L
         /// ```
         ///
-        /// @return the number of nanoseconds
+        /// @return the number of nanoseconds, negative for a negative duration
+        /// @see duration::as_millis
         #[intrinsic]
         fn as_nanos(self) -> long;
 
-        /// Returns the length in whole milliseconds. A remainder is dropped, so `-1500us` gives `-1`.
+        /// Returns the length in whole milliseconds. A remainder is dropped, so `-1500us` gives `-1` and `900us` gives
+        /// `0`.
         ///
         /// Cost: steps 1; allocation 0.
         ///
@@ -141,11 +194,14 @@ script {
         /// result = ${ self.t.as_millis() } # 1L
         /// ```
         ///
-        /// @return the number of milliseconds
+        /// @return the number of milliseconds, negative for a negative duration
+        /// @see duration::as_nanos
         #[intrinsic]
         fn as_millis(self) -> long;
 
-        /// Returns the length in whole seconds. A remainder is dropped, so `-1500ms` gives `-1`.
+        /// Returns the length in whole seconds. A remainder is dropped, so `-1500ms` gives `-1` and `900ms` gives `0`.
+        ///
+        /// There is no such method for minutes and hours. Divide by the unit instead: `t / 1min`.
         ///
         /// Cost: steps 1; allocation 0.
         ///
@@ -156,9 +212,11 @@ script {
         /// [demo]
         /// t: duration = 2min
         /// result = ${ self.t.as_seconds() } # 120L
+        /// minutes = ${ self.t / 1min } # 2L
         /// ```
         ///
-        /// @return the number of seconds
+        /// @return the number of seconds, negative for a negative duration
+        /// @see duration::as_millis
         #[intrinsic]
         fn as_seconds(self) -> long;
     }
