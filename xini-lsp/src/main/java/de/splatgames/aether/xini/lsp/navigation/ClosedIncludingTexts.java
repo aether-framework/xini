@@ -33,6 +33,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -112,7 +113,7 @@ public final class ClosedIncludingTexts implements IncludingTexts {
      * The texts of the open files when they were last observed; guarded by this object.
      */
     @NotNull
-    private final Map<VfsPath, SourceText> texts = new HashMap<>();
+    private final Map<VfsPath, Known> texts = new HashMap<>();
 
     /**
      * Creates an instance that searches on a thread of its own.
@@ -147,19 +148,17 @@ public final class ClosedIncludingTexts implements IncludingTexts {
      */
     public synchronized void observe(@NotNull final FeatureContext context) {
         Objects.requireNonNull(context, "context");
-        final Map<VfsPath, SourceText> open = new HashMap<>();
-        final SourceText before = this.texts.put(context.path(), context.text());
+        final Known before = this.texts.get(context.path());
+        final Known now = Known.of(context.text(), before, context.cancellation());
+        this.texts.put(context.path(), now);
+        final Set<VfsPath> paths = new HashSet<>();
         for (final FileId file : context.analysis().openFiles()) {
-            final VfsPath path = context.analysis().path(file);
-            final SourceText text = this.texts.get(path);
-            if (text != null) {
-                open.put(path, text);
-            }
+            paths.add(context.analysis().path(file));
         }
-        final boolean _ = this.texts.keySet().retainAll(open.keySet());
+        final boolean _ = this.texts.keySet().retainAll(paths);
+        final Map<VfsPath, Known> open = Map.copyOf(this.texts);
         final State _ = this.answer(context, open);
-        if (before != null && IncludingFiles.requests(before, context.cancellation())
-                .equals(IncludingFiles.requests(context.text(), context.cancellation()))) {
+        if (now.requests().equals(before == null ? Set.of() : before.requests())) {
             return;
         }
         final List<Place> others;
@@ -168,7 +167,7 @@ public final class ClosedIncludingTexts implements IncludingTexts {
                     && open.containsKey(place.document())).toList();
         }
         for (final Place other : others) {
-            final State _ = this.answer(other, open, context.cancellation());
+            final State _ = this.answer(other, open);
         }
     }
 
@@ -199,7 +198,10 @@ public final class ClosedIncludingTexts implements IncludingTexts {
         final State state;
         synchronized (this) {
             // an observation on another thread knows less texts and must not come later
-            state = this.answer(context, open);
+            final Map<VfsPath, Known> known = new HashMap<>();
+            open.forEach((path, text) -> known.put(path,
+                    Known.of(text, this.texts.get(path), context.cancellation())));
+            state = this.answer(context, known);
         }
         if (state == null) {
             return false;
@@ -226,10 +228,9 @@ public final class ClosedIncludingTexts implements IncludingTexts {
      * @param context the context of the document
      * @param open the texts of the open files
      * @return the state, without an answer until the search has ended, or {@code null} without a folder to search
-     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @Nullable
-    private State answer(@NotNull final FeatureContext context, @NotNull final Map<VfsPath, SourceText> open) {
+    private State answer(@NotNull final FeatureContext context, @NotNull final Map<VfsPath, Known> open) {
         final List<Path> folders = new ArrayList<>();
         for (final VfsPath folder : context.folders()) {
             final Path path = folder.resource().toPath();
@@ -237,8 +238,7 @@ public final class ClosedIncludingTexts implements IncludingTexts {
                 folders.add(path);
             }
         }
-        return folders.isEmpty() ? null
-                : this.answer(new Place(context.path(), List.copyOf(folders)), open, context.cancellation());
+        return folders.isEmpty() ? null : this.answer(new Place(context.path(), List.copyOf(folders)), open);
     }
 
     /**
@@ -246,17 +246,15 @@ public final class ClosedIncludingTexts implements IncludingTexts {
      *
      * @param place the document and the folders
      * @param open the texts of the open files
-     * @param cancellation ends the work early
      * @return the state, without an answer until the search has ended
-     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @NotNull
-    private State answer(@NotNull final Place place, @NotNull final Map<VfsPath, SourceText> open,
-                         @NotNull final Cancellation cancellation) {
+    private State answer(@NotNull final Place place, @NotNull final Map<VfsPath, Known> open) {
         final Map<VfsPath, Set<String>> includes = new HashMap<>();
-        open.forEach((path, text) -> {
-            if (!path.equals(place.document())) {
-                includes.put(path, IncludingFiles.requests(text, cancellation));
+        open.forEach((path, known) -> {
+            // a file without include lines changes no answer
+            if (!path.equals(place.document()) && !known.requests().isEmpty()) {
+                includes.put(path, known.requests());
             }
         });
         final State state;
@@ -274,7 +272,7 @@ public final class ClosedIncludingTexts implements IncludingTexts {
             state.isRunning = true;
         }
         final List<IncludingFiles.Open> files = new ArrayList<>();
-        open.forEach((path, text) -> files.add(new IncludingFiles.Open(path, text)));
+        open.forEach((path, known) -> files.add(new IncludingFiles.Open(path, known.text())));
         this.background.execute(() -> this.search(place, state, includes, files));
         return state;
     }
@@ -347,6 +345,33 @@ public final class ClosedIncludingTexts implements IncludingTexts {
      * @since 0.2.0
      */
     private record Place(@NotNull VfsPath document, @NotNull List<Path> folders) {
+    }
+
+    /**
+     * A text with the paths that its include lines name.
+     *
+     * @param text the text
+     * @param requests the written paths
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Known(@NotNull SourceText text, @NotNull Set<String> requests) {
+
+        /**
+         * Reads the include lines of a text, unless that was done before.
+         *
+         * @param text the text
+         * @param before what is known about the file, or {@code null}
+         * @param cancellation ends the work early
+         * @return the text with its paths
+         * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+         */
+        @NotNull
+        private static Known of(@NotNull final SourceText text, @Nullable final Known before,
+                                @NotNull final Cancellation cancellation) {
+            return before != null && before.text().equals(text) ? before
+                    : new Known(text, IncludingFiles.requests(text, cancellation));
+        }
     }
 
     /**
