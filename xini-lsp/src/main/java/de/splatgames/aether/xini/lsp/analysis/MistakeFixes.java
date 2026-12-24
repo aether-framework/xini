@@ -1235,11 +1235,22 @@ final class MistakeFixes {
      * @return the start of the line, in the first one behind a byte order mark
      */
     int lineStart(final int offset) {
+        return lineStart(this.text, offset);
+    }
+
+    /**
+     * Finds the start of a line of a text.
+     *
+     * @param text the text
+     * @param offset an offset in the line
+     * @return the offset of its first character, behind a byte order mark
+     */
+    static int lineStart(@NotNull final String text, final int offset) {
         int start = offset;
-        while (start > 0 && this.text.charAt(start - 1) != '\n' && this.text.charAt(start - 1) != '\r') {
+        while (start > 0 && text.charAt(start - 1) != '\n' && text.charAt(start - 1) != '\r') {
             start--;
         }
-        return start == 0 && offset > 0 && this.text.charAt(0) == '\uFEFF' ? 1 : start;
+        return start == 0 && offset > 0 && text.charAt(0) == '\uFEFF' ? 1 : start;
     }
 
     /**

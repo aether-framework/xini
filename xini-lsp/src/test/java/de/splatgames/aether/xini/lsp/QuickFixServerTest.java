@@ -1319,6 +1319,97 @@ final class QuickFixServerTest {
         }
     }
 
+    /**
+     * Lists selections in a script.
+     *
+     * @return the text behind the header, with the selection between {@code <|} and {@code |>}, and the text after the
+     *         change, or an empty text when there is none
+     */
+    @NotNull
+    static Stream<Arguments> selections() {
+        final String start = "script {\n    fn q(n: int) -> int {\n        let mut k = n;\n";
+        final String end = "        k\n    }\n}\na = ${ q(1) }\n";
+        return Stream.of(
+                Arguments.of(start + "        <|k = 2;|>\n" + end,
+                        start + "        if todo() {\n            k = 2;\n        }\n" + end),
+                Arguments.of(start + "<|        // two\n        k = 2;\n\n        k += 1; // more\n|>" + end,
+                        start + "        if todo() {\n            // two\n            k = 2;\n\n"
+                                + "            k += 1; // more\n        }\n" + end),
+                Arguments.of(start + "        <|if k > 2 {\n            k = 2;\n        }|>\n" + end,
+                        start + "        if todo() {\n            if k > 2 {\n                k = 2;\n            }\n"
+                                + "        }\n" + end),
+                Arguments.of("script { fn q() -> int { let mut k = 1; <|k = 2;|> k } }\na = ${ q() }\n",
+                        "script { fn q() -> int { let mut k = 1; if todo() { k = 2; } k } }\na = ${ q() }\n"),
+                Arguments.of(start + "        <||>k = 2;\n" + end, ""),
+                Arguments.of(start + "        <|k = |>2;\n" + end, ""),
+                Arguments.of(start + "        k = 2; // <|two|>\n" + end, ""),
+                Arguments.of(start + "        <|k = 2; // t|>wo\n" + end, ""),
+                Arguments.of(start + "        k = 2;\n<|" + end.replaceFirst("k\n", "k|>\n"), ""),
+                Arguments.of("script {\n    fn q(n: int) -> int {\n        <|let k = n;|>\n" + end, ""),
+                Arguments.of("script { <|fn q() -> int = 1;|> }\na = ${ q() }\n", ""),
+                Arguments.of("<|a = 1|>\n", ""));
+    }
+
+    @ParameterizedTest(name = "[{index}]")
+    @DisplayName("whole statements can be put into an `if` where that adds no message")
+    @MethodSource("selections")
+    void surround(@NotNull final String marked, @NotNull final String after) {
+        for (final String end : List.of("\n", "\r\n")) {
+            final String before = (HEAD + marked).replace("\n", end);
+            final int from = before.indexOf("<|");
+            final int to = before.indexOf("|>") - 2;
+            final String text = before.replace("<|", "").replace("|>", "");
+            try (LspTestClient client = start(text)) {
+                final List<LspCodeAction> offered = actions(client, URI, text, from, to, "refactor", List.of());
+
+                assertThat(offered).extracting(LspCodeAction::title)
+                        .isEqualTo(after.isEmpty() ? List.of() : List.of("Surround with 'if'"));
+                if (!after.isEmpty()) {
+                    assertThat(offered.getFirst().kind()).isEqualTo("refactor.rewrite");
+                    assertThat(apply(text, offered.getFirst())).isEqualTo((HEAD + after).replace("\n", end));
+                }
+                assertThat(actions(client, URI, text, from, to, "quickfix", List.of()))
+                        .extracting(LspCodeAction::title).doesNotContain("Surround with 'if'");
+            }
+        }
+    }
+
+    /**
+     * Lists the names that are nearly right.
+     *
+     * @return the text behind the header, with {@code <|>} at the name, the similar name, and whether it is offered
+     */
+    @NotNull
+    static Stream<Arguments> similarNames() {
+        return Stream.of(
+                Arguments.of("a: int = ${ <|>NONE }\n", "None", false),
+                Arguments.of("a: int? = ${ <|>NONE }\n", "None", true),
+                Arguments.of("a: string = ${ let total = 2; let t: string = <|>totla; t }\n", "total", false),
+                Arguments.of("a: int = ${ let total = 2; let t: int = <|>totla; t }\n", "total", true),
+                Arguments.of("script { fn count(n: int) -> int = n; }\na: string = ${ <|>coutn(1) }\n", "count", false),
+                Arguments.of("script { fn count(n: int) -> int = n; }\na: int = ${ <|>coutn(\"x\") }\n", "count", true),
+                Arguments.of("script { struct Box { width: int } fn f(b: Box) -> string = b.<|>widht; }\n", "width",
+                        true),
+                Arguments.of("hosts = 1\na: string = ${ self.<|>host }\n", "hosts", true));
+    }
+
+    @ParameterizedTest(name = "[{index}] `{1}`: {2}")
+    @DisplayName("a similar name is offered first, but not when its type does not fit and there is another change")
+    @MethodSource("similarNames")
+    void similarName(@NotNull final String marked, @NotNull final String name, final boolean isOffered) {
+        final String text = HEAD + marked.replace("<|>", "");
+        try (LspTestClient client = start(text)) {
+            final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
+            final List<String> titles = actions(client, text, (HEAD + marked).indexOf("<|>"), "", shown).stream()
+                    .map(LspCodeAction::title).toList();
+
+            assertThat(titles).isNotEmpty();
+            assertThat(titles.getFirst().equals("Change to `" + name + "`")).as(titles.toString())
+                    .isEqualTo(isOffered);
+            assertThat(titles.contains("Change to `" + name + "`")).isEqualTo(isOffered);
+        }
+    }
+
     @ParameterizedTest(name = "beside `{0}`: {1}")
     @DisplayName("a required key gets no value of its own when an open file includes it, which has to give the value")
     @CsvSource({"#include 'a.xini', false", "#include 'b.xini', true"})
@@ -2185,7 +2276,7 @@ final class QuickFixServerTest {
                                                  @NotNull final LongSupplier clock) {
         return XiniServer.builder(XiniLanguageFeatures.builder(XiniParseOptions.defaults()).codeActions(
                 new XiniCodeActions(including, clock, QuickFixServerTest::unexpected),
-                Set.of(CodeActionKind.QUICK_FIX)).build());
+                Set.of(CodeActionKind.QUICK_FIX, CodeActionKind.REFACTOR_REWRITE)).build());
     }
 
     /**
@@ -2202,7 +2293,7 @@ final class QuickFixServerTest {
                     XiniDiagnostics.INSTANCE.diagnostics(context, diagnostics);
                 })
                 .codeActions(new XiniCodeActions(including, () -> 0L, QuickFixServerTest::unexpected),
-                        Set.of(CodeActionKind.QUICK_FIX)).build());
+                        Set.of(CodeActionKind.QUICK_FIX, CodeActionKind.REFACTOR_REWRITE)).build());
     }
 
     /**

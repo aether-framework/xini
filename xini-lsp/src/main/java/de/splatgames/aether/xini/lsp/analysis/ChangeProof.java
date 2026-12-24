@@ -113,6 +113,12 @@ final class ChangeProof implements AutoCloseable {
     private static final String MISSING_ARMS = "XINI2401";
 
     /**
+     * Codes of the errors about a value of another type than its place asks for.
+     */
+    @NotNull
+    private static final Set<String> MISMATCHES = Set.of("XINI1102", "XINI2301");
+
+    /**
      * What stands for a value that the user has yet to write.
      */
     static final String TODO = "todo()";
@@ -339,10 +345,52 @@ final class ChangeProof implements AutoCloseable {
     }
 
     /**
+     * Checks a change that repairs nothing, unless an earlier request did or the time is over.
+     *
+     * @param edits the edits on the text of the editor, which do not overlap
+     * @return whether the changed text is known to have no new message and the keys it had
+     * @throws NullPointerException if {@code edits} is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    boolean isHarmless(@NotNull final List<TextEdit> edits) {
+        Objects.requireNonNull(edits, "edits");
+        return this.check(edits, "add", () -> {
+            final Change change = this.change(edits);
+            return change != null && change.addsNoMessage() && change.keepsKeys(true);
+        });
+    }
+
+    /**
+     * Finds out whether another name has a type that its place does not take, unless the time is over.
+     *
+     * <p>Another mistake that comes to light with the right name does not count, such as a wrong argument of the
+     * function that is now called.
+     *
+     * @param edits the one edit that writes the other name into the text of the editor
+     * @return whether the name is known not to fit; {@code false} too when there was no time to check
+     * @throws NullPointerException if {@code edits} is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    boolean misfits(@NotNull final List<TextEdit> edits) {
+        Objects.requireNonNull(edits, "edits");
+        return this.check(edits, "fit", () -> {
+            final Change change = this.change(edits);
+            if (change == null) {
+                return false;
+            }
+            final Places places = change.places();
+            final Span name = places.edits().getFirst().span();
+            return change.after().isMismatch(places.after(name.start(), false), places.after(name.end(), true))
+                    && !change.before().isMismatch(name.start(), name.end());
+        });
+    }
+
+    /**
      * Takes the result of an earlier request, or checks a change if there is time for it.
      *
      * @param edits the edits
-     * @param code the code of the mistake, an empty text for a removal, or {@code as} and the type of a conversion
+     * @param code the code of the mistake, an empty text for a removal, {@code as} and the type of a conversion, 
+     *             {@code fit} for another name, or {@code add} for a change that repairs nothing
      * @param check the check
      * @return whether the change is good; {@code false} when nobody knows
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
@@ -600,7 +648,8 @@ final class ChangeProof implements AutoCloseable {
      */
     @NotNull
     private Meaning meaning(@NotNull final XiniEditorLoad current) {
-        final Meaning meaning = new Meaning(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
+        final Meaning meaning = new Meaning(new ArrayList<>(), new ArrayList<>(), new ArrayList<>(),
+                new ArrayList<>());
         final XiniDocument document = current.isLoaded() ? current.graph().root() : null;
         if (document == null) {
             return meaning;
@@ -614,6 +663,10 @@ final class ChangeProof implements AutoCloseable {
             final Span span = message.anchorSpan();
             meaning.messages().add(new Message(String.valueOf(message.code()), message.message().toPlainString(),
                     span == null ? -1 : span.start(), span != null && span.unit().equals(document.unit().id())));
+            if (MISMATCHES.contains(String.valueOf(message.code())) && span != null
+                    && span.unit().equals(document.unit().id())) {
+                meaning.mismatches().add(TextRange.of(span.start(), span.end()));
+            }
         }
         for (final HirExpr body : UnusedNames.bodies(current)) {
             final BodyUses _ = BodyUses.of(body, new HashSet<>(), new HashMap<>(),
@@ -745,11 +798,23 @@ final class ChangeProof implements AutoCloseable {
      * @param messages the messages
      * @param types the expressions with their types
      * @param keys the keys and functions with their modifiers and declared types
+     * @param mismatches where values of another type than their place asks for stand in the file
      * @author Erik Pförtner
      * @since 0.2.0
      */
     private record Meaning(@NotNull List<Message> messages, @NotNull List<Typed> types,
-                           @NotNull List<Key> keys) {
+                           @NotNull List<Key> keys, @NotNull List<TextRange> mismatches) {
+
+        /**
+         * Reports whether a value with a name in it has another type than its place asks for.
+         *
+         * @param start where the name begins
+         * @param end where it ends
+         * @return whether an error about a type covers the name
+         */
+        private boolean isMismatch(final int start, final int end) {
+            return this.mismatches.stream().anyMatch(range -> range.start() <= start && range.end() >= end);
+        }
 
         /**
          * Counts the messages with a code.
