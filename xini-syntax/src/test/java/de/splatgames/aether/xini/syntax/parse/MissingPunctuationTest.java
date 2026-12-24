@@ -108,4 +108,18 @@ final class MissingPunctuationTest {
         assertThat(ScriptParseSupport.parse(blocks).tree().text()).isEqualTo(blocks);
         assertThat(ScriptParseSupport.parse(lists).tree().text()).isEqualTo(lists);
     }
+
+    /**
+     * Checks that a long line before a brace is read once, however many arrows, elements or braces follow.
+     */
+    @Test
+    @Timeout(10)
+    @DisplayName("a long line before an unfinished brace takes linear time")
+    void longLineBeforeUnfinishedBrace() {
+        final String head = "script {\nfn a() {\n;" + "a ".repeat(50_000) + "{\n";
+        for (final String rest : List.of("=> ", ",a ", ",a(1) ", "{\n", "  {\n }\n")) {
+            final String text = head + rest.repeat(50_000);
+            assertThat(ScriptParseSupport.parse(text).tree().text()).as(rest).isEqualTo(text);
+        }
+    }
 }

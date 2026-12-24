@@ -276,7 +276,9 @@ final class ScriptBrackets {
      */
     private void pairByLayout() {
         final int[] indents = new int[this.end - this.start];
+        final int[] outer = new int[this.end - this.start];
         final boolean[] filled = new boolean[this.end - this.start];
+        final boolean[] fields = new boolean[this.end - this.start];
         final int regionIndent = this.regionIndent();
         XiniKind first = XiniKind.EOF;
         int indent = regionIndent;
@@ -297,14 +299,14 @@ final class ScriptBrackets {
                 first = kind;
                 indent = this.tokens.start(index) - lineStart;
                 lineStart = -1;
-                this.startLine(index, kind, indent, indents, filled, regionIndent);
+                this.startLine(index, kind, indent, indents, outer, filled, regionIndent);
             }
-            if (kind == XiniKind.FAT_ARROW && this.top > 0 && this.followsPath(this.open[this.top - 1])) {
+            if (kind == XiniKind.FAT_ARROW && this.top > 0 && fields[this.top - 1]) {
                 // the fields of a pattern end before the arrow of its arm
                 this.end(index);
             }
             if (kind == XiniKind.IDENT && previous >= 0 && this.kind(previous) == XiniKind.COMMA && this.top > 0
-                    && this.followsPath(this.open[this.top - 1]) && this.beginsElement(index)) {
+                    && fields[this.top - 1] && this.beginsElement(index)) {
                 this.end(previous);
             }
             this.endInterpolation(index, kind);
@@ -320,6 +322,8 @@ final class ScriptBrackets {
                 // a method stands deeper than its block, which only the block itself has to know
                 indents[this.top] = first == XiniKind.IMPL ? ~indent : indent;
                 filled[this.top] = false;
+                fields[this.top] = this.followsPath(index);
+                outer[this.top] = furtherLeft(this.top - 1, indent - 1, indents, outer);
                 this.push(index, opener);
                 continue;
             }
@@ -345,6 +349,7 @@ final class ScriptBrackets {
      * @param kind kind of that token
      * @param indent number of characters before it
      * @param indents indentation of the line of every waiting opener, inverted for the block of an {@code impl}
+     * @param outer nearest opener around every waiting opener whose line stands further left, or {@code -1}
      * @param filled whether a token follows every waiting opener
      * @param regionIndent indentation of the line on which the region starts
      */
@@ -352,6 +357,7 @@ final class ScriptBrackets {
                            @NotNull final XiniKind kind,
                            final int indent,
                            @NotNull final int[] indents,
+                           @NotNull final int[] outer,
                            @NotNull final boolean[] filled,
                            final int regionIndent) {
         if (this.startsItem(index, kind)) {
@@ -360,11 +366,7 @@ final class ScriptBrackets {
                 this.end(index);
             }
         } else if (kind == XiniKind.R_BRACE) {
-            int depth = this.top;
-            while (depth > 0 && column(indents[depth - 1]) > indent) {
-                this.poll(this.top - depth);
-                depth--;
-            }
+            final int depth = furtherLeft(this.top - 1, indent, indents, outer) + 1;
             final boolean aligned = depth > 0 ? column(indents[depth - 1]) == indent : regionIndent == indent;
             while (aligned && this.top > depth) {
                 this.end(index);
@@ -630,6 +632,28 @@ final class ScriptBrackets {
         if (distance % POLL_INTERVAL == 0) {
             this.parser.options().cancellation().checkCancelled();
         }
+    }
+
+    /**
+     * Finds the nearest opener whose line has at most a number of characters before it.
+     *
+     * <p>Each step reaches a line that stands further left, so the way is short even below many openers.
+     *
+     * @param opener position of the innermost opener among the waiting ones, or {@code -1}
+     * @param indent largest number of characters
+     * @param indents indentation of the line of every waiting opener, inverted for the block of an {@code impl}
+     * @param outer nearest opener around every waiting opener whose line stands further left, or {@code -1}
+     * @return position of that opener, or {@code -1}
+     */
+    private static int furtherLeft(final int opener,
+                                   final int indent,
+                                   @NotNull final int[] indents,
+                                   @NotNull final int[] outer) {
+        int position = opener;
+        while (position >= 0 && column(indents[position]) > indent) {
+            position = outer[position];
+        }
+        return position;
     }
 
     /**
