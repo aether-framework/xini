@@ -85,6 +85,27 @@ final class MissingBracketSweepTest {
             XiniKind.CONST_DECL, XiniKind.TYPE_ALIAS_DECL, XiniKind.IMPL_DECL, XiniKind.USE_DECL);
 
     /**
+     * Forms of several lines with all their brackets.
+     */
+    @NotNull
+    private static final List<String> FORMS = List.of(
+            "script {\nfn a() -> int {\n1\n}\n}",
+            "script {\nfn a() -> int { 1 }\nfn b() -> int {\n2\n}\n}",
+            "fn a() -> int {\nlet x = 1;\nx\n}",
+            "a = [\n1,\n2\n]",
+            "a = [ [1, 2],\n[3, 4] ]",
+            "a = {\nx = 1\ny = 2\n}",
+            "a = ${ 1 +\n2 }",
+            "unit u: int {\na = 1\nb = 2 a\n}");
+
+    /**
+     * Lines of a file that follow such a form.
+     */
+    @NotNull
+    private static final List<String> RESTS = List.of("k = 1", "k = ${ 41 + 1 }", "[s]\nk = 1", "fn z(x: int) = x",
+            "script {\nfn q() -> int { 1 }\n}");
+
+    /**
      * Blanks at the start of a line.
      */
     @NotNull
@@ -149,7 +170,7 @@ final class MissingBracketSweepTest {
         int files = 0;
         for (final Path path : suite()) {
             final String text = new String(Files.readAllBytes(path), StandardCharsets.UTF_8);
-            // a bracket that is missing in an inactive group is no error
+            // a form in a conditional group goes on to the end of the file, which conditionalGroups checks
             if (!text.startsWith("#xini") || text.length() > LARGEST_CASE || text.contains("#if")
                     || !errors(text).isEmpty()) {
                 continue;
@@ -163,6 +184,82 @@ final class MissingBracketSweepTest {
         }
         assertThat(files).as("swept files").isGreaterThan(300);
         assertThat(harmful).isEmpty();
+    }
+
+    /**
+     * Removes each closing bracket of every healthy file of the conformance suite that has conditional groups.
+     *
+     * @throws IOException if the suite cannot be read
+     */
+    @Test
+    @Timeout(100)
+    @DisplayName("a missing closing bracket is an error in every file with conditional groups")
+    void conditionalGroupsOfTheSuite() throws IOException {
+        int places = 0;
+        for (final Path path : suite()) {
+            final String text = new String(Files.readAllBytes(path), StandardCharsets.UTF_8);
+            if (text.startsWith("#xini") && text.contains("#if") && errors(text).isEmpty()) {
+                places += assertEachRemovalFails(path.toString(), text);
+            }
+        }
+        assertThat(places).as("removed brackets").isGreaterThan(10);
+    }
+
+    /**
+     * Removes each closing bracket of forms that stand in, around, above and below a conditional group.
+     *
+     * @param group first line of the group
+     */
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"#if 1 == 2", "#if 1 == 1", "#ifdef Y", "#ifndef Y"})
+    @Timeout(100)
+    @DisplayName("a missing closing bracket near a conditional group is an error, whatever the group decides")
+    void conditionalGroups(@NotNull final String group) {
+        int places = 0;
+        for (final String form : FORMS) {
+            for (final String rest : RESTS) {
+                for (final String blanks : List.of("", "  ")) {
+                    final String lines = form.replace("\n", "\n" + blanks);
+                    final String below = lines.substring(lines.indexOf('\n'));
+                    final String head = "#xini 1\n#scripts allow\n";
+                    for (final String text : List.of(
+                            head + group + "\n" + lines + "\n#endif\n" + rest + "\n",
+                            head + group + "\n" + lines + "\n#else\n" + rest + "\n#endif\n",
+                            head + group + "\n" + rest + "\n#else\n" + lines + "\n#endif\nm = 1\n",
+                            head + group + "\n" + lines + "\n#elif 1 == 1\n" + rest + "\n#endif\n",
+                            head + lines + "\n" + group + "\n" + rest + "\n#endif\n",
+                            head + form.substring(0, form.indexOf('\n')) + "\n" + group + below + "\n" + rest + "\n",
+                            head + group + "\nm = 1\n#endif\n" + lines + "\n" + rest + "\n")) {
+                        places += assertEachRemovalFails(text, text);
+                    }
+                }
+            }
+        }
+        assertThat(places).as("removed brackets").isGreaterThan(1_000);
+    }
+
+    /**
+     * Removes each closing bracket of a text in turn, except in section headers, and demands an error.
+     *
+     * @param name name in a message
+     * @param text whole file
+     * @return number of removed brackets
+     */
+    private static int assertEachRemovalFails(@NotNull final String name, @NotNull final String text) {
+        int places = 0;
+        for (final SyntaxToken token : XiniSyntax.parse(XiniParseOptions.defaults(), text).tree().root()
+                .descendantTokens()) {
+            // a header without its bracket is no error in a group that is left out
+            if (!token.text().equals("}") && !token.text().equals("]")
+                    || token.parent() != null && XiniKind.of(token.parent().kind()) == XiniKind.SECTION_HEADER) {
+                continue;
+            }
+            final int place = token.range().start();
+            assertThat(errors(text.substring(0, place) + text.substring(place + 1)))
+                    .as("without the bracket at %d of %s", place, name).isNotEmpty();
+            places++;
+        }
+        return places;
     }
 
     /**

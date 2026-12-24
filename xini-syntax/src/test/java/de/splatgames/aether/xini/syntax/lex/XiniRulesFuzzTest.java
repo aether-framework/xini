@@ -239,6 +239,7 @@ class XiniRulesFuzzTest {
         boolean firstNonBlank = true;
         boolean header = true;
         int cuts = 0;
+        int groups = 0;
         int expectedCompositeDepth = -1;
         XiniKind activeDirective = null;
         while (stream.advance()) {
@@ -259,7 +260,12 @@ class XiniRulesFuzzTest {
             }
             assertThat(stream.modes().depth()).as("mode depth for %s", escaped(text)).isLessThanOrEqualTo(3);
             assertThat(stream.modes().frames().getFirst()).as("base mode for %s", escaped(text))
-                    .isEqualTo(new XiniMode.Line(header, cuts));
+                    .isEqualTo(new XiniMode.Line(header, cuts, groups));
+            if (kind == XiniKind.KW_IF || kind == XiniKind.KW_IFDEF || kind == XiniKind.KW_IFNDEF) {
+                groups++;
+            } else if (kind == XiniKind.KW_ENDIF && groups > 0) {
+                groups--;
+            }
             if (expectedCompositeDepth >= 0) {
                 final int depth = expectedCompositeDepth;
                 if (expectedCompositeDepth == 0) {

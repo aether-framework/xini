@@ -82,6 +82,39 @@ final class MissingCloserTest {
     }
 
     /**
+     * Checks forms without their closing bracket that stand in a conditional group or hold a conditional directive.
+     *
+     * @param source source in which the bracket is missing
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "#ifdef Y|script {|fn a() -> int {|#else|k = ${ 41 + 1 }|#endif|",
+            "#if 1 == 2|a = [1,|#endif|b = 3|",
+            "#if 1 == 1|a = [1,|b = 3|c = 4|",
+            "#ifndef Y|#if Z|k = 1|#endif|a = {|b = 3|c = 4|#endif|",
+            "a = [1,|#if Y|b = 3|#endif|c = 4|d = 5|",
+            "a = [1,|  # note|  #endif|b = 3|c = 4|",
+            "script {|fn a() -> int {|#else|[section]|k = 1|",
+            "a = ${ [1,|#elifdef Y|fn f(x: int) = x|",
+            "a = [1,|2|#ifdef Y|c = 3|[section]|"
+    })
+    @DisplayName("a form in a conditional group or around a conditional directive is never cut")
+    void leavesConditionalGroupsAlone(@NotNull final String source) {
+        assertThat(cuts(source)).isEmpty();
+    }
+
+    /**
+     * Checks that a group that has ended no longer matters.
+     */
+    @Test
+    @DisplayName("a form behind a finished conditional group is cut")
+    void cutsBehindGroups() {
+        assertThat(cuts("#if Y|a = 1|#endif|b = [1|c = 2|#if Y|d = 3|#endif|")).containsExactly(25);
+        assertThat(cuts("#endif|b = [1|c = 2|")).containsExactly(13);
+        assertThat(cuts("a = [1|b = 2|#ifdef Y|c = 3|#endif|")).as("a key above the group").containsExactly(6);
+    }
+
+    /**
      * Checks that only a bounded number of forms is searched to the end of the file.
      */
     @Test

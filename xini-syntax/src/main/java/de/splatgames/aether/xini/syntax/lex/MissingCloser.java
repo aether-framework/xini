@@ -17,15 +17,18 @@
 package de.splatgames.aether.xini.syntax.lex;
 
 import de.splatgames.aether.nodes.lex.LexContext;
+import de.splatgames.aether.nodes.lex.LexMode;
 import de.splatgames.aether.nodes.lex.LexOptions;
 import de.splatgames.aether.nodes.lex.Lexer;
 import de.splatgames.aether.nodes.lex.ModeStack;
 import de.splatgames.aether.nodes.lex.TokenStream;
 import de.splatgames.aether.nodes.lex.Tokenizer;
+import de.splatgames.aether.xini.syntax.internal.DirectiveNames;
 import de.splatgames.aether.xini.syntax.kind.XiniKindSets;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -40,6 +43,9 @@ import java.util.regex.Pattern;
  * <p>A line counts only when it stands as far left as the line that opens the form, or further left. Text that is
  * indented more belongs to the form. Where the next line does not decide, the lines after it do, and where nothing
  * decides, the form goes on and the next line terminator asks again.
+ *
+ * <p>A form that begins in a conditional group never ends early, and neither does one in which a conditional
+ * directive stands. The rest of such a file would otherwise move out of a group that is left out.
  *
  * <p>One decision reads at most {@value #MAX_LINES} lines and {@value #MAX_UNITS} UTF-16 units. Only when they look
  * like lines of the file, the rest of the form is scanned without recovery, once: a form that closes remembers it, and
@@ -233,7 +239,7 @@ final class MissingCloser {
      */
     static boolean before(@NotNull final LexContext cx, @NotNull final XiniMode.Composite frame,
                           @Nullable final Lexer unrecovered) {
-        if (unrecovered == null || frame.closes()
+        if (unrecovered == null || isConditional(cx) || frame.closes()
                 || !decide(cx, new MissingCloser(cx, false, false, frame.indent()))) {
             return false;
         }
@@ -255,7 +261,7 @@ final class MissingCloser {
     static boolean before(@NotNull final LexContext cx, @NotNull final XiniMode.Script frame,
                           @Nullable final Lexer unrecovered) {
         final boolean items = frame.region() == XiniMode.Script.Region.ITEMS;
-        if (unrecovered == null || frame.closes()
+        if (unrecovered == null || isConditional(cx) || frame.closes()
                 || !decide(cx, new MissingCloser(cx, true, items, frame.indent()))) {
             return false;
         }
@@ -274,6 +280,65 @@ final class MissingCloser {
      */
     static int cuts(@NotNull final LexContext cx) {
         return cx.modes().frames().getFirst() instanceof final XiniMode.Line line ? line.cuts() : 0;
+    }
+
+    /**
+     * Reports whether the open forms belong to a conditional group or hold a conditional directive.
+     *
+     * <p>A directive on the next line settles every open form, so that no later line ends one of them.
+     *
+     * @param cx lexer context behind the line terminator
+     * @return whether no open form can end early
+     */
+    private static boolean isConditional(@NotNull final LexContext cx) {
+        if (cx.modes().frames().getFirst() instanceof final XiniMode.Line line && line.groups() > 0) {
+            return true;
+        }
+        int blanks = 0;
+        while (cx.peek(blanks) == ' ' || cx.peek(blanks) == '\t') {
+            blanks++;
+        }
+        if (cx.peek(blanks) != '#') {
+            return false;
+        }
+        int length = blanks + 1;
+        while (cx.peek(length) >= 0 && cx.peek(length) != '\n' && cx.peek(length) != '\r') {
+            length++;
+        }
+        if (!isConditional(cx.text(), cx.offset() + blanks, cx.offset() + length)) {
+            return false;
+        }
+        final List<LexMode> frames = List.copyOf(cx.modes().frames());
+        while (!cx.modes().isBase()) {
+            cx.pop();
+        }
+        for (final LexMode frame : frames) {
+            final LexMode settled = switch (frame) {
+                case final XiniMode.Composite form ->
+                        new XiniMode.Composite(form.depth(), form.indent(), true);
+                case final XiniMode.Script form ->
+                        new XiniMode.Script(form.region(), form.depth(), form.indent(), true);
+                default -> frame;
+            };
+            if (cx.modes().isBase() && frame == frames.getFirst()) {
+                cx.replace(settled);
+            } else {
+                cx.push(settled);
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Reports whether a line is a directive that begins, divides or ends a conditional group.
+     *
+     * @param text whole text of the source
+     * @param start offset of the number sign
+     * @param stop end of the line
+     * @return whether the line is such a directive
+     */
+    private static boolean isConditional(@NotNull final String text, final int start, final int stop) {
+        return DirectiveNames.isConditional(DirectiveNames.recognize(text, start, stop));
     }
 
     /**
@@ -349,7 +414,7 @@ final class MissingCloser {
                 return next == '@' || ITEMS.contains(this.word(this.position));
             }
             if (shape == Shape.COMPLETE) {
-                if (this.standsBeside(next)) {
+                if (next == '#' || this.standsBeside(next)) {
                     return true;
                 }
                 if (next != '[') {
@@ -560,9 +625,10 @@ final class MissingCloser {
     }
 
     /**
-     * Goes over blank lines, comments and directives.
+     * Goes over blank lines, comments and directives other than conditional ones.
      *
-     * @return whether nothing among them can belong to the form; the position is then a line with text, or the end
+     * @return whether nothing among them can belong to the form; the position is then a line with text, a conditional
+     *         directive, or the end
      */
     private boolean skipNotes() {
         while (this.lines < MAX_LINES) {
@@ -579,6 +645,8 @@ final class MissingCloser {
                 if (this.script && !this.isNote(start, stop)) {
                     return false;
                 }
+            } else if (first == '#' && isConditional(this.text, start, stop)) {
+                return true;
             } else if (first != '\n' && first != '#' && !(this.script && this.text.startsWith("//", start))) {
                 return true;
             }

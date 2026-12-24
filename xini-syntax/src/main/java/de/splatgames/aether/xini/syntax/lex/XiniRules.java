@@ -397,6 +397,7 @@ final class XiniRules implements LevelRules {
         if (index >= 0) {
             final XiniKind kind = DIRECTIVE_KINDS[index];
             cx.reset(cx.tokenStart() + 1 + DirectiveNames.spelling(index).length());
+            countGroup(cx, kind);
             cx.push(kind == XiniKind.KW_IF || kind == XiniKind.KW_ELIF
                     ? new XiniMode.Condition(false) : new XiniMode.Directive(kind));
             return kind;
@@ -537,7 +538,24 @@ final class XiniRules implements LevelRules {
      */
     private void leaveHeader(@NotNull final LexContext cx) {
         if (cx.mode() instanceof XiniMode.Line line && line.header()) {
-            cx.replace(new XiniMode.Line(false));
+            cx.replace(new XiniMode.Line(false, line.cuts(), line.groups()));
+        }
+    }
+
+    /**
+     * Counts the conditional groups that are open on the lines of the file.
+     *
+     * @param cx active lexer context at a directive
+     * @param kind keyword of the directive
+     */
+    private static void countGroup(@NotNull final LexContext cx, @NotNull final XiniKind kind) {
+        if (!(cx.mode() instanceof XiniMode.Line line)) {
+            return;
+        }
+        if (kind == XiniKind.KW_IF || kind == XiniKind.KW_IFDEF || kind == XiniKind.KW_IFNDEF) {
+            cx.replace(new XiniMode.Line(line.header(), line.cuts(), line.groups() + 1));
+        } else if (kind == XiniKind.KW_ENDIF && line.groups() > 0) {
+            cx.replace(new XiniMode.Line(line.header(), line.cuts(), line.groups() - 1));
         }
     }
 
@@ -1133,7 +1151,7 @@ final class XiniRules implements LevelRules {
         while (!cx.modes().isBase()) {
             cx.pop();
         }
-        cx.replace(new XiniMode.Line(false, MissingCloser.cuts(cx) + 1));
+        cx.replace(new XiniMode.Line(false, MissingCloser.cuts(cx) + 1, 0));
     }
 
     /**

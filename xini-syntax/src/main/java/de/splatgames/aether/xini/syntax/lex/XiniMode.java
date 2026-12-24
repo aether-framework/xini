@@ -45,30 +45,35 @@ public sealed interface XiniMode extends LexMode {
      *
      * @param header whether a XINI-level run is still in its header region
      * @param cuts number of forms without their closing bracket that ended early above this line
+     * @param groups number of conditional groups that are open on this line
      * @author Erik Pförtner
      * @since 0.1.0
      */
-    record Line(boolean header, int cuts) implements XiniMode {
+    record Line(boolean header, int cuts, int groups) implements XiniMode {
 
         /**
-         * Rejects a negative number of forms.
+         * Rejects a negative number of forms or groups.
          *
-         * @throws IllegalArgumentException if {@code cuts} is negative
+         * @throws IllegalArgumentException if {@code cuts} or {@code groups} is negative
          */
         @SuppressWarnings("RequireJavadocComplete")
         public Line {
             if (cuts < 0) {
                 throw new IllegalArgumentException("cuts must not be negative: " + cuts);
             }
+            if (groups < 0) {
+                throw new IllegalArgumentException("groups must not be negative: " + groups);
+            }
         }
 
         /**
-         * Creates the line context of a file in which every form so far has its closing bracket.
+         * Creates the line context of a file in which every form so far has its closing bracket and no conditional
+         * group is open.
          *
          * @param header whether a XINI-level run is still in its header region
          */
         public Line(final boolean header) {
-            this(header, 0);
+            this(header, 0, 0);
         }
     }
 
@@ -171,7 +176,8 @@ public sealed interface XiniMode extends LexMode {
      * @param depth positive number of currently open square or curly brackets
      * @param indent number of blanks before the line that opens the form; a line of the file that stands further
      *         left or as far left ends a form that lacks its closing bracket
-     * @param closes whether the closing bracket is known to stand further down in the file
+     * @param closes whether the form ends only at its closing bracket, because the bracket is known to stand further
+     *         down in the file or a conditional directive stands in the form
      * @author Erik Pförtner
      * @since 0.1.0
      */
@@ -235,7 +241,8 @@ public sealed interface XiniMode extends LexMode {
      * @param depth current delimiter depth
      * @param indent number of blanks before the line that opens the form; a line of the file that stands further
      *         left or as far left ends a form that lacks its closing bracket
-     * @param closes whether the closing bracket is known to stand further down in the file
+     * @param closes whether the form ends only at its closing bracket, because the bracket is known to stand further
+     *         down in the file or a conditional directive stands in the form
      * @author Erik Pförtner
      * @since 0.1.0
      */
