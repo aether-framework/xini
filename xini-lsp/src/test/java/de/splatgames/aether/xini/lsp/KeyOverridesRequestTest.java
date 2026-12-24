@@ -118,6 +118,21 @@ final class KeyOverridesRequestTest {
     }
 
     @Test
+    @DisplayName("the request ends when a closed file changed on the disk, and the next one reads it again")
+    void changedOnDisk() throws IOException {
+        this.write("top.xini", HEAD + "#include 'base.xini'\na = 2\n");
+        try (LspTestClient client = this.start(new KeyOverridesRequest(() -> () -> false))) {
+            client.open(this.uri("base.xini"), "xini", HEAD + "a = 1\n");
+            assertThat(this.ask(client, "base.xini")).containsExactly("complete", "a 1:0-1 |  | top.xini 2:0-1");
+
+            this.write("top.xini", HEAD + "#include 'base.xini'\n; one more line\na = 2\n");
+            assertThat(code(client.requestRaw(METHOD, this.params("base.xini")))).isEqualTo(-32801);
+            assertThat(this.ask(client, "base.xini")).containsExactly("complete", "a 1:0-1 |  | top.xini 3:0-1");
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
     @DisplayName("the answer has the documented form")
     void wireForm() throws IOException {
         this.write("top.xini", HEAD + "#include 'base.xini'\n[world]\nrespawn = 2\n");

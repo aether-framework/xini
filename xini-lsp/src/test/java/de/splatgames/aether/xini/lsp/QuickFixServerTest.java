@@ -22,6 +22,7 @@ import de.splatgames.aether.nodes.json.Json;
 import de.splatgames.aether.nodes.json.JsonArray;
 import de.splatgames.aether.nodes.json.JsonValue;
 import de.splatgames.aether.nodes.json.codec.JsonCodecs;
+import de.splatgames.aether.nodes.json.rpc.RpcNotification;
 import de.splatgames.aether.nodes.lsp.protocol.LspPosition;
 import de.splatgames.aether.nodes.lsp.protocol.action.LspCodeAction;
 import de.splatgames.aether.nodes.lsp.protocol.action.LspTextDocumentEdit;
@@ -83,6 +84,28 @@ final class QuickFixServerTest {
      * Start of a file with scripts.
      */
     private static final String HEAD = "#xini 1.1\n#scripts allow\n";
+
+    /**
+     * A file that takes a number from an included one, which has to be an {@code int}.
+     */
+    private static final String GIVEN = HEAD + "#include 'd.xini'\nscript { use app.lib::give; }\n"
+            + "a: int = ${ let v: int = give(); 1 + v }\n";
+
+    /**
+     * The file that {@link #GIVEN} includes, without the type and the body of its function.
+     */
+    private static final String GIVING = HEAD + "#module app.lib\nscript { pub fn give() -> %s }\n";
+
+    /**
+     * An included file whose function takes every type.
+     */
+    private static final String GENERIC = HEAD
+            + "#module app.lib\nscript { pub fn lim<T>(n: T) { let _ = n; } }\n";
+
+    /**
+     * An included file whose function takes one type alone.
+     */
+    private static final String NARROW = HEAD + "#module app.lib\nscript { pub fn lim(n: int) { let _ = n; } }\n";
 
     /**
      * A struct with a method that gives nothing back.
@@ -618,6 +641,21 @@ final class QuickFixServerTest {
                 new Fix("Write the value into the text", false,
                         "a = ${ <|>self.b * 2 + \" pieces\" }\nb: int = 3\n",
                         "a = ${ \"\\{self.b * 2} pieces\" }\nb: int = 3\n"),
+                new Fix("Write the value into the text", false,
+                        "a = ${ <|>\"n: \" + self.n + self.m }\nn: int = 1\nm: int = 2\n",
+                        "a = ${ \"n: \\{self.n}\\{self.m}\" }\nn: int = 1\nm: int = 2\n"),
+                new Fix("Write the value into the text", false,
+                        "a = ${ <|>\"n: \" + self.n + \" of \" + self.m + \".\" }\nn: int = 1\nm: int = 2\n",
+                        "a = ${ \"n: \\{self.n} of \\{self.m}.\" }\nn: int = 1\nm: int = 2\n"),
+                new Fix("Write the value into the text", false,
+                        "a = ${ <|>self.n + 1 + \" of \" + self.m }\nn: int = 1\nm: int = 2\n",
+                        "a = ${ \"\\{self.n + 1} of \\{self.m}\" }\nn: int = 1\nm: int = 2\n"),
+                new Fix("Write the value into the text", false,
+                        "a = ${ <|>\"Hi \" + self.s + self.n * 2 }\ns: string = \"x\"\nn: int = 1\n",
+                        "a = ${ \"Hi \\{self.s}\\{self.n * 2}\" }\ns: string = \"x\"\nn: int = 1\n"),
+                new Fix("Write the 3 comment lines with `#`", false,
+                        "port = 1\n// one\n  <|>//two\n//\nhost = 2\n",
+                        "port = 1\n# one\n  # two\n#\nhost = 2\n"),
                 new Fix("Write the comment with `#`", false,
                         "<|>// how many\nport = 1\n",
                         "# how many\nport = 1\n"),
@@ -1264,6 +1302,11 @@ final class QuickFixServerTest {
                 Arguments.of(HEAD + "script { fn q(n: int) -> string = <|>\"n: \" /* keep */ + n; }\n",
                         "Write the value"),
                 Arguments.of(HEAD + "script { fn q(n: int, s: string) -> string = <|>s + n; }\n", "Write the value"),
+                Arguments.of(HEAD + "a = ${ <|>\"n: \" + self.n /* keep */ + self.m }\nn: int = 1\nm: int = 2\n",
+                        "Write the value"),
+                Arguments.of(HEAD + "a = ${ <|>\"n: $\" + \"{\" + self.n }\nn: int = 1\n", "Write the value"),
+                Arguments.of(HEAD + "a = ${ <|>\"n: \" + self.n - 1 }\nn: int = 1\n", "Write the value"),
+                Arguments.of(HEAD + "<|>// one\nport = 1\n// two\n", "Write the 2 comment"),
                 Arguments.of(HEAD + "script { fn q() { <|>var = 1; } }\n", "Declare the variable"),
                 Arguments.of(HEAD + "a: int = <|>5 // five\n", "Write the comment"),
                 Arguments.of("#xini 1\n<|>required port: int\n", "Add a value"),
@@ -1750,6 +1793,250 @@ final class QuickFixServerTest {
         final int offset = text.indexOf("1.5");
         return actions(client, folder.resolve("a.xini").toUri().toString(), text, offset, offset, "", List.of())
                 .stream().anyMatch(one -> one.title().startsWith("Change the type to"));
+    }
+
+    @Test
+    @DisplayName("a lone variant of the enum comes before the name of a value that nothing uses")
+    void variantBeforeUnused() {
+        final String text = HEAD + "script { enum A { Fast } enum B { Fast, Slow } }\n"
+                + "a = ${ let b = B::Slow; match b { Fast => 1, _ => 2 } }\nb = ${ A::Fast == A::Fast }\n";
+        try (LspTestClient client = start(text)) {
+            final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
+            assertThat(actions(client, text, text.indexOf("Fast => 1"), "", shown)).extracting(LspCodeAction::title)
+                    .containsExactly("Change to `B::Fast`", "Change to `_Fast`");
+        }
+    }
+
+    @Test
+    @DisplayName("several comment lines can be written one by one or together")
+    void commentLines() {
+        final String text = HEAD + "port = 1\n// one\n// two\nhost = 2\n// three\n";
+        try (LspTestClient client = start(text)) {
+            final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
+            assertThat(actions(client, text, text.indexOf("// two"), "", shown)).extracting(LspCodeAction::title)
+                    .containsExactly("Write the comment with `#`", "Write the 2 comment lines with `#`");
+            assertThat(actions(client, text, text.indexOf("// three"), "", shown)).extracting(LspCodeAction::title)
+                    .containsExactly("Write the comment with `#`");
+        }
+    }
+
+    /**
+     * Verifies that a change is checked again after a closed file that the document includes was written.
+     *
+     * @param keys how many keys the document has besides, of which a long file leaves out most in its checks
+     * @param folder the workspace
+     * @throws IOException if a file cannot be written
+     */
+    @ParameterizedTest
+    @ValueSource(ints = {0, 400})
+    @DisplayName("a closed included file that changes on disk without a notice changes what is offered")
+    void changedIncludedFile(final int keys, @NotNull @TempDir final Path folder) throws IOException {
+        final StringBuilder text = new StringBuilder(HEAD).append("#include 'd.xini'\n")
+                .append("script { use app.lib::lim; }\na: int = ${ let v: int = 1.5; lim(v); 1 }\n");
+        for (int key = 0; key < keys; key++) {
+            text.append("key").append(key).append(": int = ").append(key).append('\n');
+        }
+        final Path included = folder.resolve("d.xini");
+        Files.writeString(included, GENERIC);
+        try (LspTestClient client = inFolder(server(() -> 0L), folder, text.toString())) {
+            assertThat(isTypeOffered(client, folder, text.toString())).isTrue();
+            assertThat(isTypeOffered(client, folder, text.toString())).isTrue();
+            Files.writeString(included, NARROW);
+            try (LspTestClient other = inFolder(server(() -> 0L), folder, text.toString())) {
+                assertThat(isTypeOffered(other, folder, text.toString())).as("a new server").isFalse();
+            }
+            assertThat(isTypeOffered(client, folder, text.toString())).isFalse();
+            Files.writeString(included, GENERIC);
+            assertThat(isTypeOffered(client, folder, text.toString())).isTrue();
+        }
+    }
+
+    /**
+     * Verifies that a fix comes from the text on disk at once, in the workspace and outside of it.
+     *
+     * @param within whether the included file lies in the folder of the workspace
+     * @param folder the folder of both
+     * @throws IOException if a file cannot be written
+     */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    @DisplayName("a closed included file that changed without a notice does not take the fixes away")
+    void changedFileKeepsFixes(final boolean within, @NotNull @TempDir final Path folder) throws IOException {
+        final Path work = Files.createDirectory(folder.resolve("w"));
+        final Path included = (within ? work : folder).resolve("d.xini");
+        final String text = including(within);
+        Files.writeString(included, GENERIC);
+        try (LspTestClient client = inFolder(server(() -> 0L), work, text)) {
+            assertThat(isTypeOffered(client, work, text)).isTrue();
+            Files.writeString(included, GENERIC + "// longer\n");
+            assertThat(isTypeOffered(client, work, text)).as("the first request").isTrue();
+            assertThat(isTypeOffered(client, work, text)).as("the second request").isTrue();
+            Files.writeString(included, NARROW);
+            assertThat(isTypeOffered(client, work, text)).as("the fix does not suit").isFalse();
+            Files.writeString(included, GENERIC);
+            assertThat(isTypeOffered(client, work, text)).as("it suits again").isTrue();
+        }
+    }
+
+    /**
+     * Verifies that a message that no longer holds has no fix until the editor reports the change, others keep theirs.
+     *
+     * @param isDeleted whether the file goes, else its function gets the right type
+     * @param folder the workspace
+     * @throws IOException if a file cannot be written
+     */
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    @DisplayName("a message that an unnoticed change made wrong has no fix, and the others keep theirs")
+    void obsoleteMessage(final boolean isDeleted, @NotNull @TempDir final Path folder) throws IOException {
+        final String text = GIVEN + "port = 1\nport = 2\n";
+        final Path included = folder.resolve("d.xini");
+        final String uri = folder.resolve("a.xini").toUri().toString();
+        Files.writeString(included, GIVING.formatted("long { 1L }"));
+        final int at = text.indexOf("give();");
+        final int other = text.lastIndexOf("port");
+        try (LspTestClient client = inFolder(server(() -> 0L), folder, text)) {
+            assertThat(client.awaitDiagnostics(uri).diagnostics()).hasSize(2);
+            assertThat(actions(client, uri, text, at, at, "", List.of())).isNotEmpty();
+            if (isDeleted) {
+                Files.delete(included);
+            } else {
+                Files.writeString(included, GIVING.formatted("int { 1 }"));
+            }
+            for (int request = 0; request < 2; request++) {
+                assertThat(actions(client, uri, text, at, at, "", List.of())).isEmpty();
+                assertThat(actions(client, uri, text, other, other, "", List.of())).isNotEmpty();
+                assertThat(actions(client, uri, text, 0, text.length(), "", List.of())).isNotEmpty()
+                        .extracting(LspCodeAction::toString).noneMatch(action -> action.contains("d.xini"));
+            }
+            client.notify("workspace/didChangeWatchedFiles", Json.parse("{\"changes\":[{\"uri\":\""
+                    + included.toUri() + "\",\"type\":" + (isDeleted ? 3 : 2) + "}]}"));
+            final List<LspDiagnostic> next = client.awaitDiagnostics(uri).diagnostics();
+            assertThat(next.stream().anyMatch(message -> message.message().contains("d.xini"))).isEqualTo(isDeleted);
+        }
+    }
+
+    /**
+     * Verifies that a file keeps its known text when its folder is gone as well, as on a drive out of reach.
+     *
+     * @param folder the workspace
+     * @throws IOException if a file cannot be written
+     */
+    @Test
+    @DisplayName("the fixes rest on the known text of an included file whose folder is gone")
+    void missingFolder(@NotNull @TempDir final Path folder) throws IOException {
+        final String text = GIVEN.replace("d.xini", "drive/d.xini");
+        final Path included = Files.createDirectory(folder.resolve("drive")).resolve("d.xini");
+        final String uri = folder.resolve("a.xini").toUri().toString();
+        Files.writeString(included, GIVING.formatted("long { 1L }"));
+        final int at = text.indexOf("give();");
+        try (LspTestClient client = inFolder(server(() -> 0L), folder, text)) {
+            final List<String> before = actions(client, uri, text, at, at, "", List.of()).stream()
+                    .map(LspCodeAction::title).toList();
+            assertThat(before).isNotEmpty();
+            Files.delete(included);
+            assertThat(actions(client, uri, text, at, at, "", List.of())).as("only the file is gone").isEmpty();
+            Files.delete(included.getParent());
+            assertThat(actions(client, uri, text, at, at, "", List.of())).extracting(LspCodeAction::title)
+                    .isEqualTo(before);
+        }
+    }
+
+    /**
+     * Verifies that an included file that is or becomes empty is read like any other and never edited.
+     *
+     * @param folder the workspace
+     * @throws IOException if a file cannot be written
+     */
+    @Test
+    @DisplayName("an included file that was empty or is empty now gets no edit")
+    void emptyFile(@NotNull @TempDir final Path folder) throws IOException {
+        final String text = GIVEN;
+        final Path included = folder.resolve("d.xini");
+        final String uri = folder.resolve("a.xini").toUri().toString();
+        final int at = text.indexOf("give();");
+        Files.writeString(included, "");
+        try (LspTestClient client = inFolder(server(() -> 0L), folder, text)) {
+            assertThat(client.awaitDiagnostics(uri).diagnostics()).isNotEmpty();
+            Files.writeString(included, GIVING.formatted("int { 1 }"));
+            assertThat(actions(client, uri, text, 0, text.length(), "", List.of())).isEmpty();
+        }
+        Files.writeString(included, GIVING.formatted("long { 1L }"));
+        try (LspTestClient client = inFolder(server(() -> 0L), folder, text)) {
+            assertThat(actions(client, uri, text, at, at, "", List.of())).isNotEmpty();
+            Files.writeString(included, "");
+            assertThat(actions(client, uri, text, at, at, "", List.of())).isEmpty();
+        }
+        assertThat(included).isEmptyFile();
+    }
+
+    /**
+     * Verifies that a file that is deleted without a notice is missing for the fixes as well.
+     *
+     * @param folder the workspace
+     * @throws IOException if a file cannot be written
+     */
+    @Test
+    @DisplayName("the fixes stay when a closed included file is deleted without a notice")
+    void deletedFile(@NotNull @TempDir final Path folder) throws IOException {
+        final String text = including(true);
+        final Path included = folder.resolve("d.xini");
+        final String uri = folder.resolve("a.xini").toUri().toString();
+        Files.writeString(included, GENERIC);
+        try (LspTestClient client = inFolder(server(() -> 0L), folder, text)) {
+            assertThat(client.awaitDiagnostics(uri).diagnostics()).extracting(LspDiagnostic::message)
+                    .noneMatch(message -> message.contains("d.xini"));
+            assertThat(isTypeOffered(client, folder, text)).isTrue();
+            Files.delete(included);
+            final int offset = text.indexOf("1.5");
+            for (int request = 0; request < 2; request++) {
+                assertThat(actions(client, uri, text, offset, offset, "", List.of())).extracting(LspCodeAction::title)
+                        .contains("Change the type to `double`");
+            }
+        }
+    }
+
+    /**
+     * Verifies that line ends and a byte order mark alone make no file a changed one.
+     *
+     * @param start what the file begins with
+     * @param end its line end
+     * @param folder the workspace
+     * @throws IOException if a file cannot be written
+     */
+    @ParameterizedTest
+    @CsvSource({"'', CRLF", "BOM, LF", "BOM, CRLF"})
+    @DisplayName("line ends and a byte order mark of an included file do not count as a change")
+    void writtenOtherwise(@NotNull final String start, @NotNull final String end, @NotNull @TempDir final Path folder)
+            throws IOException {
+        final String text = including(true);
+        final String uri = folder.resolve("a.xini").toUri().toString();
+        final Path included = folder.resolve("d.xini");
+        final String other = (start.isEmpty() ? "" : "\uFEFF")
+                + GENERIC.replace("\n", end.equals("LF") ? "\n" : "\r\n");
+        for (final String first : List.of(other, GENERIC)) {
+            Files.writeString(included, first);
+            try (LspTestClient client = inFolder(server(() -> 0L), folder, text)) {
+                assertThat(client.awaitDiagnostics(uri).diagnostics()).isNotEmpty();
+                assertThat(isTypeOffered(client, folder, text)).isTrue();
+                Files.writeString(included, first.equals(other) ? GENERIC : other);
+                assertThat(isTypeOffered(client, folder, text)).isTrue();
+                assertThat(client.notifications()).extracting(RpcNotification::method)
+                        .doesNotContain("window/logMessage");
+            }
+        }
+    }
+
+    /**
+     * Writes a file that includes another one and has a mistake whose fix depends on it.
+     *
+     * @param within whether the other file lies in the same folder, else in the one above
+     * @return the text
+     */
+    @NotNull
+    private static String including(final boolean within) {
+        return HEAD + "#include '" + (within ? "" : "../") + "d.xini'\n"
+                + "script { use app.lib::lim; }\na: int = ${ let v: int = 1.5; lim(v); 1 }\n";
     }
 
     @Test

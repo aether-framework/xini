@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.xini.intellij;
 
+import com.intellij.platform.lsp.api.customization.LspCodeActionsCustomizer;
 import com.intellij.platform.lsp.api.customization.LspCustomization;
 import com.intellij.platform.lsp.api.customization.LspDiagnosticsCustomizer;
 import com.intellij.platform.lsp.api.customization.LspDocumentHighlightsCustomizer;
@@ -36,18 +37,19 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Customizes the XINI language client: semantic tokens use {@code XiniSemanticTokensSupport}, highlights of the
- * name at the caret use {@code XiniDocumentHighlightsSupport}, and problems get the look that Java gives them. The selection ranges, the outline and the folds of the
- * server are off, because {@code XiniSelectionHandler}, {@code XiniStructureViewFactory} and {@code XiniFolding} find
- * them in the tree. The links of the server are off too, because <em>Go to definition</em> opens the same files and the
- * platform can lose colours when links are drawn as well.
+ * name at the caret use {@code XiniDocumentHighlightsSupport}, problems get the look that Java gives them, and quick
+ * fixes wait for a server that has yet to learn that the IDE counts another version of the file. The selection ranges,
+ * the outline and the folds of the server are off, because {@code XiniSelectionHandler},
+ * {@code XiniStructureViewFactory} and {@code XiniFolding} find them in the tree. The links of the server are off too,
+ * because <em>Go to definition</em> opens the same files and the platform can lose colours when links are drawn as well.
  *
- * <p>Hovers are off as well, because {@code XiniDocumentation} asks for the same documentation in its parts. Every other
- * customizer - navigation and the rest - stays the platform default. Formatting does
+ * <p>Hovers are off as well, because {@code XiniDocumentation} asks for the same documentation in its parts. Every
+ * other customizer - navigation and the rest - stays the platform default. Formatting does
  * too, but the platform never gets to it: {@code XiniFormattingService} stands in front. The
  * customization members take and return plain strings and platform types, so the plugin needs no LSP4J type.
  *
- * <p>The support instances are created with the customization and returned on every call; they hold no state and
- * are thread-safe.
+ * <p>The support instances are created with the customization and returned on every call. They are thread-safe, and
+ * only the one for quick fixes holds a state: the questions to the server that have no answer yet.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -86,6 +88,14 @@ final class XiniLspCustomization extends LspCustomization {
      */
     @NotNull
     private final XiniOverridesServer.Problems problems = new XiniOverridesServer.Problems();
+
+    /**
+     * Support for quick fixes and intentions that waits for an answer they depend on.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    private final XiniOverridesServer.Fixes fixes = new XiniOverridesServer.Fixes();
 
     /**
      * Creates the customization of the XINI client.
@@ -152,6 +162,18 @@ final class XiniLspCustomization extends LspCustomization {
     @NotNull
     public LspDiagnosticsCustomizer getDiagnosticsCustomizer() {
         return this.problems;
+    }
+
+    /**
+     * Returns the support for quick fixes and intentions.
+     *
+     * @return the same support on every call
+     * @since 0.2.0
+     */
+    @Override
+    @NotNull
+    public LspCodeActionsCustomizer getCodeActionsCustomizer() {
+        return this.fixes;
     }
 
     /**

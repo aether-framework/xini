@@ -17,12 +17,12 @@
 package de.splatgames.aether.xini.lsp.analysis;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
-import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.pipeline.query.Accumulator;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.xini.model.load.XiniDocument;
+import de.splatgames.aether.xini.model.load.XiniSourceGraph;
 import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.modifier.ModifierSet;
 import de.splatgames.aether.xini.model.modifier.XiniModifier;
@@ -127,7 +127,7 @@ final class ChangeProof implements AutoCloseable {
      * The context of the request.
      */
     @NotNull
-    private final FeatureContext context;
+    private final DiskContext context;
 
     /**
      * The limits of the request.
@@ -152,6 +152,12 @@ final class ChangeProof implements AutoCloseable {
      */
     @Nullable
     private XiniEditorLoad load;
+
+    /**
+     * The state of the workspace that the results belong to, or {@code null} before the first check.
+     */
+    @Nullable
+    private CheckedChanges.State state;
 
     /**
      * What the load says about the text of the editor, or {@code null} before the first question.
@@ -203,7 +209,7 @@ final class ChangeProof implements AutoCloseable {
      * @param guard keeps the other changes when one fails
      * @throws NullPointerException if an argument is {@code null}
      */
-    ChangeProof(@NotNull final FeatureContext context, @NotNull final ProofTime time,
+    ChangeProof(@NotNull final DiskContext context, @NotNull final ProofTime time,
                 @NotNull final CheckedChanges checked, @NotNull final FixGuard guard) {
         this.context = Objects.requireNonNull(context, "context");
         this.time = Objects.requireNonNull(time, "time");
@@ -403,12 +409,12 @@ final class ChangeProof implements AutoCloseable {
      */
     private boolean check(@NotNull final List<TextEdit> edits, @NotNull final String code,
                           @NotNull final BooleanSupplier check) {
-        final Boolean known = this.checked.result(this.context, edits, code);
+        final Boolean known = this.checked.result(this.state(), edits, code);
         if (known != null || !this.time.begin()) {
             return Boolean.TRUE.equals(known);
         }
         final boolean isGood = check.getAsBoolean();
-        this.checked.remember(this.context, edits, code, isGood);
+        this.checked.remember(this.state(), edits, code, isGood);
         return isGood;
     }
 
@@ -492,12 +498,12 @@ final class ChangeProof implements AutoCloseable {
      */
     @Nullable
     List<TextEdit> arms(@NotNull final List<TextEdit> edits) {
-        final List<TextEdit> known = this.checked.arms(this.context, Objects.requireNonNull(edits, "edits"));
+        final List<TextEdit> known = this.checked.arms(this.state(), Objects.requireNonNull(edits, "edits"));
         if (known != null || !this.time.begin()) {
             return known;
         }
         final List<TextEdit> found = this.missing(edits);
-        this.checked.rememberArms(this.context, edits, found);
+        this.checked.rememberArms(this.state(), edits, found);
         return found;
     }
 
@@ -554,6 +560,50 @@ final class ChangeProof implements AutoCloseable {
     }
 
     /**
+     * Returns the closed files whose text on disk the host does not have.
+     *
+     * @return the names of the files that the load reads or misses
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    Set<String> changedFiles() {
+        return this.state().changes().keySet();
+    }
+
+    /**
+     * Returns the state of the workspace that the results belong to.
+     *
+     * @return the state, with the changes of the closed files that the load reads
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    private CheckedChanges.State state() {
+        if (this.state == null) {
+            final XiniEditorLoad current = this.load();
+            if (current.isLoaded()) {
+                final XiniSourceGraph _ = current.graph();
+            }
+            this.state = CheckedChanges.State.of(this.context, this.context.changes());
+        }
+        return this.state;
+    }
+
+    /**
+     * Finds the messages with a code in the text of the editor.
+     *
+     * @param code the code
+     * @return where the messages begin in the file
+     * @throws NullPointerException if {@code code} is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    List<Integer> places(@NotNull final String code) {
+        Objects.requireNonNull(code, "code");
+        return this.before().messages().stream().filter(message -> message.isOwn() && message.code().equals(code))
+                .map(Message::start).toList();
+    }
+
+    /**
      * Loads a changed text, the shorter one if the file has one that is enough for the change.
      *
      * @param edits the edits on the text of the editor, which do not overlap
@@ -598,7 +648,7 @@ final class ChangeProof implements AutoCloseable {
             return;
         }
         this.isShortened = true;
-        final Shorter known = this.checked.takeShorter(this.context);
+        final Shorter known = LoadCache.of(this.context).takeShorter(this.state());
         if (known != null) {
             this.excerpt = known.part();
             this.shortState = known.state();
@@ -678,7 +728,8 @@ final class ChangeProof implements AutoCloseable {
         }
         if (this.isShortened && !this.context.cancellation().isCancelled()
                 && (this.excerpt == null) == (this.shortState == null)) {
-            this.checked.giveShorter(this.context, new Shorter(this.excerpt, this.shortState, this.shortBefore));
+            LoadCache.of(this.context).giveShorter(this.state(),
+                    new Shorter(this.excerpt, this.shortState, this.shortBefore));
         }
     }
 

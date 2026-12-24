@@ -118,6 +118,8 @@ final class KeyOverridesRequest {
      * @param context the context of the request
      * @return the relations; none for an address that is malformed or unknown, and for a text of the library
      * @throws de.splatgames.aether.nodes.control.CancelledException if the request is cancelled or a document changes
+     * @throws de.splatgames.aether.nodes.json.rpc.RpcException if a closed file of the answer has another text on the
+     *                                                          disk by now; the next request reads it again
      */
     @Blocking
     @NotNull
@@ -197,23 +199,27 @@ final class KeyOverridesRequest {
      * @param relations the relations of the document
      * @param context the context of the request
      * @return their protocol form
+     * @throws de.splatgames.aether.nodes.json.rpc.RpcException if a closed file has another text on the disk by now
      */
     @NotNull
     private static KeyOverridesCodec.Answer answer(@NotNull final KeyOverrides relations,
                                                    @NotNull final LspRequestContext context) {
         final Places converter = new Places(context);
         final List<KeyOverridesCodec.Key> keys = new ArrayList<>();
+        boolean complete = relations.complete();
         int places = 0;
         for (final KeyOverrides.Key key : relations.keys()) {
             context.cancellation().checkCancelled();
             places += key.overrides().size() + key.overriddenBy().size();
             if (places > MAX_PLACES) {
-                return new KeyOverridesCodec.Answer(false, keys);
+                complete = false;
+                break;
             }
             keys.add(new KeyOverridesCodec.Key(key.name(), converter.location(key.range()).range(),
                     key.overrides().stream().map(converter::location).toList(),
                     key.overriddenBy().stream().map(converter::location).toList()));
         }
-        return new KeyOverridesCodec.Answer(relations.complete(), keys);
+        NameRequests.requireCurrent(converter.files(), context);
+        return new KeyOverridesCodec.Answer(complete, keys);
     }
 }

@@ -108,7 +108,7 @@ final class ClosedFileReferencesTest {
     }
 
     @Test
-    @DisplayName("a search that cannot read every file answers with what it found and is no error")
+    @DisplayName("a search that cannot read every file answers with what it found, and only then tells the user why")
     void answersWithoutAWholeSearch() throws IOException {
         this.write("steps.xini", STEPS);
         try (LspTestClient client = this.start()) {
@@ -119,6 +119,13 @@ final class ClosedFileReferencesTest {
                 this.write("r" + index + ".xini", "#xini 1\n#include 'steps.xini'\n");
             }
             assertThat(this.found(this.ask(client))).isEmpty();
+            assertThat(client.awaitNotification("window/showMessage").params().toString())
+                    .startsWith("{\"type\":3,\"message\":\"At least ")
+                    .contains(" files can use this name, and one search reads at most 256. `")
+                    .endsWith("` is one that was not read, so uses may be missing.\"}");
+            // The search of all files above sent none.
+            assertThat(client.notifications()).filteredOn(told -> told.method().equals("window/showMessage"))
+                    .hasSize(1);
 
             client.open(this.uri("steps.xini"), "xini", STEPS + "own = ${ stride() }\n");
             assertThat(this.found(this.ask(client))).containsExactly("steps.xini 5");
