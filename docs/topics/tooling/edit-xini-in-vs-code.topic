@@ -101,9 +101,9 @@
             sections, strings and numbers. The server marks units as <code>unit</code>, which themes color like
             enum members. A rule for <code>unit</code> in <code>editor.semanticTokenColorCustomizations</code> sets
             another color.</p>
-        <note>
-            <p>Version %version% offers no completion or rename. Completion is planned for version 0.2.</p>
-        </note>
+        <p><shortcut>F2</shortcut> renames the name at the cursor in every file that uses it, or in none. The
+            <a href="connect-an-editor-to-the-language-server.topic" anchor="rename">rules</a> are those of the language
+            server.</p>
     </chapter>
     <chapter title="Serve INI files" id="serve-ini-files">
         <p>The extension claims files that end in <path>.xini</path> only, because other programs use

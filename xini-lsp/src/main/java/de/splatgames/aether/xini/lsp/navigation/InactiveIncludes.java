@@ -38,6 +38,7 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -63,7 +64,7 @@ final class InactiveIncludes {
     /**
      * Largest number of files that are opened behind such lines.
      */
-    private static final int MAX_FILES = 256;
+    static final int MAX_FILES = 256;
 
     /**
      * The context of the request.
@@ -117,6 +118,15 @@ final class InactiveIncludes {
         this.name = name;
         this.module = module;
         this.spent = spent;
+    }
+
+    /**
+     * Reports whether the search opened as many files as it may.
+     *
+     * @return whether it did
+     */
+    boolean isFull() {
+        return this.known.size() == MAX_FILES;
     }
 
     /**
@@ -178,12 +188,24 @@ final class InactiveIncludes {
                         || !Files.exists(path, LinkOption.NOFOLLOW_LINKS) ? Set.of() : Set.of(file.resource())),
                         Set.of());
             }
-            final Set<VfsPath> further = new LinkedHashSet<>();
-            for (final Line line : lines(load)) {
-                further.add(line.target());
-            }
-            return new Behind(NameScan.uses(load, this.target, this.name, this.module), further);
+            return new Behind(NameScan.uses(load, this.target, this.name, this.module), targets(load));
         }
+    }
+
+    /**
+     * Lists the files that a load would read with other symbols.
+     *
+     * @param load the load
+     * @return the files that its include lines in branches that are not active name
+     */
+    @NotNull
+    @Unmodifiable
+    static Set<VfsPath> targets(@NotNull final NavigationLoad load) {
+        final Set<VfsPath> targets = new LinkedHashSet<>();
+        for (final Line line : lines(load)) {
+            targets.add(line.target());
+        }
+        return Collections.unmodifiableSet(targets);
     }
 
     /**

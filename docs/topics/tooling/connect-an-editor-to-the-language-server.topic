@@ -136,6 +136,33 @@
             <li>A file at the INI level has no quick fixes.</li>
         </list>
     </chapter>
+    <chapter title="Rename a key or a section" id="rename">
+        <p>Rename changes a name in every file of the workspace that uses it, closed files included. This works for the
+            names in scripts, for units, and for keys, sections and the functions of a section. After renaming
+            <code>port</code> to <code>listen</code>, overriding entries and paths such as
+            <code>root.server.port</code> say <code>listen</code> too.</p>
+        <warning>
+            <p>Java code that reads a key by its name, as in <code>config.getInt("server.port")</code>, is not found.
+                Change it yourself, together with the records and schemas that name the key.</p>
+        </warning>
+        <p>These rules decide what changes:</p>
+        <list>
+            <li>The caret decides which part of a path changes. In <code>[server.tls]</code>, a rename at
+                <code>server</code> changes that section and everything in it.</li>
+            <li>When one place cannot be changed, nothing is, and the message names the place. Such a place is the same
+                key in an INI file or in an inactive <code>#if</code> branch.</li>
+            <li>A text that a script gives to <code>has</code> or <code>get</code> of a section, as in
+                <code>root.server.has("port")</code>, stops the rename too. So does a <code>const</code> with that
+                text.</li>
+            <li>Other texts of a script stay as they are. The message names the first one that spells either name
+                and says how many there are.</li>
+            <li>A section <code>[server.http]</code> of an INI file counts as <code>server</code> with <code>http</code>
+                in it, because your application can split the name.</li>
+            <li>The keys of a <code>Map</code> are data and stay as they are. A name that a script puts together from
+                parts is not found.</li>
+            <li>A name of more than one word needs quotes, as in <code>"max conn"</code>.</li>
+        </list>
+    </chapter>
     <chapter title="Choose the inlay hints" id="inlay-hints">
         <p>An inlay hint is text that the editor shows between the characters of the file. It is not part of the file.
             Three settings choose the hints. A client sends them with <code>workspace/didChangeConfiguration</code>.</p>
@@ -191,7 +218,7 @@
         <p>Version %version% lacks these features. The editor shows no menu entry for them.</p>
         <list>
             <li>Usages of <code>#define</code> symbols, and usages and highlights of names in denied scripts</li>
-            <li>Rename of keys, sections and <code>#define</code> symbols</li>
+            <li>Rename of <code>#define</code> symbols</li>
             <li>Semantic color deltas; the server sends every color again</li>
         </list>
     </chapter>

@@ -29,6 +29,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -114,6 +115,21 @@ final class RenameScriptTest {
         }
     }
 
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("names of scripts change in files that do not run them too")
+    @ValueSource(strings = {"", "#scripts deny\n", "#scripts text\n"})
+    void renamesWithoutScripts(@NotNull final String mode) {
+        final String base = "#xini 1\n" + mode + "#module base\nscript { pub fn f() -> int = 1; }\n";
+        final String own = "#xini 1\n#scripts allow\n#include 'b.xini'\nk = ${ base::f() }\n";
+        final String third = "#xini 1\n" + mode + "#include 'b.xini'\nk = ${ base::f() + 1 }\n";
+        try (RenameFixture files = RenameFixture.open("b.xini", base.replace("fn f", "fn ^f"), "a.xini", own,
+                "c.xini", third)) {
+            assertThat(files.renamed("spawn")).containsExactlyInAnyOrderEntriesOf(Map.of(
+                    "b.xini", base.replace("f()", "spawn()"), "a.xini", own.replace("f()", "spawn()"),
+                    "c.xini", third.replace("f()", "spawn()")));
+        }
+    }
+
     @Test
     @DisplayName("an imported name changes where it is declared, and its alias stays")
     void renamesTheImportedName() {
@@ -144,8 +160,8 @@ final class RenameScriptTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @DisplayName("nothing is offered where no name of a script stands")
-    @ValueSource(strings = {"^", "^k = 1\n", "k = 1\n; a ^comment\n", "k = 1\n^", "k = \"te^xt\"\n",
+    @DisplayName("nothing is offered where no name stands")
+    @ValueSource(strings = {"^", "k ^= 1\n", "k = 1\n; a ^comment\n", "k = 1\n^", "k = \"te^xt\"\n",
             "script { fn f() -> int = 1^2; }\n"})
     void offersNothing(@NotNull final String body) {
         try (RenameFixture files = RenameFixture.script(body)) {
