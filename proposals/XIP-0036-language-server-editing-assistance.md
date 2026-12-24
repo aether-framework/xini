@@ -123,6 +123,12 @@ gives to `get` or `has` of a section. A receiver counts as a section unless its 
 section `[a.b]` of an INI-level file counts as the path `a.b`, because an application can split it. Every other text of
 a script that spells the old or the new name stays as it is, and the answer names the first one and their number.
 
+The symbol of a `#define` is renamed in its file alone, because symbols do not cross an include: in every directive, in
+every value `${NAME}` and where a script reads it. The new name is what `#define` accepts. A symbol without a `#define`
+in the file belongs to the host or to XINI, and a rename of it is refused. So is one whose name also stands in a script
+in an inactive branch, where nobody can tell what it means, and a new name that the file declares or reads already.
+Text such as `m = SLOW` is no read of a symbol and refuses nothing.
+
 A rename that would collide with a name in scope is refused with the colliding site. A name of the prelude is free for a
 rename (XIP-0001), unless the file uses the built-in one by its bare name: that use would change its meaning, so the
 rename is refused with its site.

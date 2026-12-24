@@ -335,13 +335,72 @@ final class RenameKeyTest {
             "#ifdef P\nscript { type B = Section; }\n#else\nscript { type B = Map<string, int>; }\n#endif\n"
                     + "script { fn h(b: B) -> int? { b.get(@) } }",
             "#ifdef P\nscript { fn g() -> Section { root.s } }\n#else\nscript { fn g() -> Map<string, int> { "
-                    + "{\"x\": 1} } }\n#endif\nz = ${ let q = g(); q.get(@) ?? 0 }"})
+                    + "[\"x\": 1] } }\n#endif\nz = ${ let q = g(); q.get(@) ?? 0 }",
+            "script { struct B { a: int } }\n#ifdef P\nscript { impl B { fn g(self) -> Section { root.s } } }\n"
+                    + "#else\nscript { impl B { fn g(self) -> Map<string, int> { [\"x\": 1] } } }\n#endif\n"
+                    + "z = ${ let q = B { a: 1 }.g(); q.get(@) ?? 0 }",
+            "#ifdef P\nfn g() -> Section = root.s\n#else\nfn g() -> Map<string, int> = [\"x\": 1]\n#endif\n"
+                    + "z = ${ let q = self.g(); q.get(@) ?? 0 }",
+            "#ifdef P\nscript { type C = Section; }\n#else\nscript { type C = Map<string, int>; }\n#endif\n"
+                    + "script { type B = C; fn h(b: B) -> int? { b.get(@) } }"})
     void refusesAValueThatCanBeASection(@NotNull final String body) {
         final String text = HEAD + "[s]\nport = 1\n[y]\n" + body + "\n";
         try (RenameFixture files = RenameFixture.open("a.xini", text.replace("\nport", "\n^port")
                 .replace("@", "\"port\""))) {
             assertThat(files.refused("gate")).isEqualTo("This text names `port`, so nothing was renamed. @ a.xini:"
                     + text.indexOf('@') + " \"port\"");
+        }
+    }
+
+    @Test
+    @DisplayName("a function that is a section under another condition refuses under its imported name too")
+    void refusesAnImportedFunctionThatCanGiveASection() {
+        final String text = HEAD + "#ifdef P\n#include 'one.xini'\n#else\n#include 'two.xini'\n#endif\n[s]\n"
+                + "port = 1\n[y]\nscript { use lib::g as h; }\nz = ${ let q = h(); q.get(\"port\") ?? 0 }\n";
+        try (RenameFixture files = RenameFixture.open("a.xini", text.replace("\nport", "\n^port"), "one.xini", HEAD
+                + "#module lib\nscript { pub fn g() -> Section { root } }\n", "two.xini", HEAD
+                + "#module lib\nscript { pub fn g() -> Map<string, int> { [\"x\": 1] } }\n")) {
+            assertThat(files.refused("gate")).isEqualTo("This text names `port`, so nothing was renamed. @ a.xini:"
+                    + text.indexOf("\"port\"") + " \"port\"");
+        }
+    }
+
+    @ParameterizedTest(name = "{0} else {1}")
+    @DisplayName("files of one module for each environment do not refuse when none of their types is a section")
+    @CsvSource(delimiter = '~', quoteCharacter = '`', value = {
+            "pub struct Health { a: int } ~ pub struct Health { a: int }",
+            "pub struct Health { a: int } ~ pub struct Health { a: int, b: int }",
+            "pub enum Health { Low, High } ~ pub enum Health { Low, High, Full }",
+            "pub type Health = int; ~ pub type Health = long;",
+            "pub struct Health { a: int } pub fn f() -> int { 1 }"
+                    + " ~ pub struct Health { a: int } pub fn f() -> int { 2 }",
+            "pub struct Health { a: Section } ~ pub struct Health { a: Section }"})
+    void renamesBesideAModuleForEachEnvironment(@NotNull final String first, @NotNull final String second) {
+        final String text = HEAD + "#ifdef P\n#include 'one.xini'\n#else\n#include 'two.xini'\n#endif\n"
+                + "#ifdef P\nscript { use units::Health; }\n#else\nscript { use units::Health; }\n#endif\n[s]\n"
+                + "port = 1\n[y]\nscript { fn g() -> Map<string, int> { [\"port\": 1] } }\n"
+                + "z = ${ let q = g(); q.get(\"port\") ?? 0 }\n";
+        try (RenameFixture files = RenameFixture.open("a.xini", text.replace("\nport", "\n^port"), "one.xini", HEAD
+                + "#module units\nscript { " + first + " }\n", "two.xini", HEAD + "#module units\nscript { " + second
+                + " }\n")) {
+            assertThat(files.renamed("gate").get("a.xini")).isEqualTo(text.replace("\nport", "\ngate"));
+        }
+    }
+
+    @ParameterizedTest(name = "own Map: {0}")
+    @DisplayName("a parameter with a written map stays one beside a type that can be a section, unless Map is a type")
+    @ValueSource(booleans = {false, true})
+    void knowsAWrittenMap(final boolean own) {
+        final String text = HEAD + "[s]\nport = 1\n[y]\n#ifdef P\nscript { type B = Section; }\n#else\n"
+                + "script { type B = int; }\n#endif\n" + (own ? "#ifdef P\nscript { type Map = Section; }\n#endif\n"
+                : "") + "script { fn h(m: Map<string, int>) -> int { m.get(\"port\") ?? 0 } }\n";
+        try (RenameFixture files = RenameFixture.open("a.xini", text.replace("\nport", "\n^port"))) {
+            if (own) {
+                assertThat(files.refused("gate")).isEqualTo("This text names `port`, so nothing was renamed. @ a.xini:"
+                        + text.indexOf("\"port\"") + " \"port\"");
+            } else {
+                assertThat(files.renamed("gate").get("a.xini")).isEqualTo(text.replace("\nport", "\ngate"));
+            }
         }
     }
 

@@ -131,14 +131,14 @@
             <li>An arm added to a <code>match</code> contains <code>todo()</code>. It stops the script there until
                 you write the arm.</li>
             <li><code>#scripts allow</code> has a kind of its own, <code>quickfix.scripts.allow</code>. It is never
-                preferred and never part of <control>Apply all safe fixes</control>. The program that loads the file must still
-                grant scripts.</li>
+                preferred, and the program that loads the file must still grant scripts.</li>
             <li>A file at the INI level has no quick fixes.</li>
         </list>
     </chapter>
     <chapter title="Rename a key or a section" id="rename">
         <p>Rename changes a name in every file of the workspace that uses it, closed files included. This works for the
-            names in scripts, for units, and for keys, sections and the functions of a section. After renaming
+            names in scripts, for units, for the symbols of <code>#define</code>, and for keys, sections and the functions
+            of a section. After renaming
             <code>port</code> to <code>listen</code>, overriding entries and paths such as
             <code>root.server.port</code> say <code>listen</code> too.</p>
         <warning>
@@ -159,9 +159,11 @@
             <li>A section <code>[server.http]</code> of an INI file counts as <code>server</code> with <code>http</code>
                 in it, because your application can split the name.</li>
             <li>The keys of a <code>Map</code> are data and stay as they are. A name that a script puts together from
-                parts is not found.</li>
-            <li>A name of more than one word needs quotes, as in <code>"max conn"</code>.</li>
+                parts, or takes from the value of a key, is not found.</li>
+            <li>A symbol of <code>#define</code> changes in its own file only, because no other file can read it. A
+                symbol that your application sets cannot be renamed.</li>
         </list>
+        <p>A key or section of more than one word needs quotes, as in <code>"max conn"</code>.</p>
     </chapter>
     <chapter title="Choose the inlay hints" id="inlay-hints">
         <p>An inlay hint is text that the editor shows between the characters of the file. It is not part of the file.
@@ -198,8 +200,9 @@
                 <code>overrides</code> and <code>overriddenBy</code>.</li>
             <li>The locations are ordered by including file and then by nearness to the key. Nearness is not compared
                 between including files.</li>
-            <li>In a XINI file a key that is written twice is an error, so the file is not listed for its own keys. At
-                the INI level the later line overrides the earlier one.</li>
+            <li>In a XINI file a key that is written twice is an error, so the file is not listed for its own
+                keys.</li>
+            <li>In a file at the INI level the later line overrides the earlier one.</li>
             <li><code>complete</code> is <code>false</code> when the server stopped early, after about three seconds or at
                 one of its limits. What it lists is still correct.</li>
             <li>No value appears in an answer.</li>
@@ -207,18 +210,17 @@
         <p>The server finds files that are not open in the workspace folders. A client follows these rules:</p>
         <list>
             <li>Ask when a document is opened, after a pause in typing, and when another XINI file of the workspace
-                changes. Collect changes that follow one another closely. Never ask for each key typed.</li>
-            <li>While <code>complete</code> is <code>false</code>, ask again. The server keeps what it has read, so each
-                request gets further. Stop when the answers no longer grow, because a limit was reached.</li>
-            <li>When a request ends with an error, keep the last answer and ask again later. A change of any document
-                ends a running request with the error <code>ContentModified</code>.</li>
+                changes. Never ask for each key typed.</li>
+            <li>While <code>complete</code> is <code>false</code>, ask again: each request gets further. Stop when the
+                answers no longer grow, because a limit was reached.</li>
+            <li>When a request ends with an error, such as <code>ContentModified</code> after a change of a document,
+                keep the last answer and ask again later.</li>
         </list>
     </chapter>
     <chapter title="What the server does not offer" id="not-in-this-version">
         <p>Version %version% lacks these features. The editor shows no menu entry for them.</p>
         <list>
-            <li>Usages of <code>#define</code> symbols, and usages and highlights of names in denied scripts</li>
-            <li>Rename of <code>#define</code> symbols</li>
+            <li>Usages and highlights of names in denied scripts, except those of <code>#define</code> symbols</li>
             <li>Semantic color deltas; the server sends every color again</li>
         </list>
     </chapter>

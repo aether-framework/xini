@@ -257,7 +257,13 @@ final class ScriptNameSweepTest {
                     }
                     assertThat(fixture.analysis().hover(position, Cancellation.none())).isEqualTo(hover);
                     assertThat(fixture.analysis().definition(position, Cancellation.none())).isEmpty();
-                    assertThat(fixture.analysis().references(position, true, Cancellation.none())).isEmpty();
+                    final List<FileRange> uses = fixture.analysis().references(position, true, Cancellation.none());
+                    if (name.group().startsWith("#define")) {
+                        assertThat(uses).as("the symbol of %s", document.getKey()).contains(
+                                new FileRange(fixture.file(), TextRange.of(name.start(1), name.end(1))));
+                    } else {
+                        assertThat(uses).as("the module of %s", document.getKey()).isEmpty();
+                    }
                 } while (name.find());
             }
         }
