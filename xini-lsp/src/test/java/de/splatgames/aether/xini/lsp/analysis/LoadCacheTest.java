@@ -131,6 +131,34 @@ final class LoadCacheTest {
     }
 
     /**
+     * Verifies that the load of a document goes when the editor closes it, and that of a file that never
+     * was open stays.
+     */
+    @Test
+    @DisplayName("the load of a closed document is dropped with the next request")
+    void closedDocument() {
+        final List<Object> closed = new ArrayList<>();
+        final List<Object> never = new ArrayList<>();
+        final LanguageFeatures probing = probing(context -> {
+            closed.add(state(context, "file:///w/other.xini"));
+            never.add(state(context, "file:///w/never.xini"));
+        });
+        try (XiniAnalysis open = XiniAnalysis.open("file:///w/first.xini", TEXT, probing, new MapFileLoader()
+                .put("file:///w/other.xini", TEXT).put("file:///w/never.xini", TEXT))) {
+            open.overlay("file:///w/other.xini", TEXT);
+            request(open);
+            request(open);
+            open.removeOverlay("file:///w/other.xini");
+            request(open);
+            request(open);
+        }
+        assertThat(closed.get(1)).isSameAs(closed.get(0));
+        assertThat(closed.get(2)).isNotSameAs(closed.get(0));
+        assertThat(closed.get(3)).isSameAs(closed.get(2));
+        assertThat(never.get(3)).isSameAs(never.get(0));
+    }
+
+    /**
      * Verifies that a load takes the tree of the open document instead of parsing the text again.
      */
     @Test

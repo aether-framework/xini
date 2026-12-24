@@ -20,10 +20,8 @@ import de.splatgames.aether.nodes.control.CancelledException;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -32,8 +30,9 @@ import java.util.function.Supplier;
  * Keeps the fixes of a request when one of them fails.
  *
  * <p>A fix that throws is left out, and the log gets a line with the class of the exception and the place in the code.
- * The message of an exception can hold text of the file, so it is not written. A request that is cancelled ends as
- * before.
+ * The same is written for its causes, because a query wraps what fails in it. The message of an exception can hold text
+ * of the file, so it is not written. A request that is cancelled ends as before, and so does one that meets an error
+ * of the machine.
  *
  * <h2>Thread safety</h2>
  * Not thread-safe; it belongs to one request.
@@ -55,15 +54,14 @@ final class FixGuard {
     private final Consumer<String> log;
 
     /**
-     * The lines that the log has already, since the same failure can meet every fix.
+     * Largest number of causes that a line names.
      */
-    @NotNull
-    private final Set<String> written = new HashSet<>();
+    private static final int MAX_CAUSES = 4;
 
     /**
      * Creates the guard of a request.
      *
-     * @param log receives a line for each kind of failure
+     * @param log receives a line for each failure, also for one that it has already
      * @throws NullPointerException if {@code log} is {@code null}
      */
     FixGuard(@NotNull final Consumer<String> log) {
@@ -121,21 +119,33 @@ final class FixGuard {
     }
 
     /**
-     * Writes a failure to the log, once for a request.
+     * Writes a failure and its causes to the log.
      *
      * @param failure the failure
      */
-    private void write(@NotNull final RuntimeException failure) {
-        String place = "an unknown place";
+    private void write(@NotNull final Throwable failure) {
+        final StringBuilder line = new StringBuilder("a quick fix failed and is left out: ").append(described(failure));
+        Throwable cause = failure.getCause();
+        for (int number = 0; number < MAX_CAUSES && cause != null; number++) {
+            final StringBuilder _ = line.append(", caused by ").append(described(cause));
+            cause = cause.getCause();
+        }
+        this.log.accept(line.toString());
+    }
+
+    /**
+     * Describes a failure without its message.
+     *
+     * @param failure the failure
+     * @return its class, and the place in the code if the failure knows one
+     */
+    @NotNull
+    private static String described(@NotNull final Throwable failure) {
         for (final StackTraceElement frame : failure.getStackTrace()) {
             if (frame.getClassName().startsWith(OWN)) {
-                place = frame.getFileName() + ":" + frame.getLineNumber();
-                break;
+                return failure.getClass().getName() + " at " + frame.getFileName() + ":" + frame.getLineNumber();
             }
         }
-        final String line = "a quick fix failed and is left out: " + failure.getClass().getName() + " at " + place;
-        if (this.written.add(line)) {
-            this.log.accept(line);
-        }
+        return failure.getClass().getName();
     }
 }

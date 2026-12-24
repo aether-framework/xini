@@ -42,6 +42,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.TimeUnit;
+import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -140,6 +141,20 @@ final class ToolingConformanceTest {
 
     @ParameterizedTest(name = "{0}")
     @Timeout(value = 120, unit = TimeUnit.SECONDS)
+    @DisplayName("every quick-fix case offers the same changes with the line ends of Windows")
+    @ValueSource(strings = {"", "#!/usr/bin/env xini\r\n", "\uFEFF"})
+    void quickFixWindows(@NotNull final String front) throws IOException {
+        final Map<String, Map<String, String>> actual = offers(front, text -> text.replaceAll("\\R", "\r\n"));
+        actual.values().forEach(offers -> offers.replaceAll((_, changed) -> {
+            // the first line is the kind of the action
+            assertThat(changed.substring(changed.indexOf('\n') + 1)).doesNotContainPattern("(?<!\r)\n");
+            return changed.replace("\r\n", "\n");
+        }));
+        assertThat(actual).hasSizeGreaterThan(6).containsExactlyEntriesOf(offers("", false));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
     @DisplayName("every quick-fix case without a version line offers the same changes behind a comment or a blank line")
     @ValueSource(strings = {"; a comment\n", "; one\n; two\n\n", "\n", "#!/usr/bin/env xini\n", "\uFEFF",
             "\uFEFF; a comment\n"})
@@ -171,6 +186,21 @@ final class ToolingConformanceTest {
     @NotNull
     private static Map<String, Map<String, String>> offers(@NotNull final String front, final boolean isUnmarked)
             throws IOException {
+        return offers(front, text -> isUnmarked ? text.replaceFirst("\\A#xini [^\n]*\n", "") : text);
+    }
+
+    /**
+     * Collects what every quick-fix case offers behind another text and with a change of its own text.
+     *
+     * @param front the text in front of the file
+     * @param change changes the text of the file
+     * @return the actions by the name of the case
+     * @throws IOException if a case cannot be read
+     */
+    @NotNull
+    private static Map<String, Map<String, String>> offers(@NotNull final String front,
+                                                           @NotNull final UnaryOperator<String> change)
+            throws IOException {
         final Map<String, Map<String, String>> offers = new TreeMap<>();
         try (Stream<Path> files = Files.walk(TOOLING.resolve("quick-fix"))) {
             for (final Path file : files.filter(one -> one.endsWith(ConformanceLayout.MANIFEST)).sorted().toList()) {
@@ -179,9 +209,7 @@ final class ToolingConformanceTest {
                 final ConformanceCase subject = new ConformanceCase(name, directory,
                         CaseManifest.parse(CaseDirectories.readManifest(file, name), name));
                 final String root = subject.manifest().root();
-                final String text = subject.text(root);
-                offers.put(name, ToolingCaseSubject.offers(root, front,
-                        isUnmarked ? text.replaceFirst("\\A#xini [^\n]*\n", "") : text));
+                offers.put(name, ToolingCaseSubject.offers(root, front, change.apply(subject.text(root))));
             }
         }
         return offers;
