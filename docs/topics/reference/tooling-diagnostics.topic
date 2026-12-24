@@ -7,7 +7,7 @@
     <show-structure for="chapter" depth="1"/>
     <link-summary id="summary">Tooling diagnostics from XINI7000 to XINI7205: what each code means and what to do when it appears.</link-summary>
     <web-summary rel="summary"/>
-    <p>The chapters explain 31 codes from <code>XINI7000</code> to <code>XINI7205</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <p>The chapters explain 32 codes from <code>XINI7000</code> to <code>XINI7205</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
     <chapter title="XINI7000: formatting kept regions with syntax errors unchanged" id="XINI7000">
         <secondary-label ref="info"/>
         <p>This code carries information and needs no action.</p>
@@ -40,6 +40,10 @@
     <chapter title="XINI7007: the formatter would change what the parser reports" id="XINI7007">
         <secondary-label ref="bug"/>
         <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="XINI7008: formatting kept a declaration without a safe layout unchanged" id="XINI7008">
+        <secondary-label ref="info"/>
+        <p>This code carries information and needs no action.</p>
     </chapter>
     <chapter title="XINI7100: the command line names an unknown command" id="XINI7100">
         <secondary-label ref="error"/>

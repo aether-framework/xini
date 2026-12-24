@@ -103,6 +103,84 @@ final class FormatRequestTest {
     }
 
     @Test
+    @DisplayName("a selected line changes neither the units around it nor another line with sorted modifiers")
+    void selectionBetweenRewrites() {
+        final String head = "#xini 1\nunit A: long {\n  a = 1\n}\n";
+        final String tail = "unit B: long {\n  b = 1\n}\n";
+        final String modifiers = "read-only secret a = 1\nx   =   1\ny   =   2\nread-only secret b = 1\n";
+        try (LspTestClient client = start()) {
+            assertThat(format(client, head + "x   =   1\ny   =   2\nz   =   3\n" + tail, 4, true, 5, 5))
+                    .isEqualTo(answer(head + "x   =   1\ny = 2\nz   =   3\n" + tail));
+            assertThat(format(client, "#xini 1.0\n" + modifiers, 4, true, 2, 2)).isEqualTo(answer("#xini 1.0\n"
+                    + "read-only secret a = 1\nx = 1\ny   =   2\nread-only secret b = 1\n"));
+            assertThat(format(client, head + tail, 4, true, 5, 5)).isEqualTo(answer("#xini 1\nunit A: long {\n"
+                    + "  a = 1\n}\nunit B: long {\n    b = 1,\n}\n"));
+            assertThat(format(client, "#xini 1\nunit A: long {\n  a = 1\n  , b = 2\n}\n", 4, true, 2, 2))
+                    .isEqualTo(answer("#xini 1\nunit A: long {\n    a = 1,\n    b = 2,\n}\n"));
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("scripts are laid out whether they run or not")
+    void scriptsThatDoNotRun() {
+        final String laidOut = "script {\n    fn a() -> int {\n        1\n    }\n}\n";
+        try (LspTestClient client = start()) {
+            for (final String head : new String[] {"#xini 1\n", "#xini 1\n#scripts deny\n",
+                    "#xini 1\n#scripts allow\n"}) {
+                assertThat(format(client, head + "script {\nfn a() -> int {\n1\n}\n}\n", 4, true)).as(head)
+                        .isEqualTo(answer(head + laidOut));
+            }
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("a declaration without a safe layout stays as it is, the rest is formatted, and its line is named")
+    void keptDeclaration() {
+        final String unit = "unit T: long {\n  t = # one tick\n    1\n}\n";
+        final String script = "#xini 1\nscript {\n    fn a(o: int) -> int {\n        match o {  // c\n"
+                + "            _ => 1,\n        }\n    }\n}\n";
+        try (LspTestClient client = start()) {
+            assertThat(format(client, "#xini 1\n" + unit + "x   =   1\n", 4, true)).isEqualTo(answer(
+                    "#xini 1\n" + unit + "x = 1\n", "the formatter has no safe layout for line 3"));
+            assertThat(format(client, "#xini 1\n" + unit + "x   =   1\n", 4, true, 5, 5)).isEqualTo(answer(
+                    "#xini 1\n" + unit + "x = 1\n"));
+            assertThat(format(client, script + "x   =   1\n", 4, true)).isEqualTo(answer(
+                    script + "x = 1\n", "the formatter has no safe layout for line 4"));
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("a '#xini' line with only blanks in front of it moves to its place")
+    void indentedMarker() {
+        try (LspTestClient client = start()) {
+            for (final String head : new String[] {"  #xini 1\n", "\n\n#xini 1\n", "\n \t#xini 1.0\n"}) {
+                assertThat(format(client, head + "x   =   1\n", 4, true)).as(head)
+                        .isEqualTo(answer("#xini 1\nx = 1\n"));
+            }
+            assertThat(format(client, "  #xini 1\nx   =   1\ny   =   2\n", 4, true, 1, 1))
+                    .isEqualTo(answer("  #xini 1\nx = 1\ny   =   2\n"));
+            assertThat(format(client, "#!/bin/xini\n  #xini 1\nx   =   1\n", 4, true)).isEqualTo(
+                    "{\"reason\":\"line 2 has a '#xini' line that does not stand at the start of the file\"}");
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("a unit without its closing brace gets no comma, and its line is named")
+    void openUnit() {
+        try (LspTestClient client = start()) {
+            assertThat(format(client, "#xini 1\nunit Bytes: long {\n  b = 1,\n", 4, true))
+                    .isEqualTo("{\"reason\":\"line 2 has a syntax error\"}");
+            assertThat(format(client, "#xini 1\nunit Bytes: long {\n  b = 1,", 4, true)).isEqualTo(answer(
+                    "#xini 1\nunit Bytes: long {\n  b = 1,\n", "line 2 has a syntax error"));
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
     @DisplayName("a plain INI file and a text of the library say why they keep their layout")
     void kept() {
         try (LspTestClient client = start()) {
@@ -134,6 +212,19 @@ final class FormatRequestTest {
     @NotNull
     private static String answer(@NotNull final String text) {
         return "{\"text\":\"" + text.replace("\n", "\\n").replace("\t", "\\t") + "\"}";
+    }
+
+    /**
+     * Returns the answer with a new text and a reason.
+     *
+     * @param text the new text
+     * @param reason the reason
+     * @return the answer as JSON
+     */
+    @NotNull
+    private static String answer(@NotNull final String text, @NotNull final String reason) {
+        final String answer = answer(text);
+        return answer.substring(0, answer.length() - 1) + ",\"reason\":\"" + reason + "\"}";
     }
 
     /**
