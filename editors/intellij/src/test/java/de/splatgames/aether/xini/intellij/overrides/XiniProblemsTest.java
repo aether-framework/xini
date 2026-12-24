@@ -25,6 +25,14 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.lang.classfile.ClassFile;
+import java.lang.classfile.constantpool.MemberRefEntry;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
@@ -80,6 +88,23 @@ class XiniProblemsTest {
                 XiniProblems.look("XINI2310", "struct `P` has no field `z`"));
         assertNull(XiniProblems.look("XINI2310", "struct `P` needs field `x`"));
         assertNull(XiniProblems.look("XINI2310", "struct `P` repeats field `x`"));
+    }
+
+    @Test
+    @DisplayName("needs nothing of a problem that newer versions of the IDE changed")
+    void readsWhatEveryVersionHas() throws IOException {
+        final Set<String> used = new TreeSet<>();
+        final String name = "XiniOverridesServer$Problems.class";
+        try (InputStream file = Objects.requireNonNull(XiniOverridesServer.class.getResourceAsStream(name), name)) {
+            ClassFile.of().parse(file.readAllBytes()).constantPool().forEach(entry -> {
+                if (entry instanceof MemberRefEntry member
+                        && member.owner().asInternalName().equals("org/eclipse/lsp4j/Diagnostic")) {
+                    used.add(member.name().stringValue() + member.type().stringValue());
+                }
+            });
+        }
+        // since LSP4J 1.0 getMessage() returns a text or marked-up content, and a call of the old method fails
+        assertEquals(Set.of("getCode()Lorg/eclipse/lsp4j/jsonrpc/messages/Either;"), used);
     }
 
     @ParameterizedTest

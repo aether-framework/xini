@@ -256,7 +256,8 @@ public interface XiniOverridesServer extends LanguageServer {
      * The look and the texts of the problems that the language server reports.
      *
      * <p>The platform hands over the problems as types of LSP4J. This class reads them, and {@link XiniProblems}
-     * decides.
+     * decides. The text of a problem has another type in the LSP4J of newer versions of the IDE, so it comes from the
+     * platform and never from the problem itself.
      *
      * @author Erik Pförtner
      * @since 0.2.0
@@ -324,8 +325,7 @@ public interface XiniOverridesServer extends LanguageServer {
         /**
          * Returns the text of a problem as the server sent it.
          *
-         * <p>The platform reads it, because the type of the message differs between versions of LSP4J. The override of
-         * this class would give the text in its final form instead.
+         * <p>The override of this class would give the text in its final form instead.
          *
          * @param diagnostic the problem
          * @return the text, which is empty when there is none
