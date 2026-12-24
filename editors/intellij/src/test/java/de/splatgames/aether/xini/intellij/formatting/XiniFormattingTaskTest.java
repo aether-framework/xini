@@ -17,6 +17,16 @@
 package de.splatgames.aether.xini.intellij.formatting;
 
 import com.intellij.formatting.service.AsyncFormattingRequest;
+import com.intellij.openapi.actionSystem.ActionManager;
+import com.intellij.openapi.actionSystem.ActionPlaces;
+import com.intellij.openapi.actionSystem.ActionUiKind;
+import com.intellij.openapi.actionSystem.AnAction;
+import com.intellij.openapi.actionSystem.AnActionEvent;
+import com.intellij.openapi.actionSystem.AnActionResult;
+import com.intellij.openapi.actionSystem.CommonDataKeys;
+import com.intellij.openapi.actionSystem.IdeActions;
+import com.intellij.openapi.actionSystem.impl.SimpleDataContext;
+import com.intellij.openapi.editor.Document;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.IdeaTestFixtureFactory;
@@ -34,6 +44,8 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -114,6 +126,35 @@ class XiniFormattingTaskTest {
             assertTrue(first.isStopped());
             assertFalse(second.isStopped());
         });
+    }
+
+    @Test
+    @DisplayName("forgets who asked when the dialog with the options is closed without formatting")
+    void forgetsAClosedDialog() {
+        EdtTestUtil.runInEdtAndWait(() -> {
+            this.ide.configureByText("a.xini", "k=1\n");
+            final Document document = this.ide.getEditor().getDocument();
+            final XiniAskedFormatting listener = new XiniAskedFormatting();
+            this.press(listener, "ShowReformatFileDialog");
+            assertNull(XiniAskedFormatting.take(document), "a commit would count as asked for");
+            this.press(listener, IdeActions.ACTION_EDITOR_REFORMAT);
+            assertSame(this.ide.getEditor(), XiniAskedFormatting.take(document));
+            assertNull(XiniAskedFormatting.take(document));
+        });
+    }
+
+    /**
+     * Tells the listener that an action began and ended in the open editor.
+     *
+     * @param listener the listener
+     * @param id name of the action
+     */
+    private void press(@NotNull final XiniAskedFormatting listener, @NotNull final String id) {
+        final AnAction action = ActionManager.getInstance().getAction(id);
+        final AnActionEvent event = AnActionEvent.createEvent(SimpleDataContext.getSimpleContext(
+                CommonDataKeys.EDITOR, this.ide.getEditor()), null, ActionPlaces.UNKNOWN, ActionUiKind.NONE, null);
+        listener.beforeActionPerformed(action, event);
+        listener.afterActionPerformed(action, event, AnActionResult.PERFORMED);
     }
 
     /**
