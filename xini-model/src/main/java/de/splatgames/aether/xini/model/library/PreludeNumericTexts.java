@@ -95,7 +95,7 @@ script {
     /// A decimal number of any size that keeps its digits: `1.50` stays `1.50`.
     ///
     /// Take it for prices, rates and other amounts that must arrive in the application exactly as they are written. A
-    /// [double] rounds them to a binary fraction; a `decimal` has no such error and no fixed range.
+    /// [double] rounds them to a binary fraction; a `decimal` has no such error and a far larger range.
     ///
     /// A number is a `decimal` only where that is declared, as with `price: decimal = 1.50`; without the type it is a
     /// [double]. Whole numbers, exponents, `_` and a sign are fine: `3`, `1e3`, `1_000.50`. A number with a suffix,
