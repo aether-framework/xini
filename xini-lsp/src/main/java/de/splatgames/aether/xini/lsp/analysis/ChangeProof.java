@@ -80,6 +80,12 @@ import java.util.regex.Pattern;
 final class ChangeProof implements AutoCloseable {
 
     /**
+     * Blanks in a type.
+     */
+    @NotNull
+    private static final Pattern BLANKS = Pattern.compile("\\s+");
+
+    /**
      * Code of the message about an item that nothing uses, which is never the trace of another mistake. An unused
      * variable is one when a pattern spells a constant or a variant in lower case.
      */
@@ -90,6 +96,11 @@ final class ChangeProof implements AutoCloseable {
      */
     @NotNull
     private static final Set<String> UNUSED = Set.of("XINI2801", UNUSED_ITEM);
+
+    /**
+     * Code of the note about a missing version line, which stands at the start of the file whatever is inserted there.
+     */
+    private static final String NO_VERSION = "XINI0005";
 
     /**
      * Code of the error about a value whose type is {@code never}.
@@ -125,6 +136,12 @@ final class ChangeProof implements AutoCloseable {
     private final CheckedChanges checked;
 
     /**
+     * Keeps the other changes when one fails.
+     */
+    @NotNull
+    private final FixGuard guard;
+
+    /**
      * The load of the document, or {@code null} before the first question and after a load that failed.
      */
     @Nullable
@@ -137,6 +154,30 @@ final class ChangeProof implements AutoCloseable {
     private Meaning before;
 
     /**
+     * The file without the keys that no change has to do with, or {@code null} before the first change and for a file
+     * that has too few of them.
+     */
+    @Nullable
+    private Excerpt excerpt;
+
+    /**
+     * The load of the shorter text, or {@code null} without one.
+     */
+    @Nullable
+    private XiniEditorLoad shortLoad;
+
+    /**
+     * What that load says about the shorter text, or {@code null} without one.
+     */
+    @Nullable
+    private Meaning shortBefore;
+
+    /**
+     * Whether the file was searched for keys that can be left out.
+     */
+    private boolean isShortened;
+
+    /**
      * Whether the load holds a changed text.
      */
     private boolean isChanged;
@@ -147,13 +188,25 @@ final class ChangeProof implements AutoCloseable {
      * @param context the context of the request
      * @param time the limits of the request
      * @param checked the results of earlier requests, which receives those of this one
+     * @param guard keeps the other changes when one fails
      * @throws NullPointerException if an argument is {@code null}
      */
     ChangeProof(@NotNull final FeatureContext context, @NotNull final ProofTime time,
-                @NotNull final CheckedChanges checked) {
+                @NotNull final CheckedChanges checked, @NotNull final FixGuard guard) {
         this.context = Objects.requireNonNull(context, "context");
         this.time = Objects.requireNonNull(time, "time");
         this.checked = Objects.requireNonNull(checked, "checked");
+        this.guard = Objects.requireNonNull(guard, "guard");
+    }
+
+    /**
+     * Returns what keeps the other changes when one fails.
+     *
+     * @return the guard of the request
+     */
+    @NotNull
+    FixGuard guard() {
+        return this.guard;
     }
 
     /**
@@ -262,11 +315,8 @@ final class ChangeProof implements AutoCloseable {
     boolean holds(@NotNull final List<TextEdit> edits) {
         Objects.requireNonNull(edits, "edits");
         return this.check(edits, "", () -> {
-            final Places places = Places.of(this.context.text().asString(), edits);
-            final Meaning after = this.after(places);
-            return after != null && this.before != null && places.addsNoMessage(this.before, after)
-                    && places.addsNoType(this.before, after)
-                    && places.keepsKeys(this.before, after, false);
+            final Change change = this.change(edits);
+            return change != null && change.addsNoMessage() && change.addsNoType() && change.keepsKeys(false);
         });
     }
 
@@ -282,11 +332,9 @@ final class ChangeProof implements AutoCloseable {
     boolean repairs(@NotNull final List<TextEdit> edits, @NotNull final String code) {
         Objects.requireNonNull(edits, "edits");
         return this.check(edits, Objects.requireNonNull(code, "code"), () -> {
-            final Places places = Places.of(this.context.text().asString(), edits);
-            final Meaning after = this.after(places);
-            return after != null && this.before != null && after.count(code) < this.before.count(code)
-                    && places.addsNoMessage(this.before, after)
-                    && places.keepsKeys(this.before, after, true);
+            final Change change = this.change(edits);
+            return change != null && change.after().count(code) < change.before().count(code)
+                    && change.addsNoMessage() && change.keepsKeys(true);
         });
     }
 
@@ -328,14 +376,13 @@ final class ChangeProof implements AutoCloseable {
     boolean yields(@NotNull final List<TextEdit> edits, @NotNull final String type) {
         Objects.requireNonNull(edits, "edits");
         return this.check(edits, "as " + Objects.requireNonNull(type, "type"), () -> {
-            final Places places = Places.of(this.context.text().asString(), edits);
-            final Meaning after = this.after(places);
-            if (after == null || this.before == null || !places.addsNoMessage(this.before, after)
-                    || !places.keepsKeys(this.before, after, true)) {
+            final Change change = this.change(edits);
+            if (change == null || !change.addsNoMessage() || !change.keepsKeys(true)) {
                 return false;
             }
+            final Places places = change.places();
             final int end = places.after(places.edits().getLast().span().end(), true);
-            return after.types().stream().anyMatch(typed -> typed.end() == end && typed.type().equals(type));
+            return change.after().types().stream().anyMatch(typed -> typed.end() == end && typed.type().equals(type));
         });
     }
 
@@ -365,15 +412,13 @@ final class ChangeProof implements AutoCloseable {
      */
     @NotNull
     List<@Nullable String> types(@NotNull final List<TextEdit> edits, @NotNull final List<TextRange> expressions) {
-        final Places places = Places.of(this.context.text().asString(), Objects.requireNonNull(edits, "edits"));
-        final Meaning after = this.after(places);
+        final Change change = this.change(Objects.requireNonNull(edits, "edits"));
         final List<@Nullable String> types = new ArrayList<>(expressions.size());
         for (final TextRange expression : expressions) {
-            final int start = places.after(expression.start(), false);
-            final int end = places.after(expression.end(), true);
             String type = null;
-            for (final Typed typed : after == null ? List.<Typed>of() : after.types()) {
-                if (typed.start() == start && typed.end() == end) {
+            for (final Typed typed : change == null ? List.<Typed>of() : change.after().types()) {
+                if (typed.start() == change.place(expression.start(), false)
+                        && typed.end() == change.place(expression.end(), true)) {
                     type = typed.type();
                 }
             }
@@ -383,32 +428,53 @@ final class ChangeProof implements AutoCloseable {
     }
 
     /**
-     * Finds the arms that a change makes necessary.
+     * Finds the arms that a change makes necessary, unless the time is over.
      *
      * @param edits the edits on the text of the editor, which do not overlap
-     * @return edits on the text of the editor that add the arms, for every {@code match} that lacks others than before
+     * @return edits on the text of the editor that add the arms, for every {@code match} that lacks others than before;
+     *         {@code null} when nobody knows
      * @throws NullPointerException if {@code edits} is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
-    @NotNull
+    @Nullable
     List<TextEdit> arms(@NotNull final List<TextEdit> edits) {
-        final Places places = Places.of(this.context.text().asString(), Objects.requireNonNull(edits, "edits"));
-        if (this.after(places) == null || this.load == null) {
+        final List<TextEdit> known = this.checked.arms(this.context, Objects.requireNonNull(edits, "edits"));
+        if (known != null || !this.time.begin()) {
+            return known;
+        }
+        final List<TextEdit> found = this.missing(edits);
+        this.checked.rememberArms(this.context, edits, found);
+        return found;
+    }
+
+    /**
+     * Loads a changed text and collects the arms that it lacks.
+     *
+     * @param edits the edits on the text of the editor, which do not overlap
+     * @return edits on the text of the editor that add them
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    private List<TextEdit> missing(@NotNull final List<TextEdit> edits) {
+        final Change change = this.change(edits);
+        if (change == null) {
             return List.of();
         }
-        final Span whole = Span.of(Objects.requireNonNull(this.load.graph().root()).unit().id(), 0, 0);
+        final XiniEditorLoad current = change.load();
+        final Span whole = Span.of(Objects.requireNonNull(current.graph().root()).unit().id(), 0, 0);
         final Set<String> known = new HashSet<>();
-        this.before().messages().forEach(message -> known.add(places.after(message.start(), false) + message.text()));
+        change.before().messages().forEach(
+                message -> known.add(change.places().after(message.start(), false) + message.text()));
         final List<TextEdit> arms = new ArrayList<>();
-        for (final Diagnostic message : this.load.evaluator().accumulated(
-                XiniScriptQueries.SCRIPT_CHECK, this.load.key(), Accumulator.DIAGNOSTICS)) {
+        for (final Diagnostic message : current.evaluator().accumulated(
+                XiniScriptQueries.SCRIPT_CHECK, current.key(), Accumulator.DIAGNOSTICS)) {
             final Span span = message.anchorSpan();
             if (String.valueOf(message.code()).equals(MISSING_ARMS) && span != null && span.unit().equals(whole.unit())
                     && !message.suggestions().isEmpty()
                     && !known.contains(span.start() + message.message().toPlainString())) {
                 for (final TextEdit arm : message.suggestions().getFirst().edits()) {
-                    arms.add(TextEdit.replace(Span.of(this.context.unit().id(), places.original(arm.span().start()),
-                            places.original(arm.span().end())), arm.replacement()));
+                    arms.add(TextEdit.replace(Span.of(this.context.unit().id(), change.original(arm.span().start()),
+                            change.original(arm.span().end())), arm.replacement()));
                 }
             }
         }
@@ -434,24 +500,69 @@ final class ChangeProof implements AutoCloseable {
     }
 
     /**
-     * Loads the changed text.
+     * Loads a changed text, the shorter one if the file has one that is enough for the change.
      *
-     * @param places the changed text
+     * @param edits the edits on the text of the editor, which do not overlap
      * @return what the load says about it, or {@code null} when it cannot be loaded
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @Nullable
-    private Meaning after(@NotNull final Places places) {
-        final Meaning _ = this.before();
-        final XiniEditorLoad current = this.load == null ? this.load() : this.load;
-        if (!current.isLoaded()) {
-            return null;
-        }
+    private Change change(@NotNull final List<TextEdit> edits) {
+        final Meaning whole = this.before();
+        this.shorten(whole);
         final long since = this.time.now();
-        this.isChanged = true;
+        final Excerpt part = this.excerpt;
+        final List<TextEdit> moved = part == null ? null : part.edits(edits);
+        final XiniEditorLoad current;
+        final Places places;
+        if (moved == null) {
+            current = Objects.requireNonNull(this.load);
+            places = Places.of(this.context.text().asString(), edits);
+            if (!current.isLoaded()) {
+                return null;
+            }
+            this.isChanged = true;
+        } else {
+            current = Objects.requireNonNull(this.shortLoad);
+            places = Places.of(part.text(), moved);
+        }
         final Meaning after = current.replaceText(places.text()) ? this.meaning(current) : null;
         this.time.loaded(since);
-        return after;
+        return after == null ? null : new Change(places, moved == null ? whole : Objects.requireNonNull(
+                this.shortBefore), after, moved == null ? null : part, current);
+    }
+
+    /**
+     * Leaves out the keys that no change has to do with, once for a request.
+     *
+     * @param whole what the load says about the text of the editor
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    private void shorten(@NotNull final Meaning whole) {
+        final XiniEditorLoad current = this.load;
+        if (this.isShortened || current == null || !current.isLoaded() || this.isChanged) {
+            return;
+        }
+        this.isShortened = true;
+        final XiniDocument document = current.graph().root();
+        if (document == null) {
+            return;
+        }
+        final Set<Integer> places = new HashSet<>();
+        whole.messages().stream().filter(Message::isOwn).forEach(message -> places.add(message.start()));
+        final Excerpt part = Excerpt.of(document.syntax().root(), current.graph().documents().stream()
+                .filter(other -> other != document).map(XiniDocument::text).toList(), places);
+        if (part == null) {
+            return;
+        }
+        final XiniEditorLoad opened = XiniEditorLoad.openEdited(this.context, this.context.path(),
+                Map.of(current.rootFile().resource(), part.text()));
+        final Meaning said = this.meaning(opened);
+        if (said.isPartOf(whole, part)) {
+            this.excerpt = part;
+            this.shortLoad = opened;
+            this.shortBefore = said;
+        }
     }
 
     /**
@@ -475,6 +586,9 @@ final class ChangeProof implements AutoCloseable {
     public void close() {
         if (this.load != null) {
             this.load.close();
+        }
+        if (this.shortLoad != null) {
+            this.shortLoad.close();
         }
     }
 
@@ -506,7 +620,7 @@ final class ChangeProof implements AutoCloseable {
                     this.context.cancellation()::checkCancelled, expression -> meaning.types().add(new Typed(
                             expression.span().start(), expression.span().end(), expression.type().toString())));
         }
-        final String text = document.syntax().root().text();
+        final String text = document.syntax().text();
         for (final Declaration key : current.evaluator().get(XiniModelQueries.FILE_ENTRIES, current.rootFile())
                 .declarations()) {
             this.context.cancellation().checkCancelled();
@@ -517,7 +631,7 @@ final class ChangeProof implements AutoCloseable {
                     header(text, start, end)));
         }
         String section = "";
-        for (final SyntaxNode node : document.syntax().root().descendants()) {
+        for (final SyntaxNode node : Excerpt.outside(document.syntax().root())) {
             this.context.cancellation().checkCancelled();
             if (node.kind().equals(XiniKind.SECTION_PATH.kind())) {
                 section = node.text().strip();
@@ -556,7 +670,72 @@ final class ChangeProof implements AutoCloseable {
      */
     @NotNull
     private static String header(@NotNull final String text, final int start, final int end) {
-        return text.substring(start, end).replaceAll("\\s+", "");
+        return start == end ? "" : BLANKS.matcher(text.substring(start, end)).replaceAll("");
+    }
+
+    /**
+     * What a change does to a text.
+     *
+     * @param places the changed text
+     * @param before what the load says about the text before
+     * @param after what it says about the changed text
+     * @param part the shorter text that was changed, or {@code null} when it was the whole one
+     * @param load the load with the changed text
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Change(@NotNull Places places, @NotNull Meaning before, @NotNull Meaning after,
+                          @Nullable Excerpt part, @NotNull XiniEditorLoad load) {
+
+        /**
+         * Reports whether the changed text says nothing that the text before does not, but for unused names.
+         *
+         * @return whether there is no new message
+         */
+        private boolean addsNoMessage() {
+            return this.places.addsNoMessage(this.before, this.after);
+        }
+
+        /**
+         * Reports whether every expression of the changed text has the type it had.
+         *
+         * @return whether there is no new type
+         */
+        private boolean addsNoType() {
+            return this.places.addsNoType(this.before, this.after);
+        }
+
+        /**
+         * Reports whether every key of the changed text is declared as it was.
+         *
+         * @param isComplete whether every declaration of a key has to be left, at least once
+         * @return whether no key has other modifiers or another type, but for a type that the change writes
+         */
+        private boolean keepsKeys(final boolean isComplete) {
+            return this.places.keepsKeys(this.before, this.after, isComplete);
+        }
+
+        /**
+         * Finds where a place of the editor is in the changed text.
+         *
+         * @param offset the offset in the text of the editor
+         * @param isEnd whether it is the end of a range
+         * @return the offset in the changed text
+         */
+        private int place(final int offset, final boolean isEnd) {
+            return this.places.after(this.part == null ? offset : this.part.place(offset), isEnd);
+        }
+
+        /**
+         * Finds the place in the editor that a place outside the edits has.
+         *
+         * @param offset the offset in the changed text
+         * @return the offset in the text of the editor
+         */
+        private int original(final int offset) {
+            final int place = this.places.original(offset);
+            return this.part == null ? place : this.part.original(place);
+        }
     }
 
     /**
@@ -579,6 +758,25 @@ final class ChangeProof implements AutoCloseable {
          */
         private long count(@NotNull final String code) {
             return this.messages.stream().filter(message -> message.code().equals(code)).count();
+        }
+
+        /**
+         * Reports whether a load of a shorter text says the same about what is left.
+         *
+         * @param whole what the load of the whole text says
+         * @param part the shorter text
+         * @return whether it has the same messages and types
+         */
+        private boolean isPartOf(@NotNull final Meaning whole, @NotNull final Excerpt part) {
+            final Map<Message, Integer> open = new HashMap<>();
+            this.messages.forEach(message -> open.merge(message, 1, Integer::sum));
+            whole.messages().forEach(message -> open.merge(!message.isOwn() ? message
+                    : new Message(message.code(), message.text(), part.place(message.start()), true), -1,
+                    Integer::sum));
+            final Set<Typed> known = new HashSet<>();
+            whole.types().forEach(typed -> known.add(new Typed(part.place(typed.start()), part.place(typed.end()),
+                    typed.type())));
+            return open.values().stream().allMatch(count -> count == 0) && known.equals(new HashSet<>(this.types));
         }
     }
 
@@ -672,12 +870,13 @@ final class ChangeProof implements AutoCloseable {
             final boolean isOpen = this.edits.stream().anyMatch(edit -> edit.replacement().contains(TODO));
             final Map<Message, Integer> known = new HashMap<>();
             for (final Message message : before.messages()) {
-                known.merge(message.isOwn() ? new Message(message.code(), message.text(),
-                        this.first(this.after(message.start(), false)), true) : message, 1, Integer::sum);
+                known.merge(message.isOwn() && !message.code().equals(NO_VERSION) ? new Message(message.code(),
+                        message.text(), this.first(this.after(message.start(), false)), true) : message, 1,
+                        Integer::sum);
             }
             for (final Message message : after.messages()) {
-                final Message placed = message.isOwn() ? new Message(message.code(), message.text(),
-                        this.first(message.start()), true) : message;
+                final Message placed = message.isOwn() && !message.code().equals(NO_VERSION)
+                        ? new Message(message.code(), message.text(), this.first(message.start()), true) : message;
                 if (!UNUSED.contains(message.code()) && !(isOpen && message.code().equals(NO_TYPE)
                         && message.text().contains("`never`")) && known.merge(placed, -1, Integer::sum) < 0) {
                     return false;

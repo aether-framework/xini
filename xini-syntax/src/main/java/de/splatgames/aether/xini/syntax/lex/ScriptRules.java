@@ -21,6 +21,7 @@ import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.kind.SyntaxKind;
 import de.splatgames.aether.nodes.lex.CharClass;
 import de.splatgames.aether.nodes.lex.LexContext;
+import de.splatgames.aether.nodes.lex.Lexer;
 import de.splatgames.aether.nodes.lex.TextChecks;
 import de.splatgames.aether.nodes.lex.TokenFlags;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
@@ -110,12 +111,21 @@ final class ScriptRules {
     private final boolean library;
 
     /**
+     * Lexer without recovery that tells whether an open form closes, or {@code null} when no form ends early.
+     */
+    @Nullable
+    private final Lexer unrecovered;
+
+    /**
      * Creates the script token rules of one lexer.
      *
      * @param library whether the attributes of library files are accepted
+     * @param unrecovered lexer without recovery that tells whether an open form closes, or {@code null} when no form
+     *         ends early
      */
-    ScriptRules(final boolean library) {
+    ScriptRules(final boolean library, @Nullable final Lexer unrecovered) {
         this.library = library;
+        this.unrecovered = unrecovered;
     }
 
     /**
@@ -140,12 +150,23 @@ final class ScriptRules {
                 }
                 cx.flag(XiniLexer.REGION_END);
                 leaveFrame(cx);
+            } else if (MissingCloser.before(cx, frame, this.unrecovered)) {
+                XiniRules.cut(cx);
             }
             return XiniKind.NEWLINE;
         }
         if (BLANK.contains(current)) {
             cx.eatWhile(BLANK);
             return XiniKind.WHITESPACE;
+        }
+        if (current == '\\' && cx.peek(1) == '{' && frame.region() == XiniMode.Script.Region.INTERPOLATION
+                && !cx.modes().isBase()) {
+            // the next interpolation of the same text begins, so the brace of this one is missing
+            cx.flag(XiniLexer.REGION_CUT);
+            leaveFrame(cx);
+            if (cx.mode() instanceof final XiniMode.Template around) {
+                return this.template(cx, around);
+            }
         }
         if (current == '"') {
             return cx.lookingAt("\"\"\"") ? this.textBlock(cx) : this.string(cx);
@@ -643,6 +664,16 @@ final class ScriptRules {
         cx.error(XiniScriptSyntaxCodes.UNTERMINATED_LITERAL,
                 XiniScriptSyntaxCodes.UNTERMINATED_LITERAL.message(), opening, opening + length);
         cx.flag(TokenFlags.UNTERMINATED);
+        if (length == 1 && cx.mode() instanceof final XiniMode.Script frame
+                && frame.region() == XiniMode.Script.Region.INTERPOLATION) {
+            // the quote was most likely the end of the text around an interpolation without its brace
+            cx.flag(XiniLexer.REGION_CUT);
+            leaveFrame(cx);
+            if (cx.mode() instanceof final XiniMode.Template around
+                    && around.form() == XiniMode.Template.Form.STRING) {
+                leaveFrame(cx);
+            }
+        }
         return kind;
     }
 
@@ -773,7 +804,7 @@ final class ScriptRules {
         } else if ((current == ')' || current == ']') && this.countsBrackets(frame)) {
             this.changeDepth(frame, cx, -1);
         } else if (current == '=' && frame.region() == XiniMode.Script.Region.HEAD && frame.depth() == 0) {
-            cx.replace(new XiniMode.Script(XiniMode.Script.Region.LINE_BODY, 0));
+            cx.replace(frame.with(XiniMode.Script.Region.LINE_BODY, 0));
         } else if (current == ';' && frame.region() == XiniMode.Script.Region.LINE_BODY && frame.depth() == 0) {
             cx.error(XiniScriptSyntaxCodes.SEMICOLON_IN_LINE_BODY,
                     XiniScriptSyntaxCodes.SEMICOLON_IN_LINE_BODY.message());
@@ -807,7 +838,7 @@ final class ScriptRules {
      */
     private void openBrace(@NotNull final XiniMode.Script frame, @NotNull final LexContext cx) {
         if (frame.region() == XiniMode.Script.Region.HEAD && frame.depth() == 0) {
-            cx.replace(new XiniMode.Script(XiniMode.Script.Region.BLOCK, 1));
+            cx.replace(frame.with(XiniMode.Script.Region.BLOCK, 1));
         } else {
             this.changeDepth(frame, cx, 1);
         }
@@ -827,7 +858,8 @@ final class ScriptRules {
             XiniRules.leaveAboveValue(cx);
             return XiniKind.SCRIPT_CLOSE;
         }
-        if (frame.region() == XiniMode.Script.Region.BLOCK && frame.depth() == 1) {
+        if ((frame.region() == XiniMode.Script.Region.BLOCK || frame.region() == XiniMode.Script.Region.ITEMS)
+                && frame.depth() == 1) {
             cx.flag(XiniLexer.REGION_END);
             cx.replace(new XiniMode.Trailer(false));
             return XiniKind.R_BRACE;
@@ -854,7 +886,7 @@ final class ScriptRules {
         } else {
             depth = Math.max(0, frame.depth() - 1);
         }
-        cx.replace(new XiniMode.Script(frame.region(), depth));
+        cx.replace(frame.with(frame.region(), depth));
     }
 
     /**

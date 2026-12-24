@@ -380,18 +380,18 @@ class XiniLexerTest {
                     + " restartable=" + stream.isRestartable());
         }
         assertThat(observed).containsExactly(
-                "L_BRACKET@0 [Line[header=false]] restartable=true",
-                "SECTION_TEXT@1 [Line[header=false], SectionHeader[closed=false]] restartable=false",
-                "R_BRACKET@2 [Line[header=false], SectionHeader[closed=false]] restartable=false",
-                "WHITESPACE@3 [Line[header=false], SectionHeader[closed=true]] restartable=false",
-                "STRAY_TEXT@4 [Line[header=false], SectionHeader[closed=true]] restartable=false",
-                "NEWLINE@5 [Line[header=false], SectionHeader[closed=true]] restartable=false",
-                "KEY_TEXT@6 [Line[header=false]] restartable=true",
-                "WHITESPACE@7 [Line[header=false]] restartable=true",
-                "EQUALS@8 [Line[header=false]] restartable=true",
-                "WHITESPACE@9 [Line[header=false], Value[]] restartable=false",
-                "BARE_VALUE@10 [Line[header=false], Value[]] restartable=false",
-                "EOF@11 [Line[header=false], Value[]] restartable=false");
+                "L_BRACKET@0 [Line[header=false, cuts=0, groups=0]] restartable=true",
+                "SECTION_TEXT@1 [Line[header=false, cuts=0, groups=0], SectionHeader[closed=false]] restartable=false",
+                "R_BRACKET@2 [Line[header=false, cuts=0, groups=0], SectionHeader[closed=false]] restartable=false",
+                "WHITESPACE@3 [Line[header=false, cuts=0, groups=0], SectionHeader[closed=true]] restartable=false",
+                "STRAY_TEXT@4 [Line[header=false, cuts=0, groups=0], SectionHeader[closed=true]] restartable=false",
+                "NEWLINE@5 [Line[header=false, cuts=0, groups=0], SectionHeader[closed=true]] restartable=false",
+                "KEY_TEXT@6 [Line[header=false, cuts=0, groups=0]] restartable=true",
+                "WHITESPACE@7 [Line[header=false, cuts=0, groups=0]] restartable=true",
+                "EQUALS@8 [Line[header=false, cuts=0, groups=0]] restartable=true",
+                "WHITESPACE@9 [Line[header=false, cuts=0, groups=0], Value[]] restartable=false",
+                "BARE_VALUE@10 [Line[header=false, cuts=0, groups=0], Value[]] restartable=false",
+                "EOF@11 [Line[header=false, cuts=0, groups=0], Value[]] restartable=false");
     }
 
     @Test

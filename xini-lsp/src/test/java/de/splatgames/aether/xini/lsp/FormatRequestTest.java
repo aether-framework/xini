@@ -91,7 +91,8 @@ final class FormatRequestTest {
         final String text = "#xini 1\n[a]\nx   =   1\n[b]\ny   =   [1\n[c]\nz   =   3\n";
         try (LspTestClient client = start()) {
             assertThat(format(client, "#xini 1\nk   =   [1 2\nz   =   3\n", 4, true))
-                    .isEqualTo("{\"reason\":\"line 2 has a syntax error\"}");
+                    .isEqualTo("{\"text\":\"#xini 1\\nk = [1 2\\nz = 3\\n\","
+                            + "\"reason\":\"line 2 has a syntax error\"}");
             assertThat(format(client, text, 4, true, 2, 2))
                     .startsWith("{\"text\":\"#xini 1\\n[a]\\nx = 1\\n[b]\\ny   =   [1\\n")
                     .doesNotContain("reason");

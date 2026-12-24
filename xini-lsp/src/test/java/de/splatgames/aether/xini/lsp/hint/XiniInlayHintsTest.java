@@ -276,7 +276,8 @@ final class XiniInlayHintsTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"let z", "let z =", "let z = ", "let z = spawn(", "let z = spawn(1", "let z = spawn(1,",
-            "let z = twice(2", "z.", "const", "spawn(1, true", "if", "if a > 1 {", "return", "\"open"})
+            "let z«: int» = twice(2", "z.", "const", "spawn(«count:»1, «loud:»true",
+            "if", "if a > 1 {", "return", "\"open"})
     @DisplayName("while a statement is being written, the hints of the other functions and keys stay")
     void incompleteStatement(@NotNull final String written) {
         assertHints("""

@@ -127,7 +127,7 @@ class BannedDependencyTest {
      * The one source that may import types of a banned library.
      *
      * <p>The IntelliJ Platform talks to a language server through an interface of LSP4J, so a request that XINI adds
-     * needs these types of it.
+     * needs these types of it, and so does the look of a problem that the server reports.
      */
     private static final String SERVER_INTERFACE = "editors/intellij/src/main/java/de/splatgames/aether/xini/intellij/"
             + "overrides/XiniOverridesServer.java";
@@ -136,7 +136,9 @@ class BannedDependencyTest {
      * Types that {@link #SERVER_INTERFACE} may import, by their full names.
      */
     private static final Set<String> SERVER_INTERFACE_TYPES = Set.of(
+            "org.eclipse.lsp4j.Diagnostic",
             "org.eclipse.lsp4j.TextDocumentIdentifier",
+            "org.eclipse.lsp4j.jsonrpc.messages.Either",
             "org.eclipse.lsp4j.jsonrpc.services.JsonRequest",
             "org.eclipse.lsp4j.services.LanguageServer");
 
@@ -781,14 +783,16 @@ class BannedDependencyTest {
         }
 
         @Test
-        @DisplayName("accepts three LSP4J types in the server interface of the IntelliJ plugin")
+        @DisplayName("accepts five LSP4J types in the server interface of the IntelliJ plugin")
         void acceptsTheServerInterface() {
             final Repository repository = SyntheticRepository.in(this.directory)
                     .module("xini-examples")
                     .file("editors/intellij/src/main/java/de/splatgames/aether/xini/intellij/overrides/"
                             + "XiniOverridesServer.java", """
                             package de.splatgames.aether.xini.intellij.overrides;
+                            import org.eclipse.lsp4j.Diagnostic;
                             import org.eclipse.lsp4j.TextDocumentIdentifier;
+                            import org.eclipse.lsp4j.jsonrpc.messages.Either;
                             import org.eclipse.lsp4j.jsonrpc.services.JsonRequest;
                             import org.eclipse.lsp4j.services.LanguageServer;
                             """)
