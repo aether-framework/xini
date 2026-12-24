@@ -36,6 +36,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -159,6 +161,20 @@ final class XiniQuickFixesTest {
             assertThat(open.analysis().diagnostics(open.file(), Cancellation.NONE)).isNotEmpty();
             assertThat(actions(open, text, Set.of())).extracting(CodeAction::title)
                     .noneMatch(title -> title.startsWith("Convert it with"));
+        }
+    }
+
+    @Test
+    @DisplayName("one request proves a bounded number of casts")
+    void boundedConversions() {
+        final String functions = IntStream.range(0, 20)
+                .mapToObj(index -> "    fn f" + index + "(n: double) -> int { n as int }\n")
+                .collect(Collectors.joining());
+        final String text = HEAD + "script {\n" + functions + "}\n";
+        try (XiniAnalysis open = XiniAnalysis.open(ROOT, text)) {
+            assertThat(actions(open, text, Set.of())).extracting(CodeAction::title)
+                    .filteredOn(title -> title.startsWith("Convert it with"))
+                    .hasSizeBetween(1, ProvenActions.MAX_PROOFS);
         }
     }
 

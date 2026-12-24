@@ -32,22 +32,25 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
 /**
- * Offers the changes at a name that nothing uses.
+ * Offers the changes that are offered only after the changed file has been loaded, and the other changes at a name
+ * that nothing uses.
  *
- * <p>The diagnostics carry these changes as suggestions. Whether a removal keeps the rest of the file as it is takes
- * another load to know, which would be too much for every name on every key press. So {@link XiniQuickFixes} leaves
- * the suggestions out, and this provider loads the changed text in memory when the caret is at one of them.
- * A removal stands before the other changes of its name.
+ * <p>The diagnostics carry these changes as suggestions. Whether a removal keeps the rest of the file as it is, or
+ * whether the conversion that replaces a cast exists for what is cast, takes another load to know, which would be too
+ * much for every place on every key press. So {@link XiniQuickFixes} leaves the suggestions out, and this provider
+ * loads the changed text in memory when the caret is at one of them. Conversions stand before removals, and removals
+ * before the other changes.
  *
  * <h2>Limits</h2>
  * An editor asks at every move of the caret, and a check takes longer in a longer file. So a request checks at most
- * eight removals, fewer in a file of more than 500 lines, one in a file of more than 2,000 lines, and
+ * eight changes, fewer in a file of more than 500 lines, one in a file of more than 2,000 lines, and
  * none in a file of more than 4,000 lines. What is not checked is not offered.
  *
  * <h2>Thread safety</h2>
@@ -57,21 +60,21 @@ import java.util.Objects;
  * @since 0.2.0
  */
 @ApiStatus.Internal
-public final class UnusedNameActions implements CodeActionProvider {
+public final class ProvenActions implements CodeActionProvider {
 
     /**
      * The shared instance.
      */
     @NotNull
-    public static final UnusedNameActions INSTANCE = new UnusedNameActions();
+    public static final ProvenActions INSTANCE = new ProvenActions();
 
     /**
-     * Removals that one request checks.
+     * Changes that one request checks.
      */
     static final int MAX_PROOFS = 8;
 
     /**
-     * Lines of the largest file in which removals are checked.
+     * Lines of the largest file in which changes are checked.
      */
     static final int MAX_LINES = 4_000;
 
@@ -86,6 +89,12 @@ public final class UnusedNameActions implements CodeActionProvider {
     private static final String UNUSED_NAME = "XINI7202";
 
     /**
+     * Code of the error about a cast, for which the parser proposes a conversion without knowing the type of what is
+     * cast.
+     */
+    private static final String AS_CAST = "XINI2107";
+
+    /**
      * How the title of every removal begins.
      */
     private static final String REMOVE = "Remove ";
@@ -93,7 +102,7 @@ public final class UnusedNameActions implements CodeActionProvider {
     /**
      * Creates the shared instance.
      */
-    private UnusedNameActions() {
+    private ProvenActions() {
     }
 
     /**
@@ -101,17 +110,18 @@ public final class UnusedNameActions implements CodeActionProvider {
      *
      * @param diagnostic the diagnostic that carries it
      * @param suggestion the suggestion
-     * @return whether it is a change at an unused name that is not certain
+     * @return whether it is a change at an unused name that is not certain, or a conversion for a cast
      * @throws NullPointerException if an argument is {@code null}
      */
     static boolean handles(@NotNull final Diagnostic diagnostic, @NotNull final Suggestion suggestion) {
         final String code = String.valueOf(Objects.requireNonNull(diagnostic, "diagnostic").code());
-        return Objects.requireNonNull(suggestion, "suggestion").applicability() != Applicability.MACHINE_APPLICABLE
-                && (code.equals(UNUSED_VARIABLE) || code.equals(UNUSED_NAME));
+        final boolean certain = Objects.requireNonNull(suggestion, "suggestion").applicability()
+                == Applicability.MACHINE_APPLICABLE;
+        return code.equals(AS_CAST) || !certain && (code.equals(UNUSED_VARIABLE) || code.equals(UNUSED_NAME));
     }
 
     /**
-     * Offers the changes at the unused names of a place.
+     * Offers the changes of a place that this provider decides about.
      *
      * @param context the context of the request
      * @param request the place and the wanted kinds
@@ -130,15 +140,13 @@ public final class UnusedNameActions implements CodeActionProvider {
             return List.of();
         }
         final Map<Change, List<FileDiagnostic>> changes = new LinkedHashMap<>();
-        for (final boolean removal : new boolean[] {true, false}) {
-            for (final FileDiagnostic diagnostic : diagnostics) {
-                context.cancellation().checkCancelled();
-                for (final Suggestion suggestion : diagnostic.diagnostic().suggestions()) {
-                    final Change change = handles(diagnostic.diagnostic(), suggestion)
-                            ? Change.of(context, suggestion) : null;
-                    if (change != null && change.title().startsWith(REMOVE) == removal) {
-                        changes.computeIfAbsent(change, _ -> new ArrayList<>()).add(diagnostic);
-                    }
+        for (final FileDiagnostic diagnostic : diagnostics) {
+            context.cancellation().checkCancelled();
+            for (final Suggestion suggestion : diagnostic.diagnostic().suggestions()) {
+                final Change change = handles(diagnostic.diagnostic(), suggestion)
+                        ? Change.of(context, diagnostic.diagnostic(), suggestion) : null;
+                if (change != null) {
+                    changes.computeIfAbsent(change, _ -> new ArrayList<>()).add(diagnostic);
                 }
             }
         }
@@ -146,9 +154,15 @@ public final class UnusedNameActions implements CodeActionProvider {
         final long lines = Math.max(1, context.text().asString().lines().limit(MAX_LINES + 1L).count());
         int proofs = (int) Math.min(MAX_PROOFS, MAX_LINES / lines);
         try (ChangeProof proof = new ChangeProof(context)) {
-            for (final Map.Entry<Change, List<FileDiagnostic>> entry : changes.entrySet()) {
+            for (final Map.Entry<Change, List<FileDiagnostic>> entry : changes.entrySet().stream()
+                    .sorted(Comparator.comparingInt(one -> one.getKey().rank())).toList()) {
                 final Change change = entry.getKey();
-                if (change.title().startsWith(REMOVE) && (proofs-- <= 0 || !proof.holds(change.edits()))) {
+                final String type = change.type();
+                if (type != null) {
+                    if (proofs-- <= 0 || !proof.yields(change.edits(), type)) {
+                        continue;
+                    }
+                } else if (change.title().startsWith(REMOVE) && (proofs-- <= 0 || !proof.holds(change.edits()))) {
                     continue;
                 }
                 final WorkspaceEdit.Builder edit = WorkspaceEdit.builder();
@@ -168,26 +182,57 @@ public final class UnusedNameActions implements CodeActionProvider {
      *
      * @param title what the editor shows
      * @param edits the edits
+     * @param type the type that the call of a conversion must have, or {@code null} for every other change
      * @author Erik Pförtner
      * @since 0.2.0
      */
-    private record Change(@NotNull String title, @NotNull List<TextEdit> edits) {
+    private record Change(@NotNull String title, @NotNull List<TextEdit> edits, @Nullable String type) {
 
         /**
          * Reads a suggestion.
          *
          * @param context the context of the request
-         * @param suggestion the suggestion
+         * @param diagnostic the diagnostic that carries it
+         * @param suggestion the suggestion, for a cast one whose last edit ends with the call of the conversion
          * @return the change, or {@code null} when it is one of another file
          */
         @Nullable
-        private static Change of(@NotNull final FeatureContext context, @NotNull final Suggestion suggestion) {
+        private static Change of(@NotNull final FeatureContext context, @NotNull final Diagnostic diagnostic,
+                                 @NotNull final Suggestion suggestion) {
             for (final TextEdit edit : suggestion.edits()) {
                 if (!edit.span().unit().equals(context.unit().id())) {
                     return null;
                 }
             }
-            return new Change(XiniQuickFixes.titled(suggestion).title(), List.copyOf(suggestion.edits()));
+            return new Change(XiniQuickFixes.titled(suggestion).title(), List.copyOf(suggestion.edits()),
+                    String.valueOf(diagnostic.code()).equals(AS_CAST) ? converted(suggestion) : null);
+        }
+
+        /**
+         * Orders the changes: a request checks what an error needs before what a hint proposes, and a removal before
+         * the other changes of its name.
+         *
+         * @return the lower, the earlier
+         */
+        private int rank() {
+            if (this.type != null) {
+                return 0;
+            }
+            return this.title.startsWith(REMOVE) ? 1 : 2;
+        }
+
+        /**
+         * Names the type that the call of a conversion has.
+         *
+         * @param suggestion the change that writes the conversion
+         * @return the name of the type
+         */
+        @NotNull
+        private static String converted(@NotNull final Suggestion suggestion) {
+            final String call = suggestion.edits().stream().map(TextEdit::replacement)
+                    .filter(written -> written.contains(".to")).findFirst().orElse("");
+            return call.endsWith(".to_string()") ? "string"
+                    : call.substring(call.indexOf('<') + 1, Math.max(call.indexOf('<') + 1, call.indexOf('>')));
         }
     }
 }

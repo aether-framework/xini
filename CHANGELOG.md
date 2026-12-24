@@ -21,6 +21,8 @@ change what is marked experimental; each such change is listed here with the ste
   What you accept directly behind `=` or the `:` of a type stands with a blank in front of it.
 - Beside `for`, `while`, `if`, `match`, `fn`, `struct`, `enum` and `impl`, completion offers the frame of the
   construct with the caret in its first gap, and a `match` with all its arms for a local whose type lists its cases.
+  A frame is indented as your file is. An editor without snippets gets no frames, and behind `else` only `if` is
+  offered.
 - Completion works inside scripts. Behind a dot stand the fields, keys and methods of the value with their types, behind
   `::` the constants, variants, functions and units of a type or the public names of a module. At a free place your
   locals come first, then the names of the file, those of the language and the keywords, and what fits the expected

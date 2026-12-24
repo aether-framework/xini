@@ -24,15 +24,17 @@ import de.splatgames.aether.xini.script.type.TypeTable;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
 /**
  * The frames of constructs, offered beside the word that begins one.
  *
- * <p>A frame leaves its gaps empty and places the caret in the first. A client that cannot place a caret writes the
- * same text. A frame is offered only where nothing but closing braces follows on the line, since it would otherwise
- * stand twice next to what is written there.
+ * <p>A frame leaves its gaps empty and places the caret in the first. Its further lines carry the indentation of the
+ * caret's line and use the line end and the indentation of the document. A frame is offered only where nothing but
+ * closing braces follows on the line and the next line does not open a block, since it would otherwise stand twice
+ * next to what is written there.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -43,6 +45,12 @@ final class Skeletons {
      * Where the caret stands in a frame.
      */
     private static final char GAP = '|';
+
+    /**
+     * One level of indentation as the frames below write it.
+     */
+    @NotNull
+    private static final String LEVEL = "    ";
 
     /**
      * The frame that each word begins, by the word.
@@ -81,7 +89,7 @@ final class Skeletons {
     static void add(@NotNull final LoadedCaret at, @NotNull final ItemList items, @NotNull final String word) {
         final Frame frame = FRAMES.get(word);
         if (frame != null && isFree(at)) {
-            items.add(item(frame.label(), word, frame.text()), false);
+            items.add(item(at, frame.label(), word, frame.text()), false);
         }
     }
 
@@ -93,7 +101,7 @@ final class Skeletons {
      */
     static void method(@NotNull final LoadedCaret at, @NotNull final ItemList items) {
         if (isFree(at)) {
-            items.add(item(METHOD.label(), "fn", METHOD.text()), false);
+            items.add(item(at, METHOD.label(), "fn", METHOD.text()), false);
         }
     }
 
@@ -117,7 +125,8 @@ final class Skeletons {
                     frame.append("    ").append(patterns.get(index)).append(" => ")
                             .append(index == 0 ? String.valueOf(GAP) : "todo()").append(",\n");
                 }
-                items.add(item("match " + local.name() + " { … }", "match", frame.append('}').toString()), false);
+                items.add(item(caret.at(), "match " + local.name() + " { … }", "match", frame.append('}').toString()),
+                        false);
             }
         }
     }
@@ -145,7 +154,7 @@ final class Skeletons {
             for (final TypeTable.Variant variant : variants.variants()) {
                 patterns.add(name + DeclaredItems.SEPARATOR + variant.name() + switch (variant.form()) {
                     case UNIT -> "";
-                    case TUPLE -> "(..)";
+                    case TUPLE -> "(" + String.join(", ", Collections.nCopies(variant.fields().size(), "_")) + ")";
                     case STRUCT -> " { .. }";
                 });
             }
@@ -154,35 +163,109 @@ final class Skeletons {
     }
 
     /**
-     * Reports whether only blanks and closing braces follow the caret on its line.
+     * Reports whether only blanks and closing braces follow the caret on its line and no block opens behind them.
      *
      * @param at the caret
      * @return whether a frame has room there
      */
     private static boolean isFree(@NotNull final LoadedCaret at) {
         final String text = at.document().text();
-        for (int index = at.offset(); index < text.length() && text.charAt(index) != '\n'; index++) {
+        int index = at.offset();
+        while (index < text.length() && text.charAt(index) != '\n') {
             if (text.charAt(index) != '}' && !Character.isWhitespace(text.charAt(index))) {
                 return false;
             }
+            index++;
         }
-        return true;
+        while (index < text.length() && Character.isWhitespace(text.charAt(index))) {
+            index++;
+        }
+        return index == text.length() || text.charAt(index) != '{';
     }
 
     /**
      * Creates the item of a frame.
      *
+     * @param at the caret
      * @param label how the list calls it
      * @param word the word that begins it, which is what is typed to find it
      * @param frame the text with the mark of the caret
      * @return the item
      */
     @NotNull
-    private static CompletionItem item(@NotNull final String label, @NotNull final String word,
-                                       @NotNull final String frame) {
-        final int gap = frame.indexOf(GAP);
+    private static CompletionItem item(@NotNull final LoadedCaret at, @NotNull final String label,
+                                       @NotNull final String word, @NotNull final String frame) {
+        final String written = laidOut(at.document().text(), at.offset(), frame);
+        final int gap = written.indexOf(GAP);
         return CompletionItem.of(label, CompletionKind.SNIPPET).withFilterText(word)
-                .withInsertText(frame.substring(0, gap) + frame.substring(gap + 1)).withCaret(gap);
+                .withInsertText(written.substring(0, gap) + written.substring(gap + 1)).withCaret(gap);
+    }
+
+    /**
+     * Writes a frame as it stands in a document at a place: its further lines behind the indentation of the place's
+     * line, each level as the document indents, with the line ends of the document.
+     *
+     * @param text the text of the document
+     * @param offset the place
+     * @param frame the frame, whose lines are divided by line feeds and indented by {@link #LEVEL}
+     * @return the text to insert
+     */
+    @NotNull
+    private static String laidOut(@NotNull final String text, final int offset, @NotNull final String frame) {
+        final String prefix = blanks(text.substring(text.lastIndexOf('\n', offset - 1) + 1, offset));
+        final int feed = text.indexOf('\n');
+        final String end = feed > 0 && text.charAt(feed - 1) == '\r' ? "\r\n" : "\n";
+        final String unit = unit(text, prefix);
+        final String[] lines = frame.split("\n", -1);
+        final StringBuilder written = new StringBuilder(lines[0]);
+        for (int index = 1; index < lines.length; index++) {
+            int levels = 0;
+            while (lines[index].startsWith(LEVEL, levels * LEVEL.length())) {
+                levels++;
+            }
+            written.append(end).append(prefix).append(unit.repeat(levels))
+                    .append(lines[index].substring(levels * LEVEL.length()));
+        }
+        return written.toString();
+    }
+
+    /**
+     * Finds what a document writes for one level of indentation: what the first line behind an opening brace has more
+     * than the line with the brace.
+     *
+     * @param text the text of the document
+     * @param prefix the indentation of the line of the caret
+     * @return that indentation; where no line shows it, a tab when the line of the caret holds one, otherwise four
+     *         blanks
+     */
+    @NotNull
+    private static String unit(@NotNull final String text, @NotNull final String prefix) {
+        String outer = null;
+        for (final String line : (Iterable<String>) text.lines()::iterator) {
+            if (!line.isBlank()) {
+                final String indent = blanks(line);
+                if (outer != null && indent.length() > outer.length() && indent.startsWith(outer)) {
+                    return indent.substring(outer.length());
+                }
+                outer = line.stripTrailing().endsWith("{") ? indent : null;
+            }
+        }
+        return prefix.indexOf('\t') >= 0 ? "\t" : LEVEL;
+    }
+
+    /**
+     * Returns the blanks and tabs that a line begins with.
+     *
+     * @param line the line or its beginning
+     * @return the indentation
+     */
+    @NotNull
+    private static String blanks(@NotNull final String line) {
+        int length = 0;
+        while (length < line.length() && (line.charAt(length) == ' ' || line.charAt(length) == '\t')) {
+            length++;
+        }
+        return line.substring(0, length);
     }
 
     /**
