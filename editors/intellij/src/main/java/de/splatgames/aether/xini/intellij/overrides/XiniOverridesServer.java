@@ -16,9 +16,13 @@
 
 package de.splatgames.aether.xini.intellij.overrides;
 
+import com.intellij.codeInspection.ProblemHighlightType;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.platform.lsp.api.LspClient;
+import com.intellij.platform.lsp.api.customization.LspDiagnosticsSupport;
+import org.eclipse.lsp4j.Diagnostic;
 import org.eclipse.lsp4j.TextDocumentIdentifier;
+import org.eclipse.lsp4j.jsonrpc.messages.Either;
 import org.eclipse.lsp4j.jsonrpc.services.JsonRequest;
 import org.eclipse.lsp4j.services.LanguageServer;
 import org.jetbrains.annotations.NotNull;
@@ -27,6 +31,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicReference;
@@ -216,6 +221,40 @@ public interface XiniOverridesServer extends LanguageServer {
         final FormatAnswer answer = client.sendRequestSync(SEARCH_MILLIS,
                 server -> ((XiniOverridesServer) server).layoutOf(params));
         return answer == null ? null : new Layout(answer.text, answer.reason);
+    }
+
+    /**
+     * The look of the problems that the language server reports.
+     *
+     * <p>The platform hands over the problems as types of LSP4J. This class reads them, and {@link XiniProblems}
+     * decides.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    final class Problems extends LspDiagnosticsSupport {
+
+        /**
+         * Creates the support.
+         */
+        public Problems() {
+        }
+
+        /**
+         * Returns the look of a problem that differs from the usual one of its severity.
+         *
+         * @param diagnostic the problem
+         * @return the look of an unknown symbol for a name that leads nowhere, otherwise what the platform makes of the
+         *         marks of the server: grey, struck through or {@code null} for the usual look
+         */
+        @Override
+        @Nullable
+        public ProblemHighlightType getSpecialHighlightType(@NotNull final Diagnostic diagnostic) {
+            final Either<String, Integer> code = diagnostic.getCode();
+            final ProblemHighlightType look = XiniProblems.look(code == null ? null : code.getLeft(),
+                    Objects.requireNonNullElse(diagnostic.getMessage(), ""));
+            return look == null ? super.getSpecialHighlightType(diagnostic) : look;
+        }
     }
 
     /**

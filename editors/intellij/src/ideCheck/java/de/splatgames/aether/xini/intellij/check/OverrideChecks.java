@@ -254,7 +254,9 @@ final class OverrideChecks {
      */
     @NotNull
     private static List<String> icons(@NotNull final Project project, @NotNull final Editor editor) throws Exception {
-        return LibraryIdeCheck.read(() -> infos(project, editor).stream().map((@NotNull final LineMarkerInfo<?> icon) ->
+        return LibraryIdeCheck.read(() -> infos(project, editor).stream()
+                // An icon that was found and not drawn yet has no place.
+                .filter(icon -> icon.highlighter != null).map((@NotNull final LineMarkerInfo<?> icon) ->
                 editor.getDocument().getLineNumber(icon.highlighter.getStartOffset()) + " "
                         + icon.getLineMarkerTooltip()).toList());
     }

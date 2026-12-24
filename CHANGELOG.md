@@ -141,6 +141,10 @@ change what is marked experimental; each such change is listed here with the ste
   `@allow("unused")` before an item keeps it and everything inside it from being grey or warned about in the editor.
   The parameters of `open` and `override` functions keep their colour.
   In a file with an error, a constant, function or type is grey when its name stands nowhere else in the file.
+- IntelliJ IDEA marks problems as in Java. A name, type, key, unit or included file that is not found has the colour of
+  an unknown symbol, a straight red underline in the usual colour schemes, and only real mistakes have the wavy line. A
+  `final` that says nothing, a second `#include` of the same file and a `match` arm that never runs are grey, and a
+  deprecated key is struck through where a script reads it or a file overrides it.
 - Built-in names have their own colour in scripts, so they differ from functions the file declares itself.
 - Fields, methods, variants, local variables and modules in scripts answer: hovering shows the type or the signature,
   *Go to definition* opens the declaration, and *Find usages* lists every use, also across files and in files that are

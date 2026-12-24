@@ -350,6 +350,11 @@ final class HoverChecks {
                 .allMatch(offset -> tooltip(project, editor, offset) != null)), places.entrySet().stream()
                 .collect(Collectors.toMap(Map.Entry::getKey,
                         entry -> String.valueOf(tooltip(project, editor, entry.getValue())))));
+        final List<String> looks = LibraryIdeCheck.read(() -> places.values().stream()
+                .map(offset -> look(project, editor, offset)).toList());
+        this.check.expect("a wrong value has the look of an error, an unknown name that of an unknown symbol and an "
+                + "unused one is grey", looks.equals(List.of("ERRORS_ATTRIBUTES", "WRONG_REFERENCES_ATTRIBUTES",
+                "NOT_USED_ELEMENT_ATTRIBUTES", "WRONG_REFERENCES_ATTRIBUTES")), looks);
         final Map<String, String> tooltips = new LinkedHashMap<>();
         for (final Map.Entry<String, Integer> place : places.entrySet()) {
             tooltips.put(place.getKey(), String.valueOf(tooltip(project, editor, place.getValue())));
@@ -367,7 +372,25 @@ final class HoverChecks {
      */
     @Nullable
     private static String tooltip(@NotNull final Project project, @NotNull final Editor editor, final int offset) {
-        return ReadAction.compute(() -> find(project, editor, offset));
+        return ReadAction.compute(() -> {
+            final HighlightInfo info = find(project, editor, offset);
+            return info == null ? null : info.getToolTip();
+        });
+    }
+
+    /**
+     * Returns the entry of the colour scheme that marks the message at an offset, with read access.
+     *
+     * @param project project of the editor
+     * @param editor the editor
+     * @param offset offset in its text
+     * @return the name of the entry, or an empty text when there is no message
+     */
+    @NotNull
+    private static String look(@NotNull final Project project, @NotNull final Editor editor, final int offset) {
+        final HighlightInfo info = find(project, editor, offset);
+        return info == null ? "" : Objects.requireNonNullElseGet(info.forcedTextAttributesKey,
+                () -> info.type.getAttributesKey()).getExternalName();
     }
 
     /**
@@ -376,14 +399,14 @@ final class HoverChecks {
      * @param project project of the editor
      * @param editor the editor
      * @param offset offset in its text
-     * @return the message as HTML, or {@code null} when there is none
+     * @return the message, or {@code null} when there is none
      */
     @Nullable
-    private static String find(@NotNull final Project project, @NotNull final Editor editor, final int offset) {
+    private static HighlightInfo find(@NotNull final Project project, @NotNull final Editor editor, final int offset) {
         for (final HighlightInfo info : DaemonCodeAnalyzerImpl.getHighlights(editor.getDocument(),
                 HighlightSeverity.INFORMATION, project)) {
             if (info.getStartOffset() <= offset && offset < info.getEndOffset() && info.getToolTip() != null) {
-                return info.getToolTip();
+                return info;
             }
         }
         return null;
