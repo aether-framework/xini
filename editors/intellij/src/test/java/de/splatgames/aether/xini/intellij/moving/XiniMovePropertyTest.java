@@ -20,17 +20,8 @@ package de.splatgames.aether.xini.intellij.moving;
 import com.intellij.lang.ASTNode;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.psi.PsiFile;
-import de.splatgames.aether.nodes.diagnostic.Diagnostic;
-import de.splatgames.aether.nodes.diagnostic.Severity;
-import de.splatgames.aether.nodes.source.SourceUnit;
-import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.xini.intellij.lang.PlatformProject;
 import de.splatgames.aether.xini.intellij.lang.SampleFiles;
-import de.splatgames.aether.xini.syntax.LevelDetection;
-import de.splatgames.aether.xini.syntax.ScriptStructure;
-import de.splatgames.aether.xini.syntax.XiniLanguage;
-import de.splatgames.aether.xini.syntax.XiniLevel;
-import de.splatgames.aether.xini.syntax.XiniParseOptions;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
@@ -265,7 +256,7 @@ class XiniMovePropertyTest {
         // The editor reads the library texts as its user's files and sees errors there.
         final SampleFiles.Sample opened =
                 new SampleFiles.Sample(sample.path(), sample.name(), sample.text(), false);
-        if (plan instanceof XiniMove.Lines && errors(opened, text) == 0 && other >= 0 && other < rows.size()) {
+        if (plan instanceof XiniMove.Lines && opened.errors(text) == 0 && other >= 0 && other < rows.size()) {
             // The platform swaps the line with the one beside it.
             final List<String> swapped = new ArrayList<>(rows);
             Collections.swap(swapped, line, other);
@@ -400,26 +391,7 @@ class XiniMovePropertyTest {
         }
         Collections.sort(keys);
         Collections.sort(comments);
-        return new Data(List.copyOf(keys), errors(sample, text), List.copyOf(comments));
-    }
-
-    /**
-     * Counts the errors the parser reports.
-     *
-     * @param sample file the text belongs to
-     * @param text the text
-     * @return the number
-     */
-    private static int errors(@NotNull final SampleFiles.Sample sample, @NotNull final String text) {
-        final SourceText source = SourceText.of(sample.name(), text);
-        final LevelDetection detection = XiniLanguage.detectLevel(source, null, source.name());
-        final XiniLanguage language = sample.library() ? XiniLanguage.library()
-                : detection.level() == XiniLevel.INI ? XiniLanguage.ini()
-                : XiniLanguage.xini(XiniParseOptions.defaults()
-                        .withScriptStructure(ScriptStructure.STRUCTURED).forVersion(detection));
-        return (int) language.parse(SourceUnit.standalone(source)).diagnostics().stream()
-                .filter((@NotNull final Diagnostic found) -> found.severity() == Severity.ERROR)
-                .count();
+        return new Data(List.copyOf(keys), sample.errors(text), List.copyOf(comments));
     }
 
     /**
