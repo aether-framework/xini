@@ -25,6 +25,7 @@ import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.modifier.ModifierSet;
+import de.splatgames.aether.xini.model.modifier.XiniModifier;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
@@ -212,6 +213,37 @@ final class ChangeProof implements AutoCloseable {
             for (final TextRange range : current.evaluator().get(XiniModelQueries.ACTIVE_ITEMS,
                     new FileKey(current.key(), document.unit().resource())).inactiveRanges()) {
                 if (matcher.region(range.start(), Math.min(range.end(), text.length())).find()) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Reports whether a key that takes over a part of a value has to be marked {@code secret} itself.
+     *
+     * @param entry the range of the entry with the value
+     * @return whether the entry or another declaration of its key is marked; {@code false} when only its section is,
+     *         which marks the new key as well
+     * @throws NullPointerException if {@code entry} is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    boolean isSecret(@NotNull final TextRange entry) {
+        Objects.requireNonNull(entry, "entry");
+        final XiniEditorLoad current = this.load();
+        if (!current.isLoaded()) {
+            return false;
+        }
+        final Declaration key = current.evaluator().get(XiniModelQueries.FILE_ENTRIES, current.rootFile())
+                .declarations().stream().filter(one -> one.keySpan().start() >= entry.start()
+                        && one.keySpan().end() <= entry.end()).findFirst().orElse(null);
+        for (final XiniDocument document : key == null ? List.<XiniDocument>of() : current.graph().documents()) {
+            this.context.cancellation().checkCancelled();
+            for (final Declaration one : current.evaluator().get(XiniModelQueries.FILE_ENTRIES,
+                    new FileKey(current.key(), document.unit().resource())).declarations()) {
+                if (one.path().equals(key.path()) && (one.modifiers().contains(XiniModifier.SECRET)
+                        || one.isSecret() && !key.isSecret())) {
                     return true;
                 }
             }
