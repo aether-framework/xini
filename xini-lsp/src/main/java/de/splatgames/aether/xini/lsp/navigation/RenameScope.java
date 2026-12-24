@@ -16,10 +16,7 @@
 
 package de.splatgames.aether.xini.lsp.navigation;
 
-import de.splatgames.aether.nodes.ide.Analysis;
 import de.splatgames.aether.nodes.ide.FeatureContext;
-import de.splatgames.aether.nodes.ide.FileId;
-import de.splatgames.aether.nodes.ide.ParsedFile;
 import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.ide.rename.RenameRefusal;
 import de.splatgames.aether.nodes.source.ResourceId;
@@ -69,12 +66,6 @@ final class RenameScope {
      */
     @NotNull
     private static final String SELF = "Self";
-
-    /**
-     * The search for including files, which remembers what it read between two renames.
-     */
-    @NotNull
-    private static final IncludingFiles FILES = new IncludingFiles();
 
     /**
      * The context of the request.
@@ -239,18 +230,16 @@ final class RenameScope {
      * @param spent tells whether the time is over
      */
     private void spread(@NotNull final BooleanSupplier spent) {
-        final List<IncludingFiles.Open> open = this.openFiles();
-        final List<Path> folders = new ArrayList<>();
-        for (final VfsPath folder : this.context.folders()) {
-            final Path path = folder.resource().toPath();
-            if (path != null) {
-                folders.add(path);
-            }
+        final List<IncludingFiles.Open> open = IncludingFiles.open(this.context);
+        if (open == null) {
+            this.refusal = RenameRefusal.of(INCOMPLETE);
+            return;
         }
+        final List<Path> folders = IncludingFiles.folders(this.context);
         while (this.refusal == null && !this.waiting.isEmpty()) {
             this.context.cancellation().checkCancelled();
-            final IncludingFiles.Found found = FILES.find(VfsPath.of(this.waiting.remove()), open, folders,
-                    this.context.cancellation(), spent);
+            final IncludingFiles.Found found = IncludingFiles.SHARED.find(VfsPath.of(this.waiting.remove()),
+                    open, folders, this.context.cancellation(), spent);
             if (!found.complete()) {
                 this.refusal = RenameRefusal.of(INCOMPLETE);
             } else if (found.unread() != null) {
@@ -272,28 +261,6 @@ final class RenameScope {
                 this.open(root);
             }
         }
-    }
-
-    /**
-     * Returns the texts of the open files, and refuses the rename if one of them cannot be read.
-     *
-     * @return the open files
-     */
-    @NotNull
-    @Unmodifiable
-    private List<IncludingFiles.Open> openFiles() {
-        final Analysis analysis = this.context.analysis();
-        final List<IncludingFiles.Open> open = new ArrayList<>();
-        for (final FileId file : analysis.openFiles()) {
-            this.context.cancellation().checkCancelled();
-            final ParsedFile parsed = this.context.syntax(file);
-            if (parsed == null) {
-                this.refusal = RenameRefusal.of(INCOMPLETE);
-                return List.of();
-            }
-            open.add(new IncludingFiles.Open(analysis.path(file), parsed.text()));
-        }
-        return List.copyOf(open);
     }
 
     /**
