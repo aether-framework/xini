@@ -236,8 +236,26 @@ script {
 #module xini.prelude
 //! What every quantity type has, whatever its units.
 //!
-//! A quantity type is declared with `unit`, such as `unit Ticks { t = 1, sec = 20t }`. The unit with the factor `1` is
-//! the base unit. The base type is `long` unless the declaration names another, as `unit Ticks: int { t = 1 }` does.
+//! A quantity type is one that a file declares itself, for amounts that are neither a [duration] nor a [size]: ticks,
+//! money, pixels, health points. The line `unit Ticks { t = 1, sec = 20t }` declares the type `Ticks` with two units.
+//!
+//! The unit with the factor `1` is the base unit, and every value is a whole number of it. The base type is `long`
+//! unless the declaration names another integer type, as `unit Pixels: u16 { px = 1 }` does. It decides the range: with
+//! an unsigned base type no value is negative.
+//!
+//! Values are written as those of a duration: `2sec`, `1sec5t`, `2.5sec`, and in a script also `n.sec` or
+//! `Ticks::sec(n)`. They must give whole base units. A script calculates with quantities `a` and `b` of one type and a
+//! number `n` of the base type:
+//!
+//! - `a + b`, `a - b`, `a % b`, `a * n`, `n * a` and `a / n` are quantities of the same type.
+//! - `a / b` is a number of the base type: how many times `b` fits into `a`.
+//!
+//! Two different quantity types never mix, and neither do a quantity and a plain number in `a + 5`. A result outside
+//! the range of the base type traps with `XINI3001`, a division by zero with `XINI3002`. Quantities are compared and
+//! sorted by their amount.
+//!
+//! As text, a quantity has the largest unit that needs no fraction, so `1sec5t` becomes `25t`. [quantity::count] gives
+//! the plain number. A Java host reads a `XiniQuantity` with `getQuantity`.
 //!
 //! @author Erik Pförtner
 
@@ -256,33 +274,41 @@ script {
         #[intrinsic]
         const ZERO: Self;
 
-        /// The smallest value of the type, which is that of its base type.
+        /// The smallest value of the type, which is that of its base type. With an unsigned base type it equals
+        /// [quantity::ZERO].
         ///
         /// ```xini
         /// #xini 1
         /// #scripts allow
         /// unit Ticks { t = 1, sec = 20t }
+        /// unit Pixels: u16 { px = 1 }
         ///
         /// [demo]
         /// result = ${ Ticks::MIN < Ticks::ZERO } # true
+        /// unsigned = ${ Pixels::MIN } # 0px
         /// ```
         #[intrinsic]
         const MIN: Self;
 
-        /// The largest value of the type, which is that of its base type.
+        /// The largest value of the type, which is that of its base type. Adding to it traps with `XINI3001`.
         ///
         /// ```xini
         /// #xini 1
         /// #scripts allow
         /// unit Ticks { t = 1, sec = 20t }
+        /// unit Pixels: u16 { px = 1 }
         ///
         /// [demo]
         /// result = ${ Ticks::MAX > 1sec } # true
+        /// widest = ${ Pixels::MAX } # 65535px
         /// ```
         #[intrinsic]
         const MAX: Self;
 
         /// Returns the amount as a plain number, counted in the base unit.
+        ///
+        /// This is the only way from a quantity to a number. For the count in another unit divide by it, as in
+        /// `delay / 1sec`.
         ///
         /// ```xini
         /// #xini 1
@@ -292,6 +318,7 @@ script {
         /// [demo]
         /// delay: Ticks = 2sec
         /// result = ${ self.delay.count() } # 40L
+        /// seconds = ${ self.delay / 1sec } # 2L
         /// ```
         ///
         /// @return the number of base units, in the base type of the quantity
@@ -314,26 +341,68 @@ script {
 #module xini.prelude
 //! Amounts of data.
 //!
-//! A size is written with its unit, such as `10MiB` in a value or `10.MiB` in a script, and it is never negative. A
-//! calculation that leaves the range traps with `XINI3001`.
+//! Begin with [size], the type of buffers, uploads and quotas. Its page explains the two families of units, `KB` and
+//! `KiB`, and what a calculation gives.
 //!
 //! @author Erik Pförtner
 
 script {
-    /// An amount of data, counted in bytes. It is never negative.
+    /// An amount of data, such as `8MiB` or `500KB`.
     ///
-    /// Its units are `B`, then `KB`, `MB`, `GB`, `TB` and `PB` in steps of 1000, and `KiB`, `MiB`, `GiB`, `TiB` and
-    /// `PiB` in steps of 1024. A file writes `8MiB` or `1.5KiB`; a script can also write `n.MiB` for a whole number
-    /// `n`. Arithmetic that leaves the range traps with `XINI3001`, such as `1B - 2B`.
+    /// It is counted in whole bytes and never negative. There are two families of units, and the `i` tells them apart:
+    ///
+    /// - `KB`, `MB`, `GB`, `TB` and `PB` grow in steps of 1000, as on the label of a disk. `1KB` is 1000 bytes.
+    /// - `KiB`, `MiB`, `GiB`, `TiB` and `PiB` grow in steps of 1024, as in memory. `1KiB` is 1024 bytes.
+    /// - `B` is a single byte.
+    ///
+    /// The gap grows with the unit: `1GiB` is about 7 percent more than `1GB`. Units are case-sensitive, so `kb` and
+    /// `kB` are errors.
+    ///
+    /// A size has one number and one unit, without a blank. A fraction such as `1.5KiB` is allowed when it gives whole
+    /// bytes. Two units in one value, as in `1MiB512KiB`, are an error, and so is a number without a unit. In a script,
+    /// `n.MiB` counts the whole number `n` in a unit.
+    ///
+    /// A script calculates with sizes `a` and `b` and a `long` `n`:
+    ///
+    /// - `a + b`, `a - b` and the remainder `a % b` are sizes.
+    /// - `a * n`, `n * a` and `a / n` are sizes. A division drops the part of a byte.
+    /// - `a / b` is a `long`: how many times `b` fits into `a`.
+    ///
+    /// An `int` from a key is first converted with `n.to<long>()`. For 80 percent write `a * 80 / 100`, because a size
+    /// is not multiplied by a fraction.
+    ///
+    /// The largest size is just below `8192PiB`. A larger one does not load. A calculation that ends above it or below
+    /// zero traps with `XINI3001`, such as `1B - 2B`; `a -| b` stops at `0B` instead.
+    ///
+    /// Sizes are compared by their bytes, so `1000B` equals `1KB`. As text, a size has the largest unit that needs no
+    /// fraction: `1.5KiB` becomes `1536B`. [string::parse] reads one from text.
     ///
     /// ```xini
     /// #xini 1
     /// #scripts allow
     ///
-    /// [demo]
-    /// buffer: size = 8MiB
-    /// twice = ${ self.buffer * 2 } # 16MiB
+    /// [upload]
+    /// limit: size = 10MiB
+    /// chunk: size = 4KiB
+    /// chunks = ${ self.limit / self.chunk } # 2560L
+    /// warn_at = ${ self.limit * 80 / 100 } # 8MiB
+    /// above_10mb = ${ self.limit - 10MB } # 485760B
     /// ```
+    ///
+    /// A number from another key becomes a size through its unit:
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [cache]
+    /// players: int = 64
+    /// memory = ${ self.players.MiB + 1GiB } # 1088MiB
+    /// ```
+    ///
+    /// A Java host reads the number of bytes as a `long` with `getSize`; `getLong` refuses a size.
+    ///
+    /// @see duration
     #[intrinsic]
     pub type size;
 
@@ -362,7 +431,10 @@ script {
         #[intrinsic]
         const MIN: Self;
 
-        /// The largest size, 9,223,372,036,854,775,807 bytes.
+        /// The largest size, `9223372036854775807B`, which is one byte less than `8192PiB`.
+        ///
+        /// It can stand for "no limit" where a size is needed. Adding to it traps with `XINI3001`; `+|` stays at the
+        /// largest value instead.
         ///
         /// ```xini
         /// #xini 1
@@ -370,11 +442,14 @@ script {
         ///
         /// [demo]
         /// result = ${ size::MAX > 1GiB } # true
+        /// capped = ${ size::MAX +| 1GiB == size::MAX } # true
         /// ```
         #[intrinsic]
         const MAX: Self;
 
-        /// Returns the size in bytes.
+        /// Returns the size in bytes. Nothing is lost, because a size is counted in bytes.
+        ///
+        /// For another unit divide by it: `b / 1MiB` is the number of whole mebibytes.
         ///
         /// Cost: steps 1; allocation 0.
         ///
@@ -385,9 +460,10 @@ script {
         /// [demo]
         /// b: size = 4KiB
         /// result = ${ self.b.as_bytes() } # 4096L
+        /// kib = ${ self.b / 1KiB } # 4L
         /// ```
         ///
-        /// @return the number of bytes
+        /// @return the number of bytes, never negative
         #[intrinsic]
         fn as_bytes(self) -> long;
     }
