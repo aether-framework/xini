@@ -68,7 +68,6 @@ guiding-word
 x = ${ 1 + null }
 ---
 error XINI2106 3:12
-error XINI2201 3:12
 ===
 guiding-word-declared
 :error

@@ -219,7 +219,7 @@ final class PatternRules extends ParserBase<XiniKind> {
                 || this.context.braceAt(afterName) != -1;
         if (!named) {
             final Marker binding = this.open();
-            this.context.name();
+            this.context.usedName();
             if (this.context.kind() == XiniKind.AT) {
                 this.bump();
                 this.guarded(false, true);

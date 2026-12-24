@@ -39,6 +39,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.BitSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
@@ -211,6 +212,22 @@ final class ExpressionRules extends ParserBase<XiniKind> {
      * <p>Eight leaves the public minimum parser-fuel budget of 16 sufficient for nested repair and unwind.
      */
     private static final int MAX_UNMATCHED_PARENTHESES = 8;
+
+    /**
+     * Words of other languages that stand in front of a value.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    private static final List<String> BORROWED_PREFIXES = List.of("new", "ref", "move", "unsafe");
+
+    /**
+     * Words of other languages for the empty value.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    private static final List<String> EMPTY_VALUES = List.of("null", "nil");
 
     /**
      * Number types that a cast is offered as a conversion to.
@@ -756,7 +773,7 @@ final class ExpressionRules extends ParserBase<XiniKind> {
             case INT_LITERAL, FLOAT_LITERAL, DURATION_LITERAL, SIZE_LITERAL, UNIT_LITERAL,
                     TRUE, FALSE, STRING, RAW_STRING, TEXT_BLOCK, RAW_TEXT_BLOCK -> this.literal();
             case TEMPLATE_START -> this.template();
-            case IDENT -> this.name();
+            case IDENT -> this.blocks.startsBorrowedMatch() ? this.blocks.blockLike() : this.name();
             case SELF, SUPER, ROOT -> this.anchor();
             case L_PAREN -> this.parenthesizedOrTuple();
             case L_BRACKET -> this.listOrMap();
@@ -790,6 +807,12 @@ final class ExpressionRules extends ParserBase<XiniKind> {
                 || this.context.kind() == XiniKind.STAR) {
             return this.rejectedReferencePrefix(index);
         }
+        if (this.startsBorrowedPrefix()) {
+            final Marker error = this.open();
+            this.context.usedName();
+            this.scriptAtom();
+            return this.complete(error, XiniKind.ERROR);
+        }
         if (this.unmatchedOpener(this.context.kind(), index)) {
             final Marker error = this.open();
             boolean consumed = false;
@@ -809,6 +832,26 @@ final class ExpressionRules extends ParserBase<XiniKind> {
     }
 
     /**
+     * Reports whether a word of another language stands before the value that it belongs to, as in {@code new Port(1)}.
+     *
+     * @return {@code true} for {@code new}, {@code ref} or {@code move} in front of a name, {@code move} in front of a
+     *         closure, and {@code unsafe} in front of a block
+     * @since 0.2.0
+     */
+    private boolean startsBorrowedPrefix() {
+        final String word = this.context.wordAt(this.parser().currentIndex(), BORROWED_PREFIXES);
+        if (word == null || this.context.atBound()) {
+            return false;
+        }
+        final XiniKind next = this.context.kindAt(this.context.next(this.parser().currentIndex()));
+        return switch (word) {
+            case "unsafe" -> next == XiniKind.L_BRACE;
+            case "move" -> next == XiniKind.PIPE || next == XiniKind.PIPE_PIPE || this.context.beforeName();
+            default -> this.context.beforeName();
+        };
+    }
+
+    /**
      * Reports and retains reference-shaped unary syntax from other languages.
      *
      * @param index raw index of the first prefix token
@@ -817,13 +860,7 @@ final class ExpressionRules extends ParserBase<XiniKind> {
     @NotNull
     private CompletedMarker rejectedReferencePrefix(final int index) {
         final String spelling = this.context.kind() == XiniKind.STAR ? "*" : "&";
-        final String help = ReservedWords.help(spelling);
-        this.context.report(Diagnostic.builder(XiniScriptSyntaxCodes.NOT_PART_OF_XINI,
-                        XiniScriptSyntaxCodes.NOT_PART_OF_XINI.message(
-                                Arg.code("word", spelling), Arg.text("help", help)))
-                .label(Label.primary(this.rawSpan(index)))
-                .help(help)
-                .build());
+        this.context.report(ReservedWords.report(spelling, this.rawSpan(index)));
         final Marker error = this.open();
         do {
             this.bump();
@@ -857,11 +894,18 @@ final class ExpressionRules extends ParserBase<XiniKind> {
         final Marker name = this.open();
         final int start = this.parser().currentIndex();
         final int separator = this.nameQualifierEnd(start);
-        this.context.name();
+        final String empty = separator >= 0 || this.context.kindAt(this.context.next(start)) == XiniKind.L_PAREN
+                ? null : this.context.wordAt(start, EMPTY_VALUES);
+        if (empty != null) {
+            this.context.report(ReservedWords.emptyValue(empty, this.rawSpan(start)));
+            this.context.errorToken();
+            return this.complete(name, XiniKind.NAME_EXPR);
+        }
+        this.context.usedName();
         if (separator >= 0) {
             while (!this.context.atBound() && this.parser().currentIndex() <= separator) {
                 if (this.context.kind() == XiniKind.IDENT) {
-                    this.context.name();
+                    this.context.usedName();
                 } else {
                     this.bump();
                 }
@@ -871,7 +915,7 @@ final class ExpressionRules extends ParserBase<XiniKind> {
                 this.complete(this.open(), XiniKind.ERROR);
             } else {
                 if (this.context.kind() == XiniKind.IDENT) {
-                    this.context.name();
+                    this.context.usedName();
                 } else {
                     this.bump();
                 }
@@ -883,7 +927,7 @@ final class ExpressionRules extends ParserBase<XiniKind> {
                         break;
                     }
                     if (this.context.kind() == XiniKind.IDENT) {
-                        this.context.name();
+                        this.context.usedName();
                     } else {
                         this.bump();
                     }

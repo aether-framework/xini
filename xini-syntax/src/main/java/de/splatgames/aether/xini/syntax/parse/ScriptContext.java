@@ -39,6 +39,7 @@ import de.splatgames.aether.xini.syntax.lex.XiniLexer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -753,6 +754,104 @@ final class ScriptContext {
     }
 
     /**
+     * Consumes the name of a value, a type or a local, and reports a reserved spelling.
+     *
+     * <p>A reported word stands in an error node of its own. It names nothing for the checker, which would report the
+     * same place again.
+     *
+     * @throws IllegalStateException if no region is active or the cursor is not an identifier
+     * @since 0.2.0
+     */
+    void usedName() {
+        this.requireActive();
+        if (this.kind() != XiniKind.IDENT) {
+            throw new IllegalStateException("a script name must be an identifier");
+        }
+        if (this.reportReserved(this.parser.currentIndex())) {
+            this.errorToken();
+        } else {
+            this.parser.bump();
+        }
+    }
+
+    /**
+     * Consumes one token as an error node.
+     *
+     * @since 0.2.0
+     */
+    void errorToken() {
+        final Marker error = this.parser.open();
+        this.parser.bump();
+        error.complete(XiniKind.ERROR.kind());
+    }
+
+    /**
+     * Reports the word at the cursor as one that XINI does not have, and consumes it as the keyword that is meant.
+     *
+     * @param spelling the word
+     * @param meant the keyword that the tree shows in its place
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalStateException if no region is active
+     * @since 0.2.0
+     */
+    void borrowedWord(@NotNull final String spelling, @NotNull final XiniKind meant) {
+        this.report(ReservedWords.report(spelling, this.line.span(this.parser.currentIndex())));
+        this.parser.bumpRemap(meant.kind());
+    }
+
+    /**
+     * Finds which of some words a token is.
+     *
+     * @param index raw index of the token
+     * @param words the words
+     * @return the word, or {@code null} for another token
+     * @since 0.2.0
+     */
+    @Nullable
+    String wordAt(final int index, @NotNull final List<String> words) {
+        if (this.kindAt(index) == XiniKind.IDENT) {
+            for (final String word : words) {
+                if (this.parser.tokens().textEquals(index, word)) {
+                    return word;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Reports whether the word at the cursor stands directly before another name on its line. No name does that, so
+     * the word is meant as a keyword or as a type.
+     *
+     * @return {@code true} in front of an identifier
+     * @since 0.2.0
+     */
+    boolean beforeName() {
+        final int next = this.next(this.parser.currentIndex());
+        return this.kindAt(next) == XiniKind.IDENT && !this.startsLine(next);
+    }
+
+    /**
+     * Reports whether the name at the cursor can only be meant as a keyword that takes a condition or a value.
+     *
+     * <p>A parenthesis alone could be that of a call, so a block has to follow it.
+     *
+     * @return {@code true} in front of a value on the same line
+     * @since 0.2.0
+     */
+    boolean beforeValue() {
+        final int next = this.next(this.parser.currentIndex());
+        if (this.startsLine(next)) {
+            return false;
+        }
+        return switch (this.kindAt(next)) {
+            case IDENT, SELF, SUPER, ROOT, TRUE, FALSE, BANG, LET, INT_LITERAL, FLOAT_LITERAL, STRING -> true;
+            case L_PAREN -> this.closer(next) >= 0 && this.kindAt(this.after(next)) == XiniKind.L_BRACE;
+            default -> false;
+        };
+    }
+
+    /**
      * Consumes one identifier or keyword name that may denote a preprocessor symbol.
      *
      * @throws IllegalStateException if no region is active or the cursor is not a word token
@@ -782,21 +881,15 @@ final class ScriptContext {
             return false;
         }
         final String spelling = ReservedWords.spelling(tokens, rawIndex);
-        final Diagnostic.Builder builder;
         if (classification == ReservedWords.LATER) {
-            builder = Diagnostic.builder(XiniScriptSyntaxCodes.RESERVED_FOR_LATER,
+            this.report(Diagnostic.builder(XiniScriptSyntaxCodes.RESERVED_FOR_LATER,
                             XiniScriptSyntaxCodes.RESERVED_FOR_LATER.message(Arg.code("word", spelling)))
                     .label(Label.primary(this.line.span(rawIndex)))
-                    .help(this.quotedSegmentHelp(tokens, rawIndex, spelling));
+                    .help(this.quotedSegmentHelp(tokens, rawIndex, spelling))
+                    .build());
         } else {
-            final String help = ReservedWords.help(spelling);
-            builder = Diagnostic.builder(XiniScriptSyntaxCodes.NOT_PART_OF_XINI,
-                            XiniScriptSyntaxCodes.NOT_PART_OF_XINI.message(
-                                    Arg.code("word", spelling), Arg.text("help", help)))
-                    .label(Label.primary(this.line.span(rawIndex)))
-                    .help(help);
+            this.report(ReservedWords.report(spelling, this.line.span(rawIndex)));
         }
-        this.report(builder.build());
         return true;
     }
 
