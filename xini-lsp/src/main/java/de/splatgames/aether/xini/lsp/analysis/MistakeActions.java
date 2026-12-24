@@ -25,17 +25,17 @@ import de.splatgames.aether.nodes.ide.ParsedFile;
 import de.splatgames.aether.nodes.ide.WorkspaceEdit;
 import de.splatgames.aether.nodes.ide.assist.CodeAction;
 import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
-import de.splatgames.aether.nodes.ide.assist.CodeActionProvider;
-import de.splatgames.aether.nodes.ide.assist.CodeActionRequest;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
 /**
@@ -46,13 +46,11 @@ import java.util.regex.Pattern;
  * mistake is gone and no other message has come. None is ever preferred or part of the action for all fixes, because
  * only the user knows what was meant.
  *
- * <p>A change of a key can break a file that includes this one. When an open file that does has the name of the key in
- * it, no such change is offered.
+ * <p>A change of a key, a function or a constant can break a file that includes this one. When such a file has the name
+ * in it, open or closed, no change of its type is offered.
  *
  * <h2>Limits</h2>
- * An editor asks at every move of the caret, and a check takes longer in a longer file. So a request checks at most
- * eight changes, fewer in a file of more than 500 lines, one in a file of more than 2,000 lines, and none in a file of
- * more than 4,000 lines.
+ * {@link ProofTime} says how many changes a request checks. What is not checked is not offered.
  *
  * <h2>Thread safety</h2>
  * Stateless and thread-safe.
@@ -60,13 +58,7 @@ import java.util.regex.Pattern;
  * @author Erik Pförtner
  * @since 0.2.0
  */
-final class MistakeActions implements CodeActionProvider {
-
-    /**
-     * The shared instance.
-     */
-    @NotNull
-    static final MistakeActions INSTANCE = new MistakeActions();
+final class MistakeActions {
 
     /**
      * Code of the error about a key without a value, whose change of the type is passed on.
@@ -79,7 +71,7 @@ final class MistakeActions implements CodeActionProvider {
     private static final int MAX_FILES = 8;
 
     /**
-     * Creates the shared instance.
+     * Not instantiable.
      */
     private MistakeActions() {
     }
@@ -99,38 +91,36 @@ final class MistakeActions implements CodeActionProvider {
      * Offers the changes at the mistakes of a place.
      *
      * @param context the context of the request
-     * @param request the place and the wanted kinds
+     * @param proof the checks of the request
+     * @param including looks into the closed files that can include the document
      * @param diagnostics the diagnostics at the place
-     * @return the changes in the order of the diagnostics
+     * @return the changes, those of an inner mistake before those of one around it
      * @throws NullPointerException if an argument is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @NotNull
-    @Override
-    public List<CodeAction> actions(@NotNull final FeatureContext context, @NotNull final CodeActionRequest request,
+    static List<CodeAction> actions(@NotNull final FeatureContext context, @NotNull final ChangeProof proof,
+                                    @NotNull final IncludingTexts including,
                                     @NotNull final List<FileDiagnostic> diagnostics) {
         Objects.requireNonNull(context, "context");
+        Objects.requireNonNull(proof, "proof");
+        Objects.requireNonNull(including, "including");
         Objects.requireNonNull(diagnostics, "diagnostics");
-        if (!Objects.requireNonNull(request, "request").wants(CodeActionKind.QUICK_FIX)) {
-            return List.of();
-        }
+        final Predicate<String> isMentioned = key -> isMentioned(context, key, including, proof.time());
         final Map<MistakeFixes.Proposal, List<FileDiagnostic>> offered = new LinkedHashMap<>();
         final List<FileDiagnostic> mistakes = new ArrayList<>();
         for (final FileDiagnostic diagnostic : diagnostics) {
             context.cancellation().checkCancelled();
             if (handles(diagnostic.diagnostic())) {
-                optional(context, diagnostic, offered);
+                optional(context, diagnostic, isMentioned, offered);
             } else if (MistakeFixes.CODES.contains(String.valueOf(diagnostic.diagnostic().code()))) {
                 mistakes.add(diagnostic);
             }
         }
-        final long lines = Math.max(1, context.text().asString().lines()
-                .limit(UnusedNameActions.MAX_LINES + 1L).count());
-        final int proofs = (int) Math.min(UnusedNameActions.MAX_PROOFS, UnusedNameActions.MAX_LINES / lines);
-        if (!mistakes.isEmpty() && proofs > 0) {
-            try (ChangeProof proof = new ChangeProof(context)) {
-                proven(context, proof, mistakes.subList(0, Math.min(proofs, mistakes.size())), offered);
-            }
+        if (!mistakes.isEmpty() && proof.time().isChecked()) {
+            mistakes.sort(Comparator.comparingInt(mistake -> mistake.range().length()));
+            proven(context, proof, mistakes.subList(0, Math.min(ProofTime.MAX_PROOFS, mistakes.size())), isMentioned,
+                    offered);
         }
         final List<CodeAction> actions = new ArrayList<>();
         offered.forEach((change, solved) -> {
@@ -150,22 +140,29 @@ final class MistakeActions implements CodeActionProvider {
      *
      * @param context the context of the request
      * @param proof the load of the request
-     * @param mistakes the mistakes
+     * @param mistakes the mistakes, the shortest first
+     * @param isMentioned tells whether a file that includes this one has the name of a key in it
      * @param offered receives the changes
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     private static void proven(@NotNull final FeatureContext context, @NotNull final ChangeProof proof,
                                @NotNull final List<FileDiagnostic> mistakes,
+                               @NotNull final Predicate<String> isMentioned,
                                @NotNull final Map<MistakeFixes.Proposal, List<FileDiagnostic>> offered) {
         final MistakeFixes fixes = new MistakeFixes(context, proof);
         final Map<MistakeFixes.Proposal, List<FileDiagnostic>> proposals = new LinkedHashMap<>();
         for (final FileDiagnostic mistake : mistakes) {
             for (final MistakeFixes.Proposal proposal : fixes.of(mistake.diagnostic())) {
-                proposals.computeIfAbsent(proposal, _ -> new ArrayList<>()).add(mistake);
+                // of two calls in each other, the one around the caret is meant
+                if (proposals.entrySet().stream().noneMatch(inner -> !inner.getKey().equals(proposal)
+                        && inner.getKey().title().equals(proposal.title())
+                        && isAround(mistake, inner.getValue().getFirst()))) {
+                    proposals.computeIfAbsent(proposal, _ -> new ArrayList<>()).add(mistake);
+                }
             }
         }
         proposals.forEach((proposal, solved) -> {
-            if ((proposal.key() == null || !isMentioned(context, proposal.key()))
+            if ((proposal.key() == null || !isMentioned.test(proposal.key())) && proof.time().begin()
                     && proof.repairs(proposal.edits(), String.valueOf(solved.getFirst().diagnostic().code()))) {
                 offered.computeIfAbsent(proposal, _ -> new ArrayList<>()).addAll(solved);
             }
@@ -173,19 +170,32 @@ final class MistakeActions implements CodeActionProvider {
     }
 
     /**
-     * Passes on the suggestion that allows a key to have no value, unless another open file names the key.
+     * Reports whether a mistake encloses another one.
+     *
+     * @param outer the mistake
+     * @param inner the other one
+     * @return whether the range of the other one is a part of its range
+     */
+    private static boolean isAround(@NotNull final FileDiagnostic outer, @NotNull final FileDiagnostic inner) {
+        return outer.range().start() <= inner.range().start() && outer.range().end() >= inner.range().end();
+    }
+
+    /**
+     * Passes on the suggestion that allows a key to have no value, unless a file that includes this one names the key.
      *
      * @param context the context of the request
      * @param diagnostic the error about the key without a value
+     * @param isMentioned tells whether a file that includes this one has the name of a key in it
      * @param offered receives the change
      */
     private static void optional(@NotNull final FeatureContext context, @NotNull final FileDiagnostic diagnostic,
+                                 @NotNull final Predicate<String> isMentioned,
                                  @NotNull final Map<MistakeFixes.Proposal, List<FileDiagnostic>> offered) {
         final String key = context.text().asString()
                 .substring(diagnostic.range().start(), diagnostic.range().end());
         for (final Suggestion suggestion : diagnostic.diagnostic().suggestions()) {
             if (suggestion.edits().stream().allMatch(edit -> edit.span().unit().equals(context.unit().id()))
-                    && !isMentioned(context, key)) {
+                    && !isMentioned.test(key)) {
                 offered.computeIfAbsent(new MistakeFixes.Proposal(XiniQuickFixes.titled(suggestion).title(),
                         List.copyOf(suggestion.edits()), key), _ -> new ArrayList<>()).add(diagnostic);
             }
@@ -193,14 +203,17 @@ final class MistakeActions implements CodeActionProvider {
     }
 
     /**
-     * Reports whether another open file that includes this one has a name in it.
+     * Reports whether another file that includes this one has a name in it.
      *
      * @param context the context of the request
      * @param key the key, with its sections or without
-     * @return whether the last part of the key stands in such a file as a word
+     * @param including looks into the closed files
+     * @param time the limits of the request
+     * @return whether the last part of the key stands in such a file as a word, or whether that is unknown
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
-    private static boolean isMentioned(@NotNull final FeatureContext context, @NotNull final String key) {
+    private static boolean isMentioned(@NotNull final FeatureContext context, @NotNull final String key,
+                                       @NotNull final IncludingTexts including, @NotNull final ProofTime time) {
         final Pattern word = Pattern.compile("(?<![\\p{L}\\p{N}_])"
                 + Pattern.quote(key.substring(key.lastIndexOf('.') + 1)) + "(?![\\p{L}\\p{N}_])");
         int read = 0;
@@ -212,7 +225,7 @@ final class MistakeActions implements CodeActionProvider {
                 return true;
             }
         }
-        return false;
+        return including.mention(context, word, time::isOver);
     }
 
     /**

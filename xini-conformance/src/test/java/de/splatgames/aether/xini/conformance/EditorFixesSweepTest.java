@@ -178,7 +178,12 @@ final class EditorFixesSweepTest {
             "fn b() -> int = \"x\"", "a: int = ${ \"x\" }", "a: int = \"x\"",
             "a: int = ${ match 1 { 1 => 2, _ => 3, 4 => 5 } }", "a = 1\na = 2", "a = 1\n; keep three\na = ${ 2 }",
             "size = 1\nsize = 2", "m: Map<string, int> = { b = 1, b = 2 }",
-            "deprecated(\"use `port`\") old = 2\na = ${ self.old }", "a = ${ let n = 1; m = n; 2 }");
+            "deprecated(\"use `port`\") old = 2\na = ${ self.old }", "a = ${ let n = 1; m = n; 2 }",
+            "secret k = 1\nk = 2", "k = 1\nsecret k = 2", "k = 5\nk: duration = 5s", "secret k = 1\nsecret k = 2",
+            "a = ${ match 1 { 1 => 2, 1 => 3, _ => 4 } }", "a = ${ match 1 { gone::X => 2, _ => 3, 4 => 5 } }",
+            "fn b(z: String?) -> int = 1", "fn b(z: T?) -> int = 1", "a: int = ${ check(LIMITS, 5); 1 }",
+            "q: double = 1.5\na: decimal = ${ self.q }",
+            "deprecated(\"not `port`\") old = 2\na = ${ self.old }");
 
     /**
      * Where the line stands.
@@ -309,6 +314,14 @@ final class EditorFixesSweepTest {
                     .as("the same fixes behind the change").isLessThan(before.actions().stream()
                             .filter(one -> one.title().equals(action.title())).count());
         }
+        if (action.title().startsWith("Remove the second ")) {
+            assertThat(lost(before.text(), action.changed())).as("lost modifiers and types").isEmpty();
+        }
+        if (action.title().startsWith("Create the ") && action.title().endsWith("`")
+                && !action.title().contains(" struct ") && !action.title().contains(" enum ")) {
+            assertThat(action.changed().split("todo\\(\\)", -1).length).as("an invented value")
+                    .isGreaterThan(before.text().split("todo\\(\\)", -1).length);
+        }
         // a line without `=` is a key only now, which can be there twice
         assertThat(added(before.own(), after.own()).stream().filter(message -> !(message.code().equals("XINI1201")
                 && action.title().equals("Write `=` between key and value")))).as("new errors").isEmpty();
@@ -339,6 +352,43 @@ final class EditorFixesSweepTest {
             assertThat(action.changed().contains(note)).as("the comment `%s`", note).isEqualTo(
                     before.text().contains(note) && !isGone);
         }
+    }
+
+    /**
+     * Collects what stands in front of the values.
+     *
+     * @param text the file
+     * @return the names with their modifiers and types, each once
+     */
+    @NotNull
+    private static Set<String> headers(@NotNull final String text) {
+        return text.lines().filter(line -> line.contains("="))
+                .map(line -> line.substring(0, line.indexOf('=')).strip()).collect(Collectors.toSet());
+    }
+
+    /**
+     * Finds the names that a change leaves with fewer modifiers or without their type.
+     *
+     * @param before the file before the change
+     * @param after the changed file
+     * @return what stood in front of the values and has no line left that says as much
+     */
+    @NotNull
+    private static List<String> lost(@NotNull final String before, @NotNull final String after) {
+        final List<Set<String>> left = headers(after).stream().map(EditorFixesSweepTest::words).toList();
+        return headers(before).stream()
+                .filter(header -> left.stream().noneMatch(words -> words.containsAll(words(header)))).toList();
+    }
+
+    /**
+     * Reads the words of what stands in front of a value.
+     *
+     * @param header the name with its modifiers and its type
+     * @return the words, each once
+     */
+    @NotNull
+    private static Set<String> words(@NotNull final String header) {
+        return Set.copyOf(List.of(header.replace(':', ' ').strip().split("\\s+")));
     }
 
     /**

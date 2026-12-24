@@ -35,6 +35,7 @@ import de.splatgames.aether.xini.script.name.UseSite;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import de.splatgames.aether.xini.syntax.view.item.FunctionItemView;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -46,6 +47,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /**
  * Proposes changes for mistakes whose diagnostics carry none.
@@ -108,6 +110,59 @@ final class MistakeFixes {
      */
     @NotNull
     private static final Pattern TYPE = Pattern.compile("[A-Z][A-Za-z0-9_]*");
+
+    /**
+     * The read of a key.
+     */
+    @NotNull
+    private static final Pattern READ = Pattern.compile(
+            "(?:self|root|super)(?:\\s*\\.\\s*[\\p{L}_][\\p{L}\\p{N}_]*)*?\\s*\\.\\s*([\\p{L}_][\\p{L}\\p{N}_]*)");
+
+    /**
+     * The name of a function or constant behind the word that declares it.
+     */
+    @NotNull
+    private static final Pattern DECLARED = Pattern.compile("\\b(?:fn|const)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)");
+
+    /**
+     * A comment on a line of its own in a script.
+     */
+    @NotNull
+    private static final Pattern SCRIPT_COMMENT = Pattern.compile("[ \\t]*//");
+
+    /**
+     * A comment on a line of its own outside scripts, which no directive looks like.
+     */
+    @NotNull
+    private static final Pattern FILE_COMMENT = Pattern.compile("[ \\t]*(?:;|#[ #])");
+
+    /**
+     * A type parameter of other languages, which XINI does not have.
+     */
+    @NotNull
+    private static final Pattern TYPE_PARAMETER = Pattern.compile("[A-Z][0-9]?");
+
+    /**
+     * The built-in types that a message recommends for the name of another language.
+     */
+    @NotNull
+    private static final Set<String> BUILT_IN = Set.of("int", "long", "float", "double", "decimal", "string", "boolean",
+            "duration");
+
+    /**
+     * A text that says what to use instead and nothing about when.
+     */
+    @NotNull
+    private static final Pattern RECOMMENDATION = Pattern.compile("(?:[^`]*[.;:,-]\\s*)?"
+            + "(?:please |it (?:was|is|has been) |was |is )?(?:use|replaced (?:by|with)|renamed to|moved to) `([^`]+)`"
+            + "(?: instead)?[.!]?", Pattern.CASE_INSENSITIVE);
+
+    /**
+     * Words that turn a recommendation around.
+     */
+    @NotNull
+    private static final Pattern REFUSAL = Pattern.compile("\\b(?:not|never|cannot)\\b|n't\\b",
+            Pattern.CASE_INSENSITIVE);
 
     /**
      * The context of the request.
@@ -187,9 +242,10 @@ final class MistakeFixes {
         if (token == null || token.parent() == null) {
             return List.of();
         }
-        final Proposal proposal = switch (String.valueOf(diagnostic.code())) {
+        final List<Proposal> proposals = new ArrayList<>();
+        final Proposal first = switch (String.valueOf(diagnostic.code())) {
             case "XINI1013", "XINI1201" -> this.secondKey(token);
-            case "XINI1100", "XINI2202" -> this.type(token);
+            case "XINI1100", "XINI2202" -> this.type(token, diagnostic);
             case "XINI1102", "XINI2301" -> this.declaredType(token, span, diagnostic);
             case "XINI1312" -> this.successor(span, diagnostic);
             case "XINI2117" -> this.unitDeclaration(token);
@@ -199,7 +255,15 @@ final class MistakeFixes {
             case "XINI2402" -> this.arm(token, span);
             default -> null;
         };
-        return proposal == null || proposal.edits().isEmpty() ? List.of() : List.of(proposal);
+        if (first != null) {
+            proposals.add(first);
+        }
+        final Proposal second = this.sourceType(span, diagnostic);
+        if (second != null) {
+            proposals.add(second);
+        }
+        proposals.removeIf(proposal -> proposal.edits().isEmpty());
+        return proposals;
     }
 
     /**
@@ -216,27 +280,47 @@ final class MistakeFixes {
             return null;
         }
         final XiniKind kind = XiniKind.of(entry.kind());
-        return new Proposal("Remove the second `" + shown(key.text()) + "`",
-                kind == XiniKind.ENTRY || kind == XiniKind.FN_ITEM ? this.removal(entry.range()) : this.element(entry),
-                key.text());
+        final boolean isLine = kind == XiniKind.ENTRY || kind == XiniKind.FN_ITEM;
+        final String written = kind == XiniKind.FN_ITEM ? new FunctionItemView(entry).name()
+                : kind == XiniKind.ENTRY ? key(entry) : null;
+        final String name = written == null ? key.text() : written;
+        return new Proposal("Remove the second `" + shown(name) + "`",
+                isLine ? this.removal(entry.range()) : this.element(entry), name);
     }
 
     /**
-     * Declares a type that does not exist: a struct in a script, an enum for a key with a word as its value.
+     * Writes the built-in type that the message names for a type of another language. Otherwise declares a type that
+     * does not exist: a struct in a script, an enum for a key with a word as its value.
      *
      * @param name the first token of the type
+     * @param diagnostic the diagnostic with its notes
      * @return the proposal, or {@code null}
      */
     @Nullable
-    private Proposal type(@NotNull final SyntaxToken name) {
+    private Proposal type(@NotNull final SyntaxToken name, @NotNull final Diagnostic diagnostic) {
         final String type = name.text();
+        final SyntaxNode annotation = around(name, Set.of(XiniKind.TYPE_ANNOTATION));
+        if (annotation == null && diagnostic.suggestions().isEmpty()) {
+            for (final Note note : diagnostic.notes()) {
+                final Matcher quoted = QUOTED.matcher(note.message().toPlainString());
+                while (quoted.find()) {
+                    if (BUILT_IN.contains(quoted.group(1))) {
+                        return new Proposal("Change to `" + quoted.group(1) + "`",
+                                List.of(this.replace(name.range(), quoted.group(1))));
+                    }
+                }
+            }
+        }
         if (!TYPE.matcher(type).matches()) {
             return null;
         }
-        final SyntaxNode annotation = around(name, Set.of(XiniKind.TYPE_ANNOTATION));
         if (annotation == null) {
-            // a unit at a wrong place moves, and a struct would then be in its way
-            return Pattern.compile("\\bunit\\s+" + Pattern.quote(type) + "\\b").matcher(this.text).find() ? null
+            // a missing import, a type parameter and a quantity look the same, and a struct would be in their way
+            final String quoted = Pattern.quote(type);
+            return !diagnostic.suggestions().isEmpty() || TYPE_PARAMETER.matcher(type).matches()
+                    || this.proof.reports("XINI2211")
+                    || Pattern.compile("\\bunit\\s+" + quoted + "\\b|\\b" + quoted + "\\??\\s*=\\s*[-+\\d]")
+                    .matcher(this.text).find() ? null
                     : this.item(name, "Create the struct `" + shown(type) + "`", "struct " + type + " { }");
         }
         final SyntaxNode entry = annotation.parent();
@@ -272,10 +356,64 @@ final class MistakeFixes {
         for (final SyntaxNode child : (annotation == null ? declaration : annotation).children()) {
             if (child.range().end() <= span.start() && child.text().strip().equals(expected)) {
                 return new Proposal("Change the type to `" + shown(found) + "`",
-                        List.of(this.replace(child.range(), found)), annotation == null ? null : key(declaration));
+                        List.of(this.replace(child.range(), found)), nameOf(declaration));
             }
         }
         return null;
+    }
+
+    /**
+     * Gives the key that a value reads the type that the place asks for.
+     *
+     * @param span the span of the value
+     * @param diagnostic the diagnostic, which names both types
+     * @return the proposal, or {@code null} unless the value is the read of exactly one key with a type in this file,
+     *         and the message knows no conversion
+     */
+    @Nullable
+    private Proposal sourceType(@NotNull final Span span, @NotNull final Diagnostic diagnostic) {
+        final String expected = argument(diagnostic, "expected");
+        final String found = argument(diagnostic, "found");
+        final Matcher read = READ.matcher(this.text.substring(span.start(), span.end()));
+        if (!"XINI2301".equals(String.valueOf(diagnostic.code())) || expected == null || found == null
+                || this.root == null || !diagnostic.suggestions().isEmpty() || !read.matches()) {
+            return null;
+        }
+        final String name = read.group(1);
+        SyntaxNode source = null;
+        for (final SyntaxNode node : this.root.descendants()) {
+            final String key = node.kind().equals(XiniKind.ENTRY.kind()) ? key(node) : null;
+            if (key != null && key.substring(key.lastIndexOf('.') + 1).equals(name)) {
+                if (source != null) {
+                    return null;
+                }
+                source = node;
+            }
+        }
+        final SyntaxNode annotation = source == null ? null : source.child(XiniKind.TYPE_ANNOTATION.kind());
+        final SyntaxNode type = annotation == null ? null : annotation.firstChild();
+        return type == null || !type.text().strip().equals(found) ? null
+                : new Proposal("Change the type of `" + shown(name) + "` to `" + shown(expected) + "`",
+                List.of(this.replace(type.range(), expected)), name);
+    }
+
+    /**
+     * Reads the name of a declaration that another file can use.
+     *
+     * @param declaration the declaration
+     * @return the path of a key or the name of a function or constant, or {@code null} for what a body declares
+     */
+    @Nullable
+    private static String nameOf(@NotNull final SyntaxNode declaration) {
+        final XiniKind kind = XiniKind.of(declaration.kind());
+        if (kind == XiniKind.ENTRY) {
+            return key(declaration);
+        }
+        if (kind != XiniKind.FN_DECL && kind != XiniKind.CONST_DECL) {
+            return null;
+        }
+        final Matcher name = DECLARED.matcher(declaration.text());
+        return name.find() ? name.group(1) : null;
     }
 
     /**
@@ -312,14 +450,14 @@ final class MistakeFixes {
      *
      * @param span the span of the old key
      * @param diagnostic the diagnostic with the text
-     * @return the proposal, or {@code null} when the text does not name exactly one key
+     * @return the proposal, or {@code null} when the text does not recommend exactly one key
      */
     @Nullable
     private Proposal successor(@NotNull final Span span, @NotNull final Diagnostic diagnostic) {
         final String message = argument(diagnostic, "message");
-        final Matcher quoted = QUOTED.matcher(message == null ? "" : message);
-        final String name = quoted.find() ? quoted.group(1) : "";
-        if (!PATH.matcher(name).matches() || quoted.find()) {
+        final Matcher recommended = RECOMMENDATION.matcher(message == null ? "" : message.strip());
+        final String name = recommended.matches() ? recommended.group(1) : "";
+        if (!PATH.matcher(name).matches() || REFUSAL.matcher(message).find()) {
             return null;
         }
         final String old = this.text.substring(span.start(), span.end());
@@ -331,7 +469,7 @@ final class MistakeFixes {
     }
 
     /**
-     * Moves a unit declaration out of its script block.
+     * Moves a unit declaration with its comments out of its script block.
      *
      * @param unit the word {@code unit}
      * @return the proposal, or {@code null}
@@ -343,20 +481,48 @@ final class MistakeFixes {
         if (declaration == null || block == null) {
             return null;
         }
-        final List<TextEdit> edits = new ArrayList<>(this.removal(declaration.range()));
-        final int place = this.lineStart(block.range().start());
-        if (edits.isEmpty() || !this.text.substring(place, block.range().start()).isBlank()) {
+        final int start = declaration.range().start();
+        final int end = declaration.range().end();
+        final int place = this.commented(this.lineStart(block.range().start()), FILE_COMMENT);
+        if (!this.text.substring(this.lineStart(block.range().start()), block.range().start()).isBlank()) {
             return null;
         }
-        final StringBuilder moved = new StringBuilder();
-        for (final TextEdit edit : edits) {
-            final String part = this.text.substring(edit.span().start(), edit.span().end());
-            moved.append(part.stripTrailing()).append(part.isBlank() ? "" : "\n");
+        final String own = this.text.substring(start, end).stripTrailing();
+        final String unended = own.endsWith(";") ? own.substring(0, own.length() - 1) : own;
+        final String behind = this.text.substring(end, TextFixes.lineEnd(this.text, end));
+        final int line = this.lineStart(start);
+        final boolean isAlone = this.text.substring(line, start).isBlank()
+                && (behind.isBlank() || behind.strip().startsWith("//"));
+        final int from = isAlone ? this.commented(line, SCRIPT_COMMENT) : start;
+        final String above = this.text.substring(0, from).stripTrailing();
+        if (isAlone && above.endsWith("*/") && this.text.substring(above.length(), from).lines().count() <= 1) {
+            // a comment that the file has no form for
+            return null;
         }
-        final String end = TextFixes.terminatorAt(this.text, TextFixes.lineEnd(this.text, place));
-        final String lines = String.join(end, moved.toString().stripIndent().strip().lines().toList());
+        final TextRange part = isAlone ? TextRange.of(from, end + behind.stripTrailing().length())
+                : declaration.range();
+        final List<String> moved = new ArrayList<>();
+        if (isAlone) {
+            // a script comments with slashes, the file with a number sign
+            Stream.concat(this.text.substring(from, line).lines(), behind.lines()).map(String::strip)
+                    .filter(comment -> !comment.isEmpty())
+                    .forEach(comment -> moved.add(("# " + comment.replaceFirst("^/+", "").strip()).strip()));
+        }
+        (isAlone ? this.text.substring(line, start) + unended : unended).stripIndent().strip().lines()
+                .forEach(moved::add);
+        final List<TextEdit> edits = new ArrayList<>(this.removal(part));
+        final StringBuilder removed = new StringBuilder();
+        for (final TextEdit edit : edits) {
+            removed.append(this.text, edit.span().start(), edit.span().end());
+        }
+        if (!removed.toString().replaceAll("\\s+", "").equals(
+                this.text.substring(part.start(), part.end()).replaceAll("\\s+", ""))) {
+            // another comment would be lost, or a directive stands in it
+            return null;
+        }
+        final String lineEnd = TextFixes.terminatorAt(this.text, TextFixes.lineEnd(this.text, place));
         edits.addFirst(TextEdit.insert(this.context.unit().id(), place,
-                (lines.endsWith(";") ? lines.substring(0, lines.length() - 1) : lines) + end + end));
+                String.join(lineEnd, moved) + lineEnd + lineEnd));
         return new Proposal("Move the unit out of the script", edits);
     }
 
@@ -382,18 +548,11 @@ final class MistakeFixes {
             return null;
         }
         if (CONSTANT.matcher(name.text()).matches()) {
-            final String value = switch (type) {
-                case "int", "long" -> "0";
-                case "float", "double", "decimal" -> "0.0";
-                case "string" -> "\"\"";
-                case "boolean" -> "false";
-                default -> null;
-            };
             final UseSite site = this.useSite;
-            return value == null || site == null ? null
+            return site == null || !BUILT_IN.contains(type) || type.equals("duration") ? null
                     : new Proposal("Create the constant `" + shown(name.text()) + "`",
                     List.of(this.insert(site.offset(), site.before() + "const " + name.text() + ": " + type + " = "
-                            + value + ";" + site.after())));
+                            + TODO + ";" + site.after())));
         }
         return LOCAL.matcher(name.text()).matches() ? this.variable(name, use, type) : null;
     }
@@ -446,6 +605,9 @@ final class MistakeFixes {
         }
         final List<SyntaxNode> arguments = list.children();
         final StringBuilder parameters = new StringBuilder();
+        if (!arguments.isEmpty() && !this.proof.time().allows(2)) {
+            return null;
+        }
         if (!arguments.isEmpty()) {
             // the types are those that the arguments have on their own
             final List<TextEdit> alone = List.of(this.replace(name.range(), "{ let _ = "),
@@ -463,7 +625,7 @@ final class MistakeFixes {
             }
         }
         return this.item(name, "Create the function `" + shown(name.text()) + "`", "fn " + name.text() + "("
-                + parameters + ")" + (result.isEmpty() ? " { }" : " -> " + result + " = " + TODO + ";"));
+                + parameters + ")" + (result.isEmpty() ? " { " + TODO + "; }" : " -> " + result + " = " + TODO + ";"));
     }
 
     /**
@@ -559,14 +721,22 @@ final class MistakeFixes {
      *
      * @param first the first token of its pattern
      * @param span the span of the pattern
-     * @return the proposal, or {@code null} when only a part of the pattern never matches
+     * @return the proposal, or {@code null} when only a part of the pattern never matches, or when a mistake in front
+     *         of the arm can be the reason
      */
     @Nullable
     private Proposal arm(@NotNull final SyntaxToken first, @NotNull final Span span) {
         final SyntaxNode arm = around(first, Set.of(XiniKind.MATCH_ARM));
         final SyntaxNode pattern = arm == null ? null : arm.firstChild();
-        return pattern == null || pattern.range().start() != span.start() || pattern.range().end() != span.end() ? null
-                : new Proposal("Remove the arm that never runs", this.element(arm));
+        if (arm == null || pattern == null || arm.parent() == null || pattern.range().start() != span.start()
+                || pattern.range().end() != span.end()
+                || this.proof.hasOther("XINI2402", TextRange.of(arm.parent().range().start(), arm.range().start()))) {
+            return null;
+        }
+        final SyntaxToken last = arm.lastToken();
+        final boolean isWhole = last != null && last.kind().equals(XiniKind.COMMA.kind())
+                || this.text.substring(this.lineStart(arm.range().start()), arm.range().start()).isBlank();
+        return new Proposal("Remove the arm that never runs", isWhole ? this.removal(arm.range()) : this.element(arm));
     }
 
     /**
@@ -734,6 +904,25 @@ final class MistakeFixes {
     @NotNull
     private static String shown(@NotNull final String name) {
         return name.length() <= TextFixes.MAX_TITLE / 2 ? name : name.substring(0, TextFixes.MAX_TITLE / 2) + "...";
+    }
+
+    /**
+     * Goes up over the comments that stand directly above a line.
+     *
+     * @param line the start of the line
+     * @param comment what a line with a comment begins with
+     * @return the start of the first line of these comments, or of the line itself
+     */
+    private int commented(final int line, @NotNull final Pattern comment) {
+        int start = line;
+        while (start > 0) {
+            final int above = this.lineStart(start - (this.text.startsWith("\r\n", start - 2) ? 2 : 1));
+            if (!comment.matcher(this.text.substring(above, start)).lookingAt()) {
+                break;
+            }
+            start = above;
+        }
+        return start;
     }
 
     /**

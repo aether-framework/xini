@@ -102,6 +102,19 @@ class HelpWithoutScriptsTest {
             """;
 
     /**
+     * A file whose script has an error that leaves open which unit it uses.
+     */
+    private static final String UNCLEAR = """
+            #xini 1
+            #scripts allow
+            unit Ticks: long { t = 1, sec = 20t }
+            unit Frames: long { fr = 1, sec = 24fr }
+            unit Health: int { hp = 1, heart = 2hp }
+            [t]
+            r = ${ 3sec < 4sec }
+            """;
+
+    /**
      * A file with mistakes that are reported whether scripts run or not.
      */
     private static final String MISTAKES = """
@@ -120,7 +133,7 @@ class HelpWithoutScriptsTest {
     @Test
     @DisplayName("the editor helps the same whether a file asks to run its scripts or not")
     void answersAlike() {
-        final List<String> texts = new ArrayList<>(List.of(NAMES));
+        final List<String> texts = new ArrayList<>(List.of(NAMES, UNCLEAR));
         texts.addAll(corpus());
         final List<String> different = new ArrayList<>();
         for (final String text : texts) {

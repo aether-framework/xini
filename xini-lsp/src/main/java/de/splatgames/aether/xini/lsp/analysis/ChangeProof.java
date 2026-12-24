@@ -21,10 +21,14 @@ import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.pipeline.query.Accumulator;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.source.text.TextRange;
+import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.xini.model.load.XiniDocument;
+import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.hir.HirExpr;
+import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import de.splatgames.aether.xini.syntax.view.item.FunctionItemView;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -48,8 +52,12 @@ import java.util.Set;
  * <p>The only new messages that a change may bring are those about another unused name: what only the removed text
  * used is the next one to remove.
  *
- * <p>A repair holds when the load reports the mistake less often and nothing new. The types may differ, because the
- * mistake can have hidden them.
+ * <p>A repair holds when the load reports the mistake less often and nothing new. The types of expressions may differ,
+ * because the mistake can have hidden them.
+ *
+ * <p>A key can lose a modifier or its type without any message. So after both kinds of change every key and function
+ * of the file has the modifiers and the declared types that it had, and a repair loses none of them. Only a declaration
+ * whose type the change itself writes may have another one.
  *
  * <p>A load runs no script, so whether the removed text could fail or do something is for the caller to know.
  *
@@ -78,6 +86,12 @@ final class ChangeProof implements AutoCloseable {
     private final FeatureContext context;
 
     /**
+     * The limits of the request.
+     */
+    @NotNull
+    private final ProofTime time;
+
+    /**
      * The load of the document, or {@code null} before the first question and after a load that failed.
      */
     @Nullable
@@ -90,13 +104,59 @@ final class ChangeProof implements AutoCloseable {
     private Meaning before;
 
     /**
+     * Whether the load holds a changed text.
+     */
+    private boolean isChanged;
+
+    /**
      * Creates the checks of one request.
      *
      * @param context the context of the request
-     * @throws NullPointerException if {@code context} is {@code null}
+     * @param time the limits of the request
+     * @throws NullPointerException if an argument is {@code null}
      */
-    ChangeProof(@NotNull final FeatureContext context) {
+    ChangeProof(@NotNull final FeatureContext context, @NotNull final ProofTime time) {
         this.context = Objects.requireNonNull(context, "context");
+        this.time = Objects.requireNonNull(time, "time");
+    }
+
+    /**
+     * Returns the limits, which the caller asks before each check.
+     *
+     * @return the limits of the request
+     */
+    @NotNull
+    ProofTime time() {
+        return this.time;
+    }
+
+    /**
+     * Reports whether the text of the editor has a message in a range that may be the cause of another mistake.
+     *
+     * @param code a code that does not count, as those about unused names
+     * @param range the range
+     * @return whether another message begins there
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    boolean hasOther(@NotNull final String code, @NotNull final TextRange range) {
+        Objects.requireNonNull(code, "code");
+        Objects.requireNonNull(range, "range");
+        return this.before().messages().stream().anyMatch(message -> message.isOwn() && !message.code().equals(code)
+                && !UNUSED.contains(message.code()) && message.start() >= range.start()
+                && message.start() < range.end());
+    }
+
+    /**
+     * Reports whether the text of the editor has a message with a code.
+     *
+     * @param code the code
+     * @return whether it has one, wherever it stands
+     * @throws NullPointerException if {@code code} is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    boolean reports(@NotNull final String code) {
+        return this.before().count(Objects.requireNonNull(code, "code")) > 0;
     }
 
     /**
@@ -111,7 +171,8 @@ final class ChangeProof implements AutoCloseable {
         final Places places = Places.of(this.context.text().asString(), Objects.requireNonNull(edits, "edits"));
         final Meaning after = this.after(places);
         return after != null && this.before != null && places.addsNoMessage(this.before, after)
-                && places.addsNoType(this.before, after);
+                && places.addsNoType(this.before, after)
+                && places.keepsKeys(this.before, after, false);
     }
 
     /**
@@ -128,7 +189,8 @@ final class ChangeProof implements AutoCloseable {
         final Places places = Places.of(this.context.text().asString(), Objects.requireNonNull(edits, "edits"));
         final Meaning after = this.after(places);
         return after != null && this.before != null && after.count(code) < this.before.count(code)
-                && places.addsNoMessage(this.before, after);
+                && places.addsNoMessage(this.before, after)
+                && places.keepsKeys(this.before, after, true);
     }
 
     /**
@@ -156,24 +218,23 @@ final class ChangeProof implements AutoCloseable {
             }
             types.add(type);
         }
-        final XiniEditorLoad current = this.load();
-        if (current.isLoaded()) {
-            // whoever asks next still finds the text of the editor
-            final boolean _ = current.replaceText(this.context.text().asString());
-        }
         return types;
     }
 
     /**
-     * Opens the load of the text in the editor. It holds a changed text after a check of a removal or a repair.
+     * Opens the load of the text in the editor, or puts that text back after a check.
      *
-     * @return the load, which this object closes
+     * @return the load, which this object closes; it holds the text of the editor until the next check
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @NotNull
     XiniEditorLoad load() {
         if (this.load == null) {
             this.load = XiniEditorLoad.openForHelp(this.context);
+        }
+        if (this.isChanged) {
+            this.isChanged = false;
+            final boolean _ = this.load.replaceText(this.context.text().asString());
         }
         return this.load;
     }
@@ -187,11 +248,30 @@ final class ChangeProof implements AutoCloseable {
      */
     @Nullable
     private Meaning after(@NotNull final Places places) {
-        final XiniEditorLoad current = this.load();
-        if (this.before == null) {
-            this.before = this.meaning(current);
+        final Meaning _ = this.before();
+        final XiniEditorLoad current = this.load == null ? this.load() : this.load;
+        if (!current.isLoaded()) {
+            return null;
         }
-        return current.isLoaded() && current.replaceText(places.text()) ? this.meaning(current) : null;
+        final long since = this.time.now();
+        this.isChanged = true;
+        final Meaning after = current.replaceText(places.text()) ? this.meaning(current) : null;
+        this.time.loaded(since);
+        return after;
+    }
+
+    /**
+     * Returns what the load says about the text of the editor.
+     *
+     * @return the messages, types and keys
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    private Meaning before() {
+        if (this.before == null) {
+            this.before = this.meaning(this.load());
+        }
+        return this.before;
     }
 
     /**
@@ -205,14 +285,14 @@ final class ChangeProof implements AutoCloseable {
     }
 
     /**
-     * Collects the messages of a load and the types of its expressions.
+     * Collects the messages of a load, the types of its expressions and its keys.
      *
      * @param current the load
      * @return what the load says; nothing for an empty load
      */
     @NotNull
     private Meaning meaning(@NotNull final XiniEditorLoad current) {
-        final Meaning meaning = new Meaning(new ArrayList<>(), new ArrayList<>());
+        final Meaning meaning = new Meaning(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
         final XiniDocument document = current.isLoaded() ? current.graph().root() : null;
         if (document == null) {
             return meaning;
@@ -232,7 +312,42 @@ final class ChangeProof implements AutoCloseable {
                     this.context.cancellation()::checkCancelled, expression -> meaning.types().add(new Typed(
                             expression.span().start(), expression.span().end(), expression.type().toString())));
         }
+        final String text = document.syntax().root().text();
+        for (final Declaration key : current.evaluator().get(XiniModelQueries.FILE_ENTRIES, current.rootFile())
+                .declarations()) {
+            this.context.cancellation().checkCancelled();
+            final Span type = key.typeSpan();
+            final int start = type == null ? key.keySpan().end() : type.start();
+            final int end = type == null ? start : type.end();
+            meaning.keys().add(new Key(key.path().toString(), key.effectiveModifiers().asSet().toString(), start, end,
+                    header(text, start, end)));
+        }
+        for (final SyntaxNode node : document.syntax().root().descendants()) {
+            this.context.cancellation().checkCancelled();
+            final String name = node.kind().equals(XiniKind.FN_ITEM.kind()) ? new FunctionItemView(node).name() : null;
+            if (name != null) {
+                final int start = node.range().start();
+                int end = start;
+                while (end < node.range().end() && text.charAt(end) != '=' && text.charAt(end) != '{') {
+                    end++;
+                }
+                meaning.keys().add(new Key("fn " + name, "", start, end, header(text, start, end)));
+            }
+        }
         return meaning;
+    }
+
+    /**
+     * Reads a declared type without its blanks.
+     *
+     * @param text the text of the file
+     * @param start the start of the type
+     * @param end the end of the type
+     * @return the type as it is written
+     */
+    @NotNull
+    private static String header(@NotNull final String text, final int start, final int end) {
+        return text.substring(start, end).replaceAll("\\s+", "");
     }
 
     /**
@@ -240,10 +355,12 @@ final class ChangeProof implements AutoCloseable {
      *
      * @param messages the messages
      * @param types the expressions with their types
+     * @param keys the keys and functions with their modifiers and declared types
      * @author Erik Pförtner
      * @since 0.2.0
      */
-    private record Meaning(@NotNull List<Message> messages, @NotNull List<Typed> types) {
+    private record Meaning(@NotNull List<Message> messages, @NotNull List<Typed> types,
+                           @NotNull List<Key> keys) {
 
         /**
          * Counts the messages with a code.
@@ -279,6 +396,31 @@ final class ChangeProof implements AutoCloseable {
      * @since 0.2.0
      */
     private record Typed(int start, int end, @NotNull String type) {
+    }
+
+    /**
+     * A key or a function as it is declared.
+     *
+     * @param path its path
+     * @param modifiers its modifiers, with those of its sections
+     * @param start where the declared type begins
+     * @param end where it ends
+     * @param header the declared type as it is written, empty without one
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Key(@NotNull String path, @NotNull String modifiers, int start, int end, @NotNull String header) {
+
+        /**
+         * Returns the declaration without its place, to compare it with one of another text.
+         *
+         * @param isWritten whether the change writes its type, which then does not count
+         * @return the declaration
+         */
+        @NotNull
+        private Key unplaced(final boolean isWritten) {
+            return new Key(this.path, this.modifiers, 0, 0, isWritten ? "" : this.header);
+        }
     }
 
     /**
@@ -347,6 +489,38 @@ final class ChangeProof implements AutoCloseable {
             }
             return after.types().stream().allMatch(typed -> types.contains(
                     new Typed(this.first(typed.start()), this.last(typed.end()), typed.type())));
+        }
+
+        /**
+         * Reports whether every key of the changed text is declared as it was.
+         *
+         * @param before what the load says about the text before
+         * @param after what it says about the changed text
+         * @param isComplete whether every declaration of a key has to be left, at least once
+         * @return whether no key has other modifiers or another type, but for a type that the change writes
+         */
+        private boolean keepsKeys(@NotNull final Meaning before, @NotNull final Meaning after,
+                                  final boolean isComplete) {
+            final Set<Integer> written = new HashSet<>();
+            final Set<Key> old = new HashSet<>();
+            for (final Key key : before.keys()) {
+                final boolean isWritten = this.edits.stream().anyMatch(edit -> !edit.span().isEmpty()
+                        && edit.span().start() >= key.start() && edit.span().end() <= key.end());
+                if (isWritten) {
+                    written.add(this.after(key.start(), false));
+                }
+                old.add(key.unplaced(isWritten));
+            }
+            final Set<String> known = new HashSet<>();
+            before.keys().forEach(key -> known.add(key.path()));
+            final Set<Key> now = new HashSet<>();
+            for (final Key key : after.keys()) {
+                // a value that could not be read has no key before the repair
+                if (known.contains(key.path())) {
+                    now.add(key.unplaced(written.contains(key.start())));
+                }
+            }
+            return isComplete ? now.equals(old) : old.containsAll(now);
         }
 
         /**

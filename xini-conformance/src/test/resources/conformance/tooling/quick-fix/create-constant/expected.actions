@@ -1,2 +1,2 @@
 Create the constant `LIMIT`	quickfix
-  3:9-3:9 "\n    const LIMIT: int = 0;"
+  3:9-3:9 "\n    const LIMIT: int = todo();"

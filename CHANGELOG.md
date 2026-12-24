@@ -48,10 +48,14 @@ change what is marked experimental; each such change is listed here with the ste
 - More fixes for *Alt+Enter*: create the function, constant, variable or struct that a script uses and nobody declares,
   with the types of the place, and the enum of a key from its value; add the missing argument or remove the one too
   many; give a declaration the type of its value; move a `unit` out of `script { }`; write `s` for `5sec`; remove a
-  match arm that never runs or the second line of a key; use the key that a deprecation names. The editor applies each
-  in memory first, in files of up to 4,000 lines, and offers it only when the mistake is gone and no new one has come.
-  New code contains `todo()` where you decide.
-- *Allow no value with `?`* is no longer offered while an open file that includes this one names the key.
+  match arm that never runs or the second line of a key; use the key that a deprecation recommends; write `string` for
+  `String`. The editor applies each in memory first, in files of up to 4,000 lines, and offers it only when the mistake
+  is gone, no new one has come, and all other keys keep their modifiers and declared types. This takes about 150 ms at
+  most: the first change is always checked, and what does not fit in the rest of the time is not offered. New code
+  contains `todo()` where you decide, for a value and for a body. A `unit` takes its comments along. Where another file
+  of the workspace includes this one and names the key, function or constant, open or closed, a fix that would change
+  what that file reads is not offered.
+- *Allow no value with `?`* is no longer offered while a file that includes this one, open or closed, names the key.
 - *Rename* changes a function, constant, type, field, variant, method, parameter or local of a script, a quantity type or
   a unit in every file of the workspace that reads it, closed files included. The language server loads the changed files
   before it answers. If the new name would change what anything means, or a place cannot be judged, such as one in an

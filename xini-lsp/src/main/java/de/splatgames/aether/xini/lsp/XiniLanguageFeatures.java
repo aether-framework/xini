@@ -28,6 +28,7 @@ import de.splatgames.aether.xini.lsp.completion.XiniSignatureHelp;
 import de.splatgames.aether.xini.lsp.hint.XiniInlayHints;
 import de.splatgames.aether.xini.lsp.internal.XiniFolding;
 import de.splatgames.aether.xini.lsp.internal.XiniSyntaxProvider;
+import de.splatgames.aether.xini.lsp.navigation.ClosedIncludingTexts;
 import de.splatgames.aether.xini.lsp.navigation.XiniDefinition;
 import de.splatgames.aether.xini.lsp.navigation.XiniDocumentHighlights;
 import de.splatgames.aether.xini.lsp.navigation.XiniFormatting;
@@ -206,7 +207,8 @@ public final class XiniLanguageFeatures {
                 .customHighlightKinds(XiniSemanticTokens.KINDS)
                 .formatting(XiniFormatting.INSTANCE)
                 .quickFixes(XiniQuickFixes.INSTANCE)
-                .codeActions(XiniCodeActions.INSTANCE, Set.of(CodeActionKind.QUICK_FIX))
+                .codeActions(new XiniCodeActions(ClosedIncludingTexts.INSTANCE, System::nanoTime),
+                        Set.of(CodeActionKind.QUICK_FIX))
                 .completion(XiniCompletion.INSTANCE, XiniCompletion.TRIGGERS)
                 .signatureHelp(XiniSignatureHelp.INSTANCE, XiniSignatureHelp.TRIGGERS, XiniSignatureHelp.RETRIGGERS);
     }

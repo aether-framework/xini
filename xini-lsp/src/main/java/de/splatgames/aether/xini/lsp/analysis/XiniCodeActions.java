@@ -18,6 +18,7 @@ package de.splatgames.aether.xini.lsp.analysis;
 
 import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.assist.CodeAction;
+import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
 import de.splatgames.aether.nodes.ide.assist.CodeActionProvider;
 import de.splatgames.aether.nodes.ide.assist.CodeActionRequest;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
@@ -26,10 +27,12 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.function.LongSupplier;
 
 /**
  * Offers the changes that a diagnostic does not carry itself: the removal of unused names first, then the repairs of
- * mistakes that take a look at the whole file.
+ * mistakes that take a look at the whole file. Both share one load of the file and one limit of time.
  *
  * <h2>Thread safety</h2>
  * Stateless and thread-safe.
@@ -41,15 +44,27 @@ import java.util.List;
 public final class XiniCodeActions implements CodeActionProvider {
 
     /**
-     * The shared instance.
+     * Looks into the closed files that can include the document.
      */
     @NotNull
-    public static final XiniCodeActions INSTANCE = new XiniCodeActions();
+    private final IncludingTexts including;
 
     /**
-     * Creates the shared instance.
+     * The clock that limits the checks of a request, in nanoseconds.
      */
-    private XiniCodeActions() {
+    @NotNull
+    private final LongSupplier clock;
+
+    /**
+     * Creates the provider.
+     *
+     * @param including looks into the closed files that can include the document
+     * @param clock the clock that limits the checks of a request, in nanoseconds
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    public XiniCodeActions(@NotNull final IncludingTexts including, @NotNull final LongSupplier clock) {
+        this.including = Objects.requireNonNull(including, "including");
+        this.clock = Objects.requireNonNull(clock, "clock");
     }
 
     /**
@@ -66,9 +81,15 @@ public final class XiniCodeActions implements CodeActionProvider {
     @Override
     public List<CodeAction> actions(@NotNull final FeatureContext context, @NotNull final CodeActionRequest request,
                                     @NotNull final List<FileDiagnostic> diagnostics) {
-        final List<CodeAction> actions =
-                new ArrayList<>(UnusedNameActions.INSTANCE.actions(context, request, diagnostics));
-        actions.addAll(MistakeActions.INSTANCE.actions(context, request, diagnostics));
-        return List.copyOf(actions);
+        Objects.requireNonNull(context, "context");
+        Objects.requireNonNull(diagnostics, "diagnostics");
+        if (!Objects.requireNonNull(request, "request").wants(CodeActionKind.QUICK_FIX) || diagnostics.isEmpty()) {
+            return List.of();
+        }
+        try (ChangeProof proof = new ChangeProof(context, new ProofTime(context.text().asString(), this.clock))) {
+            final List<CodeAction> actions = new ArrayList<>(UnusedNameActions.actions(context, proof, diagnostics));
+            actions.addAll(MistakeActions.actions(context, proof, this.including, diagnostics));
+            return List.copyOf(actions);
+        }
     }
 }

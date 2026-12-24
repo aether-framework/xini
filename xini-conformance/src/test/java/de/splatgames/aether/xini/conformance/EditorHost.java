@@ -27,6 +27,7 @@ import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.ide.FileLoader;
 import de.splatgames.aether.nodes.ide.FilePosition;
 import de.splatgames.aether.nodes.ide.IdeSettings;
+import de.splatgames.aether.nodes.ide.LanguageFeatures;
 import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.ide.WorkspaceChange;
 import de.splatgames.aether.nodes.ide.WorkspaceEdit;
@@ -41,6 +42,9 @@ import de.splatgames.aether.nodes.source.text.LineColumn;
 import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.xini.lsp.XiniLanguageFeatures;
+import de.splatgames.aether.xini.lsp.analysis.XiniCodeActions;
+import de.splatgames.aether.xini.lsp.navigation.ClosedIncludingTexts;
+import de.splatgames.aether.xini.syntax.XiniParseOptions;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -90,6 +94,19 @@ final class EditorHost implements AutoCloseable {
     private final VfsPath path;
 
     /**
+     * Describes the language for a machine of any speed: the checks of the quick fixes see a clock that stands still.
+     *
+     * @return the features of the language server
+     */
+    @NotNull
+    static LanguageFeatures features() {
+        return XiniLanguageFeatures.builder(XiniParseOptions.defaults())
+                .codeActions(new XiniCodeActions(ClosedIncludingTexts.INSTANCE, () -> 0L),
+                        Set.of(CodeActionKind.QUICK_FIX))
+                .build();
+    }
+
+    /**
      * Opens a document under the given name.
      *
      * @param uri document address, whose extension decides the level as for a file on disk
@@ -98,7 +115,7 @@ final class EditorHost implements AutoCloseable {
      */
     private EditorHost(@NotNull final String uri, @NotNull final String text) {
         this.path = VfsPath.of(Objects.requireNonNull(uri, "uri"));
-        this.host = AnalysisHost.builder(XiniLanguageFeatures.create()).fileLoader(FileLoader.none()).build();
+        this.host = AnalysisHost.builder(features()).fileLoader(FileLoader.none()).build();
         try {
             this.host.apply(WorkspaceChange.builder()
                     .setOverlay(this.path, Objects.requireNonNull(text, "text"), List.of())
