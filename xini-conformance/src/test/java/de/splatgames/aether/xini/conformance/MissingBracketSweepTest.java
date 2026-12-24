@@ -111,6 +111,12 @@ final class MissingBracketSweepTest {
     private static final String PLAIN_TEXT = "deep = third = { fourth = 4 } }";
 
     /**
+     * Name for the brackets of a parameter list, each of which causes one error at most.
+     */
+    @NotNull
+    private static final String PARAMETERS = "parameters";
+
+    /**
      * Functions that lack their body or the end of it.
      */
     @NotNull
@@ -175,6 +181,7 @@ final class MissingBracketSweepTest {
         assertThat(harmful.getOrDefault("}", List.of())).as("removed }").isEmpty();
         assertThat(harmful.getOrDefault("]", List.of())).as("removed ]").isEmpty();
         assertThat(harmful.getOrDefault("{", List.of())).as("removed {").isEmpty();
+        assertThat(harmful.getOrDefault(PARAMETERS, List.of())).as("removed ( or )").isEmpty();
     }
 
     /**
@@ -426,9 +433,11 @@ final class MissingBracketSweepTest {
             }
             final int place = token.range().start() + (opensScript ? 1 : 0);
             final Outcome outcome = remove(whole, text, place);
-            if (!outcome.harmless(most) && !isPlainText(text, place)) {
+            final boolean parameters = token.parent() != null
+                    && XiniKind.of(token.parent().kind()) == XiniKind.PARAM_LIST;
+            if (!outcome.harmless(parameters ? 1 : most) && !isPlainText(text, place)) {
                 final int line = (int) text.substring(0, place).chars().filter(unit -> unit == '\n').count() + 1;
-                harmful.computeIfAbsent(bracket, key -> new ArrayList<>())
+                harmful.computeIfAbsent(parameters ? PARAMETERS : bracket, key -> new ArrayList<>())
                         .add(name + " line " + line + ": " + outcome);
             }
         }

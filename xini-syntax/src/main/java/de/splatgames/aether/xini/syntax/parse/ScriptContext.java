@@ -58,6 +58,13 @@ final class ScriptContext {
     static final String LINE_END = "at the end of the line";
 
     /**
+     * Tokens that stand behind a parameter list and never directly in it.
+     */
+    @NotNull
+    private static final KindSet AFTER_PARAMETERS = XiniKind.KINDS.setOf(XiniKind.ARROW, XiniKind.EQUALS,
+            XiniKind.L_BRACE);
+
+    /**
      * Help for a block without its opening brace.
      */
     private static final String UNOPENED = "a `}` further down ends this block";
@@ -360,7 +367,7 @@ final class ScriptContext {
         if (opener >= 0) {
             this.parser.bump();
         } else if (!this.startsLine(~opener)) {
-            this.missingBefore(~opener);
+            this.missingBefore("`{`", ~opener, UNOPENED, null);
         } else {
             this.expectedBody("`{`", place, UNOPENED, null);
         }
@@ -372,7 +379,7 @@ final class ScriptContext {
     void reportUnopened() {
         final int opener = this.brackets().firstUnopened();
         if (opener != -1 && !this.startsLine(~opener)) {
-            this.missingBefore(~opener);
+            this.missingBefore("`{`", ~opener, UNOPENED, null);
         } else if (opener != -1) {
             final int before = this.before(~opener);
             this.missing(before, ~opener, "`{`", LINE_END, UNOPENED, this.missingBrace(before));
@@ -380,13 +387,60 @@ final class ScriptContext {
     }
 
     /**
-     * Reports an opening brace that is missing within a line.
+     * Reports a bracket that is missing within a line.
      *
-     * @param first raw index of the first token of the block
+     * @param bracket missing bracket in code marks
+     * @param index raw index of the token before which it is missing
+     * @param help optional fixed help phrase
+     * @param fix optional fix
      */
-    private void missingBefore(final int first) {
-        this.report(MISSING.bind(Arg.text("expected", "`{`"), Arg.text("place", "before this")),
-                this.line.span(first), UNOPENED, null, null);
+    private void missingBefore(@NotNull final String bracket, final int index, @Nullable final String help,
+                               @Nullable final Suggestion fix) {
+        this.report(MISSING.bind(Arg.text("expected", bracket), Arg.text("place", "before this")),
+                this.line.span(index), help, fix, null);
+    }
+
+    /**
+     * Finds the end of a parameter list that begins at the cursor without its opening bracket.
+     *
+     * @return raw index of its closing bracket on the same line, or {@code -1}
+     * @throws IllegalStateException if no region is active
+     */
+    int unopenedParameters() {
+        if (this.atBound() || this.startsLine() || this.kind() == XiniKind.L_PAREN) {
+            return -1;
+        }
+        final int start = this.parser.currentIndex();
+        int index = start;
+        while (index < this.bound && (index == start || !this.startsLine(index))
+                && !AFTER_PARAMETERS.contains(this.kindAt(index).kind())
+                && (this.kindAt(index) != XiniKind.FN || this.kindAt(index + 1) == XiniKind.L_PAREN)) {
+            this.poll(index - start);
+            if (this.kindAt(index) == XiniKind.R_PAREN) {
+                return this.closer(index) < 0 ? index : -1;
+            }
+            final boolean functionType = this.kindAt(index) == XiniKind.FN;
+            index = this.after(functionType ? index + 1 : index);
+            if (functionType && this.kindAt(index) == XiniKind.ARROW) {
+                index = this.after(index);
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Reports the missing opening bracket of the parameter list that begins at the cursor.
+     *
+     * @throws IllegalStateException if no region is active
+     */
+    void missingParameterOpener() {
+        final int first = this.parser.currentIndex();
+        final int before = this.before();
+        final Span name = this.line.span(before);
+        // the bracket stands directly behind the name, so the blank between the two goes
+        final boolean blank = first == before + 2 && this.kindAt(before + 1) == XiniKind.WHITESPACE;
+        this.missingBefore("`(`", first, null, TextFixes.likely("Add the missing `(`", TextEdit.replace(
+                Span.of(name.unit(), name.end(), blank ? this.line.span(first).start() : name.end()), "(")));
     }
 
     /**
@@ -858,11 +912,76 @@ final class ScriptContext {
         final int before = this.startsLine(index) ? this.before(index) : -1;
         final TokenInput tokens = this.parser.tokens();
         if (before >= 0) {
-            this.missing(before, index, closerOf(kind), LINE_END, help, null);
+            this.missing(before, index, closerOf(kind), LINE_END, help, this.missingEnd(opener, before));
+        } else if (index < tokens.size() && AFTER_PARAMETERS.contains(tokens.kind(index))
+                && this.opensParameters(opener)) {
+            final Span last = this.line.span(this.before(index));
+            this.missingBefore("`)`", index, help, TextFixes.likely("Add the missing `)`",
+                    TextEdit.insert(last.unit(), last.end(), ")")));
         } else if (index < tokens.size()) {
             this.reportExpected(closerOf(kind), this.line.kindAt(index).kind().display(), this.line.span(index), help,
                     null);
         }
+    }
+
+    /**
+     * Reports whether a bracket opens the parameter list of a declared function.
+     *
+     * @param opener raw index of the opening bracket
+     * @return whether the keyword and a name stand before it
+     */
+    private boolean opensParameters(final int opener) {
+        final int name = this.line.kindAt(opener) == XiniKind.L_PAREN ? this.before(opener) : -1;
+        final int keyword = name < 0 || this.line.kindAt(name) != XiniKind.IDENT ? -1 : this.before(name);
+        return keyword >= 0
+                && (this.line.kindAt(keyword) == XiniKind.FN || this.line.kindAt(keyword) == XiniKind.KW_FN);
+    }
+
+    /**
+     * Offers to write the closing bracket of a group that ends with a line.
+     *
+     * <p>The brace of a block of several lines gets its own line, as deep as the line on which the block opens.
+     *
+     * @param opener raw index of the opening bracket
+     * @param before raw index of the last token of the group
+     * @return the fix, or {@code null} for a bracket whose place is not known
+     */
+    @Nullable
+    private Suggestion missingEnd(final int opener, final int before) {
+        final XiniKind kind = this.line.kindAt(opener);
+        if (kind != XiniKind.L_BRACE && kind != XiniKind.L_PAREN && kind != XiniKind.L_BRACKET) {
+            return null;
+        }
+        final TokenInput tokens = this.parser.tokens();
+        String terminator = null;
+        for (int index = opener; kind == XiniKind.L_BRACE && terminator == null && index < before; index++) {
+            this.poll(index - opener);
+            if (tokens.kind(index).equals(XiniKind.NEWLINE.kind())) {
+                terminator = tokens.text(index).toString();
+            }
+        }
+        final String bracket = kind == XiniKind.L_BRACE ? "}" : kind == XiniKind.L_PAREN ? ")" : "]";
+        final Span last = this.line.span(before);
+        return TextFixes.likely("Add the missing " + closerOf(kind), TextEdit.insert(last.unit(), last.end(),
+                terminator != null ? terminator + this.indentAt(opener) + bracket
+                        : kind == XiniKind.L_BRACE ? " }" : bracket));
+    }
+
+    /**
+     * Returns the blanks before the line of a token.
+     *
+     * @param index raw index of the token
+     * @return blanks, empty when the line stands at the margin
+     */
+    @NotNull
+    private String indentAt(final int index) {
+        final TokenInput tokens = this.parser.tokens();
+        int first = index;
+        while (first > 0 && !tokens.kind(first - 1).equals(XiniKind.NEWLINE.kind())) {
+            this.poll(index - first);
+            first--;
+        }
+        return tokens.kind(first).equals(XiniKind.WHITESPACE.kind()) ? tokens.text(first).toString() : "";
     }
 
     /**

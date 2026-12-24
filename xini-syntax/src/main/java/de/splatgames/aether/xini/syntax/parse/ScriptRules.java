@@ -907,15 +907,21 @@ final class ScriptRules extends ParserBase<XiniKind> {
      * @param method whether a leading {@code self} is accepted
      */
     private void parameterList(final boolean method) {
-        if (this.context.kind() != XiniKind.L_PAREN
-                || this.context.closer(this.parser().currentIndex()) < 0) {
+        final boolean opened = this.context.kind() == XiniKind.L_PAREN
+                && this.context.closer(this.parser().currentIndex()) >= 0;
+        final int unopened = opened ? -1 : this.context.unopenedParameters();
+        if (!opened && unopened < 0) {
             this.context.expected("`(`", null);
             return;
         }
         final Marker parameters = this.open();
         final int opener = this.parser().currentIndex();
-        final int closer = this.context.closer(opener);
-        this.bump();
+        final int closer = opened ? this.context.closer(opener) : unopened;
+        if (opened) {
+            this.bump();
+        } else {
+            this.context.missingParameterOpener();
+        }
         final int previous = this.context.narrow(closer);
         final int start = this.parser().currentIndex();
         boolean first = true;
@@ -967,7 +973,12 @@ final class ScriptRules extends ParserBase<XiniKind> {
                 this.consumeErrorToken();
             }
         }
-        this.context.close(previous, opener);
+        if (opened) {
+            this.context.close(previous, opener);
+        } else {
+            this.context.widen(previous);
+            this.bump();
+        }
         this.complete(parameters, XiniKind.PARAM_LIST);
     }
 

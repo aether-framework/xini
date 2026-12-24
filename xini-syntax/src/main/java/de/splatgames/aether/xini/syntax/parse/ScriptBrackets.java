@@ -193,6 +193,16 @@ final class ScriptBrackets {
     private int unfinishedOpener = -1;
 
     /**
+     * Opening bracket of the last parameter list, or {@code -1} when it has ended.
+     */
+    private int parameters = -1;
+
+    /**
+     * Number of tokens of a function header that were read: the keyword and the name.
+     */
+    private int headerTokens;
+
+    /**
      * Number of closing braces without an opening one whose block is not found yet.
      */
     private int surplus;
@@ -223,11 +233,14 @@ final class ScriptBrackets {
         this.blocks = new boolean[end - start];
         this.lines = new int[end - start];
         Arrays.fill(this.partners, -1);
+        this.headerTokens = this.headerBefore();
         if (!this.pairByNesting() || !terminated) {
             Arrays.fill(this.partners, -1);
             Arrays.fill(this.waiting, 0);
             this.top = 0;
             this.unfinished = -1;
+            this.parameters = -1;
+            this.headerTokens = this.headerBefore();
             this.surplus = terminated ? this.surplusBraces() : 0;
             this.pairByLayout();
         }
@@ -336,6 +349,7 @@ final class ScriptBrackets {
                 continue;
             }
             this.endInterpolation(index, kind);
+            this.readHeader(index, kind);
             if (kind == XiniKind.SEMI) {
                 this.endStatement(index);
             }
@@ -501,6 +515,7 @@ final class ScriptBrackets {
                 this.end(previous);
             }
             this.endInterpolation(index, kind);
+            this.readHeader(index, kind);
             if (kind == XiniKind.SEMI) {
                 this.endStatement(index);
             }
@@ -704,6 +719,117 @@ final class ScriptBrackets {
     }
 
     /**
+     * Counts the tokens of a function header that stand before the region.
+     *
+     * @return two behind a name, one behind the keyword, and zero otherwise
+     */
+    private int headerBefore() {
+        int count = 0;
+        for (int index = this.start - 1; index >= 0 && count < 2; index--) {
+            this.poll(this.start - index);
+            if (this.tokens.kind(index).isTrivia()) {
+                continue;
+            }
+            count++;
+            if (this.kind(index) == XiniKind.KW_FN) {
+                return count;
+            }
+        }
+        return 0;
+    }
+
+    /**
+     * Follows the header of a function, and ends a parameter list without its closing bracket before the result type
+     * or the body.
+     *
+     * @param index raw token index
+     * @param kind kind of that token
+     */
+    private void readHeader(final int index, @NotNull final XiniKind kind) {
+        if (kind == XiniKind.FN) {
+            this.headerTokens = 1;
+        } else if (kind == XiniKind.L_PAREN) {
+            this.parameters = this.headerTokens == 2 ? index : this.parameters;
+            this.headerTokens = 0;
+        } else if (this.headerTokens == 1) {
+            this.headerTokens = kind == XiniKind.IDENT ? 2 : 0;
+        } else if (kind == XiniKind.L_BRACE || kind == XiniKind.EQUALS || kind == XiniKind.SEMI) {
+            this.headerTokens = 0;
+        }
+        if (this.parameters < 0 || this.top == 0 || kind != XiniKind.L_BRACE && kind != XiniKind.EQUALS
+                && (kind != XiniKind.ARROW || this.open[this.top - 1] != this.parameters
+                || this.endsFunctionType(index))) {
+            return;
+        }
+        if (this.closesBehind(index)) {
+            // the list has its end, and the token is a mistake inside it
+            this.parameters = -1;
+        }
+        while (this.parameters >= 0 && this.top > 0) {
+            this.poll(this.top);
+            this.endGroup(index);
+        }
+        this.parameters = -1;
+    }
+
+    /**
+     * Reports whether the closing bracket of the open parameter list still follows.
+     *
+     * <p>It must stand on the same line, or before the body when the list has several lines. The search never passes
+     * the header of another function, so all searches together read each token at most twice.
+     *
+     * @param first raw index of the token at which the search starts
+     * @return whether the bracket exists
+     */
+    private boolean closesBehind(final int first) {
+        boolean lines = false;
+        for (int index = this.parameters; index < first && !lines; index++) {
+            this.poll(index - this.parameters);
+            lines = this.kind(index) == XiniKind.NEWLINE;
+        }
+        int depth = 0;
+        for (int index = first; index < this.end && depth >= 0; index++) {
+            this.poll(index - first);
+            final XiniKind kind = this.kind(index);
+            if (kind == XiniKind.SEMI || lines && kind == XiniKind.L_BRACE || !lines && kind == XiniKind.NEWLINE
+                    || kind == XiniKind.FN && index + 1 < this.end
+                    && this.kind(index + 1) != XiniKind.L_PAREN) {
+                return false;
+            }
+            depth += kind == XiniKind.L_PAREN ? 1 : kind == XiniKind.R_PAREN ? -1 : 0;
+        }
+        return depth < 0;
+    }
+
+    /**
+     * Reports whether an arrow stands behind the parameters of a function type.
+     *
+     * @param arrow raw index of the arrow
+     * @return whether a closed group with the keyword before it precedes the arrow
+     */
+    private boolean endsFunctionType(final int arrow) {
+        final int closer = this.before(arrow);
+        final int opener = closer < 0 || this.kind(closer) != XiniKind.R_PAREN ? -1 : this.partner(closer);
+        final int keyword = opener < 0 ? -1 : this.before(opener);
+        return keyword >= 0 && this.kind(keyword) == XiniKind.FN;
+    }
+
+    /**
+     * Finds the last token before another one that is no trivia.
+     *
+     * @param place raw index of the other token
+     * @return raw token index, or {@code -1} at the start of the region
+     */
+    private int before(final int place) {
+        int index = place - 1;
+        while (index >= this.start && this.tokens.kind(index).isTrivia()) {
+            this.poll(place - index);
+            index--;
+        }
+        return index < this.start ? -1 : index;
+    }
+
+    /**
      * Ends an interpolation without its brace where the next part of the same text begins.
      *
      * @param index raw token index
@@ -760,6 +886,7 @@ final class ScriptBrackets {
         this.top--;
         final int opener = this.open[this.top];
         final int family = openerFamily(this.kind(opener));
+        this.parameters = opener == this.parameters ? -1 : this.parameters;
         this.waiting[family]--;
         if (family == BRACES) {
             this.partners[opener - this.start] = index;
@@ -818,6 +945,7 @@ final class ScriptBrackets {
         this.top--;
         this.waiting[family]--;
         final int opener = this.open[this.top];
+        this.parameters = opener == this.parameters ? -1 : this.parameters;
         this.partners[opener - this.start] = index;
         this.partners[index - this.start] = opener;
         if (family == BRACES && this.top > 0 && this.lines[this.top] < this.line) {
