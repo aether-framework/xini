@@ -137,7 +137,8 @@ public final class XiniQuickFixes implements QuickFixPolicy {
         final String type = call.endsWith(".to_string()") ? "string"
                 : call.substring(call.indexOf('<') + 1, Math.max(call.indexOf('<') + 1, call.indexOf('>')));
         // a single check needs no clock
-        try (ChangeProof proof = new ChangeProof(context, new ProofTime(context.text().asString(), () -> 0L))) {
+        try (ChangeProof proof = new ChangeProof(context, new ProofTime(context.text().asString(), () -> 0L),
+                new CheckedChanges())) {
             return proof.time().begin() && proof.yields(suggestion.edits(), type);
         }
     }

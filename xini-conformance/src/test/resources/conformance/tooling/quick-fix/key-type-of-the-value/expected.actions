@@ -1,0 +1,2 @@
+Change the type to `int`	quickfix
+  2:4-2:8 "int"

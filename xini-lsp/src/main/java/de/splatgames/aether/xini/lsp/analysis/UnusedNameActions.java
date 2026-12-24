@@ -120,7 +120,7 @@ final class UnusedNameActions {
         final List<CodeAction> actions = new ArrayList<>();
         for (final Map.Entry<Change, List<FileDiagnostic>> entry : changes.entrySet()) {
             final Change change = entry.getKey();
-            if (change.title().startsWith(REMOVE) && (!proof.time().begin() || !proof.holds(change.edits()))) {
+            if (change.title().startsWith(REMOVE) && !proof.holds(change.edits())) {
                 continue;
             }
             final WorkspaceEdit.Builder edit = WorkspaceEdit.builder();

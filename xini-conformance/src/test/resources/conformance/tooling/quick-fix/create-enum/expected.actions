@@ -1,2 +1,4 @@
 Create enum 'Mode' with 'Fast'	quickfix
   4:23-4:23 "\n\n    enum Mode { Fast }"
+Change the type to `string`	quickfix
+  6:4-6:8 "string"
