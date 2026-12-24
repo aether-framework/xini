@@ -425,6 +425,7 @@ experimental public final class de.splatgames.aether.xini.script.check.CheckEnvi
     public method withMinor(int): CheckEnvironment
     public method withModules(java.util.function.Function<de.splatgames.aether.nodes.source.ResourceId, java.lang.String>): CheckEnvironment
     public method withUseSite(java.util.function.Supplier<java.util.List<de.splatgames.aether.xini.script.name.UseSite>>): CheckEnvironment
+    public method withWholeStarts(): CheckEnvironment @ApiStatus.Internal
 
 experimental public record de.splatgames.aether.xini.script.check.CheckedBody @ApiStatus.Experimental
     component body
@@ -474,8 +475,8 @@ experimental public final class de.splatgames.aether.xini.script.check.TypeCheck
     public static method create(CheckEnvironment): TypeChecker
     public static method firstLine(de.splatgames.aether.nodes.syntax.SyntaxToken): de.splatgames.aether.nodes.source.Span @ApiStatus.Internal
     public static method mark(de.splatgames.aether.nodes.syntax.SyntaxNode): de.splatgames.aether.nodes.source.Span @ApiStatus.Internal
-    public static method spansLines(java.lang.String): boolean @ApiStatus.Internal
     public static method spansLines(de.splatgames.aether.nodes.syntax.SyntaxNode): boolean @ApiStatus.Internal
+    public static method spansLines(java.lang.String): boolean @ApiStatus.Internal
 
 stable public enum de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes implements de.splatgames.aether.nodes.diagnostic.code.CodeDeclaration
     constant NAME_NOT_FOUND
