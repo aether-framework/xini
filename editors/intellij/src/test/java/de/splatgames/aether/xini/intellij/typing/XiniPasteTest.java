@@ -64,6 +64,24 @@ class XiniPasteTest extends EditorTest {
     }
 
     @ParameterizedTest
+    @DisplayName("takes its place in a list or a map whose closing bracket is still missing")
+    @CsvSource(delimiter = '#', quoteCharacter = '`', commentCharacter = '%', textBlock = """
+            `k = {^    |`#                  `a = 1,^b = 2`#     `k = {^    a = 1,^    b = 2|`
+            `k = {|`#                       `a = 1,^b = 2`#     `k = {a = 1,^    b = 2|`
+            `k = {^    a = 1,^    |`#       `b = 2,^c = 3`#     `k = {^    a = 1,^    b = 2,^    c = 3|`
+            `k = [^    |`#                  `1,^2`#             `k = [^    1,^    2|`
+            `[a]^k = [1^|`#                 `b = 2^  c = 3`#    `[a]^k = [1^b = 2^  c = 3|`
+            `[a]^k = [1^|`#                 `  b = 2^  c = 3`#  `[a]^k = [1^  b = 2^  c = 3|`
+            `[a]^k = [1^  b = 2^  |`#       `c = 3^ d = 4`#     `[a]^k = [1^  b = 2^  c = 3^ d = 4|`
+            """)
+    void takesItsPlaceInAnOpenValue(final String before, final String pasted, final String after) {
+        this.open("a.xini", before.replace('^', '\n'));
+        CopyPasteManager.getInstance().setContents(new StringSelection(pasted.replace('^', '\n')));
+        this.perform(IdeActions.ACTION_EDITOR_PASTE);
+        assertEquals(after.replace('^', '\n'), this.shown());
+    }
+
+    @ParameterizedTest
     @DisplayName("moves the lines behind the first one to the column of the caret within a text")
     @CsvSource(delimiter = '#', quoteCharacter = '`', commentCharacter = '%', textBlock = """
             `k = \"""^    a^    |^    \"""`#             `k = \"""^    a^    x^    y|^    \"""`
