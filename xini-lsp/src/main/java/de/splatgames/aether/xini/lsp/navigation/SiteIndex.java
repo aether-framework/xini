@@ -87,7 +87,7 @@ final class SiteIndex {
     private final List<Site> sites;
 
     /**
-     * Spans of the key, section, item, quantity-type and unit name sites in their declarations.
+     * Spans of the key, section, item, function, quantity-type and unit name sites in their declarations.
      */
     private final Set<Span> names;
 
@@ -123,7 +123,8 @@ final class SiteIndex {
         for (final Site site : sites) {
             if (site instanceof Site.KeyName || site instanceof Site.SectionName || site instanceof Site.ItemName
                     || site instanceof final Site.QuantityName quantity && quantity.isDeclaration()
-                    || site instanceof final Site.UnitName unit && unit.isDeclaration()) {
+                    || site instanceof final Site.UnitName unit && unit.isDeclaration()
+                    || site instanceof final Site.CallName function && function.declaration()) {
                 spans.add(site.span());
             }
             final boolean declares = switch (site) {
@@ -173,9 +174,12 @@ final class SiteIndex {
         final SiteIndex built = build(file, document.unit().id(), document.text().length(), lines(entries),
                 entries.sections(), load.graph().edgesFrom(file), ambiguous, secrets, cancellation);
         final List<Site> merged = new ArrayList<>(built.sites);
-        merged.addAll(ScriptSites.of(load, file, document, entries, secrets));
+        final List<Span> symbolReads = new ArrayList<>();
+        final List<Site> scripts = ScriptSites.of(load, file, document, entries, secrets, symbolReads);
+        merged.addAll(scripts);
         merged.addAll(QuantitySites.of(load, file, document, entries, secrets, ambiguous));
         merged.addAll(annotations(load, file, document, secrets));
+        merged.addAll(DirectiveSites.of(load, file, document, entries, secrets, scripts, symbolReads, cancellation));
         if (document.options().docComments()) {
             merged.addAll(header(file, document, secrets, cancellation));
         }
@@ -333,7 +337,8 @@ final class SiteIndex {
     }
 
     /**
-     * Reports whether a span is the span of a key, section, item, quantity-type or unit name in its declaration.
+     * Reports whether a span is the span of a key, section, item, function,
+     * quantity-type or unit name in its declaration.
      *
      * @param span a model span
      * @return whether a response may point at the span

@@ -87,12 +87,6 @@ final class ScriptNameSweepTest {
     private static final Pattern HEADER_NAME = Pattern.compile("(?m)^#(?:module|define)[ \\t]+'?([A-Za-z_][\\w.]*)");
 
     /**
-     * Units of the built-in quantities.
-     */
-    private static final Set<String> BUILT_IN_UNITS = Set.of("h", "min", "s", "ms", "us", "ns", "B", "KB", "MB", "GB",
-            "TB", "PB", "KiB", "MiB", "GiB", "TiB", "PiB");
-
-    /**
      * The end of a path that starts at the root of the configuration.
      */
     private static final Pattern ROOT_PATH = Pattern.compile("(?:\\b|::)(?:root|self|super)(?:\\.\\w+)*\\.$");
@@ -364,15 +358,21 @@ final class ScriptNameSweepTest {
         if (before.endsWith("@") || line.startsWith("    @allow(") || line.startsWith("@allow(")) {
             return "an attribute is no name of the script; its token covers the whole attribute";
         }
+        final boolean symbol = SYMBOLS.contains(name)
+                || Pattern.compile("(?m)^#define [\\w.]*\\b" + name + "\\b").matcher(text).find();
+        if (symbol && !lacks.contains("hover") && Pattern.compile("\\$\\{\\s*+[\\w.]*$").matcher(line.substring(0,
+                before.length() - before.lastIndexOf('\n') - 1)).find()) {
+            return "a symbol as the whole value has no colour, and one that no directive defines has no definition";
+        }
         if (lacks.equals(List.of("definition"))) {
-            if (BUILT_IN_UNITS.contains(name) && before.endsWith(".")) {
-                return "no file declares the units of the built-in quantities";
-            }
             if (HOST_MODULES.contains(name) && (after.startsWith("::") || before.endsWith("extern "))) {
                 return "the application provides these functions, so no file declares the module";
             }
             return ROOT_PATH.matcher(before).find() && !text.contains("[" + name + "]")
                     ? "a section that is only written as part of a longer path from root has no header" : null;
+        }
+        if (symbol && lacks.equals(List.of("token"))) {
+            return "a symbol that a script reads inside a larger expression has no colour";
         }
         if (lacks.size() < 3) {
             return null;
@@ -387,7 +387,7 @@ final class ScriptNameSweepTest {
         if (name.equals("NaN") || name.equals("Infinity")) {
             return "a number, which is written like a name";
         }
-        return SYMBOLS.contains(name) || Pattern.compile("(?m)^#define [\\w.]*\\b" + name + "\\b").matcher(text).find()
+        return symbol
                 ? "a symbol of the conditional directives, which a script only reads" : null;
     }
 

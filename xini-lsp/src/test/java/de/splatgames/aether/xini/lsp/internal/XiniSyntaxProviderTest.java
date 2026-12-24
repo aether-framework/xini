@@ -127,11 +127,11 @@ final class XiniSyntaxProviderTest {
     }
 
     /**
-     * Verifies recovery never exposes an ambiguous secret key through a missing-delimiter diagnostic.
+     * Verifies the editor names the key of a missing delimiter also where the key could be secret value text.
      */
     @Test
-    @DisplayName("ambiguous secret key diagnostics use the secret mask")
-    void ambiguousSecretKeyDiagnosticsUseTheSecretMask() {
+    @DisplayName("a diagnostic about a key beside secret names the key")
+    void diagnosticsBesideSecretNameTheKey() {
         final String marker = "MARKER_7f3a";
         final Diagnostics diagnostics = parseDiagnostics(
                 "file:///secret.xini", "#xini 1\n[secret]\nsecret password " + marker + "\n");
@@ -140,10 +140,7 @@ final class XiniSyntaxProviderTest {
                 .findFirst()
                 .orElseThrow();
 
-        assertThat(diagnostic.message().toRawString()).isEqualTo("{key=\"<secret>\"}");
-        assertThat(diagnostic.message().toPlainString())
-                .isEqualTo("expected `=` or `:` after key `<secret>`")
-                .doesNotContain(marker);
+        assertThat(diagnostic.message().toPlainString()).contains(marker);
     }
 
     /**

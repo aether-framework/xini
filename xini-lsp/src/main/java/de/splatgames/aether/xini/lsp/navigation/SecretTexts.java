@@ -125,6 +125,12 @@ final class SecretTexts {
     private static final Pattern RUN = Pattern.compile("[\\p{L}\\p{N}_.,']++");
 
     /**
+     * One part of the name of a symbol.
+     */
+    @NotNull
+    private static final Pattern NAME = Pattern.compile("[\\p{L}_][\\p{L}\\p{N}_]*+");
+
+    /**
      * Values of at least {@link #SHORTEST} letters and digits, reduced.
      */
     @NotNull
@@ -143,6 +149,12 @@ final class SecretTexts {
     private final Set<String> marks;
 
     /**
+     * Every word that stands in a secret value and could name a symbol.
+     */
+    @NotNull
+    private final Set<String> names;
+
+    /**
      * Whether every secret value is known.
      */
     private final boolean complete;
@@ -159,9 +171,14 @@ final class SecretTexts {
     SecretTexts(@NotNull final Iterable<String> written, final boolean complete,
                 @NotNull final Cancellation cancellation) {
         final Set<String> pieces = new HashSet<>();
+        this.names = new HashSet<>();
         for (final String value : written) {
             cancellation.checkCancelled();
             collect(value, pieces, cancellation);
+            final Matcher name = NAME.matcher(value);
+            while (name.find()) {
+                this.names.add(name.group());
+            }
         }
         this.values = new HashSet<>();
         this.words = new HashSet<>();
@@ -296,6 +313,34 @@ final class SecretTexts {
             }
         }
         return near && this.hasWord(visible);
+    }
+
+    /**
+     * Decides whether the value of a symbol must be hidden, because a secret value reads the symbol or repeats what
+     * it holds.
+     *
+     * @param name the name of the symbol, its parts joined by dots
+     * @param value the value of the symbol as a literal
+     * @param cancellation request cancellation, polled for each value
+     * @return whether the value must be hidden, always {@code true} when not every secret value is known
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    boolean hidesSymbol(@NotNull final String name, @NotNull final String value,
+                        @NotNull final Cancellation cancellation) {
+        Objects.requireNonNull(name, "name");
+        Objects.requireNonNull(value, "value");
+        if (!this.complete || this.names.contains(name.substring(name.lastIndexOf('.') + 1))) {
+            return true;
+        }
+        final Set<String> pieces = new HashSet<>();
+        collect(value, pieces, cancellation);
+        for (final String piece : pieces) {
+            if (this.repeats(piece, false, cancellation)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
