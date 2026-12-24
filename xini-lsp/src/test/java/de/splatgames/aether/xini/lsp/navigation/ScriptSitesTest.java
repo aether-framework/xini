@@ -66,7 +66,7 @@ final class ScriptSitesTest {
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
             final Hover hover = hover(fixture, 62);
             assertThat(hover).isNotNull();
-            assertThat(hover.contents().value()).startsWith("a.xini\n\n```xini\n[server]\n```\n");
+            assertThat(hover.contents().value()).startsWith("```xini\n[server]\n```\n");
             assertThat(fixture.analysis().definition(new FilePosition(fixture.file(), 62), Cancellation.none()))
                     .extracting(NavigationTarget::focusRange).containsExactly(TextRange.of(24, 30));
             final List<FileRange> reads = references(fixture, 25, false);
@@ -84,7 +84,7 @@ final class ScriptSitesTest {
             assertThat(hover).isNotNull();
             assertThat(hover.range()).isEqualTo(TextRange.of(36, 42));
             assertThat(hover.contents().value()).isEqualTo(
-                    "a.xini\n\n```xini\na\n```\n\n---\n\n**Value:** `1`\n\n**Type:** `int`\n\n*a.xini, line 3*");
+                    "```xini\na\n```\n\n---\n\n**Value:** `1`\n\n**Type:** `int`\n\n*a.xini, line 3*");
         }
     }
 
@@ -96,7 +96,7 @@ final class ScriptSitesTest {
             assertThat(hover).isNotNull();
             assertThat(hover.range()).isEqualTo(TextRange.of(60, 61));
             assertThat(hover.contents().value())
-                    .isEqualTo("a.xini\n\n```xini\nfn f() -> int\n```\n\n*a.xini, line 3*");
+                    .isEqualTo("script\n\n```xini\nfn f() -> int\n```\n\n*a.xini, line 3*");
             final Hover name = hover(fixture, 35);
             assertThat(name).isNotNull();
             assertThat(name.contents().value()).isEqualTo(hover.contents().value());

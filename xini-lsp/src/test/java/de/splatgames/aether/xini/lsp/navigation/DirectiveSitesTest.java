@@ -142,7 +142,7 @@ final class DirectiveSitesTest {
             "#ifdef |FAST\n#endif\n#undef FAST\n#define FAST 2\n"})
     void symbolUse(@NotNull final String lines) {
         try (Fixture fixture = Fixture.of("#xini 1\n#define FAST\n" + lines)) {
-            assertThat(fixture.hover()).isEqualTo("a.xini\n\n```xini\nFAST: bool = true\n```\n\n*a.xini, line 2*");
+            assertThat(fixture.hover()).isEqualTo("```xini\nFAST: bool = true\n```\n\n*a.xini, line 2*");
             assertThat(fixture.targets()).containsExactly("a.xini 16-20");
         }
     }
@@ -169,7 +169,7 @@ final class DirectiveSitesTest {
             try (Fixture fixture = Fixture.of(text)) {
                 fixture.analysis().settings(Map.of("xini.symbols.DEBUG", "true"));
                 assertThat(fixture.hover()).isEqualTo(text.startsWith("#define", 8)
-                        ? "a.xini\n\n```xini\nDEBUG: long = 3\n```\n\n*a.xini, line 2*"
+                        ? "```xini\nDEBUG: long = 3\n```\n\n*a.xini, line 2*"
                         : "```xini\nDEBUG: bool = true\n```\n\n---\n\nSet by the host.");
             }
         }
@@ -202,11 +202,11 @@ final class DirectiveSitesTest {
     void redefinedSymbol() {
         final String text = "#xini 1\n#define N 1\n#if N == 1\n#endif\n#undef N\n#define N 2\n#if N == 2\n#endif\n";
         try (Fixture fixture = Fixture.of(text.replace("#if N == 1", "#if |N == 1"))) {
-            assertThat(fixture.hover()).isEqualTo("a.xini\n\n```xini\nN: long = 1\n```\n\n*a.xini, line 2*");
+            assertThat(fixture.hover()).isEqualTo("```xini\nN: long = 1\n```\n\n*a.xini, line 2*");
             assertThat(fixture.targets()).containsExactly("a.xini 16-17");
         }
         try (Fixture fixture = Fixture.of(text.replace("#if N == 2", "#if |N == 2"))) {
-            assertThat(fixture.hover()).isEqualTo("a.xini\n\n```xini\nN: long = 2\n```\n\n*a.xini, line 6*");
+            assertThat(fixture.hover()).isEqualTo("```xini\nN: long = 2\n```\n\n*a.xini, line 6*");
             assertThat(fixture.targets()).containsExactly("a.xini 55-56");
         }
     }
@@ -255,7 +255,7 @@ final class DirectiveSitesTest {
     @ValueSource(strings = {"99999999999999999999999", "foo", "\"\\q\"", "1 2"})
     void refusedDefine(@NotNull final String value) {
         try (Fixture fixture = Fixture.of("#xini 1\n#define N " + value + "\n#define N 2\n#ifdef |N\n#endif\n")) {
-            assertThat(fixture.hover()).isEqualTo("a.xini\n\n```xini\nN: long = 2\n```\n\n*a.xini, line 3*");
+            assertThat(fixture.hover()).isEqualTo("```xini\nN: long = 2\n```\n\n*a.xini, line 3*");
         }
         try (Fixture fixture = Fixture.of(
                 "#xini 1\n#define N " + value + "\n#ifdef |N\n#endif\n#undef N\n#define N 1\n")) {
@@ -296,7 +296,7 @@ final class DirectiveSitesTest {
     void symbolInExpression() {
         try (Fixture fixture = Fixture.of(
                 "#xini 1.1\n#scripts allow\n#define A 7\nk = ${ |A + 1 }\n")) {
-            assertThat(fixture.hover()).isEqualTo("a.xini\n\n```xini\nA: long = 7\n```\n\n*a.xini, line 3*");
+            assertThat(fixture.hover()).isEqualTo("```xini\nA: long = 7\n```\n\n*a.xini, line 3*");
             assertThat(fixture.targets()).containsExactly("a.xini 33-34");
         }
     }
@@ -491,7 +491,7 @@ final class DirectiveSitesTest {
         final String text = "#xini 1\n#define FAST\n#if " + "(".repeat(5_000) + "FAST" + ")".repeat(5_000)
                 + "\n#endif\n#ifdef |FAST\n#endif\n";
         try (Fixture fixture = Fixture.of(text)) {
-            assertThat(fixture.hover()).isEqualTo("a.xini\n\n```xini\nFAST: bool = true\n```\n\n*a.xini, line 2*");
+            assertThat(fixture.hover()).isEqualTo("```xini\nFAST: bool = true\n```\n\n*a.xini, line 2*");
         }
     }
 

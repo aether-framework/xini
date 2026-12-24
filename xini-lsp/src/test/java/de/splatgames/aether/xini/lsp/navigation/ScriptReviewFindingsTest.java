@@ -76,7 +76,7 @@ final class ScriptReviewFindingsTest {
     void repeatedField() {
         final String text = "#xini 1.1\n#scripts allow\nscript {\n    struct P { x: int, x: string }\n}\n";
         assertThat(hover(text, "{ ^x: int")).isEqualTo(
-                "a.xini › P\n\n```xini\nx: int\n```\n\n*a.xini, line 4*");
+                "P\n\n```xini\nx: int\n```\n\n*a.xini, line 4*");
         assertThat(hover(text, "x: int, ^x: string")).doesNotContain("int");
     }
 
@@ -95,11 +95,11 @@ final class ScriptReviewFindingsTest {
         final String text = "#xini 1.1\n#scripts allow\nscript {\n    enum E {\n        /// Nothing.\n        A,\n"
                 + "        /// Hearts.\n        B { hearts: int },\n        C(string, int),\n    }\n"
                 + "    fn f(e: E) -> E { match e { E::A => E::C(\"a\", 1), _ => E::B { hearts: 1 } } }\n}\n";
-        assertThat(hover(text, "/// Nothing.\n        ^A")).isEqualTo("a.xini › E\n\n```xini\nA\n```\n\n---\n\n"
+        assertThat(hover(text, "/// Nothing.\n        ^A")).isEqualTo("E\n\n```xini\nA\n```\n\n---\n\n"
                 + "Nothing.\n\n*a.xini, line 6*");
         assertThat(hover(text, "E::^B {"))
-                .isEqualTo("a.xini › E\n\n```xini\nB { hearts: int }\n```\n\n---\n\nHearts.\n\n*a.xini, line 8*");
-        assertThat(hover(text, "E::^C(\"a")).isEqualTo("a.xini › E\n\n```xini\nC(string, int)\n```\n\n"
+                .isEqualTo("E\n\n```xini\nB { hearts: int }\n```\n\n---\n\nHearts.\n\n*a.xini, line 8*");
+        assertThat(hover(text, "E::^C(\"a")).isEqualTo("E\n\n```xini\nC(string, int)\n```\n\n"
                 + "*a.xini, line 9*");
     }
 

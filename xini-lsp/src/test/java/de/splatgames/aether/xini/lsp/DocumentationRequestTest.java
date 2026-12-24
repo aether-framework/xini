@@ -68,7 +68,7 @@ final class DocumentationRequestTest {
                 """)) {
             assertThat(ask(client, URI, 7, 4)).isEqualTo("{\"range\":{\"start\":{\"line\":7,\"character\":3},"
                     + "\"end\":{\"line\":7,\"character\":11}},\"kind\":\"function\","
-                    + "\"place\":{\"text\":\"shop.xini › [prices]\",\"target\":{\"uri\":\"" + URI + "\","
+                    + "\"place\":{\"text\":\"[prices]\",\"target\":{\"uri\":\"" + URI + "\","
                     + "\"range\":{\"start\":{\"line\":2,\"character\":1},\"end\":{\"line\":2,\"character\":7}}}},"
                     + "\"signature\":{\"text\":\"fn shipping(total: int) -> int\",\"tokens\":["
                     + "{\"start\":0,\"end\":2,\"type\":\"keyword\"},"
@@ -85,6 +85,37 @@ final class DocumentationRequestTest {
                     + "{\"label\":\"Returns\",\"entries\":[{\"text\":\"the sum with delivery\"}]}],"
                     + "\"foot\":{\"text\":\"shop.xini, line 8\",\"target\":{\"uri\":\"" + URI + "\","
                     + "\"range\":{\"start\":{\"line\":7,\"character\":3},\"end\":{\"line\":7,\"character\":11}}}}}");
+        }
+    }
+
+    @Test
+    @DisplayName("a function of a script lies in its script block, and a key outside of sections only in its file")
+    void places() {
+        try (LspTestClient client = start("""
+                #xini 1.1
+                #scripts allow
+                total: int = 2
+
+                // About the script.
+                script {
+                    /// Adds one.
+                    fn more(a: int) -> int { a + 1 }
+                }
+                """)) {
+            assertThat(ask(client, URI, 7, 8)).contains("\"place\":{\"text\":\"script\",\"target\":{\"uri\":\""
+                    + URI + "\",\"range\":{\"start\":{\"line\":5,\"character\":0},"
+                    + "\"end\":{\"line\":5,\"character\":6}}}}", "\"foot\":{\"text\":\"shop.xini, line 8\"");
+            assertThat(ask(client, URI, 2, 1)).doesNotContain("\"place\"")
+                    .contains("\"foot\":{\"text\":\"shop.xini, line 3\"");
+        }
+    }
+
+    @Test
+    @DisplayName("the name of a built-in type has the colour of a built-in type where it is declared too")
+    void ownNameOfType() {
+        try (LspTestClient client = start("#xini 1\nport: u16 = 80\n")) {
+            assertThat(ask(client, URI, 1, 7)).containsPattern("\"text\":\"[^\"]*type u16[^\"]*\",\"tokens\":\\[.*"
+                    + "\"type\":\"type\",\"modifiers\":\\[\"defaultLibrary\"]");
         }
     }
 

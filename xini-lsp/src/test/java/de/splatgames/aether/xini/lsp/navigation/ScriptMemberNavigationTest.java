@@ -84,16 +84,16 @@ final class ScriptMemberNavigationTest {
     @Test
     @DisplayName("a field answers with its type, its struct, its documentation and its place")
     void fieldHover() {
-        final String point = "a.xini › Point\n\n```xini\nx: int\n```\n\n---\n\nThe way to the right.\nIn blocks.\n\n"
+        final String point = "Point\n\n```xini\nx: int\n```\n\n---\n\nThe way to the right.\nIn blocks.\n\n"
                 + "*a.xini, line 7*";
         for (final String place : List.of("^x: int,\n        y", "self.^x + n", "b.at.^x + (", "[0]).^x +",
                 "c.at.^x = 3", "c.at.^x += 4", "{ ^x: wide", "{b.at.^x}", "2).^x }")) {
             assertThat(hover(MEMBERS, place)).as(place).isEqualTo(point);
         }
         assertThat(hover(MEMBERS, "{b.^x}")).isEqualTo(
-                "a.xini › Box\n\n```xini\nx: string\n```\n\n*a.xini, line 10*");
+                "Box\n\n```xini\nx: string\n```\n\n*a.xini, line 10*");
         assertThat(hover(MEMBERS, "Contested { ^hearts: Point"))
-                .isEqualTo("a.xini › Danger::Contested\n\n```xini\nhearts: int\n```\n\n*a.xini, line 11*");
+                .isEqualTo("Danger::Contested\n\n```xini\nhearts: int\n```\n\n*a.xini, line 11*");
     }
 
     @Test
@@ -127,7 +127,7 @@ final class ScriptMemberNavigationTest {
     @Test
     @DisplayName("methods, associated functions and variants answer at the declaration and at the call")
     void methodsAndVariants() {
-        final String plus = "a.xini › Point\n\n```xini\nfn plus(self: Point, n: int) -> int\n```\n\n"
+        final String plus = "Point\n\n```xini\nfn plus(self: Point, n: int) -> int\n```\n\n"
                 + "*a.xini, line 14*";
         assertThat(hover(MEMBERS, "fn ^plus")).isEqualTo(plus);
         assertThat(hover(MEMBERS, ".^plus(1)")).isEqualTo(plus);
@@ -135,7 +135,7 @@ final class ScriptMemberNavigationTest {
         assertThat(references(MEMBERS, "fn ^plus"))
                 .containsExactly(at(MEMBERS, "fn ^plus"), at(MEMBERS, ".^plus(1)"));
         assertThat(hover(MEMBERS, "Point::^of"))
-                .isEqualTo("a.xini › Point\n\n```xini\nfn of(x: int, y: int) -> Point\n```\n\n*a.xini, line 13*");
+                .isEqualTo("Point\n\n```xini\nfn of(x: int, y: int) -> Point\n```\n\n*a.xini, line 13*");
         assertThat(highlights(MEMBERS, "Point::^of")).containsExactly(at(MEMBERS, "fn ^of"), at(MEMBERS, "Point::^of"));
         assertThat(definition(MEMBERS, "${ rate(Danger::^Contested")).startsWith("11: enum Danger");
         assertThat(references(MEMBERS, "Safe, ^Contested")).containsExactly(at(MEMBERS, "Safe, ^Contested"),
@@ -208,10 +208,10 @@ final class ScriptMemberNavigationTest {
                 """;
         assertThat(definition(text, "self.^twice")).startsWith("5: fn twice");
         assertThat(hover(text, "self.^twice"))
-                .isEqualTo("a.xini › \\[a\\]\n\n```xini\nfn twice(n: int) -> int\n```\n\n*a.xini, line 5*");
+                .isEqualTo("\\[a\\]\n\n```xini\nfn twice(n: int) -> int\n```\n\n*a.xini, line 5*");
         assertThat(hover(text, "fn ^twice")).isEqualTo(hover(text, "self.^twice"));
         assertThat(hover(text, "check ^small")).isEqualTo(
-                "a.xini\n\n```xini\ncheck small\n```\n\n*a.xini, line 6*");
+                "```xini\ncheck small\n```\n\n*a.xini, line 6*");
         assertThat(definition(text, "+ self.^k")).startsWith("4: local k");
     }
 
@@ -222,7 +222,7 @@ final class ScriptMemberNavigationTest {
         assertThat(hover(text, "1 ^+")).isEmpty();
         assertThat(hover(text, "^1 +")).isEmpty();
         assertThat(hover(text, "^/*")).isEmpty();
-        assertThat(hover(text, "^${")).startsWith("a.xini\n\n```xini\nabc: int\n```\n");
+        assertThat(hover(text, "^${")).startsWith("```xini\nabc: int\n```\n");
     }
 
     @Test
@@ -240,7 +240,7 @@ final class ScriptMemberNavigationTest {
                 """;
         for (final String place : List.of("p.^x", "{ ^x: \"HUSH", "}.^x }")) {
             assertThat(hover(text, place)).as(place).isEqualTo(
-                    "a.xini › P\n\n```xini\nx: string\n```\n\n*a.xini, line 4*");
+                    "P\n\n```xini\nx: string\n```\n\n*a.xini, line 4*");
             assertThat(definition(text, place)).as(place).isEqualTo("4: struct P { x: string }");
         }
         assertThat(references(text, "P { ^x: string")).containsExactly(at(text, "P { ^x: string"), at(text, "p.^x"),

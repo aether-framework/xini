@@ -50,6 +50,11 @@ import java.util.Objects;
 final class XiniPageHtml {
 
     /**
+     * Label of the parameters, as the server writes it.
+     */
+    private static final String PARAMETERS = "Params";
+
+    /**
      * Prevents construction of the namespace.
      *
      * @throws AssertionError always
@@ -93,17 +98,17 @@ final class XiniPageHtml {
         }
         final List<HtmlChunk> rows = new ArrayList<>();
         if (page.deprecated() != null) {
-            rows.add(row("Deprecated", HtmlChunk.raw(inline(style.prose(page.deprecated())))));
+            rows.add(row("Deprecated", HtmlChunk.p().addRaw(inline(style.prose(page.deprecated())))));
         }
         for (final XiniPage.Row row : page.rows()) {
             final HtmlBuilder entries = new HtmlBuilder();
             for (final XiniPage.Entry entry : row.entries()) {
-                entries.append(HtmlChunk.p().child(entry(entry, style)));
+                entries.append(HtmlChunk.p().child(entry(entry, PARAMETERS.equals(row.label()), style)));
             }
             rows.add(row(row.label(), entries.toFragment()));
         }
         if (page.since() != null) {
-            rows.add(row("Since", HtmlChunk.text(page.since())));
+            rows.add(row("Since", HtmlChunk.p().addText(page.since())));
         }
         if (!rows.isEmpty()) {
             html.append(DocumentationMarkup.SECTIONS_TABLE.children(rows));
@@ -161,7 +166,7 @@ final class XiniPageHtml {
             final String word = StringUtil.escapeXmlEntities(page.signature().substring(token.start(), done));
             final TextAttributesKey color = XiniColors.forToken(token.type(), token.modifiers());
             final boolean leads = linked && token.target() != null;
-            final String styled = color == null ? word : style.word(word, color, leads);
+            final String styled = color == null ? word : style.word(word, color);
             if (leads) {
                 link(token.target(), HtmlChunk.raw(styled)).appendTo(html);
             } else {
@@ -189,17 +194,21 @@ final class XiniPageHtml {
      * Writes one fact.
      *
      * @param entry the fact
+     * @param parameter whether the code of the fact is the name of a parameter
      * @param style writes the texts and the words
      * @return the fact, its first part as a link when it leads somewhere
      */
     @NotNull
-    private static HtmlChunk entry(@NotNull final XiniPage.Entry entry, @NotNull final Style style) {
+    private static HtmlChunk entry(@NotNull final XiniPage.Entry entry, final boolean parameter,
+                                   @NotNull final Style style) {
         final HtmlBuilder html = new HtmlBuilder();
         final String text = entry.text().isEmpty() ? "" : inline(style.prose(entry.text()));
         if (entry.code().isEmpty()) {
             html.append(link(entry.target(), HtmlChunk.raw(text)));
         } else {
-            html.append(link(entry.target(), HtmlChunk.tag("code").addText(entry.code())));
+            final String code = StringUtil.escapeXmlEntities(entry.code());
+            html.append(link(entry.target(), HtmlChunk.tag("code")
+                    .addRaw(parameter ? style.word(code, XiniColors.PARAMETER) : code)));
             if (!text.isEmpty()) {
                 html.appendRaw(" &ndash; ").appendRaw(text);
             }
@@ -300,11 +309,10 @@ final class XiniPageHtml {
          *
          * @param word the word as HTML
          * @param color entry of the colour scheme
-         * @param linked whether the word leads somewhere
          * @return the word as HTML
          */
         @NotNull
-        String word(@NotNull String word, @NotNull TextAttributesKey color, boolean linked);
+        String word(@NotNull String word, @NotNull TextAttributesKey color);
 
         /**
          * Returns the address of the icon of XINI files.
@@ -337,22 +345,17 @@ final class XiniPageHtml {
         }
 
         /**
-         * Colours a word as the settings for quick documentation say.
+         * Colours a word as the settings for quick documentation say. A link keeps the colour of the editor.
          *
          * @param word the word as HTML
          * @param color entry of the colour scheme
-         * @param linked whether the word leads somewhere
          * @return the word as HTML
          */
         @Override
         @NotNull
-        public String word(@NotNull final String word, @NotNull final TextAttributesKey color, final boolean linked) {
+        public String word(@NotNull final String word, @NotNull final TextAttributesKey color) {
             final StringBuilder html = new StringBuilder();
-            if (linked) {
-                QuickDocHighlightingHelper.appendStyledLinkFragment(html, word, color);
-            } else {
-                QuickDocHighlightingHelper.appendStyledSignatureFragment(html, word, color);
-            }
+            QuickDocHighlightingHelper.appendStyledSignatureFragment(html, word, color);
             return html.toString();
         }
 

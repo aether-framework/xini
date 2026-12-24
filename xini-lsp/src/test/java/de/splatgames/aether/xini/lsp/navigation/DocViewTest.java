@@ -72,8 +72,6 @@ final class DocViewTest {
             final Hover hover = hover(fixture, text, "port:");
             assertThat(hover.contents().kind()).isEqualTo(MarkupKind.MARKDOWN);
             assertThat(hover.contents().value()).isEqualTo("""
-                    a.xini
-
                     ```xini
                     deprecated port: int
                     ```
@@ -104,7 +102,7 @@ final class DocViewTest {
             final Hover hover = hover(fixture, text, "port =");
             assertThat(hover.contents().kind()).isEqualTo(MarkupKind.MARKDOWN);
             assertThat(hover.contents().value()).isEqualTo(
-                    "a.xini\n\n```xini\nport\n```\n\n---\n\n**Value:** `1`\n\n**Type:** `int`\n\n*a.xini, line 5*");
+                    "```xini\nport\n```\n\n---\n\n**Value:** `1`\n\n**Type:** `int`\n\n*a.xini, line 5*");
             assertThat(fixture.analysis().highlights(fixture.file(), null, Cancellation.none()))
                     .noneMatch(token -> token.has(HighlightModifier.DOCUMENTATION));
         }
@@ -141,7 +139,7 @@ final class DocViewTest {
             assertThat(value(fixture, text, "shop.main")).isEqualTo(
                     "```xini\n#module shop.main\n```\n\n---\n\nThe whole file.\n\n*a.xini*");
             assertThat(value(fixture, text, "FAST")).isEqualTo(
-                    "a.xini\n\n```xini\n#define FAST\n```\n\n---\n\nDoc of the symbol.\n\n*a.xini, line 5*");
+                    "```xini\n#define FAST\n```\n\n---\n\nDoc of the symbol.\n\n*a.xini, line 5*");
             assertThat(value(fixture, text, "Ticks: int")).contains("\n```\n\n---\n\nDoc of the type.\n\n");
             assertThat(value(fixture, text, "Ticks = 4t")).contains("\n```\n\n---\n\nDoc of the type.\n\n");
             assertThat(value(fixture, text, "t = 1")).contains("\n```\n\n---\n\nDoc of the unit.\n\n");
@@ -163,8 +161,6 @@ final class DocViewTest {
                 + "/// Here it is 2. Because.\n///\n/// Hidden part.\noverride port = 2\n";
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text, XiniLanguageFeatures.create(), disk)) {
             assertThat(value(fixture, text, "port = 2")).isEqualTo("""
-                    a.xini
-
                     ```xini
                     override port
                     ```
@@ -212,7 +208,7 @@ final class DocViewTest {
                 + "a = 1\n";
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
             assertThat(value(fixture, text, "a = 1")).isEqualTo(
-                    "a.xini\n\n```xini\na\n```\n\n---\n\nFirst one.\n\n"
+                    "```xini\na\n```\n\n---\n\nFirst one.\n\n"
                             + "**Value:** `1`\n\n**Type:** `int`\n\n*a.xini, line 404*");
         }
         final String marks = "#xini 1.1\n/// " + "<".repeat(9000) + "\na = \"" + "`".repeat(5000) + "\"\n";

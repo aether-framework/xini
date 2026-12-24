@@ -73,7 +73,7 @@ final class QuantityNavigationTest {
     @DisplayName("the quantity type shows its base type, units and place at the declaration and every annotation")
     void quantityNameHover() {
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, QUANTITY)) {
-            final String expected = "a.xini\n\n```xini\nunit Ticks: long\n```\n\n---\n\n**Units:**\n\n- `t = 1`\n"
+            final String expected = "```xini\nunit Ticks: long\n```\n\n---\n\n**Units:**\n\n- `t = 1`\n"
                     + "- `sec = 20 t`\n\n*a.xini, line 3*";
             for (final int[] place : new int[][] {{30, 28}, {60, 58}, {77, 75}, {134, 132}, {144, 142}}) {
                 final Hover hover = hover(fixture, place[0]);
@@ -89,16 +89,16 @@ final class QuantityNavigationTest {
     void unitHover() {
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, QUANTITY)) {
             assertHover(fixture, 44, TextRange.of(43, 46),
-                    "a.xini › Ticks\n\n```xini\nsec = 20 t\n```\n\n*a.xini, line 3*");
+                    "Ticks\n\n```xini\nsec = 20 t\n```\n\n*a.xini, line 3*");
             assertHover(fixture, 36, TextRange.of(36, 37),
-                    "a.xini › Ticks\n\n```xini\nt = 1\n```\n\n*a.xini, line 3*");
+                    "Ticks\n\n```xini\nt = 1\n```\n\n*a.xini, line 3*");
             assertHover(fixture, 51, TextRange.of(51, 52),
-                    "a.xini › Ticks\n\n```xini\nt = 1\n```\n\n*a.xini, line 3*");
+                    "Ticks\n\n```xini\nt = 1\n```\n\n*a.xini, line 3*");
             assertHover(fixture, 69, TextRange.of(68, 71),
-                    "a.xini › Ticks\n\n```xini\nsec = 20 t\n```\n\n---\n\n"
+                    "Ticks\n\n```xini\nsec = 20 t\n```\n\n---\n\n"
                             + "**Value:** `40sec = 800 t`\n\n*a.xini, line 3*");
             assertHover(fixture, 88, TextRange.of(87, 90),
-                    "a.xini › Ticks\n\n```xini\nsec = 20 t\n```\n\n---\n\n"
+                    "Ticks\n\n```xini\nsec = 20 t\n```\n\n---\n\n"
                             + "**Value:** `2sec = 40 t`\n\n*a.xini, line 3*");
         }
     }
@@ -221,7 +221,7 @@ final class QuantityNavigationTest {
             final Hover literal = hover(fixture, 79);
             assertThat(literal).isNotNull();
             assertThat(literal.contents().value()).isEqualTo(
-                    "a.xini › Ticks\n\n```xini\nsec = 20 t\n```\n\n---\n\n"
+                    "Ticks\n\n```xini\nsec = 20 t\n```\n\n---\n\n"
                             + "**Value:** `40sec = 800 t`\n\n*a.xini, line 3*");
             assertThat(definition(fixture, 79)).hasSize(1);
             assertThat(references(fixture, 44, false)).extracting(FileRange::range)
@@ -235,7 +235,7 @@ final class QuantityNavigationTest {
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT,
                 "#xini 1\nunit Ticks { t = 1, sec = 20t }\nk𝔁: Ticks = 40sec\n")) {
             assertHover(fixture, 56, TextRange.of(55, 58),
-                    "a.xini › Ticks\n\n```xini\nsec = 20 t\n```\n\n---\n\n"
+                    "Ticks\n\n```xini\nsec = 20 t\n```\n\n---\n\n"
                             + "**Value:** `40sec = 800 t`\n\n*a.xini, line 2*");
             assertThat(definition(fixture, 56)).extracting(NavigationTarget::focusRange)
                     .containsExactly(TextRange.of(28, 31));
@@ -256,21 +256,21 @@ final class QuantityNavigationTest {
     void postfixUnitHover() {
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, POSTFIX)) {
             assertHover(fixture, 73, TextRange.of(72, 75),
-                    "a.xini › Ticks\n\n```xini\nsec = 20 t\n```\n\n*a.xini, line 3*");
+                    "Ticks\n\n```xini\nsec = 20 t\n```\n\n*a.xini, line 3*");
             assertHover(fixture, 72, TextRange.of(72, 75),
-                    "a.xini › Ticks\n\n```xini\nsec = 20 t\n```\n\n*a.xini, line 3*");
+                    "Ticks\n\n```xini\nsec = 20 t\n```\n\n*a.xini, line 3*");
             assertHover(fixture, 100, TextRange.of(99, 102),
-                    "a.xini › Ticks\n\n```xini\nsec = 20 t\n```\n\n*a.xini, line 3*");
+                    "Ticks\n\n```xini\nsec = 20 t\n```\n\n*a.xini, line 3*");
             assertHover(fixture, 128, TextRange.of(127, 130),
                     "xini:prelude › quantity › duration › duration\n\n```xini\nmin = 60 s\n```");
             assertHover(fixture, 94, TextRange.of(92, 97),
-                    "a.xini\n\n```xini\nunit Ticks: long\n```\n\n---\n\n**Units:**\n\n- `t = 1`\n"
+                    "```xini\nunit Ticks: long\n```\n\n---\n\n**Units:**\n\n- `t = 1`\n"
                     + "- `sec = 20 t`\n\n*a.xini, line 3*");
             assertThat(hover(fixture, 70)).as("the key around a script says nothing about a number in it").isNull();
             final Hover around = hover(fixture, 66);
             assertThat(around).isNotNull();
             assertThat(around.range()).isEqualTo(TextRange.of(66, 77));
-            assertThat(around.contents().value()).startsWith("a.xini\n\n```xini\na: Ticks\n```\n");
+            assertThat(around.contents().value()).startsWith("```xini\na: Ticks\n```\n");
         }
     }
 
@@ -358,7 +358,7 @@ final class QuantityNavigationTest {
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT,
                 "#xini 1\n#scripts allow\nunit Ticks { t = 1, sec = 20t }\nk𝔁: Ticks = ${ 30.sec }\n")) {
             assertHover(fixture, 75, TextRange.of(74, 77),
-                    "a.xini › Ticks\n\n```xini\nsec = 20 t\n```\n\n*a.xini, line 3*");
+                    "Ticks\n\n```xini\nsec = 20 t\n```\n\n*a.xini, line 3*");
             assertThat(definition(fixture, 75)).extracting(NavigationTarget::focusRange)
                     .containsExactly(TextRange.of(43, 46));
         }

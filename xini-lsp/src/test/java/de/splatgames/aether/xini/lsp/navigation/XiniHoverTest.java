@@ -62,8 +62,6 @@ final class XiniHoverTest {
             assertThat(hover.range()).isEqualTo(TextRange.of(8, 9));
             assertThat(hover.contents().kind()).isEqualTo(MarkupKind.MARKDOWN);
             assertThat(hover.contents().value()).isEqualTo("""
-                    a.xini
-
                     ```xini
                     a
                     ```
@@ -100,8 +98,6 @@ final class XiniHoverTest {
             assertThat(hover).isNotNull();
             assertThat(hover.range()).isEqualTo(TextRange.of(18, 22));
             assertThat(hover.contents().value()).isEqualTo("""
-                    a.xini
-
                     ```xini
                     read-only port: int
                     ```
@@ -121,8 +117,6 @@ final class XiniHoverTest {
             final Hover hover = hover(fixture, 23);
             assertThat(hover).isNotNull();
             assertThat(hover.contents().value()).isEqualTo("""
-                    a.xini
-
                     ```xini
                     n: int
                     ```
@@ -156,7 +150,7 @@ final class XiniHoverTest {
             assertThat(hover).isNotNull();
             assertThat(hover.range()).isEqualTo(TextRange.of(4, 5));
             assertThat(hover.contents().value()).isEqualTo("""
-                    a.ini › \\[s\\]
+                    \\[s\\]
 
                     ```xini
                     k
@@ -180,8 +174,6 @@ final class XiniHoverTest {
             assertThat(hover).isNotNull();
             assertThat(hover.range()).isEqualTo(TextRange.of(15, 17));
             assertThat(hover.contents().value()).isEqualTo("""
-                    a.xini
-
                     ```xini
                     final [db]
                     ```
@@ -199,8 +191,6 @@ final class XiniHoverTest {
             final Hover hover = hover(fixture, 26);
             assertThat(hover).isNotNull();
             assertThat(hover.contents().value()).isEqualTo("""
-                    a.xini
-
                     ```xini
                     x
                     ```
@@ -295,7 +285,7 @@ final class XiniHoverTest {
             assertThat(section.contents().value()).contains("\n[" + path + "]\n");
             final Hover key = hover(fixture, text.length() - 6);
             assertThat(key).isNotNull();
-            assertThat(key.contents().value()).startsWith("a.xini › \\[" + path + "\\]\n\n```xini\nk\n```\n");
+            assertThat(key.contents().value()).startsWith("\\[" + path + "\\]\n\n```xini\nk\n```\n");
         }
         for (int level = 31; level < 64; level++) {
             path.append(".s").append(level);

@@ -139,7 +139,7 @@ final class HoverPages {
      */
     @NotNull
     DocPage section(@NotNull final SectionDeclaration section) {
-        return DocPage.of(DocPage.Kind.SECTION, this.file(section.resource()),
+        return DocPage.of(DocPage.Kind.SECTION, this.holder(section.resource(), section.path()).place(),
                 section(HoverText.modifiers(section.modifiers()), section.path()), List.of(),
                 this.foot(section.resource(), section.pathSpan()));
     }
@@ -197,7 +197,7 @@ final class HoverPages {
             }
             units.add(DocPage.Entry.code(unit.name() + " = " + HoverText.factor(unit, base)));
         }
-        return DocPage.of(DocPage.Kind.QUANTITY, this.holder(declaration.resource()),
+        return DocPage.of(DocPage.Kind.QUANTITY, this.holder(declaration.resource(), declaration.nameSpan()),
                 DocSignature.of(quantityHead(declaration), this.types(declaration.resource())),
                 units.isEmpty() ? List.of() : List.of(new DocPage.Row("Units", units)),
                 this.foot(declaration.resource(), declaration.nameSpan()));
@@ -242,8 +242,8 @@ final class HoverPages {
                         .collect(Collectors.joining(" = ")))));
             }
         }
-        return DocPage.of(DocPage.Kind.UNIT, this.holder(declaration.resource())
-                        .with(declaration.name(), this.load.name(declaration.resource(), declaration.nameSpan())),
+        return DocPage.of(DocPage.Kind.UNIT, inside(this.holder(declaration.resource(), declaration.nameSpan()),
+                        declaration.name(), this.load.name(declaration.resource(), declaration.nameSpan())),
                 unit(site.unit().name(), isBase ? "1" : worth), rows,
                 this.foot(declaration.resource(), site.unit().nameSpan()));
     }
@@ -288,7 +288,7 @@ final class HoverPages {
         final boolean own = use.state() == Site.SymbolState.FILE;
         final String value = use.value() == null ? ""
                 : (use.type() == null ? "" : ": " + use.type()) + " = " + use.value();
-        final DocPage page = DocPage.of(DocPage.Kind.SYMBOL, own ? this.file(use.file()) : null,
+        final DocPage page = DocPage.of(DocPage.Kind.SYMBOL, null,
                 DocSignature.of("", use.name(), HighlightKind.VARIABLE, value, DocSignature.NO_PLACES), List.of(),
                 own && use.define() != null ? this.foot(use.file(), use.define()) : null);
         return switch (use.state()) {
@@ -419,8 +419,8 @@ final class HoverPages {
     @NotNull
     DocPage item(@NotNull final DocPage.Kind kind, @NotNull final String text, @Nullable final String owner,
                  @NotNull final ResourceId file, @NotNull final Span name) {
-        return DocPage.of(kind, this.owner(file, owner), DocSignature.of(text, this.types(file)), List.of(),
-                this.foot(file, name));
+        return DocPage.of(kind, this.owner(file, owner, name), DocSignature.of(text, this.types(file)),
+                List.of(), this.foot(file, name));
     }
 
     /**
@@ -439,7 +439,7 @@ final class HoverPages {
     DocPage member(@NotNull final DocPage.Kind kind, @NotNull final String name, @NotNull final HighlightKind colour,
                    @NotNull final String after, @Nullable final String owner, @NotNull final ResourceId file,
                    @NotNull final Span span) {
-        return DocPage.of(kind, this.owner(file, owner),
+        return DocPage.of(kind, this.owner(file, owner, span),
                 DocSignature.of("", name, colour, after, this.types(file)), List.of(), this.foot(file, span));
     }
 
@@ -456,7 +456,7 @@ final class HoverPages {
     @NotNull
     DocPage worded(@NotNull final DocPage.Kind kind, @NotNull final String word, @NotNull final String name,
                    @NotNull final ResourceId file, @NotNull final Span span) {
-        return DocPage.of(kind, this.file(file), DocSignature.of(word, name,
+        return DocPage.of(kind, kind == DocPage.Kind.CHECK ? this.holder(file, span) : null, DocSignature.of(word, name,
                 kind == DocPage.Kind.CHECK ? HighlightKind.FUNCTION : HighlightKind.VARIABLE, "",
                 DocSignature.NO_PLACES), List.of(), this.foot(file, span));
     }
@@ -607,15 +607,15 @@ final class HoverPages {
      *
      * @param file the declaring file
      * @param path the path of the key
-     * @return the innermost section of the file above the path, or the file itself for a key outside of sections
+     * @return the innermost section of the file above the path, or the module of the file for a key outside of sections
      */
     @NotNull
     private Holder holder(@NotNull final ResourceId file, @NotNull final XiniPath path) {
-        final DocPage.Place place = this.file(file);
+        final DocPage.Place place = this.module(file);
         for (XiniPath parent = path.parent(); parent != null && !parent.isRoot(); parent = parent.parent()) {
             for (final SectionDeclaration section : this.load.sections(parent)) {
                 if (section.resource().equals(file)) {
-                    return new Holder(place.with("[" + parent + "]", this.load.name(file, section.pathSpan())),
+                    return new Holder(inside(place, "[" + parent + "]", this.load.name(file, section.pathSpan())),
                             path.relativeTo(parent).toString());
                 }
             }
@@ -624,15 +624,43 @@ final class HoverPages {
     }
 
     /**
-     * Returns what holds the items of a file.
+     * Returns what holds an item of a file. The file itself stands at the foot, so it is never the answer.
      *
      * @param file the file
-     * @return its module, or the file itself when it has no name
+     * @param name the span of the name of the item
+     * @return its module, or the script block around the item, or {@code null} when there is neither
+     */
+    @Nullable
+    private DocPage.Place holder(@NotNull final ResourceId file, @NotNull final Span name) {
+        final DocPage.Place module = this.module(file);
+        final FileRange script = module == null ? this.load.script(file, name) : null;
+        return script == null ? module : new DocPage.Place("script", script);
+    }
+
+    /**
+     * Returns the module of a file.
+     *
+     * @param file the file
+     * @return the module, or {@code null} when the file has no name
+     */
+    @Nullable
+    private DocPage.Place module(@NotNull final ResourceId file) {
+        final String module = this.load.moduleName(file);
+        return module == null ? null : new DocPage.Place(module, this.load.module(file));
+    }
+
+    /**
+     * Adds a name to the place that holds it.
+     *
+     * @param outer the place, or {@code null} when there is none
+     * @param name the name
+     * @param target where the name leads, or {@code null}
+     * @return the inner place
      */
     @NotNull
-    private DocPage.Place holder(@NotNull final ResourceId file) {
-        final String module = this.load.moduleName(file);
-        return module == null ? this.file(file) : new DocPage.Place(module, this.load.module(file));
+    private static DocPage.Place inside(@Nullable final DocPage.Place outer, @NotNull final String name,
+                                        @Nullable final FileRange target) {
+        return outer == null ? new DocPage.Place(name, target) : outer.with(name, target);
     }
 
     /**
@@ -640,14 +668,15 @@ final class HoverPages {
      *
      * @param file the declaring file
      * @param owner the name of the type, or {@code null} for an item of the file
-     * @return the place
+     * @param name the span of the declared name
+     * @return the place, or {@code null} when only the file holds the item
      */
-    @NotNull
-    private DocPage.Place owner(@NotNull final ResourceId file, @Nullable final String owner) {
-        final DocPage.Place holder = this.holder(file);
-        return owner == null ? holder
-                : holder.with(owner, this.type(file, owner.contains("::") ? owner.substring(0, owner.indexOf("::"))
-                        : owner));
+    @Nullable
+    private DocPage.Place owner(@NotNull final ResourceId file, @Nullable final String owner,
+                                @NotNull final Span name) {
+        return owner == null ? this.holder(file, name)
+                : inside(this.module(file), owner, this.type(file, owner.contains("::")
+                        ? owner.substring(0, owner.indexOf("::")) : owner));
     }
 
     /**
@@ -697,6 +726,6 @@ final class HoverPages {
      * @author Erik Pförtner
      * @since 0.2.0
      */
-    private record Holder(@NotNull DocPage.Place place, @NotNull String name) {
+    private record Holder(@Nullable DocPage.Place place, @NotNull String name) {
     }
 }

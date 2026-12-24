@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.intellij.check;
 import com.intellij.codeInsight.daemon.impl.DaemonCodeAnalyzerImpl;
 import com.intellij.codeInsight.daemon.impl.HighlightInfo;
 import com.intellij.codeInsight.documentation.DocumentationHintEditorPane;
+import com.intellij.codeInsight.documentation.DocumentationManager;
 import com.intellij.codeInsight.hint.LineTooltipRenderer;
 import com.intellij.codeInsight.navigation.CtrlMouseData;
 import com.intellij.codeInsight.navigation.actions.GotoDeclarationOrUsageHandler2;
@@ -200,7 +201,7 @@ final class HoverChecks {
         for (final Map.Entry<String, String> hover : HOVERS.entrySet()) {
             pages.put(hover.getKey(), html(file, SHOP.indexOf(hover.getValue()) + 1));
         }
-        this.expectParts(pages, "hover-function", "AllIcons.Nodes.Function", ">shop.xini<", "withDelivery",
+        this.expectParts(pages, "hover-function", "AllIcons.Nodes.Function", ">script<", "withDelivery",
                 "Adds the costs of delivery", "Params:", "<code>", "Returns:", "shop.xini, line");
         this.expectParts(pages, "hover-key", "[server]", "Port of the shop.", "8080", "Overrides:",
                 "hover-base.xini, line 3");
@@ -431,7 +432,9 @@ final class HoverChecks {
         for (final Map.Entry<String, String> page : pages.entrySet()) {
             final DocumentationHintEditorPane pane = new DocumentationHintEditorPane(project, Map.of(),
                     source -> null);
-            pane.setText(ICON.matcher(page.getValue()).replaceAll(icon -> "<img src=\"" + icon(icon.group(1), dark)
+            // The popup of the IDE does the same, which adds the rule below the declaration.
+            final String decorated = DocumentationManager.decorate(page.getValue(), null, null);
+            pane.setText(ICON.matcher(decorated).replaceAll(icon -> "<img src=\"" + icon(icon.group(1), dark)
                     + "\""));
             pane.setSize(560, 4_000);
             pane.getPreferredSize();
@@ -498,7 +501,7 @@ final class HoverChecks {
         component.setSize(new Dimension(560, 4_000));
         component.doLayout();
         final Dimension wanted = component.getPreferredSize();
-        final Dimension size = new Dimension(Math.min(560, Math.max(200, wanted.width)),
+        final Dimension size = new Dimension(Math.min(560, Math.max(200, wanted.width + 8)),
                 Math.min(4_000, Math.max(20, wanted.height)));
         component.setSize(size);
         component.setPreferredSize(null);

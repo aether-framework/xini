@@ -406,6 +406,33 @@ final class NavigationLoad implements AutoCloseable {
     }
 
     /**
+     * Locates the script block around a name.
+     *
+     * @param file the file that holds the name
+     * @param name the span of the name
+     * @return the host range of the word {@code script}, or {@code null} when no block is around the name or the word
+     *         cannot be placed
+     */
+    @Nullable
+    FileRange script(@NotNull final ResourceId file, @NotNull final Span name) {
+        final XiniDocument read = this.index(file).document();
+        if (read == null || name.end() > read.syntax().root().range().end()) {
+            return null;
+        }
+        final SyntaxToken token = read.syntax().root().tokenAtOffset(name.start()).preferRight();
+        if (token == null) {
+            return null;
+        }
+        for (final SyntaxNode node : token.ancestors()) {
+            if (node.kind().equals(XiniKind.SCRIPT_BLOCK.kind())) {
+                final int start = node.range().start();
+                return this.load.locate(new Span(name.unit(), start, start + "script".length()));
+            }
+        }
+        return null;
+    }
+
+    /**
      * Returns the occurrences of a key in the load, in ascending rank.
      *
      * @param path the key path

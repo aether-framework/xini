@@ -136,7 +136,9 @@ public record DocSignature(@NotNull String text, @NotNull @Unmodifiable List<Tok
                     List.of(HighlightModifier.READONLY.name()), null);
             case "struct" -> new Token(name.start(2), name.end(2), HighlightKind.STRUCT.name(), List.of(), null);
             case "enum" -> new Token(name.start(2), name.end(2), HighlightKind.ENUM.name(), List.of(), null);
-            default -> new Token(name.start(2), name.end(2), HighlightKind.TYPE.name(), List.of(), null);
+            default -> new Token(name.start(2), name.end(2), HighlightKind.TYPE.name(),
+                    BuiltinSignatures.standard().typeDeclaration(name.group(2)) == null ? List.of()
+                            : List.of(HighlightModifier.DEFAULT_LIBRARY.name()), null);
         };
         return named(laid, token, places);
     }

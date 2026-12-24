@@ -226,7 +226,8 @@
             <li>The request takes <code>textDocument</code> and <code>position</code>, like
                 <code>textDocument/hover</code>. The answer is <code>null</code> where a hover shows nothing.</li>
             <li><code>range</code> is the name in the file, <code>kind</code> what it stands for, such as
-                <code>function</code> or <code>key</code>, and <code>place</code> where it is declared.</li>
+                <code>function</code> or <code>key</code>, and <code>place</code> the module, section, type or script that
+                holds it. It is missing when only the file does.</li>
             <li><code>signature</code> has the <code>text</code> of the declaration and its <code>tokens</code>, with
                 offsets into that text and the names of the semantic token types and modifiers.</li>
             <li><code>text</code> is the documentation comment and <code>deprecated</code> the reason of a deprecated

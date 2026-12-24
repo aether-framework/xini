@@ -54,8 +54,8 @@ class XiniPageHtmlTest {
 
         @Override
         @NotNull
-        public String word(@NotNull final String word, @NotNull final TextAttributesKey color, final boolean linked) {
-            return "<em>" + word + "</em>";
+        public String word(@NotNull final String word, @NotNull final TextAttributesKey color) {
+            return "<em " + color.getExternalName() + ">" + word + "</em>";
         }
 
         @Override
@@ -68,13 +68,13 @@ class XiniPageHtmlTest {
     @Test
     @DisplayName("has the place, the declaration, the text, the facts and the file in this order")
     void order() {
-        final String html = render(new XiniPage("function", new XiniPage.Place("shop.xini › [prices]", TARGET),
+        final String html = render(new XiniPage("function", new XiniPage.Place("[prices]", TARGET),
                 "fn a() -> int", List.of(), null, "Adds.", List.of(new XiniPage.Row("Returns",
                         List.of(new XiniPage.Entry("", "the sum", null, false)))),
                 new XiniPage.Place("shop.xini, line 8", TARGET), null));
 
         int before = -1;
-        for (final String part : List.of("AllIcons.Nodes.Function", "shop.xini › [prices]", "fn a() -&gt; int",
+        for (final String part : List.of("AllIcons.Nodes.Function", "[prices]", "fn a() -&gt; int",
                 "(Adds.)", "Returns:", "(the sum)", "src=\"data:image/svg+xml;base64,PHN2ZyB4", "shop.xini, line 8")) {
             assertTrue(html.indexOf(part) > before, part + " in " + html);
             before = html.indexOf(part);
@@ -115,13 +115,34 @@ class XiniPageHtmlTest {
     }
 
     @Test
+    @DisplayName("gives a type the same colour in the page and in the hint, whether it is a link or not")
+    void sameColour() {
+        final XiniPage page = page("x: int", List.of(new XiniPage.Token(3, 6, "type", List.of("defaultLibrary"),
+                TARGET)));
+
+        assertTrue(render(page).contains("<em XINI_BUILTIN_TYPE>int</em></a>"), render(page));
+        assertTrue(XiniPageHtml.hint(page, MARKS).contains("x: <em XINI_BUILTIN_TYPE>int</em>"),
+                XiniPageHtml.hint(page, MARKS));
+    }
+
+    @Test
+    @DisplayName("writes the version in a paragraph like each other fact, so that it stands beside its label")
+    void version() {
+        final String html = render(new XiniPage("type", null, "pub type int;", List.of(), null, "", List.of(), null,
+                "1.0"));
+
+        assertTrue(html.contains("<p>Since:</p>"), html);
+        assertTrue(html.contains("<p>1.0</p>"), html);
+    }
+
+    @Test
     @DisplayName("shows a parameter as code with its text behind a dash, and a minor fact in grey")
     void facts() {
         final String html = render(new XiniPage("function", null, "fn a(b: int)", List.of(), "Use c.", "", List.of(
                 new XiniPage.Row("Params", List.of(new XiniPage.Entry("b", "the sum", null, false))),
                 new XiniPage.Row("Value", List.of(new XiniPage.Entry("", "computed", null, true)))), null, null));
 
-        assertTrue(html.contains("<code>b</code> &ndash; (the sum)"), html);
+        assertTrue(html.contains("<code><em XINI_PARAMETER>b</em></code> &ndash; (the sum)"), html);
         assertTrue(html.contains("<span class=\"grayed\">(computed)</span>"), html);
         assertTrue(html.indexOf("Deprecated:") < html.indexOf("Params:"), html);
         assertTrue(html.contains("(Use c.)"), html);
