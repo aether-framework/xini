@@ -87,7 +87,7 @@ class HelpWithoutScriptsTest {
      * How the quick fixes for unused names start. The others belong to a message of the library, and the library says
      * less about scripts that do not run.
      */
-    private static final Pattern UNUSED = Pattern.compile("Remove (?!'|last )");
+    private static final Pattern UNUSED = Pattern.compile("Remove (?!'|last (?:'|argument$|\\d+ arguments$))");
 
     /**
      * A file with what the corpora rarely have: names that nothing reads and calls between functions.

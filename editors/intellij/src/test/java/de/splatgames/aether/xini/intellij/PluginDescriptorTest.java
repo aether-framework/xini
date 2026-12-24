@@ -171,7 +171,7 @@ class PluginDescriptorTest {
     }
 
     @Test
-    @DisplayName("Enter has a handler for comments and one for open brackets")
+    @DisplayName("Enter has a handler for comments, one for open brackets and one for strings")
     void enterHandlers() throws Exception {
         final NodeList nodes = plugin.getElementsByTagName("enterHandlerDelegate");
         final List<String> names = new ArrayList<>();
@@ -180,7 +180,7 @@ class PluginDescriptorTest {
             names.add(Class.forName(name, false, PluginDescriptorTest.class.getClassLoader()).getSimpleName());
         }
 
-        assertEquals(List.of("XiniEnterInComment", "XiniEnterAfterBrace"), names);
+        assertEquals(List.of("XiniEnterInComment", "XiniEnterAfterBrace", "XiniEnterInString"), names);
     }
 
     @Test

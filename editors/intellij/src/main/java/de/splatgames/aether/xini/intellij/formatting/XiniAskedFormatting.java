@@ -19,14 +19,22 @@ package de.splatgames.aether.xini.intellij.formatting;
 import com.intellij.openapi.actionSystem.ActionManager;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
+import com.intellij.openapi.actionSystem.AnActionResult;
 import com.intellij.openapi.actionSystem.CommonDataKeys;
 import com.intellij.openapi.actionSystem.IdeActions;
 import com.intellij.openapi.actionSystem.ex.AnActionListener;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
+import com.intellij.openapi.ui.DialogWrapper;
 import com.intellij.openapi.util.Key;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.awt.AWTEvent;
+import java.awt.Component;
+import java.awt.Toolkit;
+import java.awt.event.AWTEventListener;
+import java.awt.event.WindowEvent;
 
 /**
  * Remembers in which editor the user asked for formatting.
@@ -45,6 +53,18 @@ public final class XiniAskedFormatting implements AnActionListener {
     private static final Key<Editor> ASKED = Key.create("de.splatgames.aether.xini.asked.formatting");
 
     /**
+     * Listener for the dialog while its action runs, used on the UI thread only.
+     */
+    @Nullable
+    private AWTEventListener watcher;
+
+    /**
+     * Dialog that the running action opened, used on the UI thread only.
+     */
+    @Nullable
+    private DialogWrapper dialog;
+
+    /**
      * Creates the listener.
      */
     public XiniAskedFormatting() {
@@ -60,10 +80,70 @@ public final class XiniAskedFormatting implements AnActionListener {
     public void beforeActionPerformed(@NotNull final AnAction action, @NotNull final AnActionEvent event) {
         final Editor editor = event.getData(CommonDataKeys.EDITOR);
         if (editor != null) {
-            final String id = ActionManager.getInstance().getId(action);
-            editor.getDocument().putUserData(ASKED, IdeActions.ACTION_EDITOR_REFORMAT.equals(id)
-                    || "ShowReformatFileDialog".equals(id) ? editor : null);
+            final boolean dialog = isDialog(action);
+            editor.getDocument().putUserData(ASKED, dialog || IdeActions.ACTION_EDITOR_REFORMAT.equals(
+                    ActionManager.getInstance().getId(action)) ? editor : null);
+            if (dialog) {
+                this.watch();
+            }
         }
+    }
+
+    /**
+     * Forgets the editor when the user closed the dialog with the options without formatting. Otherwise the next
+     * commit or save would count as the formatting that the user asked for.
+     *
+     * @param action the action that ran
+     * @param event what it ran with
+     * @param result how it ended
+     */
+    @Override
+    public void afterActionPerformed(@NotNull final AnAction action, @NotNull final AnActionEvent event,
+                                     @NotNull final AnActionResult result) {
+        if (!isDialog(action)) {
+            return;
+        }
+        final DialogWrapper shown = this.dialog;
+        this.unwatch();
+        final Editor editor = event.getData(CommonDataKeys.EDITOR);
+        if (editor != null && (shown == null || !shown.isOK())) {
+            editor.getDocument().putUserData(ASKED, null);
+        }
+    }
+
+    /**
+     * Reports whether an action shows the options of the formatting before it formats.
+     *
+     * @param action the action
+     * @return whether it opens the dialog
+     */
+    private static boolean isDialog(@NotNull final AnAction action) {
+        return "ShowReformatFileDialog".equals(ActionManager.getInstance().getId(action));
+    }
+
+    /**
+     * Waits for the dialog that the action opens. The action itself tells nobody how it was closed.
+     */
+    private void watch() {
+        this.unwatch();
+        this.watcher = event -> {
+            if (event.getID() == WindowEvent.WINDOW_OPENED && this.dialog == null
+                    && event.getSource() instanceof final Component window) {
+                this.dialog = DialogWrapper.findInstance(window);
+            }
+        };
+        Toolkit.getDefaultToolkit().addAWTEventListener(this.watcher, AWTEvent.WINDOW_EVENT_MASK);
+    }
+
+    /**
+     * Stops waiting for a dialog and forgets the one that was shown.
+     */
+    private void unwatch() {
+        if (this.watcher != null) {
+            Toolkit.getDefaultToolkit().removeAWTEventListener(this.watcher);
+        }
+        this.watcher = null;
+        this.dialog = null;
     }
 
     /**

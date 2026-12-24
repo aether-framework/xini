@@ -69,7 +69,10 @@
             <li>A file at the INI <tooltip term="language level">language level</tooltip> stays byte for byte, so a
                 plain INI file never changes.</li>
             <li>The byte-order mark, the character set and the line endings of a file stay.</li>
-            <li>A section with a syntax error stays as written, and the rest of the file is formatted.</li>
+            <li>A list, map or script without its closing bracket stays as written, and the rest of the file is
+                formatted. Other places with a syntax error stay as written too.</li>
+            <li>Where another layout would change what broken lines mean, those lines or the whole file stay as they
+                are.</li>
             <li>A declaration for which no layout keeps every comment stays as written too, for example a unit with a
                 comment between <code>=</code> and its number.</li>
         </list>

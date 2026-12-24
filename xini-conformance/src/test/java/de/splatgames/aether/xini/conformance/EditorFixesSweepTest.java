@@ -36,6 +36,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -43,7 +44,15 @@ import java.util.Random;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.concurrent.ConcurrentSkipListSet;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.function.IntUnaryOperator;
+import java.util.regex.MatchResult;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -53,6 +62,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>A fix is applied as the server sends it. The message it is offered for is gone, no error is new, the other values
  * and every comment stay, and a second file that includes the changed one and replaces values of it loads as before.
+ * Every name that was declared somewhere is declared there still, and whole statements are also put into an {@code if}.
  * The editor also shows no error that a load of the same file does not report.
  *
  * @author Erik Pförtner
@@ -63,7 +73,7 @@ final class EditorFixesSweepTest {
     /**
      * Number of files.
      */
-    private static final int FILES = 220;
+    private static final int FILES = 240;
 
     /**
      * Number of files that are open at the same time.
@@ -71,14 +81,24 @@ final class EditorFixesSweepTest {
     private static final int BATCH = 20;
 
     /**
+     * Number of servers that work at the same time.
+     */
+    private static final int SERVERS = 4;
+
+    /**
+     * Longest time for all files, in seconds.
+     */
+    private static final int BOUND = 120;
+
+    /**
      * Fewest fixes that the files get.
      */
-    private static final int MINIMUM_FIXES = 180;
+    private static final int MINIMUM_FIXES = 520;
 
     /**
      * Fewest kinds of fixes, by the title up to the first name in it.
      */
-    private static final int MINIMUM_KINDS = 17;
+    private static final int MINIMUM_KINDS = 46;
 
     /**
      * A module.
@@ -106,6 +126,11 @@ final class EditorFixesSweepTest {
             open fn rate(x: int) -> int = x
             size = 4
             """;
+
+    /**
+     * Marks a line whose file is included by no other.
+     */
+    private static final String REQUIRED = "required ";
 
     /**
      * What stands in front of everything else.
@@ -202,7 +227,15 @@ final class EditorFixesSweepTest {
             "script { enum Kind { Old } fn kind(k: Kind) -> int = match k { Kind::Old => 1 /* keep three */ }; }\n"
                     + "a: int = ${ kind(Kind::New) }",
             "script { enum Kind { Old, New } }\nk: Kind = Old\n"
-                    + "a: int = ${ match self.k { Kind::Old => 1 // keep three\n} }");
+                    + "a: int = ${ match self.k { Kind::Old => 1 // keep three\n} }",
+            REQUIRED + "need: int", "secret " + REQUIRED + "need: string ; keep three", "n: int = \"5\"",
+            "n: long = 5.0", "n: boolean = 'true'", "n: duration = \"5s\" ; keep three",
+            "a: int = ${ let n: int = \"5\"; n }", "a = ${ let n: long = 5.0; n }",
+            "fn a() -> int { let x = 1; let x = 2; x }", "fn a() -> int { let x = 1; let x = 2; let f = || x; f() }",
+            "fn a() -> int { let x = 1; let x = 2; let y = x; x }", "fn a() -> int { let x = 1; let x = 2; gone(x) }",
+            "fn b(x: int) -> int { let x = x * 2; x }", "fn a() -> int { let LIMIT = 2; LIMIT }",
+            "fn a() -> string { let x = 1; let x = 2; \"is \\{x}\" }",
+            "fn b(x: int) -> int {\n    let mut k = x;\n    k += 1;\n    k = k * 2; // keep three\n    k\n}");
 
     /**
      * Where the line stands.
@@ -233,50 +266,110 @@ final class EditorFixesSweepTest {
     private static final String HINT = "last = ${ let unused = 1; 2 }\n";
 
     /**
+     * Code of the message for {@link #HINT}.
+     */
+    private static final String HINT_CODE = "XINI2801";
+
+    /**
+     * A whole statement, behind the start of a block or another statement.
+     */
+    private static final Pattern STATEMENT = Pattern.compile("(?<=[{;]\\s{1,9})[^\\s;{}][^;{}]*;");
+
+    /**
+     * A name, but no word that is part of the language.
+     */
+    private static final Pattern NAME = Pattern.compile("(?<![\\w#])(?!(?:boolean|const|else|enum|fn|for|if|impl|in|int"
+            + "|keep|let|long|match|mut|override|script|scripts|string|struct|unused|xini)\\b)[A-Za-z_]\\w*");
+
+    /**
      * Applies the fixes of every file.
      *
      * @param folder the workspace, which stays empty because the editor holds every file
+     * @throws Exception if a server fails
      */
     @Test
-    @Timeout(value = 120, unit = TimeUnit.SECONDS)
+    @Timeout(value = BOUND, unit = TimeUnit.SECONDS)
     @DisplayName("every quick fix repairs its message, adds no error and changes nothing else, also in another file")
-    void sweep(@NotNull @TempDir final Path folder) {
+    void sweep(@NotNull @TempDir final Path folder) throws Exception {
         final Random random = new Random(20_261_223L);
-        final Set<String> failures = new TreeSet<>();
-        final Set<String> kinds = new TreeSet<>();
-        int applied = 0;
-        try (EditorServer server = EditorServer.open(folder)) {
-            final Map<String, String> outers = new LinkedHashMap<>();
-            for (int index = 0; index < FILES; index++) {
-                final String text = "#xini 1.1\n#scripts allow\n#include 'lib.xini'\n#include 'base.xini'\n"
-                        + pick(random, HEADERS) + INACTIVE + pick(random, BLOCKS) + "port = 8080\nid = " + index + "\n"
-                        + pick(random, PLACES).formatted(LINES.get(index % LINES.size()))
-                        + "[z]\n; keep last\nz = 1\n" + HINT;
-                final String outer = "#xini 1.1\n#scripts allow\n#include 'a.xini'\n" + INACTIVE + pick(random, OUTER)
-                        + "[last]\n" + HINT;
-                Shown.open(server, "n" + index, text, outer);
-                outers.put(text, outer);
-                if (outers.size() < BATCH && index + 1 < FILES) {
-                    continue;
-                }
-                applied += batch(server, index + 1 - outers.size(), outers, kinds, failures);
-                outers.clear();
+        final Set<String> failures = new ConcurrentSkipListSet<>();
+        final Set<String> kinds = new ConcurrentSkipListSet<>();
+        final List<Map<String, String>> batches = new ArrayList<>();
+        final List<Map<String, String>> alone = new ArrayList<>();
+        for (int index = 0; index < FILES; index++) {
+            // a key gets a value of its own only when no branch and none of a few open files can give it
+            final boolean isAlone = LINES.get(index % LINES.size()).contains(REQUIRED);
+            final String text = "#xini 1.1\n#scripts allow\n#include 'lib.xini'\n#include 'base.xini'\n"
+                    + pick(random, HEADERS) + (isAlone ? "" : INACTIVE) + pick(random, BLOCKS)
+                    + "port = 8080\nid = " + index + "\n"
+                    + pick(random, PLACES).formatted(LINES.get(index % LINES.size()))
+                    + "[z]\n; keep last\nz = 1\n" + HINT;
+            final String outer = "#xini 1.1\n#scripts allow\n" + (isAlone ? INACTIVE
+                    : "#include 'a.xini'\n" + INACTIVE + pick(random, OUTER)) + "[last]\n" + HINT;
+            if (index % BATCH == 0) {
+                batches.add(new LinkedHashMap<>());
+            }
+            if (isAlone) {
+                alone.add(Map.of(text, outer));
+            } else {
+                batches.getLast().put(text, outer);
             }
         }
+        batches.addAll(alone);
+        final int applied = applied(folder, batches, kinds, failures);
         assertThat(failures.stream().limit(12)).as("%s failures", failures.size()).isEmpty();
         assertThat(applied).isGreaterThanOrEqualTo(MINIMUM_FIXES);
         assertThat(kinds).hasSizeGreaterThanOrEqualTo(MINIMUM_KINDS).contains("Create function ",
                 "Create constant ", "Create local variable ", "Create parameter ", "Create key ", "Create struct ",
                 "Create enum ", "Create type alias ", "Create quantity type ", "Create variant ", "Create field ",
-                "Create method ", "Change to ",
+                "Create method ", "Change to ", "Surround with ", "Add value and remove ",
                 "Move unit out of the script", "Add missing argument as ", "Remove last argument",
                 "Change type to ", "Remove arm that never runs", "Remove second ",
                 "Allow no value with ");
     }
 
     /**
-     * Applies the fixes of some files that are open already. The files with the changes are opened together, so that
-     * the server works on them while the first ones are read.
+     * Applies the fixes of all files, on some servers at the same time.
+     *
+     * @param folder the workspace
+     * @param batches the files that are open together, each with the including file by the text of the file
+     * @param kinds receives the kinds of the fixes
+     * @param failures receives the fixes that are wrong
+     * @return the number of fixes
+     * @throws Exception if a server fails or does not end in time
+     */
+    private static int applied(@NotNull final Path folder, @NotNull final List<Map<String, String>> batches,
+                               @NotNull final Set<String> kinds, @NotNull final Set<String> failures)
+            throws Exception {
+        final ExecutorService runs = Executors.newFixedThreadPool(SERVERS,
+                task -> Thread.ofPlatform().daemon().name("editor-fixes-sweep").unstarted(task));
+        try {
+            final List<Future<Integer>> parts = new ArrayList<>();
+            for (int number = 0; number < SERVERS; number++) {
+                final int part = number;
+                parts.add(runs.submit(() -> {
+                    int applied = 0;
+                    try (EditorServer server = EditorServer.open(folder)) {
+                        for (int batch = part; batch < batches.size(); batch += SERVERS) {
+                            applied += batch(server, batch * BATCH, batches.get(batch), kinds, failures);
+                        }
+                    }
+                    return applied;
+                }));
+            }
+            int applied = 0;
+            for (final Future<Integer> part : parts) {
+                applied += part.get(BOUND, TimeUnit.SECONDS);
+            }
+            return applied;
+        } finally {
+            final List<Runnable> _ = runs.shutdownNow();
+        }
+    }
+
+    /**
+     * Applies the fixes of some files. The files with the changes are opened together, so that the server works on them
+     * while the first ones are read.
      *
      * @param server the server
      * @param first the number of the first file
@@ -291,7 +384,11 @@ final class EditorFixesSweepTest {
         final Map<EditorServer.Action, Shown> fixes = new LinkedHashMap<>();
         int index = first;
         for (final Map.Entry<String, String> file : outers.entrySet()) {
-            final Shown before = Shown.of(server, "n" + index, file.getKey(), file.getValue());
+            Shown.open(server, "n" + index++, file.getKey(), file.getValue());
+        }
+        index = first;
+        for (final Map.Entry<String, String> file : outers.entrySet()) {
+            final Shown before = Shown.of(server, "n" + index, file.getKey(), file.getValue(), null);
             if (!before.foreign().isEmpty()) {
                 failures.add("only in the editor: " + before.foreign() + "\n" + file.getKey());
             }
@@ -308,7 +405,7 @@ final class EditorFixesSweepTest {
         for (final Map.Entry<EditorServer.Action, Shown> fix : fixes.entrySet()) {
             final EditorServer.Action action = fix.getKey();
             final String text = fix.getValue().text();
-            final Shown after = Shown.of(server, "n" + first + "-" + number++, action.changed(), outers.get(text));
+            final Shown after = Shown.of(server, "n" + first + "-" + number++, action.changed(), outers.get(text), fix);
             try {
                 check(fix.getValue(), action, after);
             } catch (final AssertionError failure) {
@@ -352,6 +449,15 @@ final class EditorFixesSweepTest {
             assertThat(action.changed().split("todo\\(\\)", -1).length).as("an invented value")
                     .isGreaterThan(before.text().split("todo\\(\\)", -1).length);
         }
+        before.names().forEach((place, declared) -> {
+            final int moved = action.moved(place);
+            if (moved >= 0) {
+                assertThat(after.names().getOrDefault(moved, List.of()).stream()
+                        .map(one -> place(after.text(), one, offset -> action.isNew(offset) ? -1 : offset)))
+                        .as("the declaration of `%s`", before.text().substring(place).split("\\W", 2)[0])
+                        .isEqualTo(declared.stream().map(one -> place(before.text(), one, action::moved)).toList());
+            }
+        });
         // a line without `=` is a key only now, which can be there twice
         assertThat(added(before.own(), after.own()).stream().filter(message -> !(message.code().equals("XINI1201")
                 && action.title().equals("Write '=' between key and value")))).as("new errors").isEmpty();
@@ -448,6 +554,28 @@ final class EditorFixesSweepTest {
     }
 
     /**
+     * Names the place of a declaration in the changed text.
+     *
+     * @param text the text that the position belongs to
+     * @param declared the name of the file and the position
+     * @param moved gives the place in the changed text, or -1 for one in the changed part
+     * @return the name of the file and the place
+     */
+    @NotNull
+    private static String place(@NotNull final String text, @NotNull final String declared,
+                                @NotNull final IntUnaryOperator moved) {
+        if (!declared.startsWith("a.xini ")) {
+            return declared;
+        }
+        final String[] position = declared.substring("a.xini ".length()).split(":");
+        int start = 0;
+        for (int line = Integer.parseInt(position[0]); line > 1; line--) {
+            start = text.indexOf('\n', start) + 1;
+        }
+        return "a.xini " + moved.applyAsInt(start + Integer.parseInt(position[1]) - 1);
+    }
+
+    /**
      * Picks one of several texts.
      *
      * @param random the source of the choice
@@ -465,17 +593,18 @@ final class EditorFixesSweepTest {
      * @param text the file
      * @param own its messages
      * @param outer the messages of the including file
-     * @param actions the quick fixes of the file
+     * @param actions the quick fixes of the file; behind a change only where it removes something
      * @param values the values of the file, with those of the files it includes
      * @param foreign the codes of the errors that only the editor shows
      * @param results what the scripts give, or how they fail, by path; empty for a file that does not load
+     * @param names where the names of the file are declared, by where they stand
      * @author Erik Pförtner
      * @since 0.2.0
      */
     private record Shown(@NotNull String text, @NotNull List<EditorServer.Message> own,
                          @NotNull List<EditorServer.Message> outer, @NotNull List<EditorServer.Action> actions,
                          @NotNull Map<String, String> values, @NotNull Set<String> foreign,
-                         @NotNull Map<String, String> results) {
+                         @NotNull Map<String, String> results, @NotNull Map<Integer, List<String>> names) {
 
         /**
          * Opens the files in a folder of their own.
@@ -515,16 +644,36 @@ final class EditorFixesSweepTest {
          * @param folder the folder
          * @param text the file
          * @param outer the including file
+         * @param change the change that made the text, with what the editor showed before, or {@code null}
          * @return what the editor shows
          */
         @NotNull
         private static Shown of(@NotNull final EditorServer server, @NotNull final String folder,
-                                @NotNull final String text, @NotNull final String outer) {
+                                @NotNull final String text, @NotNull final String outer,
+                                @Nullable final Map.Entry<EditorServer.Action, Shown> change) {
             final Map<String, String> files = files(text, outer);
             // the check of the including file sends its messages of both files at the same time
             final List<EditorServer.Message> above = server.messages(folder + "/outer.xini", INACTIVE_CODE);
-            final List<EditorServer.Message> own = server.messages(folder + "/a.xini", INACTIVE_CODE);
-            final List<EditorServer.Action> actions = server.quickFixes(folder + "/a.xini", text);
+            final List<EditorServer.Message> own = server.messages(folder + "/a.xini",
+                    text.contains(INACTIVE) ? INACTIVE_CODE : HINT_CODE);
+            // behind a change only the fixes of the same kind count, and only behind one that removes
+            final List<EditorServer.Action> actions = change != null && !change.getKey().title().startsWith("Remove ")
+                    ? List.of() : new ArrayList<>(server.quickFixes(folder + "/a.xini", text));
+            if (change == null) {
+                final Matcher statement = STATEMENT.matcher(text.substring(0, text.lastIndexOf("[z]")));
+                while (statement.find()) {
+                    actions.addAll(server.rewrites(folder + "/a.xini", text, statement.start(), statement.end()));
+                }
+            }
+            final Map<Integer, List<String>> names = new LinkedHashMap<>();
+            for (final int place : change == null ? places(text) : change.getValue().names().keySet()) {
+                final int offset = change == null ? place : change.getKey().moved(place);
+                final List<String> declared = offset < 0 ? List.of()
+                        : server.declarations(folder + "/a.xini", text, offset);
+                if (!declared.isEmpty()) {
+                    names.put(offset, declared);
+                }
+            }
             files.keySet().forEach(name -> server.hide(folder + "/" + name));
 
             final Set<String> foreign = own.stream().filter(EditorServer.Message::error).map(EditorServer.Message::code)
@@ -536,7 +685,18 @@ final class EditorFixesSweepTest {
             }
             final Map<String, String> values = values(files);
             return new Shown(text, own, above, actions, values, foreign, results(loaded.configOrNull(),
-                    values.keySet()));
+                    values.keySet()), names);
+        }
+
+        /**
+         * Finds the names of a file, but for those of the lines that every file has.
+         *
+         * @param text the file
+         * @return where they begin
+         */
+        @NotNull
+        private static List<Integer> places(@NotNull final String text) {
+            return NAME.matcher(text.substring(0, text.lastIndexOf("[z]"))).results().map(MatchResult::start).toList();
         }
 
         /**
