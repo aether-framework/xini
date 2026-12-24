@@ -18,7 +18,10 @@ package de.splatgames.aether.xini.lsp.analysis;
 
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.diagnostic.Severity;
+import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
+import de.splatgames.aether.nodes.ide.assist.CodeActionRequest;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
+import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.xini.lsp.MapFileLoader;
 import de.splatgames.aether.xini.lsp.XiniAnalysis;
 import de.splatgames.aether.xini.lsp.XiniLanguageFeatures;
@@ -31,6 +34,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -140,6 +144,30 @@ final class RedundantVariablesTest {
         assertThat(hints(function("-> long", "let x: long = 5 * 2; x"))).isEmpty();
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "let x: long = [1, 2][0]; x",
+            "let x: long = (1, 2).0; x",
+            "let x: long = [\"a\": 1][\"a\"]; x",
+            "let x: List<long> = [[1]][0]; x",
+            "let x: long = ([1, 2])[0]; x",
+            "let x: long = [max(1, 2)][0]; x",
+            "let x: float = [1.5][0]; x",
+            "let x: long = [1][0] + 1; x",
+            "let x: long = -[1][0]; x"})
+    @DisplayName("a type that decides the type of what a value is taken from has none")
+    void reached(@NotNull final String body) {
+        assertThat(hints(HEADER + "k = ${ " + body + " }\n")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a value taken from something with a type of its own has one, also with a written type")
+    void taken() {
+        assertThat(hints(HEADER + "script {\nstruct Pt { x: int }\npub fn f(all: List<int>) -> int {\n"
+                + "if all[0] > 1 { let x: int = all[1]; x } else { let x: int = Pt { x: 1 }.x; x }\n}\n}\n"))
+                .containsExactly(X, X);
+    }
+
     @Test
     @DisplayName("a name in a string has none")
     void strings() {
@@ -175,7 +203,7 @@ final class RedundantVariablesTest {
     }
 
     /**
-     * Returns the hints of a file without an error.
+     * Returns the hints of a file without an error, each of which has its change.
      *
      * @param text the file
      * @return the marked text and the message of each hint, in the order of the file
@@ -186,7 +214,7 @@ final class RedundantVariablesTest {
     }
 
     /**
-     * Returns the hints of a file.
+     * Returns the hints of a file, each of which has its change.
      *
      * @param text the file
      * @param errors whether the file has an error on purpose
@@ -208,6 +236,11 @@ final class RedundantVariablesTest {
                     found.add(text.substring(item.range().start(), item.range().end()) + ": " + message);
                 }
             }
+            final CodeActionRequest request = CodeActionRequest.of(fixture.file(), TextRange.of(0, text.length()))
+                    .withOnly(Set.of(CodeActionKind.QUICK_FIX));
+            assertThat(fixture.analysis().codeActions(request, Cancellation.NONE).stream()
+                    .filter(action -> action.title().equals("Inline variable"))).as("the changes for %s", found)
+                    .hasSameSizeAs(found);
         }
         assertThat(isBroken).isEqualTo(errors);
         return found;

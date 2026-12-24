@@ -364,6 +364,23 @@ final class EditorServer implements AutoCloseable {
     }
 
     /**
+     * Counts the messages of a file with one code, also those that {@link Message} leaves out.
+     *
+     * @param file file name inside the workspace
+     * @param code the code
+     * @return how many the server sent last
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    long count(@NotNull final String file, @NotNull final String code) {
+        Objects.requireNonNull(code, "code");
+        synchronized (this.messages) {
+            return Objects.requireNonNull(this.messages.get(this.folder + Objects.requireNonNull(file, "file")),
+                    "the messages of the file").elements().stream().map(JsonFields::requireObject)
+                    .filter(one -> JsonFields.require(one, "code", JsonCodecs.STRING).equals(code)).count();
+        }
+    }
+
+    /**
      * Asks for the quick fixes of a whole file.
      *
      * @param file file name inside the workspace

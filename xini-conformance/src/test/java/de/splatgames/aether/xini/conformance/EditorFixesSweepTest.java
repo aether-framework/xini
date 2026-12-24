@@ -261,7 +261,17 @@ final class EditorFixesSweepTest {
             "a: int = ${ if self.port > 1 { let n = self.port; n } else { 2 } }",
             "a: int = ${ match 1 { 1 => { let n = helper(1); n }, _ => 2 } }",
             "a: int = ${ let n = if self.port > 1 { 3 } else { 4 }; n }",
-            "a: int = ${ if self.port < 1 { 1 }; let n = -self.port; n }");
+            "a: int = ${ if self.port < 1 { 1 }; let n = -self.port; n }",
+            "a = ${ let n: long = [1, 2][0]; n }",
+            "a = ${ let n: long = (1, 2).0; n }",
+            "a = ${ let n: long = [\"a\": 1][\"a\"]; n }",
+            "a = ${ let n: List<long> = [[1]][0]; n }",
+            "a = ${ let n: long = ([1, 2])[0]; n }",
+            "a = ${ let n: long = [max(1, 2)][0]; n }",
+            "a = ${ let n: float = [1.5][0]; n }",
+            "a = ${ let n: long = [1][0] + 1; n }",
+            "a = ${ let n: long = -[1][0]; n }",
+            "script { struct Pt { x: int } }\na = ${ let n: int = Pt { x: 1 }.x; n }");
 
     /**
      * Where the line stands.
@@ -295,6 +305,11 @@ final class EditorFixesSweepTest {
      * Code of the message for {@link #HINT}.
      */
     private static final String HINT_CODE = "XINI2801";
+
+    /**
+     * The code of the hint at a redundant variable, which always has a change.
+     */
+    private static final String REDUNDANT_CODE = "XINI7206";
 
     /**
      * A whole statement, behind the start of a block or another statement.
@@ -638,7 +653,7 @@ final class EditorFixesSweepTest {
      * @param outer the messages of the including file
      * @param actions the quick fixes of the file; behind a change only where it removes something
      * @param values the values of the file, with those of the files it includes
-     * @param foreign the codes of the errors that only the editor shows
+     * @param foreign the codes of the errors that only the editor shows, and of a hint without its change
      * @param results what the scripts give, or how they fail, by path; empty for a file that does not load
      * @param names where the names of the file are declared, by where they stand
      * @author Erik Pförtner
@@ -702,6 +717,9 @@ final class EditorFixesSweepTest {
             // behind a change only the fixes of the same kind count, and only behind one that removes
             final List<EditorServer.Action> actions = change != null && !changesNoResult(change.getKey().title())
                     ? List.of() : new ArrayList<>(server.quickFixes(folder + "/a.xini", text));
+            final boolean isMissing = (change == null || changesNoResult(change.getKey().title()))
+                    && server.count(folder + "/a.xini", REDUNDANT_CODE) != actions.stream()
+                    .filter(action -> action.title().equals("Inline variable")).count();
             if (change == null) {
                 final Matcher statement = STATEMENT.matcher(text.substring(0, text.lastIndexOf("[z]")));
                 while (statement.find()) {
@@ -725,6 +743,9 @@ final class EditorFixesSweepTest {
                     .tryLoad(XiniSource.memory(XiniMemoryFiles.of(files), "a.xini"));
             for (final XiniDiagnostic known : loaded.diagnostics()) {
                 foreign.remove(known.code());
+            }
+            if (isMissing) {
+                foreign.add(REDUNDANT_CODE + " without its change");
             }
             final Map<String, String> values = values(files);
             return new Shown(text, own, above, actions, values, foreign, results(loaded.configOrNull(),

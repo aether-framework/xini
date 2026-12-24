@@ -57,7 +57,8 @@ import java.util.regex.Pattern;
  *
  * <p>There is no hint where the variable may do more than that. Its written type may decide the type of the value, as
  * in {@code let x: long = 5}, or a comment may stand beside it. A document with an error has no hints, because what it
- * uses is not known.
+ * uses is not known. At a key, a value that is only a {@code #define} constant becomes part of the data with the
+ * change, and no script computes it any more.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -327,8 +328,9 @@ final class RedundantVariables {
     /**
      * Reports whether a value has its type without the one that is written at its variable.
      *
-     * <p>A number without a unit, a list and {@code None} take the type that is wanted where they stand. A variable
-     * with a written type may be there for just that, also where the next place wants the same type.
+     * <p>A number without a unit, a list and {@code None} take the type that is wanted where they stand, also when
+     * only a part of them is read, as in {@code [1, 2][0]}. A variable with a written type may be there for just that,
+     * also where the next place wants the same type.
      *
      * @param value the checked value
      * @return whether nothing but the value decides its type; {@code false} where that is not certain
@@ -339,10 +341,12 @@ final class RedundantVariables {
             this.poll();
             switch (open.pop()) {
                 case final HirExpr.Local _, final HirExpr.Constant _, final HirExpr.KeyRead _, final HirExpr.Call _,
-                        final HirExpr.CallMethod _, final HirExpr.CallHost _, final HirExpr.Field _,
-                        final HirExpr.Index _, final HirExpr.Interpolation _, final HirExpr.StructOf _ -> {
+                        final HirExpr.CallMethod _, final HirExpr.CallHost _, final HirExpr.Interpolation _,
+                        final HirExpr.StructOf _ -> {
                     return true;
                 }
+                case final HirExpr.Field field -> open.push(field.receiver());
+                case final HirExpr.Index index -> open.push(index.receiver());
                 case final HirExpr.Literal literal -> {
                     if (PLAIN.contains(literal.type())) {
                         return true;
