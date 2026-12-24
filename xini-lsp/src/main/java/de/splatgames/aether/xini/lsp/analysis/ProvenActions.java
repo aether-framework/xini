@@ -126,8 +126,8 @@ final class ProvenActions {
         for (final FileDiagnostic diagnostic : diagnostics) {
             context.cancellation().checkCancelled();
             for (final Suggestion suggestion : diagnostic.diagnostic().suggestions()) {
-                final Change change = handles(diagnostic.diagnostic(), suggestion)
-                        ? Change.of(context, diagnostic.diagnostic(), suggestion) : null;
+                final Change change = handles(diagnostic.diagnostic(), suggestion) ? proof.guard().one(
+                        () -> Change.of(context, diagnostic.diagnostic(), suggestion)) : null;
                 if (change != null) {
                     changes.computeIfAbsent(change, _ -> new ArrayList<>()).add(diagnostic);
                 }
@@ -139,10 +139,11 @@ final class ProvenActions {
             final Change change = entry.getKey();
             final String type = change.type();
             if (type != null) {
-                if (!proof.yields(change.edits(), type)) {
+                if (!proof.guard().holds(() -> proof.yields(change.edits(), type))) {
                     continue;
                 }
-            } else if (change.title().startsWith(REMOVE) && !proof.holds(change.edits())) {
+            } else if (change.title().startsWith(REMOVE)
+                    && !proof.guard().holds(() -> proof.holds(change.edits()))) {
                 continue;
             }
             final WorkspaceEdit.Builder edit = WorkspaceEdit.builder();

@@ -33,7 +33,7 @@ import java.util.function.LongSupplier;
 /**
  * Offers the changes that need a look at the file: first those that a diagnostic carries and that are checked or laid
  * out, then the repairs of mistakes. Both share one load of the file, one limit of time and the results of the requests
- * before.
+ * before. A change that fails is left out, and the error stream names the exception and its place without its message.
  *
  * <h2>Thread safety</h2>
  * Safe for use by several threads.
@@ -93,10 +93,13 @@ public final class XiniCodeActions implements CodeActionProvider {
         if (!Objects.requireNonNull(request, "request").wants(CodeActionKind.QUICK_FIX) || diagnostics.isEmpty()) {
             return List.of();
         }
+        // the error stream is the log of the server
+        final FixGuard guard = new FixGuard(line -> System.err.println(line));
         try (ChangeProof proof = new ChangeProof(context, new ProofTime(context.text().asString(), this.clock),
-                this.checked)) {
-            final List<CodeAction> actions = new ArrayList<>(ProvenActions.actions(context, proof, diagnostics));
-            actions.addAll(MistakeActions.actions(context, proof, this.including, diagnostics));
+                this.checked, guard)) {
+            final List<CodeAction> actions = new ArrayList<>(
+                    guard.all(() -> ProvenActions.actions(context, proof, diagnostics)));
+            actions.addAll(guard.all(() -> MistakeActions.actions(context, proof, this.including, diagnostics)));
             return List.copyOf(actions);
         }
     }

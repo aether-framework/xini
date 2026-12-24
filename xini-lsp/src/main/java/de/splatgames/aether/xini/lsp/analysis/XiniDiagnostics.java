@@ -57,6 +57,7 @@ import java.util.Set;
  * include, condition, modifier, type and value findings and, for files that request scripts, the script checks, with
  * findings in inactive conditional branches demoted the way the model demotes them. A diagnostic that both checks
  * reach is published once. The host's own parse reports nothing, so no finding is published twice. No script runs.
+ * The load is kept for the requests that follow at the same document, such as the first one for quick fixes.
  *
  * <p>A diagnostic anchored in an included file is published on that file; the host unions the contributions of every
  * open document that includes it and removes equal ones. A document that does not resolve yields no diagnostics.
@@ -139,21 +140,24 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
             }
             return;
         }
-        final XiniEditorLoad load = XiniEditorLoad.open(context);
-        if (!load.isLoaded()) {
-            return;
-        }
         final List<Diagnostic> shown = new ArrayList<>();
         final Set<String> greyed = new HashSet<>();
-        final boolean isUnread = load.leavesScriptsUnread();
-        for (final Diagnostic diagnostic : shown(load, cancellation)) {
-            if (isUnread && diagnostic.code() == XiniLspCodes.UNUSED_NAME) {
-                // a script that is not read may hold the use, or an error that leaves the use open
-                continue;
+        final boolean isUnread;
+        // the requests at the document go on with this load
+        try (XiniEditorLoad load = XiniEditorLoad.openShared(context, context.path())) {
+            if (!load.isLoaded()) {
+                return;
             }
-            final Diagnostic translated = HostDiagnostics.translate(diagnostic, load);
-            shown.add(translated);
-            greyed.add(place(translated));
+            isUnread = load.leavesScriptsUnread();
+            for (final Diagnostic diagnostic : shown(load, cancellation)) {
+                if (isUnread && diagnostic.code() == XiniLspCodes.UNUSED_NAME) {
+                    // a script that is not read may hold the use, or an error that leaves the use open
+                    continue;
+                }
+                final Diagnostic translated = HostDiagnostics.translate(diagnostic, load);
+                shown.add(translated);
+                greyed.add(place(translated));
+            }
         }
         // text that does nothing is grey as a help, so it is greyed also where the library checks no script
         if (isUnread) {
