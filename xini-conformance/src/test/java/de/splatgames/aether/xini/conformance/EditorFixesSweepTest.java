@@ -192,7 +192,11 @@ final class EditorFixesSweepTest {
             "a: int = ${ for x in asdasd { let n = x; } 1 }", "a: string = ${ \"x ${ asdasd } y\" }",
             "script { enum Kind { Old } struct Bag { w: int } }\na: int = ${ let k = Kind::New; 1 }\n"
                     + "b: int = ${ Bag { w: 1 }.h }\nc: int = ${ Bag { w: 1 }.half(2) }",
-            "a: int? = ${ null }", "script { const F: Vigour = 1vp; }");
+            "a: int? = ${ null }", "script { const F: Vigour = 1vp; }",
+            "a: Zone = 1", "a: Zone = 5km", "a: Zone?", "a: Zone = { b = 1 }", "a: Moode = Fast",
+            "a: int = ${ \"x\".half(2) }", "script { struct Bag { w: int } }\na: int = ${ Bag::new(1).w }",
+            "script { enum Kind { Old } fn kind(k: Kind) -> int = match k { Kind::Old => 1 }; }\n"
+                    + "a: int = ${ kind(Kind::New) }");
 
     /**
      * Where the line stands.

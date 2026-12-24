@@ -259,6 +259,10 @@ class XiniBracketSweepTest extends EditorTest {
     @CsvSource(quoteCharacter = '\0', delimiter = '~', textBlock = """
             k = |^1,^2^]^                                          ~ [
             k = ${ f|^1,^2^) }^                                    ~ (
+            k = [^| 1 ],^[ 2 ]^]^                                  ~ [
+            k = [^1, | 2 ],^3^]^                                   ~ [
+            k = ${^f(^g| 1 ),^2^) }^                               ~ (
+            fn a() -> int {^if b | 1 }^2^}^                        ~ {
             fn a() -> int |^1^}^                                   ~ {
             fn a() -> int |^if b {^    1^} else { 2 }^}^           ~ {
             fn a() -> int |^b^    + 1^}^                           ~ {

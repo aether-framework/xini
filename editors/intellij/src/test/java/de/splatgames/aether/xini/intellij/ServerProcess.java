@@ -180,8 +180,8 @@ final class ServerProcess implements AutoCloseable {
      * @throws IOException if the server does not answer
      */
     @NotNull
-    private String ask(@NotNull final String uri, @NotNull final String text, @NotNull final String method,
-                       @NotNull final String more) throws IOException {
+    String ask(@NotNull final String uri, @NotNull final String text, @NotNull final String method,
+               @NotNull final String more) throws IOException {
         final String document = "{\"uri\":\"" + uri + "\"";
         this.send("{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didOpen\",\"params\":{\"textDocument\":" + document
                 + ",\"languageId\":\"xini\",\"version\":1,\"text\":" + quoted(text) + "}}}");

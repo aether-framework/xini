@@ -31,14 +31,21 @@ import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.progress.EmptyProgressIndicator;
 import com.intellij.openapi.progress.ProcessCanceledException;
+import com.intellij.openapi.progress.ProgressIndicator;
+import com.intellij.openapi.progress.ProgressManager;
+import com.intellij.openapi.progress.Task;
+import com.intellij.openapi.progress.impl.BackgroundableProcessIndicator;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.util.Key;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.platform.lsp.api.LspClient;
+import com.intellij.util.text.CharArrayUtil;
 import de.splatgames.aether.xini.intellij.XiniServerFiles;
 import de.splatgames.aether.xini.intellij.overrides.XiniOverridesServer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -60,6 +67,19 @@ final class XiniFormattingTask implements AsyncDocumentFormattingService.Formatt
      */
     @NotNull
     private static final String COMMAND = "Reformat Code";
+
+    /**
+     * Blanks and line ends that can end a text.
+     */
+    @NotNull
+    private static final String SPACE = " \t\n";
+
+    /**
+     * The last task that a user started for a document. The reference is weak, because a document can outlive its
+     * editor.
+     */
+    @NotNull
+    private static final Key<WeakReference<XiniFormattingTask>> LAST = Key.create("xini.formatting.last");
 
     /**
      * Request of the platform.
@@ -154,6 +174,24 @@ final class XiniFormattingTask implements AsyncDocumentFormattingService.Formatt
         this.width = width;
         this.blanks = blanks;
         this.waits = waits;
+        if (asked != null) {
+            final WeakReference<XiniFormattingTask> last = document.getUserData(LAST);
+            final XiniFormattingTask earlier = last == null ? null : last.get();
+            if (earlier != null) {
+                // It may still wait for the server. Of two that change the text the second one finds it changed.
+                earlier.cancel();
+            }
+            document.putUserData(LAST, new WeakReference<>(this));
+        }
+    }
+
+    /**
+     * Reports whether nobody needs the answer any more.
+     *
+     * @return whether the task was stopped or replaced by a newer one, or its editor is closed
+     */
+    boolean isStopped() {
+        return this.cancelled.get() || this.asked != null && this.asked.isDisposed();
     }
 
     /**
@@ -184,18 +222,32 @@ final class XiniFormattingTask implements AsyncDocumentFormattingService.Formatt
      * Waits for a server and formats the text.
      *
      * <p>A server starts only when no dialog of the platform is open, and the progress of this very request can be one.
-     * A user who waits for the text therefore gets it a moment after the request has ended.
+     * A user who waits for the text therefore gets it a moment after the request has ended, and can stop the wait in
+     * the status bar.
      */
     private void format() {
         final XiniServerFiles servers = XiniServerFiles.of(this.request.getContext().getProject());
-        final LspClient client = servers.awaitAny(this.cancelled::get);
-        if (client != null || this.cancelled.get() || this.asked == null || this.waits) {
+        final LspClient client = servers.awaitAny(this::isStopped);
+        if (client != null || this.isStopped() || this.asked == null || this.waits) {
             this.format(client);
             return;
         }
         this.answer(null);
-        ApplicationManager.getApplication().executeOnPooledThread(
-                () -> this.format(servers.awaitAny(this.cancelled::get)));
+        final Project project = this.request.getContext().getProject();
+        final Task.Backgroundable wait =
+                new Task.Backgroundable(project, "Waiting for the XINI language server", true) {
+                    @Override
+                    public void run(@NotNull final ProgressIndicator indicator) {
+                        final LspClient started = servers.awaitAny(
+                                () -> indicator.isCanceled() || XiniFormattingTask.this.isStopped());
+                        indicator.checkCanceled();
+                        XiniFormattingTask.this.format(started);
+                    }
+                };
+        // An IDE without a screen would run the task on the dispatch thread, which the start of the server needs.
+        ApplicationManager.getApplication().invokeLater(() -> ProgressManager.getInstance()
+                .runProcessWithProgressAsynchronously(wait, new BackgroundableProcessIndicator(wait)),
+                this.modality, project.getDisposed());
     }
 
     /**
@@ -204,7 +256,7 @@ final class XiniFormattingTask implements AsyncDocumentFormattingService.Formatt
      * @param client the client of the server, or {@code null} when none runs
      */
     private void format(@Nullable final LspClient client) {
-        if (this.cancelled.get()) {
+        if (this.isStopped()) {
             this.answer(null);
             return;
         }
@@ -226,7 +278,7 @@ final class XiniFormattingTask implements AsyncDocumentFormattingService.Formatt
         this.answer(null);
         if (changed) {
             this.say(message, layout.reason() != null);
-        } else if (!this.cancelled.get()) {
+        } else if (!this.isStopped()) {
             this.say("Not formatted: the text changed in the meantime", true);
         }
     }
@@ -241,7 +293,7 @@ final class XiniFormattingTask implements AsyncDocumentFormattingService.Formatt
         final Project project = this.request.getContext().getProject();
         final AtomicBoolean changed = new AtomicBoolean();
         ApplicationManager.getApplication().invokeAndWait(() -> {
-            if (project.isDisposed() || this.cancelled.get()
+            if (project.isDisposed() || this.isStopped()
                     || this.document.getModificationStamp() != this.stamp) {
                 return;
             }
@@ -329,6 +381,29 @@ final class XiniFormattingTask implements AsyncDocumentFormattingService.Formatt
      */
     @NotNull
     static List<Change> changes(@NotNull final String before, @NotNull final String after) {
+        final int end = CharArrayUtil.shiftBackward(before, before.length() - 1, SPACE) + 1;
+        final int last = CharArrayUtil.shiftBackward(after, after.length() - 1, SPACE) + 1;
+        final List<Change> changes = new ArrayList<>(inner(before.substring(0, end), after.substring(0, last)));
+        if (!before.substring(end).equals(after.substring(last))) {
+            // The comparison counts lines, and the one behind the last line end has no text to replace.
+            changes.add(new Change(end, before.length(), after.substring(last)));
+        }
+        final StringBuilder text = new StringBuilder(before);
+        for (final Change change : changes.reversed()) {
+            text.replace(change.start(), change.end(), change.text());
+        }
+        return after.contentEquals(text) ? changes : List.of(new Change(0, before.length(), after));
+    }
+
+    /**
+     * Returns the places at which two texts differ that do not end with a blank or a line end.
+     *
+     * @param before the text of the document
+     * @param after the formatted text
+     * @return the changes in the order of the text; they can miss the line end in front of a new or removed last line
+     */
+    @NotNull
+    private static List<Change> inner(@NotNull final String before, @NotNull final String after) {
         final List<Change> changes = new ArrayList<>();
         try {
             for (final LineFragment lines : ComparisonManager.getInstance().compareLinesInner(before, after,

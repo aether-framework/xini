@@ -25,10 +25,12 @@ import de.splatgames.aether.xini.lsp.analysis.MistakeFixes.Proposal;
 import de.splatgames.aether.xini.script.name.UseSite;
 import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import de.splatgames.aether.xini.syntax.view.script.declaration.FieldDeclView;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -111,6 +113,24 @@ final class NameFixes {
      * How the note about the word for no value of another language begins.
      */
     private static final String EMPTY = "the empty value is ";
+
+    /**
+     * The patterns that can bind a name.
+     */
+    @NotNull
+    private static final Set<XiniKind> PATTERNS = Set.of(XiniKind.BINDING_PATTERN, XiniKind.NAME_PATTERN,
+            XiniKind.FIELD_PATTERN);
+
+    /**
+     * What a comment in a script begins with.
+     */
+    @NotNull
+    private static final Pattern SCRIPT_COMMENT = Pattern.compile("//|/\\*");
+
+    /**
+     * The name that no function can have.
+     */
+    private static final String RESERVED = "new";
 
     /**
      * Makes the edits.
@@ -212,7 +232,7 @@ final class NameFixes {
                     : List.of(this.fixes.item(name, title("function", name.text()), declared));
         }
         if (parent != null && isTarget(use)) {
-            return this.assigned(name, parent);
+            return this.variables(name, use, null);
         }
         final String known = this.type(use);
         final String type = known == null ? ANY : known;
@@ -257,48 +277,47 @@ final class NameFixes {
     }
 
     /**
-     * Declares a variable where it is assigned.
+     * Declares a variable for all uses of a name in the function.
+     *
+     * <p>One that is only read stands in the innermost block that holds all uses. One that is written becomes a
+     * {@code let} at its first value when every other use follows in the same block. Else it stands before the
+     * outermost statement, so that a branch or a round of a loop writes to it and the code behind reads it.
      *
      * @param name the name
-     * @param assignment the assignment
-     * @return the proposals, of which the first one that fits counts
-     */
-    @NotNull
-    private List<@Nullable Proposal> assigned(@NotNull final SyntaxToken name, @NotNull final SyntaxNode assignment) {
-        final String title = title("local variable", name.text());
-        final int start = assignment.range().start();
-        final SyntaxToken operator = name.nextToken();
-        if (operator != null && operator.text().equals("=")) {
-            return List.of(new Proposal(title, List.of(this.fixes.insert(start, "let "))),
-                    new Proposal(title, List.of(this.fixes.insert(start, "let mut "))));
-        }
-        final String type = this.assignedType(assignment);
-        return List.of(this.before(assignment, title, "let mut " + name.text() + ": " + (type == null ? ANY : type)
-                + " = " + TODO + ";"));
-    }
-
-    /**
-     * Declares a variable in front of the statement that uses it.
-     *
-     * @param name the name
-     * @param use the use
+     * @param use one use
      * @param type the type that the place asks for, or {@code null} for any
      * @return the proposals, of which the first one that fits counts; none without a place for a statement
      */
     @NotNull
     private List<@Nullable Proposal> variables(@NotNull final SyntaxToken name, @NotNull final SyntaxNode use,
                                                @Nullable final String type) {
-        SyntaxNode statement = use;
-        while (statement.parent() != null && !isBody(statement.parent())) {
-            if (XiniKind.of(statement.kind()) == XiniKind.FN_DECL) {
-                return List.of();
-            }
-            statement = statement.parent();
-        }
-        if (statement.parent() == null) {
+        final List<SyntaxNode> bodies = bodies(use);
+        if (bodies.isEmpty()) {
             return List.of();
         }
+        final List<SyntaxNode> uses = this.uses(bodies.getLast(), use, name.text());
+        final SyntaxNode first = uses.getFirst();
+        final SyntaxNode shared = bodies.stream().filter(body -> uses.stream().allMatch(one -> isIn(one, body)))
+                .findFirst().orElseGet(bodies::getLast);
         final String title = title("local variable", name.text());
+        if (uses.stream().anyMatch(NameFixes::isTarget)) {
+            final SyntaxNode assignment = Objects.requireNonNull(first.parent());
+            final SyntaxToken operator = Objects.requireNonNull(first.lastToken()).nextToken();
+            if (isTarget(first) && shared.equals(assignment.parent()) && operator != null
+                    && operator.text().equals("=") && uses.stream().filter(one -> isIn(one, assignment)).count() == 1) {
+                final int start = assignment.range().start();
+                return List.of(new Proposal(title, List.of(this.fixes.insert(start, "let "))),
+                        new Proposal(title, List.of(this.fixes.insert(start, "let mut "))));
+            }
+            String written = null;
+            for (final SyntaxNode one : uses) {
+                written = written != null ? written
+                        : isTarget(one) ? this.assignedType(Objects.requireNonNull(one.parent())) : this.type(one);
+            }
+            return List.of(this.before(statement(bodies.getLast(), first), title,
+                    "let mut " + name.text() + ": " + (written == null ? ANY : written) + " = " + TODO + ";"));
+        }
+        final SyntaxNode statement = statement(shared, first);
         final Proposal typed = this.before(statement, title,
                 "let " + name.text() + ": " + (type == null ? ANY : type) + " = " + TODO + ";");
         final Proposal open = this.before(statement, title, "let " + name.text() + " = " + TODO + ";");
@@ -307,6 +326,73 @@ final class NameFixes {
         final boolean isOpen = type == null && (parent == XiniKind.EXPR_STMT || parent == XiniKind.LET_STMT
                 || parent == XiniKind.BLOCK_EXPR);
         return isOpen ? List.of(open, typed) : List.of(typed, open);
+    }
+
+    /**
+     * Collects the blocks around an expression, up to the function or the value of the key.
+     *
+     * @param use the expression
+     * @return the blocks, the innermost first
+     */
+    @NotNull
+    private static List<SyntaxNode> bodies(@NotNull final SyntaxNode use) {
+        final List<SyntaxNode> bodies = new ArrayList<>();
+        for (SyntaxNode node = use.parent(); node != null && !node.kind().equals(XiniKind.FN_DECL.kind());
+                node = node.parent()) {
+            if (isBody(node)) {
+                bodies.add(node);
+            }
+        }
+        return bodies;
+    }
+
+    /**
+     * Collects the uses of a name that a declaration in a block could serve.
+     *
+     * @param body the block
+     * @param use one use in it
+     * @param name the name
+     * @return the uses that have no declaration yet, in the order of the text
+     */
+    @NotNull
+    private List<SyntaxNode> uses(@NotNull final SyntaxNode body, @NotNull final SyntaxNode use,
+                                  @NotNull final String name) {
+        final List<SyntaxNode> uses = new ArrayList<>();
+        for (final SyntaxNode node : body.descendants()) {
+            if (node.kind().equals(XiniKind.NAME_EXPR.kind()) && node.text().strip().equals(name)
+                    && (node.equals(use) || !isValue(this.proof.type(node.range())))) {
+                uses.add(node);
+            }
+        }
+        uses.sort(Comparator.comparingInt(node -> node.range().start()));
+        return uses;
+    }
+
+    /**
+     * Finds the statement of a block that holds an expression.
+     *
+     * @param body the block
+     * @param use the expression, which stands in the block
+     * @return the statement
+     */
+    @NotNull
+    private static SyntaxNode statement(@NotNull final SyntaxNode body, @NotNull final SyntaxNode use) {
+        SyntaxNode statement = use;
+        while (!body.equals(statement.parent())) {
+            statement = Objects.requireNonNull(statement.parent());
+        }
+        return statement;
+    }
+
+    /**
+     * Reports whether a node stands in another one.
+     *
+     * @param node the node
+     * @param outer the other one
+     * @return whether its range is a part of the other range
+     */
+    private static boolean isIn(@NotNull final SyntaxNode node, @NotNull final SyntaxNode outer) {
+        return outer.range().start() <= node.range().start() && node.range().end() <= outer.range().end();
     }
 
     /**
@@ -333,10 +419,17 @@ final class NameFixes {
      *
      * @param name the name
      * @param type the type
-     * @return the proposal, or {@code null} without a place
+     * @return the proposal, or {@code null} without a place, and when a pattern binds the name, which would compare
+     *         with the constant from then on
      */
     @Nullable
     private Proposal constant(@NotNull final SyntaxToken name, @NotNull final String type) {
+        for (final SyntaxNode node : Objects.requireNonNull(this.fixes.root()).descendants()) {
+            if (PATTERNS.contains(XiniKind.of(node.kind()))
+                    && node.tokens().stream().anyMatch(token -> token.text().equals(name.text()))) {
+                return null;
+            }
+        }
         final UseSite site = this.fixes.useSite();
         return site == null ? null : new Proposal(title("constant", name.text()), List.of(this.fixes.insert(
                 site.offset(), site.before() + "const " + name.text() + ": " + type + " = " + TODO + ";"
@@ -373,7 +466,7 @@ final class NameFixes {
             return null;
         }
         final List<TextEdit> edits = new ArrayList<>();
-        edits.add(this.appended(list, name.text() + ": " + type));
+        edits.addAll(this.appended(list, name.text() + ": " + type));
         for (final SyntaxNode node : root.descendants()) {
             for (final SyntaxToken token : node.tokens()) {
                 if (!token.text().equals(called.text()) || token.range().equals(called.range())) {
@@ -387,7 +480,7 @@ final class NameFixes {
                 }
                 final boolean isInside = function.range().start() <= token.range().start()
                         && token.range().end() <= function.range().end();
-                edits.add(this.appended(arguments, isInside ? name.text() : TODO));
+                edits.addAll(this.appended(arguments, isInside ? name.text() : TODO));
             }
         }
         return new Proposal(title("parameter", name.text()), edits, isKey ? called.text() : null);
@@ -461,7 +554,7 @@ final class NameFixes {
                     this.fixes.insert(call.range().end(), "; " + TODO + " }"));
             final List<@Nullable String> types = this.proof.types(alone,
                     arguments.stream().map(SyntaxNode::range).toList());
-            final Set<String> taken = new HashSet<>();
+            final Set<String> taken = new HashSet<>(Set.of(self.substring(0, Math.max(0, self.indexOf(':')))));
             for (int index = 0; index < arguments.size(); index++) {
                 parameters.append(parameters.isEmpty() ? "" : ", ").append(parameter(arguments.get(index), taken))
                         .append(": ").append(isValue(types.get(index)) ? types.get(index) : ANY);
@@ -510,36 +603,121 @@ final class NameFixes {
         }
         final SyntaxNode type = this.declaration(owner);
         if (type == null) {
-            return List.of();
+            return use.kind().equals(XiniKind.METHOD_CALL_EXPR.kind()) ? this.beside(name, use, owner) : List.of();
         }
         final String place = "' in '" + MistakeFixes.shown(owner) + "'";
         final String shown = MistakeFixes.shown(name.text());
         final SyntaxNode call = use.kind().equals(XiniKind.METHOD_CALL_EXPR.kind()) ? use : use.parent();
-        final boolean isStatic = use.kind().equals(XiniKind.NAME_EXPR.kind());
+        final boolean isStatic = use.kind().equals(XiniKind.NAME_EXPR.kind())
+                || use.kind().equals(XiniKind.NAME_PATTERN.kind());
         if (call != null && (!isStatic && call.equals(use)
                 || isStatic && call.kind().equals(XiniKind.CALL_EXPR.kind()) && use.equals(call.firstChild()))) {
+            if (isStatic && name.text().equals(RESERVED)) {
+                return this.literal(owner, type, call);
+            }
             final String declared = this.function(name.text(), call, isStatic ? "" : "self", isStatic ? owner : ANY);
             return declared == null ? List.of()
                     : List.of(this.method(owner, type, "Create " + (isStatic ? "function" : "method") + " '" + shown
                     + place, declared));
         }
         if (isStatic && type.kind().equals(XiniKind.ENUM_DECL.kind())) {
-            return List.of(new Proposal("Create variant '" + shown + place,
-                    List.of(this.part(type, XiniKind.VARIANT, name.text())), owner));
+            return List.of(this.variant(type, "Create variant '" + shown + place, name.text(), owner));
         }
         if (!use.kind().equals(XiniKind.FIELD_EXPR.kind()) || !type.kind().equals(XiniKind.STRUCT_DECL.kind())) {
             return List.of();
         }
         final String known = isTarget(use) ? this.assignedType(Objects.requireNonNull(use.parent())) : this.type(use);
         final List<TextEdit> edits = new ArrayList<>();
-        edits.add(this.part(type, XiniKind.FIELD_DECL, name.text() + ": " + (known == null ? ANY : known)));
+        edits.addAll(this.part(type, XiniKind.FIELD_DECL, name.text() + ": " + (known == null ? ANY : known)));
         for (final SyntaxNode node : Objects.requireNonNull(this.fixes.root()).descendants()) {
             final SyntaxNode made = node.kind().equals(XiniKind.STRUCT_EXPR.kind()) ? node.firstChild() : null;
             if (made != null && made.text().strip().equals(owner)) {
-                edits.add(this.part(node, XiniKind.FIELD_INIT, name.text() + ": " + TODO));
+                edits.addAll(this.part(node, XiniKind.FIELD_INIT, name.text() + ": " + TODO));
             }
         }
         return List.of(new Proposal("Create field '" + shown + place, edits, owner));
+    }
+
+    /**
+     * Adds a variant to an enum, and an arm to every {@code match} that lacks one then.
+     *
+     * @param type the declaration of the enum
+     * @param title the title without the arms
+     * @param variant the name of the variant
+     * @param owner the name of the enum
+     * @return the proposal
+     */
+    @NotNull
+    private Proposal variant(@NotNull final SyntaxNode type, @NotNull final String title, @NotNull final String variant,
+                             @NotNull final String owner) {
+        final List<TextEdit> edits = new ArrayList<>(this.part(type, XiniKind.VARIANT, variant));
+        boolean hasMatch = false;
+        for (final SyntaxNode node : Objects.requireNonNull(this.fixes.root()).descendants()) {
+            hasMatch |= node.kind().equals(XiniKind.MATCH_EXPR.kind());
+        }
+        final List<TextEdit> arms = hasMatch && this.proof.time().allows(2) ? this.proof.arms(edits) : List.of();
+        edits.addAll(arms);
+        return new Proposal(arms.isEmpty() ? title : title + " and the missing arms", edits, owner);
+    }
+
+    /**
+     * Writes a struct value for a call of {@code new}, which no function can be called.
+     *
+     * @param owner the name of the struct
+     * @param type its declaration
+     * @param call the call
+     * @return the proposal with the arguments in the order of the fields, or none when there are more arguments than
+     *         fields, for an enum and for a call with a comment
+     */
+    @NotNull
+    private List<@Nullable Proposal> literal(@NotNull final String owner, @NotNull final SyntaxNode type,
+                                             @NotNull final SyntaxNode call) {
+        final SyntaxNode list = call.child(XiniKind.ARG_LIST.kind());
+        final List<SyntaxNode> arguments = list == null ? List.of() : list.children();
+        final List<String> fields = new ArrayList<>();
+        for (final SyntaxNode child : type.children()) {
+            final SyntaxToken field = child.kind().equals(XiniKind.FIELD_DECL.kind())
+                    ? new FieldDeclView(child).nameToken() : null;
+            if (field != null) {
+                fields.add(field.text() + ": " + (fields.size() < arguments.size()
+                        ? arguments.get(fields.size()).text().strip() : TODO));
+            }
+        }
+        if (!type.kind().equals(XiniKind.STRUCT_DECL.kind()) || arguments.size() > fields.size()
+                || SCRIPT_COMMENT.matcher(call.text()).find()) {
+            return List.of();
+        }
+        final String value = owner + (fields.isEmpty() ? " { }" : " { " + String.join(", ", fields) + " }");
+        return List.of(new Proposal("Change to `" + MistakeFixes.shown(value) + "`",
+                List.of(this.fixes.replace(call.range(), value))));
+    }
+
+    /**
+     * Declares a function for a method of a type that is not declared in this file, which can have no method here. The
+     * function gets the value before the dot as its first argument.
+     *
+     * @param name the name of the method
+     * @param call the call
+     * @param type the type of the value before the dot
+     * @return the proposal, or none when no declaration can name that type
+     */
+    @NotNull
+    private List<@Nullable Proposal> beside(@NotNull final SyntaxToken name, @NotNull final SyntaxNode call,
+                                            @NotNull final String type) {
+        final SyntaxNode receiver = Objects.requireNonNull(call.firstChild());
+        final SyntaxNode list = call.child(XiniKind.ARG_LIST.kind());
+        final String declared = !isValue(type) || list == null || this.isLeftOut(name.text()) ? null
+                : this.function(name.text(), call, parameter(receiver, new HashSet<>()) + ": " + type, ANY);
+        final Proposal item = declared == null ? null
+                : this.fixes.item(name, title("function", name.text()), declared);
+        if (item == null) {
+            return List.of();
+        }
+        final List<TextEdit> edits = new ArrayList<>(item.edits());
+        edits.add(this.fixes.insert(receiver.range().start(), name.text() + "("));
+        edits.add(this.fixes.replace(TextRange.of(receiver.range().end(), list.range().start() + 1),
+                list.children().isEmpty() ? "" : ", "));
+        return List.of(new Proposal(item.title(), edits));
     }
 
     /**
@@ -633,45 +811,53 @@ final class NameFixes {
     }
 
     /**
-     * Adds a part between the braces of a type or a value.
+     * Adds a part between the braces of a type or a value, behind the comment of the last one.
      *
      * @param owner the type or the value
      * @param kind the kind of the parts
      * @param part the source of the new part
-     * @return the edit
+     * @return the edits
      */
     @NotNull
-    private TextEdit part(@NotNull final SyntaxNode owner, @NotNull final XiniKind kind, @NotNull final String part) {
+    private List<TextEdit> part(@NotNull final SyntaxNode owner, @NotNull final XiniKind kind,
+                                @NotNull final String part) {
         SyntaxNode last = null;
         for (final SyntaxNode child : owner.children()) {
             last = child.kind().equals(kind.kind()) ? child : last;
         }
         final String text = this.fixes.text();
+        final int open = text.indexOf('{', owner.range().start()) + 1;
+        final List<TextEdit> commented = this.fixes.behindComment(last == null ? null : last.range(), open, part);
+        if (!commented.isEmpty()) {
+            return commented;
+        }
         if (last == null) {
-            final int open = text.indexOf('{', owner.range().start()) + 1;
-            return this.fixes.insert(open, " " + part + (text.startsWith("}", open) ? " " : ""));
+            return List.of(this.fixes.insert(open, " " + part + (text.startsWith("}", open) ? " " : "")));
         }
         final int start = last.range().start();
         final String indentation = text.substring(this.fixes.lineStart(start), start);
-        return this.fixes.insert(last.range().end(), "," + (indentation.isBlank()
-                ? TextFixes.terminatorAt(text, TextFixes.lineEnd(text, start)) + indentation : " ") + part);
+        return List.of(this.fixes.insert(last.range().end(), "," + (indentation.isBlank()
+                ? TextFixes.terminatorAt(text, TextFixes.lineEnd(text, start)) + indentation : " ") + part));
     }
 
     /**
-     * Adds an element at the end of a list in parentheses.
+     * Adds an element at the end of a list in parentheses, behind the comment of the last one.
      *
      * @param list the list
      * @param element the source of the element
-     * @return the edit
+     * @return the edits
      */
     @NotNull
-    private TextEdit appended(@NotNull final SyntaxNode list, @NotNull final String element) {
-        final String text = this.fixes.text();
+    private List<TextEdit> appended(@NotNull final SyntaxNode list, @NotNull final String element) {
         final SyntaxToken close = Objects.requireNonNull(list.lastToken());
         final SyntaxToken previous = Objects.requireNonNull(close.previousToken());
         final boolean isFirst = previous.text().equals("(");
         final boolean isEnded = previous.text().equals(",");
-        return this.fixes.insert(previous.range().end(), isFirst ? element : isEnded ? " " + element : ", " + element);
+        final List<TextEdit> commented = this.fixes.behindComment(
+                isFirst || list.children().isEmpty() ? null : list.children().getLast().range(),
+                previous.range().end(), element);
+        return !commented.isEmpty() ? commented : List.of(this.fixes.insert(previous.range().end(),
+                isFirst ? element : isEnded ? " " + element : ", " + element));
     }
 
     /**
@@ -744,7 +930,7 @@ final class NameFixes {
      * @param type the type, or {@code null}
      * @return whether it has values and is known in all its parts
      */
-    private static boolean isValue(@Nullable final String type) {
+    static boolean isValue(@Nullable final String type) {
         return type != null && !type.equals("()") && !type.equals("never") && type.indexOf('{') < 0;
     }
 

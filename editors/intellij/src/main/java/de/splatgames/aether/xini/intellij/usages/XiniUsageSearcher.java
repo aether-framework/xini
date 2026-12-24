@@ -16,7 +16,6 @@
 
 package de.splatgames.aether.xini.intellij.usages;
 
-import com.intellij.find.usages.api.PsiUsage;
 import com.intellij.find.usages.api.Usage;
 import com.intellij.find.usages.api.UsageSearchParameters;
 import com.intellij.find.usages.api.UsageSearcher;
@@ -28,6 +27,7 @@ import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.TextRange;
+import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.platform.lsp.api.LspClient;
 import com.intellij.psi.PsiFile;
@@ -49,8 +49,8 @@ import java.util.TreeSet;
  * Finds the uses of a declared name with the language server.
  *
  * <p>The declaration itself is left out of the answer, so that a name with one use leads straight to it. While the
- * server starts, the search waits for it. When it cannot ask or gets no answer it says why, because the platform would
- * report a name without uses.
+ * server starts, the search waits for it. When it cannot ask, gets no answer or gets an incomplete one it says why,
+ * because the platform would report a name without uses.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -134,52 +134,60 @@ public final class XiniUsageSearcher implements UsageSearcher {
             final VirtualFile file = this.name.file().getViewProvider().getVirtualFile();
             final LspClient client = files.await(file);
             if (client == null) {
-                tell(project, files.reason(file, "Search again"));
+                this.tell(files.reason(file, "Search again"), true);
                 return true;
             }
             final int offset = ReadAction.compute(() -> this.name.range().getStartOffset() + this.name.caret());
             for (int attempt = 0; attempt < ATTEMPTS; attempt++) {
                 final int[] place = ReadAction.compute(() -> place(this.name.file(), offset));
-                final List<XiniOverridesServer.Use> uses = place == null ? null
+                final XiniOverridesServer.Uses uses = place == null ? null
                         : XiniOverridesServer.uses(client, file, place[0], place[1]);
-                // An answer has at least the declaration. Without it the server found no name at this place.
-                if (uses != null && !uses.isEmpty()) {
+                // A complete answer has at least the declaration. Without it the server found no name at this place.
+                if (uses != null && (!uses.places().isEmpty() || uses.reason() != null)) {
                     return this.show(client, uses, consumer);
                 }
                 ProgressManager.checkCanceled();
                 TimeoutUtil.sleep(PAUSE);
             }
-            tell(project, "The XINI language server gave no answer for this name, so uses may be missing. "
-                    + "Search again in a moment.");
+            this.tell("The XINI language server gave no answer for this name, so uses may be missing. "
+                    + "Search again in a moment.", true);
             return true;
         }
 
         /**
-         * Passes on the uses without the declaration, and names the files that cannot be shown.
+         * Passes on the uses without the declaration, and says which are missing.
          *
          * @param client client of the server
-         * @param uses places from the server
+         * @param uses answer of the server
          * @param consumer takes the uses until it has enough
          * @return whether the consumer took all of them
          */
-        private boolean show(@NotNull final LspClient client, @NotNull final List<XiniOverridesServer.Use> uses,
+        private boolean show(@NotNull final LspClient client, @NotNull final XiniOverridesServer.Uses uses,
                              @NotNull final Processor<? super Usage> consumer) {
             final Set<String> missing = new TreeSet<>();
-            for (final XiniOverridesServer.Use use : uses) {
+            boolean none = true;
+            boolean more = true;
+            for (final XiniOverridesServer.Use use : uses.places()) {
                 ProgressManager.checkCanceled();
                 final VirtualFile file = XiniServerFiles.find(client, use.address());
-                final PsiUsage shown = ReadAction.compute(() -> usage(this.parameters.getProject(), file, use));
+                final XiniUse shown = ReadAction.compute(() -> usage(this.parameters.getProject(), file, use));
                 if (shown == null) {
                     missing.add(use.address().substring(use.address().lastIndexOf('/') + 1));
-                } else if (!ReadAction.compute(() -> this.isDeclaration(shown) || consumer.process(shown))) {
-                    return false;
+                } else if (!ReadAction.compute(() -> this.isDeclaration(shown))) {
+                    none = false;
+                    more = ReadAction.compute(() -> consumer.process(shown));
+                    if (!more) {
+                        break;
+                    }
                 }
             }
             if (!missing.isEmpty()) {
-                tell(this.parameters.getProject(),
-                        "There are more uses in files that cannot be shown: " + String.join(", ", missing));
+                this.tell("There are more uses in files that cannot be shown: " + String.join(", ", missing), none);
             }
-            return true;
+            if (uses.reason() != null) {
+                this.tell(uses.reason(), none);
+            }
+            return more;
         }
 
         /**
@@ -207,8 +215,8 @@ public final class XiniUsageSearcher implements UsageSearcher {
          * @return the use, or {@code null} when the file or the place in it is missing
          */
         @Nullable
-        private static PsiUsage usage(@NotNull final Project project, @Nullable final VirtualFile found,
-                                      @NotNull final XiniOverridesServer.Use use) {
+        private static XiniUse usage(@NotNull final Project project, @Nullable final VirtualFile found,
+                                     @NotNull final XiniOverridesServer.Use use) {
             final PsiFile file = found == null || !found.isValid() ? null
                     : PsiManager.getInstance(project).findFile(found);
             if (file == null || use.endLine() >= file.getFileDocument().getLineCount()) {
@@ -218,18 +226,23 @@ public final class XiniUsageSearcher implements UsageSearcher {
             final int start = document.getLineStartOffset(use.line()) + use.character();
             final int end = document.getLineStartOffset(use.endLine()) + use.endCharacter();
             return start > end || end > document.getTextLength() ? null
-                    : PsiUsage.textUsage(file, new TextRange(start, end));
+                    : new XiniUse(file, new TextRange(start, end), use.inactive());
         }
 
         /**
-         * Shows a message about a search without an answer.
+         * Shows why uses may be missing.
          *
-         * @param project the project
          * @param message the message
+         * @param none whether the search found no use, which the platform would report as a name without uses
          */
-        private static void tell(@NotNull final Project project, @NotNull final String message) {
+        private void tell(@NotNull final String message, final boolean none) {
+            final Project project = this.parameters.getProject();
             NotificationGroupManager.getInstance().getNotificationGroup("XINI")
-                    .createNotification(message, NotificationType.WARNING).notify(project);
+                    .createNotification(StringUtil.escapeXmlEntities(message), NotificationType.WARNING)
+                    .notify(project);
+            if (none) {
+                XiniNoUsesHint.replace(this.name.file().getViewProvider().getVirtualFile(), message, project);
+            }
         }
 
         /**
@@ -238,8 +251,8 @@ public final class XiniUsageSearcher implements UsageSearcher {
          * @param use a place from the server
          * @return whether it is the declared name
          */
-        private boolean isDeclaration(@NotNull final PsiUsage use) {
-            return this.name.file().equals(use.getFile()) && this.name.range().intersectsStrict(use.getRange());
+        private boolean isDeclaration(@NotNull final XiniUse use) {
+            return this.name.file().equals(use.file()) && this.name.range().intersectsStrict(use.range());
         }
     }
 }
