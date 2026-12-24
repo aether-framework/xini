@@ -68,6 +68,7 @@ import de.splatgames.aether.xini.syntax.view.item.FunctionItemView;
 import de.splatgames.aether.xini.syntax.view.item.ScriptBodyView;
 import de.splatgames.aether.xini.syntax.view.script.body.FunctionBodyView;
 import de.splatgames.aether.xini.syntax.view.script.body.StructuredBodyView;
+import de.splatgames.aether.xini.syntax.view.script.expression.ExprView;
 import de.splatgames.aether.xini.syntax.view.value.ComputedValueView;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -263,6 +264,27 @@ public final class KeyChecks {
     }
 
     /**
+     * Returns what a report about the result of a computed value marks: the last expression, or the whole body
+     * without one. Of what goes over several lines, only the first token is marked, which opens the computed value
+     * without a last expression.
+     *
+     * @param source the syntax between the braces
+     * @param body the structure of it
+     * @return the span to mark
+     * @since 0.2.0
+     */
+    @NotNull
+    private static Span resultMark(@NotNull final ScriptBodyView source, @NotNull final StructuredBodyView body) {
+        final ExprView tail = body.tail();
+        final SyntaxNode marked = tail == null ? source.syntax() : tail.syntax();
+        if (!TypeChecker.spansLines(marked)) {
+            return marked.span();
+        }
+        final SyntaxNode start = tail == null ? Objects.requireNonNull(marked.parent(), "parent") : marked;
+        return TypeChecker.firstLine(Objects.requireNonNull(start.firstToken(), "firstToken"));
+    }
+
+    /**
      * Checks the body of a computed value and decides its type.
      *
      * <p>The value has to fit into a key, whether its type is written or found.
@@ -298,7 +320,7 @@ public final class KeyChecks {
             diagnostics.emit(Diagnostic.builder(XiniScriptCodes.TYPE_NOT_KEY_STORABLE,
                             XiniScriptCodes.TYPE_NOT_KEY_STORABLE.message(Arg.type("type", type.toString()),
                                     Arg.text("position", "a key")))
-                    .primary(body.tail() == null ? source.syntax().span() : body.tail().syntax().span(), null)
+                    .primary(resultMark(source, body), null)
                     .build());
         }
         return new CheckedScript(definition, own.declared() || verdict.isAccepted() ? type : CheckType.ERROR, checked,

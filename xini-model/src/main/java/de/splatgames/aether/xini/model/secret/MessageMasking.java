@@ -18,7 +18,9 @@ package de.splatgames.aether.xini.model.secret;
 
 import de.splatgames.aether.nodes.pipeline.query.InputDef;
 import de.splatgames.aether.nodes.pipeline.query.QueryContext;
+import de.splatgames.aether.nodes.pipeline.query.QueryDef;
 import de.splatgames.aether.xini.model.query.LoadKey;
+import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
@@ -50,6 +52,15 @@ public final class MessageMasking {
     public static final InputDef<LoadKey, Boolean> SHOWN_IN_FULL = InputDef.of("xini.model.messagesShownInFull");
 
     /**
+     * Answers whether a report about an expression over several lines keeps the start of the expression as the start
+     * of its mark. {@code true} for a load that masks secrets and whose files hold the word {@code secret} or one close
+     * to it: where a part inside an expression starts depends on the length of the literals before it.
+     */
+    @NotNull
+    public static final QueryDef<LoadKey, Boolean> MARKS_KEEP_STARTS =
+            QueryDef.of("xini.model.marksKeepStarts", MessageMasking::marksKeepStarts);
+
+    /**
      * Prevents construction of the utility class.
      */
     private MessageMasking() {
@@ -68,5 +79,18 @@ public final class MessageMasking {
         Objects.requireNonNull(context, "context");
         Objects.requireNonNull(load, "load");
         return !Boolean.TRUE.equals(context.inputOrNull(SHOWN_IN_FULL, load));
+    }
+
+    /**
+     * Computes {@link #MARKS_KEEP_STARTS}.
+     *
+     * @param context active query context
+     * @param load the load
+     * @return whether marks keep their start
+     */
+    @NotNull
+    private static Boolean marksKeepStarts(@NotNull final QueryContext context, @NotNull final LoadKey load) {
+        return masks(context, load) && SecretSummaries.mentionsSecret(
+                context.get(XiniModelQueries.SOURCE_GRAPH, load), context.cancellation());
     }
 }

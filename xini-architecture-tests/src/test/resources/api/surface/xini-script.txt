@@ -472,6 +472,10 @@ experimental public final class de.splatgames.aether.xini.script.check.TypeCheck
     public method checkKeyFunction(de.splatgames.aether.xini.syntax.view.script.body.FunctionBodyView, de.splatgames.aether.xini.script.type.CheckType, boolean): CheckedBody
     public method checkMethod(de.splatgames.aether.xini.script.name.XiniSymbol$Item, de.splatgames.aether.xini.syntax.view.script.declaration.FnDeclView): de.splatgames.aether.xini.script.hir.HirMethod
     public static method create(CheckEnvironment): TypeChecker
+    public static method firstLine(de.splatgames.aether.nodes.syntax.SyntaxToken): de.splatgames.aether.nodes.source.Span @ApiStatus.Internal
+    public static method mark(de.splatgames.aether.nodes.syntax.SyntaxNode): de.splatgames.aether.nodes.source.Span @ApiStatus.Internal
+    public static method spansLines(java.lang.String): boolean @ApiStatus.Internal
+    public static method spansLines(de.splatgames.aether.nodes.syntax.SyntaxNode): boolean @ApiStatus.Internal
 
 stable public enum de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes implements de.splatgames.aether.nodes.diagnostic.code.CodeDeclaration
     constant NAME_NOT_FOUND

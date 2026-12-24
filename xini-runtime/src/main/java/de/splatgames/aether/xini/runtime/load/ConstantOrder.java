@@ -37,6 +37,8 @@ import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.LoadKey;
+import de.splatgames.aether.xini.model.query.XiniModelQueries;
+import de.splatgames.aether.xini.model.secret.MessageMasking;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.runtime.ScriptLimits;
@@ -47,6 +49,7 @@ import de.splatgames.aether.xini.runtime.compile.CompiledConstant;
 import de.splatgames.aether.xini.runtime.diagnostic.NestingLimitExceeded;
 import de.splatgames.aether.xini.runtime.diagnostic.XiniRuntimeCodes;
 import de.splatgames.aether.xini.runtime.diagnostic.XiniTrap;
+import de.splatgames.aether.xini.script.check.TypeChecker;
 import de.splatgames.aether.xini.script.ItemRef;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.check.CheckedBody;
@@ -251,25 +254,26 @@ final class ConstantOrder {
                 this.steps += completed.stats().steps();
                 final Object value = completed.value();
                 if (value instanceof final Stop stop) {
-                    this.fail(constant, initializer.body().span(), stop.text(), stop.stack());
+                    this.fail(constant, mark(queries, constant, initializer), stop.text(), stop.stack());
                 } else if (value != null) {
                     this.source.keep(constant, value);
                 } else {
-                    this.fail(constant, initializer.body().span(), "the initializer has no value", null);
+                    this.fail(constant, mark(queries, constant, initializer), "the initializer has no value", null);
                 }
             }
             case final EvaluationResult.Aborted<Object> aborted -> {
                 this.steps += aborted.stats().steps();
-                this.fail(constant, initializer.body().span(), describe(aborted.abort()),
+                this.fail(constant, mark(queries, constant, initializer), describe(aborted.abort()),
                         aborted.abort().guestStackTrace());
             }
             case final EvaluationResult.Failed<Object> failure -> {
                 this.steps += failure.stats().steps();
-                this.fail(constant, initializer.body().span(),
+                this.fail(constant, mark(queries, constant, initializer),
                         "internal error " + failure.failure().getClass().getSimpleName(), null);
             }
-            case final EvaluationResult.Unresponsive<Object> _ -> this.fail(constant, initializer.body().span(),
-                    describe(XiniRuntimeCodes.DEADLINE), null);
+            case final EvaluationResult.Unresponsive<Object> _ ->
+                    this.fail(constant, mark(queries, constant, initializer),
+                            describe(XiniRuntimeCodes.DEADLINE), null);
         }
         return null;
     }
@@ -309,9 +313,37 @@ final class ConstantOrder {
         this.failures.add(Diagnostic.builder(XiniRuntimeCodes.CONSTANT_FAILED,
                         XiniRuntimeCodes.CONSTANT_FAILED.message(Arg.code("name", constant.name().text()),
                                 Arg.text("trap", "it needs the constant `" + needed.name().text() + "`, which failed")))
-                .primary(initializer.body().span(), null)
+                .primary(mark(queries, constant, initializer), null)
                 .note("the constant `" + needed.name().text() + "` has no value, so nothing that needs it has one")
                 .build());
+    }
+
+    /**
+     * Places the report about a failed constant: on the initializer, or on the name of the constant where the
+     * initializer is written over several lines.
+     *
+     * @param queries evaluator of the load
+     * @param constant the constant
+     * @param initializer checked initializer of the constant
+     * @return the span to mark
+     */
+    @NotNull
+    private Span mark(@NotNull final QueryEvaluator queries, @NotNull final XiniSymbol.Item constant,
+                      @NotNull final CheckedBody initializer) {
+        final Span span = initializer.body().span();
+        final FileKey file = new FileKey(this.load, constant.file());
+        final String text = queries.get(XiniModelQueries.DOCUMENT, file).text();
+        final String written = text.substring(span.start(), span.end());
+        if (!TypeChecker.spansLines(written)
+                || queries.get(MessageMasking.MARKS_KEEP_STARTS, this.load)) {
+            return span;
+        }
+        return queries.get(XiniScriptQueries.SCRIPT_ITEMS, file)
+                .declarations().stream()
+                .filter(declaration -> declaration.symbol().equals(constant))
+                .map(ScriptItems.Declaration::nameSpan)
+                .findFirst()
+                .orElse(span);
     }
 
     /**
