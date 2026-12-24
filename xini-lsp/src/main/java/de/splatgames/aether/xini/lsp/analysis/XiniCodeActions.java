@@ -17,20 +17,17 @@
 package de.splatgames.aether.xini.lsp.analysis;
 
 import de.splatgames.aether.nodes.ide.FeatureContext;
-import de.splatgames.aether.nodes.ide.VfsPath;
-import de.splatgames.aether.nodes.ide.WorkspaceEdit;
 import de.splatgames.aether.nodes.ide.assist.CodeAction;
 import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
 import de.splatgames.aether.nodes.ide.assist.CodeActionProvider;
 import de.splatgames.aether.nodes.ide.assist.CodeActionRequest;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
-import de.splatgames.aether.nodes.source.load.LoadResult;
-import de.splatgames.aether.nodes.source.text.TextRange;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -139,11 +136,13 @@ public final class XiniCodeActions implements CodeActionProvider {
         try (ChangeProof proof = new ChangeProof(current, new ProofTime(context.text().asString(), this.clock),
                 this.checked, guard)) {
             final List<CodeAction> actions = new ArrayList<>();
-            boolean isObsolete = false;
             if (isFix) {
                 final List<FileDiagnostic> shown = new ArrayList<>(diagnostics);
-                isObsolete = guard.holds(() -> !proof.changedFiles().isEmpty()
-                        && shown.removeIf(diagnostic -> ProvenActions.isObsolete(proof, diagnostic)));
+                // the editor still shows a message that its unnoticed change made wrong, and no fix can be right for it
+                final boolean _ = guard.holds(() -> {
+                    final Map<String, List<Integer>> remaining = ProvenActions.remaining(proof);
+                    return shown.removeIf(diagnostic -> ProvenActions.isObsolete(remaining, diagnostic));
+                });
                 actions.addAll(guard.all(() -> ProvenActions.actions(current, proof, shown)));
                 final List<CodeAction> repairs = guard.all(
                         () -> MistakeActions.actions(current, proof, this.including, shown));
@@ -156,45 +155,7 @@ public final class XiniCodeActions implements CodeActionProvider {
             if (isSelection) {
                 actions.addAll(guard.all(() -> SurroundActions.actions(current, proof, request.range())));
             }
-            if (isFix && (isObsolete || actions.isEmpty())) {
-                final List<CodeAction> again = guard.all(() -> reread(context, proof.changedFiles()));
-                return again.isEmpty() ? List.copyOf(actions) : again;
-            }
             return List.copyOf(actions);
         }
-    }
-
-    /**
-     * Makes the host read closed files again that changed without a notice.
-     *
-     * <p>A provider cannot ask for that. But the host compares the closed files that an answer edits with the disk,
-     * reads those again that differ, answers with nothing and publishes the new diagnostics, after which the editor
-     * asks again. The edit itself writes what is there.
-     *
-     * @param context the context of the host
-     * @param changed the names of the files
-     * @return an action that edits them, or nothing when none is a file of the workspace that the host has
-     */
-    @NotNull
-    private static List<CodeAction> reread(@NotNull final FeatureContext context, @NotNull final Set<String> changed) {
-        final List<VfsPath> folders = context.folders();
-        final WorkspaceEdit.Builder edit = WorkspaceEdit.builder();
-        boolean isEmpty = true;
-        for (final String name : changed) {
-            final VfsPath path = VfsPath.of(name);
-            final boolean isWithin = folders.isEmpty() || folders.stream().map(VfsPath::value)
-                    .anyMatch(folder -> name.startsWith(folder.endsWith("/") ? folder : folder + '/'));
-            // a file that the host does not have yet cannot be named in an edit
-            if (isWithin && context.resolver().load(path.resource(), context.cancellation())
-                    instanceof final LoadResult.Loaded loaded) {
-                final String written = loaded.text().asString();
-                final int end = written.isEmpty() ? 0 : written.offsetByCodePoints(0, 1);
-                final WorkspaceEdit.Builder _ = edit.replace(context.analysis().fileId(path), TextRange.of(0, end),
-                        written.isEmpty() ? "\n" : written.substring(0, end));
-                isEmpty = false;
-            }
-        }
-        return isEmpty ? List.of() : List.of(CodeAction.of("Read the changed files again", CodeActionKind.QUICK_FIX,
-                edit.build()));
     }
 }

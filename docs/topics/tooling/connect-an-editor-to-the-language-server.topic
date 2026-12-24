@@ -274,6 +274,8 @@
             sends <code>xini/publishAgain</code> with a <code>textDocument</code>. The answer is <code>null</code>.</p>
         <p>The server sends the messages of the document again, without a version. All later ones have none either, until
             the editor changes, closes or opens the document.</p>
+        <p>The server also compares the closed files that the document includes with the disk. If one changed and the
+            editor did not report it, the server reads it again and sends the new messages.</p>
         <p>The edits of quick fixes and renames name no version either during that time. Wait for the answer before you
             ask for one: an edit from before still names the old version.</p>
     </chapter>

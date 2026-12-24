@@ -27,14 +27,20 @@ import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.WeakHashMap;
 
 /**
  * Decides which quick fix the suggestion of a diagnostic becomes.
  *
  * <p>The title is the message of the suggestion, because every suggestion of XINI says what it changes.
  *
- * <p>Every suggestion is offered. It is preferred, and part of the action that applies all safe fixes of a file, only
+ * <p>Every suggestion is offered, unless its message no longer holds because an included file changed on the disk and
+ * the editor did not report that. It is preferred, and part of the action that applies all safe fixes of a file, only
  * when its result is certain. Two kinds are never certain, whatever the diagnostic claims:
  * <ul>
  *   <li>the request to run the scripts of a file changes what the file is allowed to do, so it has the kind
@@ -43,7 +49,7 @@ import java.util.Objects;
  * </ul>
  *
  * <h2>Thread safety</h2>
- * Stateless and thread-safe.
+ * Thread-safe. What the files on the disk say is kept for each request, as long as its context exists.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -73,6 +79,13 @@ public final class XiniQuickFixes implements QuickFixPolicy {
     private static final String INACTIVE_BRANCH = "XINI1716";
 
     /**
+     * The messages that still hold, by the context of the request, because the host asks for each suggestion.
+     */
+    @NotNull
+    private final Map<FeatureContext, Map<String, List<Integer>>> remaining =
+            Collections.synchronizedMap(new WeakHashMap<>());
+
+    /**
      * Creates the shared instance.
      */
     private XiniQuickFixes() {
@@ -84,8 +97,10 @@ public final class XiniQuickFixes implements QuickFixPolicy {
      * @param context feature context of the request
      * @param diagnostic diagnostic that carries the suggestion
      * @param suggestion suggestion on units of the host
-     * @return the quick fix, or {@code null} when {@link XiniCodeActions} decides about it
+     * @return the quick fix, or {@code null} when {@link XiniCodeActions} decides about it or when the message no
+     *         longer holds
      * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @Override
     @Nullable
@@ -97,7 +112,8 @@ public final class XiniQuickFixes implements QuickFixPolicy {
         final DiagnosticCode code = diagnostic.diagnostic().code();
         final String id = code == null ? "" : code.id();
         if (ProvenActions.handles(diagnostic.diagnostic(), suggestion)
-                || MistakeActions.handles(diagnostic.diagnostic())) {
+                || MistakeActions.handles(diagnostic.diagnostic())
+                || ProvenActions.isObsolete(this.remaining(context), diagnostic)) {
             return null;
         }
         final QuickFix fix = titled(suggestion);
@@ -111,6 +127,34 @@ public final class XiniQuickFixes implements QuickFixPolicy {
                 .allMatch(edit -> edit.span().unit().equals(context.unit().id()));
         return (isHere ? fix.withKind(ValueSelection.of(suggestion.edits(), ChangeProof.TODO)) : fix)
                 .withPreferred(certain).withFixAll(certain);
+    }
+
+    /**
+     * Finds the messages that still hold for what the closed files have on the disk, once for a request.
+     *
+     * @param context the context of the request
+     * @return the messages, as {@link ProvenActions#remaining(ChangeProof)} returns them; empty when that fails
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    private Map<String, List<Integer>> remaining(@NotNull final FeatureContext context) {
+        final Map<String, List<Integer>> known = this.remaining.get(context);
+        if (known != null) {
+            return known;
+        }
+        final Map<String, List<Integer>> found = new HashMap<>();
+        // the provider of the other fixes fails in the same way in the same request, and writes it to the log
+        final FixGuard guard = new FixGuard(_ -> {
+        });
+        try (ChangeProof proof = new ChangeProof(new DiskContext(context),
+                new ProofTime(context.text().asString(), System::nanoTime), new CheckedChanges(), guard)) {
+            final boolean _ = guard.holds(() -> {
+                found.putAll(ProvenActions.remaining(proof));
+                return true;
+            });
+        }
+        this.remaining.put(context, found);
+        return found;
     }
 
     /**

@@ -17,11 +17,17 @@
 package de.splatgames.aether.xini.lsp;
 
 import de.splatgames.aether.nodes.ide.FileId;
+import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.json.JsonValue;
 import de.splatgames.aether.nodes.lsp.LspRequestContext;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentIdentifier;
+import de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad;
+import org.jetbrains.annotations.Blocking;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
+import java.util.Objects;
 
 /**
  * Sends the diagnostics of a document again to an editor that counts another version of it than it reported.
@@ -53,6 +59,9 @@ final class PublishAgainRequest {
      * Sends the current diagnostics of a document without a version, as all later ones until the editor changes,
      * closes or opens the document. The edits of quick fixes and renames name none either until then.
      *
+     * <p>Then the closed files that the document includes are compared with the disk. The server reads one again that
+     * changed without a notice, and sends the new diagnostics of every document that it changes.
+     *
      * <p>An editor that asks for an edit next waits for this answer first. Until then, an edit can still name the
      * version that the editor no longer has.
      *
@@ -60,12 +69,19 @@ final class PublishAgainRequest {
      * @param context the context of the request
      * @return always {@code null}; nothing is sent for a document that is unknown or not open
      */
+    @Blocking
     @Nullable
     static JsonValue answer(@NotNull final LspTextDocumentIdentifier document,
                             @NotNull final LspRequestContext context) {
         final FileId file = context.fileOf(document.uri());
         if (file != null) {
+            // first, because the comparison can fail and a changed file ends the revision of this request
             context.documentVersionDiverged(file);
+            final List<VfsPath> changed = context.inFile(file, XiniEditorLoad::changedFiles);
+            if (changed != null) {
+                final List<FileId> _ = context.changedOnDisk(changed.stream().map(context.analysis()::fileId)
+                        .filter(Objects::nonNull).toList());
+            }
         }
         return null;
     }
