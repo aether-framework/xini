@@ -1594,6 +1594,79 @@ final class QuickFixServerTest {
     }
 
     @Test
+    @DisplayName("a similar quantity type of an included file comes first, with the name of the file")
+    void includedQuantity() {
+        final String text = HEAD + "#include 'u.xini'\nunit Wights: long { kg = 1 }\nm: Wight = 5kg\n";
+        try (LspTestClient client = LspTestClient.start(server(() -> 0L), Duration.ofSeconds(20))) {
+            client.initialize(ClientCapabilityPresets.vscodeLike());
+            client.open("file:///w/u.xini", "xini", "#xini 1.1\n#module app.u\n"
+                    + "pub unit Weight: long { g = 1, kg = 1000g }\nunit Wighd: long { kg = 1 }\n");
+            client.open(URI, "xini", text);
+            client.awaitDiagnostics(URI);
+
+            final List<LspCodeAction> offered = actions(client, text, text.indexOf("Wight ="), "quickfix", List.of());
+            assertThat(offered).extracting(LspCodeAction::title)
+                    .containsExactly("Change to `app.u::Weight` from 'u.xini'", "Change to `Wights`",
+                            "Create quantity type 'Wight'");
+            assertThat(apply(text, offered.getFirst())).contains("m: app.u::Weight = 5kg");
+        }
+    }
+
+    @Test
+    @DisplayName("the missing arms of a new variant take part of the time and are remembered")
+    void armsInTime() {
+        final String text = HEAD + "script {\n    enum M { Fast }\n    fn q(m: M) -> int {\n"
+                + "        match m {\n            M::Fast => 1,\n        }\n    }\n}\na: int = ${ q(M::Slow) }\n";
+        final AtomicLong clock = new AtomicLong();
+        try (LspTestClient client = LspTestClient.start(server(() -> clock.addAndGet(1_000_000_000L)),
+                Duration.ofSeconds(20))) {
+            client.initialize(ClientCapabilityPresets.vscodeLike());
+            client.open(URI, "xini", text);
+            client.awaitDiagnostics(URI);
+
+            final int place = text.indexOf("Slow");
+            assertThat(actions(client, text, place, "quickfix", List.of())).extracting(LspCodeAction::title)
+                    .noneMatch(title -> title.startsWith("Create variant"));
+            assertThat(actions(client, text, place, "quickfix", List.of())).extracting(LspCodeAction::title)
+                    .contains("Create variant 'Slow' in 'M' and the missing arms");
+        }
+    }
+
+    @Test
+    @DisplayName("a file of thousands of lines has the same fixes as a short one, at the same places")
+    void longFile() {
+        final String use = "script {\n    fn half(n: int) -> int = n / 2;\n}\n[own]\na: int = ${ hlaf(asdasd) }\n";
+        final StringBuilder keys = new StringBuilder("[data]\n");
+        for (int key = 0; key < 1_500; key++) {
+            final StringBuilder _ = keys.append("key_").append(key).append(": int = ").append(key).append('\n');
+        }
+        final String shortText = HEAD + use;
+        final String longText = HEAD + keys + use + keys.toString().replace("key_", "late_")
+                .replace("[data]", "[more]");
+        final List<List<String>> results = new ArrayList<>();
+        for (final String text : List.of(shortText, longText)) {
+            try (LspTestClient client = LspTestClient.start(server(() -> 0L), Duration.ofSeconds(20))) {
+                client.initialize(ClientCapabilityPresets.vscodeLike());
+                client.open(URI, "xini", text);
+                client.awaitDiagnostics(URI);
+                final List<String> found = new ArrayList<>();
+                for (final String name : List.of("hlaf", "asdasd")) {
+                    for (final LspCodeAction action : actions(client, text, text.indexOf(name), "quickfix",
+                            List.of())) {
+                        final String changed = apply(text, action);
+                        found.add(action.title() + "\n" + changed.replaceAll(
+                                "(?m)^(?:(?:key_|late_)\\d+: int = \\d+|\\[data]|\\[more])\n", ""));
+                    }
+                }
+                results.add(found);
+            }
+        }
+
+        assertThat(results.getFirst()).hasSizeGreaterThan(4);
+        assertThat(results.getLast()).isEqualTo(results.getFirst());
+    }
+
+    @Test
     @DisplayName("a fix that two mistakes share is listed once")
     void sharedFix() {
         final String text = "#xini 1\n#scripts allow\n#include 'lib.xini'\na = ${ helper(2) + helper(3) }\n";
