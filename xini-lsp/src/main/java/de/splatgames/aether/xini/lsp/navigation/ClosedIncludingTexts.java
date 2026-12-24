@@ -162,7 +162,7 @@ public final class ClosedIncludingTexts implements IncludingTexts {
             earlier = this.texts.get(context.path());
         }
         // a long text is read without the lock, which every other document waits for
-        final Known now = Known.of(context.text(), earlier, context.cancellation());
+        final Known now = Known.of(context.path(), context.text(), earlier, context.cancellation());
         synchronized (this) {
             final Known before = this.texts.put(context.path(), now);
             final boolean _ = this.texts.keySet().retainAll(paths);
@@ -217,7 +217,8 @@ public final class ClosedIncludingTexts implements IncludingTexts {
             known.putAll(this.texts);
         }
         final boolean _ = known.keySet().retainAll(open.keySet());
-        open.forEach((path, text) -> known.put(path, Known.of(text, known.get(path), context.cancellation())));
+        open.forEach((path, text) -> known.put(path, Known.of(path, text, known.get(path),
+                context.cancellation())));
         final State state;
         synchronized (this) {
             // an observation on another thread knows less texts and must not come later
@@ -297,7 +298,7 @@ public final class ClosedIncludingTexts implements IncludingTexts {
             state.task = task;
         }
         final List<IncludingFiles.Open> files = new ArrayList<>();
-        open.forEach((path, known) -> files.add(new IncludingFiles.Open(path, known.text())));
+        open.values().forEach(known -> files.add(known.file()));
         this.background.execute(() -> this.search(place, state, task, files));
         return state;
     }
@@ -393,18 +394,19 @@ public final class ClosedIncludingTexts implements IncludingTexts {
     }
 
     /**
-     * A text with the paths that its include lines name.
+     * An open file with the paths that its include lines name.
      *
-     * @param text the text
+     * @param file the file
      * @param requests the written paths
      * @author Erik Pförtner
      * @since 0.2.0
      */
-    private record Known(@NotNull SourceText text, @NotNull Set<String> requests) {
+    private record Known(@NotNull IncludingFiles.Open file, @NotNull Set<String> requests) {
 
         /**
          * Reads the include lines of a text, unless that was done before.
          *
+         * @param path the address of the file
          * @param text the text
          * @param before what is known about the file, or {@code null}
          * @param cancellation ends the work early
@@ -412,10 +414,13 @@ public final class ClosedIncludingTexts implements IncludingTexts {
          * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
          */
         @NotNull
-        private static Known of(@NotNull final SourceText text, @Nullable final Known before,
-                                @NotNull final Cancellation cancellation) {
-            return before != null && before.text().equals(text) ? before
-                    : new Known(text, IncludingFiles.requests(text, cancellation));
+        private static Known of(@NotNull final VfsPath path, @NotNull final SourceText text,
+                                @Nullable final Known before, @NotNull final Cancellation cancellation) {
+            if (before != null && before.file().text().equals(text)) {
+                return before;
+            }
+            final IncludingFiles.Open file = new IncludingFiles.Open(path, text);
+            return new Known(file, file.requests(cancellation));
         }
     }
 

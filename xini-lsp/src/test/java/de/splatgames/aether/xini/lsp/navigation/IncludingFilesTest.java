@@ -124,6 +124,18 @@ final class IncludingFilesTest {
     }
 
     @Test
+    @DisplayName("the include lines of an open file are read once")
+    void openLinesOnce() {
+        final IncludingFiles.Open open = new IncludingFiles.Open(this.path("top.xini"), SourceText.of("top.xini", TOP));
+        try (CancellationSource source = CancellationSource.create()) {
+            source.cancel();
+            assertThatThrownBy(() -> open.requests(source.token())).isInstanceOf(CancelledException.class);
+            assertThat(open.requests(Cancellation.none())).containsExactly("base.xini");
+            assertThat(open.requests(source.token())).containsExactly("base.xini");
+        }
+    }
+
+    @Test
     @DisplayName("an include names the file at its path, not every file of the same name")
     void sameNames() throws IOException {
         for (int index = 100; index < 180; index++) {
