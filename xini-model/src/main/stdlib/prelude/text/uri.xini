@@ -4,23 +4,39 @@
 //!
 //! The form is checked when the file loads, and the address is kept as it was written. Nothing connects to it.
 //!
+//! A script cannot take an address apart. The host can, with the methods of `java.net.URI`.
+//!
 //! @author Erik Pförtner
 
 script {
     /// An address such as `https://example.org/a` or `mailto:admin@example.org`, kept as written. Nothing connects to
     /// it.
     ///
-    /// Its form is checked when the file loads. It follows RFC 3986, but letters such as `ä` are allowed too. A
-    /// relative address such as `img/logo.png` is valid, and so is an empty one.
+    /// Declare the type: `site: uri = https://example.org/a`. Without it the value is a text and nothing checks it.
+    ///
+    /// Its form is checked when the file loads. It follows RFC 3986, but letters such as `ä` are allowed too. A blank
+    /// must be written as `%20`. A relative address such as `img/logo.png` is valid, and so is `""`.
+    ///
+    /// Two addresses are equal when their texts are, so `http://example.org` and `HTTP://example.org` differ.
+    ///
+    /// A script can compare two addresses with `==` and turn one into a text with `to_string()` or
+    /// `"\{self.site}/b"`. It cannot make an address, so a computed one is a [string].
+    ///
+    /// Take [path] for a file on the machine.
     ///
     /// ```xini
     /// #xini 1
     /// #scripts allow
     ///
-    /// [demo]
-    /// site: uri = "https://example.org/a"
-    /// text = ${ self.site.to_string() } # "https://example.org/a"
+    /// [shop]
+    /// site: uri = https://example.org
+    /// cart = ${ "\{self.site}/cart" } # "https://example.org/cart"
     /// ```
+    ///
+    /// The host reads it as a `java.net.URI`, with `get("shop.site", URI.class)`.
+    ///
+    /// @see path
+    /// @see string
     #[intrinsic]
     pub type uri;
 }
