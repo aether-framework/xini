@@ -16,17 +16,24 @@
 
 package de.splatgames.aether.xini.intellij.typing;
 
+import com.intellij.codeInsight.CodeInsightSettings;
 import com.intellij.codeInsight.editorActions.DefaultTypingActionsExtension;
 import com.intellij.codeInsight.editorActions.EnterHandler;
+import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.highlighter.HighlighterIterator;
 import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiDocumentManager;
+import com.intellij.util.DocumentUtil;
+import com.intellij.util.text.CharArrayUtil;
 import de.splatgames.aether.xini.intellij.lang.XiniElementTypes;
 import de.splatgames.aether.xini.intellij.lang.XiniPsiFile;
 import de.splatgames.aether.xini.intellij.lang.XiniPsiLanguage;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.NotNull;
+
+import java.util.Map;
+import java.util.NavigableMap;
 
 /**
  * Indents the line of a typed bracket without reading the whole file again, and keeps pasted lines as they are where
@@ -98,8 +105,57 @@ public final class XiniTypingActions extends DefaultTypingActionsExtension {
                        final int end, final int column, final boolean indentFirst, final boolean injected) {
         if (start == end) {
             EnterHandler.adjustLineIndentNoCommit(XiniPsiLanguage.INSTANCE, editor.getDocument(), editor, start);
+        } else if (mode != CodeInsightSettings.NO_REFORMAT && isInBrackets(editor, start)) {
+            indentLines(editor, start, end);
         } else if (mayMove(editor, start)) {
             super.format(project, editor, mode, start, end, column, indentFirst, injected);
         }
+    }
+
+    /**
+     * Reports whether a part begins within brackets and outside of a text and a comment.
+     *
+     * @param editor editor with XINI
+     * @param start offset of the part
+     * @return {@code true} in a script, a list, a map and a block of units
+     */
+    private static boolean isInBrackets(@NotNull final Editor editor, final int start) {
+        if (start <= 0) {
+            return false;
+        }
+        final HighlighterIterator tokens = XiniTypingContext.tokensAt(editor, start - 1);
+        final XiniKind kind = XiniTypingContext.kindAt(tokens);
+        final boolean text = kind == XiniKind.TEXT_BLOCK || kind == XiniKind.RAW_TEXT_BLOCK
+                || kind == XiniKind.TEMPLATE_TEXT || kind == XiniKind.TEMPLATE_START;
+        return !text && !XiniElementTypes.COMMENTS.contains(tokens.getTokenType())
+                && XiniTypingContext.openerBefore(editor, start) >= 0;
+    }
+
+    /**
+     * Gives every line of a part its place, in one change of the text and without the language server.
+     *
+     * @param editor editor with XINI
+     * @param start offset of the part
+     * @param end offset behind the part
+     */
+    private static void indentLines(@NotNull final Editor editor, final int start, final int end) {
+        final Document document = editor.getDocument();
+        final CharSequence text = document.getImmutableCharSequence();
+        final int line = document.getLineNumber(start);
+        // The first line moves only when the part begins it.
+        final int from = CharArrayUtil.shiftForward(text, document.getLineStartOffset(line),
+                XiniTypingContext.BLANKS) >= start ? line : line + 1;
+        final int below = document.getLineNumber(end);
+        final NavigableMap<Integer, String> indents = XiniLineLayout.indents(editor, from,
+                end == document.getLineStartOffset(below) ? below - 1 : below);
+        DocumentUtil.executeInBulk(document, () -> {
+            for (final Map.Entry<Integer, String> indent : indents.descendingMap().entrySet()) {
+                final int begin = document.getLineStartOffset(indent.getKey());
+                final int first = CharArrayUtil.shiftForward(text, begin, XiniTypingContext.BLANKS);
+                if (!text.subSequence(begin, first).toString().equals(indent.getValue())) {
+                    document.replaceString(begin, first, indent.getValue());
+                }
+            }
+        });
     }
 }

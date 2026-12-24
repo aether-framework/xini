@@ -46,7 +46,7 @@ final class XiniBracketLayout {
      * Operators that continue the line above when they begin a line; {@code -} can begin a value as well.
      */
     @NotNull
-    private static final Set<XiniKind> CONTINUING = EnumSet.of(XiniKind.AMP_AMP, XiniKind.PIPE_PIPE, XiniKind.PIPE,
+    static final Set<XiniKind> CONTINUING = EnumSet.of(XiniKind.AMP_AMP, XiniKind.PIPE_PIPE, XiniKind.PIPE,
             XiniKind.PLUS, XiniKind.STAR, XiniKind.SLASH, XiniKind.PERCENT, XiniKind.DOT, XiniKind.ARROW,
             XiniKind.EQ_EQ, XiniKind.BANG_EQ, XiniKind.QUESTION_QUESTION);
 

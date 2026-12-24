@@ -1,0 +1,248 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.intellij.typing;
+
+import com.intellij.openapi.editor.Document;
+import com.intellij.openapi.editor.Editor;
+import com.intellij.openapi.editor.highlighter.HighlighterIterator;
+import com.intellij.openapi.progress.ProgressManager;
+import com.intellij.psi.TokenType;
+import com.intellij.util.text.CharArrayUtil;
+import de.splatgames.aether.xini.intellij.lang.XiniElementTypes;
+import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.EnumSet;
+import java.util.NavigableMap;
+import java.util.Set;
+import java.util.TreeMap;
+
+/**
+ * Finds the line whose indentation another line within brackets follows.
+ *
+ * <p>Everything here reads the tokens of the editor, so it answers without the language server and before the file is
+ * read again. A line at the level of the entries follows no other one, because a deeper line can continue a value there.
+ *
+ * @author Erik Pförtner
+ * @since 0.2.0
+ */
+public final class XiniLineLayout {
+
+    /**
+     * Tokens at the end of a line behind which the statement goes on. Neither {@code <} nor {@code >} is one, because
+     * both also stand around the arguments of a type.
+     */
+    @NotNull
+    private static final Set<XiniKind> UNFINISHED = EnumSet.of(XiniKind.EQUALS, XiniKind.COLON, XiniKind.FAT_ARROW,
+            XiniKind.ARROW, XiniKind.DOT, XiniKind.COLON_COLON, XiniKind.EQ_EQ, XiniKind.BANG_EQ, XiniKind.LT_EQ,
+            XiniKind.GT_EQ, XiniKind.PLUS, XiniKind.MINUS, XiniKind.STAR, XiniKind.SLASH, XiniKind.PERCENT,
+            XiniKind.PLUS_PERCENT, XiniKind.MINUS_PERCENT, XiniKind.STAR_PERCENT, XiniKind.PLUS_PIPE,
+            XiniKind.MINUS_PIPE, XiniKind.STAR_PIPE, XiniKind.AMP, XiniKind.PIPE, XiniKind.CARET, XiniKind.BANG,
+            XiniKind.SHL, XiniKind.SHR, XiniKind.AMP_AMP, XiniKind.PIPE_PIPE, XiniKind.QUESTION_QUESTION,
+            XiniKind.PLUS_EQ, XiniKind.MINUS_EQ, XiniKind.STAR_EQ, XiniKind.SLASH_EQ, XiniKind.PERCENT_EQ,
+            XiniKind.AMP_EQ, XiniKind.PIPE_EQ, XiniKind.CARET_EQ, XiniKind.SHL_EQ, XiniKind.SHR_EQ);
+
+    /**
+     * Prevents instances of a class with static members only.
+     */
+    private XiniLineLayout() {
+    }
+
+    /**
+     * Finds the place of a line in the middle of a statement or behind its end.
+     *
+     * @param editor editor with XINI
+     * @param last start of the last token above that is neither blank nor a comment, and no bracket that ends a block
+     * @param first offset of the first text of the line, or of its end when it has none
+     * @return the place, or {@code null} where the line follows the one above it
+     */
+    @Nullable
+    static Place of(@NotNull final Editor editor, final int last, final int first) {
+        final int opener = XiniTypingContext.openerBefore(editor, last);
+        if (opener < 0) {
+            return null;
+        }
+        final Document document = editor.getDocument();
+        final XiniKind kind = XiniTypingContext.kindAt(editor, last);
+        final int start = statement(editor, last, opener);
+        final boolean besideOpener = document.getLineNumber(start) == document.getLineNumber(opener);
+        if (kind == XiniKind.SEMI || kind == XiniKind.COMMA) {
+            return besideOpener ? new Place(opener, true) : new Place(start, false);
+        }
+        final XiniKind next = XiniTypingContext.kindAt(editor, first);
+        final boolean goesOn = kind != null && UNFINISHED.contains(kind)
+                || next != null && XiniBracketLayout.CONTINUING.contains(next)
+                && XiniTypingContext.shapeOf(kind) != XiniKind.R_BRACE;
+        if (!goesOn) {
+            return null;
+        }
+        return document.getLineNumber(start) == document.getLineNumber(last) ? new Place(start, true)
+                : new Place(last, false);
+    }
+
+    /**
+     * Finds the beginning of a statement that can go over several lines.
+     *
+     * @param editor editor with XINI
+     * @param last start of its last token
+     * @param opener start of the innermost open bracket around it
+     * @return an offset in its first line
+     */
+    private static int statement(@NotNull final Editor editor, final int last, final int opener) {
+        final Document document = editor.getDocument();
+        int start = XiniBracketLayout.statementOf(editor, last);
+        while (true) {
+            ProgressManager.checkCanceled();
+            final int line = document.getLineStartOffset(document.getLineNumber(start));
+            final int before = line <= opener ? -1 : lastCode(editor, line - 1);
+            final XiniKind kind = XiniTypingContext.kindAt(editor, before);
+            if (before <= opener || kind == null || !UNFINISHED.contains(kind)) {
+                return start;
+            }
+            start = XiniBracketLayout.statementOf(editor, before);
+        }
+    }
+
+    /**
+     * Finds the last token up to an offset that is neither blank nor a comment.
+     *
+     * @param editor editor with XINI
+     * @param offset offset of a character
+     * @return the start of the token, or -1 when there is none
+     */
+    private static int lastCode(@NotNull final Editor editor, final int offset) {
+        final HighlighterIterator tokens = XiniTypingContext.tokensAt(editor, offset);
+        while (!tokens.atEnd() && (XiniElementTypes.WHITE_SPACE.contains(tokens.getTokenType())
+                || XiniElementTypes.COMMENTS.contains(tokens.getTokenType()))) {
+            tokens.retreat();
+        }
+        return tokens.atEnd() ? -1 : tokens.getStart();
+    }
+
+    /**
+     * Returns the indentation of some lines, as if they were typed one after the other.
+     *
+     * <p>Lines without text, the lines of a text or comment that began above, and lines at the level of the entries
+     * are missing in the answer: they keep what they have.
+     *
+     * @param editor editor with XINI
+     * @param from first line
+     * @param to last line
+     * @return the blanks in front of each line, by its number
+     */
+    @NotNull
+    public static NavigableMap<Integer, String> indents(@NotNull final Editor editor, final int from, final int to) {
+        return XiniOpenBrackets.during(editor, () -> read(editor, from, to));
+    }
+
+    /**
+     * Reads the indentation of some lines, as {@link #indents} returns it.
+     *
+     * @param editor editor with XINI
+     * @param from first line
+     * @param to last line
+     * @return the blanks in front of each line, by its number
+     */
+    @NotNull
+    private static NavigableMap<Integer, String> read(@NotNull final Editor editor, final int from, final int to) {
+        final Document document = editor.getDocument();
+        final NavigableMap<Integer, String> indents = new TreeMap<>();
+        for (int line = Math.max(1, from); line <= Math.min(to, document.getLineCount() - 1); line++) {
+            ProgressManager.checkCanceled();
+            final int start = document.getLineStartOffset(line);
+            final int first = CharArrayUtil.shiftForward(document.getCharsSequence(), start,
+                    document.getLineEndOffset(line), XiniTypingContext.BLANKS);
+            final HighlighterIterator before = XiniTypingContext.tokensAt(editor, start - 1);
+            if (first == document.getLineEndOffset(line) || before.atEnd()
+                    || before.getTokenType() != TokenType.WHITE_SPACE
+                    || XiniTypingContext.openerBefore(editor, first) < 0) {
+                continue;
+            }
+            Place place = XiniLineIndentProvider.placeOf(editor, first, before);
+            if (place == null) {
+                place = new Place(XiniTypingContext.tokensAt(editor, lastVisible(document, start)).getStart(), false);
+            }
+            final int anchor = document.getLineNumber(place.anchor());
+            final String known = indents.get(anchor);
+            indents.put(line, (known == null ? XiniTypingContext.indentOfLine(document, place.anchor()) : known)
+                    + (place.deeper() ? XiniTypingContext.oneLevel(editor) : ""));
+        }
+        return indents;
+    }
+
+    /**
+     * Returns the indentation of a line without text.
+     *
+     * @param editor editor with XINI
+     * @param line number of the line
+     * @return the blanks, or {@code null} for a line with text, in a text or comment that began above, or at the level
+     *         of the entries
+     */
+    @Nullable
+    public static String indentOfEmptyLine(@NotNull final Editor editor, final int line) {
+        final Document document = editor.getDocument();
+        final int start = document.getLineStartOffset(line);
+        final int end = document.getLineEndOffset(line);
+        if (line == 0 || CharArrayUtil.shiftForward(document.getCharsSequence(), start, end,
+                XiniTypingContext.BLANKS) < end) {
+            return null;
+        }
+        final HighlighterIterator before = XiniTypingContext.tokensAt(editor, start - 1);
+        if (before.atEnd() || before.getTokenType() != TokenType.WHITE_SPACE
+                || XiniTypingContext.openerBefore(editor, start) < 0) {
+            return null;
+        }
+        final Place place = XiniLineIndentProvider.placeOf(editor, start, before);
+        return place == null ? XiniTypingContext.indentOfLine(document, lastVisible(document, start))
+                : place.indent(editor);
+    }
+
+    /**
+     * Returns the last character above a line that is not blank.
+     *
+     * @param document text
+     * @param start start of the line
+     * @return the offset of the character, at least 0
+     */
+    private static int lastVisible(@NotNull final Document document, final int start) {
+        return Math.max(0, CharArrayUtil.shiftBackward(document.getCharsSequence(), start - 1, " \t\n"));
+    }
+
+    /**
+     * Where a line stands.
+     *
+     * @param anchor offset in the line whose indentation counts
+     * @param deeper whether the line stands one level below it
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record Place(int anchor, boolean deeper) {
+
+        /**
+         * Returns the indentation in the text as it is.
+         *
+         * @param editor editor with XINI
+         * @return the blanks
+         */
+        @NotNull
+        String indent(@NotNull final Editor editor) {
+            return this.deeper ? XiniTypingContext.deeper(editor, this.anchor)
+                    : XiniTypingContext.indentOfLine(editor.getDocument(), this.anchor);
+        }
+    }
+}

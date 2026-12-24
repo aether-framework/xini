@@ -165,8 +165,9 @@ class XiniBackspaceTest extends EditorTest {
             `k = [^    1,^        |2^]`                       # `k = [^    1,^    |2^]`
             `k = [^    1,^    |2^]`                           # `k = [^    1, |2^]`
             `k = ${^    f(^        |1^    )^}`                # `k = ${^    f(|1^    )^}`
-            `k = ${^    a^        |.b()^}`                    # `k = ${^    a^    |.b()^}`
+            `k = ${^    a^        |.b()^}`                    # `k = ${^    a|.b()^}`
             `k = ${^    a^    |.b()^}`                        # `k = ${^    a|.b()^}`
+            `k = ${^    a^            |.b()^}`                # `k = ${^    a^        |.b()^}`
             """)
     void joinsLines(final String before, final String after) {
         assertEquals(after.replace('^', '\n') + "\n", this.typed(before.replace('^', '\n') + "\n", "\b"));
