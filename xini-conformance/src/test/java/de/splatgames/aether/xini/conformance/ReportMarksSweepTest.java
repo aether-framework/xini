@@ -129,7 +129,7 @@ final class ReportMarksSweepTest {
      * @return the file with its scripts over several lines
      */
     @NotNull
-    private static String overLines(@NotNull final String text) {
+    static String overLines(@NotNull final String text) {
         final NavigableMap<Integer, Integer> gaps = new TreeMap<>();
         for (final SyntaxNode node : XiniSyntax.parse(XiniParseOptions.defaults(), text).tree().root().descendants()) {
             if (XiniKind.of(node.kind()) != XiniKind.SCRIPT_BODY) {

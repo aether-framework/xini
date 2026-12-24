@@ -38,6 +38,7 @@ import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.LoadKey;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
+import de.splatgames.aether.xini.model.secret.MessageMasking;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.runtime.ScriptLimits;
@@ -331,7 +332,9 @@ final class ConstantOrder {
         final Span span = initializer.body().span();
         final FileKey file = new FileKey(this.load, constant.file());
         final String text = queries.get(XiniModelQueries.DOCUMENT, file).text();
-        if (text.substring(span.start(), span.end()).indexOf('\n') < 0) {
+        final String written = text.substring(span.start(), span.end());
+        if (written.indexOf('\n') < 0 && written.indexOf('\r') < 0
+                || queries.get(MessageMasking.MARKS_KEEP_STARTS, this.load)) {
             return span;
         }
         return queries.get(XiniScriptQueries.SCRIPT_ITEMS, file)

@@ -89,6 +89,10 @@ final class CheckReports {
      */
     private final boolean masked;
     /**
+     * Whether a mark starts where its expression does.
+     */
+    private final boolean wholeStarts;
+    /**
      * Number of reports made so far, dropped ones excluded.
      */
     private int count;
@@ -122,15 +126,28 @@ final class CheckReports {
     }
 
     /**
+     * Stores the sink for a script that keeps the marks of a secret script.
+     *
+     * @param diagnostics sink that receives the diagnostics
+     * @param masked whether the script is secret; its marks start where its expressions do
+     * @throws NullPointerException if {@code diagnostics} is {@code null}
+     */
+    CheckReports(@NotNull final Diagnostics diagnostics, final boolean masked) {
+        this(diagnostics, masked, masked);
+    }
+
+    /**
      * Stores the sink.
      *
      * @param diagnostics sink that receives the diagnostics
      * @param masked whether the script is secret, so that no report quotes a literal
+     * @param wholeStarts whether {@link #narrow} has no effect, so that a mark starts where its expression does
      * @throws NullPointerException if {@code diagnostics} is {@code null}
      */
-    CheckReports(@NotNull final Diagnostics diagnostics, final boolean masked) {
+    CheckReports(@NotNull final Diagnostics diagnostics, final boolean masked, final boolean wholeStarts) {
         this.diagnostics = Objects.requireNonNull(diagnostics, "diagnostics");
         this.masked = masked;
+        this.wholeStarts = wholeStarts;
     }
 
     /**
@@ -143,7 +160,9 @@ final class CheckReports {
      * @since 0.2.0
      */
     void narrow(@NotNull final Span whole, @NotNull final Span part) {
-        this.marks.put(Objects.requireNonNull(whole, "whole"), Objects.requireNonNull(part, "part"));
+        if (!this.wholeStarts) {
+            this.marks.put(Objects.requireNonNull(whole, "whole"), Objects.requireNonNull(part, "part"));
+        }
     }
 
     /**

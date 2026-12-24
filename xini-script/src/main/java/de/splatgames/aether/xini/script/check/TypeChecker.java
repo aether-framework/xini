@@ -303,7 +303,8 @@ public final class TypeChecker {
         this.environment = environment;
         this.references = new References(environment);
         this.budget = environment.budget();
-        this.reports = new CheckReports(environment.diagnostics(), environment.isMasked());
+        this.reports = new CheckReports(environment.diagnostics(), environment.isMasked(),
+                environment.keepsStarts());
         final Conversions conversions = new Conversions(environment.types(), environment.minor());
         this.inference = new Inference(this.reports, conversions,
                 name -> PreludeNames.isHidden(environment.scopes(), environment.file(), name));
@@ -1242,7 +1243,8 @@ public final class TypeChecker {
             case final BlockExprView block -> {
                 final Draft node = this.block(block.statements(), block.tail(), span, expected, false);
                 // what the parser could not read may have been the value, and it was reported already
-                node.closing = unfinished(block.syntax()) ? null : BlockValues.closingBrace(block.syntax());
+                node.closing = unfinished(block.syntax()) ? null : this.environment.keepsStarts()
+                        ? block.syntax().span() : BlockValues.closingBrace(block.syntax());
                 node.result = BlockValues.givesResult(block.syntax(), this.functionBody);
                 node.library = node.result && !node.flag && this.meansLibrary("todo") && this.meansLibrary("None");
                 yield node;
