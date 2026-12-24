@@ -379,6 +379,8 @@ final class ScriptContext {
     void openBrace(final int opener, @NotNull final String place) {
         if (opener >= 0) {
             this.parser.bump();
+        } else if (~opener < this.parser.currentIndex()) {
+            this.reportUnopened(opener);
         } else if (!this.startsLine(~opener)) {
             this.missingBefore("`{`", ~opener, UNOPENED, null, null);
         } else {
@@ -391,9 +393,32 @@ final class ScriptContext {
      */
     void reportUnopened() {
         final int opener = this.brackets().firstUnopened();
-        if (opener != -1 && !this.startsLine(~opener)) {
+        if (opener != -1) {
+            this.reportUnopened(opener);
+        }
+    }
+
+    /**
+     * Finds the block without its opening brace whose first tokens were read as the end of a condition.
+     *
+     * @param condition raw index of the first token of the condition
+     * @return number of the block for {@link #openBrace(int, String)}, or {@code -1}
+     * @throws IllegalStateException if no region is active
+     */
+    int blockInCondition(final int condition) {
+        final int opener = this.brackets().openerWithin(condition, this.parser.currentIndex());
+        return opener != -1 && this.closer(opener) < this.bound ? opener : -1;
+    }
+
+    /**
+     * Reports one block without an opening brace, wherever the parser stands.
+     *
+     * @param opener number of the block
+     */
+    private void reportUnopened(final int opener) {
+        if (!this.startsLine(~opener)) {
             this.missingBefore("`{`", ~opener, UNOPENED, null, null);
-        } else if (opener != -1) {
+        } else {
             final int before = this.before(~opener);
             this.missing(before, ~opener, "`{`", this.endsFunctionHeader(before) ? FUNCTION_HEADER : LINE_END,
                     UNOPENED, this.missingBrace(before));

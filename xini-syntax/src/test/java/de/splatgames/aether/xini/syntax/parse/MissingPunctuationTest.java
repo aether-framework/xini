@@ -80,6 +80,10 @@ final class MissingPunctuationTest {
             script {|  fn f() {|    if a {|x|    } else if b^|      y|    }|  }|}  ~ missing `{` at the end of the line
             script {|  fn f() {|    for i in 1..3^|      f(i);|    }|  }|}      ~ missing `{` at the end of the line
             script {|  fn f() {|    while x > 3^|      f(x);|    }|  }|}        ~ missing `{` at the end of the line
+            script {|  fn f() {|    if x > 1^|      -5|    } else { 6 }|  }|}   ~ missing `{` at the end of the line
+            script {|fn f() {|if x > 1^|-5|} else { 6 }|}|}                     ~ missing `{` at the end of the line
+            script {|  fn f() {|    g(match x^|      _ => 3|    })|  }|} ~ missing `{` at the end of the line
+            script {|  fn f() {|    while x > 1^|      -5;|    }|  }|}          ~ missing `{` at the end of the line
             script^|  fn g() -> int = 6;|}|k = 1                                ~ missing `{` at the end of the line
             """)
     @DisplayName("the mark stands on the last character before the missing token")
@@ -138,6 +142,30 @@ final class MissingPunctuationTest {
         assertThat(found).extracting(diagnostic -> diagnostic.message().toPlainString())
                 .containsExactly("missing `{` before this");
         assertThat(found.getFirst().labels().getFirst().span().start()).isEqualTo(place);
+    }
+
+    /**
+     * Checks that a round or square bracket that is missing in a statement or a pattern causes no other error.
+     *
+     * @param source source with the missing piece
+     * @param messages message of every diagnostic, separated by {@code ;;}
+     */
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '~', textBlock = """
+            script {|fn f() -> int {|let a = [1, 2|let b = 3;|b|}|}           ~ missing `]` at the end of the line;;\
+            missing `;` at the end of the line
+            script {|fn f() -> int {|let a = g(1, 2|let b = 3;|b|}|}          ~ missing `)` at the end of the line;;\
+            missing `;` at the end of the line
+            script {|fn f(o: int) -> int {|match o {|Some(v => v,|_ => 0,|}|}|}      ~ expected `)`, found `=>`
+            script {|fn f(o: int) -> int {|match o {|Some(P(v) => v,|_ => 0,|}|}|}   ~ expected `)`, found `=>`
+            script {|fn f(o: int) -> int {|g(match o {|1 => 2,|_ => 0,|})|}|}        ~ ''
+            """)
+    @DisplayName("a round or square bracket ends before the next binding and before the arrow of an arm")
+    void endsGroupsBeforeStatements(@NotNull final String source, @NotNull final String messages) {
+        for (final String terminator : List.of("\n", "\r\n")) {
+            assertThat(String.join(";;", ScriptParseSupport.parse(source.replace("|", terminator)).reported().stream()
+                    .map(found -> found.message().toPlainString()).toList())).isEqualTo(messages);
+        }
     }
 
     /**

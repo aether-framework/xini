@@ -375,6 +375,8 @@ change what is marked experimental; each such change is listed here with the ste
 - A function whose parameter list lacks its `(` or `)` keeps its parameters, so its calls give no errors any more. It
   has one error, which names the bracket. In a header over several lines the quick fix writes the `)` before `->`, `=`
   or `{`, so that the header does not end too early.
+- A forgotten `]` or `)` before a `let` on the next line, or before the `=>` of a `match` arm, gives an error at its place
+  and no others behind it. A block that lacks its `{` and begins with a minus sign has one error as well.
 - Quick fixes add a missing `{`, `}`, `]`, `(` or `)` in a script, and the missing bracket of a list, a map or a computed
   value `${ }`, where its place is clear. The bracket of a block or list over several lines gets its own line, as deep as
   the line that opens it.

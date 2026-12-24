@@ -282,6 +282,24 @@ final class ScriptBrackets {
     }
 
     /**
+     * Finds the block without an opening brace that begins between two tokens and has not ended before the second.
+     *
+     * @param from raw index of the first token that is searched
+     * @param to exclusive raw index at which the search ends
+     * @return negative number of the block, or {@code -1}
+     */
+    int openerWithin(final int from, final int to) {
+        for (int index = from; this.unopened != null && index < to; index++) {
+            this.poll(index - from);
+            final int opener = this.opener(index);
+            if (opener != -1 && this.partner(opener) >= to) {
+                return opener;
+            }
+        }
+        return -1;
+    }
+
+    /**
      * Returns the number of the first block without an opening brace.
      *
      * @return negative number of the block, or {@code -1}
@@ -350,7 +368,7 @@ final class ScriptBrackets {
             }
             this.endInterpolation(index, kind);
             this.readHeader(index, kind);
-            if (kind == XiniKind.SEMI) {
+            if (this.endsGroups(index, kind)) {
                 this.endStatement(index);
             }
             final int opener = openerFamily(kind);
@@ -469,6 +487,9 @@ final class ScriptBrackets {
             if (this.tokens.kind(index).isTrivia()) {
                 continue;
             }
+            if (this.endsGroups(index, kind)) {
+                this.endStatement(index);
+            }
             if (lineStart >= 0) {
                 first = kind;
                 lineFirst = index;
@@ -516,9 +537,6 @@ final class ScriptBrackets {
             }
             this.endInterpolation(index, kind);
             this.readHeader(index, kind);
-            if (kind == XiniKind.SEMI) {
-                this.endStatement(index);
-            }
             if (this.top > 0) {
                 filled[this.top - 1] = true;
             }
@@ -914,9 +932,36 @@ final class ScriptBrackets {
     }
 
     /**
-     * Ends the round and square groups that a semicolon stands in.
+     * Reports whether no round or square group can go on at a token.
      *
-     * @param index raw token index of the semicolon
+     * @param index raw token index
+     * @param kind kind of that token
+     * @return whether a statement ends there, a binding begins on a line of its own, or the pattern of an arm has ended
+     */
+    private boolean endsGroups(final int index, @NotNull final XiniKind kind) {
+        if (kind != XiniKind.LET) {
+            // while an opening brace is missing, the arm may belong to a match whose block the group encloses
+            return kind == XiniKind.SEMI || kind == XiniKind.FAT_ARROW && this.surplus == 0;
+        }
+        boolean begins = false;
+        int before = index - 1;
+        while (before >= this.start && this.tokens.kind(before).isTrivia()) {
+            this.poll(index - before);
+            begins |= this.kind(before) == XiniKind.NEWLINE;
+            before--;
+        }
+        if (before < this.start) {
+            return begins;
+        }
+        // the condition of a block may bind a name, and may stand in a group
+        final XiniKind left = this.kind(before);
+        return begins && left != XiniKind.IF && left != XiniKind.WHILE && left != XiniKind.AMP_AMP;
+    }
+
+    /**
+     * Ends the round and square groups around a token at which none of them can go on.
+     *
+     * @param index raw token index
      */
     private void endStatement(final int index) {
         while (this.top > 0 && openerFamily(this.kind(this.open[this.top - 1])) < BRACES) {

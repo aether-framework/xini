@@ -369,6 +369,18 @@ final class BlockRules extends ParserBase<XiniKind> {
             this.expectedBody("a block");
             return this.complete(this.open(), XiniKind.ERROR);
         }
+        return this.block(opener, place);
+    }
+
+    /**
+     * Parses the rest of a block whose start is known.
+     *
+     * @param opener opening brace at the cursor, or number of a block without one that begins at or before the cursor
+     * @param place where a missing brace belongs
+     * @return completed block
+     */
+    @NotNull
+    private CompletedMarker block(final int opener, @NotNull final String place) {
         final Marker block = this.open();
         this.context.openBrace(opener, place);
         final int previousBound = this.context.narrow(this.context.closer(opener));
@@ -879,6 +891,12 @@ final class BlockRules extends ParserBase<XiniKind> {
     private void requiredBlock(final int condition) {
         if (this.context.braceAt() != -1) {
             this.block();
+            return;
+        }
+        // a sign at the start of a block without its brace reads as an operator of the condition
+        final int begun = condition < 0 ? -1 : this.context.blockInCondition(condition);
+        if (begun != -1) {
+            this.block(begun, ScriptContext.LINE_END);
             return;
         }
         if (this.assignsInCondition(condition)) {
