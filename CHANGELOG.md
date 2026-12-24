@@ -146,7 +146,8 @@ change what is marked experimental; each such change is listed here with the ste
 - Typing in IntelliJ IDEA works as in Java. Comment actions write `;` in data and `//` or `/* */` in scripts. Brackets and
   quotes close themselves, and a third quote opens a text block. Enter indents between brackets and continues comments,
   and a closing bracket moves below the line that it closes. Backspace takes a pair back, and lines pasted into a comment
-  stay in the comment.
+  stay in the comment. In front of a `{` or a statement that slipped to a deeper line, Backspace first goes back to the
+  indentation of the line above and then joins the two lines.
 - IntelliJ IDEA knows the structure of XINI files: the plugin reads them with XINI's own parser. Problems and navigation
   still come from the language server.
 - *Extend Selection* in IntelliJ IDEA grows from a name over the expression, the statement and the block to the whole

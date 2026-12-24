@@ -27,6 +27,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * The language server with the requests that only XINI has.
@@ -146,16 +148,27 @@ public interface XiniOverridesServer extends LanguageServer {
      * @param line line of the name, counted from 0
      * @param character character in the line, counted from 0
      * @param name the new name
-     * @return the addresses of the files, or {@code null} when the server needs too long or refuses
+     * @return the addresses of the files, none when the server refuses, or {@code null} when it needs too long or
+     *         answers with an error
      * @throws com.intellij.openapi.progress.ProcessCanceledException if the caller is cancelled while it waits
      */
     @Nullable
     static List<String> renamed(@NotNull final LspClient client, @NotNull final VirtualFile file, final int line,
                                 final int character, @NotNull final String name) {
         final NameParams params = new NameParams(client.getDocumentIdentifier(file), line, character, name);
-        final List<String> addresses = client.sendRequestSync(SEARCH_MILLIS,
-                server -> ((XiniOverridesServer) server).filesOfRename(params));
-        return addresses == null ? null : List.copyOf(addresses);
+        final AtomicReference<CompletableFuture<?>> sent = new AtomicReference<>();
+        final List<String> addresses = client.sendRequestSync(SEARCH_MILLIS, server -> {
+            final CompletableFuture<@Nullable List<String>> answer =
+                    ((XiniOverridesServer) server).filesOfRename(params);
+            sent.set(answer);
+            return answer;
+        });
+        if (addresses != null) {
+            return List.copyOf(addresses);
+        }
+        // The platform returns nothing for a refusal and for no answer alike.
+        final CompletableFuture<?> answer = sent.get();
+        return answer != null && answer.state() == Future.State.SUCCESS ? List.of() : null;
     }
 
     /**
