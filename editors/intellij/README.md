@@ -230,6 +230,14 @@ The tree is built in the background after an edit. While you type, the editor ne
 `XiniEditorLexer` can start again at the beginning of each line, also inside a script, and the editor stops reading as
 soon as the tokens after the change are the old ones.
 
+## Problems
+
+The language server finds the problems, and `XiniOverridesServer.Problems` gives them the look that Java gives its own.
+`XiniProblems` lists the codes for a name that leads nowhere, such as a type, a key, a unit or an included file: these
+have the colour scheme's entry for an unknown symbol, and other errors have the wavy line. What is unused is grey and
+what is deprecated is struck through; the server marks both. A new code for a name that is not found belongs into the
+list.
+
 ## Colours
 
 A file has colours from two sources. `XiniLexerColors` gives each kind of token its colour at once and while you type:

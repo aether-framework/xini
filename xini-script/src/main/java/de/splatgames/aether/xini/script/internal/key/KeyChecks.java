@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.script.internal.key;
 import de.splatgames.aether.nodes.analysis.unify.Expectation;
 import de.splatgames.aether.nodes.control.Budget;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.DiagnosticTag;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
 import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
@@ -376,7 +377,8 @@ public final class KeyChecks {
                 final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.REDUNDANT_FINAL,
                                 XiniScriptCodes.REDUNDANT_FINAL.message())
                         .primary(word == null ? modifier.syntax().span() : word.span(), null)
-                        .help("remove `final`");
+                        .help("remove `final`")
+                        .tag(DiagnosticTag.UNNECESSARY);
                 final TextEdit edit = word == null || opens(context, definition, script.kind(), modifiers) ? null
                         : TextFixes.without(word);
                 if (edit != null) {
