@@ -105,8 +105,8 @@ class XiniScriptCodesTest {
     @Test
     @DisplayName("the typing codes render their templates and keep their severities")
     void rendersTypingTemplates() {
-        assertThat(XiniScriptCodes.MISMATCHED_TYPES.message(Arg.type("expected", "int"), Arg.type("found", "string"))
-                .toPlainString()).isEqualTo("mismatched types: expected `int`, found `string`");
+        assertThat(XiniScriptCodes.MISMATCHED_TYPES.message(Arg.type("expected", "int"), Arg.text("verb", "is"),
+                Arg.type("found", "string")).toPlainString()).isEqualTo("expected `int`, but this is `string`");
         assertThat(XiniScriptCodes.TYPES_DO_NOT_MIX.message(Arg.type("left", "int"), Arg.type("right", "long"),
                 Arg.code("op", "*")).toPlainString())
                 .isEqualTo("`int` and `long` do not mix in `*`; convert one side explicitly");
@@ -131,20 +131,21 @@ class XiniScriptCodesTest {
                 Arg.code("field", "port")).toPlainString()).isEqualTo("struct `Server` has no field `port`");
         assertThat(XiniScriptCodes.NOT_DISPLAYABLE.message(Arg.type("type", "List<int>")).toPlainString())
                 .isEqualTo("`List<int>` is not displayable; convert it explicitly");
-        assertThat(XiniScriptCodes.NOT_MUTABLE.message(Arg.code("name", "x")).toPlainString())
-                .isEqualTo("cannot assign to `x`: it is not declared mut");
+        assertThat(XiniScriptCodes.NOT_MUTABLE.message(Arg.code("name", "x"),
+                Arg.text("reason", ": it is declared without `mut`")).toPlainString())
+                .isEqualTo("`x` cannot be changed: it is declared without `mut`");
         assertThat(XiniScriptCodes.TRY_NOT_ALLOWED.message(Arg.type("type", "Result<_, string>")).toPlainString())
                 .isEqualTo("? cannot be used here: the body does not return `Result<_, string>`");
         assertThat(XiniScriptCodes.CAPTURED_ASSIGNMENT.message(Arg.code("name", "sum")).toPlainString())
                 .isEqualTo("cannot assign to captured variable `sum` in a closure");
         assertThat(XiniScriptCodes.EXPECTED_BOOLEAN.message(Arg.type("type", "int")).toPlainString())
-                .isEqualTo("expected boolean, found `int`");
+                .isEqualTo("expected `boolean`, but this is `int`");
         assertThat(XiniScriptCodes.NEGATED_UNSIGNED.message(Arg.type("type", "u8")).toPlainString())
                 .isEqualTo("cannot negate a value of unsigned type `u8`");
         assertThat(XiniScriptCodes.CHAR_LENGTH.message(Arg.number("n", 2)).toPlainString())
                 .isEqualTo("a char is exactly one character, found 2");
-        assertThat(XiniScriptCodes.UNUSED.message(Arg.text("what", "value")).toPlainString())
-                .isEqualTo("unused value");
+        assertThat(XiniScriptCodes.UNUSED.message(Arg.text("what", "this value")).toPlainString())
+                .isEqualTo("this value is never used");
         assertThat(XiniScriptCodes.SHADOW_CHANGES_TYPE.message(Arg.code("name", "x")).toPlainString())
                 .isEqualTo("`x` is shadowed with a different type in the same block");
         assertThat(XiniScriptCodes.FLOAT_EQUALITY.message(Arg.code("op", "==")).toPlainString())

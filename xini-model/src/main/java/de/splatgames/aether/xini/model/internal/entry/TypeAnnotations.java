@@ -342,18 +342,18 @@ public final class TypeAnnotations {
      *
      * @param view syntactic reference
      * @param meaning meaning of its name
-     * @return expected form text, or {@code null}
+     * @return what the type takes, to follow its name in the message, or {@code null}
      */
     @Nullable
     private static String arityExpectation(@NotNull final TypeReferenceView view,
                                            @NotNull final AnnotationNames.Meaning meaning) {
         final int size = view.arguments().size();
         return switch (constructor(meaning)) {
-            case 1 -> view.hasArguments() && size == 1 ? null : "one type argument for List";
-            case 2 -> view.hasArguments() && size == 2 ? null : "two type arguments for Map";
+            case 1 -> view.hasArguments() && size == 1 ? null : "takes one type, such as `List<int>`";
+            case 2 -> view.hasArguments() && size == 2 ? null : "takes two types, such as `Map<string, int>`";
             // a name that the library does not have is reported as unknown, whatever arguments it has
             default -> view.hasArguments() && (!AnnotationNames.PRELUDE.equals(meaning.module())
-                    || XiniType.builtIn(meaning.name()) != null) ? "no type arguments" : null;
+                    || XiniType.builtIn(meaning.name()) != null) ? "takes no types in `<` `>`" : null;
         };
     }
 
@@ -363,7 +363,7 @@ public final class TypeAnnotations {
      * @param root whole type of the annotation
      * @param view syntactic reference in it with the wrong arguments
      * @param meaning meaning of its name
-     * @param expected expected form text
+     * @param expected what the type takes, to follow its name in the message
      * @param minor minor version of the language that the file uses
      * @param names names of the file
      * @param diagnostics active collector
@@ -374,9 +374,10 @@ public final class TypeAnnotations {
                                     final int minor, @NotNull final Supplier<AnnotationNames> names,
                                     @NotNull final Diagnostics diagnostics) {
         final SyntaxToken token = Objects.requireNonNull(view.nameToken(), "nameToken");
-        final Diagnostic.Builder builder = Diagnostic.builder(XiniTypeSyntaxCodes.MALFORMED_TYPE,
-                XiniTypeSyntaxCodes.MALFORMED_TYPE.message(Arg.text("expected", expected))).primary(token.span(), null);
         final String name = token.text();
+        final Diagnostic.Builder builder = Diagnostic.builder(XiniTypeSyntaxCodes.MALFORMED_TYPE,
+                XiniTypeSyntaxCodes.MALFORMED_TYPE.message(Arg.text("problem",
+                        "`" + ModelReports.bounded(name) + "` " + expected))).primary(token.span(), null);
         if (view.qualifier().isEmpty() && !AnnotationNames.PRELUDE.equals(meaning.module())
                 && ("List".equals(name) || "Map".equals(name))) {
             builder.note("`" + name + "` is a type that this file declares or imports")

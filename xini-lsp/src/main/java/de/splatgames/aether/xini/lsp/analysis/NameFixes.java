@@ -688,7 +688,7 @@ final class NameFixes {
             return List.of();
         }
         final String value = owner + (fields.isEmpty() ? " { }" : " { " + String.join(", ", fields) + " }");
-        return List.of(new Proposal("Change to `" + MistakeFixes.shown(value) + "`",
+        return List.of(new Proposal("Change to '" + MistakeFixes.shown(value) + "'",
                 List.of(this.fixes.replace(call.range(), value))));
     }
 

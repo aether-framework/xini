@@ -249,9 +249,9 @@ class TypeCheckerOperatorTest {
         assertThat(valid.codes()).isEmpty();
         assertThat(CheckSupport.tail(valid).type().name()).isEqualTo("boolean");
         assertThat(invalid.codes()).containsExactly("XINI2313");
-        assertThat(invalid.first("XINI2313").message()).isEqualTo("expected boolean, found `int`");
+        assertThat(invalid.first("XINI2313").message()).isEqualTo("expected `boolean`, but this is `int`");
         assertThat(literal.codes()).containsExactly("XINI2313");
-        assertThat(literal.first("XINI2313").message()).isEqualTo("expected boolean, found `int`");
+        assertThat(literal.first("XINI2313").message()).isEqualTo("expected `boolean`, but this is `int`");
     }
 
     @Test

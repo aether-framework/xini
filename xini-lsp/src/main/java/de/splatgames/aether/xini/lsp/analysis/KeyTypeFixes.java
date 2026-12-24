@@ -130,7 +130,7 @@ final class KeyTypeFixes {
         final String written = value == null ? "" : value.text().strip();
         final List<@Nullable Proposal> proposals = new ArrayList<>();
         for (final String existing : isNear ? this.existing(type) : List.<String>of()) {
-            proposals.add(new Proposal("Change to `" + MistakeFixes.shown(existing) + "`",
+            proposals.add(new Proposal("Change to '" + MistakeFixes.shown(existing) + "'",
                     List.of(this.fixes.replace(name.range(), existing)), key));
         }
         final String whole = annotation.text().replaceAll("[\\s:?]", "");
@@ -150,7 +150,7 @@ final class KeyTypeFixes {
             }
         }
         if (whole.equals(type) && found != null) {
-            proposals.add(new Proposal("Change the type to `" + MistakeFixes.shown(found) + "`",
+            proposals.add(new Proposal("Change type to '" + MistakeFixes.shown(found) + "'",
                     List.of(this.fixes.replace(name.range(), found)), key));
         }
         return proposals;

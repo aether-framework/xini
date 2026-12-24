@@ -1334,7 +1334,7 @@ final class ItemRules extends ParserBase<XiniKind> {
                 XiniModifierSyntaxCodes.REPEATED_MODIFIER.message(Arg.code("name", word))).primary(span, null);
         final int next = this.line.nextOnLine(index);
         if (!arguments && next >= 0) {
-            builder.suggest(TextFixes.certain("Remove the repeated modifier", TextEdit.delete(
+            builder.suggest(TextFixes.certain("Remove repeated modifier", TextEdit.delete(
                     Span.of(span.unit(), span.range().start(), this.line.span(next).range().start()))));
         }
         this.line.report(builder.build());

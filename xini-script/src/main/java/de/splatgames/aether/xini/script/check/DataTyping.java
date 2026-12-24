@@ -535,7 +535,7 @@ final class DataTyping {
         final List<FieldInitView> fields = view.fields();
         final TextEdit[] edits = AddedParts.edits(view.syntax(), fields.isEmpty() ? null : fields.getLast().syntax(),
                 parts);
-        return edits == null ? null : TextFixes.likely("Add the missing fields", edits);
+        return edits == null ? null : TextFixes.likely("Add missing fields", edits);
     }
 
     /**

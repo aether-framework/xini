@@ -4,7 +4,7 @@ error[XINI2304]: cannot infer the type of `l`; add an annotation
 4 | a = ${ let l = []; 1 }
   |            ^
 
-warning[XINI2801]: unused variable `l`
+warning[XINI2801]: variable `l` is never used
  --> mem:/input.xini:4:12
   |
 4 | a = ${ let l = []; 1 }

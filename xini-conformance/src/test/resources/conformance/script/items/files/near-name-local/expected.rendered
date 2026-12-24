@@ -1,4 +1,4 @@
-error[XINI2201]: cannot find cuont in this scope
+error[XINI2201]: cuont is not defined
  --> mem:/input.xini:3:23
   |
 3 | v = ${ let count = 1; cuont }

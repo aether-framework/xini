@@ -251,7 +251,8 @@ final class TypeRules extends ParserBase<XiniKind> {
         }
         final XiniTypeSyntaxCodes code = this.unitHead ? XiniTypeSyntaxCodes.MALFORMED_UNIT_DECLARATION
                 : XiniTypeSyntaxCodes.MALFORMED_TYPE;
-        final Diagnostic.Builder builder = Diagnostic.builder(code, code.message(Arg.text("expected", expected)))
+        final Diagnostic.Builder builder = Diagnostic.builder(code, code.message(this.unitHead
+                        ? Arg.text("expected", expected) : Arg.text("problem", expected + " is missing here")))
                 .label(Label.primary(this.line.onLine()
                         ? this.line.span(this.line.index()) : this.parser().insertionSpan()));
         if (list != null) {

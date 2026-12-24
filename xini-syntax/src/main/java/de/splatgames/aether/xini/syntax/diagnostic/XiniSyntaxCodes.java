@@ -136,7 +136,7 @@ public enum XiniSyntaxCodes implements CodeDeclaration {
      * Reports an entry that requires but lacks a delimiter.
      */
     MISSING_DELIMITER(CodeSpec.of("XINI0023", Severity.ERROR, "entry without `=` or `:`",
-            "expected `=` or `:` after key {key}")),
+            "`=` or `:` is missing after {key}")),
 
     /**
      * Reports an entry delimiter with no key before it.

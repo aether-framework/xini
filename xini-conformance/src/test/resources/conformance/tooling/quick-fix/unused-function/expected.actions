@@ -1,2 +1,2 @@
-Remove the function `idle`	quickfix
+Remove unused function 'idle'	quickfix
   4:1-7:1 ""

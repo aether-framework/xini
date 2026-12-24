@@ -90,7 +90,7 @@ class ConfigurationPathTest {
             self."a\\{1}"                      | XINI2512 a quoted path segment must be a plain string literal
             self."a\\q"                        | XINI2512 a quoted path segment must be a plain string literal
             root.server.positive              | XINI2507 `server.positive` is a `check`, not a value
-            port + 1                          | XINI2201 cannot find `port` in this scope
+            port + 1                          | XINI2201 `port` is not defined
             """)
     void serverPaths(@NotNull final String expression, @NotNull final String expected) {
         assertThat(KeyLoads.script(SERVER.formatted(expression)).verdict("server.tls.v"))

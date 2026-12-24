@@ -58,7 +58,7 @@ class TypeCheckerCallTest {
         assertThat(CheckSupport.show(((HirExpr.Call) CheckSupport.tail(literal)).arguments().getFirst()))
                 .isEqualTo("long:3");
         assertThat(typed.codes()).containsExactly("XINI2301");
-        assertThat(typed.first("XINI2301").message()).isEqualTo("mismatched types: expected `long`, found `int`");
+        assertThat(typed.first("XINI2301").message()).isEqualTo("expected `long`, but this is `int`");
     }
 
     @Test
@@ -97,7 +97,7 @@ class TypeCheckerCallTest {
         final CheckSupport.Outcome outcome = CheckSupport.body("", "int", "undefined(1, zzz)");
 
         assertThat(outcome.codes()).containsExactly("XINI2201", "XINI2201");
-        assertThat(outcome.first("XINI2201").message()).isEqualTo("cannot find `undefined` in this scope");
+        assertThat(outcome.first("XINI2201").message()).isEqualTo("`undefined` is not defined");
     }
 
     @Test

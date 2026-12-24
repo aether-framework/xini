@@ -492,7 +492,7 @@ public final class ItemCollector {
         }
         final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.NAME_NOT_FOUND,
                 XiniScriptCodes.NAME_NOT_FOUND.message(Arg.code("name", name),
-                        Arg.text("scope", PreludeNames.SCOPE))).primary(span, null);
+                        Arg.text("place", " in " + PreludeNames.SCOPE))).primary(span, null);
         final String suggestion = PreludeNames.closest(name, minor);
         if (suggestion != null) {
             builder.help("did you mean `" + suggestion + "`?");

@@ -81,6 +81,10 @@ final class CheckReports {
      */
     static final String MALFORMED_UNIT_REASON = "its amounts and units do not form a value of the type";
     /**
+     * Display name of the type of an expression that yields nothing.
+     */
+    private static final String NO_VALUE_TYPE = "()";
+    /**
      * Sink that receives the diagnostics.
      */
     @NotNull private final Diagnostics diagnostics;
@@ -303,8 +307,9 @@ final class CheckReports {
                   @Nullable final Repair repair, @Nullable final String note) {
         if (this.reserve()) {
             final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.MISMATCHED_TYPES,
-                            XiniScriptCodes.MISMATCHED_TYPES.message(Arg.type("expected", expected),
-                                    Arg.type("found", found)))
+                            XiniScriptCodes.MISMATCHED_TYPES.message(typeOrNone("expected", expected),
+                                    Arg.text("verb", NO_VALUE_TYPE.equals(found) ? "has" : "is"),
+                                    typeOrNone("found", found)))
                     .primary(span, null);
             this.explain(builder, repair);
             if (note != null) {
@@ -316,6 +321,18 @@ final class CheckReports {
             }
             this.emit(builder.build());
         }
+    }
+
+    /**
+     * Names a type in a message, where the type of what has no value is put in words.
+     *
+     * @param name name of the part of the message
+     * @param type display name of the type
+     * @return the part of the message
+     */
+    @NotNull
+    private static Arg typeOrNone(@NotNull final String name, @NotNull final String type) {
+        return NO_VALUE_TYPE.equals(type) ? Arg.text(name, "no value") : Arg.type(name, type);
     }
 
     /**
@@ -472,28 +489,41 @@ final class CheckReports {
     }
 
     /**
-     * Reports {@code XINI2311}.
+     * Reports {@code XINI2311} for a place that no {@code mut} could make changeable.
      *
      * @param span span of the assigned place
      * @param name name of the place, or {@code null} for a place that starts at no name
      * @param help what to do instead
      */
     void notMutable(@NotNull final Span span, @Nullable final String name, @NotNull final String help) {
-        this.notMutable(span, name, new Repair(help));
+        this.notMutable(span, name, "", new Repair(help));
     }
 
     /**
-     * Reports {@code XINI2311} with the change that repairs it.
+     * Reports {@code XINI2311} for a local, with the change that repairs it.
+     *
+     * @param span span of the assigned place
+     * @param name name of the local that the place starts at
+     * @param repair what to do instead; a secret script gets the help only
+     */
+    void notMutable(@NotNull final Span span, @NotNull final String name, @NotNull final Repair repair) {
+        this.notMutable(span, name, name.equals(PathTyping.RECEIVER) ? "" : ": it is declared without `mut`", repair);
+    }
+
+    /**
+     * Reports {@code XINI2311}.
      *
      * @param span span of the assigned place
      * @param name name of the place, or {@code null} for a place that starts at no name
+     * @param reason why the place cannot be changed, to follow the sentence, or an empty text
      * @param repair what to do instead; a secret script gets the help only
      */
-    void notMutable(@NotNull final Span span, @Nullable final String name, @NotNull final Repair repair) {
+    private void notMutable(@NotNull final Span span, @Nullable final String name, @NotNull final String reason,
+                            @NotNull final Repair repair) {
         if (this.reserve()) {
             final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.NOT_MUTABLE,
                             XiniScriptCodes.NOT_MUTABLE.message(name == null ? Arg.text("name", "this expression")
-                                    : Arg.code("name", name)))
+                                    : Arg.code("name", name), Arg.text("reason", reason)))
                     .primary(span, null);
             this.explain(builder, repair);
             this.emit(builder.build());
@@ -603,7 +633,7 @@ final class CheckReports {
      * Reports {@code XINI2801}.
      *
      * @param span span of the value or declaration
-     * @param what phrase after {@code unused}
+     * @param what what is never used, as the subject of the sentence
      */
     void unused(@NotNull final Span span, @NotNull final String what) {
         if (this.reserveWarning()) {
@@ -615,7 +645,7 @@ final class CheckReports {
      * Starts the report {@code XINI2801}.
      *
      * @param span span of the value or declaration
-     * @param what phrase after {@code unused}
+     * @param what what is never used, as the subject of the sentence
      * @return the open report
      */
     @NotNull
@@ -718,15 +748,15 @@ final class CheckReports {
      *
      * @param span span of the name
      * @param name the name
-     * @param scope phrase for the scope
+     * @param scope phrase for the module that was asked, or {@code null} for the place of the name itself
      * @param repair what to write instead, or {@code null}
      */
-    void nameNotFound(@NotNull final Span span, @NotNull final String name, @NotNull final String scope,
+    void nameNotFound(@NotNull final Span span, @NotNull final String name, @Nullable final String scope,
                       @Nullable final Repair repair) {
         if (this.reserve()) {
             final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.NAME_NOT_FOUND,
                             XiniScriptCodes.NAME_NOT_FOUND.message(Arg.code("name", name),
-                                    Arg.text("scope", scope)))
+                                    Arg.text("place", scope == null ? "" : " in " + scope)))
                     .primary(span, null);
             this.offer(builder, repair);
             this.emit(builder.build());

@@ -1,4 +1,4 @@
-error[XINI2301]: mismatched types: expected `()`, found `int`
+error[XINI2301]: expected no value, but this is `int`
  --> mem:/input.xini:3:12
   |
 3 | fn one() = 1

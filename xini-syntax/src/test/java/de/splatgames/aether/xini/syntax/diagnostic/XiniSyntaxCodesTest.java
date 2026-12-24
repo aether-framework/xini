@@ -155,7 +155,7 @@ class XiniSyntaxCodesTest {
                 () -> assertThat(XiniSyntaxCodes.KEY_WITHOUT_VALUE.message(Arg.code("key", "flag"))
                         .toPlainString()).isEqualTo("key `flag` has no `=`; it is stored without a value"),
                 () -> assertThat(XiniSyntaxCodes.MISSING_DELIMITER.message(Arg.code("key", "port"))
-                        .toPlainString()).isEqualTo("expected `=` or `:` after key `port`"),
+                        .toPlainString()).isEqualTo("`=` or `:` is missing after `port`"),
                 () -> assertThat(XiniSyntaxCodes.EMPTY_KEY.message(Arg.code("delimiter", "=")).toPlainString())
                         .isEqualTo("empty key before `=`"),
                 () -> assertThat(XiniSyntaxCodes.EMPTY_KEY.message(Arg.code("delimiter", ":")).toPlainString())

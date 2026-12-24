@@ -253,8 +253,8 @@ final class EditorFixesSweepTest {
                 "Create constant ", "Create local variable ", "Create parameter ", "Create key ", "Create struct ",
                 "Create enum ", "Create type alias ", "Create quantity type ", "Create variant ", "Create field ",
                 "Create method ", "Change to ",
-                "Move the unit out of the script", "Add the missing argument as ", "Remove the last argument",
-                "Change the type to ", "Remove the arm that never runs", "Remove the second ",
+                "Move unit out of the script", "Add missing argument as ", "Remove last argument",
+                "Change type to ", "Remove arm that never runs", "Remove second ",
                 "Allow no value with ");
     }
 
@@ -280,7 +280,7 @@ final class EditorFixesSweepTest {
                 failures.add("only in the editor: " + before.foreign() + "\n" + file.getKey());
             }
             for (final EditorServer.Action action : before.actions()) {
-                if (!action.title().endsWith("`_unused`") && !action.title().endsWith(" `unused`")) {
+                if (!action.title().endsWith("'_unused'") && !action.title().endsWith(" 'unused'")) {
                     Shown.open(server, "n" + first + "-" + fixes.size(), action.changed(), file.getValue());
                     fixes.put(action, before);
                     kinds.add(action.title().split("[`']")[0]);
@@ -317,7 +317,7 @@ final class EditorFixesSweepTest {
             assertThat(count(after.own(), repaired)).as("still there: %s", repaired)
                     .isLessThan(count(before.own(), repaired));
         }
-        if (action.title().startsWith("Remove the ") || action.title().startsWith("Remove only ")) {
+        if (action.title().startsWith("Remove ") && !action.title().startsWith("Remove '")) {
             // what only the removed text used is unused now
             assertThat(after.own().stream().filter(message -> !message.code().equals("XINI2801")
                     && count(after.own(), message) > count(before.own(), message))).as("new messages").isEmpty();
@@ -329,7 +329,7 @@ final class EditorFixesSweepTest {
                     .as("the same fixes behind the change").isLessThan(before.actions().stream()
                             .filter(one -> one.title().equals(action.title())).count());
         }
-        if (action.title().startsWith("Remove the second ")) {
+        if (action.title().startsWith("Remove second ")) {
             assertThat(lost(before.text(), action.changed())).as("lost modifiers and types").isEmpty();
         }
         if (action.title().matches("Create (?:constant|key|function|method) .*")) {
@@ -338,12 +338,12 @@ final class EditorFixesSweepTest {
         }
         // a line without `=` is a key only now, which can be there twice
         assertThat(added(before.own(), after.own()).stream().filter(message -> !(message.code().equals("XINI1201")
-                && action.title().equals("Write `=` between key and value")))).as("new errors").isEmpty();
+                && action.title().equals("Write '=' between key and value")))).as("new errors").isEmpty();
         assertThat(after.foreign()).as("only in the editor").isEmpty();
         // a key that takes effect only now, or has its type only now, is checked in the including file only now
         final List<String> late = switch (action.title()) {
-            case "Add `override`", "Change to `hook`", "Write it as a raw string" -> List.of("XINI1600");
-            case "Change to `List`", "Change to `app.lib::Mode`" -> List.of("XINI1102", "XINI2301");
+            case "Add 'override'", "Change to 'hook'", "Write as raw string" -> List.of("XINI1600");
+            case "Change to 'List'", "Change to 'app.lib::Mode'" -> List.of("XINI1102", "XINI2301");
             default -> List.of();
         };
         assertThat(added(before.outer(), after.outer()).stream().filter(message -> !late.contains(message.code())))
@@ -361,7 +361,7 @@ final class EditorFixesSweepTest {
         });
         for (final String note : List.of("keep one", "keep two", "keep three", "keep last")) {
             // the documentation of a removed item goes with it
-            final boolean isGone = action.title().equals("Remove the function `own`")
+            final boolean isGone = action.title().equals("Remove unused function 'own'")
                     && before.text().contains("/// " + note + "\n    fn own");
             assertThat(action.changed().contains(note)).as("the comment `%s`", note).isEqualTo(
                     before.text().contains(note) && !isGone);

@@ -592,7 +592,7 @@ final class XiniLanguageXiniParseTest {
                 """);
 
         assertThat(ParserSupport.messages(positive)).containsExactly(
-                "XINI0023@0..12 expected `=` or `:` after key `QZXCVBNMASDF`");
+                "XINI0023@0..12 `=` or `:` is missing after `QZXCVBNMASDF`");
         for (final String message : ParserSupport.messages(parse)) {
             for (int index = 0; index <= marker.length() - 4; index++) {
                 assertThat(message).doesNotContain(marker.substring(index, index + 4));

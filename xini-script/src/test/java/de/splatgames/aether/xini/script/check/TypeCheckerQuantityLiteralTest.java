@@ -293,9 +293,9 @@ class TypeCheckerQuantityLiteralTest {
     @DisplayName("literal-mismatch: rule 3 types the literal first and the ordinary mismatch follows")
     void literalMismatch() {
         assertThat(described("let h: Health = 40t;\nlet d: duration = 40t;\nlet t: Ticks = 30s;\n0", false))
-                .containsExactly("XINI2301 mismatched types: expected `Health`, found `Ticks` @ 40t",
-                        "XINI2301 mismatched types: expected `duration`, found `Ticks` @ 40t",
-                        "XINI2301 mismatched types: expected `Ticks`, found `duration` @ 30s");
+                .containsExactly("XINI2301 expected `Health`, but this is `Ticks` @ 40t",
+                        "XINI2301 expected `duration`, but this is `Ticks` @ 40t",
+                        "XINI2301 expected `Ticks`, but this is `duration` @ 30s");
     }
 
     @Test

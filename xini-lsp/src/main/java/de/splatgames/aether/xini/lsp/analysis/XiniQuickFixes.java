@@ -29,6 +29,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 /**
  * Decides which quick fix the suggestion of a diagnostic becomes.
@@ -50,6 +51,12 @@ import java.util.Objects;
  * @since 0.2.0
  */
 public final class XiniQuickFixes implements QuickFixPolicy {
+
+    /**
+     * A name in a message.
+     */
+    @NotNull
+    private static final Pattern NAME = Pattern.compile("`([^`]*)`");
 
     /**
      * The shared instance.
@@ -148,7 +155,7 @@ public final class XiniQuickFixes implements QuickFixPolicy {
      *
      * <p>Without this, a fix that replaces one text with another is called "Change to" the new text, which drops what
      * the message says about it, such as that a value is converted, or the new text follows a message that is a title
-     * already.
+     * already. The names stand in single quotes, because a list of fixes shows no formatting.
      *
      * @param suggestion suggestion on units of the host
      * @return the fix; a message that is blank or not one line leaves the title that the framework chooses
@@ -160,6 +167,6 @@ public final class XiniQuickFixes implements QuickFixPolicy {
         final boolean oneLine = title.codePoints().noneMatch(character -> Character.isISOControl(character)
                 || Character.getType(character) == Character.LINE_SEPARATOR
                 || Character.getType(character) == Character.PARAGRAPH_SEPARATOR);
-        return title.isEmpty() || !oneLine ? fix : fix.withTitle(title);
+        return title.isEmpty() || !oneLine ? fix : fix.withTitle(NAME.matcher(title).replaceAll("'$1'"));
     }
 }

@@ -169,26 +169,26 @@ final class QuickFixChecks {
      */
     private void checkFixes() throws Exception {
         for (final Fix fix : List.of(
-                new Fix("Add `use world::grow;`",
+                new Fix("Add 'use world::grow;'",
                         "#xini 1.1\n#include 'parts/world.xini'\n#scripts allow\na = ${ gr|ow(1, 2) }\n",
                         "#xini 1.1\n#include 'parts/world.xini'\n#scripts allow\n"
                                 + "\nscript {\n    use world::grow;\n}\n\na = ${ grow(1, 2) }\n"),
-                new Fix("Change to `slots`", HEAD + "slots = 1\na = ${ self.sl|ost }\n",
+                new Fix("Change to 'slots'", HEAD + "slots = 1\na = ${ self.sl|ost }\n",
                         HEAD + "slots = 1\na = ${ self.slots }\n"),
-                new Fix("Write `=` between key and value", HEAD + "po|rt 80\n", HEAD + "port = 80\n"),
-                new Fix("Add `#xini 1` as the first line", "|a = 1\n", "#xini 1\na = 1\n"),
-                new Fix("Convert it with `.to<long>()`", WIDE + "a = ${ wide(se|lf.n) }\n",
+                new Fix("Write '=' between key and value", HEAD + "po|rt 80\n", HEAD + "port = 80\n"),
+                new Fix("Add '#xini 1' as first line", "|a = 1\n", "#xini 1\na = 1\n"),
+                new Fix("Convert with '.to<long>()'", WIDE + "a = ${ wide(se|lf.n) }\n",
                         WIDE + "a = ${ wide(self.n.to<long>()) }\n"),
-                new Fix("Convert it with `.to<long>()`", HEAD + "n: int = 3\na = ${ self.n a|s long }\n",
+                new Fix("Convert with '.to<long>()'", HEAD + "n: int = 3\na = ${ self.n a|s long }\n",
                         HEAD + "n: int = 3\na = ${ self.n.to<long>() }\n"),
-                new Fix("Declare it with `let mut`", HEAD + "a = ${ let n = 1; |n = 2; n }\n",
+                new Fix("Declare with 'let mut'", HEAD + "a = ${ let n = 1; |n = 2; n }\n",
                         HEAD + "a = ${ let mut n = 1; n = 2; n }\n"),
-                new Fix("Add the missing arms (each stops with `todo()`)",
+                new Fix("Add missing arms, each with 'todo()'",
                         MODE + "match |m { Mode::Fast => 1 };\n}\na = ${ mode(Mode::Fast) }\n",
                         MODE + "match m { Mode::Fast => 1, Mode::Slow => todo() };\n}\na = ${ mode(Mode::Fast) }\n"),
-                new Fix("Add `override`", "#xini 1.1\n#include 'parts/keys.xini'\n#scripts allow\nca|lc = ${ 2 }\n",
+                new Fix("Add 'override'", "#xini 1.1\n#include 'parts/keys.xini'\n#scripts allow\nca|lc = ${ 2 }\n",
                         "#xini 1.1\n#include 'parts/keys.xini'\n#scripts allow\noverride calc = ${ 2 }\n"),
-                new Fix("Remove the unused import",
+                new Fix("Remove unused import 'min'",
                         HEAD + "script {\n    use xini.prelude::m|in;\n}\na = 1\n", HEAD + "script {\n}\na = 1\n"),
                 new Fix(ALLOW, "#xini 1.1\na = $|{ 1 }\n", "#xini 1.1\n#scripts allow\na = ${ 1 }\n"))) {
             final Editor editor = this.open("fixes.xini", fix.before());
@@ -211,7 +211,7 @@ final class QuickFixChecks {
      * @throws Exception if the IDE cannot answer
      */
     private void checkPlaces() throws Exception {
-        final String title = "Change to `slots`";
+        final String title = "Change to 'slots'";
         final String fixed = HEAD + "slots = 1\na = ${ self.slots }\nb = 2\n";
         final Editor end = this.open("places.xini", HEAD + "slots = 1\na = ${ self.slost }|\nb = 2\n");
         this.expectFirst(end, title);
@@ -247,14 +247,14 @@ final class QuickFixChecks {
      */
     private void checkLists() throws Exception {
         final Editor editor = this.open("places.xini", WIDE + "a = ${ wide(self.n) + wide(self.n) }|\n");
-        this.expectFirst(editor, "Convert it with `.to<long>()`");
+        this.expectFirst(editor, "Convert with '.to<long>()'");
         LibraryIdeCheck.say("offers with a safe fix: " + this.titles(editor));
 
         final Editor mixed = this.open("places.xini", HEAD + "|final a = ${ let n = 1; n = 2; n }\n");
-        this.expectFirst(mixed, "Remove `final`");
+        this.expectFirst(mixed, "Remove 'final'");
         this.caret(mixed, List.of(text(mixed).length() - 1));
         // As in Java, the end of the line offers the fix of the nearest message only.
-        this.expectFirst(mixed, "Declare it with `let mut`");
+        this.expectFirst(mixed, "Declare with 'let mut'");
 
         final Editor scripts = this.open("places.xini", "#xini 1.1\na = $|{ 1 }\n");
         this.expectFirst(scripts, ALLOW);
@@ -268,7 +268,7 @@ final class QuickFixChecks {
      * @throws Exception if the IDE cannot answer
      */
     private void checkEditInBetween() throws Exception {
-        final String title = "Change to `slots`";
+        final String title = "Change to 'slots'";
         final Editor editor = this.open("places.xini", HEAD + "slots = 1\na = ${ self.sl|ost }\n");
         this.expectFirst(editor, title);
         ApplicationManager.getApplication().invokeAndWait(() -> WriteCommandAction.runWriteCommandAction(this.project,
@@ -295,7 +295,7 @@ final class QuickFixChecks {
      * @throws Exception if the IDE cannot answer
      */
     private void checkFiles(@NotNull final VirtualFile library) throws Exception {
-        final String title = "Change to `slots`";
+        final String title = "Change to 'slots'";
         final String wrong = HEAD + "slots = 1\na = ${ self.slost }\n";
         final Path path = this.folder.resolve("windows.xini");
         final Editor windows = LibraryIdeCheck.openText(this.project, path, wrong.replace("\n", "\r\n"));

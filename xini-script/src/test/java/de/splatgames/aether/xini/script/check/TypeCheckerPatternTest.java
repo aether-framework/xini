@@ -237,7 +237,7 @@ class TypeCheckerPatternTest {
         final CheckSupport.Outcome outcome = check(body);
 
         assertThat(outcome.errors()).containsExactly("XINI2201");
-        assertThat(outcome.first("XINI2201").message()).isEqualTo("cannot find `a` in this scope");
+        assertThat(outcome.first("XINI2201").message()).isEqualTo("`a` is not defined");
     }
 
     @Test
@@ -300,7 +300,7 @@ class TypeCheckerPatternTest {
         final CheckSupport.Outcome mismatch = withSymbol("match \"a\" { PORT => 1, _ => 2 }");
 
         assertThat(single.codes()).containsExactly("XINI2401");
-        assertThat(single.first("XINI2401").message()).isEqualTo("non-exhaustive `match`: `_` not covered");
+        assertThat(single.first("XINI2401").message()).isEqualTo("this `match` has no arm for `_`");
         assertThat(range.codes()).containsExactly("XINI2401");
         assertThat(mismatch.codes()).containsExactly("XINI2405");
         assertThat(single.diagnostics().toString() + range.diagnostics() + mismatch.diagnostics())
@@ -312,7 +312,7 @@ class TypeCheckerPatternTest {
     @DisplayName("a missing string is shown as _")
     void hidesStrings() {
         assertThat(check("match u { (_, \"key\") => 1 }").first("XINI2401").message())
-                .isEqualTo("non-exhaustive `match`: `_` not covered");
+                .isEqualTo("this `match` has no arm for `_`");
     }
 
     @Test

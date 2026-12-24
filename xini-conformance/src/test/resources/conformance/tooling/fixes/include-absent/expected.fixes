@@ -1,1 +1,1 @@
-XINI1403 likely Allow the file to be absent with `#include?`
+XINI1403 likely Allow missing file with `#include?`

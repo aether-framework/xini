@@ -222,7 +222,7 @@ final class BodyFinisher {
             final CheckType type = this.inference.resolve(statement.children.getFirst().type);
             if (type.form() != CheckType.Form.UNIT && type.form() != CheckType.Form.NEVER && !type.hasError()
                     && type.isResolved()) {
-                this.reports.unused(statement.span, "value");
+                this.reports.unused(statement.span, "this value");
             }
         }
         for (final LocalScopes.Shadow shadow : this.scopes.shadows()) {

@@ -1,4 +1,4 @@
-error[XINI2201]: cannot find mxa in this scope
+error[XINI2201]: mxa is not defined
  --> mem:/input.xini:3:8
   |
 3 | v = ${ mxa(1, 2) }

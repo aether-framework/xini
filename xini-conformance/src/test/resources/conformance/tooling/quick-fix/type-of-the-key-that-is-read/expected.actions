@@ -1,4 +1,4 @@
-Change the type to `double`	quickfix
+Change type to 'double'	quickfix
   4:8-4:15 "double"
-Change the type of `base` to `decimal`	quickfix
+Change type of 'base' to 'decimal'	quickfix
   3:7-3:13 "decimal"

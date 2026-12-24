@@ -147,7 +147,7 @@ class TypeCheckerPlaceTest {
 
         assertThat(outcome.errors()).as(body).containsExactly("XINI2311");
         assertThat(outcome.first("XINI2311").message())
-                .isEqualTo("cannot assign to this expression: it is not declared mut");
+                .isEqualTo("this expression cannot be changed");
     }
 
     @Test

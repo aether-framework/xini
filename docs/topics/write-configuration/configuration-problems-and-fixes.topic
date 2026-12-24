@@ -13,7 +13,7 @@
             <td>Cause and fix</td>
         </tr>
         <tr>
-            <td><code>`server.port` expects `int`, found string `8080`</code></td>
+            <td><code>`8080` is a string, but `server.port` needs `int`</code></td>
             <td>A value does not match its declared type</td>
         </tr>
         <tr>

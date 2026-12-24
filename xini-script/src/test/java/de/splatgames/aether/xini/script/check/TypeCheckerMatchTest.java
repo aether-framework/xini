@@ -80,7 +80,7 @@ class TypeCheckerMatchTest {
 
         assertThat(outcome.codes()).containsExactly("XINI2401");
         assertThat(outcome.first("XINI2401").message())
-                .isEqualTo("non-exhaustive `match`: " + witnesses + " not covered");
+                .isEqualTo("this `match` has no arm for " + witnesses);
         assertThat(outcome.first("XINI2401").line()).isEqualTo(7);
         assertThat(outcome.first("XINI2401").column()).isEqualTo(8);
     }
@@ -142,7 +142,7 @@ class TypeCheckerMatchTest {
         final CheckSupport.Outcome outcome = check("int", "match env { Env::Dev => 1, Env::Prod => \"a\" }");
 
         assertThat(outcome.codes()).containsExactly("XINI2301");
-        assertThat(outcome.first("XINI2301").message()).isEqualTo("mismatched types: expected `int`, found `string`");
+        assertThat(outcome.first("XINI2301").message()).isEqualTo("expected `int`, but this is `string`");
         assertThat(outcome.first("XINI2301").column()).isEqualTo(42);
     }
 

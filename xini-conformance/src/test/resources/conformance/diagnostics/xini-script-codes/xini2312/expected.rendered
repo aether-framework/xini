@@ -1,4 +1,4 @@
-warning[XINI2801]: unused variable `f`
+warning[XINI2801]: variable `f` is never used
  --> mem:/input.xini:3:29
   |
 3 | v = ${ { let mut x = 1; let f = || { x = 2; }; x } }

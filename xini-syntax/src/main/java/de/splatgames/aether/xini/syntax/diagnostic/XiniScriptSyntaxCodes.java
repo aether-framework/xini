@@ -66,7 +66,7 @@ public enum XiniScriptSyntaxCodes implements CodeDeclaration {
      * Reports a computed value without a body token.
      */
     EMPTY_COMPUTED_VALUE(CodeSpec.of("XINI2006", Severity.ERROR, "computed value is empty",
-            "empty computed value")),
+            "there is no value between the braces")),
     /**
      * Reports a nested computed-value opener in script context.
      */

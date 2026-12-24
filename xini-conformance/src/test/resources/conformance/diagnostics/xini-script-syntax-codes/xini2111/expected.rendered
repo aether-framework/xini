@@ -1,4 +1,4 @@
-warning[XINI2801]: unused variable `x`
+warning[XINI2801]: variable `x` is never used
  --> mem:/input.xini:3:12
   |
 3 | a = ${ let x = 1; }

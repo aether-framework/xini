@@ -469,7 +469,7 @@ final class ExpressionRules extends ParserBase<XiniKind> {
                 }
                 if (this.blocks.endsInTypedValue()) {
                     // whether the value fits the type of the key is not known here
-                    missing = missing.suggest(TextFixes.likely("Remove the last `;`",
+                    missing = missing.suggest(TextFixes.likely("Remove last `;`",
                             TextEdit.delete(this.rawSpan(token))));
                 }
                 this.context.report(missing.build());
@@ -1344,7 +1344,7 @@ final class ExpressionRules extends ParserBase<XiniKind> {
                 if (!named || first < 0) {
                     return null;
                 }
-                final String title = "Convert it with `" + conversion + "`";
+                final String title = "Convert with `" + conversion + "`";
                 return compound ? TextFixes.likely(title,
                         TextEdit.insert(target.unit(), this.rawSpan(first).start(), "("),
                         TextEdit.replace(Span.of(target.unit(), end, target.end()), ")" + conversion))

@@ -124,7 +124,7 @@ class SectionReadTest {
     @CsvSource(delimiter = '~', quoteCharacter = '^', textBlock = """
             Value::Int(_) => 1, _ => 2 ~ int
             Value::Int(_) => 1 \
-            ~ XINI2401 non-exhaustive `match`: `Value::Bool(_)`, `Value::UInt(_)`, `Value::Float(_)` and more
+            ~ XINI2401 this `match` has no arm for `Value::Bool(_)`, `Value::UInt(_)`, `Value::Float(_)` and more
             Value::Bool(_) => 1, Value::Int(_) => 2, Value::UInt(_) => 3, Value::Float(_) => 4, Value::Char(_) => 5, \
             Value::Text(_) => 6, Value::Duration(_) => 7, Value::Size(_) => 8, Value::List(_) => 9, \
             Value::Map(_) => 10, Value::Other(_) => 11 ~ int

@@ -10,7 +10,7 @@ error[XINI0029]: invalid character `-` in a name; quote the segment
 4 |     - 2
   |     ^
 
-error[XINI0023]: expected `=` or `:` after key `2`
+error[XINI0023]: `=` or `:` is missing after `2`
  --> mem:/input.xini:4:7
   |
 4 |     - 2

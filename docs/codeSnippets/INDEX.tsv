@@ -315,7 +315,7 @@ samples/howto-problems-reserved-name-headline.txt	sample	xini-examples/src/test/
 samples/howto-problems-reserved-name.xini	sample	xini-examples/src/test/resources/examples/howto/problems/config/reserved-name.xini	1	4	11
 samples/howto-problems-script-not-granted-headline.txt	sample	xini-examples/src/test/resources/examples/howto/problems/script-not-granted.txt	1	1	77
 samples/howto-problems-script-not-granted.xini	sample	xini-examples/src/test/resources/examples/howto/problems/config/script-not-granted.xini	1	6	38
-samples/howto-problems-type-mismatch-headline.txt	sample	xini-examples/src/test/resources/examples/howto/problems/type-mismatch.txt	1	1	65
+samples/howto-problems-type-mismatch-headline.txt	sample	xini-examples/src/test/resources/examples/howto/problems/type-mismatch.txt	1	1	66
 samples/howto-problems-type-mismatch.xini	sample	xini-examples/src/test/resources/examples/howto/problems/config/type-mismatch.xini	1	4	18
 samples/howto-problems-unclosed-string-headline.txt	sample	xini-examples/src/test/resources/examples/howto/problems/unclosed-string.txt	1	1	50
 samples/howto-problems-unclosed-string.xini	sample	xini-examples/src/test/resources/examples/howto/problems/config/unclosed-string.xini	1	4	22
@@ -530,7 +530,7 @@ samples/migrate-app-config-xini.xini	sample	xini-conformance/src/test/resources/
 samples/migrate-inert-lines-ini.ini	sample	xini-conformance/src/test/resources/conformance/migrate/text/ini-1/inert-lines.ini	1	11	19
 samples/migrate-inert-lines-xini.xini	sample	xini-conformance/src/test/resources/conformance/migrate/text/ini-1/inert-lines.xini	1	12	21
 samples/quickstart-broken.xini	sample	xini-examples/src/main/resources/de/splatgames/aether/xini/examples/quickstart/broken/config/server.xini	1	5	16
-samples/quickstart-error.txt	sample	xini-examples/src/test/resources/examples/quickstart/broken/server-error.txt	1	5	63
+samples/quickstart-error.txt	sample	xini-examples/src/test/resources/examples/quickstart/broken/server-error.txt	1	5	62
 samples/quickstart-output.txt	sample	xini-examples/src/test/resources/examples/quickstart/output.txt	1	1	30
 samples/quickstart-server.xini	sample	xini-examples/src/main/resources/de/splatgames/aether/xini/examples/quickstart/config/server.xini	1	5	16
 samples/schema-app-faulty.xini	sample	xini-examples/src/main/resources/de/splatgames/aether/xini/examples/scenario/schema/app.xini	1	8	17

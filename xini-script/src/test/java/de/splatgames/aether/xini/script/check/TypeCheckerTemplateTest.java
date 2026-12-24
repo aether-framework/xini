@@ -65,7 +65,7 @@ class TypeCheckerTemplateTest {
             a: int? ~ let v = "\\{a}"; 0 ~ 13 ~ XINI2316 ~ `int?` is not displayable; convert it explicitly
             p: Point ~ let v = "\\{p}"; 0 ~ 13 ~ XINI2316 ~ `Point` is not displayable; convert it explicitly
             @@ ~ let v = "\\{()}"; 0 ~ 13 ~ XINI2316 ~ `()` is not displayable; convert it explicitly
-            @@ ~ let v = "\\{nope}"; 0 ~ 13 ~ XINI2201 ~ cannot find `nope` in this scope
+            @@ ~ let v = "\\{nope}"; 0 ~ 13 ~ XINI2201 ~ `nope` is not defined
             n: int ~ let v = "\\{n} \\q"; 0 ~ 16 ~ XINI1001 ~ unknown escape sequence
             """)
     void reportsMistakes(@NotNull final String parameters, @NotNull final String body, final int column,

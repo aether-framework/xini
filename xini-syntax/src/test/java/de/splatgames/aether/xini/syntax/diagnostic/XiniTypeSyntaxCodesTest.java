@@ -51,8 +51,8 @@ final class XiniTypeSyntaxCodesTest {
         assertThat(code.id()).isEqualTo("XINI1101");
         assertThat(code.defaultSeverity()).isEqualTo(Severity.ERROR);
         assertThat(code.summary()).isEqualTo("malformed type");
-        assertThat(code.message(Arg.text("expected", "a type name")).toPlainString())
-                .isEqualTo("malformed type; expected a type name");
+        assertThat(code.message(Arg.text("problem", "a type name is missing here")).toPlainString())
+                .isEqualTo("a type name is missing here");
         assertThat(code.lint()).isNull();
         assertThat(code.toString()).isEqualTo("XINI1101");
     }

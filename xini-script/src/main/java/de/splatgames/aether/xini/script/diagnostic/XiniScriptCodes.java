@@ -51,7 +51,7 @@ public enum XiniScriptCodes implements CodeDeclaration {
      * Reports an imported name that a visible module does not declare.
      */
     NAME_NOT_FOUND(CodeSpec.of("XINI2201", Severity.ERROR, "script name not found",
-            "cannot find {name} in {scope}")),
+            "{name} is not defined{place}")),
     /**
      * Reports a name that resolves to no script type.
      */
@@ -105,7 +105,7 @@ public enum XiniScriptCodes implements CodeDeclaration {
      * Reports a value whose type differs from the expected type.
      */
     MISMATCHED_TYPES(CodeSpec.of("XINI2301", Severity.ERROR, "mismatched types",
-            "mismatched types: expected {expected}, found {found}")),
+            "expected {expected}, but this {verb} {found}")),
     /**
      * Reports two operands of different types.
      */
@@ -155,7 +155,7 @@ public enum XiniScriptCodes implements CodeDeclaration {
      * Reports an assignment to a binding that is not declared mutable.
      */
     NOT_MUTABLE(CodeSpec.of("XINI2311", Severity.ERROR, "assignment to an immutable binding",
-            "cannot assign to {name}: it is not declared mut")),
+            "{name} cannot be changed{reason}")),
     /**
      * Reports an assignment inside a closure to a local declared outside of it.
      */
@@ -165,7 +165,7 @@ public enum XiniScriptCodes implements CodeDeclaration {
      * Reports a condition or logical operand that is not a boolean.
      */
     EXPECTED_BOOLEAN(CodeSpec.of("XINI2313", Severity.ERROR, "condition that is not a boolean",
-            "expected boolean, found {type}")),
+            "expected `boolean`, but this is {type}")),
     /**
      * Reports the negation of an unsigned value.
      */
@@ -225,7 +225,7 @@ public enum XiniScriptCodes implements CodeDeclaration {
      * Reports a match that has no arm for some value of its scrutinee.
      */
     NON_EXHAUSTIVE_MATCH(CodeSpec.of("XINI2401", Severity.ERROR, "match that does not cover every value",
-            "non-exhaustive `match`: {witnesses} not covered")),
+            "this `match` has no arm for {witnesses}")),
     /**
      * Reports an arm of a match that earlier arms always win over.
      */
@@ -411,7 +411,7 @@ public enum XiniScriptCodes implements CodeDeclaration {
      * Reports an unused value or variable.
      */
     UNUSED(CodeSpec.of("XINI2801", Severity.WARNING, "unused value or variable",
-            "unused {what}")),
+            "{what} is never used")),
     /**
      * Reports a local that is shadowed in its own block with a different type.
      */

@@ -1,4 +1,4 @@
-error[XINI2313]: expected boolean, found `int`
+error[XINI2313]: expected `boolean`, but this is `int`
  --> mem:/input.xini:3:11
   |
 3 | v = ${ if 1 { 2 } else { 3 } }

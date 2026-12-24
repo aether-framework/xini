@@ -757,7 +757,7 @@ final class Inference {
         final TextEdit behind = TextEdit.insert(span.unit(), span.end(), (direct ? "" : ")") + call);
         final TextEdit[] edits = direct ? new TextEdit[] {behind}
                 : new TextEdit[] {TextEdit.insert(span.unit(), span.start(), "("), behind};
-        final String title = "Convert it with `" + call + "`";
+        final String title = "Convert with `" + call + "`";
         return exact ? TextFixes.certain(title, edits) : TextFixes.likely(title, edits);
     }
 
@@ -772,7 +772,7 @@ final class Inference {
         final String help = "add the result type: `-> " + shown + "`";
         final Span place = this.resultPlace;
         return place == null || shown.contains("...") ? new Repair(help)
-                : new Repair(help, TextFixes.likely("Add the result type `-> " + shown + "`",
+                : new Repair(help, TextFixes.likely("Add result type `-> " + shown + "`",
                 TextEdit.insert(place.unit(), place.end(), " -> " + shown)));
     }
 

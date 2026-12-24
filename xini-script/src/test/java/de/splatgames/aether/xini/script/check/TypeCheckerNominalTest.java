@@ -86,11 +86,11 @@ class TypeCheckerNominalTest {
             struct `Point` has no field `z`
             @@ ~ let p = Point { x: 1, y: 2, x: 3 }; 0 ~ 30 ~ XINI2310 ~ \
             struct `Point` repeats field `x`
-            @@ ~ let p = Point { x: "a", y: 2 }; 0 ~ 21 ~ XINI2301 ~ mismatched types: expected `int`, found `string`
-            b: Box ~ let p = Point { x: 1, ..b }; 0 ~ 26 ~ XINI2301 ~ mismatched types: expected `Point`, found `Box`
+            @@ ~ let p = Point { x: "a", y: 2 }; 0 ~ 21 ~ XINI2301 ~ expected `int`, but this is `string`
+            b: Box ~ let p = Point { x: 1, ..b }; 0 ~ 26 ~ XINI2301 ~ expected `Point`, but this is `Box`
             @@ ~ let p: Point = Point { x: 1 }; 0 ~ 17 ~ XINI2310 ~ \
             struct `Point` needs field `y`
-            @@ ~ let p = Nope { x: 1 }; 0 ~ 10 ~ XINI2201 ~ cannot find `Nope` in this scope
+            @@ ~ let p = Nope { x: 1 }; 0 ~ 10 ~ XINI2201 ~ `Nope` is not defined
             @@ ~ let p = Sink { }; 0 ~ 10 ~ XINI2208 ~ expected a struct, found enum `Sink`
             @@ ~ let p = Whole { }; 0 ~ 10 ~ XINI2208 ~ expected a struct, found type alias `Whole`
             @@ ~ let p = point { }; 0 ~ 10 ~ XINI2208 ~ expected a struct, found function `point`
@@ -175,7 +175,7 @@ class TypeCheckerNominalTest {
         assertThat(CheckSupport.data(CheckSupport.letValue(good, 1))).isEqualTo("Mode#0{}");
         assertThat(hidden.errors()).containsExactly("XINI2204");
         assertThat(gone.errors()).containsExactly("XINI2201");
-        assertThat(gone.first("XINI2201").message()).isEqualTo("cannot find `NOPE` in module `lib`");
+        assertThat(gone.first("XINI2201").message()).isEqualTo("`NOPE` is not defined in module `lib`");
         assertThat(member.errors()).containsExactly("XINI2209");
     }
 

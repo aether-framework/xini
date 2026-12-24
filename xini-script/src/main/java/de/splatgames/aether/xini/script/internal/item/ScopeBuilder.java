@@ -448,7 +448,7 @@ public final class ScopeBuilder {
         final List<XiniSymbol.Item> suggestions = NameSuggestions.rank(use.name(), candidates);
         final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.NAME_NOT_FOUND,
                         XiniScriptCodes.NAME_NOT_FOUND.message(Arg.code("name", use.name().text()),
-                                Arg.code("scope", use.module().toString())))
+                                Arg.text("place", " in module `" + use.module() + "`")))
                 .primary(use.nameSpan(), null);
         if (!suggestions.isEmpty()) {
             builder.help("did you mean `" + suggestions.getFirst().name().text() + "`?");

@@ -601,7 +601,7 @@ final class MemberTyping {
         this.reports.notMutable(span, name, name.equals(PathTyping.RECEIVER)
                 ? new Repair("a method cannot change its receiver; return the changed value")
                 : Repair.of("declare it `let mut " + name + "`", !fits || !local.changeable() ? null
-                : TextFixes.likely("Declare it with `let mut`",
+                : TextFixes.likely("Declare with `let mut`",
                 TextEdit.insert(local.span().unit(), local.span().start(), "mut "))));
     }
 

@@ -62,7 +62,7 @@ class TypeCheckerBlockTest {
                 "if c { 1 } else { \"a\" }");
 
         assertThat(outcome.codes()).containsExactly("XINI2301");
-        assertThat(outcome.first("XINI2301").message()).isEqualTo("mismatched types: expected `int`, found `string`");
+        assertThat(outcome.first("XINI2301").message()).isEqualTo("expected `int`, but this is `string`");
         assertThat(outcome.first("XINI2301").line()).isEqualTo(7);
         assertThat(outcome.first("XINI2301").column()).isEqualTo(18);
     }
@@ -74,7 +74,7 @@ class TypeCheckerBlockTest {
                 "let r = if c { 1 } else { \"a\" }; 0");
 
         assertThat(outcome.errors()).containsExactly("XINI2301");
-        assertThat(outcome.first("XINI2301").message()).isEqualTo("mismatched types: expected `int`, found `string`");
+        assertThat(outcome.first("XINI2301").message()).isEqualTo("expected `int`, but this is `string`");
     }
 
     @Test
@@ -84,7 +84,7 @@ class TypeCheckerBlockTest {
         final CheckSupport.Outcome literal = CheckSupport.body("", "int", "if 1 { 1 } else { 2 }");
 
         assertThat(outcome.codes()).containsExactly("XINI2313");
-        assertThat(outcome.first("XINI2313").message()).isEqualTo("expected boolean, found `int`");
+        assertThat(outcome.first("XINI2313").message()).isEqualTo("expected `boolean`, but this is `int`");
         assertThat(literal.codes()).containsExactly("XINI2313");
     }
 
@@ -95,7 +95,7 @@ class TypeCheckerBlockTest {
         final CheckSupport.Outcome unit = CheckSupport.body("c: boolean", "()", "if c { let a = 1; a; }");
 
         assertThat(outcome.codes()).containsExactly("XINI2301");
-        assertThat(outcome.first("XINI2301").message()).isEqualTo("mismatched types: expected `()`, found `int`");
+        assertThat(outcome.first("XINI2301").message()).isEqualTo("expected no value, but this is `int`");
         assertThat(unit.errors()).isEmpty();
         assertThat(CheckSupport.tail(unit).type().name()).isEqualTo("()");
     }
@@ -138,7 +138,7 @@ class TypeCheckerBlockTest {
         assertThat(valid.codes()).isEmpty();
         assertThat(valid.function().body().type().name()).isEqualTo("never");
         assertThat(empty.codes()).containsExactly("XINI2301");
-        assertThat(empty.first("XINI2301").message()).isEqualTo("mismatched types: expected `int`, found `()`");
+        assertThat(empty.first("XINI2301").message()).isEqualTo("expected `int`, but this has no value");
         assertThat(bare.codes()).containsExactly("XINI2301");
         assertThat(bare.first("XINI2301").line()).isEqualTo(7);
         assertThat(bare.first("XINI2301").column()).isEqualTo(2);
@@ -154,7 +154,7 @@ class TypeCheckerBlockTest {
         final CheckSupport.Outcome diverging = CheckSupport.body("", "int", "return 1; ");
 
         assertThat(outcome.codes()).containsExactly("XINI2801");
-        assertThat(outcome.first("XINI2801").message()).isEqualTo("unused value");
+        assertThat(outcome.first("XINI2801").message()).isEqualTo("this value is never used");
         assertThat(outcome.first("XINI2801").severity()).isEqualTo("WARNING");
         assertThat(unit.codes()).isEmpty();
         assertThat(diverging.codes()).isEmpty();
@@ -167,7 +167,7 @@ class TypeCheckerBlockTest {
         final CheckSupport.Outcome silent = CheckSupport.body("p: int", "int", "let _a = 1; let _ = 2; 0");
 
         assertThat(unused.codes()).containsExactly("XINI2801");
-        assertThat(unused.first("XINI2801").message()).isEqualTo("unused variable `a`");
+        assertThat(unused.first("XINI2801").message()).isEqualTo("variable `a` is never used");
         assertThat(silent.codes()).isEmpty();
         assertThat(CheckSupport.block(silent).statements()).hasSize(2);
         assertThat(((HirStmt.Let) CheckSupport.block(silent).statements().get(1)).local()).isNull();
@@ -185,7 +185,8 @@ class TypeCheckerBlockTest {
         final CheckSupport.Outcome wrongType = CheckSupport.body("", "int", "let mut x = 1; x = \"a\"; x");
 
         assertThat(immutable.errors()).containsExactly("XINI2311");
-        assertThat(immutable.first("XINI2311").message()).isEqualTo("cannot assign to `x`: it is not declared mut");
+        assertThat(immutable.first("XINI2311").message())
+                .isEqualTo("`x` cannot be changed: it is declared without `mut`");
         assertThat(immutable.first("XINI2311").column()).isEqualTo(13);
         assertThat(CheckSupport.block(immutable).statements().get(1)).isInstanceOf(HirStmt.Expr.class);
         assertThat(mutable.codes()).isEmpty();
@@ -266,7 +267,7 @@ class TypeCheckerBlockTest {
         final CheckSupport.Outcome kind = CheckSupport.bodyWith("struct Point { x: int }", "", "int", "Point");
 
         assertThat(unknown.codes()).containsExactly("XINI2201");
-        assertThat(unknown.first("XINI2201").message()).isEqualTo("cannot find `LIMT` in this scope");
+        assertThat(unknown.first("XINI2201").message()).isEqualTo("`LIMT` is not defined");
         assertThat(kind.codes()).containsExactly("XINI2208");
         assertThat(kind.first("XINI2208").message()).isEqualTo("expected a value, found struct `Point`");
     }

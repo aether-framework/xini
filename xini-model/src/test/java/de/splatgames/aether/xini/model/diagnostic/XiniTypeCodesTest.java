@@ -69,7 +69,7 @@ class XiniTypeCodesTest {
                         .isEqualTo("unknown type `integer`"),
                 () -> assertThat(XiniTypeCodes.TYPE_MISMATCH.message(Arg.code("key", "port"),
                         Arg.type("type", "int"), Arg.text("kind", "text"), Arg.code("text", "80a"))
-                        .toPlainString()).isEqualTo("`port` expects `int`, found text `80a`"),
+                        .toPlainString()).isEqualTo("`80a` is text, but `port` needs `int`"),
                 () -> assertThat(XiniTypeCodes.DECLARED_TYPE_DIFFERS.message(Arg.code("key", "port"),
                         Arg.type("type", "int"), Arg.code("file", "base.xini"), Arg.type("other", "long"))
                         .toPlainString()).isEqualTo("`port` is declared `int` in `base.xini` and `long` here"),

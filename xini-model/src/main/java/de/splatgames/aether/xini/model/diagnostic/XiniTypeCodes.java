@@ -54,7 +54,7 @@ public enum XiniTypeCodes implements CodeDeclaration {
      * Reports a value whose kind differs from its declared type.
      */
     TYPE_MISMATCH(CodeSpec.of("XINI1102", Severity.ERROR, "value of another type than declared",
-            "{key} expects {type}, found {kind} {text}")),
+            "{text} is {kind}, but {key} needs {type}")),
     /**
      * Reports a value outside the inclusive range of its declared type.
      */

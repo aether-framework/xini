@@ -1,4 +1,4 @@
-Remove only the name `n`, its value still runs	quickfix
+Remove unused variable 'n' but keep its value	quickfix
   4:23-4:24 "_"
-Change to `_n`	quickfix
+Change to '_n'	quickfix
   4:23-4:24 "_n"

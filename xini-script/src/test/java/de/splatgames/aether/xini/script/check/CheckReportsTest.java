@@ -81,7 +81,7 @@ class CheckReportsTest {
         reports.cannotInfer(SPAN, "x");
         reports.notCallable(SPAN, "int");
         reports.expectedBoolean(SPAN, "int", "help");
-        reports.unused(SPAN, "value");
+        reports.unused(SPAN, "this value");
         reports.charLength(SPAN, 2);
         reports.tooDeep(SPAN, 256);
         reports.typeTooLarge(SPAN);
@@ -94,7 +94,8 @@ class CheckReportsTest {
         assertThat(all).extracting(item -> item.message().toPlainString()).containsExactly(
                 "`int` and `long` do not mix in `+`; convert one side explicitly",
                 "cannot infer the type of `x`; add an annotation", "`int` is not callable",
-                "expected boolean, found `int`", "unused value", "a char is exactly one character, found 2",
+                "expected `boolean`, but this is `int`", "this value is never used",
+                "a char is exactly one character, found 2",
                 "script nested deeper than 256", "type exceeds a structural limit", "broken contract");
         assertThat(all.get(4).severity().name()).isEqualTo("WARNING");
         assertThat(all.get(8).severity().name()).isEqualTo("BUG");
@@ -106,7 +107,7 @@ class CheckReportsTest {
         final Diagnostics sink = Diagnostics.create();
         final CheckReports reports = new CheckReports(sink);
 
-        reports.unused(SPAN, "value");
+        reports.unused(SPAN, "this value");
         reports.unusedVariable(SPAN, "x", null);
 
         final List<Diagnostic> all = sink.snapshot().all();
@@ -128,7 +129,7 @@ class CheckReportsTest {
         }
 
         assertThat(open.snapshot().all()).extracting(item -> item.message().toPlainString()).containsExactly(
-                "unused variable `hidden`", "`hidden` is shadowed with a different type in the same block",
+                "variable `hidden` is never used", "`hidden` is shadowed with a different type in the same block",
                 "`Hidden` binds a new variable; a variant is written `Color.Hidden`");
         assertThat(secret.snapshot().all()).extracting(item -> item.message().toPlainString())
                 .allSatisfy(text -> assertThat(text).doesNotContainIgnoringCase("hidden"))
