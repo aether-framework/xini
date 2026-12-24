@@ -140,6 +140,10 @@ The IntelliJ 2026.2 client shows the XINI server's diagnostics, semantic highlig
 to declaration, find usages, the occurrences of the name under the caret, completion, the parameters of a call, quick
 fixes, rename, and whole-file or selection reformatting.
 
+Every way to format a file goes through `XiniFormattingService`, which sends the text in the request `xini/format`. The
+platform itself would ask only a server that registers formatting for the file while it runs, and report every other
+file as formatted.
+
 The platform renames through a server only in files without a language of their own. `XiniRenameSupport` allows it in
 XINI files as well, and `XiniRenameHandler` stands in front of it: it asks the server which files a rename would change.
 If one of them is read-only, in an excluded folder or not part of the project, nothing is renamed and a message names

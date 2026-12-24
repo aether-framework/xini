@@ -42,6 +42,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 
 /**
  * Knows which files the language server can answer questions about, and why it cannot for the others.
@@ -159,6 +160,37 @@ public final class XiniServerFiles implements LspClientManagerListener, Disposab
             final long waited = System.nanoTime() - start;
             if (client != null || waited > LONGEST || !this.isPart(file) || waited > APPEARS && !this.isStarting()) {
                 return client;
+            }
+            TimeoutUtil.sleep(PAUSE);
+        }
+        return null;
+    }
+
+    /**
+     * Waits for a server that can answer a question about a text of its own, whatever files it knows. Starts one when
+     * there is none, as before an editor shows the first file. Needs no read access, so it may run while the platform
+     * waits with the write lock.
+     *
+     * @param cancelled whether the wait is over
+     * @return the client, or {@code null} after a moment when no server starts, after the longest wait and when the
+     *         wait is over
+     */
+    @Nullable
+    public LspClient awaitAny(@NotNull final BooleanSupplier cancelled) {
+        final long start = System.nanoTime();
+        if (!this.project.isDisposed() && !this.isStarting()) {
+            XiniLspIntegrationProvider.start(this.project);
+        }
+        while (!this.project.isDisposed() && !cancelled.getAsBoolean()) {
+            for (final LspClient client : LspClientManager.getInstance(this.project)
+                    .getClients(XiniLspIntegrationProvider.class)) {
+                if (client.getState() == LspServerState.Running) {
+                    return client;
+                }
+            }
+            final long waited = System.nanoTime() - start;
+            if (waited > LONGEST || waited > APPEARS && !this.isStarting()) {
+                return null;
             }
             TimeoutUtil.sleep(PAUSE);
         }
