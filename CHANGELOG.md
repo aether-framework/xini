@@ -57,6 +57,9 @@ change what is marked experimental; each such change is listed here with the ste
   value, and `Zed::new(1)` becomes `Zed { a: 1 }`.
 - An unknown type of a key gets the fix that fits its value: a similar type, a new enum for a word, a new quantity type
   for `5km`, and `int` for `1`, because a struct or an enum cannot hold a number.
+- In a file of thousands of lines the first *Alt+Enter* shows more of its fixes at once: a check leaves out the plain
+  keys that nothing else names. A type that is nearly the name of a public one in an included file gets that one first,
+  and the title names the file.
 - More fixes for *Alt+Enter*: add the missing argument or remove the one too many; give a declaration the type of its
   value; move a `unit` out of `script { }`; write `s` for `5sec`; remove a match arm that never runs or the second line
   of a key; use the key that a deprecation recommends; write `string` for `String`. The editor applies each in memory

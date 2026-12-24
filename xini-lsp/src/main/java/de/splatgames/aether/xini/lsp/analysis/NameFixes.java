@@ -696,7 +696,8 @@ final class NameFixes {
                     + place, declared));
         }
         if (isStatic && type.kind().equals(XiniKind.ENUM_DECL.kind())) {
-            return List.of(this.variant(type, "Create variant '" + shown + place, name.text(), owner));
+            return Collections.singletonList(
+                    this.variant(type, "Create variant '" + shown + place, name.text(), owner));
         }
         if (!use.kind().equals(XiniKind.FIELD_EXPR.kind()) || !type.kind().equals(XiniKind.STRUCT_DECL.kind())) {
             return List.of();
@@ -726,9 +727,9 @@ final class NameFixes {
      * @param title the title without the arms
      * @param variant the name of the variant
      * @param owner the name of the enum
-     * @return the proposal
+     * @return the proposal, or {@code null} while the arms are not known
      */
-    @NotNull
+    @Nullable
     private Proposal variant(@NotNull final SyntaxNode type, @NotNull final String title, @NotNull final String variant,
                              @NotNull final String owner) {
         final List<TextEdit> edits = new ArrayList<>(this.part(type, XiniKind.VARIANT, variant));
@@ -736,7 +737,10 @@ final class NameFixes {
         for (final SyntaxNode node : Objects.requireNonNull(this.fixes.root()).descendants()) {
             hasMatch |= node.kind().equals(XiniKind.MATCH_EXPR.kind());
         }
-        final List<TextEdit> arms = hasMatch && this.proof.time().allows(2) ? this.proof.arms(edits) : List.of();
+        final List<TextEdit> arms = hasMatch ? this.proof.arms(edits) : List.of();
+        if (arms == null) {
+            return null;
+        }
         edits.addAll(arms);
         return new Proposal(arms.isEmpty() ? title : title + " and the missing arms", edits, owner);
     }

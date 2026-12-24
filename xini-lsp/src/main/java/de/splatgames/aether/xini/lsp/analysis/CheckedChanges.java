@@ -56,6 +56,12 @@ final class CheckedChanges {
     private final Map<Change, Boolean> results = new HashMap<>();
 
     /**
+     * The arms that changes make necessary, by the edits of the change.
+     */
+    @NotNull
+    private final Map<List<TextEdit>, List<TextEdit>> arms = new HashMap<>();
+
+    /**
      * The state of the workspace that the results belong to, or {@code null} before the first one.
      */
     @Nullable
@@ -93,12 +99,51 @@ final class CheckedChanges {
      */
     synchronized void remember(@NotNull final FeatureContext context, @NotNull final List<TextEdit> edits,
                                @NotNull final String code, final boolean isGood) {
+        this.enter(context);
+        final Boolean _ = this.results.put(new Change(edits, code), isGood);
+    }
+
+    /**
+     * Finds the arms that a change makes necessary.
+     *
+     * @param context the context of the request
+     * @param edits the edits of the change
+     * @return the edits that add the arms, or {@code null} when they were not looked for in this state of the workspace
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    @Nullable
+    synchronized List<TextEdit> arms(@NotNull final FeatureContext context, @NotNull final List<TextEdit> edits) {
+        Objects.requireNonNull(edits, "edits");
+        return State.of(context).equals(this.state) ? this.arms.get(edits) : null;
+    }
+
+    /**
+     * Remembers the arms that a change makes necessary.
+     *
+     * @param context the context of the request
+     * @param edits the edits of the change
+     * @param added the edits that add the arms
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    synchronized void rememberArms(@NotNull final FeatureContext context, @NotNull final List<TextEdit> edits,
+                                   @NotNull final List<TextEdit> added) {
+        this.enter(context);
+        final List<TextEdit> _ = this.arms.put(List.copyOf(edits), List.copyOf(added));
+    }
+
+    /**
+     * Forgets what belongs to another state of the workspace, or everything when it is too much.
+     *
+     * @param context the context of the request
+     * @throws NullPointerException if {@code context} is {@code null}
+     */
+    private void enter(@NotNull final FeatureContext context) {
         final State current = State.of(context);
-        if (!current.equals(this.state) || this.results.size() >= MAX_RESULTS) {
+        if (!current.equals(this.state) || this.results.size() + this.arms.size() >= MAX_RESULTS) {
             this.results.clear();
+            this.arms.clear();
             this.state = current;
         }
-        final Boolean _ = this.results.put(new Change(edits, code), isGood);
     }
 
     /**
