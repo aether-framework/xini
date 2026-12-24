@@ -22,6 +22,8 @@ import de.splatgames.aether.nodes.pipeline.query.Accumulator;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
+import de.splatgames.aether.nodes.syntax.SyntaxTree;
+import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.modifier.ModifierSet;
@@ -641,6 +643,34 @@ final class ChangeProof implements AutoCloseable {
     }
 
     /**
+     * Returns what a mismatch of types is about. Of an expression over several lines a report marks one token only, the
+     * operator or the name, so the range of the expression that the token stands for is taken then.
+     *
+     * @param root the syntax of the file with its scripts
+     * @param mark the mark of the report
+     * @return the range of the expression when the mark is one token of it, else the mark
+     * @since 0.2.0
+     */
+    @NotNull
+    private static TextRange marked(@NotNull final SyntaxNode root, @NotNull final Span mark) {
+        final SyntaxToken token = root.fullRange().contains(mark.start())
+                ? root.tokenAtOffset(mark.start()).preferRight() : null;
+        SyntaxNode node = token == null || token.range().start() != mark.start() || token.range().end() != mark.end()
+                ? null : token.parent();
+        if (node == null) {
+            return TextRange.of(mark.start(), mark.end());
+        }
+        SyntaxNode parent = node.parent();
+        while (parent != null && (node.kind().equals(XiniKind.ARG_LIST.kind())
+                || (parent.kind().equals(XiniKind.CALL_EXPR.kind())
+                || parent.kind().equals(XiniKind.STRUCT_EXPR.kind())) && node.equals(parent.firstChild()))) {
+            node = parent;
+            parent = node.parent();
+        }
+        return node.range();
+    }
+
+    /**
      * Collects the messages of a load, the types of its expressions and its keys.
      *
      * @param current the load
@@ -658,6 +688,8 @@ final class ChangeProof implements AutoCloseable {
                 XiniModelQueries.MODEL_CHECK, current.key(), Accumulator.DIAGNOSTICS));
         messages.addAll(current.evaluator().accumulated(
                 XiniScriptQueries.SCRIPT_CHECK, current.key(), Accumulator.DIAGNOSTICS));
+        final SyntaxTree tree = current.evaluator().get(XiniScriptQueries.SCRIPT_SYNTAX, current.rootFile()).tree();
+        final SyntaxNode scripts = (tree == null ? document.syntax() : tree).root();
         for (final Diagnostic message : messages) {
             this.context.cancellation().checkCancelled();
             final Span span = message.anchorSpan();
@@ -665,7 +697,7 @@ final class ChangeProof implements AutoCloseable {
                     span == null ? -1 : span.start(), span != null && span.unit().equals(document.unit().id())));
             if (MISMATCHES.contains(String.valueOf(message.code())) && span != null
                     && span.unit().equals(document.unit().id())) {
-                meaning.mismatches().add(TextRange.of(span.start(), span.end()));
+                meaning.mismatches().add(marked(scripts, span));
             }
         }
         for (final HirExpr body : UnusedNames.bodies(current)) {

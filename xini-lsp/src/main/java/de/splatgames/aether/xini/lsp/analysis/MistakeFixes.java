@@ -502,7 +502,7 @@ final class MistakeFixes {
     private Proposal sourceType(@NotNull final Span span, @NotNull final Diagnostic diagnostic) {
         final String expected = argument(diagnostic, "expected");
         final String found = argument(diagnostic, "found");
-        final Matcher read = READ.matcher(this.text.substring(span.start(), span.end()));
+        final Matcher read = READ.matcher(this.readAt(span));
         if (!"XINI2301".equals(String.valueOf(diagnostic.code())) || expected == null || found == null
                 || this.root == null || !diagnostic.suggestions().isEmpty() || !read.matches()) {
             return null;
@@ -522,6 +522,29 @@ final class MistakeFixes {
         return type == null || !type.text().strip().equals(found) ? null
                 : new Proposal("Change the type of `" + shown(name) + "` to `" + shown(expected) + "`",
                 List.of(this.replace(type.range(), expected)), name);
+    }
+
+    /**
+     * Returns the text of the read that a mark stands for. Of a read over several lines only the last name is marked.
+     *
+     * @param span the mark
+     * @return the text of the whole read that ends with the marked name, else the text of the mark
+     * @since 0.2.0
+     */
+    @NotNull
+    private String readAt(@NotNull final Span span) {
+        String read = this.text.substring(span.start(), span.end());
+        final SyntaxToken name = this.root == null ? null : this.root.tokenAtOffset(span.start()).preferRight();
+        if (name != null && name.range().start() == span.start() && name.range().end() == span.end()) {
+            for (final SyntaxNode node : name.ancestors()) {
+                final SyntaxToken last = node.lastToken();
+                if (last == null || last.range().end() != span.end()) {
+                    break;
+                }
+                read = node.text().strip();
+            }
+        }
+        return read;
     }
 
     /**
@@ -841,17 +864,16 @@ final class MistakeFixes {
     /**
      * Removes an arm that never runs.
      *
-     * @param first the first token of its pattern
-     * @param span the span of the pattern
-     * @return the proposal, or {@code null} when only a part of the pattern never matches, or when a mistake in front
-     *         of the arm can be the reason
+     * @param first the first token of the mark
+     * @param span the mark, which is the pattern of the arm or a part of one that goes over lines
+     * @return the proposal, or {@code null} without the arm, or when a mistake in front of the arm can be the reason
      */
     @Nullable
     private Proposal arm(@NotNull final SyntaxToken first, @NotNull final Span span) {
         final SyntaxNode arm = around(first, Set.of(XiniKind.MATCH_ARM));
         final SyntaxNode pattern = arm == null ? null : arm.firstChild();
-        if (arm == null || pattern == null || arm.parent() == null || pattern.range().start() != span.start()
-                || pattern.range().end() != span.end()
+        if (arm == null || pattern == null || arm.parent() == null || pattern.range().start() > span.start()
+                || pattern.range().end() < span.end()
                 || this.proof.hasOther("XINI2402", TextRange.of(arm.parent().range().start(), arm.range().start()))) {
             return null;
         }

@@ -1162,7 +1162,8 @@ public final class TypeChecker {
 
     /**
      * Returns the token that stands for an expression in a report: the operator of an operation, the name of a
-     * member, a call or a struct, and the first token of everything else, which is the keyword of {@code if},
+     * member, a call or a struct, the parenthesis of a call of a computed value, and the first token of everything
+     * else, which is the keyword of {@code if},
      * {@code match} and of a loop.
      *
      * @param view the expression, which has a token
@@ -1179,7 +1180,12 @@ public final class TypeChecker {
             case final NameExprView name -> name.names().isEmpty() ? null : name.names().getLast();
             case final CallExprView call -> {
                 final ExprView callee = call.callee();
-                yield callee == null ? null : anchor(callee);
+                if (callee instanceof NameExprView || callee instanceof FieldExprView) {
+                    yield anchor(callee);
+                }
+                // the call of a computed value: the callee can be another call, which is not the one that is wrong
+                final SyntaxNode list = call.syntax().child(XiniKind.ARG_LIST.kind());
+                yield list == null ? null : list.firstToken();
             }
             case final StructExprView struct -> {
                 final NameExprView name = struct.name();
