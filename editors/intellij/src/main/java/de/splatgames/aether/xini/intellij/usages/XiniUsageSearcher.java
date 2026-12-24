@@ -41,6 +41,7 @@ import de.splatgames.aether.xini.intellij.overrides.XiniOverridesServer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
@@ -130,6 +131,7 @@ public final class XiniUsageSearcher implements UsageSearcher {
                 return true;
             }
             final Project project = this.parameters.getProject();
+            XiniNoUsesHint.forget(project);
             final XiniServerFiles files = XiniServerFiles.of(project);
             final VirtualFile file = this.name.file().getViewProvider().getVirtualFile();
             final LspClient client = files.await(file);
@@ -181,11 +183,16 @@ public final class XiniUsageSearcher implements UsageSearcher {
                     }
                 }
             }
+            final List<String> reasons = new ArrayList<>();
             if (!missing.isEmpty()) {
-                this.tell("There are more uses in files that cannot be shown: " + String.join(", ", missing), none);
+                reasons.add("There are more uses in files that cannot be shown: " + String.join(", ", missing));
             }
             if (uses.reason() != null) {
-                this.tell(uses.reason(), none);
+                reasons.add(uses.reason());
+            }
+            if (!reasons.isEmpty()) {
+                // one message, because one hint can take the place of the platform's
+                this.tell(String.join(". ", reasons), none);
             }
             return more;
         }
