@@ -55,6 +55,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -257,11 +258,15 @@ final class QuickFixChecks {
         final int end = before.indexOf("\n        g(3)");
 
         final Editor listed = this.open("surround.xini", "|" + before);
+        this.select(listed, start, end);
+        this.check.expect("the list offers for a selection: " + title,
+                LibraryIdeCheck.await(WAIT, () -> this.titles(listed).contains(title)), this.titles(listed));
+        // Only now is it certain that the server knows the file, and that a missing entry is its answer.
         this.select(listed, start, start);
         this.check.expect("without a selection the list has no: " + title, !this.titles(listed).contains(title),
                 this.titles(listed));
         this.select(listed, start, end);
-        this.check.expect("the list offers for a selection: " + title,
+        this.check.expect("the list offers again for a selection: " + title,
                 LibraryIdeCheck.await(WAIT, () -> this.titles(listed).contains(title)), this.titles(listed));
         this.accept(listed, title);
         this.expectSurrounded(listed, "the list", before, after);
@@ -269,16 +274,21 @@ final class QuickFixChecks {
         // A file of its own: written to the disk again with the same text, a file gets a version of which the server
         // hears nothing, and the platform then drops its actions.
         final Editor menu = this.open("surround-with.xini", "|" + before);
-        this.select(menu, start, start + 1);
-        this.check.expect("Surround With leaves out a part of a statement", this.surroundings(menu).stream()
-                .noneMatch(action -> "1. if".equals(name(action))), this.surroundings(menu));
         this.select(menu, start, end);
         final List<AnAction> found = new ArrayList<>();
-        this.check.expect("Surround With offers an if", LibraryIdeCheck.await(WAIT, () -> {
+        final Callable<Boolean> offered = () -> {
             found.clear();
             this.surroundings(menu).stream().filter(action -> "1. if".equals(name(action))).forEach(found::add);
             return found.size() == 1;
-        }), this.surroundings(menu).stream().map(QuickFixChecks::name).toList());
+        };
+        this.check.expect("Surround With offers an if", LibraryIdeCheck.await(WAIT, offered),
+                this.surroundings(menu).stream().map(QuickFixChecks::name).toList());
+        this.select(menu, start, start + 1);
+        this.check.expect("Surround With leaves out a part of a statement", !offered.call(),
+                this.surroundings(menu).stream().map(QuickFixChecks::name).toList());
+        this.select(menu, start, end);
+        this.check.expect("Surround With offers the if again", LibraryIdeCheck.await(WAIT, offered),
+                this.surroundings(menu).stream().map(QuickFixChecks::name).toList());
         if (!found.isEmpty()) {
             ApplicationManager.getApplication().invokeAndWait(() -> ActionUtil.performAction(found.getFirst(),
                     AnActionEvent.createEvent(DataManager.getInstance().getDataContext(menu.getContentComponent()),
