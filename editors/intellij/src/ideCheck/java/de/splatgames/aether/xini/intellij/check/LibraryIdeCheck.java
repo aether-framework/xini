@@ -20,7 +20,6 @@ import java.io.UncheckedIOException;
 import com.intellij.openapi.fileTypes.FileTypeManager;
 import com.intellij.openapi.fileTypes.ExactFileNameMatcher;
 import com.intellij.openapi.editor.ex.EditorEx;
-import com.intellij.codeInsight.daemon.impl.HighlightInfo;
 import com.intellij.codeInsight.documentation.render.DocRenderItem;
 import com.intellij.codeInsight.documentation.render.DocRenderItemManager;
 import com.intellij.codeInsight.documentation.render.DocRenderManager;
@@ -66,8 +65,6 @@ import com.intellij.openapi.editor.colors.TextAttributesKey;
 import com.intellij.openapi.editor.highlighter.EditorHighlighter;
 import com.intellij.openapi.editor.highlighter.EditorHighlighterFactory;
 import com.intellij.openapi.editor.highlighter.HighlighterIterator;
-import com.intellij.openapi.editor.impl.DocumentMarkupModel;
-import com.intellij.openapi.editor.markup.RangeHighlighter;
 import com.intellij.openapi.extensions.ExtensionPointName;
 import com.intellij.openapi.extensions.PluginDescriptor;
 import com.intellij.openapi.extensions.PluginId;
@@ -112,6 +109,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.Callable;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -279,6 +277,16 @@ public final class LibraryIdeCheck implements ApplicationStarter {
     private int failures;
 
     /**
+     * Number of waits for colours of the server.
+     */
+    private int waits;
+
+    /**
+     * Number of those waits after which the file had to be opened again.
+     */
+    private int reopened;
+
+    /**
      * Creates the check.
      */
     public LibraryIdeCheck() {
@@ -375,11 +383,13 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         this.checkLongFile(project, xini);
         final StructureChecks structure = new StructureChecks(this);
         structure.check(project, xini);
+        new ColourChecks(this).check(project, xini);
         this.checkKeys(project, typed);
         this.checkRename(project, xini);
         this.checkUntouched(xini);
         // Stops the server of the project, so nothing that needs it may follow.
         structure.checkWithoutServer(project);
+        this.checkReopened();
 
         this.expect("a project without a XINI file lists no module", libraries(other).isEmpty(), libraries(other));
         final Path late = Files.writeString(plain.resolve("late.xini"), APP);
@@ -396,6 +406,49 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         this.expect("the modules appear when a XINI file arrives that nobody opens",
                 await(() -> libraries(waiting).size() == 4), libraries(waiting));
         this.checkLog(directory);
+    }
+
+    /**
+     * Waits for colours of the language server and, if they do not come, closes the file and opens it once more.
+     *
+     * <p>The platform now and then receives the server's colours and does not paint them, and then asks again only
+     * after an edit. The check counts how often it had to open a file again, and {@link #checkReopened()} fails when
+     * that happens too often. Only colours of the server are waited for like this.
+     *
+     * @param expectation what is expected
+     * @param project project of the editor
+     * @param editor editor of the file
+     * @param arrived whether the colours of the server, each a text, a space and a name, are those awaited
+     * @return the editor that shows the file now, which is a new one after the file was opened again
+     * @throws Exception if the IDE cannot answer
+     */
+    @NotNull
+    Editor awaitServerColours(@NotNull final String expectation, @NotNull final Project project,
+                              @NotNull final Editor editor, @NotNull final Predicate<List<String>> arrived)
+            throws Exception {
+        this.waits++;
+        if (await(() -> arrived.test(serverColours(project, editor)))) {
+            return editor;
+        }
+        this.reopened++;
+        final VirtualFile file = read(() -> FileDocumentManager.getInstance().getFile(editor.getDocument()));
+        say("no colours of the server, opening again: " + file.getName() + " " + serverColours(project, editor));
+        ApplicationManager.getApplication().invokeAndWait(() ->
+                FileEditorManager.getInstance(project).closeFile(file));
+        final Editor again = openEditor(project, file);
+        this.expect(expectation, await(() -> arrived.test(serverColours(project, again))),
+                serverColours(project, again));
+        return again;
+    }
+
+    /**
+     * Fails when more than one wait in ten needed its file opened again; one is allowed for fewer than ten waits.
+     */
+    private void checkReopened() {
+        final String count = this.reopened + " of " + this.waits + " waits for the server's colours";
+        say("files opened again: " + count);
+        this.expect("few files have to be opened again for the server's colours",
+                this.reopened <= Math.max(1, this.waits / 10), count);
     }
 
     /**
@@ -827,8 +880,8 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         this.expect("the language server serves the file of the project",
                 read(() -> (Boolean) serves.invoke(client, app)), app);
         final List<String> colours = colours(project, app);
-        this.expect("the file of the project gets no colour from the index",
-                colours.stream().noneMatch(colour -> colour.contains("XINI_")), colours);
+        this.expect("the file of the project has the colours of the lexer and none from the index",
+                ColourChecks.onlyLexerColours(colours), colours);
         final PsiFile file = read(() -> PsiManager.getInstance(project).findFile(app));
         this.expect("the file of the project gets no reference", read(() -> file.getReferences().length) == 0, app);
         this.expect("the file of the project gets no documentation", documentation(file, 12).isEmpty(), app);
@@ -849,11 +902,11 @@ public final class LibraryIdeCheck implements ApplicationStarter {
             throws Exception {
         final VirtualFile declaring = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(shared);
         final VirtualFile reading = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(reader);
-        final Editor editor = openEditor(project, reading);
+        final Editor opened = openEditor(project, reading);
         final int use = READER.indexOf("root.server.port");
         final int name = SHARED.indexOf("port:");
-        this.expect("the server colours a file of the project",
-                await(() -> serverColours(project, editor).contains("copy XINI_KEY")), serverColours(project, editor));
+        final Editor editor = this.awaitServerColours("the server colours a file of the project", project, opened,
+                (@NotNull final List<String> colours) -> colours.contains("copy XINI_KEY"));
         // The order matters. When the second file opens right after the first, the first sometimes gets no colours, and
         // the platform does not ask again before the next edit. So the second file opens only once the first has its
         // colours.
@@ -910,18 +963,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
     @NotNull
     static List<String> serverColours(@NotNull final Project project, @NotNull final Editor editor)
             throws Exception {
-        return read(() -> {
-            final List<String> colours = new ArrayList<>();
-            for (final RangeHighlighter part : DocumentMarkupModel.forDocument(editor.getDocument(), project, true)
-                    .getAllHighlighters()) {
-                final HighlightInfo info = HighlightInfo.fromRangeHighlighter(part);
-                if (info != null && info.forcedTextAttributesKey != null) {
-                    colours.add(editor.getDocument().getText(part.getTextRange()) + " "
-                            + info.forcedTextAttributesKey.getExternalName());
-                }
-            }
-            return colours;
-        });
+        return read(() -> ColourChecks.texts(editor, ColourChecks.serverParts(project, editor)));
     }
 
     /**
@@ -1167,8 +1209,9 @@ public final class LibraryIdeCheck implements ApplicationStarter {
             }, "Keys", null);
         });
         // An edit by the server would answer an earlier request than these colours do.
-        this.expect("the server colours the text after the keys", await(() -> serverColours(project, editor).stream()
-                .anyMatch((@NotNull final String colour) -> colour.startsWith("k "))), "no colour");
+        this.awaitServerColours("the server colours the text after the keys", project, editor,
+                (@NotNull final List<String> colours) -> colours.stream()
+                        .anyMatch((@NotNull final String colour) -> colour.startsWith("k ")));
         final String text = read(document::getText);
         this.expect("a bracket and Enter change their own line only", text.equals("k   =   ${\n 1+1\n}\n"), text);
     }

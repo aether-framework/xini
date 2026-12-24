@@ -127,6 +127,11 @@ public final class XiniEditorLexer extends LexerBase implements RestartableLexer
     private XiniLexer lexer;
 
     /**
+     * Whether {@link #lexer} is one of XINI rather than of INI.
+     */
+    private boolean xini;
+
+    /**
      * First offset at which the platform may start, besides the beginning of the text.
      */
     private int firstRestart;
@@ -164,6 +169,7 @@ public final class XiniEditorLexer extends LexerBase implements RestartableLexer
         this.name = Objects.requireNonNull(name, "name");
         this.fixed = library ? XiniLexer.library() : level("", name) == XiniLevel.XINI ? XiniLexer.xiniDocs() : null;
         this.lexer = this.fixed != null ? this.fixed : XiniLexer.ini(XiniProfile.INI_1);
+        this.xini = this.fixed != null;
         this.state(new Point(this.lexer, LINE));
     }
 
@@ -193,8 +199,8 @@ public final class XiniEditorLexer extends LexerBase implements RestartableLexer
         final String text = newBuffer.toString();
         if (this.fixed == null) {
             final int head = lineStart(text, MARKER_LINES);
-            this.lexer = level(text.substring(0, head), this.name) == XiniLevel.XINI
-                    ? XiniLexer.xiniDocs() : XiniLexer.ini(XiniProfile.INI_1);
+            this.xini = level(text.substring(0, head), this.name) == XiniLevel.XINI;
+            this.lexer = this.xini ? XiniLexer.xiniDocs() : XiniLexer.ini(XiniProfile.INI_1);
             this.firstRestart = head;
         }
         final ModeStack modes = startOffset == 0 ? this.lexer.initialModes()
@@ -362,6 +368,15 @@ public final class XiniEditorLexer extends LexerBase implements RestartableLexer
         this.stream = null;
         this.type = this.start < this.bufferEnd ? TokenType.BAD_CHARACTER : null;
         this.end = this.bufferEnd;
+    }
+
+    /**
+     * Tells whether the text of the last start reads as XINI, in which a value without quotes may be typed.
+     *
+     * @return whether it is XINI rather than INI
+     */
+    boolean readsXini() {
+        return this.xini;
     }
 
     /**

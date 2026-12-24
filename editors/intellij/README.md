@@ -53,6 +53,8 @@ Then test and build the plugin from this directory:
 
 The server jar has to exist first, also for `test`. `ideCheck` starts the IDE without a window, opens two projects below
 `build/ide-check` and looks at the library in them. It takes about a minute and ends after three in any case.
+The IDE sometimes receives the server's colours of a file and does not paint them. Where the check misses them, it opens
+the file once more and prints how often it had to; more than one time in ten fails the check.
 
 The installable archive is `build/distributions/xini-intellij-0.2.0.zip`. In an IDE, choose **Install Plugin from
 Disk** and select that archive. After the first successful build, use `./gradlew --offline test buildPlugin`.
@@ -158,15 +160,30 @@ brackets are links in library texts, where the index knows the declaration. The 
 
 XINI files have a language of their own in the IDE. `XiniParserDefinition` builds their tree with XINI's parser, so it
 has the parser's nodes, tokens and ranges, also for a broken file. The elements have no names, references or errors:
-colours, problems, declarations and usages come from the language server, and each appears once.
+problems, declarations, usages and the colours of names come from the language server, and each appears once.
 `XiniSemanticTokensSupport` asks for the server's colours, which the platform otherwise leaves out for a file with a
 language of its own. The IDE checks the spelling of comments; keys and values are not checked.
 
 The tree is built in the background after an edit. While you type, the editor needs only the tokens near the caret.
-`XiniEditorLexer` starts at the last place where a token can begin on its own; inside a script it reads on to the end
-of that script.
+`XiniEditorLexer` can start again at the beginning of each line, also inside a script, and the editor stops reading as
+soon as the tokens after the change are the old ones.
 
-## Semantic colours
+## Colours
+
+A file has colours from two sources. `XiniLexerColors` gives each kind of token its colour at once and while you type:
+keys, sections, values, numbers, comments, keywords, directives and operators. It needs no server. The server adds the
+names in scripts, the types and the units, because only it knows what a name stands for; until it answers they have the
+plain text colour.
+
+Both sources use the same words, such as `property` for a key, and `XiniColors` turns a word into a colour. So nothing
+changes its colour when the answer arrives. `XiniLexerColorsTest` compares every kind with the table inside the bundled
+server, and `XiniSteadyColorsTest` compares every sample file of the repository with the server's answer. The two
+differ on purpose in three places: the unit in `40sec`, the `@` in a pattern, and `///` and `//!` in a file of version
+1.0, which has no documentation comments.
+
+`XiniColorLexer` looks at the rest of a line to tell a modifier such as `secret` from a key. It leaves the names between
+braces to the server. An amount such as `20t` also stays plain, because only its type tells whether it is a text, unless
+the line itself names a type that holds no amount, as `string` or `int` do, or the file is read as INI.
 
 The server colours XINI through semantic tokens. The plugin maps every token to a colour-scheme entry of its own,
 listed under **Settings | Editor | Color Scheme | XINI** with a preview of a small server configuration. Each entry
