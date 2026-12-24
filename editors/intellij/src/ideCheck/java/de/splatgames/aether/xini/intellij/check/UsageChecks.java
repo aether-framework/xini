@@ -136,7 +136,8 @@ final class UsageChecks {
     }
 
     /**
-     * Checks that a search without a server says so instead of only finding nothing.
+     * Checks that a search without a server or in a file that the server does not know says so instead of only finding
+     * nothing.
      *
      * @throws Exception if the IDE cannot answer
      */
@@ -159,6 +160,10 @@ final class UsageChecks {
             this.check.client(this.project);
             this.uses(editor, SMALL.indexOf("shipping"));
             this.check.expect("a search with a server shows no message", shown.isEmpty(), shown);
+            this.checkUnknown("outside.xini", this.project.getBasePath() + "-outside", "not part of the project",
+                    shown);
+            this.checkUnknown("excluded.xini", this.project.getBasePath() + "/excluded", "in an excluded folder",
+                    shown);
             this.check.stopServer(this.project);
             this.uses(editor, SMALL.indexOf("shipping"));
             this.check.expect("a search without a server says that it is not ready", LibraryIdeCheck.await(5,
@@ -167,6 +172,35 @@ final class UsageChecks {
         } finally {
             connection.disconnect();
         }
+    }
+
+    /**
+     * Checks that both directions say at once why they lead nowhere in a file that the server does not know.
+     *
+     * @param name name of the file
+     * @param directory folder of the file
+     * @param where what the message says about the folder
+     * @param shown messages of the search, which are forgotten
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkUnknown(@NotNull final String name, @NotNull final String directory,
+                              @NotNull final String where, @NotNull final List<String> shown) throws Exception {
+        final Editor editor = LibraryIdeCheck.openText(this.project,
+                Files.createDirectories(Path.of(directory)).resolve(name), SMALL);
+        final String reason = "The file '" + name + "' is " + where
+                + ", so the XINI language server does not know it.";
+        final long start = System.nanoTime();
+        this.uses(editor, SMALL.indexOf("shipping"));
+        this.check.expect("a search in " + name + " says why it finds nothing",
+                LibraryIdeCheck.await(2, () -> shown.equals(List.of(reason))), shown);
+        shown.clear();
+        RecordedHints.ERRORS.clear();
+        this.go(editor, SMALL.indexOf("shipping(20)") + 1);
+        this.check.expect("a use in " + name + " says why it leads nowhere",
+                LibraryIdeCheck.await(2, () -> RecordedHints.ERRORS.equals(List.of(reason))), RecordedHints.ERRORS);
+        RecordedHints.ERRORS.clear();
+        final long millis = (System.nanoTime() - start) / 1_000_000;
+        this.check.expect("the reasons in " + name + " come at once", millis < 5_000, millis);
     }
 
     /**
@@ -255,11 +289,8 @@ final class UsageChecks {
         Files.writeString(this.folder.resolve("steps.xini"), text);
         final String user = "#xini 1.1\n#include 'steps.xini'\n#scripts allow\nscript {\n    use steps::stride;\n}\n"
                 + "a = ${ stride() }\n";
-        final Path closed = this.folder.resolve("walker.xini");
-        final Editor shown = LibraryIdeCheck.openText(this.project, closed, user);
-        final VirtualFile file = FileDocumentManager.getInstance().getFile(shown.getDocument());
-        ApplicationManager.getApplication().invokeAndWait(() ->
-                FileEditorManager.getInstance(this.project).closeFile(file));
+        // The IDE tells the server about a closed file with a delay, so this one is never opened.
+        Files.writeString(this.folder.resolve("walker.xini"), user);
         final Editor editor = this.open("steps.xini", text);
         final int at = text.indexOf("stride") + 1;
         this.expectUses("uses in a closed file are found", editor, at,
@@ -294,7 +325,7 @@ final class UsageChecks {
      * @throws Exception if the IDE cannot answer
      */
     @NotNull
-    private Editor open(@NotNull final String name, @NotNull final String text) throws Exception {
+    Editor open(@NotNull final String name, @NotNull final String text) throws Exception {
         final Editor editor = LibraryIdeCheck.openText(this.project, this.folder.resolve(name), text);
         LibraryIdeCheck.await(10, () -> !LibraryIdeCheck.serverColours(this.project, editor).isEmpty());
         return editor;
@@ -384,7 +415,7 @@ final class UsageChecks {
      * @param editor the editor
      * @param offset place of the click
      */
-    private void go(@NotNull final Editor editor, final int offset) {
+    void go(@NotNull final Editor editor, final int offset) {
         ApplicationManager.getApplication().invokeAndWait(() -> {
             editor.getCaretModel().moveToOffset(offset);
             final AnAction action = ActionManager.getInstance().getAction(IdeActions.ACTION_GOTO_DECLARATION);
@@ -400,7 +431,7 @@ final class UsageChecks {
      * @return the file and the offset, or an empty text without an editor
      */
     @NotNull
-    private String caret() {
+    String caret() {
         final String[] caret = {""};
         ApplicationManager.getApplication().invokeAndWait(() -> {
             final Editor shown = FileEditorManager.getInstance(this.project).getSelectedTextEditor();

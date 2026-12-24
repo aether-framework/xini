@@ -26,6 +26,7 @@ import de.splatgames.aether.nodes.pipeline.query.QueryFailedException;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.xini.lsp.internal.LibraryDocuments;
+import de.splatgames.aether.xini.model.path.PathSegment;
 import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
@@ -39,6 +40,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 import java.util.regex.Pattern;
 
 /**
@@ -49,7 +51,8 @@ import java.util.regex.Pattern;
  * is in the way. The changed texts are loaded to decide the last question.
  *
  * <p>Functions, constants, types, their fields, variants and methods, quantity types and units, names from {@code use}
- * and the locals of a script can be renamed. What the application or the standard library declares cannot.
+ * and the locals of a script can be renamed, and so can keys, sections, the functions of a section and the symbols that
+ * a {@code #define} names. What the application or the standard library declares cannot.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -60,7 +63,7 @@ public final class Renames {
     /**
      * The time that the search for files may take.
      */
-    private static final long BUDGET = TimeUnit.SECONDS.toNanos(5);
+    private static final long BUDGET = TimeUnit.SECONDS.toNanos(RenameScope.SECONDS);
 
     /**
      * The form of a unit's name.
@@ -100,9 +103,22 @@ public final class Renames {
             return RenameRefusal.of("This file belongs to the standard library, whose names cannot be changed.");
         }
         try (NavigationLoad load = NavigationLoad.open(context)) {
-            final Site site = load == null ? null : load.siteAt(offset);
+            if (load == null) {
+                return null;
+            }
+            final PreprocessorSymbols.Symbol symbol = PreprocessorSymbols.at(load, offset);
+            if (symbol != null) {
+                final String owned = RenameSymbols.owner(load, symbol);
+                return owned != null ? RenameRefusal.of(owned)
+                        : RenameTarget.of(symbol.range()).withPlaceholder(symbol.name());
+            }
+            final Site site = load.siteAt(offset);
             if (site == null) {
                 return null;
+            }
+            final RenamePaths.Segment segment = RenamePaths.segmentAt(load, site, offset);
+            if (segment != null) {
+                return prepare(load, segment);
             }
             final String written = load.text(site.file(), site.nameSpan());
             final String owner = owner(site);
@@ -123,6 +139,26 @@ public final class Renames {
     }
 
     /**
+     * Offers the segment of a path at the caret.
+     *
+     * @param load the load of the requesting document
+     * @param segment the segment
+     * @return the segment as a key is written, a refusal in an INI file, or {@code null} for a place that the editor
+     *         does not know
+     */
+    @Nullable
+    private static RenamePreparation prepare(@NotNull final NavigationLoad load,
+                                             @NotNull final RenamePaths.Segment segment) {
+        final TextRange range = load.ownRange(segment.name());
+        if (range == null) {
+            return null;
+        }
+        return RenamePaths.isIni(load, load.document())
+                ? RenameRefusal.of("This is an INI file, in which nothing is renamed.")
+                : RenameTarget.of(range).withPlaceholder(PathSegment.of(segment.target().path().last()).toString());
+    }
+
+    /**
      * Computes every change of a rename.
      *
      * @param context the context of the request
@@ -137,16 +173,34 @@ public final class Renames {
                                       @NotNull final String newName) {
         Objects.requireNonNull(context, "context");
         Objects.requireNonNull(at, "at");
-        final String name = ScriptIdentifiers.normalize(Objects.requireNonNull(newName, "newName"));
+        final String typed = ScriptIdentifiers.normalize(Objects.requireNonNull(newName, "newName"));
         final long start = System.nanoTime();
         try (NavigationLoad own = NavigationLoad.open(context)) {
+            final PreprocessorSymbols.Symbol symbol = own == null ? null
+                    : PreprocessorSymbols.at(own, at.range().start());
+            if (symbol != null) {
+                return rename(own, symbol, typed, () -> System.nanoTime() - start > BUDGET);
+            }
             final Site site = own == null ? null : own.siteAt(at.range().start());
-            final NameTarget target = site == null ? null : NameTarget.of(own, site);
+            final RenamePaths.Segment segment = site == null ? null
+                    : RenamePaths.segmentAt(own, site, at.range().start());
+            final NameTarget target = segment != null ? segment.target() : site == null ? null
+                    : NameTarget.nominal(site);
             if (target == null) {
                 return RenameRefusal.of("Nothing here has a name that can be changed.");
             }
-            final String oldName = ScriptIdentifiers.normalize(own.text(site.file(), site.nameSpan()));
-            final String wrong = name.equals(oldName) ? "This is the name already." : wrong(target, name);
+            final PathSegment parsed = segment == null ? null : PathSegment.tryParse(typed);
+            final String name = parsed == null ? typed : parsed.name();
+            final String oldName = segment == null ? ScriptIdentifiers.normalize(own.text(site.file(), site.nameSpan()))
+                    : segment.target().path().last();
+            final String wrong;
+            if (segment != null && parsed == null) {
+                wrong = unquoted(typed);
+            } else if (name.equals(oldName)) {
+                wrong = "This is the name already.";
+            } else {
+                wrong = segment == null ? wrong(target, name) : null;
+            }
             if (wrong != null) {
                 return RenameRefusal.of(wrong);
             }
@@ -154,10 +208,35 @@ public final class Renames {
                     () -> System.nanoTime() - start > BUDGET);
             final RenameRefusal refusal = scope.refusal() == null ? RenameProof.check(context, scope, name)
                     : scope.refusal();
-            return refusal == null ? edits(target, scope.places()) : refusal;
+            return refusal == null ? edits(target, scope.places(), NameText.notice(scope.texts())) : refusal;
         } catch (final QueryFailedException failed) {
             return RenameRefusal.of("The files could not be checked, so nothing was renamed.");
         }
+    }
+
+    /**
+     * Computes every change of the rename of a symbol, all of which are in the requesting document.
+     *
+     * @param own the load of the requesting document
+     * @param symbol the symbol at the caret
+     * @param name the new name
+     * @param spent tells whether the time for the search is over
+     * @return the edit of the file, or a refusal
+     */
+    @NotNull
+    private static RenameResult rename(@NotNull final NavigationLoad own,
+                                       @NotNull final PreprocessorSymbols.Symbol symbol, @NotNull final String name,
+                                       @NotNull final BooleanSupplier spent) {
+        final String owned = RenameSymbols.owner(own, symbol);
+        final String wrong = owned == null ? RenameSymbols.wrong(name) : owned;
+        if (wrong != null) {
+            return RenameRefusal.of(wrong);
+        }
+        final NameTarget target = new NameTarget.SymbolTarget(own.document(), symbol.name());
+        final RenameScope scope = RenameScope.of(own, target, own.document(), symbol.name(), name, spent);
+        final RenameRefusal refusal = scope.refusal() == null ? RenameProof.check(own.context(), scope, name)
+                : scope.refusal();
+        return refusal == null ? edits(target, scope.places(), RenameSymbols.notice(own, symbol.name())) : refusal;
     }
 
     /**
@@ -165,11 +244,13 @@ public final class Renames {
      *
      * @param target the renamed target
      * @param places the places to write, by file
+     * @param texts what else to say about the name of a key or symbol, or {@code null}
      * @return the edit, with a word about the application when it may use the name too
      */
     @NotNull
     private static RenameResult edits(@NotNull final NameTarget target,
-                                      @NotNull final Map<ResourceId, List<NamePlace>> places) {
+                                      @NotNull final Map<ResourceId, List<NamePlace>> places,
+                                      @Nullable final String texts) {
         final WorkspaceEdit.Builder edit = WorkspaceEdit.builder();
         for (final List<NamePlace> file : places.values()) {
             for (final NamePlace place : file) {
@@ -178,12 +259,36 @@ public final class Renames {
         }
         final RenameResult.Edits result = RenameResult.of(edit.build());
         return switch (target) {
+            case NameTarget.SegmentTarget _ -> result.withNotice("Renamed in " + places.size()
+                    + (places.size() == 1 ? " file" : " files")
+                    + ". Your application may read this key by its name; change it there too."
+                    + (texts == null ? "" : ' ' + texts));
             case NameTarget.UnitTarget _, NameTarget.QuantityTarget _, NameTarget.VariantTarget _,
                  NameTarget.FieldTarget _ -> result.withNotice("Renamed in " + places.size()
                     + (places.size() == 1 ? " file" : " files")
                     + ". Your application may use this name too; change it there as well.");
+            case NameTarget.SymbolTarget _ -> texts == null ? result : result.withNotice(texts);
             default -> result;
         };
+    }
+
+    /**
+     * Says why a text is no name of a key or section.
+     *
+     * @param typed the text
+     * @return the reason, with the text in quotes when they would make it a name
+     */
+    @NotNull
+    private static String unquoted(@NotNull final String typed) {
+        try {
+            final String quoted = PathSegment.of(typed).toString();
+            if (PathSegment.tryParse(quoted) != null && !quoted.equals(typed)) {
+                return "`" + typed + "` is no single name: write it in quotes, as in `" + quoted + "`.";
+            }
+        } catch (final IllegalArgumentException empty) {
+            // an empty text or half a character is no name in quotes either
+        }
+        return "This cannot be the name of a key.";
     }
 
     /**
@@ -261,7 +366,8 @@ public final class Renames {
             case final NameTarget.FieldTarget field -> field.name();
             case final NameTarget.MethodTarget method -> method.name();
             case final NameTarget.VariantTarget variant -> variant.name();
-            case NameTarget.AliasTarget _, NameTarget.LocalTarget _, NameTarget.PathTarget _ -> written;
+            case NameTarget.AliasTarget _, NameTarget.LocalTarget _, NameTarget.PathTarget _,
+                 NameTarget.SegmentTarget _, NameTarget.SymbolTarget _ -> written;
         };
     }
 }

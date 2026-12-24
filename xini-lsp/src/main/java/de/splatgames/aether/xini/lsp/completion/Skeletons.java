@@ -1,0 +1,198 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.lsp.completion;
+
+import de.splatgames.aether.nodes.ide.completion.CompletionItem;
+import de.splatgames.aether.nodes.ide.completion.CompletionKind;
+import de.splatgames.aether.xini.script.check.CaretTypes;
+import de.splatgames.aether.xini.script.type.CheckType;
+import de.splatgames.aether.xini.script.type.TypeTable;
+import org.jetbrains.annotations.NotNull;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * The frames of constructs, offered beside the word that begins one.
+ *
+ * <p>A frame leaves its gaps empty and places the caret in the first. A client that cannot place a caret writes the
+ * same text. A frame is offered only where nothing but closing braces follows on the line, since it would otherwise
+ * stand twice next to what is written there.
+ *
+ * @author Erik Pförtner
+ * @since 0.2.0
+ */
+final class Skeletons {
+
+    /**
+     * Where the caret stands in a frame.
+     */
+    private static final char GAP = '|';
+
+    /**
+     * The frame that each word begins, by the word.
+     */
+    @NotNull
+    private static final Map<String, Frame> FRAMES = Map.of(
+            "for", new Frame("for … in … { }", "for | in  {\n    \n}"),
+            "while", new Frame("while … { }", "while | {\n    \n}"),
+            "if", new Frame("if … { }", "if | {\n    \n}"),
+            "match", new Frame("match … { }", "match | {\n    \n}"),
+            "fn", new Frame("fn name() -> type { }", "fn |() ->  {\n    \n}"),
+            "struct", new Frame("struct name { }", "struct | {\n    \n}"),
+            "enum", new Frame("enum name { }", "enum | {\n    \n}"),
+            "impl", new Frame("impl type { }", "impl | {\n    \n}"));
+
+    /**
+     * The frame of a method, which takes the value it is called on.
+     */
+    @NotNull
+    private static final Frame METHOD = new Frame("fn name(self) -> type { }", "fn |(self) ->  {\n    \n}");
+
+    /**
+     * Prevents construction of the source.
+     */
+    private Skeletons() {
+        throw new AssertionError("no instances");
+    }
+
+    /**
+     * Adds the frame that a word begins, if it begins one.
+     *
+     * @param at the caret
+     * @param items receives the frame
+     * @param word the word
+     */
+    static void add(@NotNull final LoadedCaret at, @NotNull final ItemList items, @NotNull final String word) {
+        final Frame frame = FRAMES.get(word);
+        if (frame != null && isFree(at)) {
+            items.add(item(frame.label(), word, frame.text()), false);
+        }
+    }
+
+    /**
+     * Adds the frame of a method.
+     *
+     * @param at the caret
+     * @param items receives the frame
+     */
+    static void method(@NotNull final LoadedCaret at, @NotNull final ItemList items) {
+        if (isFree(at)) {
+            items.add(item(METHOD.label(), "fn", METHOD.text()), false);
+        }
+    }
+
+    /**
+     * Adds a {@code match} with all its arms for each local whose type lists its cases.
+     *
+     * <p>The caret stands in the body of the first arm; the other arms stop the script until they are written.
+     *
+     * @param caret the caret
+     * @param items receives the items
+     */
+    static void matches(@NotNull final ScriptCaret caret, @NotNull final ItemList items) {
+        if (!isFree(caret.at())) {
+            return;
+        }
+        for (final CaretTypes.Local local : caret.types().locals()) {
+            final List<String> patterns = patterns(caret, local.type());
+            if (!patterns.isEmpty()) {
+                final StringBuilder frame = new StringBuilder("match ").append(local.name()).append(" {\n");
+                for (int index = 0; index < patterns.size(); index++) {
+                    frame.append("    ").append(patterns.get(index)).append(" => ")
+                            .append(index == 0 ? String.valueOf(GAP) : "todo()").append(",\n");
+                }
+                items.add(item("match " + local.name() + " { … }", "match", frame.append('}').toString()), false);
+            }
+        }
+    }
+
+    /**
+     * Writes a pattern for every case of a type.
+     *
+     * @param caret the caret
+     * @param type the type
+     * @return the patterns, empty when the type does not list its cases or the file cannot name it
+     */
+    @NotNull
+    private static List<String> patterns(@NotNull final ScriptCaret caret, @NotNull final CheckType type) {
+        if (type.form() == CheckType.Form.OPTIONAL) {
+            return List.of("Some(value)", "None");
+        }
+        if (type.form() == CheckType.Form.RESULT) {
+            return List.of("Ok(value)", "Err(error)");
+        }
+        final TypeTable.EnumType variants = type.declaration() == null ? null
+                : caret.table().enumType(type.declaration());
+        final String name = variants == null ? null : ScopeItems.visible(caret, variants.symbol());
+        final List<String> patterns = new ArrayList<>();
+        if (name != null) {
+            for (final TypeTable.Variant variant : variants.variants()) {
+                patterns.add(name + DeclaredItems.SEPARATOR + variant.name() + switch (variant.form()) {
+                    case UNIT -> "";
+                    case TUPLE -> "(..)";
+                    case STRUCT -> " { .. }";
+                });
+            }
+        }
+        return patterns;
+    }
+
+    /**
+     * Reports whether only blanks and closing braces follow the caret on its line.
+     *
+     * @param at the caret
+     * @return whether a frame has room there
+     */
+    private static boolean isFree(@NotNull final LoadedCaret at) {
+        final String text = at.document().text();
+        for (int index = at.offset(); index < text.length() && text.charAt(index) != '\n'; index++) {
+            if (text.charAt(index) != '}' && !Character.isWhitespace(text.charAt(index))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Creates the item of a frame.
+     *
+     * @param label how the list calls it
+     * @param word the word that begins it, which is what is typed to find it
+     * @param frame the text with the mark of the caret
+     * @return the item
+     */
+    @NotNull
+    private static CompletionItem item(@NotNull final String label, @NotNull final String word,
+                                       @NotNull final String frame) {
+        final int gap = frame.indexOf(GAP);
+        return CompletionItem.of(label, CompletionKind.SNIPPET).withFilterText(word)
+                .withInsertText(frame.substring(0, gap) + frame.substring(gap + 1)).withCaret(gap);
+    }
+
+    /**
+     * A frame as the list calls it and as it is written.
+     *
+     * @param label how the list calls it
+     * @param text the text with the mark of the caret
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Frame(@NotNull String label, @NotNull String text) {
+    }
+}

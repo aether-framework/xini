@@ -182,6 +182,8 @@ sealed interface NameTarget {
                     homes.add(declaration.resource());
                 }
             }
+            // the files of a segment are found by their places
+            case SegmentTarget _ -> homes.add(fallback);
             default -> homes.add(Objects.requireNonNull(home(target), "home"));
         }
         if (homes.isEmpty()) {
@@ -207,6 +209,8 @@ sealed interface NameTarget {
             case final MethodTarget method -> method.owner().file();
             case final VariantTarget variant -> variant.owner().file();
             case final LocalTarget local -> local.resource();
+            case final SegmentTarget segment -> segment.local();
+            case final SymbolTarget symbol -> symbol.resource();
             case PathTarget _ -> null;
         };
     }
@@ -238,13 +242,15 @@ sealed interface NameTarget {
     /**
      * Returns the file that a target cannot leave.
      *
-     * @return the file of an alias, a local or a {@code local} key, or {@code null} when other files can use the name
+     * @return the file of an alias, a local, a symbol or a {@code local} key, or {@code null} when other files
+     *         can use the name
      */
     @Nullable
     default ResourceId onlyFile() {
         return switch (this) {
             case final AliasTarget alias -> alias.resource();
             case final LocalTarget local -> local.resource();
+            case final SymbolTarget symbol -> symbol.resource();
             case final PathTarget path when path.local() -> path.files().iterator().next();
             default -> null;
         };
@@ -299,6 +305,31 @@ sealed interface NameTarget {
         boolean lists(@NotNull final ResourceId file) {
             return this.every || this.files.contains(file);
         }
+    }
+
+    /**
+     * One segment of the paths of keys, sections and functions of sections: the last one of a common start.
+     *
+     * <p>Everything below the start changes with it, so {@code server} stands for the section and for every key,
+     * function and section in it.
+     *
+     * @param path the start of the paths, whose last segment is the name
+     * @param local the file of a key that is {@code local}, or {@code null} for a path that files share
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record SegmentTarget(@NotNull XiniPath path, @Nullable ResourceId local) implements NameTarget {
+    }
+
+    /**
+     * A symbol of the preprocessor. No symbol leaves the file whose {@code #define} names it.
+     *
+     * @param resource the file
+     * @param name the name with its dots
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record SymbolTarget(@NotNull ResourceId resource, @NotNull String name) implements NameTarget {
     }
 
     /**

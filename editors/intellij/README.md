@@ -52,9 +52,12 @@ Then test and build the plugin from this directory:
 ./gradlew test ideCheck buildPlugin
 ```
 
-The server jar has to exist first, also for `test`. `ideCheck` starts the IDE without a window, opens projects below
-`build/ide-check` and looks at the library in them. It takes about two minutes and ends after three in any case. Before
-it runs `ideCheckEditing`, an IDE of its own with the same limit for rename and inlay hints; that task also runs alone.
+The server jar has to exist first, also for `test`, which prints a line for each class when it is done. `ideCheck` starts
+IDEs without a window, opens projects below `build/ide-check` and looks at what the plugin does in them. It has five
+parts, each with an IDE and a folder of its own: `ideCheckCompletion`, `ideCheckNavigation`, `ideCheckView`,
+`ideCheckLibrary` and `ideCheckEditing` also run alone. A part takes about a minute, two run at the same time, and
+`-PidesAtOnce=1` to `5` changes that; an IDE needs up to 2 GB of memory. A part ends after three minutes in any case. It
+names the step that stands still, and after the first failure it waits only a little longer for all others.
 On a slow or shared machine, `-Ppatience=5` multiplies its time limits; the value is a whole number from 1 to 20.
 The IDE sometimes receives the server's colours of a file and does not paint them. Where the check misses them, it opens
 the file once more and prints how often it had to; more than one time in ten fails the check. Patience allows more of
@@ -138,13 +141,19 @@ to declaration, find usages, the occurrences of the name under the caret, comple
 fixes, rename, and whole-file or selection reformatting.
 
 The platform renames through a server only in files without a language of their own. `XiniRenameSupport` allows it in
-XINI files as well. The platform shows the reason when the server refuses a new name.
+XINI files as well, and `XiniRenameHandler` stands in front of it: it asks the server which files a rename would change.
+If one of them is read-only, in an excluded folder or not part of the project, nothing is renamed and a message names
+that file. Without a server the message says so. The platform shows the reason when the server refuses a new name.
 
 *Go to declaration* on a declared name shows its uses. The server names no place for a declaration, so
 `XiniDeclarations` tells the platform which names in the tree are declared where they stand, and `XiniUsageSearcher`
-hands its search to the one that the platform runs for *Find usages*. Without a running server it says so. Where the server knows a place, that place wins: a
-key that overrides another one leads to that key. Declared names in library texts lead nowhere, and neither do the names of
-`#define`, whose uses the server does not list.
+asks the server for the uses. While the server starts, the search waits, and `XiniStartingNavigation` repeats the way
+from a use to its declaration as soon as the server answers, and takes away the platform's message that there is none.
+`XiniServerFiles` knows which files the server was told about. When a question cannot be asked or gets no answer, a
+message gives the reason, at once for a file that is not part of the project.
+
+Where the server knows a place, that place wins: a key that overrides another one leads to that key. Declared names in
+library texts lead nowhere, and neither do the names of `#define`, whose uses the server does not list.
 
 The quick fixes come from the platform without code of the plugin. The platform asks for the fixes of one message at a
 time, so the server's action for the whole file, `source.fixAll`, does not appear.
@@ -169,10 +178,11 @@ symbols and folding ranges off, so no part appears twice.
 
 Icons in the gutter mark the keys that override an entry of another place and those that are overridden, like the icons
 of overriding methods in Java. The answers come from the server's own request `xini/keyOverrides`, which
-`XiniOverridesServer` declares. It is the only class of the plugin that names the types with which the IDE speaks the
-protocol: the platform takes such an interface in no other form, and `PluginSourcesTest` keeps them out of every other
-class. `XiniOverridesService` asks in the background, for the files that are shown only, and once after a pause of 0.7
-seconds, however many keys were pressed. Until the next answer the icons move with their lines.
+`XiniOverridesServer` declares, together with `xini/uses` and `xini/renameFiles` for the uses and the rename. It is the
+only class of the plugin that names the types with which the IDE speaks the protocol: the platform takes such an
+interface in no other form, and `PluginSourcesTest` keeps them out of every other class. `XiniOverridesService` asks in
+the background, for the files that are shown only, and once after a pause of 0.7 seconds, however many keys were
+pressed. Until the next answer the icons move with their lines.
 
 The types, functions and methods that XINI brings along are declared in texts that exist in no directory. The server
 names them by addresses such as `xini:prelude/collections/list`, and the plugin opens such an address as a read-only

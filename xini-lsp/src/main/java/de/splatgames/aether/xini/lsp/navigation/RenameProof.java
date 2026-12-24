@@ -122,7 +122,7 @@ final class RenameProof {
             context.cancellation().checkCancelled();
             try (NavigationLoad before = NavigationLoad.openOther(context, root)) {
                 if (before == null) {
-                    return RenameRefusal.of(RenameScope.INCOMPLETE);
+                    return RenameScope.unread(root.value());
                 }
                 final Map<ResourceId, String> texts = texts(before, shifts);
                 if (texts.isEmpty()) {
@@ -433,8 +433,10 @@ final class RenameProof {
                 case final Site.CallName call -> of(call.key() == null ? List.of() : List.of(call.key()),
                         call.method(), call.declaration());
                 case final Site.ModulePart part -> of(List.of(), part.module(), part.target());
-                case final Site.HeaderName header -> of(List.of(new Symbol(header.name())), header.module());
-                case final Site.SymbolUse symbol -> of(List.of(new Symbol(symbol.name())), symbol.state());
+                case final Site.HeaderName header -> of(List.of(new Symbol(header.name(),
+                        header.file())), header.module());
+                case final Site.SymbolUse symbol -> of(List.of(new Symbol(symbol.name(),
+                        symbol.file())), symbol.state());
                 case final Site.DirectiveWord word -> of(List.of(), word.directive());
                 case final Site.OverrideWord word -> of(List.of(word.path()), word.what());
                 case final Site.AllowAttribute allow -> of(List.of(), allow.lints());
@@ -483,10 +485,11 @@ final class RenameProof {
      * The name of a preprocessor symbol.
      *
      * @param name the name
+     * @param file the file it belongs to
      * @author Erik Pförtner
      * @since 0.2.0
      */
-    private record Symbol(@NotNull String name) {
+    private record Symbol(@NotNull String name, @NotNull ResourceId file) {
     }
 
     /**

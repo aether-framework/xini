@@ -22,9 +22,11 @@ import com.intellij.openapi.actionSystem.DataContext;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.actionSystem.EditorActionHandler;
+import com.intellij.openapi.editor.highlighter.HighlighterIterator;
 import com.intellij.openapi.util.Ref;
 import com.intellij.psi.PsiFile;
 import com.intellij.util.text.CharArrayUtil;
+import de.splatgames.aether.xini.intellij.lang.XiniElementTypes;
 import de.splatgames.aether.xini.intellij.lang.XiniPsiFile;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.NotNull;
@@ -34,7 +36,8 @@ import org.jetbrains.annotations.Nullable;
  * Adds the closing bracket of a block when Enter is pressed behind a <code>{</code> that has none.
  *
  * <p>The platform would count the brackets of the whole file, which says nothing about this one as long as another
- * bracket is missing; {@link XiniBracketLayout} looks at the lines around it. A file with all brackets gets no other.
+ * bracket is missing; {@link XiniBracketLayout} looks at the lines around it, as it does when the bracket is typed.
+ * Blanks may stand before the caret, and a comment behind it stays on the line of the bracket.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -64,22 +67,32 @@ public final class XiniEnterAfterBrace extends EnterHandlerDelegateAdapter {
     public Result preprocessEnter(@NotNull final PsiFile file, @NotNull final Editor editor,
                                   @NotNull final Ref<Integer> caret, @NotNull final Ref<Integer> advance,
                                   @NotNull final DataContext context, @Nullable final EditorActionHandler original) {
+        final Document document = editor.getDocument();
         final int offset = caret.get();
-        final XiniKind kind = file instanceof XiniPsiFile ? XiniTypingContext.kindAt(editor, offset - 1) : null;
+        final int opener = CharArrayUtil.shiftBackward(document.getCharsSequence(), offset - 1,
+                XiniTypingContext.BLANKS);
+        final XiniKind kind = file instanceof XiniPsiFile ? XiniTypingContext.kindAt(editor, opener) : null;
         if (kind != XiniKind.L_BRACE && kind != XiniKind.SCRIPT_OPEN
                 || !CodeInsightSettings.getInstance().INSERT_BRACE_ON_ENTER) {
             return Result.Continue;
         }
-        final Document document = editor.getDocument();
         final int end = document.getLineEndOffset(document.getLineNumber(offset));
-        if (CharArrayUtil.shiftForward(document.getCharsSequence(), offset, end, XiniTypingContext.BLANKS) < end) {
-            return Result.Continue;
+        final int next = CharArrayUtil.shiftForward(document.getCharsSequence(), offset, end,
+                XiniTypingContext.BLANKS);
+        if (next < end) {
+            final HighlighterIterator comment = XiniTypingContext.tokensAt(editor, next);
+            if (!XiniElementTypes.COMMENTS.contains(comment.getTokenType()) || comment.getEnd() < end
+                    || document.getLineNumber(comment.getEnd() - 1) != document.getLineNumber(next)) {
+                return Result.Continue;
+            }
+            // The comment says something about the line of the bracket and stays there.
+            caret.set(end);
         }
-        if (XiniBracketLayout.isClosedBlock(editor, offset - 1)) {
+        if (XiniBracketLayout.hasOwnCloser(editor, opener)) {
             return Result.Default;
         }
         document.insertString(end, "\n" + XiniTypingContext.indentOfLine(document,
-                XiniBracketLayout.statement(editor, offset - 1)) + "}");
+                XiniBracketLayout.statement(editor, opener)) + "}");
         return Result.DefaultForceIndent;
     }
 }

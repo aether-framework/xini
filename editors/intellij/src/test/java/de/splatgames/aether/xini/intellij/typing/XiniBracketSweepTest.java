@@ -254,6 +254,67 @@ class XiniBracketSweepTest extends EditorTest {
         }
     }
 
+    @ParameterizedTest
+    @DisplayName("adds nothing to a block whose lines are not indented, neither when typing nor on Enter")
+    @CsvSource(quoteCharacter = '\0', delimiter = '~', textBlock = """
+            k = |^1,^2^]^                                          ~ [
+            k = ${ f|^1,^2^) }^                                    ~ (
+            fn a() -> int |^1^}^                                   ~ {
+            fn a() -> int |^if b {^    1^} else { 2 }^}^           ~ {
+            fn a() -> int |^b^    + 1^}^                           ~ {
+            fn a() -> int |^// one^    // two^1^}^                 ~ {
+            script {^    fn a() -> int |^    1^    }^}^            ~ {
+            script {^    fn a() -> int |^1^}^}^                    ~ {
+            script {^fn a() -> int |^1^}^^fn b() -> int {^2^}^}^   ~ {
+            """)
+    void addsNothingToABlockThatIsNotIndented(@NotNull final String line, @NotNull final String open) {
+        final String text = line.replace('^', '\n');
+        final String opened = text.replace("|", open + "|");
+        assertEquals(opened, this.typed(text, open));
+        if ("{".equals(open)) {
+            assertEquals(opened.replaceAll("[|\\s]", ""), this.typed(opened, "\n").replaceAll("[|\\s]", ""));
+        }
+    }
+
+    @Test
+    @DisplayName("Enter adds the closing bracket as typing does when the one behind it belongs to another block")
+    void addsTheSameOnEnter() {
+        for (final String text : List.of(
+                "script {\n    fn a() -> int\n        1\n    }\n    fn f() |\n}\n",
+                "script {\n    fn f() |\n\n    fn g() -> int\n        1\n    }\n}\n")) {
+            assertEquals(text.replace("|", "{|}"), this.typed(text, "{"));
+            assertEquals(text.replace("|", "{\n        |\n    }"), this.typed(text.replace("|", "{|"), "\n"));
+        }
+    }
+
+    @ParameterizedTest
+    @DisplayName("Enter closes the block behind blanks and in front of a comment, which stays where it is")
+    @CsvSource(quoteCharacter = '\0', delimiter = '~', textBlock = """
+            fn a() { |^             ~ fn a() { ^    |^}^
+            fn a() {| // note^      ~ fn a() { // note^    |^}^
+            fn a() { | // note^     ~ fn a() {  // note^    |^}^
+            fn a() {| /* note */^   ~ fn a() { /* note */^    |^}^
+            fn a() {| // note^    1^}^   ~ fn a() { // note^    |^    1^}^
+            """)
+    void closesBehindBlanksAndInFrontOfAComment(@NotNull final String line, @NotNull final String expected) {
+        assertEquals(expected.replace('^', '\n').replaceAll("[ ]+\n", "\n"),
+                this.typed(line.replace('^', '\n'), "\n").replaceAll("[ ]+\n", "\n"));
+    }
+
+    @Test
+    @DisplayName("closes a script in a string in front of another one")
+    void closesAScriptInFrontOfAnotherOne() {
+        for (final String[] texts : new String[][] {
+                {"k = ${ \"a \\| \\{b}\" }\n", "}"},
+                {"k = ${ \"a \\|\\{b}\" }\n", "}"},
+                {"k = ${ \"a \\| \\n \\{b}\" }\n", "}"},
+                {"k = ${ \"a \\| b}\" }\n", ""},
+                // In a value outside a script this is text.
+                {"k = \"a $| ${b}\"\n", ""}}) {
+            assertEquals(texts[0].replace("|", "{|" + texts[1]), this.typed(texts[0], "{"));
+        }
+    }
+
     @Test
     @DisplayName("closes it when the closing bracket behind it belongs to another one")
     void leavesTheClosingBracketOfAnotherOne() {
@@ -366,7 +427,7 @@ class XiniBracketSweepTest extends EditorTest {
                     final XiniKind kind = XiniTypingContext.kindAt(this.editor(), at);
                     if (kind == XiniKind.L_BRACE || kind == XiniKind.SCRIPT_OPEN) {
                         blocks.incrementAndGet();
-                        if (!XiniBracketLayout.isClosedBlock(this.editor(), at)) {
+                        if (!XiniBracketLayout.hasOwnCloser(this.editor(), at)) {
                             wrong.add(sample.path() + ":" + text.substring(0, at + 1).lines().count());
                         }
                     }

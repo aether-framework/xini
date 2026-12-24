@@ -113,9 +113,22 @@ host without a grant runs none.
 ### Rename
 
 Rename works on the sites that references already find: locals, parameters, script items, enum variants, struct
-fields, units and quantity types, across the files of the load and of other open loads that read them. A key or a
-section is not renamed: its name is read by the host application, which the editor does not see. `prepareRename` on a
-key or a section answers with the message "a key name is read by the host application; rename it there and here".
+fields, units and quantity types, across the files of the workspace that read them, closed files included.
+
+Keys, sections and the functions of a section are renamed too. The segment under the caret changes in every header,
+entry and script path that names it, in every layer. The host application reads keys by their names, which the editor
+does not see, so the answer reminds of it and the documentation says it. A place that cannot be changed refuses the
+rename and is named: the same path in an INI-level file or in an inactive branch, or a text or a `const` that a script
+gives to `get` or `has` of a section. A receiver counts as a section unless its type is known to be another one. The
+section `[a.b]` of an INI-level file counts as the path `a.b`, because an application can split it. Every other text of
+a script that spells the old or the new name stays as it is, and the answer names the first one and their number.
+
+The symbol of a `#define` is renamed in its file alone, because symbols do not cross an include: in every directive, in
+every value `${NAME}` and where a script reads it. The new name is what `#define` accepts. A symbol without a `#define`
+in the file belongs to the host or to XINI, and a rename of it is refused. So is one whose name also stands in a script
+in an inactive branch, where nobody can tell what it means, and a new name that the file declares or reads already.
+Text such as `m = SLOW` is no read of a symbol and refuses nothing.
+
 A rename that would collide with a name in scope is refused with the colliding site. A name of the prelude is free for a
 rename (XIP-0001), unless the file uses the built-in one by its bare name: that use would change its meaning, so the
 rename is refused with its site.
@@ -253,7 +266,7 @@ untouched: an INI-level file gets no quick fix that changes its level, and no re
 - **Authority.** A quick fix never grants a capability and never inserts `unsafe` beyond XIP-0002. One quick fix writes
   the *request* for scripts, only by hand and with a title that says what is still missing; the grant stays with the
   host. A person who applies it without reading gives a file no more rights than the host already allows it. A rename
-  edits only files of the loads the editor has open.
+  edits only files of the workspace, and without one only the open files.
 - **Files.** The overrides request reads `.xini` and `.ini` files of the workspace folders to find their includes. It
   follows no symbolic link out of them and returns nothing of a file but names and positions.
 - **Secrets.** The editor shows the text of the file, so its features show a `secret` value like any other. The log of
@@ -265,7 +278,8 @@ untouched: an INI-level file gets no quick fix that changes its level, and no re
 ## Conformance
 
 `tooling/quick-fix` (one case per fix: input, diagnostic code, expected edited file), `tooling/rename` (sites renamed
-across two files; a key refused with its message; a collision refused), `tooling/inlay` (types, unit literals,
+across two files; a key over three layers; a key in an INI file, in an inactive branch or as a text refused; a collision
+refused), `tooling/inlay` (types, unit literals,
 parameter names), `tooling/hover-sites` and `tooling/definition-sites` (the sites of the
 table).
 
@@ -283,8 +297,9 @@ table).
 ## Alternatives
 
 - **Raw-request hook.** Rejected for the reason of XIP-0035: the framework owns the protocol.
-- **Rename keys and sections too.** Rejected for now: the host's code reads them by name, and a rename that cannot see
-  the host leaves the application broken while the files look consistent.
+- **Refuse to rename keys and sections.** The host's code reads them by name, and a rename that cannot see the host can
+  leave the application broken while the files look consistent. Rejected: a person who renames a key by hand has the same
+  problem and misses files as well. The answer names the risk instead.
 - **Value inlay hints** (the effective value of an overridden key). Rejected: hover already shows the value.
 - **Overrides through a standard request.** `textDocument/implementation` has the right direction upwards only, and
   IntelliJ IDEA does not send it. The type hierarchy answers for one key at a time and calls keys types.
@@ -300,7 +315,7 @@ table).
 - **rust-analyzer** ([user manual][ra]): quick fixes from compiler suggestions, type and parameter inlay hints. XINI
   takes both; it avoids assists that rewrite large blocks.
 - **Java in IntelliJ IDEA** ([rename refactorings][idea-rename]): rename warns about usages it cannot update, such as
-  reflection. XINI takes the warning and refuses where the user cannot see the host.
+  reflection. XINI takes the warning for the code of the host and refuses for places in its own files.
 
 [lsp-action]: https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/#textDocument_codeAction
 [lsp-rename]: https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/#textDocument_rename
@@ -311,9 +326,7 @@ table).
 
 ## Open questions
 
-1. **Key and section rename.** Default: refused with a message. A later version could offer it with a confirmation that
-   names the host code it cannot see.
-2. **Parameter-name hints.** Default: on for calls with two or more parameters; a setting `xini.inlayHints.*` could
+1. **Parameter-name hints.** Default: on for calls with two or more parameters; a setting `xini.inlayHints.*` could
    switch each kind off.
 
 Decided: IntelliJ IDEA sends a request of a language's own only through LSP4J classes, which it ships itself. One class

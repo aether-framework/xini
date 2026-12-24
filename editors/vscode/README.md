@@ -1,10 +1,9 @@
 # XINI for VS Code
 
 This extension gives `.xini` files the XINI language server: diagnostics, hover, go to definition, find references,
-highlighting of the name under the cursor, semantic highlighting (quantity units included), an outline, folding,
-document links, and formatting. A TextMate grammar colours comments, directives, sections, strings, and numbers until
-the server has started, and wherever it cannot start. Version 0.1.1 is experimental and offers no completion, rename or
-code actions.
+highlighting of the name under the cursor, completion, rename, quick fixes, semantic highlighting (quantity units
+included), an outline, folding, document links, and formatting. A TextMate grammar colours comments, directives, sections, strings, and numbers until
+the server has started, and wherever it cannot start. The extension is experimental.
 
 The [XINI releases](https://github.com/aether-framework/xini/releases) carry the extension as `xini-0.1.1.vsix`; it has
 no marketplace listing. The [documentation](https://docs.splatgames.de/user/aether/xini/edit-xini-in-vs-code.html)

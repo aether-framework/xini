@@ -38,7 +38,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * Finds out whether a file still means the same without a part of it, by loading the changed text in memory.
+ * Finds out what a change of a file would mean, by loading the changed text in memory.
  *
  * <p>A removal holds when the load of the changed text reports no message that the load of the text before did not, and
  * when every expression that is left has the type it had. Messages and expressions of the text before are looked for
@@ -56,7 +56,7 @@ import java.util.Set;
  * @author Erik Pförtner
  * @since 0.2.0
  */
-final class RemovalProof implements AutoCloseable {
+final class ChangeProof implements AutoCloseable {
 
     /**
      * The context of the request.
@@ -82,7 +82,7 @@ final class RemovalProof implements AutoCloseable {
      * @param context the context of the request
      * @throws NullPointerException if {@code context} is {@code null}
      */
-    RemovalProof(@NotNull final FeatureContext context) {
+    ChangeProof(@NotNull final FeatureContext context) {
         this.context = Objects.requireNonNull(context, "context");
     }
 
@@ -96,15 +96,51 @@ final class RemovalProof implements AutoCloseable {
      */
     boolean holds(@NotNull final List<TextEdit> edits) {
         final Places places = Places.of(this.context.text().asString(), Objects.requireNonNull(edits, "edits"));
+        final Meaning after = this.after(places);
+        return after != null && places.holds(Objects.requireNonNull(this.before, "before"), after);
+    }
+
+    /**
+     * Checks a rewritten expression.
+     *
+     * <p>It holds when the load of the changed text reports no message that the load of the text before did not, and
+     * when the checker knows the new expression to have the wanted type.
+     *
+     * @param edits the edits on the text of the editor, which do not overlap; the new expression ends where
+     *              the last one ends
+     * @param type the type that the new expression has to have
+     * @return whether the changed text loads and the expression has the type
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    boolean yields(@NotNull final List<TextEdit> edits, @NotNull final String type) {
+        Objects.requireNonNull(type, "type");
+        final Places places = Places.of(this.context.text().asString(), Objects.requireNonNull(edits, "edits"));
+        final Meaning after = this.after(places);
+        if (after == null || !places.addsNoMessage(Objects.requireNonNull(this.before, "before"), after)) {
+            return false;
+        }
+        final int end = places.after(places.edits().getLast().span().end(), true);
+        return after.types().stream().anyMatch(typed -> typed.end() == end && typed.type().equals(type));
+    }
+
+    /**
+     * Loads the changed text, and first the text before.
+     *
+     * @param places the changed text
+     * @return what the changed text means, or {@code null} when it cannot be loaded
+     */
+    @Nullable
+    private Meaning after(@NotNull final Places places) {
         if (this.before == null) {
-            this.load = XiniEditorLoad.openShared(this.context, this.context.path());
+            this.load = XiniEditorLoad.openForHelp(this.context);
             this.before = this.meaning(this.load);
         }
         final XiniEditorLoad current = this.load;
         if (current == null || !current.isLoaded() || !current.replaceText(places.text())) {
-            return false;
+            return null;
         }
-        return places.holds(this.before, this.meaning(current));
+        return this.meaning(current);
     }
 
     /**
@@ -220,6 +256,26 @@ final class RemovalProof implements AutoCloseable {
          * @return whether there is no new message and no new type
          */
         private boolean holds(@NotNull final Meaning before, @NotNull final Meaning after) {
+            if (!this.addsNoMessage(before, after)) {
+                return false;
+            }
+            final Set<Typed> types = new HashSet<>();
+            for (final Typed typed : before.types()) {
+                types.add(new Typed(this.first(this.after(typed.start(), false)),
+                        this.last(this.after(typed.end(), true)), typed.type()));
+            }
+            return after.types().stream().allMatch(typed -> types.contains(
+                    new Typed(this.first(typed.start()), this.last(typed.end()), typed.type())));
+        }
+
+        /**
+         * Reports whether the changed text has no message that the text before does not have.
+         *
+         * @param before what the load says about the text before
+         * @param after what it says about the changed text
+         * @return whether there is no new message
+         */
+        private boolean addsNoMessage(@NotNull final Meaning before, @NotNull final Meaning after) {
             final Map<Message, Integer> known = new HashMap<>();
             for (final Message message : before.messages()) {
                 known.merge(message.isOwn() ? new Message(message.code(), message.text(),
@@ -231,13 +287,7 @@ final class RemovalProof implements AutoCloseable {
                     return false;
                 }
             }
-            final Set<Typed> types = new HashSet<>();
-            for (final Typed typed : before.types()) {
-                types.add(new Typed(this.first(this.after(typed.start(), false)),
-                        this.last(this.after(typed.end(), true)), typed.type()));
-            }
-            return after.types().stream().allMatch(typed -> types.contains(
-                    new Typed(this.first(typed.start()), this.last(typed.end()), typed.type())));
+            return true;
         }
 
         /**

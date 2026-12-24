@@ -58,6 +58,19 @@ class OverridesRequestTest {
     }
 
     @Test
+    @DisplayName("and those for the uses and the files of a rename have the methods and parameters the server reads")
+    void asksForNamesAsTheServerReads() throws NoSuchMethodException {
+        final String uses = List.of(XiniOverridesServer.class
+                .getMethod("usesOfName", XiniOverridesServer.NameParams.class).getAnnotations()).toString();
+        final String files = List.of(XiniOverridesServer.class
+                .getMethod("filesOfRename", XiniOverridesServer.NameParams.class).getAnnotations()).toString();
+
+        assertTrue(uses.contains("\"xini/uses\""), uses);
+        assertTrue(files.contains("\"xini/renameFiles\""), files);
+        assertEquals(Set.of("textDocument", "position", "newName"), fields(XiniOverridesServer.NameParams.class));
+    }
+
+    @Test
     @DisplayName("has a field for each name in the server's answer and no other")
     void readsWhatTheServerWrites(@NotNull @TempDir final Path folder) throws IOException {
         Files.writeString(folder.resolve("base.xini"), "#xini 1\na = 1\n");

@@ -84,7 +84,7 @@ public final class XiniDefinition implements DefinitionProvider {
         if (sites != null) {
             return sites.definition(context, offset);
         }
-        try (NavigationLoad load = NavigationLoad.openForHelp(context)) {
+        try (NavigationLoad load = NavigationLoad.open(context)) {
             if (load == null) {
                 return List.of();
             }

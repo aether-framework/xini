@@ -25,7 +25,6 @@ import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.nodes.syntax.SyntaxTree;
 import de.splatgames.aether.xini.model.condition.ActiveItems;
-import de.splatgames.aether.xini.model.header.EffectiveScriptMode;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.path.XiniPath;
@@ -71,7 +70,7 @@ final class NameScan {
     /**
      * Kinds of tokens that only document.
      */
-    private static final Set<SyntaxKind> COMMENTS = kinds(XiniKind.HASH_COMMENT, XiniKind.SEMI_COMMENT,
+    static final Set<SyntaxKind> COMMENTS = kinds(XiniKind.HASH_COMMENT, XiniKind.SEMI_COMMENT,
             XiniKind.LINE_COMMENT, XiniKind.BLOCK_COMMENT, XiniKind.DOC_COMMENT, XiniKind.DOC_LINE,
             XiniKind.INNER_DOC_LINE);
 
@@ -237,7 +236,7 @@ final class NameScan {
             }
             final NameScan scan = new NameScan(load, target, name, null);
             int count = 0;
-            for (final SyntaxToken token : scan.syntax(resource, document).root().descendantTokens()) {
+            for (final SyntaxToken token : syntax(load, resource, document).root().descendantTokens()) {
                 if (++count % POLL_INTERVAL == 0) {
                     load.cancellation().checkCancelled();
                 }
@@ -255,14 +254,16 @@ final class NameScan {
     /**
      * Returns the syntax of a file with its scripts taken apart.
      *
+     * @param load the load that reads the file
      * @param file the file
      * @param document its document
      * @return the syntax
      */
     @NotNull
-    private SyntaxTree syntax(@NotNull final ResourceId file, @NotNull final XiniDocument document) {
-        final SyntaxTree structured = this.load.load().evaluator().get(XiniScriptQueries.SCRIPT_SYNTAX,
-                new FileKey(this.load.load().key(), file)).tree();
+    static SyntaxTree syntax(@NotNull final NavigationLoad load, @NotNull final ResourceId file,
+                             @NotNull final XiniDocument document) {
+        final SyntaxTree structured = load.load().evaluator().get(XiniScriptQueries.SCRIPT_SYNTAX,
+                new FileKey(load.load().key(), file)).tree();
         return structured == null ? document.syntax() : structured;
     }
 
@@ -351,15 +352,12 @@ final class NameScan {
             return;
         }
         final FileKey key = new FileKey(this.load.load().key(), file);
-        final SyntaxTree tree = this.syntax(file, document);
-        final EffectiveScriptMode mode = this.load.load().evaluator().get(XiniModelQueries.SCRIPT_MODE, key);
+        final SyntaxTree tree = syntax(this.load, file, document);
         final boolean checked = this.load.load().evaluator().get(XiniScriptQueries.SCOPES, this.load.load().key())
                 .analysedFiles().contains(file);
         final ActiveItems items = this.load.load().evaluator().get(XiniModelQueries.ACTIVE_ITEMS, key);
         final boolean broken = !items.isEvaluated()
                 || !BrokenElements.syntaxErrors(this.load.load(), file, document).isEmpty();
-        // the file asks for its scripts as text only, so no application runs them
-        final boolean plain = mode.retainsScriptText() && !mode.runsScripts() && !mode.isBelowRequest();
         final Set<Long> known = known(index);
         final boolean firm = this.hasRival();
         final TextRange around = this.target instanceof final NameTarget.LocalTarget local
@@ -376,7 +374,7 @@ final class NameScan {
                 continue;
             }
             final boolean script = ScriptSites.inScript(token.parent());
-            if (script && (plain || TEXTS.contains(token.kind()))) {
+            if (script && TEXTS.contains(token.kind())) {
                 continue;
             }
             final boolean inactive = !items.isActive(range.start());
@@ -742,7 +740,7 @@ final class NameScan {
      * @return the packed ranges
      */
     @NotNull
-    private static Set<Long> known(@NotNull final SiteIndex index) {
+    static Set<Long> known(@NotNull final SiteIndex index) {
         final Set<Long> known = new HashSet<>();
         for (final Site site : index.all()) {
             final boolean resolved = switch (site) {

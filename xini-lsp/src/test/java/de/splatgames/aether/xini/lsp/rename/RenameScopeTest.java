@@ -80,6 +80,23 @@ final class RenameScopeTest {
     private Path folder;
 
     @Test
+    @DisplayName("more including files than one rename reads refuse with their number and the limit")
+    void refusesTooManyFiles() throws IOException {
+        final String base = "#xini 1\nport = 1\n";
+        this.write("base.xini", base);
+        for (int file = 0; file < 300; file++) {
+            this.write("f" + file + ".xini", "#xini 1\n#include 'base.xini'\n");
+        }
+        try (LspTestClient client = this.start()) {
+            client.open(this.uri("base.xini"), "xini", base);
+
+            assertThat(this.refused(client, "base.xini", base, "port", "gate")).startsWith("At least 301 files can "
+                    + "use this name, and one rename reads at most 256, so nothing was renamed.");
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
     @DisplayName("a closed file that includes the open one changes with it")
     void changesClosedFiles() throws IOException {
         this.write("base.xini", BASE);
@@ -138,6 +155,62 @@ final class RenameScopeTest {
             client.open(this.uri("base.xini"), "xini", there.get("base.xini"));
             assertThat(this.renamed(client, "base.xini", there.get("base.xini"), "b\u00F6rn", "spawn"))
                     .isEqualTo(Map.of("base.xini", base, "top.xini", mark + top));
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("a key changes in every closed file, whatever its bytes, and the way back too")
+    void changesAKeyInClosedFiles() throws IOException {
+        final String mark = "\uFEFF";
+        final String base = "#xini 1\r\n#scripts allow\r\n[server]\r\nport: int = 1\r\n";
+        final String top = HEAD.replace("\n", "\r\n") + "s = \"\uD83D\uDE00 port\" # \uD83D\uDE00\r\n"
+                + "a = ${ \"\uD83D\uDE00\".len() + root.server.port }\r\n[server]\r\noverride port = 2\r\n";
+        final String third = "#xini 1\n#include 'top.xini'\n[server]\noverride port = 3\n";
+        this.write("base.xini", mark + base);
+        this.write("top.xini", mark + top);
+        this.write("third.xini", third);
+        this.write("alone.xini", "#xini 1\n[server]\nport = 4\n");
+        final Map<String, String> there = Map.of("base.xini", base.replace("port", "b\u00F6rse"),
+                "top.xini", mark + top.replace("server.port", "server.b\u00F6rse")
+                        .replace("override port", "override b\u00F6rse"),
+                "third.xini", third.replace("port", "b\u00F6rse"));
+        try (LspTestClient client = this.start()) {
+            client.open(this.uri("base.xini"), "xini", base);
+            assertThat(this.renamed(client, "base.xini", base, "port", "b\u00F6rse")).isEqualTo(there);
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+        for (final Map.Entry<String, String> file : there.entrySet()) {
+            this.write(file.getKey(), file.getValue());
+        }
+        try (LspTestClient client = this.start()) {
+            client.open(this.uri("base.xini"), "xini", there.get("base.xini"));
+            assertThat(this.renamed(client, "base.xini", there.get("base.xini"), "b\u00F6rse", "port"))
+                    .isEqualTo(Map.of("base.xini", base, "top.xini", mark + top, "third.xini", third));
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("a key of a closed file that has the new name, or stands in an INI file, is named")
+    void refusesAKeyOfAClosedFile() throws IOException {
+        final String base = "#xini 1\n[server]\nport = 1\n";
+        this.write("base.xini", base);
+        this.write("top.xini", "#xini 1\n#include 'base.xini'\n[server]\ngate = 2\n");
+        try (LspTestClient client = this.start()) {
+            client.open(this.uri("base.xini"), "xini", base);
+            assertThat(this.refused(client, "base.xini", base, "port", "gate"))
+                    .startsWith("`gate` exists already, so nothing was renamed.").contains("top.xini", "4:1");
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+        final String top = "#xini 1\n#include 'old.ini'\n[server]\noverride port = 2\n";
+        this.write("top.xini", top);
+        this.write("old.ini", "[server]\nport = 3\n");
+        try (LspTestClient client = this.start()) {
+            client.open(this.uri("top.xini"), "xini", top);
+            assertThat(this.refused(client, "top.xini", top, "port", "gate"))
+                    .startsWith("`port` also stands in this INI file, in which nothing is renamed.")
+                    .contains("old.ini", "2:1");
             assertThat(client.shutdownAndExit()).isZero();
         }
     }

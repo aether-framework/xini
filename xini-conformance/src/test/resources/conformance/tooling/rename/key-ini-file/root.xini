@@ -1,0 +1,4 @@
+#xini 1
+#include 'old.ini'
+[server]
+override <|gate>port = 2

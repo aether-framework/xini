@@ -38,9 +38,36 @@ public final class RecordedHints extends HintManagerImpl {
     static final List<String> ERRORS = new CopyOnWriteArrayList<>();
 
     /**
+     * Messages of the platform that nothing has taken away yet. Without a screen no hint tells whether it is visible.
+     */
+    @NotNull
+    static final List<String> VISIBLE = new CopyOnWriteArrayList<>();
+
+    /**
      * Creates the service.
      */
     public RecordedHints() {
+    }
+
+    /**
+     * Remembers a message of the platform and passes it on.
+     *
+     * @param editor editor with the message
+     * @param text the message
+     */
+    @Override
+    public void showInformationHint(@NotNull final Editor editor, @NotNull final String text) {
+        VISIBLE.add(text);
+        super.showInformationHint(editor, text);
+    }
+
+    /**
+     * Forgets the messages, because they are taken away.
+     */
+    @Override
+    public void hideAllHints() {
+        VISIBLE.clear();
+        super.hideAllHints();
     }
 
     /**
