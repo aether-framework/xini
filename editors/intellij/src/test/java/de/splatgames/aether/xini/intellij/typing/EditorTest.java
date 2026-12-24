@@ -118,6 +118,15 @@ abstract class EditorTest {
     }
 
     /**
+     * Takes something back when the running test ends.
+     *
+     * @param step what to do then, in the thread of the editor
+     */
+    final void atEnd(@NotNull final Disposable step) {
+        Disposer.register(this.test, step);
+    }
+
+    /**
      * Opens a file.
      *
      * @param name name of the file

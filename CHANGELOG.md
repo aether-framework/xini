@@ -61,6 +61,8 @@ change what is marked experimental; each such change is listed here with the ste
   `5`, `"true"` becomes `true`, and `5.0` becomes `5` for an `int`. A `required` key that no other file includes gets a
   value of its own instead.
 - Statements that you select in a script can be put into an `if`, where that takes nothing from the lines behind them.
+  In IntelliJ IDEA the entry stands in the list of *Alt+Enter* and under *Code | Surround With* (`Ctrl+Alt+T`), and the
+  condition is selected so that you can type yours.
 - An unknown type of a key gets the fix that fits its value: a similar type, a new enum for a word, a new quantity type
   for `5km`, and `int` for `1`, because a struct or an enum cannot hold a number.
 - In a file of thousands of lines the first *Alt+Enter* shows more of its fixes at once: a check leaves out the plain
