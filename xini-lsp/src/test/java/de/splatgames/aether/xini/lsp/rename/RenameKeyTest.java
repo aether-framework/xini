@@ -250,7 +250,15 @@ final class RenameKeyTest {
             "script { const K: string = \"x\"; }\\nz = ${ root.s.has(lib::K) } ~ true",
             "#ifdef P\\nscript { use lib::K; }\\nz = ${ root.s.has(K) }\\n#endif ~ true",
             "#ifdef P\\nscript { use lib::K as L; }\\nz = ${ root.s.has(L) }\\n#endif ~ true",
-            "#ifdef P\\nscript { const K: string = \"x\"; }\\nz = ${ root.s.has(lib::K) }\\n#endif ~ true"})
+            "#ifdef P\\nscript { const K: string = \"x\"; }\\nz = ${ root.s.has(lib::K) }\\n#endif ~ true",
+            "#ifdef P\\nscript { use lib::K; }\\n#else\\nscript { use other::K; }\\n#endif"
+                    + "\\nz = ${ root.s.has(K) } ~ true",
+            "#ifdef P\\nscript { use lib::K; }\\n#else\\nscript { const K: string = \"x\"; }\\n#endif"
+                    + "\\nz = ${ root.s.has(K) } ~ true",
+            "#ifdef P\\nscript { use lib::K as T; }\\n#else\\nscript { use other::K as T; }\\n#endif\\n"
+                    + "z = ${ root.s.has(T) } ~ true",
+            "#ifdef P\\nscript { use lib::K; }\\n#else\\nscript { use other::K; }\\n#endif\\n"
+                    + "script { const Z: string = K; }\\nz = ${ root.s.has(Z) } ~ true"})
     void followsTheConstantThatIsMeant(@NotNull final String body, final boolean refused) {
         final String library = HEAD + "#module lib\nscript { pub const K: string = \"port\"; }\n";
         final String own = HEAD + "#include 'lib.xini'\n#include 'other.xini'\n[s]\nport = 1\n[y]\n"
@@ -266,15 +274,97 @@ final class RenameKeyTest {
         }
     }
 
-    @Test
-    @DisplayName("a file that has another module name under another condition is searched under both")
-    void followsAConstantOfAConditionalModule() {
-        final String library = HEAD + "#ifdef P\n#module lib\n#else\n#module dev\n#endif\n"
-                + "script { pub const K: string = \"port\"; }\n";
-        try (RenameFixture files = RenameFixture.open("a.xini", HEAD + "#include 'lib.xini'\n[s]\n^port = 1\n[y]\n"
-                + "#ifdef P\nz = ${ root.s.has(lib::K) }\n#endif\n", "lib.xini", library)) {
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a constant of a file that only another condition includes is followed as well")
+    @ValueSource(strings = {"#ifdef P\n#include 'lib.xini'\n#endif\n[s]\n^port = 1\n[y]\n"
+            + "#ifdef P\nz = ${ root.s.has(lib::K) }\n#endif\n",
+            "#ifdef P\n#include 'lib.xini'\n#endif\n[s]\n^port = 1\n[y]\n"
+                    + "#ifdef P\nscript { use lib::K as L; }\nz = ${ root.s.has(L) }\n#endif\n",
+            "#ifdef P\n#include 'lib.xini'\n#else\n#include 'other.xini'\n#endif\n[s]\n^port = 1\n[y]\n"
+                    + "z = ${ root.s.has(lib::K) }\n",
+            "#ifdef P\n#include 'between.xini'\n#endif\n[s]\n^port = 1\n[y]\n"
+                    + "#ifdef P\nz = ${ root.s.has(lib::K) }\n#endif\n",
+            "#ifdef P\n#include 'lib.xini'\n#endif\n[s]\n^port = 1\n[y]\n"
+                    + "#ifdef P\nz = ${ root.s.has(lib::L) }\n#endif\n"})
+    void followsAConstantBehindAnInactiveInclude(@NotNull final String body) {
+        final String library = HEAD
+                + "#module lib\nscript { pub const K: string = \"port\"; pub const L: string = K; }\n";
+        try (RenameFixture files = RenameFixture.open("a.xini", HEAD + body, "lib.xini", library, "other.xini", HEAD
+                + "#module lib\nscript { pub const K: string = \"x\"; }\n", "between.xini", HEAD
+                + "#ifdef Q\n#include 'lib.xini'\n#endif\n")) {
             assertThat(files.refused("gate")).isEqualTo("This text names `port`, so nothing was renamed. @ lib.xini:"
                     + library.indexOf("\"port\"") + " \"port\"");
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a constant refuses when its module cannot be found")
+    @CsvSource(delimiter = '~', quoteCharacter = '|', value = {
+            "z = ${ root.s.has(lib::K) } ~ K) }", "script { use lib::K as L; }\\nz = ${ root.s.has(L) } ~ L) }"})
+    void refusesAConstantOfAMissingModule(@NotNull final String body, @NotNull final String place) {
+        final String text = HEAD + "#ifdef P\n#include 'gone.xini'\n#endif\n[s]\nport = 1\n[y]\n#ifdef P\n"
+                + body.replace("\\n", "\n") + "\n#endif\n";
+        try (RenameFixture files = RenameFixture.open("a.xini", text.replace("\nport", "\n^port"))) {
+            assertThat(files.refused("gate")).isEqualTo("The text behind `" + place.charAt(0) + "` is not known "
+                    + "because no file with its module was found, so nothing was renamed. @"
+                    + " a.xini:" + text.indexOf(place)
+                    + ' ' + place.charAt(0));
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a constant behind an inactive include does not refuse when it names something else")
+    @ValueSource(strings = {"z = ${ root.s.has(other::K) }", "z = ${ root.r.has(lib::K) }",
+            "script { fn h(k: string) -> bool { root.s.has(k) } }", "z = ${ root.s.has(lib::name) }"})
+    void renamesBesideAConstantBehindAnInactiveInclude(@NotNull final String body) {
+        final String text = HEAD + "#ifdef P\n#include 'lib.xini'\n#include 'other.xini'\n#endif\n[s]\n"
+                + "port = 1\n[r]\nx = 1\n[y]\n#ifdef P\n" + body + "\n#endif\n";
+        try (RenameFixture files = RenameFixture.open("a.xini", text.replace("\nport", "\n^port"), "lib.xini",
+                HEAD + "#module lib\nscript { pub const K: string = \"port\"; }\n", "other.xini", HEAD
+                + "#module other\nscript { pub const K: string = \"x\"; }\n")) {
+            assertThat(files.renamed("gate").get("a.xini")).isEqualTo(text.replace("\nport", "\ngate"));
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a value that is a section under another condition refuses")
+    @ValueSource(strings = {
+            "#ifdef P\nscript { type B = Section; }\n#else\nscript { struct B { a: int } impl B { "
+                    + "fn has(self, k: string) -> bool { k == \"x\" } } }\n#endif\nscript { fn h(b:"
+                    + " B) -> bool { b.has(@) } }",
+            "#ifdef P\nscript { type B = Section; }\n#else\nscript { type B = Map<string, int>; }\n#endif\n"
+                    + "script { fn h(b: B) -> int? { b.get(@) } }",
+            "#ifdef P\nscript { fn g() -> Section { root.s } }\n#else\nscript { fn g() -> Map<string, int> { "
+                    + "{\"x\": 1} } }\n#endif\nz = ${ let q = g(); q.get(@) ?? 0 }"})
+    void refusesAValueThatCanBeASection(@NotNull final String body) {
+        final String text = HEAD + "[s]\nport = 1\n[y]\n" + body + "\n";
+        try (RenameFixture files = RenameFixture.open("a.xini", text.replace("\nport", "\n^port")
+                .replace("@", "\"port\""))) {
+            assertThat(files.refused("gate")).isEqualTo("This text names `port`, so nothing was renamed. @ a.xini:"
+                    + text.indexOf('@') + " \"port\"");
+        }
+    }
+
+    @ParameterizedTest(name = "{0} else {1}")
+    @DisplayName("a name behind a module refuses when it is a key in one file of the module and a constant in another")
+    @CsvSource({"c,k", "k,c"})
+    void refusesAKeyThatCanBeAConstant(@NotNull final String first, @NotNull final String second) {
+        final String root = HEAD + "#ifdef P\n#include '" + first + ".xini'\n#else\n#include '" + second
+                + ".xini'\n#endif\nz = ${ lib::port }\n";
+        try (RenameFixture files = RenameFixture.open("k.xini", HEAD + "#module lib\n^port = 1\n", "c.xini",
+                HEAD + "#module lib\nscript { pub const port: int = 2; }\n", "a.xini", root)) {
+            assertThat(files.refused("gate")).isEqualTo("`port` also stands here, and it is not known what it names. "
+                    + "@ a.xini:" + root.indexOf("port") + " port");
+        }
+    }
+
+    @Test
+    @DisplayName("the type of a local counts also beside a key of its name")
+    void renamesBesideAKeyWithTheNameOfALocal() {
+        final String body = "\n[y]\nm = {}\n#ifdef P\nz = ${ let m: Map<string, int> = self.m; m.get(\"port\") ?? 0 }"
+                + "\n#endif\n";
+        try (RenameFixture files = RenameFixture.script("[s]\n^port = 1" + body)) {
+            assertThat(files.body("gate")).isEqualTo("[s]\ngate = 1" + body);
         }
     }
 

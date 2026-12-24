@@ -133,6 +133,12 @@ final class RenameScope {
     private final InactiveIncludes behind;
 
     /**
+     * Knows what the scripts declare under every condition.
+     */
+    @NotNull
+    private final ConditionalItems conditional;
+
+    /**
      * Files whose including files still have to be searched.
      */
     @NotNull
@@ -181,6 +187,7 @@ final class RenameScope {
         this.newName = newName;
         this.behind = new InactiveIncludes(this.context, target, oldName, own.moduleName(NameTarget.home(target)),
                 spent);
+        this.conditional = new ConditionalItems(this.context, spent);
         this.only = NameTarget.onlyFile(own, target);
     }
 
@@ -417,7 +424,7 @@ final class RenameScope {
      */
     private void visit(@NotNull final NavigationLoad load, @NotNull final NameTarget.SegmentTarget segment) {
         for (final NamePlace place : RenamePaths.collect(load, segment, this.newName, this.obstacles,
-                this.texts)) {
+                this.texts, this.conditional)) {
             this.places.computeIfAbsent(place.file(), _ -> new LinkedHashMap<>())
                     .putIfAbsent(place.range().packed(), place);
             this.ask(place.file());

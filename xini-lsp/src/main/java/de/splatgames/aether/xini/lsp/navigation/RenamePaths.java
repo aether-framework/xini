@@ -47,9 +47,7 @@ import de.splatgames.aether.xini.syntax.view.SectionPathView;
 import de.splatgames.aether.xini.syntax.view.entry.KeyPathView;
 import de.splatgames.aether.xini.syntax.view.item.CheckItemView;
 import de.splatgames.aether.xini.syntax.view.item.FunctionItemView;
-import de.splatgames.aether.xini.syntax.view.script.declaration.ConstDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.ParamView;
-import de.splatgames.aether.xini.syntax.view.script.declaration.UseDeclView;
 import de.splatgames.aether.xini.syntax.view.script.expression.AnchorExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.ClosureParamView;
 import de.splatgames.aether.xini.syntax.view.script.expression.ExprView;
@@ -187,16 +185,16 @@ final class RenamePaths {
     private final Set<NameText> texts;
 
     /**
-     * The constants of the load by their names, or {@code null} until one is asked for.
-     */
-    @Nullable
-    private Map<String, List<Constant>> constants;
-
-    /**
-     * What the files of the load import, found together with the constants.
+     * Knows what the scripts declare under every condition.
      */
     @NotNull
-    private final List<Import> imports = new ArrayList<>();
+    private final ConditionalItems conditional;
+
+    /**
+     * What the scripts of the load declare, or {@code null} until it is asked for.
+     */
+    @Nullable
+    private ConditionalItems.Items items;
 
     /**
      * Creates a search.
@@ -206,16 +204,18 @@ final class RenamePaths {
      * @param newName the name that it gets
      * @param obstacles receives what is in the way
      * @param texts receives the texts of scripts that spell the old or the new name
+     * @param conditional knows what the scripts declare under every condition
      */
     private RenamePaths(@NotNull final NavigationLoad load, @NotNull final NameTarget.SegmentTarget target,
                         @NotNull final String newName, @NotNull final List<NameObstacle> obstacles,
-                        @NotNull final Set<NameText> texts) {
+                        @NotNull final Set<NameText> texts, @NotNull final ConditionalItems conditional) {
         this.load = load;
         this.target = target;
         this.path = target.path();
         this.fresh = this.path.parent().child(newName);
         this.obstacles = obstacles;
         this.texts = texts;
+        this.conditional = conditional;
     }
 
     /**
@@ -311,6 +311,7 @@ final class RenamePaths {
      * @param newName the name that it gets
      * @param obstacles receives what is in the way
      * @param texts receives the texts of scripts that spell the old or the new name
+     * @param conditional knows what the scripts declare under every condition
      * @return the places to write
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
@@ -318,8 +319,8 @@ final class RenamePaths {
     @Unmodifiable
     static List<NamePlace> collect(@NotNull final NavigationLoad load, @NotNull final NameTarget.SegmentTarget target,
                                    @NotNull final String newName, @NotNull final List<NameObstacle> obstacles,
-                                   @NotNull final Set<NameText> texts) {
-        final RenamePaths paths = new RenamePaths(load, target, newName, obstacles, texts);
+                                   @NotNull final Set<NameText> texts, @NotNull final ConditionalItems conditional) {
+        final RenamePaths paths = new RenamePaths(load, target, newName, obstacles, texts, conditional);
         for (final XiniDocument document : load.load().graph().documents()) {
             final ResourceId resource = document.unit().resource();
             if (resource != null) {
@@ -588,6 +589,25 @@ final class RenamePaths {
     }
 
     /**
+     * Returns the item of a script or the value of a key that holds a node.
+     *
+     * @param node the node
+     * @return the largest node around it that shares no local with another one
+     */
+    @NotNull
+    private static SyntaxNode around(@NotNull final SyntaxNode node) {
+        SyntaxNode scope = node;
+        for (final SyntaxNode around : node.ancestors()) {
+            if (around.kind().equals(XiniKind.SCRIPT_BLOCK.kind()) || around.kind().equals(XiniKind.ENTRY.kind())
+                    || around.parent() == null) {
+                break;
+            }
+            scope = around;
+        }
+        return scope;
+    }
+
+    /**
      * Reports whether an expression reads something from the result of a function.
      *
      * @param expression the expression
@@ -659,150 +679,81 @@ final class RenamePaths {
     }
 
     /**
-     * Returns the constants that a name in an expression means, or can mean where the load does not check the script.
+     * Returns what the scripts of the load declare under every condition.
      *
-     * @param file the file of the expression
+     * @return the items
+     */
+    @NotNull
+    private ConditionalItems.Items items() {
+        if (this.items == null) {
+            this.items = this.conditional.of(this.load);
+        }
+        return this.items;
+    }
+
+    /**
+     * Returns the constants that a name in an expression means, or can mean under another condition.
+     *
+     * <p>What the load resolves is one of them only: with other symbols the same name can come from another branch.
+     *
+     * @param given the expression that holds the name
      * @param written the names, with the module before the last one
      * @return the constants, none for another name
      */
     @NotNull
     @Unmodifiable
-    private List<Constant> constants(@NotNull final ResourceId file, @NotNull final NameExprView written) {
-        if (this.constants == null) {
-            this.constants = this.constants();
-        }
+    private Set<ConditionalItems.Constant> constants(@NotNull final Given given, @NotNull final NameExprView written) {
+        final ResourceId file = given.file();
         final SyntaxToken last = written.names().getLast();
-        for (final Site site : this.load.index(file).within(last.range())) {
-            if (site instanceof Site.LocalName) {
-                return List.of();
-            }
-            if (site instanceof final Site.ItemUse use) {
-                final String declared = ScriptSites.nameOf(this.load.load(), use.item());
-                return declared == null ? List.of() : this.constants.getOrDefault(declared, List.of()).stream()
-                        .filter(constant -> constant.file().equals(use.item().file())).toList();
+        final Set<ConditionalItems.Constant> found = new LinkedHashSet<>();
+        boolean known = false;
+        if (this.load.load().graph().find(file) != null) {
+            for (final Site site : this.load.index(file).within(last.range())) {
+                if (site instanceof Site.LocalName) {
+                    return Set.of();
+                }
+                known = true;
+                if (site instanceof final Site.ItemUse use) {
+                    final String declared = ScriptSites.nameOf(this.load.load(), use.item());
+                    if (declared != null) {
+                        found.addAll(this.items().constants(use.item().file(), declared));
+                    }
+                }
             }
         }
         final String name = ScriptIdentifiers.normalize(last.text());
+        String missing = null;
         if (written.isQualified()) {
-            return this.constants(module(written.qualifier()), name);
-        }
-        final Set<Constant> found = new LinkedHashSet<>();
-        for (final Constant constant : this.constants.getOrDefault(name, List.of())) {
-            if (constant.file().equals(file)) {
-                found.add(constant);
+            final String module = ConditionalItems.module(written.qualifier());
+            found.addAll(this.items().constants(module, name));
+            missing = this.items().files(module).isEmpty() ? module : null;
+        } else {
+            found.addAll(this.items().constants(file, name));
+            for (final ConditionalItems.Import line : this.items().imports(file, name)) {
+                found.addAll(this.items().constants(line.module(), line.name()));
+                missing = this.items().files(line.module()).isEmpty() ? line.module() : missing;
             }
         }
-        for (final Import line : this.imports) {
-            if (line.file().equals(file) && line.alias().equals(name)) {
-                found.addAll(this.constants(line.module(), line.name()));
-            }
-        }
-        return List.copyOf(found);
-    }
-
-    /**
-     * Returns the constants of a name in the files that can be a module.
-     *
-     * @param module the name of the module
-     * @param name the name of the constant
-     * @return the constants
-     */
-    @NotNull
-    @Unmodifiable
-    private List<Constant> constants(@NotNull final String module, @NotNull final String name) {
-        final List<Constant> found = new ArrayList<>();
-        for (final Constant constant : Objects.requireNonNull(this.constants, "constants")
-                .getOrDefault(name, List.of())) {
-            final String declared = this.load.moduleName(constant.file());
-            final XiniDocument document = this.load.load().graph().find(constant.file());
-            // another condition can give the file a name, or another one
-            if (declared == null || declared.equals(module) || document == null
-                    || document.text().indexOf("#module") != document.text().lastIndexOf("#module")) {
-                found.add(constant);
-            }
-        }
-        return List.copyOf(found);
-    }
-
-    /**
-     * Joins the parts of the name of a module.
-     *
-     * @param parts the parts
-     * @return the name as its header writes it
-     */
-    @NotNull
-    private static String module(@NotNull final List<SyntaxToken> parts) {
-        return parts.stream().map(SyntaxToken::text).filter(part -> !part.equals("."))
-                .map(ScriptIdentifiers::normalize).collect(Collectors.joining("."));
-    }
-
-    /**
-     * Collects the constants and the imports of all files, active or not.
-     *
-     * @return the constants by name
-     */
-    @NotNull
-    private Map<String, List<Constant>> constants() {
-        final Map<String, List<Constant>> found = new HashMap<>();
-        int visited = 0;
-        for (final XiniDocument document : this.load.load().graph().documents()) {
-            final ResourceId file = document.unit().resource();
-            final SyntaxTree tree = file == null || document.level() == XiniLevel.INI ? null
-                    : this.load.load().evaluator().get(XiniScriptQueries.SCRIPT_SYNTAX,
-                    new FileKey(this.load.load().key(), file)).tree();
-            if (tree == null) {
-                continue;
-            }
-            for (final SyntaxNode node : tree.root().descendants()) {
-                if (++visited % POLL_INTERVAL == 0) {
-                    this.load.cancellation().checkCancelled();
-                }
-                if (node.kind().equals(XiniKind.CONST_DECL.kind())) {
-                    final ConstDeclView view = new ConstDeclView(node);
-                    final SyntaxToken name = view.nameToken();
-                    final ExprView value = view.value();
-                    if (name != null && value != null) {
-                        found.computeIfAbsent(ScriptIdentifiers.normalize(name.text()), _ -> new ArrayList<>())
-                                .add(new Constant(file, value.syntax()));
-                    }
-                } else if (node.kind().equals(XiniKind.USE_DECL.kind())) {
-                    final UseDeclView view = new UseDeclView(node);
-                    final SyntaxToken name = view.nameToken();
-                    final SyntaxToken alias = view.aliasToken();
-                    if (name != null) {
-                        this.imports.add(new Import(file, module(view.module()),
-                                ScriptIdentifiers.normalize(name.text()),
-                                ScriptIdentifiers.normalize((alias == null ? name : alias).text())));
-                    }
-                }
-            }
+        if (!this.items().isComplete()) {
+            this.obstacles.add(new NameObstacle(file, last.range(), this.host(given, last), "More files stand behind "
+                    + "include lines that are not active than one rename reads, so nothing was renamed.", true));
+        } else if (missing != null && !known) {
+            this.obstacles.add(new NameObstacle(file, last.range(), this.host(given, last), "The text behind `" + name
+                    + "` is not known because no file with its module was found, so nothing was renamed.", true));
         }
         return found;
     }
 
     /**
-     * A line that imports a name.
+     * Returns the place of a token as the editor knows it.
      *
-     * @param file the file that holds it
-     * @param module the module that has the name
-     * @param name the name in the module
-     * @param alias the name in the file
-     * @author Erik Pförtner
-     * @since 0.2.0
+     * @param given the expression that holds the token
+     * @param token the token
+     * @return the place, or {@code null} when the editor does not know it
      */
-    private record Import(@NotNull ResourceId file, @NotNull String module, @NotNull String name,
-                          @NotNull String alias) {
-    }
-
-    /**
-     * A constant of a script.
-     *
-     * @param file the file that declares it
-     * @param value the expression behind its name
-     * @author Erik Pförtner
-     * @since 0.2.0
-     */
-    private record Constant(@NotNull ResourceId file, @NotNull SyntaxNode value) {
+    @Nullable
+    private FileRange host(@NotNull final Given given, @NotNull final SyntaxToken token) {
+        return given.hosts().isEmpty() ? this.load.load().locate(token.span()) : given.hosts().get(token.range());
     }
 
     /**
@@ -812,10 +763,12 @@ final class RenamePaths {
      * @param node the expression
      * @param section the section of the function, or {@code null} when it can be every one or the expression is a part
      *         of the text only
+     * @param hosts the places of the tokens for a file that the load does not read, empty for the others
      * @author Erik Pförtner
      * @since 0.2.0
      */
-    private record Given(@NotNull ResourceId file, @NotNull SyntaxNode node, @Nullable XiniPath section) {
+    private record Given(@NotNull ResourceId file, @NotNull SyntaxNode node, @Nullable XiniPath section,
+                         @NotNull @Unmodifiable Map<TextRange, FileRange> hosts) {
     }
 
     /**
@@ -1257,7 +1210,7 @@ final class RenamePaths {
                 } else {
                     continue;
                 }
-                if (name == null || known.contains(name.range().packed())) {
+                if (name == null || known.contains(name.range().packed()) && !this.isOtherModule(node, name)) {
                     continue;
                 }
                 final Chain chain = this.chain(node);
@@ -1272,6 +1225,41 @@ final class RenamePaths {
                     this.unknown(name.span(), text == null ? outer.path.last() : text);
                 }
             }
+        }
+
+        /**
+         * Reports whether a name behind a module can read a key under one condition and a constant under another.
+         *
+         * @param node the expression that ends with the name
+         * @param name the name
+         * @return whether several files have the name of the module and the load knows only one meaning
+         */
+        private boolean isOtherModule(@NotNull final SyntaxNode node, @NotNull final SyntaxToken name) {
+            final String text = decoded(name);
+            if (!RenamePaths.this.path.last().equals(text) && !RenamePaths.this.fresh.last().equals(text)) {
+                return false;
+            }
+            SyntaxNode start = node;
+            while (start.kind().equals(XiniKind.FIELD_EXPR.kind())) {
+                final ExprView receiver = new FieldExprView(start).receiver();
+                if (receiver == null) {
+                    return false;
+                }
+                start = receiver.syntax();
+            }
+            if (!start.kind().equals(XiniKind.NAME_EXPR.kind()) || !new NameExprView(start).isQualified()
+                    || new NameExprView(start).names().isEmpty()) {
+                return false;
+            }
+            final NameExprView written = new NameExprView(start);
+            final String module = ConditionalItems.module(written.qualifier());
+            boolean key = false;
+            for (final Site site : RenamePaths.this.load.index(this.file).within(name.range())) {
+                key |= site instanceof Site.KeyRead || site instanceof Site.KeyWrite
+                        || site instanceof Site.SectionRead;
+            }
+            return key ? !RenamePaths.this.items().constants(module, ScriptIdentifiers.normalize(
+                    written.names().getFirst().text())).isEmpty() : RenamePaths.this.items().files(module).size() > 1;
         }
 
         /**
@@ -1373,7 +1361,7 @@ final class RenamePaths {
                             @NotNull final Map<Long, XiniPath> sections) {
             final var receiver = new MethodCallExprView(call).receiver();
             final SyntaxNode arguments = call.child(XiniKind.ARG_LIST.kind());
-            if (receiver == null || arguments == null || this.isOther(name)
+            if (receiver == null || arguments == null || this.isOther(name) && !this.isChanging(call)
                     || !this.items.isActive(call.range().start()) && this.isCollection(receiver.syntax())) {
                 // without a receiver or arguments the call is a broken element, which is searched as a whole
                 return;
@@ -1384,7 +1372,7 @@ final class RenamePaths {
                     : this.chain(receiver.syntax()).path();
             final ArrayDeque<Given> open = new ArrayDeque<>();
             for (final SyntaxNode argument : arguments.children()) {
-                open.add(new Given(this.file, argument, section));
+                open.add(new Given(this.file, argument, section, Map.of()));
             }
             final Set<Given> seen = new HashSet<>();
             while (!open.isEmpty()) {
@@ -1413,6 +1401,32 @@ final class RenamePaths {
         }
 
         /**
+         * Reports whether another condition can give the value before a call another type.
+         *
+         * <p>A type can come from everywhere, so one that is declared twice counts for every call. A function counts
+         * only where its result is used without a type of its own, which is in the same function or value.
+         *
+         * @param call the call
+         * @return whether it can
+         */
+        private boolean isChanging(@NotNull final SyntaxNode call) {
+            final ConditionalItems.Items declared = RenamePaths.this.items();
+            if (!declared.isComplete() || declared.hasChangingType()) {
+                return true;
+            }
+            if (declared.changingFunctions().isEmpty()) {
+                return false;
+            }
+            for (final SyntaxToken token : around(call).descendantTokens()) {
+                this.poll();
+                if (declared.changingFunctions().contains(ScriptIdentifiers.normalize(token.text()))) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /**
          * Reports whether an expression is a local whose written type is a collection.
          *
          * <p>The load does not check the script, so every local of the name in the same function or value has to have
@@ -1427,13 +1441,7 @@ final class RenamePaths {
                 return false;
             }
             final String name = ScriptIdentifiers.normalize(new NameExprView(expression).names().getFirst().text());
-            SyntaxNode scope = expression;
-            for (final SyntaxNode around : expression.ancestors()) {
-                if (around.kind().equals(XiniKind.SCRIPT_BLOCK.kind()) || around.parent() == null) {
-                    break;
-                }
-                scope = around;
-            }
+            final SyntaxNode scope = around(expression);
             boolean typed = false;
             for (final SyntaxToken token : scope.descendantTokens()) {
                 this.poll();
@@ -1469,8 +1477,8 @@ final class RenamePaths {
                 }
                 for (final XiniPath wanted : List.of(outer.path, outer.fresh)) {
                     if (names(text, section, wanted)) {
-                        outer.obstacle(given.file(), text.span(), "This text names `" + wanted.last()
-                                + "`, so nothing was renamed.");
+                        outer.obstacles.add(new NameObstacle(given.file(), text.range(), outer.host(given, text),
+                                "This text names `" + wanted.last() + "`, so nothing was renamed.", true));
                     }
                 }
             }
@@ -1498,8 +1506,8 @@ final class RenamePaths {
             if (name.names().isEmpty()) {
                 return;
             }
-            for (final Constant constant : RenamePaths.this.constants(given.file(), name)) {
-                open.add(new Given(constant.file(), constant.value(), section));
+            for (final ConditionalItems.Constant constant : RenamePaths.this.constants(given, name)) {
+                open.add(new Given(constant.file(), constant.value(), section, constant.hosts()));
             }
         }
 
