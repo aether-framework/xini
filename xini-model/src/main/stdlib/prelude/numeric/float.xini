@@ -1,47 +1,133 @@
 #xini 1.1
 #module xini.prelude
-//! The two floating-point types.
+//! The two floating-point types and their methods.
+//!
+//! Begin with [double], which explains literals, exactness, `NaN` and rounding for both. [float] is the smaller type
+//! for hosts that need it. [decimal] keeps every digit of an amount of money, but has no arithmetic.
 //!
 //! Nothing here traps. A calculation without an answer gives `NaN`, one that grows too large an infinite value. The
-//! methods that round return `NaN` and infinite values as they are.
+//! methods that round return `NaN` and infinite values as they are, and their result is still a floating-point number:
+//! `x.round().to<int>()` makes a whole number of it. Every method returns a new value.
+//!
+//! Angles are in radians; `degrees * 3.141592653589793 / 180.0` converts from degrees.
 //!
 //! @author Erik Pförtner
 
 script {
-    /// A 32-bit floating-point number (IEEE 754 binary32).
+    /// A number with a fraction, in 32 bits: about 7 exact decimal digits and a range up to about `3.4E38`.
+    ///
+    /// Take it where the host or a file format works with 32 bits, as graphics and audio do. Everywhere else [double]
+    /// is the better choice, because it is more exact and needs no suffix. [f32] is another name for this type.
+    ///
+    /// A number is a `float` where the key or variable is declared so, or with the suffix `F`: `1.5F`. A decimal
+    /// fraction is rounded to the nearest `float`. A whole number must fit exactly, so `16777217` is the error
+    /// `XINI1105`; whole numbers are exact up to 16,777,216. A literal beyond the range is the error `XINI1104`.
+    ///
+    /// `float` and [double] do not mix in one operation. [numeric::to] makes a `double` of every `float`, and shows the
+    /// digits that were lost before: `0.1F` becomes `0.10000000149011612`. The other direction traps with `XINI3006`
+    /// when digits would be lost; [numeric::rounding_to] rounds them.
+    ///
+    /// Infinite values, `NaN`, `-0.0` and comparisons follow the rules of [double], and arithmetic never traps.
     ///
     /// ```xini
     /// #xini 1
     /// #scripts allow
     ///
-    /// [demo]
-    /// x: float = 1.5
-    /// twice = ${ self.x + self.x } # 3.0F
+    /// [camera]
+    /// speed: float = 1.5
+    /// zoom: double = 0.1
+    /// twice = ${ self.speed * 2.0 } # 3.0F
+    /// narrow = ${ self.zoom.rounding_to<float>() } # 0.1F
+    /// wide = ${ self.speed.to<double>() * self.zoom } # 0.15000000000000002
     /// ```
+    ///
+    /// A host reads the value as a Java `float` with `getFloat`, or as a `double`. A key that is declared `double` is
+    /// not read with `getFloat`.
+    ///
+    /// @see double
+    /// @see numeric::rounding_to
     #[intrinsic]
     pub type float;
 
-    /// A 64-bit floating-point number (IEEE 754 binary64). A literal such as `1.5` has this type.
+    /// A number with a fraction, in 64 bits: about 15 exact decimal digits and a range up to about `1.8E308`.
+    ///
+    /// It is the type for measured and calculated values such as factors, percentages and coordinates. [f64] is another
+    /// name for it. A literal with a decimal point or an exponent has this type unless its place asks for [float] or
+    /// [decimal]. For amounts that must keep every digit there is [decimal], which scripts can compare but not
+    /// calculate with.
+    ///
+    /// `1.5`, `1_000.5`, `1e3` and `-2.5e-3` are numbers. A digit is needed on both sides of the point, so `.5` and
+    /// `5.` are texts. `NaN`, `Infinity` and `-Infinity` are written like this. A whole number fits where a `double` is
+    /// declared, and `1.5D` has the fixed type `double`.
+    ///
+    /// A `double` stores binary fractions (IEEE 754), and most decimal fractions are only close to one: `0.1 + 0.2` is
+    /// `0.30000000000000004`. `==` therefore earns the warning `XINI2806`; check instead whether the difference is
+    /// small. Whole numbers are exact up to 9,007,199,254,740,992.
+    ///
+    /// Arithmetic never traps:
+    ///
+    /// - A result that is too large becomes `Infinity` or `-Infinity`.
+    /// - `1.0 / 0.0` is `Infinity`, and `0.0 / 0.0` and `7.5 % 0.0` are `NaN`.
+    /// - `NaN` equals nothing, not even itself, and `<` and `>` with it are `false`. Ask with [float::is_nan].
+    /// - `-0.0` equals `0.0`, but `1.0 / -0.0` is `-Infinity`.
+    ///
+    /// A sorted list has `-0.0` before `0.0` and `NaN` at the end. `%` takes the sign of the left side.
     ///
     /// ```xini
     /// #xini 1
     /// #scripts allow
     ///
-    /// [demo]
-    /// x: double = 1.5
-    /// twice = ${ self.x * 2.0 } # 3.0
+    /// [shop]
+    /// price: double = 19.99
+    /// discount: double = 0.15
+    /// raw = ${ self.price * (1.0 - self.discount) } # 16.9915
+    /// rounded = ${ (self.price * (1.0 - self.discount) * 100.0).round() / 100.0 } # 16.99
     /// ```
+    ///
+    /// An [int] never mixes with a `double`; convert it with [numeric::to]. The way back drops nothing silently:
+    /// `to<int>()` traps with `XINI3006` for `7.9`, so round first or use [numeric::saturating_to].
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [world]
+    /// players: int = 7
+    /// teams: int = 2
+    /// average = ${ self.players.to<double>() / self.teams.to<double>() } # 3.5
+    /// whole = ${ (3.5).round().to<int>() } # 4
+    /// close = ${ (0.1 + 0.2 - 0.3).abs() < 0.000001 } # true
+    /// ```
+    ///
+    /// As text a `double` has the shortest form that reads back as the same number, with an exponent from ten million
+    /// on and below `0.001`: `1.0E7`, `9.9E-4`. A host reads it as a Java `double` with `getDouble`.
+    ///
+    /// @see float
+    /// @see decimal
+    /// @see float::round
+    /// @see numeric::rounding_to
     #[intrinsic]
     pub type double;
 
     /// The width name of `float`; both names mean the same type.
+    ///
+    /// Messages and `type_name` write `float`.
+    ///
+    /// @see float
     pub type f32 = float;
 
     /// The width name of `double`; both names mean the same type.
+    ///
+    /// Messages and `type_name` write `double`.
+    ///
+    /// @see double
     pub type f64 = double;
 
     impl<T: float> T {
         /// Returns the value without its sign.
+        ///
+        /// `-0.0` gives `0.0`, minus infinity gives infinity, and `NaN` stays `NaN`. A literal needs parentheses:
+        /// `-1.5.abs()` is `-(1.5.abs())`, so write `(-1.5).abs()`.
         ///
         /// Cost: steps 1; allocation 0.
         ///
@@ -79,6 +165,8 @@ script {
 
         /// Rounds down to a whole number.
         ///
+        /// A negative number moves away from zero: `-1.5` gives `-2.0`. [float::trunc] drops the fraction instead.
+        ///
         /// Cost: steps 1; allocation 0.
         ///
         /// ```xini
@@ -91,10 +179,14 @@ script {
         /// ```
         ///
         /// @return the largest whole number that is not greater
+        /// @see float::ceil
+        /// @see float::trunc
         #[intrinsic]
         fn floor(self) -> Self;
 
         /// Rounds up to a whole number.
+        ///
+        /// A negative number moves toward zero, so `-0.5` gives `-0.0`.
         ///
         /// Cost: steps 1; allocation 0.
         ///
@@ -108,10 +200,13 @@ script {
         /// ```
         ///
         /// @return the smallest whole number that is not smaller
+        /// @see float::floor
         #[intrinsic]
         fn ceil(self) -> Self;
 
         /// Rounds to the nearest whole number; a half is rounded away from zero.
+        ///
+        /// `-2.5` gives `-3.0`. To keep two decimal places, multiply by `100.0`, round and divide by `100.0`.
         ///
         /// Cost: steps 1; allocation 0.
         ///
@@ -125,10 +220,15 @@ script {
         /// ```
         ///
         /// @return the rounded number
+        /// @see float::round_even
+        /// @see numeric::to
         #[intrinsic]
         fn round(self) -> Self;
 
         /// Rounds to the nearest whole number; a half is rounded to the even one.
+        ///
+        /// In a long sum of rounded values the halves then do not all push in one direction. Every other value is
+        /// rounded as [float::round] does it.
         ///
         /// Cost: steps 1; allocation 0.
         ///
@@ -142,10 +242,13 @@ script {
         /// ```
         ///
         /// @return the rounded number
+        /// @see float::round
         #[intrinsic]
         fn round_even(self) -> Self;
 
         /// Drops the part after the decimal point.
+        ///
+        /// It rounds toward zero: like [float::floor] for a positive number and like [float::ceil] for a negative one.
         ///
         /// Cost: steps 1; allocation 0.
         ///
@@ -159,10 +262,13 @@ script {
         /// ```
         ///
         /// @return the whole part
+        /// @see numeric::saturating_to
         #[intrinsic]
         fn trunc(self) -> Self;
 
         /// Returns the square root. A negative number gives `NaN`.
+        ///
+        /// `-0.0` stays `-0.0`.
         ///
         /// Cost: steps 1; allocation 0.
         ///
@@ -176,12 +282,16 @@ script {
         /// ```
         ///
         /// @return the square root
+        /// @see float::pow
         #[intrinsic]
         fn sqrt(self) -> Self;
 
         /// Returns the value raised to the power `e`.
         ///
         /// A result that is too large is infinite, and a finite negative value with a fractional exponent gives `NaN`.
+        ///
+        /// The exponent `0.0` gives `1.0` for every value, even for `NaN`. A negative exponent divides: `2.0.pow(-1.0)`
+        /// is `0.5`.
         ///
         /// Cost: steps 1; allocation 0.
         ///
@@ -201,6 +311,8 @@ script {
 
         /// Returns `e`, the base of the natural logarithm, raised to the power of the value.
         ///
+        /// A `double` is infinite from about `710.0` on.
+        ///
         /// Cost: steps 1; allocation 0.
         ///
         /// ```xini
@@ -213,6 +325,7 @@ script {
         /// ```
         ///
         /// @return the power of `e`
+        /// @see float::ln
         #[intrinsic]
         fn exp(self) -> Self;
 
@@ -232,6 +345,7 @@ script {
         /// ```
         ///
         /// @return the logarithm to the base `e`
+        /// @see float::exp
         #[intrinsic]
         fn ln(self) -> Self;
 
@@ -379,6 +493,8 @@ script {
         ///
         /// Unlike [float::atan] it knows in which quarter the point lies.
         ///
+        /// The point `0.0`, `0.0` gives `0.0`. Note the order: the height comes first.
+        ///
         /// Cost: steps 1; allocation 0.
         ///
         /// ```xini
@@ -392,6 +508,7 @@ script {
         ///
         /// @param x the coordinate to the right
         /// @return the angle, from -π to π
+        /// @see float::atan
         #[intrinsic]
         fn atan2(self, x: Self) -> Self;
 
@@ -411,10 +528,13 @@ script {
         /// ```
         ///
         /// @return `true` for `NaN`
+        /// @see float::is_finite
         #[intrinsic]
         fn is_nan(self) -> bool;
 
         /// Returns whether the value is an ordinary number, neither `NaN` nor infinite.
+        ///
+        /// Ask this before a calculated value leaves the script, because one check finds `NaN` and both infinities.
         ///
         /// Cost: steps 1; allocation 0.
         ///
@@ -428,10 +548,14 @@ script {
         /// ```
         ///
         /// @return `true` for an ordinary number
+        /// @see float::is_nan
+        /// @see float::is_infinite
         #[intrinsic]
         fn is_finite(self) -> bool;
 
         /// Returns whether the value is plus or minus infinity.
+        ///
+        /// `NaN` is not infinite.
         ///
         /// Cost: steps 1; allocation 0.
         ///
