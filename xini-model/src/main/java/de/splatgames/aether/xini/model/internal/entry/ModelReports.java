@@ -34,6 +34,7 @@ import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.source.FileRead;
 import de.splatgames.aether.xini.syntax.XiniLevel;
+import de.splatgames.aether.xini.syntax.diagnostic.MessageTexts;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniPathSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniValueSyntaxCodes;
@@ -406,23 +407,15 @@ public final class ModelReports {
     }
 
     /**
-     * Truncates user-controlled names without splitting a surrogate pair.
+     * Brings user-controlled text into one line and truncates it without splitting a surrogate pair.
      *
      * @param value unbounded text
-     * @return text of at most 63 UTF-16 units including an ellipsis
+     * @return one line of at most 63 UTF-16 units including an ellipsis
      * @throws NullPointerException if {@code value} is {@code null}
      */
     @NotNull
     public static String bounded(@NotNull final String value) {
-        Objects.requireNonNull(value, "value");
-        if (value.length() <= 60) {
-            return value;
-        }
-        int end = 60;
-        if (Character.isHighSurrogate(value.charAt(end - 1))) {
-            end--;
-        }
-        return value.substring(0, end) + "...";
+        return MessageTexts.shortened(Objects.requireNonNull(value, "value"), 60);
     }
 
     /**
