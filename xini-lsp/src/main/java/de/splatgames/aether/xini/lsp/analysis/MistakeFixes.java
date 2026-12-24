@@ -1049,6 +1049,40 @@ final class MistakeFixes {
     }
 
     /**
+     * Finds the comments of a script that stand directly above a statement, on lines of their own.
+     *
+     * @param from the end of the last token before the statement
+     * @param start the start of the statement, which begins its line
+     * @return the start of the first line of these comments, or {@code -1} when there are none
+     */
+    int described(final int from, final int start) {
+        int first = -1;
+        int next = from;
+        boolean isCommented = false;
+        while (next < start) {
+            final char sign = this.text.charAt(next);
+            if (sign == '\n' || sign == '\r') {
+                // a blank line, or one that only the preprocessor reads, ends what belongs together
+                first = isCommented ? first : -1;
+                isCommented = false;
+                next += this.text.startsWith("\r\n", next) ? 2 : 1;
+            } else if (sign == ' ' || sign == '\t') {
+                next++;
+            } else if (this.text.startsWith("//", next) || this.text.startsWith("/*", next)) {
+                final int line = this.lineStart(next);
+                first = first < 0 && line >= from ? line : first;
+                isCommented = true;
+                next = this.text.startsWith("//", next) ? TextFixes.lineEnd(this.text, next) : this.commentEnd(next);
+            } else {
+                first = -1;
+                isCommented = false;
+                next = TextFixes.lineEnd(this.text, next);
+            }
+        }
+        return first;
+    }
+
+    /**
      * Finds the start of a line.
      *
      * @param offset an offset in the line

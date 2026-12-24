@@ -148,6 +148,32 @@ final class QuickFixServerTest {
                         }
                         a = ${ mode(Mode::Fast) }
                         """),
+                new Fix("Add the missing arms (each stops with `todo()`)", false,
+                        "script { enum M { A, B } }\nm: M = A\n"
+                                + "a: int = ${ match <|>self.m { M::A => 1 /* one */ } }\n",
+                        "script { enum M { A, B } }\nm: M = A\n"
+                                + "a: int = ${ match self.m { M::A => 1, /* one */ M::B => todo() } }\n"),
+                new Fix("Add the missing arms (each stops with `todo()`)", false,
+                        "script { enum M { A, B } }\nm: M = A\n"
+                                + "a: int = ${ match <|>self.m { M::A => 1, /* one */ } }\n",
+                        "script { enum M { A, B } }\nm: M = A\n"
+                                + "a: int = ${ match self.m { M::A => 1, /* one */ M::B => todo(), } }\n"),
+                new Fix("Add the missing arms (each stops with `todo()`)", false,
+                        "script { enum M { A, B } }\nm: M = A\n"
+                                + "a: int = ${ match <|>self.m { \n    M::A => 1, /* one */\n } }\n",
+                        "script { enum M { A, B } }\nm: M = A\n"
+                                + "a: int = ${ match self.m { \n    M::A => 1, /* one */\n    M::B => todo(),\n } }\n"),
+                new Fix("Add the missing arms (each stops with `todo()`)", false,
+                        "script { enum M { A, B } }\nm: M = A\n"
+                                + "a: int = ${ match <|>self.m { \n    M::A => 1 /* one\n    more */\n } }\n",
+                        "script { enum M { A, B } }\nm: M = A\n"
+                                + "a: int = ${ match self.m { \n    M::A => 1, /* one\n    more */\n"
+                                + "    M::B => todo()\n } }\n"),
+                new Fix("Add the missing arms (each stops with `todo()`)", false,
+                        "script { enum M { A, B } }\nm: M = A\n"
+                                + "a: int = ${ match <|>self.m { M::A => 1 // one\n } }\n",
+                        "script { enum M { A, B } }\nm: M = A\n"
+                                + "a: int = ${ match self.m { M::A => 1, // one\n    M::B => todo()\n } }\n"),
                 new Fix("Convert it with `.to<long>()`", false, "n: int = 3\na = ${ (self.n + 1) <|>as long }\n",
                         "n: int = 3\na = ${ (self.n + 1).to<long>() }\n"),
                 new Fix("Convert it with `.to<long>()`", false, "n: int = 3\na = ${ self.n + 1 <|>as long }\n",
@@ -898,6 +924,28 @@ final class QuickFixServerTest {
                         "script {\n    fn q(s: string) -> int = s.<|>half(2);\n}\na = ${ q(\"x\") }\n",
                         "script {\n    fn q(s: string) -> int = half(s, 2);\n\n"
                                 + "    fn half(s: string, value: int) -> int = todo();\n}\na = ${ q(\"x\") }\n"),
+                new Fix("Create function 'twice'", false,
+                        "script {\n    fn q(n: int) -> int = (n + 1).<|>twice();\n}\na = ${ q(1) }\n",
+                        "script {\n    fn q(n: int) -> int = twice(n + 1);\n\n"
+                                + "    fn twice(value: int) -> int = todo();\n}\na = ${ q(1) }\n"),
+                new Fix("Create function 'times'", false,
+                        "script {\n    fn q(n: int) -> int = (n + 1).<|>times(2);\n}\na = ${ q(1) }\n",
+                        "script {\n    fn q(n: int) -> int = times(n + 1, 2);\n\n"
+                                + "    fn times(value: int, value2: int) -> int = todo();\n}\na = ${ q(1) }\n"),
+                new Fix("Create local variable 'extra'", false,
+                        "script {\n    fn q(n: int) -> int {\n        let k = n;\n\n        // The sum.\n"
+                                + "        /* It is\n\n           wide. */\n        k + <|>extra\n    }\n}\n"
+                                + "a = ${ q(1) }\n",
+                        "script {\n    fn q(n: int) -> int {\n        let k = n;\n\n"
+                                + "        let extra: int = todo();\n        // The sum.\n"
+                                + "        /* It is\n\n           wide. */\n        k + extra\n    }\n}\n"
+                                + "a = ${ q(1) }\n"),
+                new Fix("Create local variable 'extra'", false,
+                        "script {\n    fn q(n: int) -> int { // the sum\n        // of others\n\n"
+                                + "        n + <|>extra\n    }\n}\na = ${ q(1) }\n",
+                        "script {\n    fn q(n: int) -> int { // the sum\n        // of others\n\n"
+                                + "        let extra: int = todo();\n        n + extra\n    }\n}\n"
+                                + "a = ${ q(1) }\n"),
                 new Fix("Change to `s`", false, "t: duration = ${ <|>5sec }\n", "t: duration = ${ 5s }\n"),
                 new Fix("Move the unit out of the script", false,
                         "script {\n    <|>unit Health { hp = 1 }\n    fn q() -> int = 1;\n}\na = ${ q() }\n"
@@ -1105,6 +1153,8 @@ final class QuickFixServerTest {
                 Arguments.of(HEAD + "script { struct Zed { a: int } }\na = ${ Zed::<|>new(/* one */ 1).a }\n",
                         "Change to"),
                 Arguments.of(HEAD + "a = ${ gone.<|>half() }\n", "Create function"),
+                // the call would mean the local value
+                Arguments.of(HEAD + "a = ${ let half = |s| s == \"y\"; \"x\".<|>half() }\n", "Create function"),
                 // the value of a secret stands in a key that nothing masks, or needs a second change
                 Arguments.of(HEAD + "#include 'b.xini'\noverride pass: string = ${ <|>asdasd }\n", "Create key"),
                 // the comment between the value and the call would be lost
