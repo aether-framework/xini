@@ -113,6 +113,8 @@ class XiniProblemsTest {
             "expected `int`, but this is `string` | Expected 'int', but this is 'string'",
             "`=` or `:` is missing after `port` | '=' or ':' is missing after 'port'",
             "one ` alone stays | One ` alone stays",
+            "`a`b` is a string, but `k` needs `int` | 'a`b' is a string, but 'k' needs 'int'",
+            "`a ` b` is a string, but `k` needs `int` | 'a ` b' is a string, but 'k' needs 'int'",
             "a < b & c | A < b & c"})
     @DisplayName("starts with a capital and has its names in single quotes where only text is possible")
     void message(@NotNull final String text, @NotNull final String shown) {
@@ -157,11 +159,22 @@ class XiniProblemsTest {
     @DisplayName("links to its second places and names one that cannot be opened")
     void links() {
         assertEquals("<html>Key" + NAME + " a</span> is set twice<br>First set here: "
-                + "<a href=\"#navigation/w/base.xini:12\">base.xini:3</a>" + CODE.formatted("XINI0100"),
+                + "<a href=\"#navigation//w/base.xini:12\">base.xini:3</a>" + CODE.formatted("XINI0100"),
                 tooltip("XINI0100", "key `a` is set twice\nfile:///w/base.xini:3:1: first set here"));
         assertEquals("<html>Key" + NAME + " a</span> is set twice<br>First set here: base 1.xini:3"
                 + CODE.formatted("XINI0100"),
                 tooltip("XINI0100", "key `a` is set twice\nuntitled:/w/base%201.xini:3:1: first set here"));
+    }
+
+    @Test
+    @DisplayName("links to a file on every system, whose path begins with a slash, a drive or a share")
+    void linkTargets() {
+        assertEquals("<html>One<br>Two: <a href=\"#navigation/C:/w/a.xini:1\">a.xini:1</a></html>",
+                XiniProblems.tooltip(null, "one\nfile:///C:/w/a.xini:1:2: two", "#808080", "Editor Font",
+                        (address, line, character) -> "C:/w/a.xini:1"));
+        assertEquals("<html>One<br>Two: <a href=\"#navigation///wsl.localhost/w/a.xini:1\">a.xini:1</a></html>",
+                XiniProblems.tooltip(null, "one\nfile://wsl.localhost/w/a.xini:1:2: two", "#808080", "Editor Font",
+                        (address, line, character) -> "//wsl.localhost/w/a.xini:1"));
     }
 
     @ParameterizedTest

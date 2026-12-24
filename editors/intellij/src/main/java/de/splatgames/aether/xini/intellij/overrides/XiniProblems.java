@@ -98,16 +98,23 @@ final class XiniProblems {
             Pattern.compile("`.*` is (?:an? |of type )?([^`]+|`[^`]+`), but `.*` needs (`[^`]+`)");
 
     /**
+     * What stands between the quotes of a name. A backquote inside a word or between two blanks is part of the name,
+     * because no quote of the text stands there.
+     */
+    @NotNull
+    private static final String QUOTED = "[^`]*(?:(?:(?<=\\w)`(?=\\w)|(?<= )`(?= ))[^`]*)*";
+
+    /**
      * A name in a text.
      */
     @NotNull
-    private static final Pattern NAME = Pattern.compile("`([^`]*)`");
+    private static final Pattern NAME = Pattern.compile("`(" + QUOTED + ")`");
 
     /**
      * A name in a text with the blank in front of it. The tooltip loses a blank at the end of a text in another font.
      */
     @NotNull
-    private static final Pattern SPACED_NAME = Pattern.compile("( ?)`([^`]*)`");
+    private static final Pattern SPACED_NAME = Pattern.compile("( ?)`(" + QUOTED + ")`");
 
     /**
      * Line about a further place: the address of the file, the line and the column, counted from 1, and the text.
@@ -348,8 +355,7 @@ final class XiniProblems {
                 Integer.parseInt(place.group(3)));
         final String name = StringUtil.escapeXmlEntities(placeName(place));
         return html(place.group(4), font) + ": " + (target == null ? name
-                : "<a href=\"#navigation" + (target.startsWith("/") ? "" : "/") + StringUtil.escapeXmlEntities(target)
-                + "\">" + name + "</a>");
+                : "<a href=\"#navigation/" + StringUtil.escapeXmlEntities(target) + "\">" + name + "</a>");
     }
 
     /**
