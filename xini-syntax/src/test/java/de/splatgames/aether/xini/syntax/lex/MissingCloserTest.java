@@ -183,4 +183,17 @@ final class MissingCloserTest {
         }
         return places;
     }
+
+    /**
+     * Checks that the lines of a map that stand as far left as its key are not read again for each line above them.
+     */
+    @Test
+    @Timeout(10)
+    @DisplayName("a long map whose lines are not indented takes linear time")
+    void longMapWithoutIndentation() {
+        final String map = "m = {\n" + "key_name = 12345,\n".repeat(400_000);
+
+        assertThat(cuts(map + "last = 1\n}\nk = 1\n")).isEmpty();
+        assertThat(cuts(map + "last = 1\nk = 1\nj = 2\n")).as("without its bracket").hasSize(1);
+    }
 }

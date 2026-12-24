@@ -776,7 +776,7 @@ final class XiniRules implements LevelRules {
             return null;
         }
         final XiniMode.Script frame = new XiniMode.Script(candidate == XiniKind.KW_SCRIPT
-                ? XiniMode.Script.Region.ITEMS : XiniMode.Script.Region.HEAD, 0, indent(cx), false);
+                ? XiniMode.Script.Region.ITEMS : XiniMode.Script.Region.HEAD, 0, indent(cx));
         this.enterFromKey(cx, frame);
         return cx.mode().equals(frame) ? candidate : null;
     }
@@ -949,7 +949,7 @@ final class XiniRules implements LevelRules {
         }
         if (unitHead && current == '{') {
             cx.advance();
-            cx.replace(new XiniMode.Composite(1, indent(cx), false));
+            cx.replace(new XiniMode.Composite(1, indent(cx)));
             return XiniKind.L_BRACE;
         }
         if (current == ';' || current == '#') {
@@ -1000,7 +1000,7 @@ final class XiniRules implements LevelRules {
         final XiniKind kind;
         if (current == '$' && cx.peek(1) == '{') {
             cx.advance(2);
-            final XiniMode.Script script = new XiniMode.Script(XiniMode.Script.Region.VALUE, 1, indent(cx), false);
+            final XiniMode.Script script = new XiniMode.Script(XiniMode.Script.Region.VALUE, 1, indent(cx));
             cx.push(script);
             if (cx.mode().equals(script)) {
                 return XiniKind.SCRIPT_OPEN;
@@ -1027,7 +1027,7 @@ final class XiniRules implements LevelRules {
             }
         } else if (current == '[' || current == '{') {
             cx.advance();
-            cx.push(new XiniMode.Composite(1, indent(cx), false));
+            cx.push(new XiniMode.Composite(1, indent(cx)));
             kind = current == '[' ? XiniKind.L_BRACKET : XiniKind.L_BRACE;
             if (cx.mode() instanceof XiniMode.Composite) {
                 return kind;
@@ -1064,7 +1064,7 @@ final class XiniRules implements LevelRules {
             cx.error(XiniScriptSyntaxCodes.SCRIPT_OPENER_NOT_ALLOWED,
                     XiniScriptSyntaxCodes.SCRIPT_OPENER_NOT_ALLOWED.message(), cx.tokenStart(), cx.offset());
             cx.flag(TokenFlags.MALFORMED);
-            final XiniMode.Script script = new XiniMode.Script(XiniMode.Script.Region.VALUE, 1, frame.indent(), false);
+            final XiniMode.Script script = new XiniMode.Script(XiniMode.Script.Region.VALUE, 1, frame.indent());
             cx.push(script);
             return cx.mode().equals(script) ? XiniKind.SCRIPT_OPEN : XiniKind.ERROR_TOKEN;
         }

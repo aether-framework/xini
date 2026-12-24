@@ -171,22 +171,84 @@ public sealed interface XiniMode extends LexMode {
     }
 
     /**
+     * Represents a form that ends at its closing bracket, and early when that bracket is missing.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    sealed interface Form extends XiniMode permits Composite, Script {
+
+        /**
+         * Number of lines in a form of which no line was read ahead yet.
+         */
+        int UNREAD = -1;
+
+        /**
+         * Returns the number of brackets that are open in the form.
+         *
+         * @return number of brackets, which is zero before the first bracket of a script region
+         */
+        int depth();
+
+        /**
+         * Returns the largest number of blanks before a line that can end the form.
+         *
+         * @return number of blanks before the line that opens the form
+         */
+        int indent();
+
+        /**
+         * Returns how many lines behind the next one are known not to end the form.
+         *
+         * @return number of lines, or {@link #UNREAD}
+         */
+        int passed();
+
+        /**
+         * Reports whether the form ends only at its closing bracket.
+         *
+         * @return whether no line ends it early
+         */
+        boolean closes();
+
+        /**
+         * Returns the state of the same form with another number of lines that are known not to end it.
+         *
+         * @param lines number of lines behind the next one
+         * @return the state with that number
+         * @throws IllegalArgumentException if {@code lines} is less than {@link #UNREAD}
+         */
+        @NotNull
+        Form withPassed(int lines);
+
+        /**
+         * Returns the state of the same form when it ends only at its closing bracket.
+         *
+         * @return the state that no later line ends
+         */
+        @NotNull
+        Form closing();
+    }
+
+    /**
      * Represents a list, map or unit list whose nested bracket depth is counted without matching bracket kinds.
      *
      * @param depth positive number of currently open square or curly brackets
      * @param indent number of blanks before the line that opens the form; a line of the file that stands further
      *         left or as far left ends a form that lacks its closing bracket
+     * @param passed number of lines behind the next one that are known not to end the form, or {@link Form#UNREAD}
      * @param closes whether the form ends only at its closing bracket, because the bracket is known to stand further
      *         down in the file or a conditional directive stands in the form
      * @author Erik Pförtner
      * @since 0.1.0
      */
-    record Composite(int depth, int indent, boolean closes) implements XiniMode {
+    record Composite(int depth, int indent, int passed, boolean closes) implements Form {
 
         /**
-         * Rejects a non-positive open-bracket depth and a negative indentation.
+         * Rejects a non-positive open-bracket depth and a negative indentation or number of lines.
          *
-         * @throws IllegalArgumentException if {@code depth} is less than one or {@code indent} is negative
+         * @throws IllegalArgumentException if {@code depth} is less than one, {@code indent} is negative, or
+         *         {@code passed} is less than {@link Form#UNREAD}
          */
         @SuppressWarnings("RequireJavadocComplete")
         public Composite {
@@ -195,6 +257,9 @@ public sealed interface XiniMode extends LexMode {
             }
             if (indent < 0) {
                 throw new IllegalArgumentException("indent must not be negative: " + indent);
+            }
+            if (passed < Form.UNREAD) {
+                throw new IllegalArgumentException("passed must be a number of lines: " + passed);
             }
         }
 
@@ -205,7 +270,19 @@ public sealed interface XiniMode extends LexMode {
          * @throws IllegalArgumentException if {@code depth} is less than one
          */
         public Composite(final int depth) {
-            this(depth, 0, false);
+            this(depth, 0);
+        }
+
+        /**
+         * Creates the state of a form of which no line was read ahead yet.
+         *
+         * @param depth positive number of currently open square or curly brackets
+         * @param indent number of blanks before the line that opens the form
+         * @throws IllegalArgumentException if {@code depth} is less than one or {@code indent} is negative
+         * @since 0.2.0
+         */
+        Composite(final int depth, final int indent) {
+            this(depth, indent, Form.UNREAD, false);
         }
 
         /**
@@ -217,7 +294,19 @@ public sealed interface XiniMode extends LexMode {
          */
         @NotNull
         Composite withDepth(final int open) {
-            return new Composite(open, this.indent, this.closes);
+            return new Composite(open, this.indent, this.passed, this.closes);
+        }
+
+        @Override
+        @NotNull
+        public Composite withPassed(final int lines) {
+            return new Composite(this.depth, this.indent, lines, this.closes);
+        }
+
+        @Override
+        @NotNull
+        public Composite closing() {
+            return new Composite(this.depth, this.indent, Form.UNREAD, true);
         }
     }
 
@@ -241,19 +330,20 @@ public sealed interface XiniMode extends LexMode {
      * @param depth current delimiter depth
      * @param indent number of blanks before the line that opens the form; a line of the file that stands further
      *         left or as far left ends a form that lacks its closing bracket
+     * @param passed number of lines behind the next one that are known not to end the form, or {@link Form#UNREAD}
      * @param closes whether the form ends only at its closing bracket, because the bracket is known to stand further
      *         down in the file or a conditional directive stands in the form
      * @author Erik Pförtner
      * @since 0.1.0
      */
-    record Script(@NotNull Region region, int depth, int indent, boolean closes) implements XiniMode {
+    record Script(@NotNull Region region, int depth, int indent, int passed, boolean closes) implements Form {
 
         /**
          * Validates the region and its depth invariant.
          *
          * @throws NullPointerException if {@code region} is {@code null}
-         * @throws IllegalArgumentException if {@code depth} or {@code indent} is negative or a brace region has depth
-         *         zero
+         * @throws IllegalArgumentException if {@code depth} or {@code indent} is negative, {@code passed} is less
+         *         than {@link Form#UNREAD}, or a brace region has depth zero
          */
         @SuppressWarnings("RequireJavadocComplete")
         public Script {
@@ -263,6 +353,9 @@ public sealed interface XiniMode extends LexMode {
             }
             if (indent < 0) {
                 throw new IllegalArgumentException("indent must not be negative: " + indent);
+            }
+            if (passed < Form.UNREAD) {
+                throw new IllegalArgumentException("passed must be a number of lines: " + passed);
             }
             if (depth == 0 && region != Region.HEAD && region != Region.LINE_BODY && region != Region.ITEMS) {
                 throw new IllegalArgumentException("a brace region has a positive depth: " + region);
@@ -278,7 +371,22 @@ public sealed interface XiniMode extends LexMode {
          * @throws IllegalArgumentException if {@code depth} is negative or a brace region has depth zero
          */
         public Script(@NotNull final Region region, final int depth) {
-            this(region, depth, 0, false);
+            this(region, depth, 0);
+        }
+
+        /**
+         * Creates the state of a region of which no line was read ahead yet.
+         *
+         * @param region kind of enclosing script form
+         * @param depth current delimiter depth
+         * @param indent number of blanks before the line that opens the form
+         * @throws NullPointerException if {@code region} is {@code null}
+         * @throws IllegalArgumentException if {@code depth} or {@code indent} is negative or a brace region has depth
+         *         zero
+         * @since 0.2.0
+         */
+        Script(@NotNull final Region region, final int depth, final int indent) {
+            this(region, depth, indent, Form.UNREAD, false);
         }
 
         /**
@@ -292,7 +400,19 @@ public sealed interface XiniMode extends LexMode {
          */
         @NotNull
         Script with(@NotNull final Region part, final int open) {
-            return new Script(part, open, this.indent, this.closes);
+            return new Script(part, open, this.indent, this.passed, this.closes);
+        }
+
+        @Override
+        @NotNull
+        public Script withPassed(final int lines) {
+            return new Script(this.region, this.depth, this.indent, lines, this.closes);
+        }
+
+        @Override
+        @NotNull
+        public Script closing() {
+            return new Script(this.region, this.depth, this.indent, Form.UNREAD, true);
         }
 
         /**

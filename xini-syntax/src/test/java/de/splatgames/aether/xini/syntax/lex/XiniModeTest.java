@@ -50,14 +50,15 @@ class XiniModeTest {
                 () -> assertThat(new XiniMode.Type(XiniMode.Type.Form.UNIT_HEAD))
                         .hasToString("Type[form=UNIT_HEAD]")
                         .isNotEqualTo(new XiniMode.Type(XiniMode.Type.Form.ANNOTATION)),
-                () -> assertThat(new XiniMode.Composite(2)).hasToString("Composite[depth=2, indent=0, closes=false]"),
+                () -> assertThat(new XiniMode.Composite(2))
+                        .hasToString("Composite[depth=2, indent=0, passed=-1, closes=false]"),
                 () -> assertThat(new XiniMode.Trailer(true)).hasToString("Trailer[spaced=true]"),
                 () -> assertThat(new XiniMode.Line(false)).hasToString("Line[header=false, cuts=0, groups=0]"),
                 () -> assertThat(new XiniMode.SectionHeader(true)).hasToString("SectionHeader[closed=true]"),
                 () -> assertThat(new XiniMode.Value()).hasToString("Value[]"),
                 () -> assertThat(new XiniMode.Key()).hasToString("Key[]"),
                 () -> assertThat(new XiniMode.Script(XiniMode.Script.Region.VALUE, 1))
-                        .hasToString("Script[region=VALUE, depth=1, indent=0, closes=false]"),
+                        .hasToString("Script[region=VALUE, depth=1, indent=0, passed=-1, closes=false]"),
                 () -> assertThat(new XiniMode.Template(XiniMode.Template.Form.STRING))
                         .hasToString("Template[form=STRING]"),
                 () -> assertThat(new XiniMode.TupleIndex()).hasToString("TupleIndex[]"),
@@ -68,8 +69,10 @@ class XiniModeTest {
     @DisplayName("the sealed mode set contains exactly the twelve lexer frames")
     void permittedSetIsTheTwelveFrames() {
         assertThat(XiniMode.class.getPermittedSubclasses()).extracting(Class::getSimpleName)
-                .containsExactly("Line", "SectionHeader", "Value", "Key", "Directive", "Type", "Composite",
-                        "Trailer", "Script", "Template", "TupleIndex", "Condition");
+                .containsExactly("Line", "SectionHeader", "Value", "Key", "Directive", "Type", "Form",
+                        "Trailer", "Template", "TupleIndex", "Condition");
+        assertThat(XiniMode.Form.class.getPermittedSubclasses()).extracting(Class::getSimpleName)
+                .containsExactly("Composite", "Script");
     }
 
     @Test
@@ -87,6 +90,9 @@ class XiniModeTest {
                         .isInstanceOf(IllegalArgumentException.class).hasMessage("depth must be positive: 0"),
                 () -> assertThatThrownBy(() -> new XiniMode.Composite(-1))
                         .isInstanceOf(IllegalArgumentException.class).hasMessage("depth must be positive: -1"),
+                () -> assertThatThrownBy(() -> new XiniMode.Composite(1).withPassed(-2))
+                        .isInstanceOf(IllegalArgumentException.class)
+                        .hasMessage("passed must be a number of lines: -2"),
                 () -> assertThatThrownBy(() -> new XiniMode.Script(null, 0))
                         .isInstanceOf(NullPointerException.class).hasMessage("region"),
                 () -> assertThatThrownBy(() -> new XiniMode.Script(XiniMode.Script.Region.VALUE, -1))

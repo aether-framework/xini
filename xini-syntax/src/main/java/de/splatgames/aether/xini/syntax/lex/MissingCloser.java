@@ -47,9 +47,10 @@ import java.util.regex.Pattern;
  * <p>A form that begins in a conditional group never ends early, and neither does one in which a conditional
  * directive stands. The rest of such a file would otherwise move out of a group that is left out.
  *
- * <p>One decision reads at most {@value #MAX_LINES} lines and {@value #MAX_UNITS} UTF-16 units. Only when they look
- * like lines of the file, the rest of the form is scanned without recovery, once: a form that closes remembers it, and
- * a form that does not close ends. At most {@value #MAX_CUTS} forms of a file end early, so a file with many open
+ * <p>One decision reads at most {@value #MAX_LINES} lines and {@value #MAX_UNITS} UTF-16 units. The form remembers how
+ * many of them belong to it, so no line is read again for each line above it. Only when they look like lines of the
+ * file, the rest of the form is scanned without recovery, once: a form that closes remembers it, and a form that does
+ * not close ends. At most {@value #MAX_CUTS} forms of a file end early, so a file with many open
  * brackets takes linear time. The lexer context learns how far each decision read.
  *
  * <h2>Thread safety</h2>
@@ -212,61 +213,71 @@ final class MissingCloser {
     private int lines;
 
     /**
+     * Number of lines read before the one that did not decide.
+     */
+    private int passed;
+
+    /**
+     * Offset of the last character of the value read last that is neither a blank nor in a comment, or {@code -1}.
+     */
+    private int last;
+
+    /**
      * Creates the reader of one decision.
      *
      * @param cx lexer context behind the line terminator
-     * @param script whether the form is a script region
-     * @param items whether the form holds items
-     * @param indent largest number of blanks before a line that can end the form
+     * @param frame state of the form
+     * @param units largest number of UTF-16 units to read
      */
-    private MissingCloser(@NotNull final LexContext cx, final boolean script, final boolean items, final int indent) {
+    private MissingCloser(@NotNull final LexContext cx, @NotNull final XiniMode.Form frame, final int units) {
         this.text = cx.text();
         this.position = cx.offset();
-        this.end = (int) Math.min(cx.rangeEnd(), (long) cx.offset() + MAX_UNITS);
+        this.end = (int) Math.min(cx.rangeEnd(), (long) cx.offset() + units);
         this.complete = this.end == cx.rangeEnd();
-        this.script = script;
-        this.items = items;
-        this.indent = indent;
+        this.script = frame instanceof XiniMode.Script;
+        this.items = frame instanceof final XiniMode.Script region && region.region() == XiniMode.Script.Region.ITEMS;
+        this.indent = frame.indent();
     }
 
     /**
-     * Reports whether an open list, map or unit list ends before the next line.
+     * Reports whether an open form ends before the next line.
      *
      * @param cx lexer context behind the line terminator
      * @param frame state of the form
      * @param unrecovered lexer without recovery, or {@code null} when no form ends early
      * @return whether the form never closes and the next line can only be a line of the file
      */
-    static boolean before(@NotNull final LexContext cx, @NotNull final XiniMode.Composite frame,
+    static boolean before(@NotNull final LexContext cx, @NotNull final XiniMode.Form frame,
                           @Nullable final Lexer unrecovered) {
-        if (unrecovered == null || isConditional(cx) || frame.closes()
-                || !decide(cx, new MissingCloser(cx, false, false, frame.indent()))) {
+        if (unrecovered == null) {
+            return false;
+        }
+        int blanks = 0;
+        while (isBlank(cx.peek(blanks))) {
+            blanks++;
+        }
+        final int next = cx.peek(blanks);
+        if (next == '#' && settles(cx, blanks) || frame.closes()) {
+            return false;
+        }
+        if (frame.passed() > 0) {
+            cx.replace(frame.withPassed(frame.passed() - 1));
+            return false;
+        }
+        if (blanks > frame.indent() || next < 0 || next == '\n' || next == '\r') {
+            return false;
+        }
+        if (frame.passed() < 0 && (isLeftAlone(cx) || closesPlainly(cx, frame))) {
+            cx.replace(frame.closing());
+            return false;
+        }
+        final MissingCloser reader = new MissingCloser(cx, frame, MAX_UNITS);
+        if (!decide(cx, reader)) {
+            cx.replace(frame.withPassed(Math.max(0, reader.passed - 1)));
             return false;
         }
         if (closes(cx, unrecovered)) {
-            cx.replace(new XiniMode.Composite(frame.depth(), frame.indent(), true));
-            return false;
-        }
-        return true;
-    }
-
-    /**
-     * Reports whether an open script region ends before the next line.
-     *
-     * @param cx lexer context behind the line terminator
-     * @param frame state of the region
-     * @param unrecovered lexer without recovery, or {@code null} when no form ends early
-     * @return whether the region never closes and the next line can only be a line of the file
-     */
-    static boolean before(@NotNull final LexContext cx, @NotNull final XiniMode.Script frame,
-                          @Nullable final Lexer unrecovered) {
-        final boolean items = frame.region() == XiniMode.Script.Region.ITEMS;
-        if (unrecovered == null || isConditional(cx) || frame.closes()
-                || !decide(cx, new MissingCloser(cx, true, items, frame.indent()))) {
-            return false;
-        }
-        if (closes(cx, unrecovered)) {
-            cx.replace(new XiniMode.Script(frame.region(), frame.depth(), frame.indent(), true));
+            cx.replace(frame.closing());
             return false;
         }
         return true;
@@ -283,24 +294,25 @@ final class MissingCloser {
     }
 
     /**
-     * Reports whether the open forms belong to a conditional group or hold a conditional directive.
+     * Reports whether a form ends only at its closing bracket, whatever its lines look like.
      *
-     * <p>A directive on the next line settles every open form, so that no later line ends one of them.
+     * @param cx lexer context in the form
+     * @return whether the form begins in a conditional group, is too deep, or follows too many forms that ended early
+     */
+    private static boolean isLeftAlone(@NotNull final LexContext cx) {
+        final ModeStack modes = cx.modes();
+        return modes.depth() > MAX_FRAMES || modes.frames().getFirst() instanceof final XiniMode.Line line
+                && (line.groups() > 0 || line.cuts() >= MAX_CUTS);
+    }
+
+    /**
+     * Settles every open form when the next line is a conditional directive, so that no later line ends one of them.
      *
      * @param cx lexer context behind the line terminator
-     * @return whether no open form can end early
+     * @param blanks number of blanks before the number sign of the line
+     * @return whether the line is such a directive
      */
-    private static boolean isConditional(@NotNull final LexContext cx) {
-        if (cx.modes().frames().getFirst() instanceof final XiniMode.Line line && line.groups() > 0) {
-            return true;
-        }
-        int blanks = 0;
-        while (cx.peek(blanks) == ' ' || cx.peek(blanks) == '\t') {
-            blanks++;
-        }
-        if (cx.peek(blanks) != '#') {
-            return false;
-        }
+    private static boolean settles(@NotNull final LexContext cx, final int blanks) {
         int length = blanks + 1;
         while (cx.peek(length) >= 0 && cx.peek(length) != '\n' && cx.peek(length) != '\r') {
             length++;
@@ -313,13 +325,7 @@ final class MissingCloser {
             cx.pop();
         }
         for (final LexMode frame : frames) {
-            final LexMode settled = switch (frame) {
-                case final XiniMode.Composite form ->
-                        new XiniMode.Composite(form.depth(), form.indent(), true);
-                case final XiniMode.Script form ->
-                        new XiniMode.Script(form.region(), form.depth(), form.indent(), true);
-                default -> frame;
-            };
+            final LexMode settled = frame instanceof final XiniMode.Form form ? form.closing() : frame;
             if (cx.modes().isBase() && frame == frames.getFirst()) {
                 cx.replace(settled);
             } else {
@@ -342,20 +348,36 @@ final class MissingCloser {
     }
 
     /**
+     * Reports whether an open form closes, from its brackets, texts and comments alone.
+     *
+     * <p>That is much cheaper than the scan by the lexer, which decides when this answer is no.
+     *
+     * @param cx lexer context behind the line terminator
+     * @param frame state of the form
+     * @return whether as many closing brackets follow
+     */
+    private static boolean closesPlainly(@NotNull final LexContext cx, @NotNull final XiniMode.Form frame) {
+        final MissingCloser reader = new MissingCloser(cx, frame, Integer.MAX_VALUE);
+        final int closed = reader.script ? reader.closingBrace(cx.offset(), frame.depth())
+                : reader.balanced(cx.offset(), frame.depth(), Integer.MAX_VALUE);
+        if (closed < 0) {
+            return false;
+        }
+        final int _ = cx.peek(closed - cx.offset());
+        return true;
+    }
+
+    /**
      * Establishes whether the innermost open form closes before the end of the file.
      *
-     * <p>The scan stops at the closing bracket, so the forms that close cost their own length. A form that is too deep
-     * or that follows too many forms without their closing bracket counts as closed.
+     * <p>The scan stops at the closing bracket, so the forms that close cost their own length.
      *
      * @param cx lexer context behind the line terminator
      * @param unrecovered lexer without recovery
-     * @return whether the form closes, or must be left alone
+     * @return whether the form closes
      */
     private static boolean closes(@NotNull final LexContext cx, @NotNull final Lexer unrecovered) {
         final ModeStack modes = cx.modes();
-        if (modes.depth() > MAX_FRAMES || cuts(cx) >= MAX_CUTS) {
-            return true;
-        }
         final TokenStream rest = Tokenizer.stream(cx.unit(), cx.vocabulary(), unrecovered, LexOptions.defaults()
                 .withRange(cx.offset(), cx.rangeEnd()).withInitialModes(modes).withoutStates());
         while (rest.advance()) {
@@ -390,11 +412,11 @@ final class MissingCloser {
      * @return whether the form ends here
      */
     private boolean cuts() {
-        final int first = this.unit(this.position + this.blanks());
-        if (this.blanks() > this.indent || first < 0 || first == '\n' || first == '\r' || !this.skipNotes()) {
+        if (!this.skipNotes()) {
             return false;
         }
         while (this.lines < MAX_LINES) {
+            this.passed = this.lines;
             if (this.blanks() > this.indent) {
                 return false;
             }
@@ -473,8 +495,15 @@ final class MissingCloser {
         if (stop == this.end && !this.complete || start == stop) {
             return Shape.OTHER;
         }
+        // most lines of a form have none of the signs that each pattern asks for
+        final boolean header = this.text.indexOf('[', start, stop) >= 0;
+        final boolean key = this.text.indexOf('=', start, stop) >= 0;
+        if (!header && !key && this.text.indexOf('{', start, stop) < 0 && this.text.indexOf('(', start, stop) < 0
+                && this.text.indexOf(':', start, stop) < 0) {
+            return Shape.OTHER;
+        }
         final Matcher matcher = HEADER.matcher(this.text).region(start, stop);
-        if (matcher.matches()) {
+        if (header && matcher.matches()) {
             final int hint = this.text.indexOf(']', start) + 1;
             if (this.script && !this.isNote(this.afterBlanks(hint, stop), stop)) {
                 return Shape.OTHER;
@@ -498,7 +527,7 @@ final class MissingCloser {
             }
             return Shape.SCRIPT;
         }
-        if (!matcher.usePattern(KEY).lookingAt()) {
+        if (!key || !matcher.usePattern(KEY).lookingAt()) {
             return Shape.OTHER;
         }
         if (matcher.end(1) > matcher.start(1)) {
@@ -520,18 +549,40 @@ final class MissingCloser {
         if (this.text.startsWith("${", index) && index + 1 < this.end) {
             return Shape.FOREIGN;
         }
-        int depth = 0;
-        int last = -1;
+        index = this.balanced(index, 0, MAX_LINES);
+        if (index < 0 || index == this.end && !this.complete) {
+            return Shape.OTHER;
+        }
+        this.nextLine(index);
+        return this.last < 0 || this.goesOn(this.last) ? Shape.OPEN : Shape.COMPLETE;
+    }
+
+    /**
+     * Goes to the end of the line on which every open bracket is closed.
+     *
+     * @param start first offset, behind another character
+     * @param open number of brackets that are open there
+     * @param limit number of lines at which the search ends
+     * @return end of that line, or {@code -1} when a bracket stays open, one too many closes, or the text is unclear
+     */
+    private int balanced(final int start, final int open, final int limit) {
+        int index = start;
+        int depth = open;
+        this.last = -1;
         while (index < this.end) {
             final char current = this.text.charAt(index);
+            if (isPlain(current)) {
+                this.last = index++;
+                continue;
+            }
             if (current == '\n' || current == '\r') {
                 if (depth == 0) {
-                    break;
+                    return index;
                 }
                 this.nextLine(index);
                 index = this.position;
-                if (this.lines >= MAX_LINES) {
-                    return Shape.OTHER;
+                if (this.lines >= limit) {
+                    return -1;
                 }
                 continue;
             }
@@ -544,14 +595,14 @@ final class MissingCloser {
                 continue;
             }
             if (this.script && (current == ';' || this.text.startsWith("/*", index))) {
-                return Shape.OTHER;
+                return -1;
             }
             if (current == '"' || current == '\'' && (spaced || "([{,".indexOf(before) >= 0)) {
                 index = this.quoted(index, current);
                 if (index < 0) {
-                    return Shape.OTHER;
+                    return -1;
                 }
-                last = index - 1;
+                this.last = index - 1;
                 continue;
             }
             if ("([{".indexOf(current) >= 0) {
@@ -559,19 +610,46 @@ final class MissingCloser {
             } else if (")]}".indexOf(current) >= 0) {
                 depth--;
                 if (depth < 0) {
-                    return Shape.OTHER;
+                    return -1;
                 }
             }
             if (!isBlank(current)) {
-                last = index;
+                this.last = index;
             }
             index++;
         }
-        if (depth > 0 || index == this.end && !this.complete) {
-            return Shape.OTHER;
+        return depth == 0 ? index : -1;
+    }
+
+    /**
+     * Finds the brace that closes a script region.
+     *
+     * @param start first offset
+     * @param open number of braces that are open there
+     * @return offset of that brace, or {@code -1} when it is missing or the text before it is unclear
+     */
+    private int closingBrace(final int start, final int open) {
+        int index = start;
+        int depth = open;
+        while (index >= 0 && index < this.end && depth > 0) {
+            final char current = this.text.charAt(index);
+            if (current == '"' || current == '\'') {
+                index = this.quoted(index, current);
+            } else if (current == '/' && this.text.startsWith("//", index)) {
+                index = this.lineEnd(index);
+            } else if (current == '/' && this.text.startsWith("/*", index)) {
+                final int behind = this.text.indexOf("*/", index + 2) + 2;
+                index = behind < 2 ? -1 : behind;
+            } else {
+                if (current == '{') {
+                    depth++;
+                } else if (current == '}') {
+                    depth--;
+                }
+                index++;
+            }
         }
-        this.nextLine(index);
-        return last < 0 || this.goesOn(last) ? Shape.OPEN : Shape.COMPLETE;
+        return depth == 0 && open > 0 ? index - 1 : -1;
     }
 
     /**
@@ -745,12 +823,23 @@ final class MissingCloser {
     }
 
     /**
-     * Tests a blank inside a line.
+     * Tests a character that has no meaning of its own in a value.
      *
      * @param character character to test
+     * @return whether it is a letter, a digit or an underscore of ASCII
+     */
+    private static boolean isPlain(final char character) {
+        return character >= 'a' && character <= 'z' || character >= '0' && character <= '9'
+                || character >= 'A' && character <= 'Z' || character == '_';
+    }
+
+    /**
+     * Tests a blank inside a line.
+     *
+     * @param character character to test, or a negative number at the end of the text
      * @return whether it is a space or a tab
      */
-    private static boolean isBlank(final char character) {
+    private static boolean isBlank(final int character) {
         return character == ' ' || character == '\t';
     }
 }
