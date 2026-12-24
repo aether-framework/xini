@@ -882,7 +882,7 @@ final class QuickFixServerTest {
     @DisplayName("a request never searches the workspace, and the found files are read again for each question")
     void searchInTheBackground(@NotNull @TempDir final Path folder) throws IOException {
         final String text = HEAD + "size: int = 1.5\n";
-        final Path other = folder.resolve("c.xini");
+        final Path other = folder.resolve("c.conf");
         Files.writeString(other, HEAD + "#include 'a.xini'\nb: int = 3\n");
         final Queue<Runnable> searches = new ConcurrentLinkedQueue<>();
         try (LspTestClient client = inFolder(server(new ClosedIncludingTexts(searches::add, () -> 0L), () -> 0L),
