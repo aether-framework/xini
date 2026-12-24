@@ -54,9 +54,12 @@ import com.intellij.openapi.actionSystem.impl.Utils;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ApplicationStarter;
 import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.command.CommandProcessor;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
+import com.intellij.openapi.editor.actionSystem.EditorActionManager;
+import com.intellij.openapi.editor.actionSystem.TypedAction;
 import com.intellij.openapi.editor.colors.TextAttributesKey;
 import com.intellij.openapi.editor.highlighter.EditorHighlighter;
 import com.intellij.openapi.editor.highlighter.EditorHighlighterFactory;
@@ -339,6 +342,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         this.checkTwoFiles(project, shared, reader);
         this.checkSpelling(project, shared);
         this.checkTyping(project, typed);
+        this.checkKeys(project, typed);
         this.checkRename(project, xini);
         this.checkUntouched(xini);
 
@@ -939,6 +943,35 @@ public final class LibraryIdeCheck implements ApplicationStarter {
             });
         }
         this.expect("the tree after each edit equals a fresh one", wrong.isEmpty(), wrong);
+    }
+
+    /**
+     * Checks that a closing bracket and Enter change their own line only, also after the server had time to answer.
+     *
+     * @param project project of the file
+     * @param typed file to edit
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkKeys(@NotNull final Project project, @NotNull final Path typed) throws Exception {
+        final VirtualFile file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(typed);
+        final Editor editor = openEditor(project, file);
+        final Document document = editor.getDocument();
+        final DataContext context = SimpleDataContext.builder().add(CommonDataKeys.PROJECT, project)
+                .add(CommonDataKeys.EDITOR, editor).add(CommonDataKeys.VIRTUAL_FILE, file).build();
+        ApplicationManager.getApplication().invokeAndWait(() -> {
+            WriteCommandAction.runWriteCommandAction(project, () -> document.setText("k   =   ${\n 1+1\n    "));
+            editor.getCaretModel().moveToOffset(document.getTextLength());
+            CommandProcessor.getInstance().executeCommand(project, () -> {
+                TypedAction.getInstance().actionPerformed(editor, '}', context);
+                EditorActionManager.getInstance().getActionHandler(IdeActions.ACTION_EDITOR_ENTER)
+                        .execute(editor, editor.getCaretModel().getCurrentCaret(), context);
+            }, "Keys", null);
+        });
+        // An edit by the server would answer an earlier request than these colours do.
+        this.expect("the server colours the text after the keys", await(() -> serverColours(project, editor).stream()
+                .anyMatch((@NotNull final String colour) -> colour.startsWith("k "))), "no colour");
+        final String text = read(document::getText);
+        this.expect("a bracket and Enter change their own line only", text.equals("k   =   ${\n 1+1\n}\n"), text);
     }
 
     /**

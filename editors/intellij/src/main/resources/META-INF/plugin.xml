@@ -63,5 +63,19 @@
                 implementation="de.splatgames.aether.xini.intellij.XiniDocLinks"/>
         <lang.foldingBuilder language="XINI"
                              implementationClass="de.splatgames.aether.xini.intellij.XiniLibraryFolding"/>
+        <lang.commenter language="XINI" implementationClass="de.splatgames.aether.xini.intellij.typing.XiniCommenter"/>
+        <lang.braceMatcher language="XINI"
+                           implementationClass="de.splatgames.aether.xini.intellij.typing.XiniBraceMatcher"/>
+        <lang.quoteHandler language="XINI"
+                           implementationClass="de.splatgames.aether.xini.intellij.typing.XiniQuoteHandler"/>
+        <lineIndentProvider implementation="de.splatgames.aether.xini.intellij.typing.XiniLineIndentProvider"/>
+        <enterBetweenBracesDelegate language="XINI"
+                implementationClass="de.splatgames.aether.xini.intellij.typing.XiniEnterBetweenBraces"/>
+        <enterHandlerDelegate implementation="de.splatgames.aether.xini.intellij.typing.XiniEnterInComment"
+                              order="first"/>
+        <typingActionsExtension implementation="de.splatgames.aether.xini.intellij.typing.XiniTypingActions"/>
+        <typedHandler implementation="de.splatgames.aether.xini.intellij.typing.XiniBracketHandler"/>
+        <backspaceHandlerDelegate implementation="de.splatgames.aether.xini.intellij.typing.XiniBackspaceHandler"/>
+        <copyPastePreProcessor implementation="de.splatgames.aether.xini.intellij.typing.XiniPasteHandler"/>
     </extensions>
 </idea-plugin>
