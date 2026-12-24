@@ -62,7 +62,8 @@ final class XiniValueSelection implements CommandListener {
     private static final Map<String, Pattern> VALUES = Map.of(
             "Add 'return' statement", Pattern.compile("return (.*);"),
             "Create ", Pattern.compile("(todo\\(\\))"),
-            "Add the missing ar", Pattern.compile("(todo\\(\\))"));
+            "Add the missing ar", Pattern.compile("(todo\\(\\))"),
+            "Change to `", Pattern.compile("(todo\\(\\))"));
 
     /**
      * What the running fix writes, or {@code null} while no such fix runs.
@@ -84,8 +85,7 @@ final class XiniValueSelection implements CommandListener {
     @Override
     public void commandStarted(@NotNull final CommandEvent event) {
         final String name = event.getCommandName();
-        final Pattern written = name == null ? null : VALUES.entrySet().stream()
-                .filter(fix -> name.startsWith(fix.getKey())).map(Map.Entry::getValue).findFirst().orElse(null);
+        final Pattern written = name == null ? null : written(name);
         if (written == null || this.watch != null) {
             return;
         }
@@ -120,6 +120,18 @@ final class XiniValueSelection implements CommandListener {
             editor.getCaretModel().moveToOffset(value.getEndOffset());
             editor.getSelectionModel().setSelection(value.getStartOffset(), value.getEndOffset());
         }
+    }
+
+    /**
+     * Says what the made-up value of a fix looks like.
+     *
+     * @param title the title of the fix, or the name of another command
+     * @return the pattern whose first group is the value, or {@code null} if the command is no such fix
+     */
+    @Nullable
+    static Pattern written(@NotNull final String title) {
+        return VALUES.entrySet().stream().filter(fix -> title.startsWith(fix.getKey())).map(Map.Entry::getValue)
+                .findFirst().orElse(null);
     }
 
     /**

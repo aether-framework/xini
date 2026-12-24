@@ -139,10 +139,10 @@ final class ProvenActions {
             final Change change = entry.getKey();
             final String type = change.type();
             if (type != null) {
-                if (!proof.time().begin() || !proof.yields(change.edits(), type)) {
+                if (!proof.yields(change.edits(), type)) {
                     continue;
                 }
-            } else if (change.title().startsWith(REMOVE) && (!proof.time().begin() || !proof.holds(change.edits()))) {
+            } else if (change.title().startsWith(REMOVE) && !proof.holds(change.edits())) {
                 continue;
             }
             final WorkspaceEdit.Builder edit = WorkspaceEdit.builder();

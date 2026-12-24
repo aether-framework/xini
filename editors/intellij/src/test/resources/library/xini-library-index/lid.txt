@@ -1,5 +1,5 @@
-xini-library-index	1	61	-1375932141
-d	0	type Box<T>
+xini-library-index	2	61	-1375932141
+d	0	{"kind":"type","signature":{"text":"type Box<T>","tokens":[]}}
 t	46	49	type	defaultLibrary
 l	46	49	xini:box	73	76
 h	46	49	0

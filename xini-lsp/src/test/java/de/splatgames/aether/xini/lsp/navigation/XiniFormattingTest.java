@@ -19,13 +19,19 @@ package de.splatgames.aether.xini.lsp.navigation;
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.ide.TextReplacement;
 import de.splatgames.aether.nodes.ide.format.FormattingOptions;
+import de.splatgames.aether.nodes.source.SourceUnit;
+import de.splatgames.aether.nodes.source.text.SourceText;
+import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.xini.lsp.XiniAnalysis;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -68,6 +74,77 @@ final class XiniFormattingTest {
         }
     }
 
+    @Test
+    @DisplayName("a selected line is formatted without the wrong lines around it")
+    void onlyTheSelectedLinesChange() {
+        final String text = "#xini 1\na   =   1\nb   =   2\nc   =   3\n";
+        assertThat(format(text, new TextRange(18, 22), FormattingOptions.defaults()))
+                .isEqualTo("#xini 1\na   =   1\nb = 2\nc   =   3\n");
+    }
+
+    @Test
+    @DisplayName("no selection of lines loses, doubles or moves a character")
+    void everySelectionKeepsTheCharacters() {
+        final String text = "#xini 1.1\n#scripts allow\nscript {\nfn a() -> int {\n1\n}\n          fn b() -> int {\n"
+                + "   2\n }\n}\n\n\n\n\nport   =   1\n[a]\nlist=[1,\n[2,3],\n4]\n   # end\n";
+        final String characters = text.replaceAll("\\s", "");
+        for (int start = 0; start < text.length(); start++) {
+            for (int end = start; end <= text.length(); end += 7) {
+                final String result = format(text, new TextRange(start, end), FormattingOptions.defaults());
+                assertThat(result.replaceAll("\\s", "")).as(start + ".." + end).isEqualTo(characters);
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("a selection changes nothing but the part it is in, and formatting the rest later gives the same file")
+    void selectionsInRandomFiles() {
+        final String[] parts = {"unit %s: long {\n  a = 1\n}\n", "unit %s: long {\n  a = 1\n  , b = 2\n}\n",
+                "unit %s: long { a = 1 }\n", "unit %s: long {\n  a = 1 // one\n  , b = 2 // two\n}\n",
+                "read-only secret %s = 1\n", "secret   read-only %s   =   'x, y'\n", "%s   =   [1,\n2]\n",
+                "%s = [ // c\n1\n, 2 ]\n", "%s = {a: 1,\nb: [\n1 ]}\n", "\n\n\n\n", "  # note, %s\n", "[%s]\n",
+                "script {\nfn %s(a: int,\nb: int) -> int { a }\n  struct S%s { a: int,\nb: int }\n}\n",
+                "unit %s: long {\n  a = # one\n    1\n}\n", "#if   A\n%s=1\n#endif\n"};
+        final Random random = new Random(20261224L);
+        for (int round = 0; round < 400; round++) {
+            final List<String> chosen = new ArrayList<>(List.of(random.nextBoolean() ? "#xini 1.0\n" : "#xini 1\n"));
+            for (int index = random.nextInt(2, 7); index > 0; index--) {
+                chosen.add(parts[random.nextInt(parts.length)].replace("%s", "K" + index));
+            }
+            final String text = String.join("", chosen);
+            final String whole = selected(text, null);
+            int start = 0;
+            for (final String part : chosen) {
+                final String before = text.substring(0, start);
+                final String after = text.substring(start + part.length());
+                for (int at = start; at < start + part.length(); at = text.indexOf('\n', at) + 1) {
+                    final String result = selected(text, new TextRange(at, at));
+                    // Empty lines around a part may be joined with those of the next one.
+                    if (!part.isBlank()) {
+                        assertThat(result).as("%s at %d", text, at).startsWith(before.stripTrailing())
+                                .endsWith(after.stripLeading());
+                    }
+                    assertThat(selected(result, null)).as("%s at %d gave %s", text, at, result).isEqualTo(whole);
+                }
+                start += part.length();
+            }
+        }
+    }
+
+    /**
+     * Formats a part of a text without a server.
+     *
+     * @param text the text
+     * @param range the selected part, or {@code null} for the whole text
+     * @return the text with the changes
+     */
+    @NotNull
+    private static String selected(@NotNull final String text, @Nullable final TextRange range) {
+        final String result = XiniFormatting.outcome(SourceUnit.standalone(SourceText.of("a.xini", text)),
+                range == null ? null : List.of(range), 4, true, Cancellation.none()).text();
+        return result == null ? text : result;
+    }
+
     /**
      * Formats a document and applies the edits.
      *
@@ -77,8 +154,22 @@ final class XiniFormattingTest {
      */
     @NotNull
     private static String format(@NotNull final String text, @NotNull final FormattingOptions options) {
+        return format(text, null, options);
+    }
+
+    /**
+     * Formats a document or a part of it and applies the edits.
+     *
+     * @param text document text
+     * @param range the selected part, or {@code null} for the whole document
+     * @param options editor options
+     * @return the formatted text
+     */
+    @NotNull
+    private static String format(@NotNull final String text, @Nullable final TextRange range,
+                                 @NotNull final FormattingOptions options) {
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
-            final List<TextReplacement> edits = fixture.analysis().format(fixture.file(), null, options,
+            final List<TextReplacement> edits = fixture.analysis().format(fixture.file(), range, options,
                     Cancellation.none());
             String result = text;
             for (final TextReplacement edit : edits.reversed()) {

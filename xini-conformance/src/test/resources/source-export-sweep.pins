@@ -112,6 +112,7 @@ refused tooling/quick-fix/arm-behind-a-mistake	XINI4102
 refused tooling/quick-fix/arm-in-the-middle	XINI4102
 refused tooling/quick-fix/arm-that-never-runs	XINI4102
 refused tooling/quick-fix/create-assigned-variable	XINI4102
+refused tooling/quick-fix/create-beside-a-pattern	XINI4102
 refused tooling/quick-fix/create-constant	XINI4102
 refused tooling/quick-fix/create-field	XINI4102
 refused tooling/quick-fix/create-function	XINI4102
@@ -119,7 +120,10 @@ refused tooling/quick-fix/create-function-without-a-result	XINI4102
 refused tooling/quick-fix/create-method	XINI4102
 refused tooling/quick-fix/create-struct	XINI4102
 refused tooling/quick-fix/create-variable	XINI4102
+refused tooling/quick-fix/create-variable-for-branches	XINI4102
 refused tooling/quick-fix/create-variant	XINI4102
+refused tooling/quick-fix/create-variant-behind-a-comment	XINI4102
+refused tooling/quick-fix/create-variant-with-arms	XINI4102
 refused tooling/quick-fix/create-without-a-type	XINI4102
 refused tooling/quick-fix/declared-type	XINI4102
 refused tooling/quick-fix/deprecated-key	XINI4102
@@ -128,6 +132,7 @@ refused tooling/quick-fix/extra-argument	XINI4102
 refused tooling/quick-fix/missing-argument	XINI4102
 refused tooling/quick-fix/similar-name	XINI4102
 refused tooling/quick-fix/similar-unit	XINI4102
+refused tooling/quick-fix/struct-literal-for-new	XINI4102
 refused tooling/quick-fix/type-of-another-language	XINI4102
 refused tooling/quick-fix/type-of-the-key-that-is-read	XINI4102
 refused tooling/quick-fix/unit-in-script	XINI4102
@@ -141,7 +146,7 @@ refused tooling/rename/field-shorthand	XINI4102
 refused tooling/rename/inactive-branch	XINI4102
 renamed core/quantity/modes-and-files/qualified-two-modules
 renamed script/quantity/types/files/nominal-key
-skipped load-errors 740
+skipped load-errors 742
 skipped not-loadable-by-the-facade 3
 skipped platform-or-forced-level 9
 undecided limits/max-file-bytes/at-limit

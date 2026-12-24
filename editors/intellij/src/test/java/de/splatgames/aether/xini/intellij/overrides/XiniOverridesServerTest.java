@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
  * Tests what the plugin takes from an answer about overridden keys.
@@ -69,6 +70,49 @@ class XiniOverridesServerTest {
 
         assertEquals(new KeyOverrides(true, List.of(new KeyOverrides.Key("a", new KeyOverrides.Place(0, 0, 0, 1),
                 List.of(new KeyOverrides.Target("file:///b.xini", 1, 2)), List.of()))), answer.read());
+    }
+
+    @Test
+    @DisplayName("and the one about uses keeps the usable places, marks the inactive ones and names the reason")
+    void readsUses() {
+        final XiniOverridesServer.UsesAnswer answer = new XiniOverridesServer.UsesAnswer();
+        answer.places = Arrays.asList(null, place("file:///a.xini", range(1, 0, 1, 4), true), place(null,
+                range(1, 0, 1, 4), false), place("file:///b.xini", null, false),
+                place("file:///b.xini", range(2, 5, 2, 9), false));
+        answer.reason = "`/huge.xini` cannot be read.";
+
+        assertEquals(new XiniOverridesServer.Uses(List.of(
+                new XiniOverridesServer.Use("file:///a.xini", 1, 0, 1, 4, true),
+                new XiniOverridesServer.Use("file:///b.xini", 2, 5, 2, 9, false)), "`/huge.xini` cannot be read."),
+                answer.read());
+        answer.complete = true;
+        assertNull(answer.read().reason());
+    }
+
+    @Test
+    @DisplayName("and an empty one about uses never reads as a name without uses")
+    void takesNoUsesAsIncomplete() {
+        assertEquals(new XiniOverridesServer.Uses(List.of(), "Not every file was searched, so uses may be missing."),
+                new XiniOverridesServer.UsesAnswer().read());
+    }
+
+    /**
+     * Fills a place of a name.
+     *
+     * @param uri address of the file
+     * @param range part of the file
+     * @param inactive whether it stands in an inactive branch
+     * @return the place
+     */
+    @NotNull
+    private static XiniOverridesServer.NamePlace place(@Nullable final String uri,
+                                                       @Nullable final XiniOverridesServer.Range range,
+                                                       final boolean inactive) {
+        final XiniOverridesServer.NamePlace place = new XiniOverridesServer.NamePlace();
+        place.uri = uri;
+        place.range = range;
+        place.inactive = inactive;
+        return place;
     }
 
     /**

@@ -139,7 +139,7 @@ class PluginDescriptorTest {
             "lang.syntaxHighlighterFactory, implementationClass, XiniHighlighterFactory",
             "lang.parserDefinition, implementationClass, lang.XiniParserDefinition",
             "psi.referenceContributor, implementation, XiniLibraryReferences",
-            "platform.backend.documentation.targetProvider, implementation, XiniLibraryDocumentation",
+            "psi.implicitReferenceProvider, implementation, XiniUses",
             "platform.backend.documentation.inlineDocumentationProvider, implementation, XiniInlineDocumentation",
             "platform.backend.documentation.linkHandler, implementation, XiniDocLinks",
             "lang.psiStructureViewFactory, implementationClass, structure.XiniStructureViewFactory",
@@ -184,6 +184,18 @@ class PluginDescriptorTest {
     }
 
     @Test
+    @DisplayName("library files and project files have one documentation each")
+    void documentations() throws Exception {
+        final NodeList nodes = plugin.getElementsByTagName("platform.backend.documentation.targetProvider");
+        final List<String> names = new ArrayList<>();
+        for (int index = 0; index < nodes.getLength(); index++) {
+            final String name = ((Element) nodes.item(index)).getAttribute("implementation");
+            names.add(Class.forName(name, false, PluginDescriptorTest.class.getClassLoader()).getSimpleName());
+        }
+        assertEquals(List.of("XiniLibraryDocumentation", "XiniDocumentation"), names);
+    }
+
+    @Test
     @DisplayName("library files and project files have one folding builder each")
     void foldingBuilders() throws Exception {
         final NodeList nodes = plugin.getElementsByTagName("lang.foldingBuilder");
@@ -200,7 +212,7 @@ class PluginDescriptorTest {
     }
 
     @Test
-    @DisplayName("the plugin listens for early navigation, made-up values of fixes and arriving XINI files")
+    @DisplayName("the plugin listens for early navigation, made-up values, a wish to format and new XINI files")
     void listeners() throws Exception {
         final NodeList listeners = plugin.getElementsByTagName("listener");
         final List<String> found = new ArrayList<>();
@@ -215,6 +227,8 @@ class PluginDescriptorTest {
                         + "de.splatgames.aether.xini.intellij.usages.XiniStartingNavigation",
                 "com.intellij.openapi.command.CommandListener "
                         + "de.splatgames.aether.xini.intellij.XiniValueSelection",
+                "com.intellij.openapi.actionSystem.ex.AnActionListener "
+                        + "de.splatgames.aether.xini.intellij.formatting.XiniAskedFormatting",
                 "com.intellij.openapi.vfs.newvfs.BulkFileListener "
                         + "de.splatgames.aether.xini.intellij.XiniLibraryPresence$Arrival"), found);
     }

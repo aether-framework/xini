@@ -25,10 +25,12 @@ import java.util.function.LongSupplier;
 /**
  * Tells how many changes one request may still check.
  *
- * <p>An editor asks at every move of the caret. So a request begins another check only when one that takes as long as
- * the longest load so far ends within 150 milliseconds of the start. The first check always runs, because without it a
- * long file would have no fix at all. Independent of the time, a request checks at most eight changes, and fewer in a
- * file of more than 500 lines.
+ * <p>The limit keeps an editor quick that asks at every move of the caret. It is not there to hide fixes: right after
+ * the start, when nothing is compiled yet, four checks in a short file take about 200 milliseconds. So a request begins
+ * another check only when one that takes as long as the last load ends within half a second of the start. The first
+ * check always runs, because without it a long file would have no fix at all. {@link CheckedChanges} remembers the
+ * results, so the next request at the same mistake goes on where this one stopped. Independent of the time, a request
+ * checks at most eight changes.
  *
  * <h2>Thread safety</h2>
  * An instance serves one request on one thread.
@@ -51,7 +53,7 @@ final class ProofTime {
     /**
      * Time after which no further check begins.
      */
-    private static final long LIMIT = TimeUnit.MILLISECONDS.toNanos(150);
+    private static final long LIMIT = TimeUnit.MILLISECONDS.toNanos(500);
 
     /**
      * The clock, in nanoseconds.
@@ -75,9 +77,9 @@ final class ProofTime {
     private boolean hasBegun;
 
     /**
-     * Duration of the longest load so far, or -1 before the first.
+     * Duration of the last load, or -1 before the first.
      */
-    private long longest = -1;
+    private long last = -1;
 
     /**
      * Starts the time of a request.
@@ -89,8 +91,8 @@ final class ProofTime {
     ProofTime(@NotNull final String text, @NotNull final LongSupplier clock) {
         this.clock = Objects.requireNonNull(clock, "clock");
         this.start = clock.getAsLong();
-        final long lines = Math.max(1, Objects.requireNonNull(text, "text").lines().limit(MAX_LINES + 1L).count());
-        this.left = (int) Math.min(MAX_PROOFS, MAX_LINES / lines);
+        this.left = Objects.requireNonNull(text, "text").lines().limit(MAX_LINES + 1L).count() > MAX_LINES
+                ? 0 : MAX_PROOFS;
     }
 
     /**
@@ -106,10 +108,10 @@ final class ProofTime {
      * Reports whether there is time for some more loads.
      *
      * @param loads the number of loads
-     * @return whether they end in time if each takes as long as the longest so far; {@code true} before the first load
+     * @return whether they end in time if each takes as long as the last one; {@code true} before the first load
      */
     boolean allows(final int loads) {
-        return this.longest < 0 || this.clock.getAsLong() - this.start + this.longest * loads <= LIMIT;
+        return this.last < 0 || this.clock.getAsLong() - this.start + this.last * loads <= LIMIT;
     }
 
     /**
@@ -150,6 +152,6 @@ final class ProofTime {
      * @param since the time before the load
      */
     void loaded(final long since) {
-        this.longest = Math.max(this.longest, this.clock.getAsLong() - since);
+        this.last = this.clock.getAsLong() - since;
     }
 }

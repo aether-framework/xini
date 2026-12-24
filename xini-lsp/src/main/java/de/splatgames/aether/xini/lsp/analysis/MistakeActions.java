@@ -163,7 +163,7 @@ final class MistakeActions {
             // the same change with another type, for the case that the first one does not fit
             final boolean isAnother = offered.entrySet().stream().anyMatch(one -> one.getValue().getFirst()
                     == solved.getFirst() && one.getKey().title().equals(proposal.title()));
-            if (!isAnother && (proposal.key() == null || !isMentioned.test(proposal.key())) && proof.time().begin()
+            if (!isAnother && (proposal.key() == null || !isMentioned.test(proposal.key()))
                     && proof.repairs(proposal.edits(), String.valueOf(solved.getFirst().diagnostic().code()))) {
                 offered.computeIfAbsent(proposal, _ -> new ArrayList<>()).addAll(solved);
             }

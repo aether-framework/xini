@@ -175,9 +175,12 @@ final class XiniQuickFixesTest {
                 .collect(Collectors.joining());
         final String text = HEAD + "script {\n" + functions + "}\n";
         try (XiniAnalysis open = XiniAnalysis.open(ROOT, text)) {
+            final List<String> first = actions(open, text, Set.of()).stream().map(CodeAction::title)
+                    .filter(title -> title.startsWith("Convert it with")).toList();
+            assertThat(first).hasSizeBetween(1, ProofTime.MAX_PROOFS);
+            // what is checked costs nothing the next time, so the next request reaches further
             assertThat(actions(open, text, Set.of())).extracting(CodeAction::title)
-                    .filteredOn(title -> title.startsWith("Convert it with"))
-                    .hasSizeBetween(1, ProofTime.MAX_PROOFS);
+                    .filteredOn(title -> title.startsWith("Convert it with")).hasSizeGreaterThan(first.size());
         }
     }
 
@@ -273,7 +276,11 @@ final class XiniQuickFixesTest {
             "script {\r\n    fn f() -> int {\r\n        total + 1\r\n    }\r\n}\r\n",
             "script { fn f() -> int { count } }\n", "a = ${ missing + 1 }\n",
             "script { fn f(a: int, b: int) -> int { a + b } }\nx = ${ f() }\n",
-            "script { struct P { w: int } }\na: int = ${ let p = P { w: 1 }; p.h + p.w }\n"})
+            "script { struct P { w: int } }\na: int = ${ let p = P { w: 1 }; p.h + p.w }\n",
+            "script { enum M { Fast } fn f(m: M) -> int { match m { M::Fast => 1 } }\n"
+                    + "fn g() -> M { M::Slow } }\n",
+            "script { fn f(n: int) -> int {\n    if n > 0 {\n        if n > 1 {\n            total = 1;\n"
+                    + "        } else {\n            total = 2;\n        }\n    }\n    total\n} }\n"})
     void selectsTheTodo(@NotNull final String body) {
         // a missing field is named as such only since the second version
         final String text = HEAD.replace("#xini 1", "#xini 1.1") + body;

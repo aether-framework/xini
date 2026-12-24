@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.lsp.navigation;
 import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.highlight.HighlightKind;
 import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
+import de.splatgames.aether.xini.lsp.internal.DocPage;
 import de.splatgames.aether.xini.script.type.BuiltinDeclaration;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -89,11 +90,12 @@ interface LibraryNames {
     /**
      * Describes a declaration as at its use in a configuration file.
      *
+     * @param context context of the request
      * @param declaration a declaration of this library
-     * @return Markdown, or {@code null} when its text is gone
+     * @return the page, or {@code null} when its text is gone
      */
     @Nullable
-    String hover(@NotNull final BuiltinDeclaration declaration);
+    DocPage hover(@NotNull final FeatureContext context, @NotNull final BuiltinDeclaration declaration);
 
     /**
      * Locates a declaration in the files of the host.

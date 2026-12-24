@@ -561,7 +561,8 @@ public final class XiniNodeFormatter implements NodeFormatter {
                            @NotNull final XiniKind kind) {
         if (node.elementCount() < 2
                 || !(node.element(0) instanceof final SyntaxToken open)
-                || !(node.element(node.elementCount() - 1) instanceof final SyntaxToken close)) {
+                || !(node.element(node.elementCount() - 1) instanceof final SyntaxToken close)
+                || !XiniKindSets.CLOSE_BRACKETS.contains(close.kind())) {
             return context.verbatim(node);
         }
         if (kind == XiniKind.UNIT_LIST && this.misplacedDoc(node)) {

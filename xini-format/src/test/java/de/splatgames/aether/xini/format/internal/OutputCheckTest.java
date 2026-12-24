@@ -86,6 +86,26 @@ final class OutputCheckTest {
     }
 
     @Test
+    @DisplayName("a comma added to a list without its closing bracket is a change")
+    void rejectsCommaInOpenList() {
+        assertThat(OutputCheck.tokensEquivalent(
+                parse("unit T: long {\n  t = 1\n"), parse("unit T: long {\n  t = 1,\n"),
+                true, true, false, Cancellation.NONE)).isFalse();
+    }
+
+    @Test
+    @DisplayName("unstable output is reported at the token in the input")
+    void reportsPlaceOfUnstableOutput() {
+        final XiniParse input = parse("a   =   1\nb   =   2\n");
+        final Diagnostic failure = OutputCheck.verify(input, parse("a = 1\nb = 2\n"), true, true, false,
+                "a = 1\nb = 2\n", "a = 1\nb =  2\n", Cancellation.NONE);
+
+        assertThat(failure).isNotNull();
+        assertThat(failure.code()).isEqualTo(XiniFormatCodes.NOT_IDEMPOTENT);
+        assertThat(failure.anchorSpan()).isEqualTo(Span.of(input.unit().id(), 18, 18));
+    }
+
+    @Test
     @DisplayName("moving a final INI EOF character behind a terminator preserves normalized tokens")
     void acceptsFinalIniEofCharacterPlacement() {
         final XiniParse before = XiniLanguage.ini().parse(
@@ -131,7 +151,7 @@ final class OutputCheckTest {
 
         assertThat(failure).isNotNull();
         assertThat(failure.code()).isEqualTo(XiniFormatCodes.DIAGNOSTICS_CHANGED);
-        assertThat(failure.anchorSpan()).isEqualTo(Span.of(input.unit().id(), 0, 0));
+        assertThat(failure.anchorSpan()).isEqualTo(Span.of(input.unit().id(), 34, 34));
     }
 
     @Test

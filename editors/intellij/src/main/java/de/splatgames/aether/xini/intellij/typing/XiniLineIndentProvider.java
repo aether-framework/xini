@@ -22,6 +22,7 @@ import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.highlighter.HighlighterIterator;
 import com.intellij.openapi.project.Project;
 import com.intellij.psi.TokenType;
+import com.intellij.psi.codeStyle.joinLines.JoinedLinesSpacingCalculator;
 import com.intellij.psi.codeStyle.lineIndent.LineIndentProvider;
 import com.intellij.util.text.CharArrayUtil;
 import de.splatgames.aether.xini.intellij.lang.XiniElementTypes;
@@ -31,7 +32,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Says how far a new line is indented.
+ * Says how far a new line is indented, and how many blanks stand between two lines that Backspace joins.
  *
  * <p>Only brackets and the beginning of a text block change the indentation. Everywhere else the new line keeps that of
  * the line above, because a deeper line below a plain value would continue the value.
@@ -39,7 +40,7 @@ import org.jetbrains.annotations.Nullable;
  * @author Erik Pförtner
  * @since 0.2.0
  */
-public final class XiniLineIndentProvider implements LineIndentProvider {
+public final class XiniLineIndentProvider implements LineIndentProvider, JoinedLinesSpacingCalculator {
 
     /**
      * Number of quotes at the beginning of a text block.
@@ -95,6 +96,34 @@ public final class XiniLineIndentProvider implements LineIndentProvider {
             return opener < 0 ? DO_NOT_ADJUST : XiniTypingContext.indentOfLine(document, opener);
         }
         return below(editor, before);
+    }
+
+    /**
+     * Returns the number of blanks between the end of a line and the text of the next one when both become one line.
+     *
+     * @param project project of the editor
+     * @param editor editor with XINI
+     * @param language language at the caret, or {@code null}
+     * @param offset offset of the first text of the second line, or of its end when it has none
+     * @return 0 at the end of a line, inside round and square brackets, in an empty pair, and in front of a sign that
+     *         follows its word directly, otherwise 1
+     */
+    @Override
+    public int getJoinedLinesSpacing(@NotNull final Project project, @NotNull final Editor editor,
+                                     @Nullable final Language language, final int offset) {
+        final CharSequence text = editor.getDocument().getCharsSequence();
+        final int last = CharArrayUtil.shiftBackward(text, offset - 1, " \t\n");
+        if (last < 0 || offset >= text.length() || text.charAt(offset) == '\n') {
+            return 0;
+        }
+        final XiniKind before = XiniTypingContext.kindAt(editor, last);
+        final XiniKind behind = XiniTypingContext.kindAt(editor, offset);
+        final boolean closes = XiniTypingContext.isCloser(behind);
+        final boolean together = before == XiniKind.L_PAREN || before == XiniKind.L_BRACKET || before == XiniKind.DOT
+                || behind == XiniKind.DOT || behind == XiniKind.COMMA || behind == XiniKind.SEMI
+                || closes && (XiniTypingContext.isOpener(before)
+                || XiniTypingContext.shapeOf(behind) != XiniKind.R_BRACE);
+        return together ? 0 : 1;
     }
 
     /**

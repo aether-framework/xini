@@ -181,8 +181,9 @@ final class LibrarySourceTreeTest {
                     OPTION + " pub enum Option<T> { Some(T), None");
             assertThat(target(fixture, list, "[List::push", 8, list)).isEqualTo(LIST + " fn push");
             assertThat(target(fixture, list, "[Option::ok_or", 10, moved)).isNull();
-            assertThat(hover(fixture, list.indexOf("[Option::or_error") + 10)).startsWith("```xini\nfn or_error<U>(")
-                    .endsWith("Since XINI 1.0, declared in `xini:prelude/outcome/option`");
+            assertThat(hover(fixture, list.indexOf("[Option::or_error") + 10))
+                    .startsWith("xini:prelude › outcome › option\n\n```xini\nfn or_error<U>(")
+                    .endsWith("\n\n*Since XINI 1.0*");
         }
     }
 
@@ -194,13 +195,17 @@ final class LibrarySourceTreeTest {
         try (XiniAnalysis fixture = open(ROOT + "prelude/core/any.xini", any, tree())) {
             assertThat(codes(fixture)).isEmpty();
             assertThat(hover(fixture, any.indexOf("fn hello") + 4)).isEqualTo("""
+                    xini:prelude › core › any
+
                     ```xini
                     fn hello(self) -> Any
                     ```
 
+                    ---
+
                     Says `Any::hello`.
 
-                    Since XINI 1.1, declared in `xini:prelude/core/any`""");
+                    *Since XINI 1.1*""");
             assertThat(target(fixture, any, "[Any::hello", 7, any))
                     .isEqualTo(ROOT + "prelude/core/any.xini fn hello");
         }

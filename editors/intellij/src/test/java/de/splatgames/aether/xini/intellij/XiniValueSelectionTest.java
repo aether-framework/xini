@@ -54,4 +54,15 @@ class XiniValueSelectionTest {
         assertEquals(new TextRange(21, 27), value);
         assertNull(XiniValueSelection.value(text, List.of(new TextRange(10, 12)), written));
     }
+
+    @Test
+    @DisplayName("is looked for after every fix that writes todo()")
+    void titles() {
+        for (final String title : List.of("Create variant 'Slow' in 'M' and the missing arms",
+                "Add the missing argument as `todo()`", "Change to `Zed { a: 1, b: todo() }`")) {
+            final Pattern written = XiniValueSelection.written(title);
+            assertEquals("(todo\\(\\))", written == null ? null : written.pattern(), title);
+        }
+        assertNull(XiniValueSelection.written("Remove unused 'a'"));
+    }
 }

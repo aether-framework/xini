@@ -260,7 +260,7 @@ public final class XiniInlineDocumentation implements InlineDocumentationProvide
             final VirtualFile opened = this.file.getOriginalFile().getVirtualFile();
             final String address = opened == null ? null : XiniLibrary.address(opened);
             return address == null ? null
-                    : new XiniLibraryDocumentation.Target(this.file.getProject(), address, "", null);
+                    : new XiniDocTarget(this.file.getProject(), address, null, null);
         }
     }
 }

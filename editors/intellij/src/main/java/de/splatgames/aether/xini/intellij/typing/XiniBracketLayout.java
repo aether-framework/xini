@@ -76,7 +76,12 @@ final class XiniBracketLayout {
         }
         final int spare = spareClosers(editor, opener, shape);
         if (spare > 0) {
-            return openersBefore(editor, opener, shape, spare) < spare;
+            if (openersBefore(editor, opener, shape, spare) < spare) {
+                return true;
+            }
+            // In a text with all its brackets an outer block may end on a line that is not indented.
+            final int counted = closerInCompleteText(editor, opener);
+            return counted >= 0 && document.getLineNumber(counted) == document.getLineNumber(opener);
         }
         final int closer = closerBelow(editor, opener, shape);
         final int counted = closerInCompleteText(editor, opener);
@@ -150,14 +155,38 @@ final class XiniBracketLayout {
      */
     static int statement(@NotNull final Editor editor, final int opener) {
         final Document document = editor.getDocument();
-        final HighlighterIterator tokens = XiniTypingContext.tokensAt(editor, opener);
-        int place = opener;
-        int closed = 0;
-        boolean continued = false;
         if (XiniTypingContext.isFirstOnLine(document, opener)) {
             return opener;
         }
+        final HighlighterIterator tokens = XiniTypingContext.tokensAt(editor, opener);
         tokens.retreat();
+        return beginning(document, tokens, opener);
+    }
+
+    /**
+     * Finds the beginning of the statement that ends with a token.
+     *
+     * @param editor editor with XINI
+     * @param last start of the token
+     * @return an offset in the first line of the statement
+     */
+    static int statementOf(@NotNull final Editor editor, final int last) {
+        return beginning(editor.getDocument(), XiniTypingContext.tokensAt(editor, last), last);
+    }
+
+    /**
+     * Goes back to the beginning of a statement.
+     *
+     * @param document text
+     * @param tokens tokens of the editor at the last one that may belong to the statement; moved
+     * @param end offset in the last line of the statement
+     * @return an offset in the first line of the statement
+     */
+    private static int beginning(@NotNull final Document document, @NotNull final HighlighterIterator tokens,
+                                 final int end) {
+        int place = end;
+        int closed = 0;
+        boolean continued = false;
         for (int count = 0; count < XiniTypingContext.MAX_TOKENS && !tokens.atEnd(); count++, tokens.retreat()) {
             final XiniKind kind = XiniTypingContext.kindAt(tokens);
             if (XiniElementTypes.WHITE_SPACE.contains(tokens.getTokenType())

@@ -16,10 +16,12 @@
 
 package de.splatgames.aether.xini.intellij;
 
+import com.intellij.openapi.extensions.ExtensionPointName;
 import com.intellij.openapi.extensions.PluginAware;
 import com.intellij.openapi.extensions.PluginDescriptor;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.platform.lsp.api.LspClientManager;
 import com.intellij.platform.lsp.api.LspIntegrationProvider;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -42,6 +44,13 @@ import java.util.Objects;
  * @see LspIntegrationProvider
  */
 public final class XiniLspIntegrationProvider implements LspIntegrationProvider, PluginAware {
+
+    /**
+     * Point at which the platform holds the one instance that knows the installation directory.
+     */
+    @NotNull
+    private static final ExtensionPointName<LspIntegrationProvider> EXTENSIONS =
+            ExtensionPointName.create("com.intellij.platform.lsp.integrationProvider");
 
     /**
      * Plugin installation directory injected by the extension framework before file-open callbacks.
@@ -84,6 +93,22 @@ public final class XiniLspIntegrationProvider implements LspIntegrationProvider,
         if (XiniClientDescriptor.supports(file)) {
             clientStarter.ensureClientStarted(new XiniClientDescriptor(project, this.pluginDirectory));
             XiniLibraryPresence.of(project).show();
+        }
+    }
+
+    /**
+     * Starts the language server of a project that shows no XINI file. The platform does nothing when one runs or when
+     * the project is not trusted.
+     *
+     * @param project the project
+     * @since 0.2.0
+     */
+    static void start(@NotNull final Project project) {
+        final XiniLspIntegrationProvider provider =
+                EXTENSIONS.findExtension(XiniLspIntegrationProvider.class);
+        if (provider != null) {
+            LspClientManager.getInstance(project).ensureClientStarted(XiniLspIntegrationProvider.class,
+                    new XiniClientDescriptor(project, provider.pluginDirectory));
         }
     }
 }

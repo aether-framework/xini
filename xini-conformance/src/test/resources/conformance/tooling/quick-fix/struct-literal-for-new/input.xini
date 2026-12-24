@@ -1,0 +1,6 @@
+#xini 1
+#scripts allow
+script {
+    struct Zed { a: int, b: string }
+}
+a: int = ${ let z = Zed::<|>new(1); z.a }

@@ -26,6 +26,7 @@ import de.splatgames.aether.nodes.syntax.SyntaxTrivia;
 import de.splatgames.aether.xini.format.diagnostic.XiniFormatCodes;
 import de.splatgames.aether.xini.syntax.XiniParse;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import de.splatgames.aether.xini.syntax.kind.XiniKindSets;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
@@ -36,9 +37,12 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.NavigableMap;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TreeMap;
 
 /**
@@ -116,10 +120,16 @@ public final class OutputCheck {
             return diagnostic(XiniFormatCodes.TOKENS_CHANGED, span);
         }
         if (!diagnosticMultiset(input, cancellation).equals(diagnosticMultiset(output, cancellation))) {
-            return diagnostic(XiniFormatCodes.DIAGNOSTICS_CHANGED, Span.of(input.unit().id(), 0, 0));
+            return diagnostic(XiniFormatCodes.DIAGNOSTICS_CHANGED, Span.empty(input.unit().id(),
+                    changedDiagnostic(input, output, expected, actual, cancellation)));
         }
         if (!once.equals(twice)) {
-            return diagnostic(XiniFormatCodes.NOT_IDEMPOTENT, Span.of(input.unit().id(), 0, 0));
+            int same = 0;
+            while (same < Math.min(once.length(), twice.length()) && once.charAt(same) == twice.charAt(same)) {
+                same++;
+            }
+            return diagnostic(XiniFormatCodes.NOT_IDEMPOTENT, Span.empty(input.unit().id(),
+                    start(expected, tokenAt(starts(actual, cancellation), same))));
         }
         return null;
     }
@@ -225,6 +235,10 @@ public final class OutputCheck {
      */
     private static boolean pushCanonicalUnitList(@NotNull final SyntaxNode node, @NotNull final Deque<Object> stack,
                                                  @NotNull final Cancellation cancellation) {
+        if (!(node.element(node.elementCount() - 1) instanceof final SyntaxToken close)
+                || !XiniKindSets.CLOSE_BRACKETS.contains(close.kind())) {
+            return false;
+        }
         int lastEntry = -1;
         for (int index = 0; index < node.elementCount(); index++) {
             cancellation.checkCancelled();
@@ -339,6 +353,98 @@ public final class OutputCheck {
             counts.merge(id, 1, Integer::sum);
         }
         return Map.copyOf(counts);
+    }
+
+    /**
+     * Finds the place in the input of the first finding that only one of two parses has.
+     *
+     * @param input original parse
+     * @param output parse of the formatted text
+     * @param expected normalized tokens of the original parse
+     * @param actual the equal tokens of the formatted text
+     * @param cancellation token checked for every finding
+     * @return an offset in the input
+     */
+    private static int changedDiagnostic(@NotNull final XiniParse input, @NotNull final XiniParse output,
+                                         @NotNull final List<TokenValue> expected,
+                                         @NotNull final List<TokenValue> actual,
+                                         @NotNull final Cancellation cancellation) {
+        final Set<Map.Entry<String, Integer>> before = findings(input, expected, cancellation);
+        final Set<Map.Entry<String, Integer>> after = findings(output, actual, cancellation);
+        int first = Integer.MAX_VALUE;
+        for (final Map.Entry<String, Integer> finding : before) {
+            first = after.contains(finding) ? first : Math.min(first, finding.getValue());
+        }
+        for (final Map.Entry<String, Integer> finding : after) {
+            first = before.contains(finding) ? first : Math.min(first, finding.getValue());
+        }
+        return first == Integer.MAX_VALUE ? 0 : start(expected, first);
+    }
+
+    /**
+     * Returns the findings of a parse by code and token.
+     *
+     * @param parse the parse
+     * @param tokens its normalized tokens
+     * @param cancellation token checked for every finding
+     * @return each code with the index of the token that it stands at
+     */
+    @NotNull
+    private static Set<Map.Entry<String, Integer>> findings(@NotNull final XiniParse parse,
+                                                            @NotNull final List<TokenValue> tokens,
+                                                            @NotNull final Cancellation cancellation) {
+        final Set<Map.Entry<String, Integer>> findings = new HashSet<>();
+        final NavigableMap<Integer, Integer> starts = starts(tokens, cancellation);
+        for (final Diagnostic diagnostic : parse.diagnostics()) {
+            cancellation.checkCancelled();
+            final Span span = diagnostic.anchorSpan();
+            findings.add(Map.entry(diagnostic.code() == null ? "<uncoded>" : diagnostic.code().id(),
+                    span == null ? 0 : tokenAt(starts, span.start())));
+        }
+        return findings;
+    }
+
+    /**
+     * Returns the tokens by their place.
+     *
+     * @param tokens normalized tokens
+     * @param cancellation token checked for every token
+     * @return the index of each token by its offset, without the added comma of a unit, which has no place
+     */
+    @NotNull
+    private static NavigableMap<Integer, Integer> starts(@NotNull final List<TokenValue> tokens,
+                                                         @NotNull final Cancellation cancellation) {
+        final NavigableMap<Integer, Integer> starts = new TreeMap<>();
+        for (int index = 0; index < tokens.size(); index++) {
+            cancellation.checkCancelled();
+            if (!tokens.get(index).span().isEmpty()) {
+                starts.put(tokens.get(index).span().start(), index);
+            }
+        }
+        return starts;
+    }
+
+    /**
+     * Finds the token at an offset.
+     *
+     * @param starts the tokens by their place
+     * @param offset offset in their text
+     * @return index of the last token that does not start behind the offset, or 0
+     */
+    private static int tokenAt(@NotNull final NavigableMap<Integer, Integer> starts, final int offset) {
+        final Map.Entry<Integer, Integer> token = starts.floorEntry(offset);
+        return token == null ? 0 : token.getValue();
+    }
+
+    /**
+     * Returns where a token starts.
+     *
+     * @param tokens normalized tokens
+     * @param index index of the token
+     * @return its offset, or 0 when there is no such token
+     */
+    private static int start(@NotNull final List<TokenValue> tokens, final int index) {
+        return index < tokens.size() ? tokens.get(index).span().start() : 0;
     }
 
     /**

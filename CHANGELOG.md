@@ -53,13 +53,18 @@ change what is marked experimental; each such change is listed here with the ste
 - A name that a script uses and nobody declares always gets fixes: create the local variable, parameter, constant, key
   or function, for a type the struct, enum, type alias or quantity type, and the missing variant, field or method of a
   type in the same file. The spelling decides the order, so `MAX_SPEED` begins with the constant. A similar name that
-  exists stands above all of these. The types come from the place, else the type is `int`.
-- More fixes for *Alt+Enter*: create the enum of a key from its value; add the missing argument or remove the one too
-  many; give a declaration the type of its value; move a `unit` out of `script { }`; write `s` for `5sec`; remove a
-  match arm that never runs or the second line of a key; use the key that a deprecation recommends; write `string` for
-  `String`. The editor applies each in memory first, in files of up to 4,000 lines, and offers it only when the mistake
-  is gone, no new one has come, and all other keys keep their modifiers and declared types. This takes about 150 ms at
-  most: the first change is always checked, and what does not fit in the rest of the time is not offered. New code
+  exists stands above all of these. The types come from the place, else the type is `int`. A variable that a loop or
+  several branches write to is declared in front of them, and a comment stays with what it describes. A new variant
+  also adds the arm that a `match` lacks then, a method that `string` does not have becomes a function that takes the
+  value, and `Zed::new(1)` becomes `Zed { a: 1 }`.
+- An unknown type of a key gets the fix that fits its value: a similar type, a new enum for a word, a new quantity type
+  for `5km`, and `int` for `1`, because a struct or an enum cannot hold a number.
+- More fixes for *Alt+Enter*: add the missing argument or remove the one too many; give a declaration the type of its
+  value; move a `unit` out of `script { }`; write `s` for `5sec`; remove a match arm that never runs or the second line
+  of a key; use the key that a deprecation recommends; write `string` for `String`. The editor applies each in memory
+  first, in files of up to 4,000 lines, and offers it only when the mistake is gone, no new one has come, and all other
+  keys keep their modifiers and declared types. A request takes about half a second at most: the first change is always
+  checked, and what does not fit in the rest of the time comes with the next request at the same place. New code
   contains `todo()` where you decide, for a value and for a body, and the first `todo()` is selected. A `unit` takes its
   comments along. Where another file
   of the workspace includes this one and names the key, function or constant, open or closed, a fix that would change
@@ -85,6 +90,14 @@ change what is marked experimental; each such change is listed here with the ste
   conditions, values such as `${SLOW}` and the scripts of that file. A symbol does not cross an `#include`, so other
   files stay as they are. A symbol that only the application or XINI sets cannot be renamed, and neither can one that a
   script reads in an inactive `#if` branch, because the name may mean something else there.
+- *Reformat Code* in IntelliJ IDEA lays out a XINI file; until now it always said the file was formatted already. It
+  works for the whole file and for selected lines, in the dialog, for folders, on save and before a commit, with the
+  indentation of your code style and of `.editorconfig`. Undo takes one step and the caret stays at its text. Where a
+  syntax error keeps lines as they are, a message names its line. A selection changes only the selected lines in every
+  editor. Scripts are laid out whether `#scripts` allows them to run or not, and a `#xini` line with only blanks in front
+  of it moves to the start of the file.
+- The formatter no longer gives up on a whole file because of one comment without a safe place: it keeps that declaration
+  as it is, formats the rest and reports `XINI7008`. A unit without its closing brace no longer gets a comma.
 - Inlay hints in scripts: a number, text or `true` in a call shows the name of its parameter, `spawn(count: 3, loud: true)`,
   and a `let` shows its type where the value does not say it. Functions with one parameter and those of the language
   show no names. A third kind shows an amount in the base unit, `5minute = 6000 t`, and is off by default. The settings
@@ -109,6 +122,12 @@ change what is marked experimental; each such change is listed here with the ste
   as a link.
 - Documentation comments have the colour of documentation. IntelliJ IDEA has the entry *Documentation comment* for them
   under *Color Scheme | XINI*.
+- The documentation of a name begins with the module, section, type or script that holds it and its declaration in the
+  colours of the language, without a word such as "function" in front of it. Below stand your documentation comment and
+  then the facts with a label each: the parameters, the result, the value, the type when the
+  file does not write it, the units and what the entry overrides. A long declaration has one parameter on each line.
+  Other editors can ask the language server for the same parts as data with the request `xini/documentation`, which the
+  capability `experimental.xiniDocumentation` announces.
 - Hovering a built-in name shows its declaration, its documentation, its cost and the XINI version that added it. Types
   behind a key, such as `port: u16`, answer too, also in files without scripts.
 - The documentation of the XINI library names its authors. Hovering a library module, such as `clock` in
@@ -131,8 +150,9 @@ change what is marked experimental; each such change is listed here with the ste
 - Built-in names have their own colour in scripts, so they differ from functions the file declares itself.
 - Fields, methods, variants, local variables and modules in scripts answer: hovering shows the type or the signature,
   *Go to definition* opens the declaration, and *Find usages* lists every use, also across files and in files that are
-  not open. When the workspace is too large to search all of it, a name for which nothing was found gives an error and
-  not an empty list.
+  not open. Uses in an `#if` branch that is not active count too, and so do uses in a value that a later line of the
+  file replaces. When a file cannot be read or the workspace is too large to search all of it, you get what was found.
+  Other editors can ask with the request `xini/uses`, whose answer says whether a use may be missing and why.
 - A type of the file that has the name of a built-in type, such as `List`, has the colour, the hover text and the
   definition of the file's own type. At a declaration, an import or a unit with the name of something in the library, the
   hint `XINI7205` says so and shows the path of the one in the library. A name that the file rejected, such as an import
@@ -140,11 +160,13 @@ change what is marked experimental; each such change is listed here with the ste
 - Fields of structs and enum variants have a colour entry of their own, so a colour scheme can tell them from keys.
 - *Go to Declaration* in IntelliJ IDEA works in both directions, as in Java: from a use to the declaration, and on the
   declared name itself to its uses, also in files that are not open. One use opens at once. Asked right after a file is
-  opened, it waits for the language server.
+  opened, it waits for the language server. When uses may be missing, a message says why, and the *Find* window lists
+  uses in inactive branches in a group of their own.
 - Typing in IntelliJ IDEA works as in Java. Comment actions write `;` in data and `//` or `/* */` in scripts. Brackets and
   quotes close themselves, and a third quote opens a text block. Enter indents between brackets and continues comments,
   and a closing bracket moves below the line that it closes. Backspace takes a pair back, and lines pasted into a comment
-  stay in the comment.
+  stay in the comment. In front of a `{` or a statement that slipped to a deeper line, Backspace first goes back to the
+  indentation of the line above and then joins the two lines.
 - IntelliJ IDEA knows the structure of XINI files: the plugin reads them with XINI's own parser. Problems and navigation
   still come from the language server.
 - *Extend Selection* in IntelliJ IDEA grows from a name over the expression, the statement and the block to the whole

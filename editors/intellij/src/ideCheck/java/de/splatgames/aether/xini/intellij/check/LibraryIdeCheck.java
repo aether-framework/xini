@@ -362,7 +362,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
     }
 
     /**
-     * Checks Rename, the hints in a line, the parameters of a call and a search without a server.
+     * Checks Rename, Reformat Code, the hints in a line, the parameters of a call and a search without a server.
      *
      * @param directory empty directory for the project
      * @throws Exception if the IDE cannot open a project or answer a question
@@ -375,6 +375,10 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         final RenameChecks rename =
                 new RenameChecks(this, project, Files.createDirectories(folder.resolve("rename")));
         CheckClock.step("rename", rename::check);
+        final FormattingChecks formatting =
+                new FormattingChecks(this, project, Files.createDirectories(folder.resolve("layout")));
+        CheckClock.step("formatting", formatting::check);
+        CheckClock.step("formatting without the server", formatting::checkWithoutServer);
         CheckClock.step("a search without the server", () ->
                 new UsageChecks(this, project, Files.createDirectories(folder.resolve("uses"))).checkWithoutServer());
         CheckClock.step("a rename without the server", rename::checkWithoutServer);
@@ -428,6 +432,8 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         CheckClock.step("colours", () -> new ColourChecks(this).check(project, folder));
         final OverrideChecks overrides = new OverrideChecks(this);
         CheckClock.step("overrides", () -> overrides.check(project, folder));
+        CheckClock.step("documentation", () -> new HoverChecks(this).check(project, folder,
+                directory.resolveSibling("pictures")));
         CheckClock.step("keys", () -> this.checkKeys(project,
                 Files.writeString(folder.resolve("config/typed.xini"), TYPED)));
         CheckClock.step("a renamed file", () -> this.checkRename(project, folder));
@@ -917,9 +923,11 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         final PsiFile source = read(() -> PsiManager.getInstance(project).findFile(file));
         for (final String[] entry : new String[][]{{"[server]", "Where the shop listens."},
                 {"port:", "Port of the shop"}, {"hosts", "Opens "}}) {
-            final String hover = documentation(source, CONFIGURATION.indexOf(entry[0]) + 1, "Lsp");
+            final String hover = documentation(source, CONFIGURATION.indexOf(entry[0]) + 1, "XiniDocumentation");
+            // The icon of the file at the foot is the only picture; a comment cannot add one.
+            final String foreign = hover.replace("<div class=\"bottom\"><img src=\"data:image/svg+xml;base64,", "");
             this.expect("the hover of " + entry[0] + " has its documentation", hover.contains(entry[1])
-                    && !hover.contains("href=\"javascript") && !hover.contains("<img"), hover);
+                    && !hover.contains("href=\"javascript") && !foreign.contains("<img"), hover);
         }
     }
 
