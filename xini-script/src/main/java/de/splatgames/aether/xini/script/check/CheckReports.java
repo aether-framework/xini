@@ -267,6 +267,22 @@ final class CheckReports {
     }
 
     /**
+     * Reports {@code XINI2325}.
+     *
+     * @param span span of the closing brace of the body
+     * @param expected display name of the result type
+     */
+    void missingReturn(@NotNull final Span span, @NotNull final String expected) {
+        if (this.reserve()) {
+            final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.MISSING_RETURN,
+                            XiniScriptCodes.MISSING_RETURN.message())
+                    .primary(span, null);
+            this.explain(builder, new Repair("add `return` with a value of type `" + expected + "`"));
+            this.emit(builder.build());
+        }
+    }
+
+    /**
      * Reports {@code XINI2301}.
      *
      * @param span span of the offending expression

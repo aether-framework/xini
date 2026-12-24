@@ -509,6 +509,7 @@ stable public enum de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes i
     constant CHAR_LENGTH
     constant NOT_AN_INTEGER
     constant MALFORMED_UNIT_LITERAL
+    constant MISSING_RETURN
     constant NON_EXHAUSTIVE_MATCH
     constant UNREACHABLE_ARM
     constant REFUTABLE_PATTERN

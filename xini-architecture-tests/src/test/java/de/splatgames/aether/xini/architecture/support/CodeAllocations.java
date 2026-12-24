@@ -299,7 +299,7 @@ public final class CodeAllocations {
                         range(2_208, 2_210, "script language: lexing, names, types, checks"),
                         range(2_211, 2_212, "script language: lexing, names, types, checks"),
                         range(2_300, 2_321, "script language: lexing, names, types, checks"),
-                        range(2_322, 2_324, "script language: lexing, names, types, checks"),
+                        range(2_322, 2_325, "script language: lexing, names, types, checks"),
                         range(2_401, 2_408, "script language: lexing, names, types, checks"),
                         range(2_501, 2_507, "script language: lexing, names, types, checks"),
                         range(2_510, 2_510, "script language: lexing, names, types, checks"),

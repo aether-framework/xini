@@ -289,6 +289,10 @@ public final class TypeChecker {
      * Whether a body was checked already.
      */
     private boolean used;
+    /**
+     * Block or line of the function being checked, or {@code null} outside one.
+     */
+    @Nullable private SyntaxNode functionBody;
 
     /**
      * Stores the environment.
@@ -654,6 +658,7 @@ public final class TypeChecker {
         this.flow.begin(FlowTyping.Owner.FUNCTION, result);
         // the value of a body that was not read, or that leaves early without one, does not give the result type
         final SyntaxNode read = block != null ? block.syntax() : line != null ? line.syntax() : null;
+        this.functionBody = read;
         final Inference.Style style = written || read != null && unfinished(read) ? Inference.Style.MISMATCH
                 : Inference.Style.RESULT;
         final Draft body;
@@ -1161,8 +1166,13 @@ public final class TypeChecker {
             case final TemplateExprView template -> this.data.template(template, span);
             case final FieldExprView field -> this.members.field(field, span, expected, this.takePartner(span));
             case final IndexExprView index -> this.members.index(index, span);
-            case final BlockExprView block ->
-                    this.block(block.statements(), block.tail(), span, expected, false);
+            case final BlockExprView block -> {
+                final Draft node = this.block(block.statements(), block.tail(), span, expected, false);
+                // what the parser could not read may have been the value, and it was reported already
+                node.closing = unfinished(block.syntax()) ? null : BlockValues.closingBrace(block.syntax());
+                node.result = BlockValues.givesResult(block.syntax(), this.functionBody);
+                yield node;
+            }
             case final IfExprView conditional -> this.conditional(conditional, span, expected);
             case final MatchExprView match -> this.matches.match(match, span, expected);
             case final CallExprView call -> this.paths.call(call, span, expected);
@@ -1819,8 +1829,21 @@ public final class TypeChecker {
                 node.children.add(draft);
             }
         }
+        Draft value = null;
         if (tail != null) {
-            final Draft value = this.expression(tail, expected);
+            if (BlockValues.isStatement(tail) && this.wantsValue(expected)) {
+                // checked against the expected type it would be marked as a whole; the block lacks the value
+                final Draft inferred = this.infer(tail);
+                if (this.inference.resolve(inferred.type).form() == CheckType.Form.NEVER) {
+                    value = inferred;
+                } else {
+                    node.children.add(Draft.with(Draft.Kind.EXPR, tail.syntax().span(), CheckType.UNIT, inferred));
+                }
+            } else {
+                value = this.expression(tail, expected);
+            }
+        }
+        if (value != null) {
             node.children.add(value);
             node.flag = true;
             node.type = value.type;
@@ -1842,6 +1865,20 @@ public final class TypeChecker {
         }
         this.scopes.close();
         return node;
+    }
+
+    /**
+     * Tells whether an expectation asks for a value other than {@code ()}.
+     *
+     * @param expected the expectation
+     * @return {@code true} for a known type that is neither {@code ()} nor poisoned
+     */
+    private boolean wantsValue(@NotNull final Expectation<CheckType> expected) {
+        if (!(expected instanceof final Expectation.Check<CheckType> check)) {
+            return false;
+        }
+        final CheckType wanted = this.inference.resolve(check.expected());
+        return wanted.form() != CheckType.Form.UNIT && !wanted.hasError();
     }
 
     /**
