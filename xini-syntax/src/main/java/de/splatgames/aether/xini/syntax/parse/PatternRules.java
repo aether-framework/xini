@@ -215,7 +215,8 @@ final class PatternRules extends ParserBase<XiniKind> {
         final int afterName = qualifier >= 0 ? this.afterQualifiedName(qualifier) : this.context.next(start);
         final XiniKind following = this.context.kindAt(afterName);
         final boolean named = qualifier >= 0 || following == XiniKind.L_PAREN || following == XiniKind.L_BRACE
-                || following == XiniKind.DOT_DOT || following == XiniKind.DOT_DOT_EQ;
+                || following == XiniKind.DOT_DOT || following == XiniKind.DOT_DOT_EQ
+                || this.context.braceAt(afterName) != -1;
         if (!named) {
             final Marker binding = this.open();
             this.context.name();
@@ -229,8 +230,7 @@ final class PatternRules extends ParserBase<XiniKind> {
         CompletedMarker name = this.namePattern(qualifier);
         if (this.context.kind() == XiniKind.L_PAREN && this.context.closer(this.parser().currentIndex()) >= 0) {
             name = this.tupleStruct(name);
-        } else if (this.context.kind() == XiniKind.L_BRACE
-                && this.context.closer(this.parser().currentIndex()) >= 0) {
+        } else if (this.context.braceAt() != -1) {
             name = this.struct(name);
         }
         return name;
@@ -303,9 +303,9 @@ final class PatternRules extends ParserBase<XiniKind> {
     @NotNull
     private CompletedMarker struct(@NotNull final CompletedMarker name) {
         final Marker struct = Objects.requireNonNull(name, "name").precede();
-        final int opener = this.parser().currentIndex();
+        final int opener = this.context.braceAt();
         final int closer = this.context.closer(opener);
-        this.bump();
+        this.context.openBrace(opener, ScriptContext.LINE_END);
         final int previousBound = this.context.narrow(closer);
         final int savedChain = this.context.openChain();
         this.context.chain(0);

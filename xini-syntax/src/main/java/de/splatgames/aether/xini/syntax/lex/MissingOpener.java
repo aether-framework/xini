@@ -17,6 +17,7 @@
 package de.splatgames.aether.xini.syntax.lex;
 
 import de.splatgames.aether.nodes.lex.LexContext;
+import de.splatgames.aether.nodes.lex.LexMode;
 import de.splatgames.aether.nodes.lex.LexOptions;
 import de.splatgames.aether.nodes.lex.Lexer;
 import de.splatgames.aether.nodes.lex.ModeStack;
@@ -175,7 +176,7 @@ final class MissingOpener {
     private static boolean closesLater(@NotNull final LexContext cx, @NotNull final XiniMode.Script frame,
                                        @NotNull final Lexer unrecovered) {
         final LexMode before = cx.mode();
-        cx.replace(frame.with(frame.region(), SEARCH_DEPTH));
+        cx.replace(new XiniMode.Script(frame.region(), SEARCH_DEPTH, frame.indent()));
         final ModeStack modes = cx.modes();
         cx.replace(before);
         final TokenStream rest = Tokenizer.stream(cx.unit(), cx.vocabulary(), unrecovered, LexOptions.defaults()
@@ -190,7 +191,7 @@ final class MissingOpener {
                     break;
                 }
             } else if (kind == XiniKind.R_BRACE && rest.modes().depth() == modes.depth()
-                    && rest.modes().top() instanceof final XiniMode.Script now && now.depth() < SEARCH_DEPTH
+                    && rest.modes().top() instanceof final XiniMode.Script now && now.depth() <= SEARCH_DEPTH
                     && endsRegion(cx.text(), rest.start(), frame.indent())) {
                 closer = rest.start();
             }

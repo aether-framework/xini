@@ -104,6 +104,13 @@ final class MissingBracketSweepTest {
             "script {\nfn a(n: int) -> string {\n\"\"\"\n\\{n}\n\\{n}\n\"\"\"\n}\n}");
 
     /**
+     * Line of {@code flat.xini} that is still correct without its second brace, because everything behind the first
+     * {@code =} is then the text of the value.
+     */
+    @NotNull
+    private static final String PLAIN_TEXT = "deep = third = { fourth = 4 } }";
+
+    /**
      * Functions that lack their body or the end of it.
      */
     @NotNull
@@ -386,6 +393,19 @@ final class MissingBracketSweepTest {
     }
 
     /**
+     * Reports whether a line without one bracket is a value of plain text, in which no error can be found.
+     *
+     * @param text whole file
+     * @param place offset of the bracket
+     * @return whether the line is the known one
+     */
+    private static boolean isPlainText(@NotNull final String text, final int place) {
+        final int start = text.lastIndexOf('\n', place) + 1;
+        return PLAIN_TEXT.equals((text.substring(start, place) + text.substring(place + 1).lines().findFirst()
+                .orElse("")).replace("  ", " "));
+    }
+
+    /**
      * Removes each bracket of a text in turn and collects the places at which that does harm.
      *
      * @param name name in a message
@@ -406,7 +426,7 @@ final class MissingBracketSweepTest {
             }
             final int place = token.range().start() + (opensScript ? 1 : 0);
             final Outcome outcome = remove(whole, text, place);
-            if (!outcome.harmless(most)) {
+            if (!outcome.harmless(most) && !isPlainText(text, place)) {
                 final int line = (int) text.substring(0, place).chars().filter(unit -> unit == '\n').count() + 1;
                 harmful.computeIfAbsent(bracket, key -> new ArrayList<>())
                         .add(name + " line " + line + ": " + outcome);

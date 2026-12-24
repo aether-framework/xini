@@ -359,6 +359,8 @@ final class ScriptContext {
     void openBrace(final int opener, @NotNull final String place) {
         if (opener >= 0) {
             this.parser.bump();
+        } else if (!this.startsLine(~opener)) {
+            this.missingBefore(~opener);
         } else {
             this.expectedBody("`{`", place, UNOPENED, null);
         }
@@ -369,10 +371,22 @@ final class ScriptContext {
      */
     void reportUnopened() {
         final int opener = this.brackets().firstUnopened();
-        if (opener != -1) {
+        if (opener != -1 && !this.startsLine(~opener)) {
+            this.missingBefore(~opener);
+        } else if (opener != -1) {
             final int before = this.before(~opener);
             this.missing(before, ~opener, "`{`", LINE_END, UNOPENED, this.missingBrace(before));
         }
+    }
+
+    /**
+     * Reports an opening brace that is missing within a line.
+     *
+     * @param first raw index of the first token of the block
+     */
+    private void missingBefore(final int first) {
+        this.report(MISSING.bind(Arg.text("expected", "`{`"), Arg.text("place", "before this")),
+                this.line.span(first), UNOPENED, null, null);
     }
 
     /**

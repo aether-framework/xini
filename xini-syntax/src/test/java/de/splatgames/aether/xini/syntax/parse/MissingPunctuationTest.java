@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.xini.syntax.parse;
 
+import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.suggest.Applicability;
 import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
@@ -25,6 +26,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -110,6 +112,32 @@ final class MissingPunctuationTest {
 
         assertThat(parsed.diagnostics()).containsExactly("XINI2100@26..31");
         assertThat(parsed.reported().getFirst().message().toPlainString()).isEqualTo("expected `;`, found `const`");
+    }
+
+    /**
+     * Checks that a brace that is missing within a line is reported once, at the first token of the block.
+     *
+     * @param source source with a mark before the token
+     */
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {
+            "script {|  enum E ^A, B { h: int }, C(int) }|  fn f() -> int = 1;|}",
+            "script {|  enum E { A, B ^h: int }, C(int) }|  fn f() -> int = 1;|}",
+            "script {|  struct P ^a: int }|  fn f() -> int = 1;|}",
+            "script {|  fn f(w: W) -> int {|    match w {|      W::B ^h } => h,|      _ => 0,|    }|  }|}",
+            "script {|  fn f() {|    let a = [|      P ^a: 1, b: 3 },|      P { a: 2, b: 3 },|    ];|  }|}",
+            "script {|  fn f(a: bool) -> int {|    if a ^1 } else { 2 }|  }|}",
+            "script {|  fn f(a: bool) -> int {|    if a { 1 } else ^2 }|  }|}",
+            "script {|  fn f(a: bool) -> int ^2 }|  fn g() -> int { 2 }|}|k = 1"
+    })
+    @DisplayName("a brace that is missing within a line is one error at the block")
+    void marksTheBlockWithinALine(@NotNull final String source) {
+        final int place = source.indexOf('^');
+        final List<Diagnostic> found = ScriptParseSupport.parse(source.replace("^", "").replace('|', '\n')).reported();
+
+        assertThat(found).extracting(diagnostic -> diagnostic.message().toPlainString())
+                .containsExactly("missing `{` before this");
+        assertThat(found.getFirst().labels().getFirst().span().start()).isEqualTo(place);
     }
 
     /**

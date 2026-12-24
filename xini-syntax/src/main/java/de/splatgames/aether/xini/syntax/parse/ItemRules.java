@@ -784,7 +784,8 @@ final class ItemRules extends ParserBase<XiniKind> {
         } else {
             modifiers.abandon();
         }
-        if (this.line.onLine() && this.here() == XiniKind.STRAY_TEXT) {
+        final boolean stray = this.line.onLine() && this.here() == XiniKind.STRAY_TEXT;
+        if (stray) {
             if (!hadModifiers && !this.line.flagged() && this.line.text(this.line.index()).startsWith("@")) {
                 this.line.report(XiniSyntaxCodes.RESERVED_ANNOTATION,
                         XiniSyntaxCodes.RESERVED_ANNOTATION.message(), this.line.span(this.line.index()));
@@ -833,7 +834,8 @@ final class ItemRules extends ParserBase<XiniKind> {
             } else {
                 this.line.reportExpected(hadModifiers ? "a key" : "a section, an entry or a comment");
             }
-        } else if (!this.modifierUnterminated) {
+        } else if (!this.modifierUnterminated && !stray) {
+            // text that cannot stand here is one mistake, and that nothing follows it is no second one
             this.line.reportExpected(hadModifiers ? "a key" : "a section, an entry or a comment");
         }
         boolean junk = false;

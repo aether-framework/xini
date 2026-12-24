@@ -91,6 +91,24 @@ final class ScriptBrackets {
             XiniKind.FAT_ARROW);
 
     /**
+     * Tokens that no name or value follows on the same line, unless something is missing between the two.
+     */
+    @NotNull
+    private static final KindSet LEFT_OF_GAPS = XiniKind.KINDS.setOf(XiniKind.IDENT, XiniKind.SELF,
+            XiniKind.R_PAREN, XiniKind.R_BRACKET, XiniKind.INT_LITERAL, XiniKind.FLOAT_LITERAL,
+            XiniKind.DURATION_LITERAL, XiniKind.SIZE_LITERAL, XiniKind.UNIT_LITERAL, XiniKind.STRING,
+            XiniKind.TEMPLATE_END, XiniKind.TRUE, XiniKind.FALSE, XiniKind.ELSE, XiniKind.LOOP);
+
+    /**
+     * Tokens that begin the content of a block and follow no name or value.
+     */
+    @NotNull
+    private static final KindSet RIGHT_OF_GAPS = XiniKind.KINDS.setOf(XiniKind.IDENT, XiniKind.SELF,
+            XiniKind.INT_LITERAL, XiniKind.FLOAT_LITERAL, XiniKind.DURATION_LITERAL, XiniKind.SIZE_LITERAL,
+            XiniKind.UNIT_LITERAL, XiniKind.STRING, XiniKind.TEMPLATE_START, XiniKind.TRUE, XiniKind.FALSE,
+            XiniKind.LET, XiniKind.RETURN, XiniKind.BREAK, XiniKind.CONTINUE);
+
+    /**
      * Tokens that begin a line on which a block opens.
      */
     @NotNull
@@ -358,7 +376,17 @@ final class ScriptBrackets {
      * @return whether the brace closes a block without an opening brace
      */
     private boolean closesUnopened(final int closer, final int header) {
-        final int block = header < 0 ? -1 : this.behindLine(header);
+        return this.closesUnopenedAt(closer, header < 0 ? -1 : this.behindLine(header));
+    }
+
+    /**
+     * Records the block of a surplus closing brace.
+     *
+     * @param closer raw index of the closing brace
+     * @param block first token of the block, or {@code -1}
+     * @return whether a block without an opening brace can begin at that token and end at the brace
+     */
+    private boolean closesUnopenedAt(final int closer, final int block) {
         final int innermost = this.top == 0 ? -1 : this.open[this.top - 1];
         if (block < 0 || block > closer || block <= innermost || this.opener(block) != -1) {
             return false;
@@ -405,7 +433,7 @@ final class ScriptBrackets {
         final int regionIndent = this.regionIndent();
         XiniKind first = XiniKind.EOF;
         int indent = regionIndent;
-        int lineStart = -1;
+        int lineStart = this.firstLine();
         int previous = -1;
         // the lines that stand less deep than each other, so that the last one as deep as a brace is found at once
         final int[] columns = new int[this.surplus == 0 ? 1 : this.end - this.start + 1];
@@ -413,6 +441,9 @@ final class ScriptBrackets {
         columns[0] = regionIndent;
         headers[0] = this.start;
         int depth = 1;
+        // the first token of the line that directly follows a name or a value, for every number of waiting openers
+        final int[] gaps = new int[columns.length];
+        int lineFirst = this.start;
         for (int index = this.start; index < this.end; index++) {
             this.poll(index - this.start);
             final XiniKind kind = this.kind(index);
@@ -426,6 +457,7 @@ final class ScriptBrackets {
             }
             if (lineStart >= 0) {
                 first = kind;
+                lineFirst = index;
                 indent = this.tokens.start(index) - lineStart;
                 lineStart = -1;
                 if (columns.length > 1) {
@@ -445,6 +477,14 @@ final class ScriptBrackets {
                     }
                 }
                 this.startLine(index, kind, indent, indents, outer, filled, regionIndent);
+            } else if (kind == XiniKind.R_BRACE && this.surplus > 0 && gaps[this.top] > lineFirst
+                    && this.closesUnopenedAt(index, gaps[this.top])) {
+                gaps[this.top] = -1;
+                previous = index;
+                continue;
+            } else if (this.surplus > 0 && gaps[this.top] <= lineFirst && RIGHT_OF_GAPS.contains(kind.kind())
+                    && previous >= 0 && LEFT_OF_GAPS.contains(this.tokens.kind(previous))) {
+                gaps[this.top] = index;
             } else if (kind == XiniKind.R_BRACE && this.surplus > 0 && HEADERS.contains(first.kind())
                     && this.top > 0 && this.lines[this.top - 1] < this.line) {
                 // a block in one line lacks its opening brace, and the brace must not end the block around it
@@ -476,6 +516,9 @@ final class ScriptBrackets {
                 fields[this.top] = this.followsPath(index);
                 outer[this.top] = furtherLeft(this.top - 1, indent - 1, indents, outer);
                 this.push(index, opener);
+                if (gaps.length > 1) {
+                    gaps[this.top] = -1;
+                }
                 continue;
             }
             this.endText(index);
@@ -595,6 +638,10 @@ final class ScriptBrackets {
      */
     private int regionIndent() {
         int first = this.start - 1;
+        while (first > 0 && this.tokens.kind(first).isTrivia()) {
+            this.poll(this.start - first);
+            first--;
+        }
         int index = first;
         while (index >= 0 && this.kind(index) != XiniKind.NEWLINE) {
             this.poll(first - index);
@@ -604,6 +651,23 @@ final class ScriptBrackets {
             index--;
         }
         return first < 0 ? 0 : this.tokens.start(first) - (index < 0 ? 0 : this.tokens.end(index));
+    }
+
+    /**
+     * Finds the line on which the region starts when nothing but blanks stands before the region.
+     *
+     * @return offset of the start of the line, or {@code -1} when the line begins with something else
+     */
+    private int firstLine() {
+        int index = this.start - 1;
+        while (index >= 0 && this.kind(index) != XiniKind.NEWLINE) {
+            this.poll(this.start - index);
+            if (!this.tokens.kind(index).isTrivia()) {
+                return -1;
+            }
+            index--;
+        }
+        return index < 0 ? -1 : this.tokens.end(index);
     }
 
     /**
