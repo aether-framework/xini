@@ -59,6 +59,26 @@ final class ClientFramesTest {
     }
 
     /**
+     * A client that keeps white space in every insertion, as IntelliJ IDEA does since 2026.3.
+     */
+    @Test
+    void keepsWhitespaceAlways() {
+        assertThat(completion(capabilities("""
+                {"textDocument":{"completion":{"insertTextMode":1,"completionItem":{"snippetSupport":true}}}}""")))
+                .contains("if ${0} {\\n            \\n        \\\\}");
+    }
+
+    /**
+     * A client that adjusts the further lines of every insertion itself, and says so.
+     */
+    @Test
+    void adjustsIndentationAlways() {
+        assertThat(completion(capabilities("""
+                {"textDocument":{"completion":{"insertTextMode":2,"completionItem":{"snippetSupport":true}}}}""")))
+                .contains("if ${0} {\\n    \\n\\\\}");
+    }
+
+    /**
      * A client that completes snippets and indents further lines itself.
      */
     @Test

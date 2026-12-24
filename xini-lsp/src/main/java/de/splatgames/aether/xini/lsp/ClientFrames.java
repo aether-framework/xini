@@ -80,7 +80,9 @@ final class ClientFrames implements CompletionProvider {
     void learn(@NotNull final InitializeContext initialize) {
         final ClientCapabilities client = initialize.client();
         this.snippets = client.supports(ProtocolFeature.COMPLETION_SNIPPETS);
-        this.asIs = client.find("textDocument.completion.completionItem.insertTextModeSupport.valueSet")
+        // A client keeps it when it says so of every insertion, or lets the items choose and has this choice.
+        this.asIs = JsonNumber.of(AS_IS).equals(client.find("textDocument.completion.insertTextMode"))
+                || client.find("textDocument.completion.completionItem.insertTextModeSupport.valueSet")
                 instanceof final JsonArray modes && modes.elements().contains(JsonNumber.of(AS_IS));
     }
 
