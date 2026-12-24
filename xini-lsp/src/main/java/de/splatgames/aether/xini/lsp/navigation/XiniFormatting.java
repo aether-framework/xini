@@ -38,7 +38,11 @@ import de.splatgames.aether.xini.syntax.ScriptStructure;
 import de.splatgames.aether.xini.syntax.XiniLanguage;
 import de.splatgames.aether.xini.syntax.XiniLevel;
 import de.splatgames.aether.xini.syntax.XiniParse;
+import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
+import de.splatgames.aether.xini.syntax.diagnostic.XiniTypeSyntaxCodes;
+import de.splatgames.aether.xini.syntax.diagnostic.XiniValueSyntaxCodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import de.splatgames.aether.xini.syntax.kind.XiniKindSets;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -314,12 +318,42 @@ public final class XiniFormatting implements FormattingProvider {
                 final Span kept = diagnostic.labels().getLast().span();
                 if (selected == null
                         || SelectedLines.touches(kept.start() + removed, kept.end() + removed, selected)) {
+                    final int bracket = missingBracket(parse, kept.start(), kept.end());
+                    if (bracket >= 0) {
+                        return "line " + line(original, bracket + removed) + " has a syntax error";
+                    }
                     return "the formatter has no safe layout for line "
                             + line(original, diagnostic.labels().getFirst().span().start() + removed);
                 }
             }
+            // a file that stays whole because of a missing bracket is marked at its start, not at a part of it
+            final Span mark = diagnostic.anchorSpan();
+            if (XiniFormatCodes.KEPT_ERROR_REGIONS.equals(diagnostic.code()) && mark != null && mark.length() == 0) {
+                final int bracket = missingBracket(parse, 0, parse.tree().text().length());
+                if (bracket >= 0) {
+                    return "line " + line(original, bracket + removed) + " has a syntax error";
+                }
+            }
         }
         return null;
+    }
+
+    /**
+     * Finds the first list, map, script or unit in a part of a text that has no closing bracket.
+     *
+     * @param parse the parsed text
+     * @param start start of the part
+     * @param end end of the part
+     * @return offset of the error that says so, or -1 when all are closed
+     */
+    private static int missingBracket(@NotNull final XiniParse parse, final int start, final int end) {
+        return parse.diagnostics().stream()
+                .filter(diagnostic -> (XiniValueSyntaxCodes.UNCLOSED_COLLECTION.equals(diagnostic.code())
+                        || XiniTypeSyntaxCodes.MALFORMED_UNIT_DECLARATION.equals(diagnostic.code())
+                        || XiniScriptSyntaxCodes.UNTERMINATED_REGION.equals(diagnostic.code()))
+                        && !diagnostic.labels().isEmpty())
+                .mapToInt(diagnostic -> diagnostic.labels().getFirst().span().start())
+                .filter(at -> at >= start && at <= end).min().orElse(-1);
     }
 
     /**
@@ -432,14 +466,17 @@ public final class XiniFormatting implements FormattingProvider {
      * Reports whether the formatter keeps a node because of a syntax error in it.
      *
      * @param node the node
-     * @return whether it has one, or is a unit without its closing brace
+     * @return whether it has one, or is a list, a map or a unit without its closing bracket
      */
     private static boolean isKept(@NotNull final SyntaxNode node) {
         if (node.containsError()) {
             return true;
         }
-        final SyntaxToken last = XiniKind.of(node.kind()) == XiniKind.UNIT_LIST ? node.lastToken() : null;
-        return last != null && XiniKind.of(last.kind()) != XiniKind.R_BRACE;
+        return switch (XiniKind.KINDS.require(node.kind())) {
+            case LIST_VALUE, MAP_VALUE, UNIT_LIST -> !(node.element(node.elementCount() - 1)
+                    instanceof final SyntaxToken last && XiniKindSets.CLOSE_BRACKETS.contains(last.kind()));
+            default -> false;
+        };
     }
 
     /**

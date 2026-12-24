@@ -131,6 +131,39 @@ final class XiniFormattingTest {
         assertThat(outcome.reason()).isEqualTo("line 4 has a syntax error, so the scripts keep their layout");
     }
 
+    @Test
+    @DisplayName("a missing bracket is named with its line, and healthy lines behind it are formatted without a reason")
+    void missingBrackets() {
+        final String list = "#xini 1\nk = [1,\n  2\nother=2\n[s]\nx=1\n";
+        assertThat(outcome(list, 0)).isEqualTo(new XiniFormatting.Outcome(
+                "#xini 1\nk = [1,\n  2\nother = 2\n[s]\nx = 1\n", "line 2 has a syntax error"));
+        assertThat(outcome(list, 3)).isEqualTo(new XiniFormatting.Outcome(null, "line 2 has a syntax error"));
+        assertThat(outcome(list, 4)).isEqualTo(new XiniFormatting.Outcome(
+                "#xini 1\nk = [1,\n  2\nother = 2\n[s]\nx=1\n", null));
+        assertThat(outcome("#xini 1\nm = { a = [1],\n  b = [2]\nother=2\n", 0)).isEqualTo(new XiniFormatting.Outcome(
+                "#xini 1\nm = { a = [1],\n  b = [2]\nother = 2\n", "line 2 has a syntax error"));
+        final String part = "#xini 1\nmap = {a = [1,2]\n#warning warning\ntrue\n #xini 1\n\n#undef X\n"
+                + "unit Time: long {\n";
+        assertThat(outcome(part, 4)).isEqualTo(new XiniFormatting.Outcome(null, "line 2 has a syntax error"));
+        final String whole = "list = [1,\n #xini 1\n[a]\n   \n#error failed\n   \ncheck ok {\n[a.b]\n";
+        assertThat(outcome(whole, 8)).isEqualTo(new XiniFormatting.Outcome(null, "line 1 has a syntax error"));
+    }
+
+    /**
+     * Formats a text or one line of it.
+     *
+     * @param text the text
+     * @param line number of the line from 1, or 0 for the whole text
+     * @return the outcome
+     */
+    @NotNull
+    private static XiniFormatting.Outcome outcome(@NotNull final String text, final int line) {
+        final SourceUnit unit = SourceUnit.standalone(SourceText.of("a.xini", text));
+        return XiniFormatting.outcome(unit, line == 0 ? null : List.of(new TextRange(
+                unit.text().lines().lineStart(line - 1), unit.text().lines().lineEnd(line - 1))), 4, true,
+                Cancellation.none());
+    }
+
     /**
      * Compares the content of two texts.
      *

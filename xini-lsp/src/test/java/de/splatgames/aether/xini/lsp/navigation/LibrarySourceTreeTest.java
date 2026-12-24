@@ -140,7 +140,9 @@ final class LibrarySourceTreeTest {
                 clock.replace("#[intrinsic]\n    pub fn now", "#[stable(version = 1.1)]\n    pub fn now"))) {
             assertThat(broken).isNotEqualTo(clock);
             try (XiniAnalysis fixture = open(CLOCK, broken, tree())) {
-                assertThat(codes(fixture)).isNotEmpty().allMatch(code -> code.startsWith("ERROR XINI"))
+                // a function below the mistake is still read, and its page names the damaged one
+                assertThat(codes(fixture)).anyMatch(code -> code.startsWith("ERROR XINI"))
+                        .allMatch(code -> code.startsWith("ERROR XINI") || code.equals("WARNING XINI7204"))
                         .doesNotContain("ERROR XINI1501", "ERROR XINI0029");
             }
         }

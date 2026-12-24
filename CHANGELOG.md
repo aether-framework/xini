@@ -306,6 +306,15 @@ change what is marked experimental; each such change is listed here with the ste
 
 ### 🔄 Changed
 
+- A forgotten `}` or `]` no longer takes the rest of the file with it. The list, map, block or script ends before the
+  line that can only be a new section, key or item, the missing bracket is reported there, and everything behind it keeps
+  its meaning, its colours and its names. A file that loads is read exactly as before, and a file with an unclosed
+  bracket in a conditional branch keeps its error. The formatter keeps the list, map or script without its bracket as
+  it is and formats the rest. Where another layout would change what lines mean, it keeps those lines, or the whole
+  file.
+- A missing `;`, `)`, `]`, `}`, `{` or body is reported at the end of the line it is missing on, no longer at the next
+  item or statement. A script with several forgotten semicolons gets one error for each and none for what follows, and a
+  quick fix adds the `;`. It counts as certain only where nothing else can be meant.
 - The language server answers faster after an edit. It keeps what it knows about a file and its includes and computes
   only what the edit changed.
 - A loaded file needs less memory, most of all when it defines the same keys many times.
@@ -323,6 +332,8 @@ change what is marked experimental; each such change is listed here with the ste
   install the new one.
 - Search engines can find the user documentation. Every page has its own description, and shared links show the right
   title, text and address.
+- An expression inside a text whose bracket or quote is missing, as in `"\{name"`, is an error in a conditional branch
+  that is left out too, like every other unclosed bracket.
 - An attribute written `#[...]` or `#![...]` inside a script is reported as a reserved attribute (`XINI0052`) over the
   whole attribute, like outside a script, and no longer as a number sign (`XINI2004`). The item behind it is read
   normally, so no follow-up errors appear. A single `#` in a script is still `XINI2004`.

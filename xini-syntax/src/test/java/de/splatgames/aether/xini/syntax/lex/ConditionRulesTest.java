@@ -56,9 +56,10 @@ final class ConditionRulesTest {
         }
 
         assertThat(observed).containsExactly(
-                "KW_IF Line[header=true]", "WHITESPACE Condition[spaced=false]",
+                "KW_IF Line[header=true, cuts=0, groups=0]", "WHITESPACE Condition[spaced=false]",
                 "IDENT Condition[spaced=true]", "WHITESPACE Condition[spaced=false]",
-                "HASH_COMMENT Condition[spaced=true]", "NEWLINE Condition[spaced=false]", "EOF Line[header=true]");
+                "HASH_COMMENT Condition[spaced=true]", "NEWLINE Condition[spaced=false]",
+                "EOF Line[header=true, cuts=0, groups=1]");
     }
 
     @Test

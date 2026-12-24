@@ -1,0 +1,15 @@
+error[XINI2009]: unterminated string or block comment in a script
+ --> mem:/input.xini:3:14
+  |
+3 | a = ${ "x \{ 'oops
+  |              ^
+
+warning[XINI1716]: in an inactive branch: a computed value must be the whole value; unexpected text after `}`
+ --> mem:/input.xini:4:3
+  |
+4 |  }" }
+  |   ^^^
+  |
+  | = note: reported as XINI2002 in an active branch
+
+error: aborting due to 1 previous error; 1 warning emitted

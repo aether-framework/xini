@@ -1,0 +1,14 @@
+#xini 1
+#scripts allow
+script {
+    const LIMIT: int = 3   // the comment stays behind it
+
+    // Half of a number.
+    type Number = int
+    fn half(x: Number) -> Number {
+        let two = 2
+        let limit = LIMIT
+        x / two + limit
+    }
+}
+a = ${ half(4) }
