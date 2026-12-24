@@ -1123,6 +1123,9 @@ public final class TypeChecker {
     Draft expression(@NotNull final ExprView view, @NotNull final Expectation<CheckType> expected) {
         final Span span = view.syntax().span();
         this.budget.step();
+        if (spansLines(view.syntax())) {
+            this.reports.narrow(span, anchor(view).span());
+        }
         if (!this.enter(span)) {
             return Draft.error(span);
         }
@@ -1139,6 +1142,76 @@ public final class TypeChecker {
         } finally {
             this.leave();
         }
+    }
+
+    /**
+     * Reports whether a piece of source goes over several lines, without the blank lines and comments around it. A
+     * report about such a piece marks one part of it.
+     *
+     * @param node the piece of source
+     * @return {@code true} if a line ends inside it
+     * @throws NullPointerException if {@code node} is {@code null}
+     * @since 0.2.0
+     */
+    @ApiStatus.Internal
+    public static boolean spansLines(@NotNull final SyntaxNode node) {
+        final String text = node.text();
+        return text.indexOf('\n') >= 0 || text.indexOf('\r') >= 0;
+    }
+
+    /**
+     * Returns the token that stands for an expression in a report: the operator of an operation, the name of a
+     * member, a call or a struct, and the first token of everything else, which is the keyword of {@code if},
+     * {@code match} and of a loop.
+     *
+     * @param view the expression, which has a token
+     * @return the token
+     * @since 0.2.0
+     */
+    @NotNull
+    private static SyntaxToken anchor(@NotNull final ExprView view) {
+        final SyntaxToken token = switch (view) {
+            case final BinaryExprView binary -> binary.operator();
+            case final MethodCallExprView call -> call.nameToken();
+            case final FieldExprView field -> field.nameToken();
+            case final TryExprView attempt -> attempt.syntax().lastToken();
+            case final NameExprView name -> name.names().isEmpty() ? null : name.names().getLast();
+            case final CallExprView call -> {
+                final ExprView callee = call.callee();
+                yield callee == null ? null : anchor(callee);
+            }
+            case final StructExprView struct -> {
+                final NameExprView name = struct.name();
+                yield name == null ? null : anchor(name);
+            }
+            default -> null;
+        };
+        return token != null ? token : Objects.requireNonNull(view.syntax().firstToken(), "firstToken");
+    }
+
+    /**
+     * Returns the token that stands for a statement in a report: the operator of an assignment, what stands for the
+     * expression of an expression statement, and the first token of every other statement.
+     *
+     * @param view the statement, which has a token
+     * @return the token
+     * @since 0.2.0
+     */
+    @NotNull
+    private static SyntaxToken anchor(@NotNull final StmtView view) {
+        if (view instanceof final AssignStmtView assign) {
+            final SyntaxToken operator = assign.operator();
+            if (operator != null) {
+                return operator;
+            }
+        }
+        if (view instanceof final ExprStmtView statement) {
+            final ExprView expression = statement.expression();
+            if (expression != null) {
+                return anchor(expression);
+            }
+        }
+        return Objects.requireNonNull(view.syntax().firstToken(), "firstToken");
     }
 
     /**
@@ -1894,6 +1967,9 @@ public final class TypeChecker {
         this.budget.step();
         if (view instanceof EmptyStmtView) {
             return null;
+        }
+        if (spansLines(view.syntax())) {
+            this.reports.narrow(span, anchor(view).span());
         }
         if (!this.enter(span)) {
             return Draft.with(Draft.Kind.EXPR, span, CheckType.UNIT, Draft.error(span));
