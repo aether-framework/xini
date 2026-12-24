@@ -9,6 +9,8 @@
 //! [List::sum] and [List::join] make one value of it, and [List::find], [List::any] and [List::contains] ask a
 //! question about it.
 //!
+//! Some methods take a function. They call it in the order of the elements, and a trap in it stops the script.
+//!
 //! [List::get], [List::first] and [List::last] return `None` when there is no element. `xs[i]` traps instead.
 //!
 //! @author Erik Pförtner
@@ -103,8 +105,8 @@ script {
 
         /// Returns the element at position `i`, or `None` when the list has no such position.
         ///
-        /// Use `xs[i]` when a missing position is a mistake: it traps where `get` gives `None`. A negative position gives
-        /// `None` too.
+        /// Use `xs[i]` when a missing position is a mistake: it traps where `get` gives `None`. A negative position
+        /// gives `None` too.
         ///
         /// Cost: steps 1; allocation 1 + fields.
         ///
