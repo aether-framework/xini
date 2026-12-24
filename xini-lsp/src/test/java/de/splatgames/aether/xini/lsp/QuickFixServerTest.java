@@ -22,6 +22,7 @@ import de.splatgames.aether.nodes.json.Json;
 import de.splatgames.aether.nodes.json.JsonArray;
 import de.splatgames.aether.nodes.json.JsonValue;
 import de.splatgames.aether.nodes.json.codec.JsonCodecs;
+import de.splatgames.aether.nodes.json.rpc.RpcNotification;
 import de.splatgames.aether.nodes.lsp.protocol.LspPosition;
 import de.splatgames.aether.nodes.lsp.protocol.action.LspCodeAction;
 import de.splatgames.aether.nodes.lsp.protocol.action.LspTextDocumentEdit;
@@ -83,6 +84,17 @@ final class QuickFixServerTest {
      * Start of a file with scripts.
      */
     private static final String HEAD = "#xini 1.1\n#scripts allow\n";
+
+    /**
+     * An included file whose function takes every type.
+     */
+    private static final String GENERIC = HEAD
+            + "#module app.lib\nscript { pub fn lim<T>(n: T) { let _ = n; } }\n";
+
+    /**
+     * An included file whose function takes one type alone.
+     */
+    private static final String NARROW = HEAD + "#module app.lib\nscript { pub fn lim(n: int) { let _ = n; } }\n";
 
     /**
      * A struct with a method that gives nothing back.
@@ -1813,21 +1825,151 @@ final class QuickFixServerTest {
         for (int key = 0; key < keys; key++) {
             text.append("key").append(key).append(": int = ").append(key).append('\n');
         }
-        final String generic = HEAD + "#module app.lib\nscript { pub fn lim<T>(n: T) { let _ = n; } }\n";
-        final String narrow = HEAD + "#module app.lib\nscript { pub fn lim(n: int) { let _ = n; } }\n";
         final Path included = folder.resolve("d.xini");
-        Files.writeString(included, generic);
+        Files.writeString(included, GENERIC);
         try (LspTestClient client = inFolder(server(() -> 0L), folder, text.toString())) {
             assertThat(isTypeOffered(client, folder, text.toString())).isTrue();
             assertThat(isTypeOffered(client, folder, text.toString())).isTrue();
-            Files.writeString(included, narrow);
+            Files.writeString(included, NARROW);
             try (LspTestClient other = inFolder(server(() -> 0L), folder, text.toString())) {
                 assertThat(isTypeOffered(other, folder, text.toString())).as("a new server").isFalse();
             }
             assertThat(isTypeOffered(client, folder, text.toString())).isFalse();
-            Files.writeString(included, generic);
+            Files.writeString(included, GENERIC);
             assertThat(isTypeOffered(client, folder, text.toString())).isTrue();
         }
+    }
+
+    /**
+     * Verifies that a fix comes from the text on disk at once, in the workspace and outside of it.
+     *
+     * @param within whether the included file lies in the folder of the workspace
+     * @param folder the folder of both
+     * @throws IOException if a file cannot be written
+     */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    @DisplayName("a closed included file that changed without a notice does not take the fixes away")
+    void changedFileKeepsFixes(final boolean within, @NotNull @TempDir final Path folder) throws IOException {
+        final Path work = Files.createDirectory(folder.resolve("w"));
+        final Path included = (within ? work : folder).resolve("d.xini");
+        final String text = including(within);
+        Files.writeString(included, GENERIC);
+        try (LspTestClient client = inFolder(server(() -> 0L), work, text)) {
+            assertThat(isTypeOffered(client, work, text)).isTrue();
+            Files.writeString(included, GENERIC + "// longer\n");
+            assertThat(isTypeOffered(client, work, text)).as("the first request").isTrue();
+            assertThat(isTypeOffered(client, work, text)).as("the second request").isTrue();
+            Files.writeString(included, NARROW);
+            assertThat(isTypeOffered(client, work, text)).as("the fix does not suit").isFalse();
+            Files.writeString(included, GENERIC);
+            assertThat(isTypeOffered(client, work, text)).as("it suits again").isTrue();
+        }
+    }
+
+    /**
+     * Verifies that a message that no longer holds goes, and that the request after it has the fixes of the new one.
+     *
+     * @param isDeleted whether the file goes, else its function gets the right type
+     * @param folder the workspace
+     * @throws IOException if a file cannot be written
+     */
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    @DisplayName("a message that an unnoticed change made wrong is replaced, and the next request has its fixes")
+    void obsoleteMessage(final boolean isDeleted, @NotNull @TempDir final Path folder) throws IOException {
+        final String text = HEAD + "#include 'd.xini'\nscript { use app.lib::give; }\n"
+                + "a: int = ${ let v: int = give(); 1 + v }\n";
+        final Path included = folder.resolve("d.xini");
+        final String uri = folder.resolve("a.xini").toUri().toString();
+        final String library = HEAD + "#module app.lib\nscript { pub fn give() -> %s }\n";
+        Files.writeString(included, library.formatted("long { 1L }"));
+        final int at = text.indexOf("give();");
+        try (LspTestClient client = inFolder(server(() -> 0L), folder, text)) {
+            assertThat(client.awaitDiagnostics(uri).diagnostics()).isNotEmpty();
+            assertThat(actions(client, uri, text, at, at, "", List.of())).isNotEmpty();
+            if (isDeleted) {
+                Files.delete(included);
+            } else {
+                Files.writeString(included, library.formatted("int { 1 }"));
+            }
+            assertThat(actions(client, uri, text, at, at, "", List.of())).isEmpty();
+            final List<LspDiagnostic> next = client.awaitDiagnostics(uri).diagnostics();
+            if (isDeleted) {
+                assertThat(next).extracting(LspDiagnostic::message).anyMatch(message -> message.contains("d.xini"));
+            } else {
+                assertThat(next).isEmpty();
+            }
+        }
+    }
+
+    /**
+     * Verifies that a file that is deleted without a notice is missing for the fixes as well.
+     *
+     * @param folder the workspace
+     * @throws IOException if a file cannot be written
+     */
+    @Test
+    @DisplayName("the fixes stay when a closed included file is deleted without a notice")
+    void deletedFile(@NotNull @TempDir final Path folder) throws IOException {
+        final String text = including(true);
+        final Path included = folder.resolve("d.xini");
+        final String uri = folder.resolve("a.xini").toUri().toString();
+        Files.writeString(included, GENERIC);
+        try (LspTestClient client = inFolder(server(() -> 0L), folder, text)) {
+            assertThat(client.awaitDiagnostics(uri).diagnostics()).extracting(LspDiagnostic::message)
+                    .noneMatch(message -> message.contains("d.xini"));
+            assertThat(isTypeOffered(client, folder, text)).isTrue();
+            Files.delete(included);
+            final int offset = text.indexOf("1.5");
+            for (int request = 0; request < 2; request++) {
+                assertThat(actions(client, uri, text, offset, offset, "", List.of())).extracting(LspCodeAction::title)
+                        .contains("Change the type to `double`");
+            }
+        }
+    }
+
+    /**
+     * Verifies that line ends and a byte order mark alone make no file a changed one.
+     *
+     * @param start what the file begins with
+     * @param end its line end
+     * @param folder the workspace
+     * @throws IOException if a file cannot be written
+     */
+    @ParameterizedTest
+    @CsvSource({"'', CRLF", "BOM, LF", "BOM, CRLF"})
+    @DisplayName("line ends and a byte order mark of an included file do not count as a change")
+    void writtenOtherwise(@NotNull final String start, @NotNull final String end, @NotNull @TempDir final Path folder)
+            throws IOException {
+        final String text = including(true);
+        final String uri = folder.resolve("a.xini").toUri().toString();
+        final Path included = folder.resolve("d.xini");
+        final String other = (start.isEmpty() ? "" : "\uFEFF")
+                + GENERIC.replace("\n", end.equals("LF") ? "\n" : "\r\n");
+        for (final String first : List.of(other, GENERIC)) {
+            Files.writeString(included, first);
+            try (LspTestClient client = inFolder(server(() -> 0L), folder, text)) {
+                assertThat(client.awaitDiagnostics(uri).diagnostics()).isNotEmpty();
+                assertThat(isTypeOffered(client, folder, text)).isTrue();
+                Files.writeString(included, first.equals(other) ? GENERIC : other);
+                assertThat(isTypeOffered(client, folder, text)).isTrue();
+                assertThat(client.notifications()).extracting(RpcNotification::method)
+                        .doesNotContain("window/logMessage");
+            }
+        }
+    }
+
+    /**
+     * Writes a file that includes another one and has a mistake whose fix depends on it.
+     *
+     * @param within whether the other file lies in the same folder, else in the one above
+     * @return the text
+     */
+    @NotNull
+    private static String including(final boolean within) {
+        return HEAD + "#include '" + (within ? "" : "../") + "d.xini'\n"
+                + "script { use app.lib::lim; }\na: int = ${ let v: int = 1.5; lim(v); 1 }\n";
     }
 
     @Test

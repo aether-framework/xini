@@ -46,6 +46,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
@@ -362,7 +363,7 @@ final class LoadCacheTest {
             if (kept.isEmpty()) {
                 final ChangeProof.Shorter made = new ChangeProof.Shorter(null, null, null);
                 kept.add(new WeakReference<>(made));
-                LoadCache.of(context).giveShorter(CheckedChanges.State.of(context), made);
+                LoadCache.of(context).giveShorter(CheckedChanges.State.of(context, Map.of()), made);
             }
         });
         try (XiniAnalysis open = XiniAnalysis.open("file:///w/long.xini", TEXT, probing)) {

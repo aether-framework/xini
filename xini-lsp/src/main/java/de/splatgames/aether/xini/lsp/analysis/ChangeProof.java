@@ -17,16 +17,12 @@
 package de.splatgames.aether.xini.lsp.analysis;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
-import de.splatgames.aether.nodes.ide.FeatureContext;
-import de.splatgames.aether.nodes.ide.FileId;
-import de.splatgames.aether.nodes.ide.LoadedFile;
-import de.splatgames.aether.nodes.ide.VfsPath;
-import de.splatgames.aether.nodes.lsp.convert.DiskFileLoader;
 import de.splatgames.aether.nodes.pipeline.query.Accumulator;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.xini.model.load.XiniDocument;
+import de.splatgames.aether.xini.model.load.XiniSourceGraph;
 import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.modifier.ModifierSet;
 import de.splatgames.aether.xini.model.modifier.XiniModifier;
@@ -36,7 +32,6 @@ import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.hir.HirExpr;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.item.FunctionItemView;
-import org.jetbrains.annotations.Blocking;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -132,7 +127,7 @@ final class ChangeProof implements AutoCloseable {
      * The context of the request.
      */
     @NotNull
-    private final FeatureContext context;
+    private final DiskContext context;
 
     /**
      * The limits of the request.
@@ -159,10 +154,10 @@ final class ChangeProof implements AutoCloseable {
     private XiniEditorLoad load;
 
     /**
-     * The state of the workspace that the results belong to.
+     * The state of the workspace that the results belong to, or {@code null} before the first check.
      */
-    @NotNull
-    private final CheckedChanges.State state;
+    @Nullable
+    private CheckedChanges.State state;
 
     /**
      * What the load says about the text of the editor, or {@code null} before the first question.
@@ -214,13 +209,12 @@ final class ChangeProof implements AutoCloseable {
      * @param guard keeps the other changes when one fails
      * @throws NullPointerException if an argument is {@code null}
      */
-    ChangeProof(@NotNull final FeatureContext context, @NotNull final ProofTime time,
+    ChangeProof(@NotNull final DiskContext context, @NotNull final ProofTime time,
                 @NotNull final CheckedChanges checked, @NotNull final FixGuard guard) {
         this.context = Objects.requireNonNull(context, "context");
         this.time = Objects.requireNonNull(time, "time");
         this.checked = Objects.requireNonNull(checked, "checked");
         this.guard = Objects.requireNonNull(guard, "guard");
-        this.state = CheckedChanges.State.of(context);
     }
 
     /**
@@ -415,12 +409,12 @@ final class ChangeProof implements AutoCloseable {
      */
     private boolean check(@NotNull final List<TextEdit> edits, @NotNull final String code,
                           @NotNull final BooleanSupplier check) {
-        final Boolean known = this.checked.result(this.state, edits, code);
+        final Boolean known = this.checked.result(this.state(), edits, code);
         if (known != null || !this.time.begin()) {
             return Boolean.TRUE.equals(known);
         }
         final boolean isGood = check.getAsBoolean();
-        this.checked.remember(this.state, edits, code, isGood);
+        this.checked.remember(this.state(), edits, code, isGood);
         return isGood;
     }
 
@@ -504,12 +498,12 @@ final class ChangeProof implements AutoCloseable {
      */
     @Nullable
     List<TextEdit> arms(@NotNull final List<TextEdit> edits) {
-        final List<TextEdit> known = this.checked.arms(this.state, Objects.requireNonNull(edits, "edits"));
+        final List<TextEdit> known = this.checked.arms(this.state(), Objects.requireNonNull(edits, "edits"));
         if (known != null || !this.time.begin()) {
             return known;
         }
         final List<TextEdit> found = this.missing(edits);
-        this.checked.rememberArms(this.state, edits, found);
+        this.checked.rememberArms(this.state(), edits, found);
         return found;
     }
 
@@ -566,31 +560,32 @@ final class ChangeProof implements AutoCloseable {
     }
 
     /**
-     * Reports whether the load has what its closed files say on disk.
+     * Returns the closed files whose text on disk the host does not have.
      *
-     * <p>The host reads such a file once and again when the editor tells it about a change. Until then every check
-     * would be one of a text that is gone. A file that is not on disk counts as unchanged.
-     *
-     * @return whether nothing changed behind the back of the host
+     * @return the names of the files that the load reads or misses
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
-    @Blocking
-    boolean isCurrent() {
-        final XiniEditorLoad current = this.load();
-        final Set<VfsPath> open = new HashSet<>();
-        for (final FileId file : this.context.analysis().openFiles()) {
-            open.add(this.context.analysis().path(file));
-        }
-        for (final XiniDocument document : current.isLoaded() ? current.graph().documents()
-                : List.<XiniDocument>of()) {
-            final VfsPath path = VfsPath.of(document.unit().resource().canonical());
-            final LoadedFile disk = open.contains(path) || path.equals(this.context.path()) ? null
-                    : DiskFileLoader.strict().load(path, this.context.cancellation());
-            if (disk != null && !disk.text().asString().equals(document.text())) {
-                return false;
+    @NotNull
+    Set<String> changedFiles() {
+        return this.state().changes().keySet();
+    }
+
+    /**
+     * Returns the state of the workspace that the results belong to.
+     *
+     * @return the state, with the changes of the closed files that the load reads
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    private CheckedChanges.State state() {
+        if (this.state == null) {
+            final XiniEditorLoad current = this.load();
+            if (current.isLoaded()) {
+                final XiniSourceGraph _ = current.graph();
             }
+            this.state = CheckedChanges.State.of(this.context, this.context.changes());
         }
-        return true;
+        return this.state;
     }
 
     /**
@@ -653,7 +648,7 @@ final class ChangeProof implements AutoCloseable {
             return;
         }
         this.isShortened = true;
-        final Shorter known = LoadCache.of(this.context).takeShorter(this.state);
+        final Shorter known = LoadCache.of(this.context).takeShorter(this.state());
         if (known != null) {
             this.excerpt = known.part();
             this.shortState = known.state();
@@ -733,7 +728,7 @@ final class ChangeProof implements AutoCloseable {
         }
         if (this.isShortened && !this.context.cancellation().isCancelled()
                 && (this.excerpt == null) == (this.shortState == null)) {
-            LoadCache.of(this.context).giveShorter(this.state,
+            LoadCache.of(this.context).giveShorter(this.state(),
                     new Shorter(this.excerpt, this.shortState, this.shortBefore));
         }
     }

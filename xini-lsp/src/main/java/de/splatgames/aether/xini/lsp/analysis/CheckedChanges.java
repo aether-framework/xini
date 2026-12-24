@@ -26,6 +26,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Remembers which changes of a document were checked, and with which result.
@@ -34,8 +35,8 @@ import java.util.Objects;
  * request takes the results from here, so its time goes into the changes that the request before did not reach.
  *
  * <p>Only the results for the document asked last are kept, and any change of the workspace forgets them, because an
- * included file can decide a result as well. A request asks {@link ChangeProof#isCurrent()} first, because the
- * workspace does not know of every change of a closed file.
+ * included file can decide a result as well. The workspace does not know of every change of a closed file, so those
+ * that a request finds itself belong to the state too.
  *
  * <h2>Thread safety</h2>
  * Safe for use by several threads.
@@ -175,32 +176,37 @@ final class CheckedChanges {
      * @param path the path of the document
      * @param revision the revision of the workspace
      * @param text the text of the document
+     * @param changes the closed files that differ from what the workspace has, as {@link DiskContext#changes()}
      * @author Erik Pförtner
      * @since 0.2.0
      */
-    record State(@NotNull VfsPath path, long revision, @NotNull String text) {
+    record State(@NotNull VfsPath path, long revision, @NotNull String text,
+                 @NotNull Map<String, Optional<String>> changes) {
 
         /**
-         * Checks the parts.
+         * Copies the changes.
          *
          * @throws NullPointerException if an argument is {@code null}
          */
         State {
             Objects.requireNonNull(path, "path");
             Objects.requireNonNull(text, "text");
+            changes = Map.copyOf(changes);
         }
 
         /**
          * Describes the document of a request.
          *
          * @param context the context of the request
+         * @param changes the closed files that differ from what the workspace has
          * @return its state
-         * @throws NullPointerException if {@code context} is {@code null}
+         * @throws NullPointerException if an argument is {@code null}
          */
         @NotNull
-        static State of(@NotNull final FeatureContext context) {
+        static State of(@NotNull final FeatureContext context, @NotNull final Map<String, Optional<String>> changes) {
             Objects.requireNonNull(context, "context");
-            return new State(context.path(), context.analysis().revision(), context.text().asString());
+            return new State(context.path(), context.analysis().revision(), context.text().asString(),
+                    changes);
         }
     }
 }

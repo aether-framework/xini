@@ -17,11 +17,15 @@
 package de.splatgames.aether.xini.lsp.analysis;
 
 import de.splatgames.aether.nodes.ide.FeatureContext;
+import de.splatgames.aether.nodes.ide.VfsPath;
+import de.splatgames.aether.nodes.ide.WorkspaceEdit;
 import de.splatgames.aether.nodes.ide.assist.CodeAction;
 import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
 import de.splatgames.aether.nodes.ide.assist.CodeActionProvider;
 import de.splatgames.aether.nodes.ide.assist.CodeActionRequest;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
+import de.splatgames.aether.nodes.source.load.LoadResult;
+import de.splatgames.aether.nodes.source.text.TextRange;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
@@ -131,27 +135,66 @@ public final class XiniCodeActions implements CodeActionProvider {
                 this.log.accept(line);
             }
         });
-        try (ChangeProof proof = new ChangeProof(context, new ProofTime(context.text().asString(), this.clock),
+        final DiskContext current = new DiskContext(context);
+        try (ChangeProof proof = new ChangeProof(current, new ProofTime(context.text().asString(), this.clock),
                 this.checked, guard)) {
             final List<CodeAction> actions = new ArrayList<>();
-            // what holds for the old text of a changed file need not hold for the new one, which the host has not read
-            if (!guard.holds(proof::isCurrent)) {
-                return List.of();
-            }
+            boolean isObsolete = false;
             if (isFix) {
-                actions.addAll(guard.all(() -> ProvenActions.actions(context, proof, diagnostics)));
+                final List<FileDiagnostic> shown = new ArrayList<>(diagnostics);
+                isObsolete = guard.holds(() -> !proof.changedFiles().isEmpty()
+                        && shown.removeIf(diagnostic -> ProvenActions.isObsolete(proof, diagnostic)));
+                actions.addAll(guard.all(() -> ProvenActions.actions(current, proof, shown)));
                 final List<CodeAction> repairs = guard.all(
-                        () -> MistakeActions.actions(context, proof, this.including, diagnostics));
+                        () -> MistakeActions.actions(current, proof, this.including, shown));
                 // with its enum the variant is what was meant, and without a use its name only looks like a variable
                 actions.addAll(0, repairs.stream().filter(MistakeActions::isVariant).toList());
                 actions.addAll(repairs.stream().filter(repair -> !MistakeActions.isVariant(repair)).toList());
                 // last, so that they take no time from the others, but in front of them
-                actions.addAll(0, guard.all(() -> ProvenActions.similar(context, proof, diagnostics, actions)));
+                actions.addAll(0, guard.all(() -> ProvenActions.similar(current, proof, shown, actions)));
             }
             if (isSelection) {
-                actions.addAll(guard.all(() -> SurroundActions.actions(context, proof, request.range())));
+                actions.addAll(guard.all(() -> SurroundActions.actions(current, proof, request.range())));
+            }
+            if (isFix && (isObsolete || actions.isEmpty())) {
+                final List<CodeAction> again = guard.all(() -> reread(context, proof.changedFiles()));
+                return again.isEmpty() ? List.copyOf(actions) : again;
             }
             return List.copyOf(actions);
         }
+    }
+
+    /**
+     * Makes the host read closed files again that changed without a notice.
+     *
+     * <p>A provider cannot ask for that. But the host compares the closed files that an answer edits with the disk,
+     * reads those again that differ, answers with nothing and publishes the new diagnostics, after which the editor
+     * asks again. The edit itself writes what is there.
+     *
+     * @param context the context of the host
+     * @param changed the names of the files
+     * @return an action that edits them, or nothing when none is a file of the workspace that the host has
+     */
+    @NotNull
+    private static List<CodeAction> reread(@NotNull final FeatureContext context, @NotNull final Set<String> changed) {
+        final List<VfsPath> folders = context.folders();
+        final WorkspaceEdit.Builder edit = WorkspaceEdit.builder();
+        boolean isEmpty = true;
+        for (final String name : changed) {
+            final VfsPath path = VfsPath.of(name);
+            final boolean isWithin = folders.isEmpty() || folders.stream().map(VfsPath::value)
+                    .anyMatch(folder -> name.startsWith(folder.endsWith("/") ? folder : folder + '/'));
+            // a file that the host does not have yet cannot be named in an edit
+            if (isWithin && context.resolver().load(path.resource(), context.cancellation())
+                    instanceof final LoadResult.Loaded loaded) {
+                final String written = loaded.text().asString();
+                final int end = written.isEmpty() ? 0 : written.offsetByCodePoints(0, 1);
+                final WorkspaceEdit.Builder _ = edit.replace(context.analysis().fileId(path), TextRange.of(0, end),
+                        written.isEmpty() ? "\n" : written.substring(0, end));
+                isEmpty = false;
+            }
+        }
+        return isEmpty ? List.of() : List.of(CodeAction.of("Read the changed files again", CodeActionKind.QUICK_FIX,
+                edit.build()));
     }
 }

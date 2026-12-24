@@ -121,6 +121,22 @@ final class ProvenActions {
     }
 
     /**
+     * Reports whether a diagnostic of the host does not hold for what closed files have on disk.
+     *
+     * @param proof the checks of the request
+     * @param diagnostic the diagnostic, which the host computed with its own texts
+     * @return whether it is one that other files decide about and the load does not report it
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    static boolean isObsolete(@NotNull final ChangeProof proof, @NotNull final FileDiagnostic diagnostic) {
+        Objects.requireNonNull(proof, "proof");
+        final String code = String.valueOf(Objects.requireNonNull(diagnostic, "diagnostic").diagnostic().code());
+        return (UNKNOWN_NAMES.contains(code) || code.equals(MISSING_RETURN) || MistakeFixes.CODES.contains(code))
+                && !proof.places(code).contains(diagnostic.range().start());
+    }
+
+    /**
      * Reports whether a suggestion writes a similar name for one that does not exist.
      *
      * @param diagnostic the diagnostic that carries it
