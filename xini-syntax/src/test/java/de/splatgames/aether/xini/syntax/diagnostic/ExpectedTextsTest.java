@@ -33,7 +33,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ExpectedTextsTest {
 
     /**
-     * Checks that only punctuation is called missing and that kinds of tokens are named as in a sentence.
+     * Checks that only punctuation that closes nothing is called missing and that kinds of tokens are named as
+     * in a sentence.
      *
      * @param expected fixed grammar phrase
      * @param found display name of what stands there
@@ -44,10 +45,12 @@ class ExpectedTextsTest {
             "`:` or `=` | key | missing `:` or `=` before the key",
             "`;` | integer | missing `;` before the integer",
             "`;` | identifier | missing `;` before the name",
-            "`,` or `)` | `=` | missing `,` or `)` before `=`",
-            "`,`, `;` or `}` | the end of the line | missing `,`, `;` or `}` at the end of the line",
-            "`)` | the end of the script | missing `)` at the end of the script",
-            "`)` | end of string | missing `)` before the end of the string",
+            "`,` or `)` | `=` | expected `,` or `)`, found `=`",
+            "`,` or `>` | identifier | expected `,` or `>`, found a name",
+            "`]` | text | expected `]`, found text",
+            "`,`, `;` or `=` | the end of the line | missing `,`, `;` or `=` at the end of the line",
+            "`;` | the end of the script | missing `;` at the end of the script",
+            "`;` | end of string | missing `;` before the end of the string",
             "`fn` | identifier | expected `fn`, found a name",
             "a block or `=` | integer | expected a block or `=`, found an integer",
             "`;` or the end of the block | `..` | expected `;` or the end of the block, found `..`",

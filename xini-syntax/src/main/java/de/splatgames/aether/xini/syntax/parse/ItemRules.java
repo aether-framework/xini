@@ -659,7 +659,7 @@ final class ItemRules extends ParserBase<XiniKind> {
                 } else if (isSegment(unexpected, true)) {
                     this.line.reportExpected("`.` or `]`");
                 } else {
-                    this.line.reportStray("the closing `]`");
+                    this.line.reportStray("`]`");
                 }
                 final Marker error = this.open();
                 boolean unterminated = false;

@@ -16,7 +16,7 @@
 
 package de.splatgames.aether.xini.syntax.diagnostic;
 
-import de.splatgames.aether.nodes.diagnostic.code.DiagnosticCode;
+import de.splatgames.aether.nodes.diagnostic.code.CodeDeclaration;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.diagnostic.message.Message;
 import de.splatgames.aether.nodes.diagnostic.message.MessageTemplate;
@@ -31,7 +31,8 @@ import java.util.regex.Pattern;
  * Words the errors about a token that the grammar does not allow at its place.
  *
  * <p>Where only a punctuation mark could stand, that mark is what the author forgot, so the message says that it is
- * missing. Everywhere else the message names what is expected and what stands there. The names of the token kinds are
+ * missing. A closing bracket is not called missing, because it can stand further on, behind the token that is wrong.
+ * Everywhere else the message names what is expected and what stands there. The names of the token kinds are
  * written as a sentence needs them, with an article.
  *
  * <h2>Thread safety</h2>
@@ -56,11 +57,11 @@ public final class ExpectedTexts {
     private static final MessageTemplate UNEXPECTED = MessageTemplate.of("unexpected {found}");
 
     /**
-     * One or more punctuation marks in code marks, joined as a list.
+     * One or more punctuation marks in code marks, joined as a list, without a closing bracket.
      */
     @NotNull
     private static final Pattern PUNCTUATION =
-            Pattern.compile("`[^`\\p{Alnum}]++`(?:(?:, | or |, or )`[^`\\p{Alnum}]++`)*+");
+            Pattern.compile("`(?!>`)[^`\\p{Alnum})\\]}]++`(?:(?:, | or |, or )`(?!>`)[^`\\p{Alnum})\\]}]++`)*+");
 
     /**
      * Start of the phrases for the end of a line, a script or an input.
@@ -90,7 +91,7 @@ public final class ExpectedTexts {
      */
     @NotNull
     @Contract(pure = true)
-    public static Message expected(@NotNull final DiagnosticCode code,
+    public static Message expected(@NotNull final CodeDeclaration code,
                                    @NotNull final String expected,
                                    @NotNull final String found) {
         Objects.requireNonNull(code, "code");
