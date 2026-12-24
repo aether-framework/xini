@@ -75,7 +75,8 @@ final class MissingReturn {
             tail = end + outer;
         }
         return new Laid(TextEdit.replace(Span.of(proposed.span().unit(), from, to), head + statement + tail),
-                ValueSelection.kind(head.length() + RETURN.length(), statement.length() - RETURN.length() - 1));
+                ValueSelection.kind(from + head.length() + RETURN.length(),
+                        statement.length() - RETURN.length() - 1));
     }
 
     /**

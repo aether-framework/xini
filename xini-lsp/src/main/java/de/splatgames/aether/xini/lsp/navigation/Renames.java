@@ -40,6 +40,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 import java.util.regex.Pattern;
 
 /**
@@ -50,8 +51,8 @@ import java.util.regex.Pattern;
  * is in the way. The changed texts are loaded to decide the last question.
  *
  * <p>Functions, constants, types, their fields, variants and methods, quantity types and units, names from {@code use}
- * and the locals of a script can be renamed, and so can keys, sections and the functions of a section. What the
- * application or the standard library declares cannot.
+ * and the locals of a script can be renamed, and so can keys, sections, the functions of a section and the symbols that
+ * a {@code #define} names. What the application or the standard library declares cannot.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -102,7 +103,16 @@ public final class Renames {
             return RenameRefusal.of("This file belongs to the standard library, whose names cannot be changed.");
         }
         try (NavigationLoad load = NavigationLoad.open(context)) {
-            final Site site = load == null ? null : load.siteAt(offset);
+            if (load == null) {
+                return null;
+            }
+            final PreprocessorSymbols.Symbol symbol = PreprocessorSymbols.at(load, offset);
+            if (symbol != null) {
+                final String owned = RenameSymbols.owner(load, symbol);
+                return owned != null ? RenameRefusal.of(owned)
+                        : RenameTarget.of(symbol.range()).withPlaceholder(symbol.name());
+            }
+            final Site site = load.siteAt(offset);
             if (site == null) {
                 return null;
             }
@@ -166,6 +176,11 @@ public final class Renames {
         final String typed = ScriptIdentifiers.normalize(Objects.requireNonNull(newName, "newName"));
         final long start = System.nanoTime();
         try (NavigationLoad own = NavigationLoad.open(context)) {
+            final PreprocessorSymbols.Symbol symbol = own == null ? null
+                    : PreprocessorSymbols.at(own, at.range().start());
+            if (symbol != null) {
+                return rename(own, symbol, typed, () -> System.nanoTime() - start > BUDGET);
+            }
             final Site site = own == null ? null : own.siteAt(at.range().start());
             final RenamePaths.Segment segment = site == null ? null
                     : RenamePaths.segmentAt(own, site, at.range().start());
@@ -200,11 +215,36 @@ public final class Renames {
     }
 
     /**
+     * Computes every change of the rename of a symbol, all of which are in the requesting document.
+     *
+     * @param own the load of the requesting document
+     * @param symbol the symbol at the caret
+     * @param name the new name
+     * @param spent tells whether the time for the search is over
+     * @return the edit of the file, or a refusal
+     */
+    @NotNull
+    private static RenameResult rename(@NotNull final NavigationLoad own,
+                                       @NotNull final PreprocessorSymbols.Symbol symbol, @NotNull final String name,
+                                       @NotNull final BooleanSupplier spent) {
+        final String owned = RenameSymbols.owner(own, symbol);
+        final String wrong = owned == null ? RenameSymbols.wrong(name) : owned;
+        if (wrong != null) {
+            return RenameRefusal.of(wrong);
+        }
+        final NameTarget target = new NameTarget.SymbolTarget(own.document(), symbol.name());
+        final RenameScope scope = RenameScope.of(own, target, own.document(), symbol.name(), name, spent);
+        final RenameRefusal refusal = scope.refusal() == null ? RenameProof.check(own.context(), scope, name)
+                : scope.refusal();
+        return refusal == null ? edits(target, scope.places(), RenameSymbols.notice(own, symbol.name())) : refusal;
+    }
+
+    /**
      * Builds the result of a rename that changes no meaning.
      *
      * @param target the renamed target
      * @param places the places to write, by file
-     * @param texts what to say about texts that spell the name, or {@code null}
+     * @param texts what else to say about the name of a key or symbol, or {@code null}
      * @return the edit, with a word about the application when it may use the name too
      */
     @NotNull
@@ -227,6 +267,7 @@ public final class Renames {
                  NameTarget.FieldTarget _ -> result.withNotice("Renamed in " + places.size()
                     + (places.size() == 1 ? " file" : " files")
                     + ". Your application may use this name too; change it there as well.");
+            case NameTarget.SymbolTarget _ -> texts == null ? result : result.withNotice(texts);
             default -> result;
         };
     }
@@ -326,7 +367,7 @@ public final class Renames {
             case final NameTarget.MethodTarget method -> method.name();
             case final NameTarget.VariantTarget variant -> variant.name();
             case NameTarget.AliasTarget _, NameTarget.LocalTarget _, NameTarget.PathTarget _,
-                 NameTarget.SegmentTarget _ -> written;
+                 NameTarget.SegmentTarget _, NameTarget.SymbolTarget _ -> written;
         };
     }
 }

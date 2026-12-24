@@ -1,0 +1,5 @@
+#xini 1
+#scripts allow
+port = 5
+deprecated("do not use `port` for this") old = 80
+a = ${ self.<|>old }

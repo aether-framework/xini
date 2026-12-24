@@ -23,11 +23,8 @@ import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.WorkspaceEdit;
 import de.splatgames.aether.nodes.ide.assist.CodeAction;
 import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
-import de.splatgames.aether.nodes.ide.assist.CodeActionProvider;
-import de.splatgames.aether.nodes.ide.assist.CodeActionRequest;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
 import de.splatgames.aether.nodes.source.text.TextRange;
-import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -49,9 +46,7 @@ import java.util.Objects;
  * before the other changes.
  *
  * <h2>Limits</h2>
- * An editor asks at every move of the caret, and a check takes longer in a longer file. So a request checks at most
- * eight changes, fewer in a file of more than 500 lines, one in a file of more than 2,000 lines, and
- * none in a file of more than 4,000 lines. What is not checked is not offered.
+ * {@link ProofTime} says how many changes a request checks, casts before removals. What is not checked is not offered.
  *
  * <h2>Thread safety</h2>
  * Stateless and thread-safe.
@@ -59,24 +54,7 @@ import java.util.Objects;
  * @author Erik Pförtner
  * @since 0.2.0
  */
-@ApiStatus.Internal
-public final class ProvenActions implements CodeActionProvider {
-
-    /**
-     * The shared instance.
-     */
-    @NotNull
-    public static final ProvenActions INSTANCE = new ProvenActions();
-
-    /**
-     * Changes that one request checks.
-     */
-    static final int MAX_PROOFS = 8;
-
-    /**
-     * Lines of the largest file in which changes are checked.
-     */
-    static final int MAX_LINES = 4_000;
+final class ProvenActions {
 
     /**
      * Code of the warning about an unused variable or parameter.
@@ -106,7 +84,7 @@ public final class ProvenActions implements CodeActionProvider {
     private static final String REMOVE = "Remove ";
 
     /**
-     * Creates the shared instance.
+     * Not instantiable.
      */
     private ProvenActions() {
     }
@@ -132,21 +110,18 @@ public final class ProvenActions implements CodeActionProvider {
      * Offers the changes of a place that this provider decides about.
      *
      * @param context the context of the request
-     * @param request the place and the wanted kinds
+     * @param proof the checks of the request
      * @param diagnostics the diagnostics at the place
      * @return the changes, for every name its removal first
      * @throws NullPointerException if an argument is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @NotNull
-    @Override
-    public List<CodeAction> actions(@NotNull final FeatureContext context, @NotNull final CodeActionRequest request,
+    static List<CodeAction> actions(@NotNull final FeatureContext context, @NotNull final ChangeProof proof,
                                     @NotNull final List<FileDiagnostic> diagnostics) {
         Objects.requireNonNull(context, "context");
+        Objects.requireNonNull(proof, "proof");
         Objects.requireNonNull(diagnostics, "diagnostics");
-        if (!Objects.requireNonNull(request, "request").wants(CodeActionKind.QUICK_FIX)) {
-            return List.of();
-        }
         final Map<Change, List<FileDiagnostic>> changes = new LinkedHashMap<>();
         for (final FileDiagnostic diagnostic : diagnostics) {
             context.cancellation().checkCancelled();
@@ -159,28 +134,24 @@ public final class ProvenActions implements CodeActionProvider {
             }
         }
         final List<CodeAction> actions = new ArrayList<>();
-        final long lines = Math.max(1, context.text().asString().lines().limit(MAX_LINES + 1L).count());
-        int proofs = (int) Math.min(MAX_PROOFS, MAX_LINES / lines);
-        try (ChangeProof proof = new ChangeProof(context)) {
-            for (final Map.Entry<Change, List<FileDiagnostic>> entry : changes.entrySet().stream()
-                    .sorted(Comparator.comparingInt(one -> one.getKey().rank())).toList()) {
-                final Change change = entry.getKey();
-                final String type = change.type();
-                if (type != null) {
-                    if (proofs-- <= 0 || !proof.yields(change.edits(), type)) {
-                        continue;
-                    }
-                } else if (change.title().startsWith(REMOVE) && (proofs-- <= 0 || !proof.holds(change.edits()))) {
+        for (final Map.Entry<Change, List<FileDiagnostic>> entry : changes.entrySet().stream()
+                .sorted(Comparator.comparingInt(one -> one.getKey().rank())).toList()) {
+            final Change change = entry.getKey();
+            final String type = change.type();
+            if (type != null) {
+                if (!proof.time().begin() || !proof.yields(change.edits(), type)) {
                     continue;
                 }
-                final WorkspaceEdit.Builder edit = WorkspaceEdit.builder();
-                for (final TextEdit one : change.edits()) {
-                    final WorkspaceEdit.Builder _ = edit.replace(context.file(),
-                            TextRange.of(one.span().start(), one.span().end()), one.replacement());
-                }
-                actions.add(CodeAction.of(change.title(), change.kind(), edit.build())
-                        .withSolved(List.copyOf(entry.getValue())));
+            } else if (change.title().startsWith(REMOVE) && (!proof.time().begin() || !proof.holds(change.edits()))) {
+                continue;
             }
+            final WorkspaceEdit.Builder edit = WorkspaceEdit.builder();
+            for (final TextEdit one : change.edits()) {
+                final WorkspaceEdit.Builder _ = edit.replace(context.file(),
+                        TextRange.of(one.span().start(), one.span().end()), one.replacement());
+            }
+            actions.add(CodeAction.of(change.title(), change.kind(), edit.build())
+                    .withSolved(List.copyOf(entry.getValue())));
         }
         return actions;
     }

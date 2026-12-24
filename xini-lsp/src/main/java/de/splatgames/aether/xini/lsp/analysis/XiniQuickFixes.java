@@ -84,7 +84,7 @@ public final class XiniQuickFixes implements QuickFixPolicy {
      * @param context feature context of the request
      * @param diagnostic diagnostic that carries the suggestion
      * @param suggestion suggestion on units of the host
-     * @return the quick fix, or {@code null} when {@link ProvenActions} decides about it
+     * @return the quick fix, or {@code null} when {@link XiniCodeActions} decides about it
      * @throws NullPointerException if an argument is {@code null}
      */
     @Override
@@ -96,7 +96,8 @@ public final class XiniQuickFixes implements QuickFixPolicy {
         Objects.requireNonNull(suggestion, "suggestion");
         final DiagnosticCode code = diagnostic.diagnostic().code();
         final String id = code == null ? "" : code.id();
-        if (ProvenActions.handles(diagnostic.diagnostic(), suggestion)) {
+        if (ProvenActions.handles(diagnostic.diagnostic(), suggestion)
+                || MistakeActions.handles(diagnostic.diagnostic())) {
             return null;
         }
         final QuickFix fix = titled(suggestion);
@@ -105,14 +106,19 @@ public final class XiniQuickFixes implements QuickFixPolicy {
         }
         final boolean certain = suggestion.applicability() == Applicability.MACHINE_APPLICABLE
                 && !id.equals(INACTIVE_BRANCH);
-        return fix.withPreferred(certain).withFixAll(certain);
+        // a change that writes a value of its own, such as todo(), names it for selection; offsets count in this file
+        final boolean isHere = suggestion.edits().stream()
+                .allMatch(edit -> edit.span().unit().equals(context.unit().id()));
+        return (isHere ? fix.withKind(ValueSelection.of(suggestion.edits(), ChangeProof.TODO)) : fix)
+                .withPreferred(certain).withFixAll(certain);
     }
 
     /**
      * Gives a suggestion its own message as the title.
      *
-     * <p>Without this, a fix that replaces one text with another is always called "Change to" the new text, which
-     * drops what the message says about it, such as that a value is converted.
+     * <p>Without this, a fix that replaces one text with another is called "Change to" the new text, which drops what
+     * the message says about it, such as that a value is converted, or the new text follows a message that is a title
+     * already.
      *
      * @param suggestion suggestion on units of the host
      * @return the fix; a message that is blank or not one line leaves the title that the framework chooses

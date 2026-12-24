@@ -1,0 +1,1003 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.xini.lsp.analysis;
+
+import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.Note;
+import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.diagnostic.message.Message;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
+import de.splatgames.aether.nodes.ide.FeatureContext;
+import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.nodes.source.text.TextRange;
+import de.splatgames.aether.nodes.syntax.SyntaxNode;
+import de.splatgames.aether.nodes.syntax.SyntaxToken;
+import de.splatgames.aether.nodes.syntax.SyntaxTree;
+import de.splatgames.aether.xini.model.load.XiniDocument;
+import de.splatgames.aether.xini.model.query.FileKey;
+import de.splatgames.aether.xini.model.value.StringLiterals;
+import de.splatgames.aether.xini.script.CaretKey;
+import de.splatgames.aether.xini.script.XiniScriptQueries;
+import de.splatgames.aether.xini.script.name.UseSite;
+import de.splatgames.aether.xini.script.type.CheckType;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
+import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import de.splatgames.aether.xini.syntax.view.entry.KeyPathView;
+import de.splatgames.aether.xini.syntax.view.item.FunctionItemView;
+import de.splatgames.aether.xini.syntax.view.value.StringValueView;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+/**
+ * Proposes changes for mistakes whose diagnostics carry none.
+ *
+ * <p>A proposal follows from the diagnostic and from the syntax around it. Whether it repairs the mistake and breaks
+ * nothing is for {@link ChangeProof} to find out; until then nobody may offer it. {@link NameFixes} declares what does
+ * not exist.
+ *
+ * <h2>Thread safety</h2>
+ * An instance serves one request on one thread.
+ *
+ * @author Erik Pförtner
+ * @since 0.2.0
+ */
+final class MistakeFixes {
+
+    /**
+     * Codes of the mistakes that have proposals.
+     */
+    @NotNull
+    static final Set<String> CODES = Set.of("XINI1013", "XINI1100", "XINI1102", "XINI1106", "XINI1201",
+            "XINI1312", "XINI2117", "XINI2201", "XINI2202", "XINI2209", "XINI2211", "XINI2301", "XINI2305",
+            "XINI2402", "XINI2513");
+
+    /**
+     * Largest number of missing arguments that are added.
+     */
+    private static final int MAX_ADDED = 4;
+
+    /**
+     * What stands for a value that the user has yet to write.
+     */
+    private static final String TODO = ChangeProof.TODO;
+
+    /**
+     * A name in backquotes, as messages write it.
+     */
+    @NotNull
+    private static final Pattern QUOTED = Pattern.compile("`([^`]+)`");
+
+    /**
+     * A name that may stand alone or behind sections.
+     */
+    @NotNull
+    private static final Pattern PATH = Pattern.compile("[\\p{L}_][\\p{L}\\p{N}_-]*(\\.[\\p{L}_][\\p{L}\\p{N}_-]*)*");
+
+    /**
+     * A type or a variant by convention.
+     */
+    @NotNull
+    private static final Pattern TYPE = Pattern.compile("[A-Z][A-Za-z0-9_]*");
+
+    /**
+     * The read of a key.
+     */
+    @NotNull
+    private static final Pattern READ = Pattern.compile(
+            "(?:self|root|super)(?:\\s*\\.\\s*[\\p{L}_][\\p{L}\\p{N}_]*)*?\\s*\\.\\s*([\\p{L}_][\\p{L}\\p{N}_]*)");
+
+    /**
+     * A comment on a line of its own in a script.
+     */
+    @NotNull
+    private static final Pattern SCRIPT_COMMENT = Pattern.compile("[ \\t]*//");
+
+    /**
+     * A comment on a line of its own outside scripts, which no directive looks like.
+     */
+    @NotNull
+    private static final Pattern FILE_COMMENT = Pattern.compile("[ \\t]*(?:;|#[ #])");
+
+    /**
+     * The built-in types that a message recommends for the name of another language.
+     */
+    @NotNull
+    private static final Set<String> BUILT_IN = Set.of("int", "long", "float", "double", "decimal", "string", "boolean",
+            "duration");
+
+    /**
+     * A text that says what to use instead and nothing about when.
+     */
+    @NotNull
+    private static final Pattern RECOMMENDATION = Pattern.compile("(?:[^`]*[.;:,-]\\s*)?"
+            + "(?:please |it (?:was|is|has been) |was |is )?(?:use|replaced (?:by|with)|renamed to|moved to) `([^`]+)`"
+            + "(?: instead)?[.!]?", Pattern.CASE_INSENSITIVE);
+
+    /**
+     * Words that turn a recommendation around.
+     */
+    @NotNull
+    private static final Pattern REFUSAL = Pattern.compile("\\b(?:not|never|cannot)\\b|n't\\b",
+            Pattern.CASE_INSENSITIVE);
+
+    /**
+     * The context of the request.
+     */
+    @NotNull
+    private final FeatureContext context;
+
+    /**
+     * The load that is asked for types.
+     */
+    @NotNull
+    private final ChangeProof proof;
+
+    /**
+     * The text of the editor.
+     */
+    @NotNull
+    private final String text;
+
+    /**
+     * The file.
+     */
+    @NotNull
+    private final FileKey file;
+
+    /**
+     * The syntax of the file, with its scripts if they run, or {@code null} for a file that could not be loaded.
+     */
+    @Nullable
+    private final SyntaxNode root;
+
+    /**
+     * Where a {@code use} would go, or {@code null} without a place.
+     */
+    @Nullable
+    private final UseSite useSite;
+
+    /**
+     * Reads the file.
+     *
+     * @param context the context of the request
+     * @param proof the load of the request, which holds the text of the editor still
+     * @throws NullPointerException if {@code context} or {@code proof} is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    MistakeFixes(@NotNull final FeatureContext context, @NotNull final ChangeProof proof) {
+        this.context = Objects.requireNonNull(context, "context");
+        this.proof = Objects.requireNonNull(proof, "proof");
+        this.text = context.text().asString();
+        final XiniEditorLoad load = proof.load();
+        this.file = load.rootFile();
+        final XiniDocument document = load.isLoaded() ? load.graph().root() : null;
+        final SyntaxTree scripts = document == null ? null
+                : load.evaluator().get(XiniScriptQueries.SCRIPT_SYNTAX, this.file).tree();
+        // a file that runs no scripts has no second tree
+        this.root = document == null ? null : (scripts == null ? document.syntax() : scripts).root();
+        final List<UseSite> sites = this.root == null ? List.of()
+                : load.evaluator().get(XiniScriptQueries.USE_SITE, this.file);
+        this.useSite = sites.isEmpty() ? null : sites.getFirst();
+    }
+
+    /**
+     * Proposes changes for one mistake.
+     *
+     * @param diagnostic the diagnostic, which stands in the file of the request
+     * @return the proposals, the best one first
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    List<Proposal> of(@NotNull final Diagnostic diagnostic) {
+        final Span span = diagnostic.anchorSpan();
+        if (this.root == null || span == null || !span.unit().equals(this.context.unit().id())
+                || span.end() > this.text.length() || !this.root.fullRange().contains(span.start())) {
+            return List.of();
+        }
+        final SyntaxToken token = this.root.tokenAtOffset(span.start()).preferRight();
+        if (token == null || token.parent() == null) {
+            return List.of();
+        }
+        final List<@Nullable Proposal> proposals = new ArrayList<>();
+        final Proposal first = switch (String.valueOf(diagnostic.code())) {
+            case "XINI1013", "XINI1201" -> this.secondKey(token);
+            case "XINI1100", "XINI2202" -> {
+                proposals.addAll(this.type(token, diagnostic));
+                yield null;
+            }
+            case "XINI1102" -> {
+                proposals.add(this.withUnit(span, diagnostic));
+                yield this.declaredType(token, span, diagnostic);
+            }
+            case "XINI2301" -> this.declaredType(token, span, diagnostic);
+            case "XINI1106" -> this.optional(token, diagnostic);
+            case "XINI1312" -> this.successor(span, diagnostic);
+            case "XINI2117" -> this.unitDeclaration(token);
+            case "XINI2201", "XINI2209", "XINI2513" -> {
+                proposals.addAll(new NameFixes(this, this.proof).of(token, diagnostic));
+                yield null;
+            }
+            case "XINI2211" -> this.unit(span, diagnostic);
+            case "XINI2305" -> this.arguments(token, span, diagnostic);
+            case "XINI2402" -> this.arm(token, span);
+            default -> null;
+        };
+        proposals.add(first);
+        proposals.add(this.sourceType(span, diagnostic));
+        proposals.removeIf(proposal -> proposal == null || proposal.edits().isEmpty());
+        return proposals;
+    }
+
+    /**
+     * Removes a key that the file has already.
+     *
+     * @param key the first token of the second key
+     * @return the proposal, or {@code null}
+     */
+    @Nullable
+    private Proposal secondKey(@NotNull final SyntaxToken key) {
+        final SyntaxNode entry = around(key, Set.of(XiniKind.ENTRY, XiniKind.FN_ITEM, XiniKind.MAP_ENTRY,
+                XiniKind.MAP_ENTRY_EXPR));
+        if (entry == null) {
+            return null;
+        }
+        final XiniKind kind = XiniKind.of(entry.kind());
+        final boolean isLine = kind == XiniKind.ENTRY || kind == XiniKind.FN_ITEM;
+        final String written = kind == XiniKind.FN_ITEM ? new FunctionItemView(entry).name()
+                : kind == XiniKind.ENTRY ? key(entry) : null;
+        final String name = written == null ? key.text() : written;
+        return new Proposal("Remove the second `" + shown(name) + "`",
+                isLine ? this.removal(entry.range()) : this.element(entry),
+                kind == XiniKind.ENTRY ? lastSegment(entry) : kind == XiniKind.FN_ITEM ? name : decoded(key));
+    }
+
+    /**
+     * Writes the built-in type that the message names for a type of another language. Otherwise declares a type that
+     * does not exist: for a key an enum with the word that is its value, in a script what the name can stand for.
+     *
+     * @param name the first token of the type
+     * @param diagnostic the diagnostic with its notes
+     * @return the proposals, the best one first
+     */
+    @NotNull
+    private List<@Nullable Proposal> type(@NotNull final SyntaxToken name, @NotNull final Diagnostic diagnostic) {
+        final String type = name.text();
+        final SyntaxNode annotation = around(name, Set.of(XiniKind.TYPE_ANNOTATION));
+        final String builtIn = builtIn(type, annotation == null, diagnostic);
+        if (builtIn != null) {
+            // the name of another language, where a type of the user would only confuse
+            return diagnostic.suggestions().isEmpty() ? List.of(new Proposal("Change to `" + builtIn + "`",
+                    List.of(this.replace(name.range(), builtIn)))) : List.of();
+        }
+        if (annotation == null) {
+            return new NameFixes(this, this.proof).ofType(name);
+        }
+        final SyntaxNode entry = annotation.parent();
+        final SyntaxNode value = entry == null ? null : entry.child(XiniKind.PLAIN_VALUE.kind());
+        final String variant = value == null ? "" : value.text().strip();
+        final Proposal created = !annotation.text().replaceAll("[\\s:]", "").equals(type)
+                || !TYPE.matcher(type).matches() || !TYPE.matcher(variant).matches() ? null
+                : this.item(name, "Create enum '" + shown(type) + "' with '" + shown(variant) + "'",
+                "enum " + type + " { " + variant + " }");
+        return created == null ? List.of()
+                : List.of(new Proposal(created.title(), created.edits(), lastSegment(entry)));
+    }
+
+    /**
+     * Finds the built-in type that stands for a type of another language.
+     *
+     * @param type the name of the type
+     * @param isInScript whether a script names it, where the notes recommend a type
+     * @param diagnostic the diagnostic with its notes
+     * @return the built-in type, or {@code null} for a name of the user
+     */
+    @Nullable
+    private static String builtIn(@NotNull final String type, final boolean isInScript,
+                                  @NotNull final Diagnostic diagnostic) {
+        final String lower = type.toLowerCase(Locale.ROOT);
+        if (BUILT_IN.contains(lower)) {
+            return lower;
+        }
+        for (final Note note : isInScript ? diagnostic.notes() : List.<Note>of()) {
+            final Matcher quoted = QUOTED.matcher(note.message().toPlainString());
+            while (quoted.find()) {
+                if (BUILT_IN.contains(quoted.group(1))) {
+                    return quoted.group(1);
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Writes a number with the unit that the help of the diagnostic shows.
+     *
+     * @param span the span of the number
+     * @param diagnostic the diagnostic with the help
+     * @return the proposal, or {@code null} when the help shows none
+     */
+    @Nullable
+    private Proposal withUnit(@NotNull final Span span, @NotNull final Diagnostic diagnostic) {
+        final String number = this.text.substring(span.start(), span.end());
+        for (final Note note : diagnostic.notes()) {
+            final Matcher quoted = QUOTED.matcher(note.message().toPlainString());
+            while (quoted.find()) {
+                final String written = quoted.group(1);
+                if (written.length() > number.length() && written.startsWith(number)
+                        && Character.isLetter(written.charAt(number.length()))) {
+                    return new Proposal("Change to `" + shown(written) + "`", List.of(TextEdit.replace(span, written)));
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Gives a declaration the type of its value.
+     *
+     * @param value the first token of the value
+     * @param span the span of the value
+     * @param diagnostic the diagnostic, which names both types
+     * @return the proposal, or {@code null} when the value has no declaration of its own
+     */
+    @Nullable
+    private Proposal declaredType(@NotNull final SyntaxToken value, @NotNull final Span span,
+                                  @NotNull final Diagnostic diagnostic) {
+        final SyntaxNode declaration = around(value, Set.of(XiniKind.LET_STMT, XiniKind.CONST_DECL, XiniKind.FN_DECL,
+                XiniKind.CLOSURE_EXPR, XiniKind.ENTRY));
+        final String kind = argument(diagnostic, "kind");
+        final String expected = argument(diagnostic, kind == null ? "expected" : "type");
+        final String found = kind == null ? argument(diagnostic, "found") : typeOf(kind);
+        if (declaration == null || expected == null || found == null) {
+            return null;
+        }
+        final SyntaxNode annotation = declaration.child(XiniKind.TYPE_ANNOTATION.kind());
+        for (final SyntaxNode child : (annotation == null ? declaration : annotation).children()) {
+            if (child.range().end() <= span.start() && child.text().strip().equals(expected)) {
+                return new Proposal("Change the type to `" + shown(found) + "`",
+                        List.of(this.replace(child.range(), found)), nameOf(declaration));
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Gives the key that a value reads the type that the place asks for.
+     *
+     * @param span the span of the value
+     * @param diagnostic the diagnostic, which names both types
+     * @return the proposal, or {@code null} unless the value is the read of exactly one key with a type in this file,
+     *         and the message knows no conversion
+     */
+    @Nullable
+    private Proposal sourceType(@NotNull final Span span, @NotNull final Diagnostic diagnostic) {
+        final String expected = argument(diagnostic, "expected");
+        final String found = argument(diagnostic, "found");
+        final Matcher read = READ.matcher(this.text.substring(span.start(), span.end()));
+        if (!"XINI2301".equals(String.valueOf(diagnostic.code())) || expected == null || found == null
+                || this.root == null || !diagnostic.suggestions().isEmpty() || !read.matches()) {
+            return null;
+        }
+        final String name = read.group(1);
+        SyntaxNode source = null;
+        for (final SyntaxNode node : this.root.descendants()) {
+            if (node.kind().equals(XiniKind.ENTRY.kind()) && name.equals(lastSegment(node))) {
+                if (source != null) {
+                    return null;
+                }
+                source = node;
+            }
+        }
+        final SyntaxNode annotation = source == null ? null : source.child(XiniKind.TYPE_ANNOTATION.kind());
+        final SyntaxNode type = annotation == null ? null : annotation.firstChild();
+        return type == null || !type.text().strip().equals(found) ? null
+                : new Proposal("Change the type of `" + shown(name) + "` to `" + shown(expected) + "`",
+                List.of(this.replace(type.range(), expected)), name);
+    }
+
+    /**
+     * Passes on the suggestion that allows a key to have no value.
+     *
+     * @param key the first token of the key
+     * @param diagnostic the diagnostic with the suggestion
+     * @return the proposal, or {@code null} without one
+     */
+    @Nullable
+    private Proposal optional(@NotNull final SyntaxToken key, @NotNull final Diagnostic diagnostic) {
+        final SyntaxNode entry = around(key, Set.of(XiniKind.ENTRY));
+        return entry == null || diagnostic.suggestions().isEmpty() ? null
+                : new Proposal(XiniQuickFixes.titled(diagnostic.suggestions().getFirst()).title(),
+                List.copyOf(diagnostic.suggestions().getFirst().edits()), lastSegment(entry));
+    }
+
+    /**
+     * Reads the name of a declaration that another file can use.
+     *
+     * @param declaration the declaration
+     * @return the last part of a key or the name of a function or constant, or {@code null} for what a body declares
+     */
+    @Nullable
+    private static String nameOf(@NotNull final SyntaxNode declaration) {
+        final XiniKind kind = XiniKind.of(declaration.kind());
+        if (kind == XiniKind.ENTRY) {
+            return lastSegment(declaration);
+        }
+        if (kind != XiniKind.FN_DECL && kind != XiniKind.CONST_DECL) {
+            return null;
+        }
+        return declaredName(declaration);
+    }
+
+    /**
+     * Reads the name of a function or constant, also behind comments.
+     *
+     * @param declaration the declaration in a script
+     * @return the name, or {@code null} without one
+     */
+    @Nullable
+    private static String declaredName(@NotNull final SyntaxNode declaration) {
+        boolean isNext = false;
+        SyntaxToken token = declaration.firstToken();
+        while (token != null && token.range().start() < declaration.range().end()) {
+            if (isNext) {
+                return token.text();
+            }
+            isNext = token.text().equals("fn") || token.text().equals("const");
+            token = token.nextToken();
+        }
+        return null;
+    }
+
+    /**
+     * Finds the type for what the message about a key calls its value.
+     *
+     * @param kind the word of the message
+     * @return the type, or {@code null} for a value that needs more than one word
+     */
+    @Nullable
+    private static String typeOf(@NotNull final String kind) {
+        return switch (kind) {
+            case "text", "string" -> "string";
+            case "integer" -> "int";
+            case "real" -> "double";
+            case "boolean" -> "boolean";
+            default -> null;
+        };
+    }
+
+    /**
+     * Reads the name of a key.
+     *
+     * @param entry the key with its value
+     * @return its path, or {@code null} without one
+     */
+    @Nullable
+    private static String key(@NotNull final SyntaxNode entry) {
+        final SyntaxNode path = entry.child(XiniKind.KEY_PATH.kind());
+        return path == null ? null : path.text().strip();
+    }
+
+    /**
+     * Reads the last part of the name of a key as other files write it.
+     *
+     * @param entry the key with its value
+     * @return the part without quotes and escapes, or {@code null} without a name
+     */
+    @Nullable
+    private static String lastSegment(@NotNull final SyntaxNode entry) {
+        final SyntaxNode path = entry.child(XiniKind.KEY_PATH.kind());
+        final List<SyntaxToken> segments = path == null ? List.of() : new KeyPathView(path).segments();
+        return segments.isEmpty() ? null : decoded(segments.getLast());
+    }
+
+    /**
+     * Reads a name that may stand in quotes.
+     *
+     * @param name the name
+     * @return what it means, or its source when that cannot be read
+     */
+    @NotNull
+    private static String decoded(@NotNull final SyntaxToken name) {
+        final XiniKind kind = XiniKind.of(name.kind());
+        final String value = kind == XiniKind.STRING || kind == XiniKind.RAW_STRING ? StringLiterals.decode(
+                kind == XiniKind.STRING ? StringValueView.Form.STRING : StringValueView.Form.RAW_STRING,
+                name.text()).value() : null;
+        return value == null ? name.text() : value;
+    }
+
+    /**
+     * Uses the key that the text of a deprecation names.
+     *
+     * @param span the span of the old key
+     * @param diagnostic the diagnostic with the text
+     * @return the proposal, or {@code null} when the text does not recommend exactly one key
+     */
+    @Nullable
+    private Proposal successor(@NotNull final Span span, @NotNull final Diagnostic diagnostic) {
+        final String message = argument(diagnostic, "message");
+        final Matcher recommended = RECOMMENDATION.matcher(message == null ? "" : message.strip());
+        final String name = recommended.matches() ? recommended.group(1) : "";
+        if (!PATH.matcher(name).matches() || REFUSAL.matcher(message).find()) {
+            return null;
+        }
+        final String old = this.text.substring(span.start(), span.end());
+        final int last = old.lastIndexOf('.') + 1;
+        final String changed = name.indexOf('.') < 0 ? old.substring(0, last) + name : name;
+        return !PATH.matcher(old).matches() || changed.equals(old) ? null
+                : new Proposal("Change to `" + shown(changed) + "`",
+                List.of(TextEdit.replace(span, changed)));
+    }
+
+    /**
+     * Moves a unit declaration with its comments out of its script block.
+     *
+     * @param unit the word {@code unit}
+     * @return the proposal, or {@code null}
+     */
+    @Nullable
+    private Proposal unitDeclaration(@NotNull final SyntaxToken unit) {
+        final SyntaxNode declaration = around(unit, Set.of(XiniKind.ERROR));
+        final SyntaxNode block = around(unit, Set.of(XiniKind.SCRIPT_BLOCK));
+        if (declaration == null || block == null) {
+            return null;
+        }
+        final int start = declaration.range().start();
+        final int end = declaration.range().end();
+        final int place = this.commented(this.lineStart(block.range().start()), FILE_COMMENT);
+        if (!this.text.substring(this.lineStart(block.range().start()), block.range().start()).isBlank()) {
+            return null;
+        }
+        final String own = this.text.substring(start, end).stripTrailing();
+        final String unended = own.endsWith(";") ? own.substring(0, own.length() - 1) : own;
+        final String behind = this.text.substring(end, TextFixes.lineEnd(this.text, end));
+        final int line = this.lineStart(start);
+        final boolean isAlone = this.text.substring(line, start).isBlank()
+                && (behind.isBlank() || behind.strip().startsWith("//"));
+        final int from = isAlone ? this.commented(line, SCRIPT_COMMENT) : start;
+        final String above = this.text.substring(0, from).stripTrailing();
+        if (isAlone && above.endsWith("*/") && this.text.substring(above.length(), from).lines().count() <= 1) {
+            // a comment that the file has no form for
+            return null;
+        }
+        final TextRange part = isAlone ? TextRange.of(from, end + behind.stripTrailing().length())
+                : declaration.range();
+        final List<String> moved = new ArrayList<>();
+        if (isAlone) {
+            // a script comments with slashes, the file with a number sign
+            Stream.concat(this.text.substring(from, line).lines(), behind.lines()).map(String::strip)
+                    .filter(comment -> !comment.isEmpty())
+                    .forEach(comment -> moved.add(("# " + comment.replaceFirst("^/+", "").strip()).strip()));
+        }
+        (isAlone ? this.text.substring(line, start) + unended : unended).stripIndent().strip().lines()
+                .forEach(moved::add);
+        final List<TextEdit> edits = new ArrayList<>(this.removal(part));
+        final StringBuilder removed = new StringBuilder();
+        for (final TextEdit edit : edits) {
+            removed.append(this.text, edit.span().start(), edit.span().end());
+        }
+        if (!removed.toString().replaceAll("\\s+", "").equals(
+                this.text.substring(part.start(), part.end()).replaceAll("\\s+", ""))) {
+            // another comment would be lost, or a directive stands in it
+            return null;
+        }
+        final String lineEnd = TextFixes.terminatorAt(this.text, TextFixes.lineEnd(this.text, place));
+        edits.addFirst(TextEdit.insert(this.context.unit().id(), place,
+                String.join(lineEnd, moved) + lineEnd + lineEnd));
+        return new Proposal("Move the unit out of the script", edits);
+    }
+
+    /**
+     * Writes a unit as the help of the diagnostic spells it.
+     *
+     * @param span the span of the literal
+     * @param diagnostic the diagnostic with the help
+     * @return the proposal, or {@code null} without a similar unit
+     */
+    @Nullable
+    private Proposal unit(@NotNull final Span span, @NotNull final Diagnostic diagnostic) {
+        final Matcher wrong = QUOTED.matcher(String.valueOf(argument(diagnostic, "what")));
+        String similar = null;
+        for (final Note child : diagnostic.notes()) {
+            final Matcher quoted = QUOTED.matcher(child.message().toPlainString());
+            while (quoted.find()) {
+                similar = quoted.group(1);
+            }
+        }
+        if (similar == null || !wrong.find()) {
+            return null;
+        }
+        final Matcher place = Pattern.compile("(?<!\\p{L})" + Pattern.quote(wrong.group(1)) + "(?!\\p{L})")
+                .matcher(this.text.substring(span.start(), span.end()));
+        return place.find() ? new Proposal("Change to `" + shown(similar) + "`", List.of(TextEdit.replace(
+                Span.of(span.unit(), span.start() + place.start(), span.start() + place.end()), similar))) : null;
+    }
+
+    /**
+     * Adds the arguments that a call lacks, or removes those that are too many, at the end.
+     *
+     * @param first the first token of the call
+     * @param span the span of the call
+     * @param diagnostic the diagnostic with both numbers
+     * @return the proposal, or {@code null}
+     */
+    @Nullable
+    private Proposal arguments(@NotNull final SyntaxToken first, @NotNull final Span span,
+                               @NotNull final Diagnostic diagnostic) {
+        SyntaxNode list = null;
+        for (final SyntaxNode node : first.ancestors()) {
+            if (node.range().start() <= span.start() && node.range().end() >= span.end()
+                    && node.child(XiniKind.ARG_LIST.kind()) != null) {
+                list = node.child(XiniKind.ARG_LIST.kind());
+                break;
+            }
+        }
+        final Matcher number = Pattern.compile("\\d+").matcher(String.valueOf(argument(diagnostic, "expected")));
+        final SyntaxToken open = list == null ? null : list.token(XiniKind.L_PAREN.kind());
+        if (list == null || open == null || !number.find() || number.group().length() > 4) {
+            return null;
+        }
+        final List<SyntaxNode> arguments = list.children();
+        final int missing = Integer.parseInt(number.group()) - arguments.size();
+        final int end = arguments.isEmpty() ? open.range().end() : arguments.getLast().range().end();
+        if (missing > 0 && missing <= MAX_ADDED) {
+            final String added = String.join(", ", Collections.nCopies(missing, TODO));
+            return new Proposal(missing == 1 ? "Add the missing argument as `todo()`"
+                    : "Add the missing arguments, each as `todo()`",
+                    List.of(this.insert(end, (arguments.isEmpty() ? "" : ", ") + added)));
+        }
+        if (missing >= 0) {
+            return null;
+        }
+        final int kept = arguments.size() + missing;
+        final int start = kept == 0 ? open.range().end() : arguments.get(kept - 1).range().end();
+        return hasComment(list) ? null : new Proposal(missing == -1 ? "Remove the last argument"
+                : "Remove the last " + -missing + " arguments", List.of(this.replace(TextRange.of(start, end), "")));
+    }
+
+    /**
+     * Removes an arm that never runs.
+     *
+     * @param first the first token of its pattern
+     * @param span the span of the pattern
+     * @return the proposal, or {@code null} when only a part of the pattern never matches, or when a mistake in front
+     *         of the arm can be the reason
+     */
+    @Nullable
+    private Proposal arm(@NotNull final SyntaxToken first, @NotNull final Span span) {
+        final SyntaxNode arm = around(first, Set.of(XiniKind.MATCH_ARM));
+        final SyntaxNode pattern = arm == null ? null : arm.firstChild();
+        if (arm == null || pattern == null || arm.parent() == null || pattern.range().start() != span.start()
+                || pattern.range().end() != span.end()
+                || this.proof.hasOther("XINI2402", TextRange.of(arm.parent().range().start(), arm.range().start()))) {
+            return null;
+        }
+        final SyntaxToken last = arm.lastToken();
+        final boolean isWhole = last != null && last.kind().equals(XiniKind.COMMA.kind())
+                || this.text.substring(this.lineStart(arm.range().start()), arm.range().start()).isBlank();
+        return new Proposal("Remove the arm that never runs", isWhole ? this.removal(arm.range()) : this.element(arm));
+    }
+
+    /**
+     * Adds an item to a script block: behind the item that needs it, else at the end of the block that a {@code use}
+     * would go to, which may be a new one.
+     *
+     * @param use where the item is used
+     * @param title the title
+     * @param item the source of the item
+     * @return the proposal, or {@code null} without a place
+     */
+    @Nullable
+    Proposal item(@NotNull final SyntaxToken use, @NotNull final String title, @NotNull final String item) {
+        SyntaxNode before = null;
+        for (final SyntaxNode node : use.ancestors()) {
+            if (isItem(node)) {
+                before = node;
+            }
+        }
+        final UseSite site = this.useSite;
+        if (before == null && site == null) {
+            return null;
+        }
+        if (before == null && this.root != null) {
+            for (final SyntaxNode node : this.root.descendants()) {
+                final SyntaxNode block = isItem(node) ? around(node, XiniKind.SCRIPT_BLOCK) : null;
+                if (block != null && block.range().start() < site.offset() && site.offset() < block.range().end()) {
+                    before = node;
+                }
+            }
+        }
+        if (before == null) {
+            return new Proposal(title, List.of(this.insert(site.offset(), site.before() + item + site.after())));
+        }
+        return this.behind(before, title, item);
+    }
+
+    /**
+     * Adds an item behind another one, on a line of its own when that one has its own.
+     *
+     * @param before the other item
+     * @param title the title
+     * @param item the source of the item
+     * @return the proposal
+     */
+    @NotNull
+    Proposal behind(@NotNull final SyntaxNode before, @NotNull final String title, @NotNull final String item) {
+        final int start = before.range().start();
+        final int end = before.range().end();
+        final int lineEnd = TextFixes.lineEnd(this.text, end);
+        final String indentation = this.text.substring(this.lineStart(start), start);
+        final String rest = this.text.substring(end, lineEnd).strip();
+        if (!indentation.isBlank() || !rest.isEmpty() && !rest.startsWith("//")) {
+            return new Proposal(title, List.of(this.insert(end, " " + item)));
+        }
+        final String line = TextFixes.terminatorAt(this.text, lineEnd);
+        return new Proposal(title, List.of(this.insert(lineEnd, line + line + indentation + item)));
+    }
+
+    /**
+     * Reports whether a node is an item of a script block.
+     *
+     * @param node the node
+     * @return whether it stands directly in the body of a block
+     */
+    private static boolean isItem(@NotNull final SyntaxNode node) {
+        final SyntaxNode body = node.parent();
+        final SyntaxNode block = body == null ? null : body.parent();
+        return block != null && body.kind().equals(XiniKind.SCRIPT_BODY.kind())
+                && block.kind().equals(XiniKind.SCRIPT_BLOCK.kind());
+    }
+
+    /**
+     * Returns the text of the editor.
+     *
+     * @return the text
+     */
+    @NotNull
+    String text() {
+        return this.text;
+    }
+
+    /**
+     * Returns the syntax of the file.
+     *
+     * @return the syntax with its scripts if they run, or {@code null} for a file that could not be loaded
+     */
+    @Nullable
+    SyntaxNode root() {
+        return this.root;
+    }
+
+    /**
+     * Returns where a {@code use} would go.
+     *
+     * @return the place, or {@code null} without one
+     */
+    @Nullable
+    UseSite useSite() {
+        return this.useSite;
+    }
+
+    /**
+     * Finds the type that a place asks for.
+     *
+     * @param offset the start of the expression
+     * @return the type, or {@code null} when any fits
+     */
+    @Nullable
+    String expected(final int offset) {
+        final CheckType type = this.proof.load().evaluator().get(XiniScriptQueries.CARET_TYPES,
+                new CaretKey(this.file, offset)).expected();
+        return type == null ? null : type.toString();
+    }
+
+    /**
+     * Removes an element of a list together with the comma behind it, else with the one in front of it.
+     *
+     * @param element the element
+     * @return the edits; none when a comment would go with the comma
+     */
+    @NotNull
+    private List<TextEdit> element(@NotNull final SyntaxNode element) {
+        final SyntaxToken last = element.lastToken();
+        final SyntaxToken first = element.firstToken();
+        final SyntaxToken next = last == null ? null : last.nextToken();
+        final SyntaxToken previous = first == null ? null : first.previousToken();
+        if (next != null && next.kind().equals(XiniKind.COMMA.kind())) {
+            return this.removal(TextRange.of(element.range().start(), next.range().end()));
+        }
+        if (previous == null || !previous.kind().equals(XiniKind.COMMA.kind())) {
+            return this.removal(element.range());
+        }
+        return this.text.substring(previous.range().end(), element.range().start()).isBlank()
+                ? List.of(this.replace(TextRange.of(previous.range().start(), element.range().end()), "")) : List.of();
+    }
+
+    /**
+     * Reports whether a node has a comment in it.
+     *
+     * @param node the node
+     * @return whether it has one
+     */
+    private static boolean hasComment(@NotNull final SyntaxNode node) {
+        final String text = node.text();
+        return text.contains("//") || text.contains("/*");
+    }
+
+    /**
+     * Finds the innermost node of some kinds.
+     *
+     * @param token a token in it
+     * @param kinds the kinds
+     * @return the node, or {@code null}
+     */
+    @Nullable
+    static SyntaxNode around(@NotNull final SyntaxToken token, @NotNull final Set<XiniKind> kinds) {
+        for (final SyntaxNode node : token.ancestors()) {
+            if (kinds.contains(XiniKind.of(node.kind()))) {
+                return node;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Finds the innermost node of a kind around another one.
+     *
+     * @param inner the other node
+     * @param kind the kind
+     * @return the node, or {@code null}
+     */
+    @Nullable
+    static SyntaxNode around(@NotNull final SyntaxNode inner, @NotNull final XiniKind kind) {
+        for (final SyntaxNode node : inner.ancestors()) {
+            if (node.kind().equals(kind.kind())) {
+                return node;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Reads a part of a message.
+     *
+     * @param diagnostic the diagnostic
+     * @param name the name of the part
+     * @return its text, or {@code null} when the message has no such part
+     */
+    @Nullable
+    private static String argument(@NotNull final Diagnostic diagnostic, @NotNull final String name) {
+        if (diagnostic.message() instanceof final Message.Formatted formatted) {
+            for (final Arg argument : formatted.args()) {
+                if (argument.name().equals(name)) {
+                    return argument.value();
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Shortens a name for a title.
+     *
+     * @param name the name
+     * @return the name, or its beginning
+     */
+    @NotNull
+    static String shown(@NotNull final String name) {
+        return name.length() <= TextFixes.MAX_TITLE / 2 ? name : name.substring(0, TextFixes.MAX_TITLE / 2) + "...";
+    }
+
+    /**
+     * Goes up over the comments that stand directly above a line.
+     *
+     * @param line the start of the line
+     * @param comment what a line with a comment begins with
+     * @return the start of the first line of these comments, or of the line itself
+     */
+    int commented(final int line, @NotNull final Pattern comment) {
+        int start = line;
+        while (start > 0) {
+            final int above = this.lineStart(start - (this.text.startsWith("\r\n", start - 2) ? 2 : 1));
+            if (!comment.matcher(this.text.substring(above, start)).lookingAt()) {
+                break;
+            }
+            start = above;
+        }
+        return start;
+    }
+
+    /**
+     * Finds the start of a line.
+     *
+     * @param offset an offset in the line
+     * @return the start of the line
+     */
+    int lineStart(final int offset) {
+        int start = offset;
+        while (start > 0 && this.text.charAt(start - 1) != '\n' && this.text.charAt(start - 1) != '\r') {
+            start--;
+        }
+        return start;
+    }
+
+    /**
+     * Removes a part with its documentation and its own lines.
+     *
+     * @param part the part
+     * @return the edits; none when a directive stands in it
+     */
+    @NotNull
+    private List<TextEdit> removal(@NotNull final TextRange part) {
+        return SourceRemoval.of(this.text, List.of(Span.of(this.context.unit().id(), part.start(), part.end())));
+    }
+
+    /**
+     * Replaces a part.
+     *
+     * @param part the part
+     * @param replacement the new text
+     * @return the edit
+     */
+    @NotNull
+    TextEdit replace(@NotNull final TextRange part, @NotNull final String replacement) {
+        return TextEdit.replace(Span.of(this.context.unit().id(), part.start(), part.end()), replacement);
+    }
+
+    /**
+     * Inserts a text.
+     *
+     * @param offset where
+     * @param inserted the text
+     * @return the edit
+     */
+    @NotNull
+    TextEdit insert(final int offset, @NotNull final String inserted) {
+        return TextEdit.insert(this.context.unit().id(), offset, inserted);
+    }
+
+    /**
+     * A change that may repair a mistake.
+     *
+     * @param title what the editor shows
+     * @param edits the edits on the text of the editor
+     * @param key the key that changes for the files that include this one, or {@code null}
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record Proposal(@NotNull String title, @NotNull List<TextEdit> edits, @Nullable String key) {
+
+        /**
+         * Describes a change that no other file can see.
+         *
+         * @param title what the editor shows
+         * @param edits the edits on the text of the editor
+         */
+        Proposal(@NotNull final String title, @NotNull final List<TextEdit> edits) {
+            this(title, edits, null);
+        }
+    }
+}

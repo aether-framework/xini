@@ -22,6 +22,7 @@ import com.intellij.openapi.command.CommandListener;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.EditorFactory;
+import com.intellij.openapi.editor.RangeMarker;
 import com.intellij.openapi.editor.event.DocumentEvent;
 import com.intellij.openapi.editor.event.DocumentListener;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
@@ -33,14 +34,19 @@ import com.intellij.openapi.vfs.VirtualFile;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Selects the value that a quick fix of the server made up, once the fix has run, so that the author types over it.
  *
  * <p>The platform names the command of a quick fix after its title, and gives the plugin no other sign of which fix
- * ran. The plugin therefore knows the titles of the fixes that write such a value and the text that stands in front of
- * it; the value ends before the semicolon of its line.
+ * ran. The plugin therefore knows how the titles of the fixes with such a value begin and what the value looks like in
+ * the text they write. Where a fix writes it more than once, the first one in the document is selected.
  *
  * <p>The platform calls a command listener on the event dispatch thread only.
  *
@@ -50,10 +56,13 @@ import java.util.Map;
 final class XiniValueSelection implements CommandListener {
 
     /**
-     * For the title of each fix with a made-up value, the text in front of the value.
+     * For how the title of each fix with a made-up value begins, what the value looks like: the first group.
      */
     @NotNull
-    private static final Map<String, String> LEADS = Map.of("Add 'return' statement", "return ");
+    private static final Map<String, Pattern> VALUES = Map.of(
+            "Add 'return' statement", Pattern.compile("return (.*);"),
+            "Create ", Pattern.compile("(todo\\(\\))"),
+            "Add the missing ar", Pattern.compile("(todo\\(\\))"));
 
     /**
      * What the running fix writes, or {@code null} while no such fix runs.
@@ -75,11 +84,12 @@ final class XiniValueSelection implements CommandListener {
     @Override
     public void commandStarted(@NotNull final CommandEvent event) {
         final String name = event.getCommandName();
-        final String lead = name == null ? null : LEADS.get(name);
-        if (lead == null || this.watch != null) {
+        final Pattern written = name == null ? null : VALUES.entrySet().stream()
+                .filter(fix -> name.startsWith(fix.getKey())).map(Map.Entry::getValue).findFirst().orElse(null);
+        if (written == null || this.watch != null) {
             return;
         }
-        this.watch = new Watch(name, lead, Disposer.newDisposable("XINI value selection"));
+        this.watch = new Watch(name, written, Disposer.newDisposable("XINI value selection"));
         EditorFactory.getInstance().getEventMulticaster().addDocumentListener(this.watch, this.watch.until);
     }
 
@@ -101,7 +111,10 @@ final class XiniValueSelection implements CommandListener {
         if (editor == null || editor.getDocument() != ended.document) {
             return;
         }
-        final TextRange value = value(editor.getDocument().getCharsSequence(), ended.start, ended.end, ended.lead);
+        final List<TextRange> changed = ended.changes.stream().filter(RangeMarker::isValid)
+                .map(RangeMarker::getTextRange)
+                .sorted(Comparator.comparingInt(TextRange::getStartOffset)).toList();
+        final TextRange value = value(editor.getDocument().getCharsSequence(), changed, ended.written);
         if (value != null) {
             editor.getCaretModel().removeSecondaryCarets();
             editor.getCaretModel().moveToOffset(value.getEndOffset());
@@ -110,31 +123,27 @@ final class XiniValueSelection implements CommandListener {
     }
 
     /**
-     * Finds the made-up value in a changed part of a text.
+     * Finds the made-up value in the changed parts of a text.
      *
-     * @param text the text after the change
-     * @param start where the changed part starts
-     * @param end where the changed part ends
-     * @param lead the text in front of the value
-     * @return the range from the end of the last lead in the changed part to the last semicolon of its line, or
-     *         {@code null} if the part holds no such text
+     * @param text the text after the changes
+     * @param changed the changed parts, in the order of the text
+     * @param written what the value looks like: the first group of a match
+     * @return where the first value in a changed part stands, or {@code null} if no part holds one
      */
     @Nullable
-    static TextRange value(@NotNull final CharSequence text, final int start, final int end,
-                           @NotNull final String lead) {
-        final String whole = text.toString();
-        final int at = whole.lastIndexOf(lead, end - lead.length());
-        if (at < start) {
-            return null;
+    static TextRange value(@NotNull final CharSequence text, @NotNull final List<TextRange> changed,
+                           @NotNull final Pattern written) {
+        for (final TextRange part : changed) {
+            final Matcher matcher = written.matcher(text).region(part.getStartOffset(), part.getEndOffset());
+            if (matcher.find()) {
+                return new TextRange(matcher.start(1), matcher.end(1));
+            }
         }
-        final int lineEnd = whole.indexOf('\n', at);
-        final int semicolon = whole.lastIndexOf(';', lineEnd < 0 ? whole.length() : lineEnd);
-        final int from = at + lead.length();
-        return semicolon > from ? new TextRange(from, semicolon) : null;
+        return null;
     }
 
     /**
-     * Records the last change that a command makes to a XINI file.
+     * Records the changes that a command makes to a XINI file.
      *
      * @author Erik Pförtner
      * @since 0.2.0
@@ -148,10 +157,10 @@ final class XiniValueSelection implements CommandListener {
         private final String command;
 
         /**
-         * Text in front of the value.
+         * What the value looks like.
          */
         @NotNull
-        private final String lead;
+        private final Pattern written;
 
         /**
          * Ends the watching when it is disposed.
@@ -166,25 +175,22 @@ final class XiniValueSelection implements CommandListener {
         private Document document;
 
         /**
-         * Where the changed part starts.
+         * The changed parts, which move with later changes.
          */
-        private int start;
-
-        /**
-         * Where the changed part ends.
-         */
-        private int end;
+        @NotNull
+        private final List<RangeMarker> changes = new ArrayList<>();
 
         /**
          * Creates the record of a command.
          *
          * @param command name of the command
-         * @param lead text in front of the value
+         * @param written what the value looks like
          * @param until ends the watching
          */
-        private Watch(@NotNull final String command, @NotNull final String lead, @NotNull final Disposable until) {
+        private Watch(@NotNull final String command, @NotNull final Pattern written,
+                      @NotNull final Disposable until) {
             this.command = command;
-            this.lead = lead;
+            this.written = written;
             this.until = until;
         }
 
@@ -198,8 +204,8 @@ final class XiniValueSelection implements CommandListener {
             final VirtualFile file = FileDocumentManager.getInstance().getFile(event.getDocument());
             if (file != null && file.getFileType() == XiniFileType.INSTANCE) {
                 this.document = event.getDocument();
-                this.start = event.getOffset();
-                this.end = event.getOffset() + event.getNewLength();
+                this.changes.add(event.getDocument()
+                        .createRangeMarker(event.getOffset(), event.getOffset() + event.getNewLength()));
             }
         }
     }

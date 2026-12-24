@@ -18,7 +18,8 @@
  * The part of the text of a quick fix that the server made up and asks to have selected, so that typing replaces it.
  *
  * The protocol has no caret for a code action, so the kind of the action names the part:
- * `quickfix.xini.select.<start>.<length>`, both in UTF-16 units of the text of the only edit of the action.
+ * `quickfix.xini.select.<start>.<length>`, both in UTF-16 units of the text of the document once all edits of the
+ * action are applied.
  */
 
 /** The part of a text to select. */

@@ -214,11 +214,16 @@ final class NavigationStateChecks {
         for (final boolean forth : new boolean[] {true, false}) {
             this.check.stopServer(this.project);
             final List<String> states = new ArrayList<>();
+            final List<String> visible = new ArrayList<>();
+            RecordedHints.VISIBLE.clear();
             ApplicationManager.getApplication().invokeAndWait(() -> {
                 manager.startClientsIfNeeded(provider);
                 this.uses.go(editor, 1 + (forth ? declared : used));
                 manager.getClients(provider).forEach(client -> states.add(client.getState().toString()));
+                visible.addAll(RecordedHints.VISIBLE);
             });
+            this.check.expect((forth ? "a declaration" : "a use") + " shows no message while the server starts",
+                    visible.isEmpty(), visible);
             this.check.expect("the server was not ready", !states.contains("Running"), states);
             final String expected = "start.xini " + (forth ? used : declared);
             this.check.expect((forth ? "a declaration leads to its use" : "a use leads to its declaration")

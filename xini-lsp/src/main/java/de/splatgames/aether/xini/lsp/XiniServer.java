@@ -18,13 +18,17 @@ package de.splatgames.aether.xini.lsp;
 
 import de.splatgames.aether.nodes.ide.LanguageFeatures;
 import de.splatgames.aether.nodes.ide.VfsPath;
+import de.splatgames.aether.nodes.json.codec.JsonCodecs;
 import de.splatgames.aether.nodes.lsp.LanguageServer;
 import de.splatgames.aether.nodes.lsp.LspLauncher;
 import de.splatgames.aether.nodes.lsp.LspRequestContext;
 import de.splatgames.aether.nodes.lsp.convert.DiskFileLoader;
 import de.splatgames.aether.nodes.lsp.convert.DocumentUris;
+import de.splatgames.aether.nodes.lsp.protocol.LspLocation;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentIdentifier;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentItem;
+import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentPositionParams;
+import de.splatgames.aether.nodes.lsp.protocol.rename.LspRenameParams;
 import de.splatgames.aether.xini.lsp.completion.XiniCompletion;
 import de.splatgames.aether.xini.lsp.internal.LibraryDocuments;
 import de.splatgames.aether.xini.model.library.LibraryPart;
@@ -115,6 +119,11 @@ public final class XiniServer {
      * set to {@code false}. Other requests are answered meanwhile, and a change of a document or a cancellation ends
      * the request.
      *
+     * <p>Two requests serve the plugin of an editor that cannot use the standard ones itself. {@code xini/uses} takes
+     * {@code {"textDocument": {"uri": string}, "position": Position}} and answers the locations of the name there, its
+     * declaration among them. {@code xini/renameFiles} takes a {@code newName} as well and answers the addresses of the
+     * files that the rename would change, or {@code null} when it is refused. It changes nothing.
+     *
      * @param features immutable language registration
      * @return a new server builder
      * @throws NullPointerException if {@code features} is {@code null}
@@ -146,6 +155,10 @@ public final class XiniServer {
                          @NotNull final LspRequestContext context) -> libraryText(document.uri()))
                 .request(KeyOverridesRequest.METHOD, KeyOverridesCodec.PARAMS, KeyOverridesCodec.ANSWER,
                         overrides::answer)
+                .request(NameRequests.USES, LspTextDocumentPositionParams.CODEC,
+                        JsonCodecs.listOf(LspLocation.CODEC), NameRequests::uses)
+                .request(NameRequests.RENAME_FILES, LspRenameParams.CODEC, JsonCodecs.listOf(JsonCodecs.STRING),
+                        NameRequests::renameFiles)
                 .capabilities(KeyOverridesRequest::announce);
     }
 

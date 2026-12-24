@@ -20,6 +20,9 @@ import com.intellij.openapi.util.TextRange;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+import java.util.regex.Pattern;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
@@ -33,18 +36,22 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 class XiniValueSelectionTest {
 
     @Test
-    @DisplayName("lies between the lead and the semicolon of its line")
+    @DisplayName("is the value of the added return")
     void found() {
         final String text = "fn f() -> string {\n    return \";\";\n} a = 1;\n";
-        final TextRange value = XiniValueSelection.value(text, 19, text.indexOf('}'), "return ");
+        final TextRange value = XiniValueSelection.value(text, List.of(new TextRange(19, text.indexOf('}'))),
+                Pattern.compile("return (.*);"));
         assertEquals("\";\"", value == null ? null : value.substring(text));
     }
 
     @Test
-    @DisplayName("is not taken from text outside the changed part")
+    @DisplayName("is the first one in a changed part, not one that stood there before")
     void outside() {
-        final String text = "return 1;\nx\n";
-        assertNull(XiniValueSelection.value(text, 10, 11, "return "));
-        assertNull(XiniValueSelection.value("a", 0, 1, "return "));
+        final String text = "f(todo()); x(todo(), todo())";
+        final Pattern written = Pattern.compile("(todo\\(\\))");
+        final TextRange value = XiniValueSelection.value(text,
+                List.of(new TextRange(10, 11), new TextRange(19, 27)), written);
+        assertEquals(new TextRange(21, 27), value);
+        assertNull(XiniValueSelection.value(text, List.of(new TextRange(10, 12)), written));
     }
 }

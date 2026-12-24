@@ -145,13 +145,18 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
         }
         final List<Diagnostic> shown = new ArrayList<>();
         final Set<String> greyed = new HashSet<>();
+        final boolean isUnread = load.leavesScriptsUnread();
         for (final Diagnostic diagnostic : shown(load, cancellation)) {
+            if (isUnread && diagnostic.code() == XiniLspCodes.UNUSED_NAME) {
+                // a script that is not read may hold the use, or an error that leaves the use open
+                continue;
+            }
             final Diagnostic translated = HostDiagnostics.translate(diagnostic, load);
             shown.add(translated);
             greyed.add(place(translated));
         }
         // names that nothing reads are help, so they are greyed also where the library checks no script
-        if (load.leavesScriptsUnread()) {
+        if (isUnread) {
             try (XiniEditorLoad help = XiniEditorLoad.openAssumed(context, context.path())) {
                 for (final Diagnostic diagnostic : shown(help, cancellation)) {
                     if (diagnostic.code() != XiniLspCodes.INACTIVE_BRANCH

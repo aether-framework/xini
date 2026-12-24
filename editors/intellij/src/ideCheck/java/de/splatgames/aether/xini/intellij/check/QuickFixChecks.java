@@ -213,16 +213,21 @@ final class QuickFixChecks {
      * @throws Exception if the IDE cannot answer
      */
     private void checkSelected() throws Exception {
-        final String title = "Add 'return' statement";
         for (final String[] written : new String[][] {
+                {"script {\n    fn f() -> int { |count }\n}\n",
+                        "script {\n    fn f() -> int { let count: int = todo(); count }\n}\n", "todo()",
+                        "Create local variable 'count'"},
                 {"script {\n    fn f() -> int {\n    |}\n}\n",
-                        "script {\n    fn f() -> int {\n        return 0;\n    }\n}\n", "0"},
+                        "script {\n    fn f() -> int {\n        return 0;\n    }\n}\n", "0",
+                        "Add 'return' statement"},
                 {"script {\n    fn f() -> string {|}\n}\n",
-                        "script {\n    fn f() -> string {\n        return \"\";\n    }\n}\n", "\"\""}}) {
+                        "script {\n    fn f() -> string {\n        return \"\";\n    }\n}\n", "\"\"",
+                        "Add 'return' statement"}}) {
+            final String title = written[3];
             final Editor editor = this.open("returns.xini", HEAD + written[0]);
-            this.expectFirst(editor, title);
+            LibraryIdeCheck.await(WAIT, () -> this.titles(editor).contains(title));
             this.accept(editor, title);
-            this.expectText(editor, title + " adds the line", HEAD + written[1]);
+            this.expectText(editor, title + " adds its text", HEAD + written[1]);
             this.check.expect(title + " selects its value", LibraryIdeCheck.await(WAIT,
                     () -> written[2].equals(selected(editor))), selected(editor));
         }

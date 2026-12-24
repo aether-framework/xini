@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.xini.lsp;
 
+import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
 import de.splatgames.aether.nodes.json.Json;
 import de.splatgames.aether.nodes.json.JsonArray;
 import de.splatgames.aether.nodes.json.JsonValue;
@@ -26,24 +27,39 @@ import de.splatgames.aether.nodes.lsp.protocol.action.LspTextDocumentEdit;
 import de.splatgames.aether.nodes.lsp.protocol.diagnostic.LspDiagnostic;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspContentChange;
 import de.splatgames.aether.nodes.lsp.protocol.formatting.LspTextEdit;
+import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspInitializeParams;
+import de.splatgames.aether.nodes.lsp.protocol.workspace.LspWorkspaceFolder;
+import de.splatgames.aether.nodes.lsp.LanguageServer;
 import de.splatgames.aether.nodes.lsp.testing.ClientCapabilityPresets;
 import de.splatgames.aether.nodes.lsp.testing.LspTestClient;
+import de.splatgames.aether.xini.lsp.analysis.XiniCodeActions;
+import de.splatgames.aether.xini.lsp.navigation.ClosedIncludingTexts;
+import de.splatgames.aether.xini.syntax.XiniParseOptions;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.Queue;
+import java.util.Set;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.LongSupplier;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -382,13 +398,18 @@ final class QuickFixServerTest {
                 final LspCodeAction action = offered.stream()
                         .filter(one -> one.title().equals(fix.title())).findFirst().orElseThrow();
 
-                assertThat(action.kind()).isEqualTo("quickfix");
+                // a fix that writes a todo() names it for selection
+                assertThat(action.kind()).matches(fix.after().contains("todo()") && !fix.before().contains("todo()")
+                        ? "quickfix\\.xini\\.select\\.\\d+\\.6" : "quickfix");
                 assertThat(Boolean.TRUE.equals(action.isPreferred())).isEqualTo(fix.preferred());
                 assertThat(action.diagnostics()).isNotEmpty();
                 final String changed = apply(text, action);
                 assertThat(changed).isEqualTo((HEAD + fix.after()).replace("\n", end));
                 client.change(URI, List.of(new LspContentChange(null, changed)));
-                assertThat(client.awaitDiagnostics(URI).diagnostics()).extracting(LspDiagnostic::message).isEmpty();
+                // a new declaration has no use yet for its own parameters
+                assertThat(client.awaitDiagnostics(URI).diagnostics()).extracting(LspDiagnostic::message)
+                        .allMatch(message -> fix.title().startsWith("Create ")
+                                && message.startsWith("unused parameter"));
                 assertThat(client.serverRequests()).noneMatch(sent -> sent.method().equals("workspace/applyEdit"));
             }
         }
@@ -507,6 +528,489 @@ final class QuickFixServerTest {
     }
 
     /**
+     * Lists the mistakes that take a look at the whole file to repair.
+     *
+     * @return the title, the file with {@code <|>} at the mistake, and the file after the change
+     */
+    @NotNull
+    static Stream<Fix> mistakes() {
+        return Stream.of(
+                new Fix("Create function 'cost'", false,
+                        "script {\n    const N: int = 1;\n}\nn: int = 3\na: int = ${ <|>cost(self.n, N) }\n",
+                        "script {\n    const N: int = 1;\n\n    fn cost(n: int, value: int) -> int = todo();\n}\n"
+                                + "n: int = 3\na: int = ${ cost(self.n, N) }\n"),
+                new Fix("Create constant 'LIMIT'", false,
+                        "script {\n    fn q() -> int = <|>LIMIT;\n}\na = ${ q() }\n",
+                        "script {\n    const LIMIT: int = todo();\n    fn q() -> int = LIMIT;\n}\na = ${ q() }\n"),
+                new Fix("Create local variable 'sum'", false,
+                        "script {\n    fn q() -> int {\n        <|>sum\n    }\n}\na = ${ q() }\n",
+                        "script {\n    fn q() -> int {\n        let sum: int = todo();\n        sum\n    }\n}\n"
+                                + "a = ${ q() }\n"),
+                new Fix("Create local variable 'asdasd'", false,
+                        "script {\n    fn q() {\n        <|>asdasd\n    }\n}\na = ${ q(); 1 }\n",
+                        "script {\n    fn q() {\n        let asdasd = todo();\n"
+                                + "        asdasd;\n    }\n}\na = ${ q(); 1 }\n"),
+                new Fix("Create local variable 'n'", false, "a = ${ <|>n = 2; n }\n", "a = ${ let n = 2; n }\n"),
+                new Fix("Create local variable 'n'", false, "a = ${ <|>n = 2; n = 3; n }\n",
+                        "a = ${ let mut n = 2; n = 3; n }\n"),
+                new Fix("Create local variable 'n'", false, "a = ${ <|>n += 2; n }\n",
+                        "a = ${ let mut n: int = todo(); n += 2; n }\n"),
+                new Fix("Create constant 'asdasd'", false,
+                        "script {\n    fn q() -> int = <|>asdasd;\n}\na = ${ q() }\n",
+                        "script {\n    const asdasd: int = todo();\n    fn q() -> int = asdasd;\n}\na = ${ q() }\n"),
+                new Fix("Create key 'asdasd'", false, "[s]\n; the sum\na: string = ${ <|>asdasd }\n",
+                        "[s]\nasdasd: string = ${ todo() }\n; the sum\na: string = ${ self.asdasd }\n"),
+                new Fix("Create function 'asdasd'", false,
+                        "script {\n    fn q() -> int = <|>asdasd;\n}\na = ${ q() }\n",
+                        "script {\n    fn q() -> int = asdasd();\n\n    fn asdasd() -> int = todo();\n}\n"
+                                + "a = ${ q() }\n"),
+                new Fix("Create parameter 'by'", false,
+                        "script {\n    fn q(n: int) -> int = if n > 9 { n } else { q(n * <|>by) };\n}\n"
+                                + "a: int = ${ q(1) }\n",
+                        "script {\n    fn q(n: int, by: int) -> int = if n > 9 { n } else { q(n * by, by) };\n}\n"
+                                + "a: int = ${ q(1, todo()) }\n"),
+                new Fix("Create variant 'Slow' in 'M'", false,
+                        "script {\n    enum M {\n        Fast\n    }\n}\na: int = ${ let m = M::<|>Slow; "
+                                + "if m == M::Fast { 1 } else { 2 } }\n",
+                        "script {\n    enum M {\n        Fast,\n        Slow\n    }\n}\na: int = ${ let m = M::Slow; "
+                                + "if m == M::Fast { 1 } else { 2 } }\n"),
+                new Fix("Create field 'h' in 'P'", false,
+                        "script { struct P { w: int } }\na: int = ${ let p = P { w: 1 }; p.<|>h + p.w }\n",
+                        "script { struct P { w: int, h: int } }\n"
+                                + "a: int = ${ let p = P { w: 1, h: todo() }; p.h + p.w }\n"),
+                new Fix("Create method 'area' in 'P'", false,
+                        "script {\n    struct P { w: int }\n}\na: int = ${ P { w: 1 }.<|>area(2) }\n",
+                        "script {\n    struct P { w: int }\n\n"
+                                + "    impl P { fn area(self, value: int) -> int = todo(); }\n}\n"
+                                + "a: int = ${ P { w: 1 }.area(2) }\n"),
+                new Fix("Create quantity type 'Health'", false,
+                        "script {\n    const F: <|>Health = 1hp;\n}\na: Health = ${ F }\n",
+                        "unit Health { hp = 1 }\n\nscript {\n    const F: Health = 1hp;\n}\na: Health = ${ F }\n"),
+                new Fix("Change to `None`", true, "a: int? = ${ <|>nil }\n", "a: int? = ${ None }\n"),
+                new Fix("Create struct 'Zone'", false,
+                        "script {\n    fn q(z: <|>Zone?) -> int = 1;\n}\na = ${ q(None) }\n",
+                        "script {\n    fn q(z: Zone?) -> int = 1;\n\n    struct Zone { }\n}\na = ${ q(None) }\n"),
+                new Fix("Create enum 'Mode' with 'Fast'", false,
+                        "script {\n    fn q() -> int = 1;\n}\nm: <|>Mode = Fast\na = ${ q() }\n",
+                        "script {\n    fn q() -> int = 1;\n\n    enum Mode { Fast }\n}\n"
+                                + "m: Mode = Fast\na = ${ q() }\n"),
+                new Fix("Change to `s`", false, "t: duration = ${ <|>5sec }\n", "t: duration = ${ 5s }\n"),
+                new Fix("Move the unit out of the script", false,
+                        "script {\n    <|>unit Health { hp = 1 }\n    fn q() -> int = 1;\n}\na = ${ q() }\n"
+                                + "h: Health = 3hp\n",
+                        "unit Health { hp = 1 }\n\nscript {\n    fn q() -> int = 1;\n}\na = ${ q() }\n"
+                                + "h: Health = 3hp\n"),
+                new Fix("Add the missing argument as `todo()`", false,
+                        "script { fn q(n: int, m: int) -> int = n + m; }\na: int = ${ <|>q(1) }\n",
+                        "script { fn q(n: int, m: int) -> int = n + m; }\na: int = ${ q(1, todo()) }\n"),
+                new Fix("Remove the last argument", false,
+                        "script { fn q(n: int) -> int = n; }\na = ${ <|>q(1, 2) }\n",
+                        "script { fn q(n: int) -> int = n; }\na = ${ q(1) }\n"),
+                new Fix("Change the type to `string`", false, "a = ${ let n: int = <|>\"x\"; n }\n",
+                        "a = ${ let n: string = \"x\"; n }\n"),
+                new Fix("Change the type to `string`", false, "port: int = <|>\"many\"\n", "port: string = \"many\"\n"),
+                new Fix("Change the type to `string`", false, "port: int = <|>many\n", "port: string = many\n"),
+                new Fix("Change the type to `double`", false, "size: int = <|>1.5\n", "size: double = 1.5\n"),
+                new Fix("Change the type to `boolean`", false, "loud: int = <|>true\n", "loud: boolean = true\n"),
+                new Fix("Remove the arm that never runs", false,
+                        "a = ${ match 1 { 1 => 2, _ => 3, <|>4 => 5 } }\n", "a = ${ match 1 { 1 => 2, _ => 3 } }\n"),
+                new Fix("Remove the second `port`", false, "port = 1\n<|>port = 2\nb = 3\n", "port = 1\nb = 3\n"),
+                new Fix("Change to `5s`", false, "timeout: duration = <|>5\n", "timeout: duration = 5s\n"),
+                new Fix("Change to `float`", false,
+                        "script { fn q(x: <|>Float) -> float = x; }\na = ${ q(1.5f) }\n",
+                        "script { fn q(x: float) -> float = x; }\na = ${ q(1.5f) }\n"),
+                new Fix("Remove the second `port`", false,
+                        "secret port: int = 1\nsecret <|>port: int = 2\n", "secret port: int = 1\n"),
+                new Fix("Remove the second `b`", false,
+                        "m: Map<string, int> = { b = 1, <|>b = 2 }\n", "m: Map<string, int> = { b = 1 }\n"),
+                new Fix("Remove the second `a.b`", false, "a.b = 1\n<|>a.b = 2\n", "a.b = 1\n"),
+                new Fix("Remove the second `half`", false,
+                        "fn half(n: int) -> int = n\n<|>fn half(n: int) -> int = n / 2\n",
+                        "fn half(n: int) -> int = n\n"),
+                new Fix("Create function 'check'", false,
+                        "script {\n    fn q(n: int) -> int { <|>check(n); n }\n}\na = ${ q(-4) }\n",
+                        "script {\n    fn q(n: int) -> int { check(n); n }\n\n    fn check(n: int) { todo(); }\n}\n"
+                                + "a = ${ q(-4) }\n"),
+                new Fix("Remove the arm that never runs", false,
+                        "a = ${ match 1 { 1 => 2, <|>1 => 3, _ => 4 } }\n", "a = ${ match 1 { 1 => 2, _ => 4 } }\n"),
+                new Fix("Remove the arm that never runs", false,
+                        "a = ${\n    match 1 {\n        1 => 2,\n        <|>1 => 3,\n        _ => 4,\n    }\n}\n",
+                        "a = ${\n    match 1 {\n        1 => 2,\n        _ => 4,\n    }\n}\n"),
+                new Fix("Remove the arm that never runs", false,
+                        "a = ${\n    match 1 {\n        _ => 3,\n        <|>4 => 5,\n    }\n}\n",
+                        "a = ${\n    match 1 {\n        _ => 3,\n    }\n}\n"),
+                new Fix("Remove the arm that never runs", false,
+                        "a = ${\n    match 1 {\n        _ => 3,\n        <|>4 => 5\n    }\n}\n",
+                        "a = ${\n    match 1 {\n        _ => 3,\n    }\n}\n"),
+                new Fix("Change to `string`", false,
+                        "script { fn q(n: <|>String?) -> string? = n; }\na = ${ q(None) }\n",
+                        "script { fn q(n: string?) -> string? = n; }\na = ${ q(None) }\n"),
+                new Fix("Change to `int`", false,
+                        "script { fn q(n: <|>Integer?) -> int? = n; }\na = ${ q(None) }\n",
+                        "script { fn q(n: int?) -> int? = n; }\na = ${ q(None) }\n"),
+                new Fix("Move the unit out of the script", false,
+                        "script {\n    fn q() -> int = 1;\n\n    // About it.\n    /// More.\n    <|>unit Health {\n"
+                                + "        hp = 1,\n        big = 20\n    } // Points.\n}\n"
+                                + "a = ${ q() }\nh: Health = 3hp\n",
+                        "# About it.\n# More.\n# Points.\nunit Health {\n    hp = 1,\n    big = 20\n}\n\n"
+                                + "script {\n    fn q() -> int = 1;\n}\na = ${ q() }\nh: Health = 3hp\n"),
+                new Fix("Move the unit out of the script", false,
+                        "#module app.own\nscript {\n    /// More.\n    pub <|>unit Health { hp = 1 }\n"
+                                + "    fn q() -> int = 1;\n}\na = ${ q() }\nh: Health = 3hp\n",
+                        "#module app.own\n# More.\npub unit Health { hp = 1 }\n\n"
+                                + "script {\n    fn q() -> int = 1;\n}\na = ${ q() }\nh: Health = 3hp\n"),
+                new Fix("Change to `self.port`", false,
+                        "port = 1\ndeprecated(\"Replaced by `port`.\") old = 2\na = ${ self.<|>old }\n",
+                        "port = 1\ndeprecated(\"Replaced by `port`.\") old = 2\na = ${ self.port }\n"),
+                new Fix("Change the type to `double`", false,
+                        "base: double = 1.5\nprice: decimal = ${ <|>self.base }\n",
+                        "base: double = 1.5\nprice: double = ${ self.base }\n"),
+                new Fix("Change the type of `base` to `decimal`", false,
+                        "base: double = 1.5\nprice: decimal = ${ <|>self.base }\n",
+                        "base: decimal = 1.5\nprice: decimal = ${ self.base }\n"),
+                new Fix("Change to `self.port`", false,
+                        "port = 1\ndeprecated(\"use `port`\") old = 2\na = ${ self.<|>old }\n",
+                        "port = 1\ndeprecated(\"use `port`\") old = 2\na = ${ self.port }\n"));
+    }
+
+    @ParameterizedTest(name = "[{index}] {0}")
+    @DisplayName("a mistake that takes a look at the whole file has a change that removes it")
+    @MethodSource("mistakes")
+    void mistake(@NotNull final Fix fix) {
+        this.fix(fix);
+    }
+
+    /**
+     * Lists what is offered for a name that does not exist, in the order of the editor.
+     *
+     * @return the file, with {@code <|>} at the name, and the titles behind {@code Create }
+     */
+    @NotNull
+    static Stream<Arguments> unknownNames() {
+        return Stream.of(
+                Arguments.of("script { fn q() { <|>asdasd } }", List.of("local variable 'asdasd'",
+                        "parameter 'asdasd'", "constant 'asdasd'", "function 'asdasd'")),
+                Arguments.of("script { fn q() { <|>asdasd; } }", List.of("local variable 'asdasd'",
+                        "parameter 'asdasd'", "constant 'asdasd'", "function 'asdasd'")),
+                Arguments.of("script { fn q() { <|>ASDASD } }", List.of("constant 'ASDASD'",
+                        "local variable 'ASDASD'", "parameter 'ASDASD'")),
+                Arguments.of("script { fn q() -> int = <|>asdasd; }", List.of("parameter 'asdasd'",
+                        "constant 'asdasd'", "function 'asdasd'")),
+                Arguments.of("a = ${ <|>asdasd }", List.of("local variable 'asdasd'", "constant 'asdasd'",
+                        "key 'asdasd'", "function 'asdasd'")),
+                Arguments.of("a = ${ <|>ASDASD + 1 }", List.of("constant 'ASDASD'", "local variable 'ASDASD'")),
+                Arguments.of("a = ${ let q = <|>asdasd; 1 }", List.of("local variable 'asdasd'",
+                        "constant 'asdasd'", "key 'asdasd'", "function 'asdasd'")),
+                Arguments.of("a: string = ${ \"x\" + <|>ASDASD }", List.of("constant 'ASDASD'",
+                        "local variable 'ASDASD'")),
+                Arguments.of("a = ${ <|>asdasd = 2; 1 }", List.of("local variable 'asdasd'")),
+                Arguments.of("a = ${ <|>asdasd += 2; 1 }", List.of("local variable 'asdasd'")),
+                Arguments.of("a = ${ <|>asdasd(1, 2) }", List.of("function 'asdasd'")),
+                Arguments.of("a = ${ let q = <|>asdasd(1); 1 }", List.of("function 'asdasd'")),
+                Arguments.of("a: int = ${ <|>Asdasd(1) }", List.of("function 'Asdasd'")),
+                Arguments.of("a: int = ${ <|>cost(gone) }", List.of("function 'cost'")),
+                Arguments.of("script { fn q(d: duration) -> int = 1; }\na = ${ q(<|>LIMIT) }",
+                        List.of("constant 'LIMIT'", "local variable 'LIMIT'")),
+                Arguments.of("script { fn q(a: <|>Asdasd) -> int = 1; }", List.of("struct 'Asdasd'",
+                        "enum 'Asdasd'", "type alias 'Asdasd'", "quantity type 'Asdasd'")),
+                Arguments.of("script { const F: <|>Health = 1hp; }\na = 1", List.of("quantity type 'Health'")),
+                Arguments.of("a: int = ${ let m = <|>Asdasd::Slow; 1 }", List.of("enum 'Asdasd' with 'Slow'")),
+                Arguments.of("script { enum M { Fast } }\na: int = ${ let m = M::<|>Slow; 1 }",
+                        List.of("variant 'Slow' in 'M'")),
+                Arguments.of("script { struct P { w: int } fn q(p: P) -> int = p.<|>asd; }",
+                        List.of("field 'asd' in 'P'")),
+                Arguments.of("script { struct P { w: int } fn q(p: P) -> int = p.<|>asd(1); }",
+                        List.of("method 'asd' in 'P'")),
+                Arguments.of("script { struct P { w: int } }\na: int = ${ P::<|>neu(1).w }",
+                        List.of("function 'neu' in 'P'")));
+    }
+
+    @ParameterizedTest(name = "[{index}] {0}")
+    @DisplayName("an unknown name in a script always gets declarations, the best one first")
+    @MethodSource("unknownNames")
+    void unknownName(@NotNull final String line, @NotNull final List<String> kinds) {
+        final String marked = HEAD + line + "\n";
+        final String text = marked.replace("<|>", "");
+        try (LspTestClient client = start(text)) {
+            final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
+            assertThat(actions(client, text, marked.indexOf("<|>"), "", shown)).extracting(LspCodeAction::title)
+                    .containsExactlyElementsOf(kinds.stream().map(kind -> "Create " + kind).toList());
+        }
+    }
+
+    @Test
+    @DisplayName("a similar name stands above the declarations of an unknown one")
+    void similarNameFirst() {
+        final String text = HEAD + "script { fn shipping(n: int) -> int = n; }\na = ${ shiping(1) }\n";
+        try (LspTestClient client = start(text)) {
+            final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
+            assertThat(actions(client, text, text.indexOf("shiping"), "", shown)).extracting(LspCodeAction::title)
+                    .containsExactly("Change to `shipping`", "Create function 'shiping'");
+        }
+    }
+
+    /**
+     * Lists the places where such a change could be wrong.
+     *
+     * @return the file, with {@code <|>} at the mistake, and the title that is not offered
+     */
+    @NotNull
+    static Stream<Arguments> unsureMistakes() {
+        return Stream.of(
+                Arguments.of(HEAD + "<|>port: int\nd: int = ${ self.port + 1 }\n", "Allow no value"),
+                Arguments.of(HEAD + "script { fn w(n: int) -> int = n; }\n<|>port: int\nd: int = ${ w(self.port) }\n",
+                        "Allow no value"),
+                Arguments.of(HEAD + "<|>host: string\nd: string = ${ \"http://\" + self.host }\n", "Allow no value"),
+                Arguments.of(HEAD + "script { enum M { Fast, Slow } fn q(m: M) -> int = "
+                        + "match m { fast => 1, <|>M::Slow => 2 }; }\na = ${ q(M::Fast) }\n", "Remove the arm"),
+                Arguments.of(HEAD + "deprecated(\"a\") port = 1\n<|>deprecated(\"b\") port = 2\n",
+                        "Remove the second"),
+                Arguments.of(HEAD + "m: <|>String = Fast\n", "Create"),
+                Arguments.of(HEAD + "size: int = <|>1.5\n#if DEBUG == 1\nb: int = ${ self.size }\n#endif\n",
+                        "Change the type"),
+                Arguments.of(HEAD + "z: <|>zone = 1\n", "Create"),
+                Arguments.of(HEAD + "a: List<<|>Mode> = [Fast]\n", "Create"),
+                Arguments.of(HEAD + "t: duration = ${ <|>5parsec }\n", "Change to"),
+                Arguments.of(HEAD + "script { unit <|>Health { hp = 1 } const F: Health = 1hp; }\na = 1\n", "Create"),
+                Arguments.of(HEAD + "a = ${ match 1 { _ => 3, /* why */ <|>4 => 5 } }\n", "Remove the arm"),
+                Arguments.of(HEAD + "script { fn q(n: int) -> int = n; }\na = ${ <|>q(1, /* why */ 2) }\n", "Remove"),
+                Arguments.of(HEAD + "a = ${ let n: int = <|>\"x\"; n + 1 }\n", "Change the type"),
+                Arguments.of(HEAD + "a: int = <|>[1, 2]\n", "Change the type"),
+                Arguments.of(HEAD + "a: int = <|>1.5\nscript { fn q() -> int = root.a; }\n", "Change the type"),
+                Arguments.of(HEAD + "deprecated(\"use `gone`\") old = 2\na = ${ self.<|>old }\n", "Change to"),
+                Arguments.of(HEAD + "p = 1\nq = 1\ndeprecated(\"use `p` or `q`\") old = 2\na = ${ self.<|>old }\n",
+                        "Change to"),
+                Arguments.of(HEAD + "port = 1\n#if DEBUG == 1\n<|>port = 2\n#endif\n", "Remove the second"),
+                Arguments.of(HEAD + "password = \"one\"\n<|>secret password = \"two\"\n", "Remove the second"),
+                Arguments.of(HEAD + "timeout = 5\n<|>timeout: duration = 5s\n", "Remove the second"),
+                Arguments.of(HEAD + "timeout: duration = 5s\n<|>timeout = 5\n", "Remove the second"),
+                Arguments.of(HEAD + "fn q(n: int) -> int = n\n<|>fn q() -> int = 2\n", "Remove the second"),
+                Arguments.of(HEAD + "script { enum M { Fast, Slow } fn q(m: M) -> int = "
+                        + "match m { Fast => 1, <|>M::Slow => 2 }; }\na = ${ q(M::Fast) }\n", "Remove the arm"),
+                Arguments.of(HEAD + "script { struct P { name: <|>String } }\na = 1\n", "Create"),
+                Arguments.of(HEAD + "script { fn q(n: <|>Integer) -> int = 1; }\na = 1\n", "Create"),
+                Arguments.of(HEAD + "script {\n    /* About it. */\n    <|>unit Health { hp = 1 }\n}\n"
+                        + "h: Health = 3hp\n",
+                        "Move the unit"),
+                Arguments.of(HEAD + "script { fn q<T>(n: <|>T) -> int = 1; }\na = 1\n", "Create"),
+                Arguments.of(HEAD + "script { const F: <|>Health = 1hp; }\na = 1\n", "Create struct"),
+                Arguments.of(HEAD + "script { fn q(h: <|>Health) -> int = 1; }\na = ${ q(1hp) }\n",
+                        "Create struct"),
+                Arguments.of(HEAD + "script { fn q(h: <|>Health) -> int = 1; }\nh: Health = 1hp\n",
+                        "Create struct"),
+                Arguments.of(HEAD + "port = 5\ndeprecated(\"do not use `port` for this\") old = 80\n"
+                        + "a = ${ self.<|>old }\n", "Change to"),
+                Arguments.of(HEAD + "port = 5\ndeprecated(\"the sibling of `port`\") old = 80\n"
+                        + "a = ${ self.<|>old }\n", "Change to"),
+                Arguments.of(HEAD + "port = 5\ndeprecated(\"use `port` only for tests\") old = 80\n"
+                        + "a = ${ self.<|>old }\n", "Change to"));
+    }
+
+    @ParameterizedTest(name = "[{index}] {1}: {0}")
+    @DisplayName("a change of the whole file that could be wrong is not offered")
+    @MethodSource("unsureMistakes")
+    void unsureMistake(@NotNull final String marked, @NotNull final String title) {
+        this.refused(marked, title);
+    }
+
+    @Test
+    @DisplayName("a key that is there twice can go in a file that runs no scripts")
+    void secondKeyWithoutScripts() {
+        final String text = "#xini 1\nport = 1\nport = 2\n";
+        try (LspTestClient client = start(text)) {
+            final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
+            assertThat(actions(client, text, text.lastIndexOf("port"), "", shown)).singleElement()
+                    .satisfies(one -> assertThat(one.title()).isEqualTo("Remove the second `port`"))
+                    .satisfies(one -> assertThat(apply(text, one)).isEqualTo("#xini 1\nport = 1\n"));
+        }
+    }
+
+    @ParameterizedTest(name = "beside `{0}` and `{1}`: {2}")
+    @DisplayName("a key keeps its type when an open file that includes it names it")
+    @CsvSource({"#include 'a.xini', override size = 3, false", "#include 'a.xini', sizes = 3, true",
+            "#include 'b.xini', size = 3, true"})
+    void keyOfAnotherFile(@NotNull final String include, @NotNull final String line, final boolean isOffered) {
+        final String text = HEAD + "size: int\n";
+        try (LspTestClient client = start(text)) {
+            final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
+            client.open("file:///w/c.xini", "xini", HEAD + include + "\n" + line + "\n");
+
+            assertThat(actions(client, text, text.indexOf("size: int"), "", shown).stream()
+                    .anyMatch(one -> one.title().equals("Allow no value with `?`"))).isEqualTo(isOffered);
+        }
+    }
+
+    @ParameterizedTest(name = "`{0}` beside `{1}`: {2}")
+    @DisplayName("an item or key keeps its type when a file that includes it names it, open or closed")
+    @CsvSource(delimiter = '|', value = {
+        "script { pub fn size() -> int = 5L; } | b: int = ${ size() } | false",
+        "script { pub const size: int = 5L; }  | b: int = ${ size } | false",
+        "script { pub fn size() -> int = 5L; } | b: int = ${ sizes() } | true",
+        "size: int = 1.5                       | b: int = ${ self.size } | false",
+        "size: int = 1.5                       | b: int = 3 | true",
+        "\"size\": int = 1.5                     | b: int = ${ self.size } | false",
+        "\"size\": int = 1.5                     | b: int = 3 | true",
+        "srv.\"size\": int = 1.5                 | b: int = ${ self.srv.size } | false",
+        "\"s\\u0069ze\": int = 1.5                | b: int = ${ self.size } | false",
+        "size: int = 1.5                       | override \"s\\u0069ze\" = 3 | false",
+        "script { pub fn /* x */ size() -> int = 5L; } | b: int = ${ size() } | false",
+        "script { pub const /* x */ size: int = 5L; } | b: int = ${ size } | false"})
+    void typeOfAnotherFile(@NotNull final String line, @NotNull final String user, final boolean isOffered,
+                           @NotNull @TempDir final Path folder) throws IOException {
+        final String text = HEAD + "#module app.own\n" + line + "\n";
+        final String outer = HEAD + "#include 'a.xini'\n" + user + "\n";
+        final String uri = folder.resolve("a.xini").toUri().toString();
+        for (final boolean isOpen : new boolean[] {true, false}) {
+            try (LspTestClient client = LspTestClient.start(server(() -> 0L), Duration.ofSeconds(20))) {
+                client.initialize(new LspInitializeParams(null, null, null, null,
+                        ClientCapabilityPresets.vscodeLike(), null, null,
+                        List.of(new LspWorkspaceFolder(folder.toUri().toString(), "own"))));
+                if (isOpen) {
+                    client.open(folder.resolve("c.xini").toUri().toString(), "xini", outer);
+                } else {
+                    Files.writeString(folder.resolve("c.xini"), outer);
+                }
+                client.open(uri, "xini", text);
+                final List<LspDiagnostic> shown = client.awaitDiagnostics(uri).diagnostics();
+
+                final int offset = text.indexOf(line.contains("5L") ? "5L" : "1.5");
+                assertThat(actions(client, uri, text, offset, offset, "", shown).stream()
+                        .anyMatch(one -> one.title().startsWith("Change the type to"))).isEqualTo(isOffered);
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("a request never searches the workspace, and the found files are read again for each question")
+    void searchInTheBackground(@NotNull @TempDir final Path folder) throws IOException {
+        final String text = HEAD + "size: int = 1.5\n";
+        final Path other = folder.resolve("c.conf");
+        Files.writeString(other, HEAD + "#include 'a.xini'\nb: int = 3\n");
+        final Queue<Runnable> searches = new ConcurrentLinkedQueue<>();
+        try (LspTestClient client = inFolder(server(new ClosedIncludingTexts(searches::add, () -> 0L), () -> 0L),
+                folder, text)) {
+            assertThat(isTypeOffered(client, folder, text)).isFalse();
+            assertThat(isTypeOffered(client, folder, text)).isFalse();
+            assertThat(searches).as("one search for one document").hasSize(1);
+            searches.remove().run();
+            assertThat(isTypeOffered(client, folder, text)).isTrue();
+            assertThat(searches).isEmpty();
+
+            final String edited = text + "b = 2\n";
+            client.change(folder.resolve("a.xini").toUri().toString(), List.of(new LspContentChange(null, edited)));
+            assertThat(isTypeOffered(client, folder, edited)).as("an edit asks nothing new").isTrue();
+            assertThat(searches).isEmpty();
+
+            Files.writeString(other, HEAD + "#include 'a.xini'\nb: int = ${ self.size }\n");
+            assertThat(isTypeOffered(client, folder, edited)).isFalse();
+            assertThat(searches).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("an answer that is some seconds old is used while a new one is searched")
+    void answerIsRenewed(@NotNull @TempDir final Path folder) throws IOException {
+        final String text = HEAD + "size: int = 1.5\n";
+        final Queue<Runnable> searches = new ConcurrentLinkedQueue<>();
+        final AtomicLong clock = new AtomicLong();
+        try (LspTestClient client = inFolder(server(new ClosedIncludingTexts(searches::add, clock::get), () -> 0L),
+                folder, text)) {
+            assertThat(isTypeOffered(client, folder, text)).isFalse();
+            searches.remove().run();
+            clock.set(Duration.ofSeconds(6).toNanos());
+            assertThat(isTypeOffered(client, folder, text)).isTrue();
+            assertThat(isTypeOffered(client, folder, text)).isTrue();
+            assertThat(searches).hasSize(1);
+            Files.writeString(folder.resolve("c.xini"), HEAD + "#include 'a.xini'\nb: int = ${ self.size }\n");
+            searches.remove().run();
+            assertThat(isTypeOffered(client, folder, text)).isFalse();
+
+            client.open(folder.resolve("d.xini").toUri().toString(), "xini", HEAD + "#include 'c.xini'\n");
+            assertThat(isTypeOffered(client, folder, text)).as("other include lines are open").isFalse();
+            assertThat(searches).isNotEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("the server of a user finds the including files without being asked")
+    void searchOfTheServer(@NotNull @TempDir final Path folder) throws InterruptedException {
+        final String text = HEAD + "size: int = 1.5\n";
+        try (LspTestClient client = inFolder(XiniServer.builder(XiniLanguageFeatures.create()), folder, text)) {
+            final long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
+            boolean isOffered = isTypeOffered(client, folder, text);
+            while (!isOffered && System.nanoTime() < end) {
+                Thread.sleep(50);
+                isOffered = isTypeOffered(client, folder, text);
+            }
+            assertThat(isOffered).isTrue();
+        }
+    }
+
+    /**
+     * Asks whether the wrong value of a key can change its type.
+     *
+     * @param client the client
+     * @param folder the folder of the document
+     * @param text the text of the document
+     * @return whether the server offers it
+     */
+    private static boolean isTypeOffered(@NotNull final LspTestClient client, @NotNull final Path folder,
+                                         @NotNull final String text) {
+        final int offset = text.indexOf("1.5");
+        return actions(client, folder.resolve("a.xini").toUri().toString(), text, offset, offset, "", List.of())
+                .stream().anyMatch(one -> one.title().startsWith("Change the type to"));
+    }
+
+    @Test
+    @DisplayName("a request on a slow machine offers what it could check in time")
+    void timeLimit() {
+        final String text = HEAD + "port = 1\nport = 2\nhost = 1\nhost = 2\n";
+        final AtomicLong clock = new AtomicLong();
+        for (final long step : new long[] {0, 100}) {
+            try (LspTestClient client = LspTestClient.start(
+                    server(() -> clock.addAndGet(TimeUnit.MILLISECONDS.toNanos(step))), Duration.ofSeconds(20))) {
+                client.initialize(ClientCapabilityPresets.vscodeLike());
+                client.open(URI, "xini", text);
+                final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
+                assertThat(actions(client, text, 0, text.length(), "", shown)).extracting(LspCodeAction::title)
+                        .filteredOn(title -> title.startsWith("Remove the second")).hasSize(step == 0 ? 2 : 1);
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("a call under a key without a type gets its missing argument, and only `todo()` is left to write")
+    void missingArgumentWithoutType() {
+        final String text = HEAD + "a = ${ max(1) }\n";
+        try (LspTestClient client = start(text)) {
+            final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
+            final LspCodeAction action = actions(client, text, text.indexOf("max"), "", shown).stream()
+                    .filter(one -> one.title().startsWith("Add the missing")).findFirst().orElseThrow();
+            final String changed = apply(text, action);
+            assertThat(changed).isEqualTo(HEAD + "a = ${ max(1, todo()) }\n");
+
+            client.change(URI, List.of(new LspContentChange(null, changed)));
+            assertThat(client.awaitDiagnostics(URI).diagnostics()).allSatisfy(
+                    left -> assertThat(left.message()).contains("`never`"));
+        }
+    }
+
+    @Test
+    @DisplayName("the caret in an inner call repairs that call only")
+    void innerCall() {
+        final String text = HEAD + "script { fn q(n: int) -> int = n; }\na = ${ q(q(1, 2), 3) }\n";
+        try (LspTestClient client = start(text)) {
+            final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
+            assertThat(actions(client, text, text.indexOf("q(1"), "", shown)).filteredOn(
+                    one -> one.title().startsWith("Remove the last")).singleElement()
+                    .satisfies(one -> assertThat(apply(text, one)).endsWith("a = ${ q(q(1), 3) }\n"));
+            assertThat(actions(client, text, text.indexOf("q(q"), "", shown)).filteredOn(
+                    one -> one.title().startsWith("Remove the last")).singleElement()
+                    .satisfies(one -> assertThat(apply(text, one)).endsWith("a = ${ q(q(1, 2)) }\n"));
+        }
+    }
+
+    /**
      * Checks the file that includes the changed one: a word that it relies on does not leave with a change of the whole
      * file.
      */
@@ -533,6 +1037,26 @@ final class QuickFixServerTest {
 
             assertThat(titles).contains("Change to `_n`");
             assertThat(titles.contains("Remove the variable `n`")).isEqualTo(isOffered);
+        }
+    }
+
+    @Test
+    @DisplayName("a variable can go when that leaves another one unused, which can go next")
+    void removalAfterRemoval() {
+        final String text = HEAD + "a = ${ let m = 1; let n = m; 3 }\n";
+        try (LspTestClient client = start(text)) {
+            final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
+            final LspCodeAction first = actions(client, text, text.indexOf("n = m"), "", shown).stream()
+                    .filter(one -> one.title().equals("Remove the variable `n`")).findFirst().orElseThrow();
+            final String between = apply(text, first);
+            assertThat(between).isEqualTo(HEAD + "a = ${ let m = 1; 3 }\n");
+
+            client.change(URI, List.of(new LspContentChange(null, between)));
+            final List<LspDiagnostic> left = client.awaitDiagnostics(URI).diagnostics();
+            assertThat(left).extracting(LspDiagnostic::message).containsExactly("unused variable `m`");
+            final LspCodeAction second = actions(client, between, between.indexOf("m = 1"), "", left).stream()
+                    .filter(one -> one.title().equals("Remove the variable `m`")).findFirst().orElseThrow();
+            assertThat(apply(between, second)).isEqualTo(HEAD + "a = ${ 3 }\n");
         }
     }
 
@@ -663,8 +1187,9 @@ final class QuickFixServerTest {
             final List<LspCodeAction> actions = actions(client, text, text.indexOf("helper"),
                     text.lastIndexOf("helper") + 1, "quickfix", shown);
 
-            assertThat(actions).extracting(LspCodeAction::title).containsExactly("Add `use app.lib::helper;`");
-            assertThat(actions.getFirst().diagnostics()).hasSize(2);
+            assertThat(actions).extracting(LspCodeAction::title).containsExactly("Add `use app.lib::helper;`",
+                    "Create function 'helper'");
+            assertThat(actions).allSatisfy(action -> assertThat(action.diagnostics()).hasSize(2));
         }
     }
 
@@ -722,7 +1247,7 @@ final class QuickFixServerTest {
      */
     @NotNull
     private static LspTestClient start(@NotNull final String text) {
-        final LspTestClient client = LspTestClient.start(XiniServer.builder(), Duration.ofSeconds(20));
+        final LspTestClient client = LspTestClient.start(server(() -> 0L), Duration.ofSeconds(20));
         client.initialize(ClientCapabilityPresets.vscodeLike());
         client.open("file:///w/b.xini", "xini", HEAD
                 + "open hook = ${ 1 }\nopen fn rate(x: int) -> int = x\nopen spare = ${ 1 }\n");
@@ -771,8 +1296,71 @@ final class QuickFixServerTest {
     private static List<LspCodeAction> actions(@NotNull final LspTestClient client, @NotNull final String text,
                                                final int from, final int to, @NotNull final String only,
                                                @NotNull final List<LspDiagnostic> shown) {
+        return actions(client, URI, text, from, to, only, shown);
+    }
+
+    /**
+     * Prepares a server whose checks see a clock of the test, so that the load of the machine decides nothing.
+     *
+     * @param clock the clock, in nanoseconds
+     * @return the server
+     */
+    @NotNull
+    private static LanguageServer.Builder server(@NotNull final LongSupplier clock) {
+        return server(new ClosedIncludingTexts(Runnable::run, () -> 0L), clock);
+    }
+
+    /**
+     * Prepares a server with a search for including files that the test controls.
+     *
+     * @param including the search
+     * @param clock the clock of the checks, in nanoseconds
+     * @return the server
+     */
+    @NotNull
+    private static LanguageServer.Builder server(@NotNull final ClosedIncludingTexts including,
+                                                 @NotNull final LongSupplier clock) {
+        return XiniServer.builder(XiniLanguageFeatures.builder(XiniParseOptions.defaults()).codeActions(
+                new XiniCodeActions(including, clock), Set.of(CodeActionKind.QUICK_FIX)).build());
+    }
+
+    /**
+     * Opens a document in a workspace folder.
+     *
+     * @param server the server
+     * @param folder the folder
+     * @param text the text of the document {@code a.xini} there
+     * @return the client of the server
+     */
+    @NotNull
+    private static LspTestClient inFolder(@NotNull final LanguageServer.Builder server, @NotNull final Path folder,
+                                          @NotNull final String text) {
+        final LspTestClient client = LspTestClient.start(server, Duration.ofSeconds(20));
+        client.initialize(new LspInitializeParams(null, null, null, null, ClientCapabilityPresets.vscodeLike(), null,
+                null, List.of(new LspWorkspaceFolder(folder.toUri().toString(), "own"))));
+        client.open(folder.resolve("a.xini").toUri().toString(), "xini", text);
+        return client;
+    }
+
+    /**
+     * Asks for the actions of a range in any document.
+     *
+     * @param client the client
+     * @param uri the address of the document
+     * @param text the text of the document
+     * @param from the start of the range
+     * @param to the end of the range
+     * @param only the kind to ask for, or an empty text for every kind
+     * @param shown the diagnostics that the editor shows there
+     * @return the actions in the order of the server
+     */
+    @NotNull
+    private static List<LspCodeAction> actions(@NotNull final LspTestClient client, @NotNull final String uri,
+                                               @NotNull final String text, final int from, final int to,
+                                               @NotNull final String only,
+                                               @NotNull final List<LspDiagnostic> shown) {
         final JsonValue answer = client.request("textDocument/codeAction", Json.parse("{\"textDocument\":{\"uri\":\""
-                + URI + "\"},\"range\":{\"start\":" + position(text, from) + ",\"end\":" + position(text, to)
+                + uri + "\"},\"range\":{\"start\":" + position(text, from) + ",\"end\":" + position(text, to)
                 + "},\"context\":{\"diagnostics\":" + Json.write(JsonCodecs.listOf(LspDiagnostic.CODEC).encode(shown))
                 + (only.isEmpty() ? "" : ",\"only\":[\"" + only + "\"]") + "}}"));
         return answer instanceof final JsonArray array

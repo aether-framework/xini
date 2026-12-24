@@ -24,7 +24,6 @@ import {
     EventEmitter,
     languages,
     Location,
-    Position,
     Selection,
     TextDocument,
     Uri,
@@ -86,24 +85,19 @@ function selectAfter(uri: Uri, action: object): void {
         return;
     }
     const part = selectedPart(action.kind?.value);
-    const edit = action.edit?.get(uri)[0];
-    if (part !== undefined && edit !== undefined) {
-        action.command = {
-            title: action.title,
-            command: SELECT_COMMAND,
-            arguments: [uri, edit.range.start, part.start, part.length]
-        };
+    if (part !== undefined && action.edit !== undefined) {
+        action.command = { title: action.title, command: SELECT_COMMAND, arguments: [uri, part.start, part.length] };
     }
 }
 
-/** Selects a part of the text that an edit inserted at a position. */
-function selectValue(uri: Uri, at: Position, start: number, length: number): void {
+/** Selects a part of a document. */
+function selectValue(uri: Uri, start: number, length: number): void {
     const editor = window.activeTextEditor;
     if (editor?.document.uri.toString() !== uri.toString()) {
         return;
     }
-    const from = editor.document.offsetAt(at) + start;
-    editor.selection = new Selection(editor.document.positionAt(from), editor.document.positionAt(from + length));
+    const from = editor.document.positionAt(start);
+    editor.selection = new Selection(from, editor.document.positionAt(start + length));
 }
 
 /**

@@ -177,7 +177,7 @@ final class XiniQuickFixesTest {
         try (XiniAnalysis open = XiniAnalysis.open(ROOT, text)) {
             assertThat(actions(open, text, Set.of())).extracting(CodeAction::title)
                     .filteredOn(title -> title.startsWith("Convert it with"))
-                    .hasSizeBetween(1, ProvenActions.MAX_PROOFS);
+                    .hasSizeBetween(1, ProofTime.MAX_PROOFS);
         }
     }
 
@@ -247,12 +247,13 @@ final class XiniQuickFixesTest {
             final List<TextReplacement> edits = action.edit().edits(open.file());
             assertThat(edits).hasSize(1);
             final TextReplacement edit = edits.getFirst();
-            assertThat(new StringBuilder(text).replace(edit.range().start(), edit.range().end(), edit.newText())
-                    .toString()).isEqualTo(HEAD + expected);
+            final String changed = new StringBuilder(text)
+                    .replace(edit.range().start(), edit.range().end(), edit.newText()).toString();
+            assertThat(changed).isEqualTo(HEAD + expected);
             final String[] kind = action.kind().toString().split("\\.");
             final int start = Integer.parseInt(kind[kind.length - 2]);
             assertThat(action.kind()).isEqualTo(ValueSelection.kind(start, value.length()));
-            assertThat(edit.newText().substring(start, start + value.length())).isEqualTo(value);
+            assertThat(changed.substring(start, start + value.length())).isEqualTo(value);
         }
     }
 
@@ -263,6 +264,35 @@ final class XiniQuickFixesTest {
         try (XiniAnalysis open = XiniAnalysis.open(ROOT, text)) {
             assertThat(actions(open, text, Set.of())).extracting(CodeAction::title)
                     .containsSubsequence("Return this value", "Add 'return' statement");
+        }
+    }
+
+    @ParameterizedTest
+    @DisplayName("the first todo() that a created part writes is named for selection")
+    @ValueSource(strings = {
+            "script {\r\n    fn f() -> int {\r\n        total + 1\r\n    }\r\n}\r\n",
+            "script { fn f() -> int { count } }\n", "a = ${ missing + 1 }\n",
+            "script { fn f(a: int, b: int) -> int { a + b } }\nx = ${ f() }\n",
+            "script { struct P { w: int } }\na: int = ${ let p = P { w: 1 }; p.h + p.w }\n"})
+    void selectsTheTodo(@NotNull final String body) {
+        // a missing field is named as such only since the second version
+        final String text = HEAD.replace("#xini 1", "#xini 1.1") + body;
+        try (XiniAnalysis open = XiniAnalysis.open(ROOT, text)) {
+            final List<CodeAction> writing = actions(open, text, Set.of()).stream()
+                    .filter(action -> action.edit().edits(open.file()).stream()
+                            .anyMatch(edit -> edit.newText().contains("todo()")))
+                    .toList();
+            assertThat(writing).isNotEmpty();
+            for (final CodeAction action : writing) {
+                final StringBuilder changed = new StringBuilder(text);
+                for (final TextReplacement edit : action.edit().edits(open.file()).reversed()) {
+                    changed.replace(edit.range().start(), edit.range().end(), edit.newText());
+                }
+                final String[] kind = action.kind().toString().split("\\.");
+                assertThat(kind).as(action.title()).contains("select");
+                final int start = Integer.parseInt(kind[kind.length - 2]);
+                assertThat(changed.substring(start, start + 6)).as(action.title()).isEqualTo("todo()");
+            }
         }
     }
 

@@ -20,7 +20,7 @@ import de.splatgames.aether.nodes.ide.LanguageFeatures;
 import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
 import de.splatgames.aether.nodes.lex.LexOptions;
 import de.splatgames.aether.nodes.lex.ModeTable;
-import de.splatgames.aether.xini.lsp.analysis.ProvenActions;
+import de.splatgames.aether.xini.lsp.analysis.XiniCodeActions;
 import de.splatgames.aether.xini.lsp.analysis.XiniDiagnostics;
 import de.splatgames.aether.xini.lsp.analysis.XiniQuickFixes;
 import de.splatgames.aether.xini.lsp.completion.XiniCompletion;
@@ -28,6 +28,7 @@ import de.splatgames.aether.xini.lsp.completion.XiniSignatureHelp;
 import de.splatgames.aether.xini.lsp.hint.XiniInlayHints;
 import de.splatgames.aether.xini.lsp.internal.XiniFolding;
 import de.splatgames.aether.xini.lsp.internal.XiniSyntaxProvider;
+import de.splatgames.aether.xini.lsp.navigation.ClosedIncludingTexts;
 import de.splatgames.aether.xini.lsp.navigation.XiniDefinition;
 import de.splatgames.aether.xini.lsp.navigation.XiniDocumentHighlights;
 import de.splatgames.aether.xini.lsp.navigation.XiniFormatting;
@@ -59,7 +60,8 @@ import java.util.Set;
  * Hover describes the key, section or include path under the caret in plain text: a key's type, its value as written,
  * its modifiers, where it is declared and which occurrences it overrides. Definition goes from a key to the occurrence
  * it overrides, from a section to its other headers and from an include path to the file. References list the
- * declarations of a key or section in the document's load and in the loads of other open documents that read it.
+ * declarations of a key or section in the document's load and in the loads of other open documents that read it, and
+ * for a symbol of a {@code #define} the places of the document that read it.
  * Document highlight marks the occurrences of the name under the caret in the open document alone, declarations and
  * assignments as writes and every other use as a read.
  * Quantity types and their units are navigable in their declaration, in factors, in key annotations and literals and
@@ -71,7 +73,8 @@ import java.util.Set;
  * The names that a script declares or imports, its locals, quantity types, units, keys, sections and the functions of a
  * section are renamed in every open and closed file that reads them. The changed files are loaded and compared before
  * anything is written: a rename that would change what a file means is refused, and the refusal names the place that is
- * in the way. An application that reads a key by its name is not found; the answer reminds of it.
+ * in the way. An application that reads a key by its name is not found; the answer reminds of it. The symbol of a
+ * {@code #define} is renamed in its own file, the only one that can read it.
  *
  * <h2>Completion</h2>
  * Completion suggests what may stand at the caret, also while the line does not parse: directives and their fixed
@@ -189,10 +192,14 @@ public final class XiniLanguageFeatures {
     @Contract("_ -> new")
     public static LanguageFeatures.Builder builder(@NotNull final XiniParseOptions options) {
         final XiniParseOptions checked = Objects.requireNonNull(options, "options");
+        final ClosedIncludingTexts including = new ClosedIncludingTexts();
         return LanguageFeatures.builder(LANGUAGE_ID)
                 .fileExtensions("ini", "xini")
                 .syntax(new XiniSyntaxProvider(checked, false))
-                .diagnostics(XiniDiagnostics.INSTANCE)
+                .diagnostics((context, diagnostics) -> {
+                    including.observe(context);
+                    XiniDiagnostics.INSTANCE.diagnostics(context, diagnostics);
+                })
                 .restartableLexer(XiniLexer.xini().lexer(), XiniKind.VOCABULARY, relexOptions(checked))
                 .folding(XiniFolding.INSTANCE)
                 .symbols(XiniInactiveOutline.INSTANCE)
@@ -207,7 +214,8 @@ public final class XiniLanguageFeatures {
                 .customHighlightKinds(XiniSemanticTokens.KINDS)
                 .formatting(XiniFormatting.INSTANCE)
                 .quickFixes(XiniQuickFixes.INSTANCE)
-                .codeActions(ProvenActions.INSTANCE, Set.of(CodeActionKind.QUICK_FIX))
+                .codeActions(new XiniCodeActions(including, System::nanoTime),
+                        Set.of(CodeActionKind.QUICK_FIX))
                 .completion(XiniCompletion.INSTANCE, XiniCompletion.TRIGGERS)
                 .signatureHelp(XiniSignatureHelp.INSTANCE, XiniSignatureHelp.TRIGGERS, XiniSignatureHelp.RETRIGGERS);
     }
