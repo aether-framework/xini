@@ -204,10 +204,57 @@ class XiniBackspaceTest extends EditorTest {
             `k = a^    |b`                           # `k = a^   |b`
             `k = '''^    a^        |b^    '''`       # `k = '''^    a^       |b^    '''`
             `/*^    a^        |b^*/`                 # `/*^    a^       |b^*/`
-            `[a]^    |k = 1`                         # `[a]^   |k = 1`
             `; a^    |; b`                           # `; a^   |; b`
             """)
     void guessesNothing(final String before, final String after) {
+        assertEquals(after.replace('^', '\n') + "\n", this.typed(before.replace('^', '\n') + "\n", "\b"));
+    }
+
+    @ParameterizedTest
+    @DisplayName("never joins a line with a line comment or a text, but removes one character at the indentation")
+    @CsvSource(delimiter = '#', quoteCharacter = '`', commentCharacter = '%', textBlock = """
+            `k = [^    1, ; one^        |2^]`          # `k = [^    1, ; one^    |2^]`
+            `k = [^    1, ; one^    |2^]`              # `k = [^    1, ; one^   |2^]`
+            `k = [^    1, ; one^|2^]`                  # `k = [^    1, ; one|2^]`
+            `k = [ ; one^        |1^]`                 # `k = [ ; one^    |1^]`
+            `k = [ ; one^    |1^]`                     # `k = [ ; one^   |1^]`
+            `k = [^    1 ; one^    |]`                 # `k = [^    1 ; one^|]`
+            `k = [^    1 ; one^|]`                     # `k = [^    1 ; one|]`
+            `k = {a = [^    1 ; one^  |]}`             # `k = {a = [^    1 ; one^|]}`
+            `fn f() // one^    |{^}`                   # `fn f() // one^|{^}`
+            `fn f() // one^|{^}`                       # `fn f() // one|{^}`
+            `fn f() {^    a; // b^    |let b = 1;^}`   # `fn f() {^    a; // b^   |let b = 1;^}`
+            `unit u {^    base a ; b^    |c = 2 a^}`   # `unit u {^    base a ; b^   |c = 2 a^}`
+            `script {^    /// b^    |fn f() { }^}`     # `script {^    /// b^   |fn f() { }^}`
+            `script {^    /// b^        |fn f() { }^}` # `script {^    /// b^    |fn f() { }^}`
+            `fn f() {^    a; // b^^    |c;^}`          # `fn f() {^    a; // b^    |c;^}`
+            `fn f() {^    a; /* b */^    |c;^}`        # `fn f() {^    a; /* b */ |c;^}`
+            `k = \"""^        |a^    \"""`             # `k = \"""^    |a^    \"""`
+            `k = \"""^    |a^    \"""`                 # `k = \"""^   |a^    \"""`
+            `k = \"""^    a^    |\"""`                 # `k = \"""^    a^   |\"""`
+            `k = '''^    |a^    '''`                   # `k = '''^   |a^    '''`
+            `k = '''^    |'''`                         # `k = '''^   |'''`
+            """)
+    void joinsNothingWithAComment(final String before, final String after) {
+        assertEquals(after.replace('^', '\n') + "\n", this.typed(before.replace('^', '\n') + "\n", "\b"));
+    }
+
+    @ParameterizedTest
+    @DisplayName("goes to the start of the line where nothing above can go on")
+    @CsvSource(delimiter = '#', quoteCharacter = '`', commentCharacter = '%', textBlock = """
+            `[a]^    |k = 1`                         # `[a]^|k = 1`
+            `[a]^  |  k = 1`                         # `[a]^|k = 1`
+            `[a]^    |`                              # `[a]^|`
+            `["a b"]^    |k = 1`                     # `["a b"]^|k = 1`
+            `[a] ; b^    |k = 1`                     # `[a] ; b^|k = 1`
+            `[a]^; b^    |k = 1`                     # `[a]^; b^|k = 1`
+            `[a]^|k = 1`                             # `[a]|k = 1`
+            `k = 1^^    |l = 1`                      # `k = 1^^|l = 1`
+            `k = 1^  ^    |l = 1`                    # `k = 1^  ^|l = 1`
+            `k = 1^^    |[a]`                        # `k = 1^^|[a]`
+            `k = 1^; b^    |2`                       # `k = 1^; b^   |2`
+            """)
+    void goesToTheStart(final String before, final String after) {
         assertEquals(after.replace('^', '\n') + "\n", this.typed(before.replace('^', '\n') + "\n", "\b"));
     }
 
