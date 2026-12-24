@@ -2,7 +2,14 @@
 #module xini.prelude
 //! Stopping a script on purpose, and marking a value to look at.
 //!
-//! [fail()], [todo()] and [unreachable()] never return, so they may stand where any type is expected.
+//! Begin with [assert()] for a condition that has to hold, and with [fail()] where a branch must not be reached with
+//! the values of the file. [todo()] and [unreachable()] are marks for the author of the script.
+//!
+//! Each of them stops with the error `XINI3009`. A script cannot catch it: the computed key has no value, and the host
+//! gets the message when it reads the key. So write for the person who edits the file, and name the key and the value
+//! that is allowed. For a missing value that has a replacement, use [Option] instead of an error.
+//!
+//! [fail()], [todo()] and [unreachable()] never return, so they may stand where any type is expected; see [never].
 //!
 //! @author Erik Pförtner
 
@@ -10,6 +17,9 @@ script {
     /// Does nothing when `cond` is `true` and stops the evaluation with `msg` otherwise.
     ///
     /// `msg` is computed in every case.
+    ///
+    /// A text such as `"workers is \{self.workers}, at least 1 is needed"` puts the value into the message. An
+    /// assertion is always checked; no setting turns it off.
     ///
     /// Cost: steps 1; allocation 0.
     ///
@@ -25,10 +35,14 @@ script {
     /// @param cond what has to hold
     /// @param msg the message when it does not
     /// @trap XINI3009 with the message `msg`, when `cond` is `false`
+    /// @see fail
     #[intrinsic]
     pub fn assert(cond: bool, msg: string);
 
     /// Stops the evaluation with `msg`.
+    ///
+    /// It stands in the branch that has no answer, as in the last arm of a `match`. A key whose whole script is a call
+    /// of `fail` is the error `XINI2308`, because the key would have no type.
     ///
     /// Cost: steps 1; allocation 0.
     ///
@@ -43,10 +57,14 @@ script {
     ///
     /// @param msg the message of the error
     /// @trap XINI3009 always, with the message `msg`
+    /// @see assert
+    /// @see never
     #[intrinsic]
     pub fn fail(msg: string) -> never;
 
     /// Marks code that is not written yet. Stops the evaluation when it is reached.
+    ///
+    /// The rest of the file loads and works. The error comes when a key is computed that needs the missing part.
     ///
     /// Cost: steps 1; allocation 0.
     ///
@@ -60,10 +78,14 @@ script {
     /// ```
     ///
     /// @trap XINI3009 always, with the message "not yet implemented"
+    /// @see unreachable
     #[intrinsic]
     pub fn todo() -> never;
 
     /// Marks code that can never run. Stops the evaluation when it runs after all.
+    ///
+    /// Use it where the values make a branch impossible but the compiler cannot see it. For a value that a wrong file
+    /// can cause, use [fail()] with a message that helps.
     ///
     /// Cost: steps 1; allocation 0.
     ///
@@ -77,6 +99,7 @@ script {
     /// ```
     ///
     /// @trap XINI3009 always, with the message "unreachable code was reached"
+    /// @see fail
     #[intrinsic]
     pub fn unreachable() -> never;
 

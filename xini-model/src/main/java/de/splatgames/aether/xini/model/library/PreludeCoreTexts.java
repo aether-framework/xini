@@ -157,7 +157,14 @@ script {
 #module xini.prelude
 //! Stopping a script on purpose, and marking a value to look at.
 //!
-//! [fail()], [todo()] and [unreachable()] never return, so they may stand where any type is expected.
+//! Begin with [assert()] for a condition that has to hold, and with [fail()] where a branch must not be reached with
+//! the values of the file. [todo()] and [unreachable()] are marks for the author of the script.
+//!
+//! Each of them stops with the error `XINI3009`. A script cannot catch it: the computed key has no value, and the host
+//! gets the message when it reads the key. So write for the person who edits the file, and name the key and the value
+//! that is allowed. For a missing value that has a replacement, use [Option] instead of an error.
+//!
+//! [fail()], [todo()] and [unreachable()] never return, so they may stand where any type is expected; see [never].
 //!
 //! @author Erik Pförtner
 
@@ -165,6 +172,9 @@ script {
     /// Does nothing when `cond` is `true` and stops the evaluation with `msg` otherwise.
     ///
     /// `msg` is computed in every case.
+    ///
+    /// A text such as `"workers is \\{self.workers}, at least 1 is needed"` puts the value into the message. An
+    /// assertion is always checked; no setting turns it off.
     ///
     /// Cost: steps 1; allocation 0.
     ///
@@ -180,10 +190,14 @@ script {
     /// @param cond what has to hold
     /// @param msg the message when it does not
     /// @trap XINI3009 with the message `msg`, when `cond` is `false`
+    /// @see fail
     #[intrinsic]
     pub fn assert(cond: bool, msg: string);
 
     /// Stops the evaluation with `msg`.
+    ///
+    /// It stands in the branch that has no answer, as in the last arm of a `match`. A key whose whole script is a call
+    /// of `fail` is the error `XINI2308`, because the key would have no type.
     ///
     /// Cost: steps 1; allocation 0.
     ///
@@ -198,10 +212,14 @@ script {
     ///
     /// @param msg the message of the error
     /// @trap XINI3009 always, with the message `msg`
+    /// @see assert
+    /// @see never
     #[intrinsic]
     pub fn fail(msg: string) -> never;
 
     /// Marks code that is not written yet. Stops the evaluation when it is reached.
+    ///
+    /// The rest of the file loads and works. The error comes when a key is computed that needs the missing part.
     ///
     /// Cost: steps 1; allocation 0.
     ///
@@ -215,10 +233,14 @@ script {
     /// ```
     ///
     /// @trap XINI3009 always, with the message "not yet implemented"
+    /// @see unreachable
     #[intrinsic]
     pub fn todo() -> never;
 
     /// Marks code that can never run. Stops the evaluation when it runs after all.
+    ///
+    /// Use it where the values make a branch impossible but the compiler cannot see it. For a value that a wrong file
+    /// can cause, use [fail()] with a message that helps.
     ///
     /// Cost: steps 1; allocation 0.
     ///
@@ -232,6 +254,7 @@ script {
     /// ```
     ///
     /// @trap XINI3009 always, with the message "unreachable code was reached"
+    /// @see fail
     #[intrinsic]
     pub fn unreachable() -> never;
 
@@ -341,10 +364,15 @@ script {
 #module xini.prelude
 //! Comparing values: [min()], [max()] and [clamp()].
 //!
-//! The arguments of a call have one common type with an order: numbers, texts, characters, durations, sizes, quantity
-//! types, dates and times. `bool`, `path`, `uri` and `period` have no order.
+//! Begin with [clamp()] to keep a setting inside its limits, and with [max()] or [min()] when there is only one limit.
+//! For the values of a list there are [List::min] and [List::max].
 //!
-//! Texts are compared character by character by their Unicode numbers, so `"B"` is smaller than `"a"`.
+//! The arguments of a call have one common type with an order: numbers, texts, characters, durations, sizes, quantity
+//! types, dates and times. `bool`, `path`, `uri`, `period`, lists and maps have no order, which is the error
+//! `XINI2301`. An [int] and a [long] do not mix; a literal takes the type of the other arguments.
+//!
+//! Texts are compared character by character by their Unicode numbers, not as in a dictionary. `"B"` is smaller than
+//! `"a"`, `"é"` larger than `"z"`, and `"file10"` smaller than `"file9"`.
 //!
 //! @author Erik Pförtner
 
@@ -352,6 +380,9 @@ script {
     /// Returns the smaller of `a` and `b`, or `a` when they are equal.
     ///
     /// On floats a `NaN` argument gives `NaN`, and `-0.0` counts as smaller than `0.0`.
+    ///
+    /// It sets an upper limit, as in `min(wanted, 8)`. There are always two arguments; three values take a second call,
+    /// `min(a, min(b, c))`.
     ///
     /// Cost: steps 1 + elements or UTF-16 units walked; allocation 0.
     ///
@@ -368,12 +399,17 @@ script {
     /// @param b the second value
     /// @return the smaller value
     /// @see List::min
+    /// @see max
+    /// @see clamp
     #[intrinsic]
     pub fn min<T: ord>(a: T, b: T) -> T;
 
     /// Returns the larger of `a` and `b`, or `a` when they are equal.
     ///
     /// On floats a `NaN` argument gives `NaN`, and `-0.0` counts as smaller than `0.0`.
+    ///
+    /// It sets a lower limit, as in `max(wanted, 2)`. Values with a unit are compared by what they mean, so `1min` is
+    /// larger than `5s`.
     ///
     /// Cost: steps 1 + elements or UTF-16 units walked; allocation 0.
     ///
@@ -390,12 +426,17 @@ script {
     /// @param b the second value
     /// @return the larger value
     /// @see List::max
+    /// @see min
+    /// @see clamp
     #[intrinsic]
     pub fn max<T: ord>(a: T, b: T) -> T;
 
     /// Returns `x` limited to the range from `lo` to `hi`, both included.
     ///
     /// On floats a `NaN` argument gives `NaN`, and `-0.0` counts as smaller than `0.0`.
+    ///
+    /// The limits come after the value, the smaller one first. They may be equal, and then the result is that limit. To
+    /// limit one side only, use [max()] or [min()].
     ///
     /// Cost: steps 1 + elements or UTF-16 units walked; allocation 0.
     ///
@@ -413,6 +454,8 @@ script {
     /// @param hi the largest result
     /// @return `lo` when `x` is smaller, `hi` when `x` is larger, otherwise `x`
     /// @trap XINI3009 when `lo` is greater than `hi`
+    /// @see min
+    /// @see max
     #[intrinsic]
     pub fn clamp<T: ord>(x: T, lo: T, hi: T) -> T;
 }
@@ -431,8 +474,11 @@ script {
 #module xini.prelude
 //! The text form of values.
 //!
-//! It is the form that a string template writes for `${...}`. Lists, maps, structs and enums have none; the methods of
-//! [Any] write every value, in a file that begins with `#xini 1.1`.
+//! It is the form that a string template writes for `\\{...}`, so `"port \\{self.port}"` needs no call of `to_string`.
+//! Call it where a text is expected and the value stands alone.
+//!
+//! Lists, maps, structs and enums have no text form of their own. The methods of [Any] write every value, in a file
+//! that begins with `#xini 1.1`.
 //!
 //! @author Erik Pförtner
 
@@ -444,6 +490,10 @@ script {
         /// durations, sizes, quantity types, periods and the date and time types.
         ///
         /// The text can differ from the one in the file: `1h30min` gives `"90min"`.
+        ///
+        /// It is one fixed form without regard to language or country: the decimal point is a point, and digits are not
+        /// grouped. A [double] always shows a fraction or an exponent, as in `3.0` and `1.0E7`. [string::parse] goes
+        /// the other way for the types that it knows.
         ///
         /// Cost: steps 1; allocation UTF-16 length of the result.
         ///
@@ -457,6 +507,7 @@ script {
         /// ```
         ///
         /// @return the text form of the value
+        /// @see string::parse
         #[intrinsic]
         fn to_string(self) -> string;
     }
