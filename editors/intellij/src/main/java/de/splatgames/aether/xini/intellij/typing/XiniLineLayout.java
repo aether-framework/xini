@@ -62,11 +62,17 @@ public final class XiniLineLayout {
             XiniKind.AMP_EQ, XiniKind.PIPE_EQ, XiniKind.CARET_EQ, XiniKind.SHL_EQ, XiniKind.SHR_EQ);
 
     /**
+     * A section header that fills its line.
+     */
+    @NotNull
+    private static final Pattern HEADER = Pattern.compile("\\[[^\\[\\],]+]\\s*(?:[;#]|$)");
+
+    /**
      * Beginning of an entry, or a section header that fills its line.
      */
     @NotNull
     private static final Pattern ENTRY =
-            Pattern.compile("[^\\s=\\[\\](){},;'\"][^=\\[\\](){},;'\"]*=|\\[[^\\[\\],]+]\\s*(?:[;#]|$)");
+            Pattern.compile("[^\\s=\\[\\](){},;'\"][^=\\[\\](){},;'\"]*=|" + HEADER.pattern());
 
     /**
      * Prevents instances of a class with static members only.
@@ -166,13 +172,14 @@ public final class XiniLineLayout {
      */
     @NotNull
     public static NavigableMap<Integer, String> indents(@NotNull final Editor editor, final int from, final int to) {
-        return XiniOpenBrackets.during(editor, () -> read(editor, from, to, -1));
+        return XiniOpenBrackets.during(editor, () -> read(editor, from, to, -1, null));
     }
 
     /**
      * Returns the indentation of pasted lines, as {@link #indents} does for other lines.
      *
-     * <p>Lines pasted into a list or a map belong to it, even while its closing bracket is missing.
+     * <p>Lines pasted into a list or a map belong to it, even while its closing bracket is missing. A section header
+     * behind an empty line ends such a value, and the text keeps its indentation from there on.
      *
      * @param editor editor with XINI
      * @param from first line
@@ -183,7 +190,32 @@ public final class XiniLineLayout {
     @NotNull
     static NavigableMap<Integer, String> indentsOfPasted(@NotNull final Editor editor, final int from, final int to,
                                                          final int start) {
-        return XiniOpenBrackets.during(editor, () -> read(editor, from, to, openValueAround(editor, start)));
+        return XiniOpenBrackets.during(editor, () -> {
+            final String column = columnOfCaret(editor, start);
+            return read(editor, from, to, openValueAround(editor, start, column), column);
+        });
+    }
+
+    /**
+     * Returns the indentation of the caret in a list or a map that began above.
+     *
+     * @param editor editor with XINI
+     * @param start offset at which the pasted text begins
+     * @return the blanks in front of the text, or {@code null} on the line of the bracket and on a line that is not
+     *         deeper than that
+     */
+    @Nullable
+    private static String columnOfCaret(@NotNull final Editor editor, final int start) {
+        final Document document = editor.getDocument();
+        final int opener = XiniTypingContext.openerBefore(editor, start);
+        if (opener < 0 || document.getLineNumber(opener) == document.getLineNumber(start)) {
+            return null;
+        }
+        // The text may bring blanks of its own.
+        final String blanks = XiniTypingContext.indentOfLine(document, start);
+        final int column = Math.min(blanks.length(),
+                start - document.getLineStartOffset(document.getLineNumber(start)));
+        return column > XiniTypingContext.indentOfLine(document, opener).length() ? blanks.substring(0, column) : null;
     }
 
     /**
@@ -191,22 +223,19 @@ public final class XiniLineLayout {
      *
      * @param editor editor with XINI
      * @param start offset at which the pasted text begins
+     * @param column what {@link #columnOfCaret} returns for it
      * @return the start of its opening bracket, or -1 when the text stands at the level of the entries: on a line
      *         that is not deeper than the bracket, or in a list behind a line that looks like an entry
      */
-    private static int openValueAround(@NotNull final Editor editor, final int start) {
-        final Document document = editor.getDocument();
+    private static int openValueAround(@NotNull final Editor editor, final int start, @Nullable final String column) {
+        final int line = editor.getDocument().getLineNumber(start);
         final int opener = XiniTypingContext.openerBefore(editor, start);
-        if (opener < 0 || document.getLineNumber(opener) == document.getLineNumber(start)) {
+        if (opener < 0 || editor.getDocument().getLineNumber(opener) == line) {
             return opener;
         }
-        // The text may bring blanks of its own.
-        final int column = Math.min(XiniTypingContext.indentOfLine(document, start).length(),
-                start - document.getLineStartOffset(document.getLineNumber(start)));
-        final boolean deeper = column > XiniTypingContext.indentOfLine(document, opener).length();
         final boolean list = XiniTypingContext.shapeOf(XiniTypingContext.kindAt(editor, opener))
                 == XiniKind.R_BRACKET;
-        return deeper && !(list && hasEntry(editor, opener, document.getLineNumber(start))) ? opener : -1;
+        return column == null || list && hasEntry(editor, opener, line) ? -1 : opener;
     }
 
     /**
@@ -216,27 +245,45 @@ public final class XiniLineLayout {
      * @param from first line
      * @param to last line
      * @param value start of the bracket of a list or a map whose lines all belong to it, or -1
+     * @param column blanks in front of the caret for text pasted deeper than its bracket, otherwise {@code null}
      * @return the blanks in front of each line, by its number
      */
     @NotNull
     private static NavigableMap<Integer, String> read(@NotNull final Editor editor, final int from, final int to,
-                                                      final int value) {
+                                                      final int value, @Nullable final String column) {
         final Document document = editor.getDocument();
         final NavigableMap<Integer, String> indents = new TreeMap<>();
         final Map<Integer, Boolean> broken = new HashMap<>();
+        boolean behindEmpty = false;
         for (int line = Math.max(1, from); line <= Math.min(to, document.getLineCount() - 1); line++) {
             ProgressManager.checkCanceled();
             final int start = document.getLineStartOffset(line);
             final int first = CharArrayUtil.shiftForward(document.getCharsSequence(), start,
                     document.getLineEndOffset(line), XiniTypingContext.BLANKS);
             final HighlighterIterator before = XiniTypingContext.tokensAt(editor, start - 1);
-            if (first == document.getLineEndOffset(line) || before.atEnd()
-                    || before.getTokenType() != TokenType.WHITE_SPACE
-                    || XiniTypingContext.openerBefore(editor, first) < 0
-                    || isBehindBrokenValue(editor, line, first, value, broken)) {
+            if (first == document.getLineEndOffset(line)) {
+                behindEmpty = true;
+                continue;
+            }
+            if (before.atEnd() || before.getTokenType() != TokenType.WHITE_SPACE
+                    || XiniTypingContext.openerBefore(editor, first) < 0) {
+                continue;
+            }
+            if (behindEmpty && (value >= 0 || column != null) && isHeaderInOpenValue(editor, first)) {
+                break;
+            }
+            if (isBehindBrokenValue(editor, line, first, value, broken)) {
+                if (column != null && first == start) {
+                    indents.put(line, column);
+                }
                 continue;
             }
             Place place = XiniLineIndentProvider.placeOf(editor, first, before);
+            if (place == null && column != null && value >= 0
+                    && document.getLineNumber(lastVisible(document, start)) == document.getLineNumber(value)) {
+                indents.put(line, column);
+                continue;
+            }
             if (place == null) {
                 place = new Place(XiniTypingContext.tokensAt(editor, lastVisible(document, start)).getStart(), false);
             }
@@ -246,6 +293,21 @@ public final class XiniLineLayout {
                     + (place.deeper() ? XiniTypingContext.oneLevel(editor) : ""));
         }
         return indents;
+    }
+
+    /**
+     * Reports whether a line is a section header although a bracket above it is not closed.
+     *
+     * @param editor editor with XINI, while {@link XiniOpenBrackets} knows its brackets
+     * @param first offset of the first text of the line
+     * @return {@code true} when the line holds nothing but the header and a comment
+     */
+    private static boolean isHeaderInOpenValue(@NotNull final Editor editor, final int first) {
+        final Document document = editor.getDocument();
+        final XiniOpenBrackets known = XiniOpenBrackets.of(editor);
+        return known != null && known.unclosed().contains(XiniTypingContext.openerBefore(editor, first))
+                && HEADER.matcher(document.getCharsSequence().subSequence(first,
+                document.getLineEndOffset(document.getLineNumber(first)))).lookingAt();
     }
 
     /**
