@@ -269,6 +269,21 @@ class XiniFoldsTest {
     }
 
     @Test
+    @DisplayName("a known file has exactly the folds that its text shows")
+    void knownFile() {
+        final SampleFiles.Sample sample = SampleFiles.all().stream()
+                .filter((@NotNull final SampleFiles.Sample found) -> found.path().replace('\\', '/')
+                        .equals("xini-conformance/src/test/resources/brackets/difficulty.xini"))
+                .findFirst().orElseThrow();
+        final PsiFile file = platform.file(sample.name(), sample.text());
+        final List<XiniKind> kinds = new ArrayList<>();
+        XiniFolds.of(file, sample.text()).forEach((@NotNull final XiniFolds.Fold fold) ->
+                kinds.add(XiniNodes.kindOf(fold.element().getNode())));
+        assertEquals(List.of(XiniKind.HEADER, XiniKind.SCRIPT_BLOCK, XiniKind.IMPL_DECL, XiniKind.BLOCK_EXPR,
+                XiniKind.MATCH_EXPR, XiniKind.BLOCK_EXPR, XiniKind.MATCH_EXPR, XiniKind.SECTION), kinds);
+    }
+
+    @Test
     @DisplayName("deep nesting folds without a deep stack")
     void deep() {
         folded("a = " + "[\n".repeat(5_000));

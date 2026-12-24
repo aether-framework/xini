@@ -186,14 +186,14 @@ final class MissingBracketSweepTest {
     }
 
     /**
-     * Removes each closing bracket of every healthy file of the conformance suite in turn.
+     * Removes each bracket of every healthy file of the conformance suite in turn, opening and closing ones.
      *
      * @throws IOException if the suite cannot be read
      */
     @Test
     @Timeout(100)
-    @DisplayName("a missing closing bracket is as harmless in every file of the conformance suite")
-    void closingBracketsOfTheSuite() throws IOException {
+    @DisplayName("a missing bracket of any kind is as harmless in every file of the conformance suite")
+    void bracketsOfTheSuite() throws IOException {
         final List<String> harmful = new ArrayList<>();
         int files = 0;
         for (final Path path : suite()) {
@@ -204,11 +204,7 @@ final class MissingBracketSweepTest {
                 continue;
             }
             files++;
-            sweep(path.toString(), text, MOST_ERRORS_ON_ONE_LINE).forEach((bracket, places) -> {
-                if (bracket.equals("}") || bracket.equals("]")) {
-                    harmful.addAll(places);
-                }
-            });
+            sweep(path.toString(), text, MOST_ERRORS_ON_ONE_LINE).values().forEach(harmful::addAll);
         }
         assertThat(files).as("swept files").isGreaterThan(300);
         assertThat(harmful).isEmpty();
