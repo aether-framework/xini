@@ -106,6 +106,10 @@ final class CheckReports {
      */
     private final boolean masked;
     /**
+     * Whether a mark starts where its expression does.
+     */
+    private final boolean wholeStarts;
+    /**
      * Number of reports made so far, dropped ones excluded.
      */
     private int count;
@@ -117,6 +121,12 @@ final class CheckReports {
      * Notes for a type mismatch by the span of the expression.
      */
     @NotNull private final Map<Span, String> notes = new HashMap<>();
+    /**
+     * What a report marks instead of an expression that goes over several lines, by the span of the expression.
+     *
+     * @since 0.2.0
+     */
+    @NotNull private final Map<Span, Span> marks = new HashMap<>();
     /**
      * Reports that wait for an earlier one, or {@code null} while none has to wait.
      */
@@ -133,15 +143,55 @@ final class CheckReports {
     }
 
     /**
+     * Stores the sink for a script that keeps the marks of a secret script.
+     *
+     * @param diagnostics sink that receives the diagnostics
+     * @param masked whether the script is secret; its marks start where its expressions do
+     * @throws NullPointerException if {@code diagnostics} is {@code null}
+     */
+    CheckReports(@NotNull final Diagnostics diagnostics, final boolean masked) {
+        this(diagnostics, masked, masked);
+    }
+
+    /**
      * Stores the sink.
      *
      * @param diagnostics sink that receives the diagnostics
      * @param masked whether the script is secret, so that no report quotes a literal
+     * @param wholeStarts whether {@link #narrow} has no effect, so that a mark starts where its expression does
      * @throws NullPointerException if {@code diagnostics} is {@code null}
      */
-    CheckReports(@NotNull final Diagnostics diagnostics, final boolean masked) {
+    CheckReports(@NotNull final Diagnostics diagnostics, final boolean masked, final boolean wholeStarts) {
         this.diagnostics = Objects.requireNonNull(diagnostics, "diagnostics");
         this.masked = masked;
+        this.wholeStarts = wholeStarts;
+    }
+
+    /**
+     * Makes every later report about an expression mark one part of it. It is meant for an expression that goes
+     * over several lines, so that no report marks all of them.
+     *
+     * @param whole span of the expression
+     * @param part span of the operator, the keyword or the name that stands for it
+     * @throws NullPointerException if a parameter is {@code null}
+     * @since 0.2.0
+     */
+    void narrow(@NotNull final Span whole, @NotNull final Span part) {
+        if (!this.wholeStarts) {
+            this.marks.put(Objects.requireNonNull(whole, "whole"), Objects.requireNonNull(part, "part"));
+        }
+    }
+
+    /**
+     * Returns what a report about a span marks.
+     *
+     * @param span what the report is about
+     * @return the part given for the span, or the span itself
+     * @since 0.2.0
+     */
+    @NotNull
+    private Span mark(@NotNull final Span span) {
+        return this.marks.getOrDefault(span, span);
     }
 
     /**
@@ -295,7 +345,7 @@ final class CheckReports {
         if (this.reserve()) {
             final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.MISSING_RETURN,
                             XiniScriptCodes.MISSING_RETURN.message())
-                    .primary(span, null);
+                    .primary(this.mark(span), null);
             this.explain(builder, new Repair("add `return` with a value of type `" + expected + "`", fixes));
             this.emit(builder.build());
         }
@@ -341,7 +391,7 @@ final class CheckReports {
                             XiniScriptCodes.MISMATCHED_TYPES.message(typeOrNone("expected", expected),
                                     verb(found),
                                     typeOrNone("found", found)))
-                    .primary(span, null);
+                    .primary(this.mark(span), null);
             this.explain(builder, repair);
             if (note != null) {
                 builder.note(note);
@@ -388,7 +438,7 @@ final class CheckReports {
         if (this.reserve()) {
             final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.EXPECTED_BOOLEAN,
                     XiniScriptCodes.EXPECTED_BOOLEAN.message(verb(found), typeOrNone("type", found)))
-                    .primary(span, null);
+                    .primary(this.mark(span), null);
             if (help != null && !this.masked) {
                 builder.help(help);
             }
@@ -439,7 +489,7 @@ final class CheckReports {
             final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.TYPES_DO_NOT_MIX,
                             XiniScriptCodes.TYPES_DO_NOT_MIX.message(Arg.type("left", left), Arg.type("right", right),
                                     Arg.code("op", operator)))
-                    .primary(span, null);
+                    .primary(this.mark(span), null);
             if (help != null) {
                 builder.help(help);
             }
@@ -462,7 +512,7 @@ final class CheckReports {
             this.emit(Diagnostic.builder(XiniScriptCodes.LITERAL_DOES_NOT_FIT,
                             XiniScriptCodes.LITERAL_DOES_NOT_FIT.message(Arg.code("text", this.quoted(text)),
                                     Arg.type("type", type)))
-                    .primary(span, null).build());
+                    .primary(this.mark(span), null).build());
         }
     }
 
@@ -478,7 +528,7 @@ final class CheckReports {
             this.emit(Diagnostic.builder(XiniScriptCodes.CANNOT_INFER,
                             XiniScriptCodes.CANNOT_INFER.message(name == null ? Arg.text("name", "this expression")
                                     : Arg.code("name", name), Arg.text("advice", advice)))
-                    .primary(span, null).build());
+                    .primary(this.mark(span), null).build());
         }
     }
 
@@ -493,7 +543,7 @@ final class CheckReports {
     void wrongArgumentCount(@NotNull final Span span, @NotNull final String name, final int expected,
                             final int found) {
         if (this.reserve()) {
-            this.emit(ArgumentReports.wrongCount(span, name, expected, found));
+            this.emit(ArgumentReports.wrongCount(this.mark(span), name, expected, found));
         }
     }
 
@@ -508,7 +558,7 @@ final class CheckReports {
             this.emit(Diagnostic.builder(XiniScriptCodes.NOT_CALLABLE,
                             XiniScriptCodes.NOT_CALLABLE.message(NO_VALUE_TYPE.equals(type)
                                     ? Arg.text("type", "this has no value and") : Arg.type("type", type)))
-                    .primary(span, null).build());
+                    .primary(this.mark(span), null).build());
         }
     }
 
@@ -526,7 +576,7 @@ final class CheckReports {
             final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.OPERATOR_NOT_DEFINED,
                             XiniScriptCodes.OPERATOR_NOT_DEFINED.message(Arg.code("op", operator),
                                     Arg.type("type", type)))
-                    .primary(span, null);
+                    .primary(this.mark(span), null);
             if (help != null) {
                 builder.help(help);
             }
@@ -583,7 +633,7 @@ final class CheckReports {
             final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.NOT_MUTABLE,
                             XiniScriptCodes.NOT_MUTABLE.message(name == null ? Arg.text("name", "this expression")
                                     : Arg.code("name", name), Arg.text("problem", problem)))
-                    .primary(span, null);
+                    .primary(this.mark(span), null);
             this.explain(builder, repair);
             this.emit(builder.build());
         }
@@ -602,7 +652,7 @@ final class CheckReports {
         if (this.reserve()) {
             final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.NO_CONVERSION,
                             XiniScriptCodes.NO_CONVERSION.message(Arg.type("from", from), Arg.type("to", to)))
-                    .primary(span, null);
+                    .primary(this.mark(span), null);
             if (help != null) {
                 builder.help(help);
             }
@@ -621,7 +671,7 @@ final class CheckReports {
         if (this.reserve()) {
             this.emit(Diagnostic.builder(XiniScriptCodes.DUPLICATE_DEFINITION,
                             XiniScriptCodes.DUPLICATE_DEFINITION.message(Arg.code("name", name)))
-                    .primary(span, null).secondary(first, "first defined here").build());
+                    .primary(this.mark(span), null).secondary(first, "first defined here").build());
         }
     }
 
@@ -635,7 +685,8 @@ final class CheckReports {
         if (this.reserve()) {
             this.emit(Diagnostic.builder(XiniScriptCodes.CAPTURED_ASSIGNMENT,
                             XiniScriptCodes.CAPTURED_ASSIGNMENT.message(Arg.code("name", name)))
-                    .primary(span, null).help("return the new value from the closure and assign it outside").build());
+                    .primary(this.mark(span), null).help("return the new value from the closure and assign it outside")
+                    .build());
         }
     }
 
@@ -652,7 +703,7 @@ final class CheckReports {
             final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.TRY_NOT_ALLOWED,
                     XiniScriptCodes.TRY_NOT_ALLOWED.message(Arg.text("problem", type == null
                             ? "is not possible here: this body never ends"
-                            : "needs a body that returns `" + type + "`"))).primary(span, null);
+                            : "needs a body that returns `" + type + "`"))).primary(this.mark(span), null);
             if (help != null) {
                 builder.help(help);
             }
@@ -670,7 +721,7 @@ final class CheckReports {
         if (this.reserve()) {
             this.emit(Diagnostic.builder(XiniScriptCodes.NEGATED_UNSIGNED,
                             XiniScriptCodes.NEGATED_UNSIGNED.message(Arg.type("type", type)))
-                    .primary(span, null).build());
+                    .primary(this.mark(span), null).build());
         }
     }
 
@@ -685,7 +736,7 @@ final class CheckReports {
             this.emit(Diagnostic.builder(XiniScriptCodes.CHAR_LENGTH,
                             XiniScriptCodes.CHAR_LENGTH.message(this.masked
                                     ? Arg.text("n", XiniValue.MASK) : Arg.number("n", characters)))
-                    .primary(span, null).build());
+                    .primary(this.mark(span), null).build());
         }
     }
 
@@ -697,7 +748,7 @@ final class CheckReports {
      */
     void unused(@NotNull final Span span, @NotNull final String what) {
         if (this.reserveWarning()) {
-            this.emit(unusedReport(span, what).build());
+            this.emit(unusedReport(this.mark(span), what).build());
         }
     }
 
@@ -726,7 +777,7 @@ final class CheckReports {
      */
     void unusedVariable(@NotNull final Span span, @NotNull final String name, @Nullable final Suggestion fix) {
         if (this.reserveWarning()) {
-            final Diagnostic.Builder builder = unusedReport(span, "variable `" + this.name(name) + "`")
+            final Diagnostic.Builder builder = unusedReport(this.mark(span), "variable `" + this.name(name) + "`")
                     .tag(DiagnosticTag.UNNECESSARY);
             this.offer(builder, Repair.of(null, fix));
             this.emit(builder.build());
@@ -756,7 +807,7 @@ final class CheckReports {
         if (this.reserveWarning()) {
             this.emit(Diagnostic.builder(XiniScriptCodes.SHADOW_CHANGES_TYPE,
                             XiniScriptCodes.SHADOW_CHANGES_TYPE.message(Arg.code("name", this.name(name))))
-                    .primary(span, null).build());
+                    .primary(this.mark(span), null).build());
         }
     }
 
@@ -771,7 +822,7 @@ final class CheckReports {
         if (this.reserveWarning()) {
             this.emit(Diagnostic.builder(XiniScriptCodes.FLOAT_EQUALITY,
                             XiniScriptCodes.FLOAT_EQUALITY.message(Arg.code("op", operator), Arg.type("type", type)))
-                    .primary(span, null).build());
+                    .primary(this.mark(span), null).build());
         }
     }
 
@@ -785,7 +836,7 @@ final class CheckReports {
         if (this.reserve()) {
             this.emit(Diagnostic.builder(XiniScriptSyntaxCodes.SCRIPT_TOO_DEEP,
                             XiniScriptSyntaxCodes.SCRIPT_TOO_DEEP.message(Arg.number("limit", limit)))
-                    .primary(span, null).build());
+                    .primary(this.mark(span), null).build());
         }
     }
 
@@ -798,7 +849,7 @@ final class CheckReports {
         if (this.reserve()) {
             this.emit(Diagnostic.builder(XiniScriptCodes.TYPE_TOO_LARGE,
                             XiniScriptCodes.TYPE_TOO_LARGE.message())
-                    .primary(span, null).build());
+                    .primary(this.mark(span), null).build());
         }
     }
 
@@ -818,7 +869,7 @@ final class CheckReports {
             final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.NAME_NOT_FOUND,
                             XiniScriptCodes.NAME_NOT_FOUND.message(Arg.code("name", name),
                                     Arg.text("place", scope == null ? "" : " in " + scope)))
-                    .primary(span, null);
+                    .primary(this.mark(span), null);
             this.offer(builder, repair);
             this.emit(builder.build());
         }
@@ -834,7 +885,7 @@ final class CheckReports {
      */
     void needsVersion(@NotNull final Span span, @NotNull final String member, final int needed, final int declared) {
         if (this.reserve()) {
-            this.emit(PreludeReports.needsVersion(span, member, needed, declared).build());
+            this.emit(PreludeReports.needsVersion(this.mark(span), member, needed, declared).build());
         }
     }
 
@@ -849,7 +900,8 @@ final class CheckReports {
     void checkFunctionHidden(@NotNull final Span span, @NotNull final String name) {
         if (this.diagnostics.isEnabled(XiniScriptCodes.CHECK_FUNCTION_HIDDEN, span) && this.reserveWarning()) {
             final String path = PreludeNames.path(this.name(name));
-            final Diagnostic.Builder builder = PreludeReports.checkFunctionHidden(span, this.name(name), path);
+            final Diagnostic.Builder builder =
+                    PreludeReports.checkFunctionHidden(this.mark(span), this.name(name), path);
             if (!this.masked) {
                 builder.help(PreludeReports.checkFunctionHelp(path));
             }
@@ -871,7 +923,7 @@ final class CheckReports {
             final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.PRIVATE_ITEM,
                             XiniScriptCodes.PRIVATE_ITEM.message(Arg.code("name", name),
                                     Arg.code("module", module)))
-                    .primary(span, null);
+                    .primary(this.mark(span), null);
             if (scriptsDisabled) {
                 builder.note("scripts are not enabled in `" + module + "`");
             }
@@ -893,7 +945,7 @@ final class CheckReports {
             final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.MODULE_NOT_VISIBLE,
                             XiniScriptCodes.MODULE_NOT_VISIBLE.message(Arg.text("what", what),
                                     Arg.code("module", module)))
-                    .primary(span, null);
+                    .primary(this.mark(span), null);
             this.offer(builder, repair);
             this.emit(builder.build());
         }
@@ -926,7 +978,7 @@ final class CheckReports {
             final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.NO_MEMBER,
                             XiniScriptCodes.NO_MEMBER.message(Arg.text("what", "field or method"),
                                     Arg.code("name", bounded(name)), Arg.type("type", type)))
-                    .primary(span, null);
+                    .primary(this.mark(span), null);
             this.offer(builder, repair);
             this.emit(builder.build());
         }
@@ -949,7 +1001,7 @@ final class CheckReports {
             final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.NO_MEMBER,
                             XiniScriptCodes.NO_MEMBER.message(Arg.text("what", "field, method or unit"),
                                     Arg.code("name", this.quoted(name)), Arg.type("type", type)))
-                    .primary(span, null);
+                    .primary(this.mark(span), null);
             if (help != null && !this.masked) {
                 builder.help(help);
             }
@@ -972,7 +1024,7 @@ final class CheckReports {
         if (this.reserve()) {
             final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.NOT_AN_INTEGER,
                             XiniScriptCodes.NOT_AN_INTEGER.message(Arg.type("base", base), Arg.type("type", found)))
-                    .primary(span, null);
+                    .primary(this.mark(span), null);
             if (help != null && !this.masked) {
                 builder.help(help);
             }
@@ -990,7 +1042,7 @@ final class CheckReports {
         if (this.reserve()) {
             this.emit(Diagnostic.builder(XiniScriptCodes.UNQUALIFIED_VARIANT,
                             XiniScriptCodes.UNQUALIFIED_VARIANT.message(Arg.code("path", path)))
-                    .primary(span, null).build());
+                    .primary(this.mark(span), null).build());
         }
     }
 
@@ -1009,7 +1061,7 @@ final class CheckReports {
             final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.STRUCT_FIELD,
                             XiniScriptCodes.STRUCT_FIELD.message(Arg.code("name", name),
                                     Arg.text("problem", problem), Arg.code("field", bounded(field))))
-                    .primary(span, null);
+                    .primary(this.mark(span), null);
             this.offer(builder, repair);
             this.emit(builder.build());
         }
@@ -1025,7 +1077,7 @@ final class CheckReports {
         if (this.reserve()) {
             this.emit(Diagnostic.builder(XiniScriptCodes.TYPE_NOT_A_MAP_KEY,
                             XiniScriptCodes.TYPE_NOT_A_MAP_KEY.message(Arg.type("type", type)))
-                    .primary(span, null).build());
+                    .primary(this.mark(span), null).build());
         }
     }
 
@@ -1042,7 +1094,7 @@ final class CheckReports {
         if (this.reserve()) {
             final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.NOT_DISPLAYABLE,
                             XiniScriptCodes.NOT_DISPLAYABLE.message(Arg.type("type", type)))
-                    .primary(span, null);
+                    .primary(this.mark(span), null);
             if (help != null && !this.masked) {
                 builder.help(help);
             }
@@ -1064,7 +1116,7 @@ final class CheckReports {
             this.emit(Diagnostic.builder(XiniScriptCodes.WRONG_KIND,
                             XiniScriptCodes.WRONG_KIND.message(Arg.text("expected", expected),
                                     Arg.text("kind", kind), Arg.code("name", name)))
-                    .primary(span, null).build());
+                    .primary(this.mark(span), null).build());
         }
     }
 
@@ -1083,7 +1135,7 @@ final class CheckReports {
             final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.WRONG_KIND,
                             XiniScriptCodes.WRONG_KIND.message(Arg.text("expected", expected),
                                     Arg.text("kind", kind), Arg.code("name", name)))
-                    .primary(span, null);
+                    .primary(this.mark(span), null);
             if (!this.masked) {
                 builder.help(help);
             }
@@ -1109,7 +1161,7 @@ final class CheckReports {
         if (this.reserveWarning()) {
             this.emit(Diagnostic.builder(XiniValueCodes.LOWERCASE_LONG_SUFFIX,
                             XiniValueCodes.LOWERCASE_LONG_SUFFIX.message())
-                    .primary(span, null).build());
+                    .primary(this.mark(span), null).build());
         }
     }
 
@@ -1126,7 +1178,7 @@ final class CheckReports {
             this.emit(Diagnostic.builder(XiniValueCodes.DOUBLE_SUFFIX_LOOKS_LIKE_UNIT,
                             XiniValueCodes.DOUBLE_SUFFIX_LOOKS_LIKE_UNIT.message(Arg.code("text", this.quoted(text)),
                                     Arg.text("value", this.quoted(value))))
-                    .primary(span, null).build());
+                    .primary(this.mark(span), null).build());
         }
     }
 
@@ -1146,7 +1198,7 @@ final class CheckReports {
             return;
         }
         final Diagnostic.Builder builder = Diagnostic.builder(XiniValueSyntaxCodes.UNKNOWN_ESCAPE,
-                XiniValueSyntaxCodes.UNKNOWN_ESCAPE.message()).primary(span, null);
+                XiniValueSyntaxCodes.UNKNOWN_ESCAPE.message()).primary(this.mark(span), null);
         switch (kind) {
             case UNKNOWN_ESCAPE -> builder.help("write `\\\\` for a backslash, or use a raw string `'...'`");
             case MALFORMED_ESCAPE -> builder.note(
@@ -1174,7 +1226,7 @@ final class CheckReports {
         if (this.reserveWarning()) {
             this.emit(Diagnostic.builder(XiniValueCodes.SUSPICIOUS_ESCAPE,
                             XiniValueCodes.SUSPICIOUS_ESCAPE.message(Arg.code("escape", this.quoted(escape))))
-                    .primary(span, null).build());
+                    .primary(this.mark(span), null).build());
         }
     }
 
@@ -1191,7 +1243,7 @@ final class CheckReports {
             final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.NON_EXHAUSTIVE_MATCH,
                             XiniScriptCodes.NON_EXHAUSTIVE_MATCH.message(Arg.text("witnesses",
                                     this.masked ? "`" + XiniValue.MASK + "`" : witnesses)))
-                    .primary(span, null);
+                    .primary(this.mark(span), null);
             this.offer(builder, Repair.of(null, fix));
             this.emit(builder.build());
         }
@@ -1206,7 +1258,7 @@ final class CheckReports {
         if (this.reserveWarning()) {
             this.emit(Diagnostic.builder(XiniScriptCodes.UNREACHABLE_ARM,
                             XiniScriptCodes.UNREACHABLE_ARM.message())
-                    .primary(span, null).tag(DiagnosticTag.UNNECESSARY).build());
+                    .primary(this.mark(span), null).tag(DiagnosticTag.UNNECESSARY).build());
         }
     }
 
@@ -1219,7 +1271,7 @@ final class CheckReports {
         if (this.reserve()) {
             this.emit(Diagnostic.builder(XiniScriptCodes.REFUTABLE_PATTERN,
                             XiniScriptCodes.REFUTABLE_PATTERN.message())
-                    .primary(span, null).build());
+                    .primary(this.mark(span), null).build());
         }
     }
 
@@ -1233,7 +1285,7 @@ final class CheckReports {
         if (this.reserve()) {
             this.emit(Diagnostic.builder(XiniScriptCodes.ALTERNATIVES_DIFFER,
                             XiniScriptCodes.ALTERNATIVES_DIFFER.message())
-                    .primary(span, null).help(help).build());
+                    .primary(this.mark(span), null).help(help).build());
         }
     }
 
@@ -1271,7 +1323,7 @@ final class CheckReports {
         if (this.reserve()) {
             this.emit(Diagnostic.builder(XiniScriptCodes.PATTERN_TYPE,
                             XiniScriptCodes.PATTERN_TYPE.message(typeOrNone("expected", expected), verb, found))
-                    .primary(span, null).build());
+                    .primary(this.mark(span), null).build());
         }
     }
 
@@ -1285,7 +1337,7 @@ final class CheckReports {
         if (this.reserve()) {
             this.emit(Diagnostic.builder(XiniScriptCodes.EMPTY_RANGE_PATTERN,
                             XiniScriptCodes.EMPTY_RANGE_PATTERN.message(Arg.code("text", this.quoted(text))))
-                    .primary(span, null).build());
+                    .primary(this.mark(span), null).build());
         }
     }
 
@@ -1300,7 +1352,7 @@ final class CheckReports {
         if (this.reserve()) {
             this.emit(Diagnostic.builder(XiniScriptCodes.REPEATED_BINDING,
                             XiniScriptCodes.REPEATED_BINDING.message(Arg.code("name", name)))
-                    .primary(span, null).secondary(first, "first bound here").build());
+                    .primary(this.mark(span), null).secondary(first, "first bound here").build());
         }
     }
 
@@ -1313,7 +1365,7 @@ final class CheckReports {
         if (this.reserve()) {
             this.emit(Diagnostic.builder(XiniScriptCodes.MATCH_TOO_COMPLEX,
                             XiniScriptCodes.MATCH_TOO_COMPLEX.message())
-                    .primary(span, null).build());
+                    .primary(this.mark(span), null).build());
         }
     }
 
@@ -1331,7 +1383,7 @@ final class CheckReports {
             this.emit(Diagnostic.builder(XiniScriptCodes.BINDING_LOOKS_LIKE_VARIANT,
                             XiniScriptCodes.BINDING_LOOKS_LIKE_VARIANT.message(
                                     Arg.code("name", this.name(name)), Arg.code("path", this.name(path))))
-                    .primary(span, null).build());
+                    .primary(this.mark(span), null).build());
         }
     }
 
@@ -1482,7 +1534,7 @@ final class CheckReports {
             final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.SCRIPT_DOES_NOT_RUN,
                             XiniScriptCodes.SCRIPT_DOES_NOT_RUN.message(Arg.code("path", shown(path)),
                                     Arg.path("file", shown(file))))
-                    .primary(span, "this read needs the script to run");
+                    .primary(this.mark(span), "this read needs the script to run");
             final String text = reason == null ? null : reasonText(reason);
             if (text != null) {
                 builder.note(text);
@@ -1518,7 +1570,7 @@ final class CheckReports {
         if (this.reserve()) {
             this.emit(Diagnostic.builder(XiniScriptCodes.MUT_FN_VALUE,
                             XiniScriptCodes.MUT_FN_VALUE.message())
-                    .primary(span, null).help("call it where the change belongs").build());
+                    .primary(this.mark(span), null).help("call it where the change belongs").build());
         }
     }
 
@@ -1531,7 +1583,7 @@ final class CheckReports {
         if (this.reserve()) {
             this.emit(Diagnostic.builder(XiniScriptCodes.WRITE_OUTSIDE_MUT_FN,
                             XiniScriptCodes.WRITE_OUTSIDE_MUT_FN.message())
-                    .primary(span, null).build());
+                    .primary(this.mark(span), null).build());
         }
     }
 
@@ -1547,7 +1599,7 @@ final class CheckReports {
             this.emit(Diagnostic.builder(XiniScriptCodes.MUT_FN_CALL,
                             XiniScriptCodes.MUT_FN_CALL.message(Arg.code("path", shown(path)),
                                     Arg.text("context", context)))
-                    .primary(span, null).build());
+                    .primary(this.mark(span), null).build());
         }
     }
 
@@ -1560,7 +1612,7 @@ final class CheckReports {
         if (this.reserve()) {
             this.emit(Diagnostic.builder(XiniScriptCodes.CLOSURE_WRITE,
                             XiniScriptCodes.CLOSURE_WRITE.message())
-                    .primary(span, null).build());
+                    .primary(this.mark(span), null).build());
         }
     }
 
@@ -1574,7 +1626,7 @@ final class CheckReports {
         if (this.reserve()) {
             this.emit(Diagnostic.builder(XiniScriptCodes.WRITE_READ_ONLY,
                             XiniScriptCodes.WRITE_READ_ONLY.message(Arg.code("path", shown(path))))
-                    .primary(span, null).build());
+                    .primary(this.mark(span), null).build());
         }
     }
 
@@ -1593,7 +1645,7 @@ final class CheckReports {
             this.emit(Diagnostic.builder(XiniScriptCodes.WRITE_FINAL,
                             XiniScriptCodes.WRITE_FINAL.message(Arg.code("path", shown(path)),
                                     Arg.code("module", module != null ? bounded(module) : named(file))))
-                    .primary(span, null).build());
+                    .primary(this.mark(span), null).build());
         }
     }
 
@@ -1608,7 +1660,7 @@ final class CheckReports {
         if (this.reserve()) {
             this.emit(Diagnostic.builder(XiniScriptCodes.NOT_WRITABLE,
                             XiniScriptCodes.NOT_WRITABLE.message(Arg.code("path", path), Arg.text("kind", kind)))
-                    .primary(span, null).build());
+                    .primary(this.mark(span), null).build());
         }
     }
 
@@ -1627,7 +1679,7 @@ final class CheckReports {
             final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.WRITE_TYPE,
                             XiniScriptCodes.WRITE_TYPE.message(Arg.type("found", found),
                                     Arg.code("path", shown(path)), Arg.type("expected", expected)))
-                    .primary(span, null);
+                    .primary(this.mark(span), null);
             this.explain(builder, repair);
             this.emit(builder.build());
         }
@@ -1643,7 +1695,7 @@ final class CheckReports {
         if (this.reserve()) {
             this.emit(Diagnostic.builder(XiniScriptCodes.CHECK_RESULT,
                             XiniScriptCodes.CHECK_RESULT.message(Arg.type("type", type)))
-                    .primary(span, null).build());
+                    .primary(this.mark(span), null).build());
         }
     }
 
@@ -1657,7 +1709,7 @@ final class CheckReports {
         if (this.reserve()) {
             this.emit(Diagnostic.builder(XiniScriptCodes.NOT_CONSTANT,
                             XiniScriptCodes.NOT_CONSTANT.message(Arg.text("action", action)))
-                    .primary(span, null).build());
+                    .primary(this.mark(span), null).build());
         }
     }
 
@@ -1673,7 +1725,7 @@ final class CheckReports {
             this.emit(Diagnostic.builder(XiniModifierCodes.DEPRECATED_OVERRIDE,
                             XiniModifierCodes.DEPRECATED_OVERRIDE.message(Arg.code("path", shown(path)),
                                     Arg.text("message", message.isEmpty() ? "no message given" : cut(message))))
-                    .primary(span, "read here").tag(DiagnosticTag.DEPRECATED).build());
+                    .primary(this.mark(span), "read here").tag(DiagnosticTag.DEPRECATED).build());
         }
     }
 
@@ -1687,7 +1739,7 @@ final class CheckReports {
         if (this.diagnostics.isEnabled(XiniScriptCodes.UNDECLARED_KEY_READ, span) && this.reserveWarning()) {
             this.emit(Diagnostic.builder(XiniScriptCodes.UNDECLARED_KEY_READ,
                             XiniScriptCodes.UNDECLARED_KEY_READ.message(Arg.code("path", shown(path))))
-                    .primary(span, null).build());
+                    .primary(this.mark(span), null).build());
         }
     }
 
@@ -1706,7 +1758,7 @@ final class CheckReports {
             final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.HOST_FUNCTION_NOT_DECLARED,
                             XiniScriptCodes.HOST_FUNCTION_NOT_DECLARED.message(Arg.code("name", shown),
                                     Arg.code("item", "extern fn " + shown + "(...)")))
-                    .primary(span, null);
+                    .primary(this.mark(span), null);
             if (help != null && !this.masked) {
                 builder.help(help);
             }
@@ -1717,7 +1769,7 @@ final class CheckReports {
     /**
      * Reports {@code XINI2619}.
      *
-     * @param span span of the path
+     * @param span span of the capability's name in the path
      * @param capability name of the capability
      */
     void capabilityNotDeclared(@NotNull final Span span, @NotNull final String capability) {
@@ -1725,7 +1777,7 @@ final class CheckReports {
             this.emit(Diagnostic.builder(XiniScriptCodes.CAPABILITY_NOT_DECLARED,
                             XiniScriptCodes.CAPABILITY_NOT_DECLARED.message(Arg.code("name", capability),
                                     Arg.code("item", "extern " + capability + ";")))
-                    .primary(span, null).build());
+                    .primary(this.mark(span), null).build());
         }
     }
 
@@ -1739,7 +1791,7 @@ final class CheckReports {
     void variableNotDeclared(@NotNull final Span span) {
         if (this.reserve()) {
             this.emit(Diagnostic.builder(XiniScriptCodes.VARIABLE_NOT_DECLARED,
-                    XiniScriptCodes.VARIABLE_NOT_DECLARED.message()).primary(span, null).build());
+                    XiniScriptCodes.VARIABLE_NOT_DECLARED.message()).primary(this.mark(span), null).build());
         }
     }
 
@@ -1767,7 +1819,7 @@ final class CheckReports {
                     : "both `" + this.quoted(before) + "` and " + shown)) + " in scope";
             final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.UNKNOWN_UNIT,
                             XiniScriptCodes.UNKNOWN_UNIT.message(Arg.text("what", what)))
-                    .primary(span, null);
+                    .primary(this.mark(span), null);
             if (help != null && !this.masked) {
                 builder.help(help);
             }
@@ -1788,7 +1840,7 @@ final class CheckReports {
             this.emit(Diagnostic.builder(XiniScriptCodes.UNKNOWN_UNIT,
                             XiniScriptCodes.UNKNOWN_UNIT.message(Arg.text("what",
                                     "unit `" + this.quoted(unit) + "` in `" + bounded(type) + "`")))
-                    .primary(span, null).build());
+                    .primary(this.mark(span), null).build());
         }
     }
 
@@ -1838,7 +1890,7 @@ final class CheckReports {
             final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.AMBIGUOUS_UNIT,
                             XiniScriptCodes.AMBIGUOUS_UNIT.message(Arg.code("unit", shown),
                                     Arg.type("a", first.name()), Arg.type("b", second.name())))
-                    .primary(span, null);
+                    .primary(this.mark(span), null);
             for (final Candidate candidate : List.of(first, second)) {
                 if (candidate.file() != null) {
                     builder.note("`" + bounded(candidate.name()) + "` is declared in `" + shown(candidate.file())
@@ -1869,7 +1921,7 @@ final class CheckReports {
                             XiniScriptCodes.MALFORMED_UNIT_LITERAL.message(Arg.code("text", this.quoted(text)),
                                     Arg.type("type", type),
                                     Arg.text("reason", this.masked ? MALFORMED_UNIT_REASON : reason)))
-                    .primary(span, null).build());
+                    .primary(this.mark(span), null).build());
         }
     }
 }

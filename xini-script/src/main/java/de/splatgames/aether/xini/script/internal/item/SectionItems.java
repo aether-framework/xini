@@ -344,7 +344,22 @@ public final class SectionItems {
             }
         }
         return new Item(section.child(ScriptIdentifiers.normalize(name)), kind, node.range().start(),
-                node.span(), active.isActive(node.range().start()), local, secret, deprecated, open, override, targets);
+                heading(node, check ? Objects.requireNonNull(checkView, "check").nameToken()
+                        : Objects.requireNonNull(function, "function").nameToken()),
+                active.isActive(node.range().start()), local, secret, deprecated, open, override, targets);
+    }
+
+    /**
+     * Returns what a report about an item as a whole marks: the item from its beginning to its name, and not its body.
+     *
+     * @param node the item node
+     * @param name the name of the item, or {@code null}
+     * @return the span
+     */
+    @NotNull
+    private static Span heading(@NotNull final SyntaxNode node, @Nullable final SyntaxToken name) {
+        final Span whole = node.span();
+        return name == null ? whole : new Span(whole.unit(), whole.start(), name.span().end());
     }
 
     /**
@@ -373,7 +388,7 @@ public final class SectionItems {
      * @param path absolute path of the item
      * @param kind what the item is, never a value
      * @param start offset of the item node
-     * @param span span of the item node
+     * @param span the item from its beginning to its name, which a report about it marks
      * @param active whether the item stands outside every inactive branch
      * @param local whether {@code local} is written before the item
      * @param secret whether {@code secret} is written before the item

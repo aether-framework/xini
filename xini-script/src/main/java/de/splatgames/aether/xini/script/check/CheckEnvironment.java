@@ -108,6 +108,10 @@ public final class CheckEnvironment {
      */
     private final boolean masked;
     /**
+     * Whether a mark inside an expression over several lines starts where the expression does.
+     */
+    private final boolean wholeStarts;
+    /**
      * Host functions and capabilities that the file declares.
      */
     @NotNull private final ExternDeclarations externs;
@@ -149,6 +153,7 @@ public final class CheckEnvironment {
      * @param budget work and cancellation budget
      * @param configuration resolved configuration paths of the body
      * @param masked whether the body belongs to a secret key
+     * @param wholeStarts whether a mark inside an expression over several lines starts where the expression does
      * @param externs host functions and capabilities that the file declares
      * @param quantities the cache of the quantity types in scope
      * @param minor minor version of the language that the file uses
@@ -161,7 +166,8 @@ public final class CheckEnvironment {
                              @NotNull final TypeTable types, @NotNull final XiniSymbols symbols,
                              @NotNull final TypeAnnotations annotations, @NotNull final Diagnostics diagnostics,
                              @NotNull final Budget budget, @NotNull final ConfigurationFacts configuration,
-                             final boolean masked, @NotNull final ExternDeclarations externs,
+                             final boolean masked, final boolean wholeStarts,
+                             @NotNull final ExternDeclarations externs,
                              @NotNull final AtomicReference<Scoped> quantities, final int minor,
                              @NotNull final Function<ResourceId, String> modules,
                              @NotNull final BiPredicate<String, Span> allowances,
@@ -176,6 +182,7 @@ public final class CheckEnvironment {
         this.budget = budget;
         this.configuration = configuration;
         this.masked = masked;
+        this.wholeStarts = wholeStarts;
         this.externs = externs;
         this.quantities = quantities;
         this.minor = minor;
@@ -207,7 +214,8 @@ public final class CheckEnvironment {
                 Objects.requireNonNull(types, "types"), Objects.requireNonNull(symbols, "symbols"),
                 Objects.requireNonNull(annotations, "annotations"),
                 Objects.requireNonNull(diagnostics, "diagnostics"), Objects.requireNonNull(budget, "budget"),
-                ConfigurationFacts.NONE, false, ExternDeclarations.EMPTY, new AtomicReference<>(), 0, unknown -> null,
+                ConfigurationFacts.NONE, false, false, ExternDeclarations.EMPTY, new AtomicReference<>(), 0,
+                unknown -> null,
                 (lint, at) -> false, null, List::of);
     }
 
@@ -224,7 +232,8 @@ public final class CheckEnvironment {
     public CheckEnvironment withConfiguration(@NotNull final ConfigurationFacts configuration) {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
                 this.diagnostics, this.budget, Objects.requireNonNull(configuration, "configuration"),
-                this.masked, this.externs, this.quantities, this.minor, this.modules, this.allowances, this.caret,
+                this.masked, this.wholeStarts, this.externs, this.quantities, this.minor, this.modules,
+                this.allowances, this.caret,
                 this.useSite);
     }
 
@@ -252,7 +261,7 @@ public final class CheckEnvironment {
     @NotNull
     public CheckEnvironment withExterns(@NotNull final ExternDeclarations externs) {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
-                this.diagnostics, this.budget, this.configuration, this.masked,
+                this.diagnostics, this.budget, this.configuration, this.masked, this.wholeStarts,
                 Objects.requireNonNull(externs, "externs"), this.quantities, this.minor, this.modules, this.allowances,
                 this.caret, this.useSite);
     }
@@ -268,9 +277,35 @@ public final class CheckEnvironment {
     @NotNull
     public CheckEnvironment masked() {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations.masked(),
-                this.diagnostics, this.budget, this.configuration, true, this.externs,
+                this.diagnostics, this.budget, this.configuration, true, this.wholeStarts, this.externs,
                 this.quantities, this.minor, this.modules, this.allowances, this.caret,
                 this.useSite);
+    }
+
+    /**
+     * Returns an environment whose marks inside an expression over several lines start where the expression does.
+     *
+     * <p>It is for a load that writes a secret: the start of a part of an expression would tell how long the literals
+     * before it are.
+     *
+     * @return a new environment that shares the sink and the budget with this one
+     * @since 0.2.0
+     */
+    @NotNull
+    @ApiStatus.Internal
+    public CheckEnvironment withWholeStarts() {
+        return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
+                this.diagnostics, this.budget, this.configuration, this.masked, true, this.externs,
+                this.quantities, this.minor, this.modules, this.allowances, this.caret, this.useSite);
+    }
+
+    /**
+     * Returns whether a mark inside an expression over several lines starts where the expression does.
+     *
+     * @return {@code true} for a secret script and for a load that writes a secret
+     */
+    boolean keepsStarts() {
+        return this.wholeStarts || this.masked;
     }
 
     /**
@@ -291,7 +326,8 @@ public final class CheckEnvironment {
             throw new IllegalArgumentException("minor must not be negative: " + minor);
         }
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
-                this.diagnostics, this.budget, this.configuration, this.masked, this.externs, this.quantities, minor,
+                this.diagnostics, this.budget, this.configuration, this.masked, this.wholeStarts,
+                this.externs, this.quantities, minor,
                 this.modules, this.allowances, this.caret,
                 this.useSite);
     }
@@ -310,7 +346,8 @@ public final class CheckEnvironment {
     @NotNull
     public CheckEnvironment withModules(@NotNull final Function<ResourceId, String> modules) {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
-                this.diagnostics, this.budget, this.configuration, this.masked, this.externs, this.quantities,
+                this.diagnostics, this.budget, this.configuration, this.masked, this.wholeStarts,
+                this.externs, this.quantities,
                 this.minor, Objects.requireNonNull(modules, "modules"), this.allowances, this.caret,
                 this.useSite);
     }
@@ -329,7 +366,8 @@ public final class CheckEnvironment {
     @NotNull
     public CheckEnvironment withAllowances(@NotNull final BiPredicate<String, Span> allowances) {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
-                this.diagnostics, this.budget, this.configuration, this.masked, this.externs, this.quantities,
+                this.diagnostics, this.budget, this.configuration, this.masked, this.wholeStarts,
+                this.externs, this.quantities,
                 this.minor, this.modules, Objects.requireNonNull(allowances, "allowances"), this.caret,
                 this.useSite);
     }
@@ -346,7 +384,8 @@ public final class CheckEnvironment {
     @ApiStatus.Internal
     public CheckEnvironment withCaret(@NotNull final CaretRecorder recorder) {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
-                this.diagnostics, this.budget, this.configuration, this.masked, this.externs, this.quantities,
+                this.diagnostics, this.budget, this.configuration, this.masked, this.wholeStarts,
+                this.externs, this.quantities,
                 this.minor, this.modules, this.allowances, Objects.requireNonNull(recorder, "recorder"),
                 this.useSite);
     }
@@ -376,7 +415,8 @@ public final class CheckEnvironment {
     @NotNull
     public CheckEnvironment withUseSite(@NotNull final Supplier<List<UseSite>> useSite) {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
-                this.diagnostics, this.budget, this.configuration, this.masked, this.externs, this.quantities,
+                this.diagnostics, this.budget, this.configuration, this.masked, this.wholeStarts,
+                this.externs, this.quantities,
                 this.minor, this.modules, this.allowances, this.caret,
                 Objects.requireNonNull(useSite, "useSite"));
     }

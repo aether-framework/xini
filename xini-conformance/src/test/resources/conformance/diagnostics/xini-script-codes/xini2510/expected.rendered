@@ -2,4 +2,4 @@ error[XINI2510]: an override cannot change the signature of `a.f`
  --> mem:/input.xini:5:1
   |
 5 | override fn f(x: long) -> long = x * 10
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  | ^^^^^^^^^^^^^
