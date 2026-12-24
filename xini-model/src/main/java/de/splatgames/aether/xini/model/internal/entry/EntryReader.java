@@ -85,6 +85,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.BiPredicate;
 import java.util.function.Supplier;
 
 /**
@@ -127,6 +128,7 @@ public final class EntryReader {
      * @param steps items of the file in source order
      * @param minor minor version of the language that the file uses
      * @param annotationNames meanings of names in annotations, asked only when an annotation needs them
+     * @param exportedTypes tells for a module and a normalized name whether a file that this one sees exports the type
      * @return immutable declarations and charged work
      * @throws NullPointerException if an argument is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
@@ -137,7 +139,8 @@ public final class EntryReader {
                             @NotNull final Diagnostics diagnostics, @NotNull final Cancellation cancellation,
                             final boolean scriptText, final boolean scriptsRun, final boolean masksSecrets,
                             @NotNull final ActiveItems active, @NotNull final List<ItemWalk.Step> steps,
-                            final int minor, @NotNull final Supplier<AnnotationNames> annotationNames) {
+                            final int minor, @NotNull final Supplier<AnnotationNames> annotationNames,
+                            @NotNull final BiPredicate<String, String> exportedTypes) {
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(document, "document");
         Objects.requireNonNull(options, "options");
@@ -147,6 +150,7 @@ public final class EntryReader {
         Objects.requireNonNull(active, "active");
         Objects.requireNonNull(steps, "steps");
         Objects.requireNonNull(annotationNames, "annotationNames");
+        Objects.requireNonNull(exportedTypes, "exportedTypes");
         final FileView view = document.view();
         if (document.image() == null || view == null) {
             return new FileEntries(file, List.of(), List.of(), 0L, FileEntries.WalkTermination.COMPLETE);
@@ -168,13 +172,13 @@ public final class EntryReader {
         final ReadContext read = new ReadContext(file, document, names, options, protection, diagnostics, budget,
                 cancellation, scriptText, scriptsRun, masksSecrets, declarations, sections, paths, conditional,
                 symbolReferences, deferredComposites, active, true,
-                FileEntries.WalkTermination.COMPLETE, minor, annotationNames);
+                FileEntries.WalkTermination.COMPLETE, minor, annotationNames, exportedTypes);
         final Diagnostics discarded = Diagnostics.builder().sink(DiagnosticSink.discarding()).retain(false).build();
         final List<Declaration> inactive = new ArrayList<>();
         final ReadContext inactiveRead = new ReadContext(file, document, names, options, protection, discarded,
                 budget, cancellation, false, scriptsRun, masksSecrets, inactive, new ArrayList<>(),
                 new LinkedHashSet<>(), new BitSet(), new LinkedHashMap<>(), new ArrayList<>(), active,
-                false, FileEntries.WalkTermination.COMPLETE, minor, annotationNames);
+                false, FileEntries.WalkTermination.COMPLETE, minor, annotationNames, exportedTypes);
         if (document.level() == XiniLevel.XINI && !scanModifiers(steps, read, inactiveRead)) {
             return finish(read, inactiveRead, active, steps);
         }
@@ -1002,6 +1006,12 @@ public final class EntryReader {
          * Meanings of names in annotations, asked only when an annotation needs them.
          */
         @NotNull private final Supplier<AnnotationNames> annotationNames;
+        /**
+         * Tells for a module and a normalized name whether a file that this one sees exports the type.
+         *
+         * @since 0.2.0
+         */
+        @NotNull private final BiPredicate<String, String> exportedTypes;
 
         /**
          * Stores one confined walk state.
@@ -1028,6 +1038,7 @@ public final class EntryReader {
          * @param termination initial walk outcome
          * @param minor minor version of the language that the file uses
          * @param annotationNames meanings of names in annotations
+         * @param exportedTypes tells for a module and a normalized name whether a visible file exports the type
          * @throws NullPointerException if {@code termination} is {@code null}
          */
         private ReadContext(@NotNull final FileKey file, @NotNull final XiniDocument document,
@@ -1043,7 +1054,8 @@ public final class EntryReader {
                             @NotNull final List<FileEntries.DeferredComposite> deferredComposites,
                             @NotNull final ActiveItems active, final boolean retainConditional,
                             @NotNull final FileEntries.WalkTermination termination, final int minor,
-                            @NotNull final Supplier<AnnotationNames> annotationNames) {
+                            @NotNull final Supplier<AnnotationNames> annotationNames,
+                            @NotNull final BiPredicate<String, String> exportedTypes) {
             this.file = file;
             this.document = document;
             this.names = names;
@@ -1067,6 +1079,7 @@ public final class EntryReader {
             this.termination = Objects.requireNonNull(termination, "termination");
             this.minor = minor;
             this.annotationNames = annotationNames;
+            this.exportedTypes = exportedTypes;
         }
 
         /**
@@ -1085,7 +1098,7 @@ public final class EntryReader {
                 return new TypeAnnotations.Reading(null, null, 0);
             }
             final TypeAnnotations.Reading reading = TypeAnnotations.read(entry, this.minor, this.annotationNames,
-                    this.diagnostics, this.document.unit().name());
+                    this.exportedTypes, this.diagnostics, this.document.unit().name());
             this.diagnosticCount += reading.reported();
             final TypeRef type = reading.typeRef();
             if (type == null) {

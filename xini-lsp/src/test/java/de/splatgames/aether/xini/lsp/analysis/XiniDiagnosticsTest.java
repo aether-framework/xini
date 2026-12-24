@@ -155,6 +155,19 @@ final class XiniDiagnosticsTest {
     }
 
     @Test
+    @DisplayName("a backquote inside a key is marked in a note as well")
+    void backquotesInNotes() {
+        final String text = "#xini 1\n\"a`b\" = 5s\n";
+        final LanguageFeatures asking = XiniLanguageFeatures.builder(XiniParseOptions.defaults())
+                .diagnostics(XiniDiagnostics.marking(() -> true))
+                .build();
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text, asking, new MapFileLoader())) {
+            assertThat(only(diagnostics(fixture)).diagnostic().notes()).extracting(note -> note.message()
+                    .toPlainString()).containsExactly("declare `a`\u2060b: duration`");
+        }
+    }
+
+    @Test
     @DisplayName("identical text and unrelated files do not run the check again, an edit of an included file does")
     void unchangedInputsReuseTheCheck() {
         final MapFileLoader disk = new MapFileLoader().put(INCLUDED, VALID).put("file:///w/c.xini", VALID);

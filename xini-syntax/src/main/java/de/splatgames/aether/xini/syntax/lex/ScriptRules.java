@@ -47,6 +47,13 @@ import java.util.Locale;
 final class ScriptRules {
 
     /**
+     * Most characters behind a semicolon that are read to find the end of the line.
+     *
+     * @since 0.2.0
+     */
+    private static final int MAX_LINE_LOOK_AHEAD = 256;
+
+    /**
      * Contains the two script blank units.
      */
     @NotNull
@@ -824,18 +831,36 @@ final class ScriptRules {
     }
 
     /**
-     * Reports whether nothing but blanks and a comment follows on the line.
+     * Reports whether nothing but blanks, comments and further semicolons follows on the line.
+     *
+     * <p>A comment that goes over the end of the line ends it. The look-ahead is bounded, because a line can consist of
+     * semicolons only and each of them asks.
      *
      * @param cx active lexer context
-     * @return whether the line, or the file, ends here
+     * @return whether the line, or the file, ends here; {@code false} when that is further away than the bound
      */
     private static boolean endsLine(@NotNull final LexContext cx) {
-        int ahead = 0;
-        while (cx.peek(ahead) == ' ' || cx.peek(ahead) == '\t') {
-            ahead++;
+        int comments = 0;
+        for (int ahead = 0; ahead < MAX_LINE_LOOK_AHEAD; ahead++) {
+            final int next = cx.peek(ahead);
+            if (next == -1 || next == '\n' || next == '\r') {
+                return true;
+            }
+            if (next == '/' && cx.peek(ahead + 1) == '*') {
+                comments++;
+                ahead++;
+            } else if (comments > 0) {
+                if (next == '*' && cx.peek(ahead + 1) == '/') {
+                    comments--;
+                    ahead++;
+                }
+            } else if (next == '/' && cx.peek(ahead + 1) == '/') {
+                return true;
+            } else if (next != ' ' && next != '\t' && next != ';') {
+                return false;
+            }
         }
-        final int next = cx.peek(ahead);
-        return next == -1 || next == '\n' || next == '\r' || next == '/' && cx.peek(ahead + 1) == '/';
+        return false;
     }
 
     /**

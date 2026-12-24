@@ -18,6 +18,7 @@ package de.splatgames.aether.xini.model.internal.modifier;
 
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.DiagnosticTag;
+import de.splatgames.aether.nodes.diagnostic.NoteKind;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
 import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
@@ -154,7 +155,8 @@ public final class OverrideReports {
                                 Arg.code("path", ModelReports.bounded(declaration.path().toString()))))
                 .primary(primary, null);
         if (suggestion != null) {
-            final Diagnostic.Builder _ = builder.help("did you mean `" + ModelReports.bounded(suggestion) + "`?");
+            final Diagnostic.Builder _ = builder.child(ModelReports.note(NoteKind.HELP, "did you mean {name}?",
+                    Arg.code("name", ModelReports.bounded(suggestion))));
         }
         final Span key = declaration.keySpan();
         if (replaceable && suggestion != null && key.range().length() == declaration.path().last().length()
@@ -216,24 +218,27 @@ public final class OverrideReports {
                                 Arg.code("path", ModelReports.bounded(upper.path().toString()))))
                 .primary(upper.keySpan(), "override refused here")
                 .secondary(lowerSite, "closed definition here");
-        final String key = "`" + ModelReports.bounded(lower.path().toString()) + "`";
+        final Arg key = Arg.code("key", ModelReports.bounded(lower.path().toString()));
         final XiniDocument document = graph.find(lowerResource);
-        final String file = document == null ? ModelReports.displayName(lowerResource)
+        final String name = document == null ? ModelReports.displayName(lowerResource)
                 : ModelReports.boundedFileName(document.unit().name());
+        final Arg file = Arg.text("file", name);
         if (lower.effectiveModifiers().contains(XiniModifier.FINAL)) {
-            final Diagnostic.Builder _ = builder.help(key + " is `final` in " + file);
+            final Diagnostic.Builder _ = builder.child(
+                    ModelReports.note(NoteKind.HELP, "{key} is `final` in {file}", key, file));
         } else if (only && !lower.effectiveModifiers().contains(XiniModifier.LOCAL)) {
             if (document != null && document.level() == XiniLevel.INI) {
                 final Diagnostic.Builder _ = builder.help(
-                        file + " is a plain INI file, and a script cannot replace a key of it");
+                        name + " is a plain INI file, and a script cannot replace a key of it");
             } else if (overrides) {
-                final Diagnostic.Builder _ = builder.help("add `open` to " + key + " in " + file);
+                final Diagnostic.Builder _ = builder.child(
+                        ModelReports.note(NoteKind.HELP, "add `open` to {key} in {file}", key, file));
             } else {
                 final XiniDocument above = graph.find(upperResource);
                 if (above != null && above.level() == XiniLevel.XINI
                         && !upper.effectiveModifiers().contains(XiniModifier.REQUIRED)) {
-                    final Diagnostic.Builder _ = builder.help("add `open` to " + key + " in " + file
-                            + " and write `override` before " + key + " here");
+                    final Diagnostic.Builder _ = builder.child(ModelReports.note(NoteKind.HELP,
+                            "add `open` to {key} in {file} and write `override` before {key} here", key, file));
                 }
             }
         }

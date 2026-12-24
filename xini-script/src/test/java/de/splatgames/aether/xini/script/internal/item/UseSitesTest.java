@@ -18,6 +18,8 @@ package de.splatgames.aether.xini.script.internal.item;
 
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
+import de.splatgames.aether.nodes.pipeline.query.Accumulator;
 import de.splatgames.aether.nodes.pipeline.query.QueryFrame;
 import de.splatgames.aether.nodes.pipeline.query.QueryListener;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
@@ -99,6 +101,18 @@ class UseSitesTest {
         return loads.load().evaluator().get(XiniScriptQueries.USE_SITE, loads.file("root.xini"));
     }
 
+    /**
+     * Checks the scripts of a load.
+     *
+     * @param loads the load
+     * @return the reports
+     */
+    @NotNull
+    private static List<Diagnostic> reports(@NotNull final KeyLoads loads) {
+        return loads.load().evaluator().accumulated(XiniScriptQueries.SCRIPT_CHECK, loads.load().key(),
+                Accumulator.DIAGNOSTICS);
+    }
+
     @Test
     @DisplayName("a load without a missing import never looks for the place")
     void healthy() {
@@ -134,6 +148,23 @@ class UseSitesTest {
         assertThat(first).hasSize(1);
         assertThat(loads.diagnostics("root.xini", "k99").stream().map(Diagnostic::suggestions).flatMap(List::stream)
                 .toList()).isEqualTo(first);
+    }
+
+    @Test
+    @DisplayName("an import of an unknown name suggests a public name of the file and never a private one")
+    void suggestsPublicNames() {
+        final KeyLoads loads = KeyLoads.of(ScriptLoads.files(Map.of(
+                "lib.xini", "#xini 1\n#module app.lib\n#scripts allow\nscript { fn helped() -> int = 1; }\n",
+                "root.xini", "#xini 1\n#scripts allow\n#include 'lib.xini'\nscript { use app.lib::helpr; }\n"),
+                "root.xini"));
+
+        assertThat(reports(loads)).singleElement().satisfies(one -> {
+            assertThat(one.message().toPlainString()).isEqualTo("`helpr` is not defined in module `app.lib`");
+            assertThat(one.suggestions()).isEmpty();
+        });
+        assertThat(reports(load("script { use app.lib::helpr; }\n", new Counter()))).singleElement()
+                .satisfies(one -> assertThat(one.suggestions()).flatExtracting(Suggestion::edits)
+                        .extracting(TextEdit::replacement).containsExactly("helper"));
     }
 
     @Test

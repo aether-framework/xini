@@ -17,6 +17,7 @@
 package de.splatgames.aether.xini.model.internal.quantity;
 
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.NoteKind;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
 import de.splatgames.aether.nodes.pipeline.query.QueryContext;
@@ -242,8 +243,8 @@ public final class UntypedUnitLints {
                                 Arg.type("type", ModelReports.bounded(written)),
                                 Arg.code("key", key)))
                 .primary(span, null)
-                .help("declare `" + ModelReports.bounded(declaration.path().last()) + ": "
-                        + ModelReports.bounded(written) + "`");
+                .child(ModelReports.note(NoteKind.HELP, "declare {entry}", Arg.code("entry",
+                        ModelReports.bounded(declaration.path().last()) + ": " + ModelReports.bounded(written))));
         if (matches.size() > 1) {
             builder.note("also a unit literal of `" + ModelReports.bounded(matches.get(1)) + "`");
         }

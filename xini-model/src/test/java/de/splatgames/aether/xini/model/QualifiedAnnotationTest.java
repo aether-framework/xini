@@ -129,6 +129,24 @@ final class QualifiedAnnotationTest {
     }
 
     @Test
+    @DisplayName("type arguments behind a path are wrong for a type that is there and do not matter for any other")
+    void reportsArgumentsOfAPath() {
+        final String file = "#xini 1\n#include 'base.xini'\nz: app.base::%s<int> = 1t\n";
+
+        assertThat(QuantityFixtures.only(QuantityFixtures.load("input.xini", file.formatted("Ticks"),
+                "base.xini", BASE), "XINI1101").message().toPlainString())
+                .isEqualTo("`Ticks` takes no types in `<` `>`");
+        assertThat(QuantityFixtures.only(QuantityFixtures.load("input.xini", file.formatted("Lives"),
+                "base.xini", BASE), "XINI1132").message().toPlainString())
+                .isEqualTo("quantity type `Lives` is private to `app.base`");
+        final Diagnostic unknown = QuantityFixtures.only(QuantityFixtures.load("input.xini", file.formatted("Tick"),
+                "base.xini", BASE), "XINI1100");
+        assertThat(unknown.message().toPlainString()).isEqualTo("unknown type `app.base::Tick`");
+        assertThat(unknown.notes()).extracting(note -> note.message().toPlainString())
+                .containsExactly("did you mean `app.base::Ticks`?");
+    }
+
+    @Test
     @DisplayName("a module name of two files is XINI1100 with a note that it names more than one file")
     void reportsDuplicatedModule() {
         final ModelLoads.Load load = QuantityFixtures.load(

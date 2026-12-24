@@ -421,7 +421,7 @@ public final class ScopeBuilder {
     }
 
     /**
-     * Reports a name absent from a visible analysed module.
+     * Reports a name absent from a visible analysed module, and suggests a public name that is spelled much like it.
      *
      * <p>Suggestion ranking stops after the shared bounded source-order candidate prefix.
      *
@@ -439,7 +439,7 @@ public final class ScopeBuilder {
         final List<XiniSymbol.Item> candidates = new ArrayList<>();
         for (final ScriptItems.Declaration declaration : targetItems.declarations()) {
             context.checkCancelled();
-            if (declaration.isAccepted()) {
+            if (declaration.isAccepted() && declaration.isPublic()) {
                 candidates.add(declaration.symbol());
                 if (candidates.size() == ScriptScopes.MAX_SUGGESTION_CANDIDATES) {
                     break;

@@ -18,6 +18,7 @@ package de.splatgames.aether.xini.model.internal.entry;
 
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.NoteKind;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
 import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
@@ -228,7 +229,8 @@ public final class TypeReports {
         Diagnostic.Builder builder = conformanceBuilder(declaration, declared, conformance, types, quantities,
                 names, cancellation, valueSpan, masked, secret, symbol);
         if (!masked && !conformance.at().isEmpty()) {
-            builder = builder.note("in element `" + conformance.at() + "`");
+            builder = builder.child(ModelReports.note(NoteKind.NOTE, "in element {at}",
+                    Arg.code("at", conformance.at())));
         }
         if (symbol != null) {
             builder = builder.note("the value is the symbol `" + ModelReports.bounded(symbol) + "`");
