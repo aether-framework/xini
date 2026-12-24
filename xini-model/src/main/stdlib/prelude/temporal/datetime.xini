@@ -21,8 +21,8 @@ script {
     /// cannot be compared with it.
     ///
     /// A script has no form of its own for it; it reads one from a key, compares it and reads its parts. The earlier
-    /// day and time is the smaller value. There is no arithmetic. As text it has the form of the file, and seconds that
-    /// are zero are left out.
+    /// day and time is the smaller value. There is no arithmetic. As text, seconds that are zero are left out, and a
+    /// fraction has three, six or nine digits: `08:30:15.5` becomes `08:30:15.500`.
     ///
     /// ```xini
     /// #xini 1
@@ -146,8 +146,9 @@ script {
         #[intrinsic]
         fn second(self) -> int;
 
-        /// Returns the part of the second in nanoseconds, from `0` to `999999999`. It is `0` when the value has no
-        /// fraction.
+        /// Returns the part of the second in nanoseconds, from `0` to `999999999`.
+        ///
+        /// It is `0` when the value has no fraction.
         ///
         /// Cost: steps 1; allocation 0.
         ///

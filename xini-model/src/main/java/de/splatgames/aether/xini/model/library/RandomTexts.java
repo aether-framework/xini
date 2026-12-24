@@ -88,7 +88,9 @@ script {
     #[intrinsic]
     pub fn next_long() -> long;
 
-    /// Returns a random `int` from `0` up to, but not including, `bound`. Each of these numbers is equally likely.
+    /// Returns a random `int` from `0` up to, but not including, `bound`.
+    ///
+    /// Each of these numbers is equally likely.
     ///
     /// For a range that begins elsewhere add its first number: `random::next_int(6) + 1` is a dice, from 1 to 6. A list
     /// gives one of its entries with the length as the bound.

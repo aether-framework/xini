@@ -94,19 +94,19 @@ final class BuiltInHoverTest {
 
                     The current time.
 
-                    Begin with `now`, which gives a moment with its parts, or with `unix_millis` \
-                    for a plain number.
+                    Begin with `now`, which gives a moment with its parts, or with `unix_millis` for a plain number.
 
-                    The clock is a capability: a script has it only when the file asks and the \
-                    host agrees. The file writes `extern clock;` in a `script` block, and \
-                    without this line a use is the error `XINI2619`. The host grants it with \
-                    `ScriptPolicy.allow().clock(Clock.systemUTC())`. When the scripts of a file \
-                    may run but the clock is not granted, the file does not load and reports \
-                    `XINI2613`.
+                    The clock is a capability: a script has it only when the file asks and the host agrees. The file \
+                    writes
+                    `extern clock;` in a `script` block, and without this line a use is the error `XINI2619`. The \
+                    host grants it with
+                    `ScriptPolicy.allow().clock(Clock.systemUTC())`. When the scripts of a file may run but the \
+                    clock is not granted,
+                    the file does not load and reports `XINI2613`.
 
-                    The host may also pass a clock that stands still, for example in a test. A \
-                    key that is computed from the clock is not fixed when the file loads, so do \
-                    not expect the same value from two reads.
+                    The host may also pass a clock that stands still, for example in a test. A key that is computed \
+                    from the clock is
+                    not fixed when the file loads, so do not expect the same value from two reads.
 
                     **Author:** Erik Pförtner
 

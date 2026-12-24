@@ -70,7 +70,8 @@ script {
     /// prize = ${ show(root.event.get("prize")) } # "missing"
     /// ```
     ///
-    /// A Java host never meets a `Value`; it reads each key with the getter of its type.
+    /// A Java host never meets a `Value`. It reads each key with the getter of its type, and a key of unknown type with
+    /// `getValue`, which returns a `XiniValue`.
     ///
     /// @see Section::get
     #[intrinsic]

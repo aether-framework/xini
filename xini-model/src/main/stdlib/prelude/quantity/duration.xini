@@ -20,8 +20,8 @@ script {
     /// - `30s`, a number and its unit. A number alone is no duration.
     /// - `1h30min`, several units from the largest to the smallest.
     /// - `1.5h`, with a fraction in the last part, if the result is a whole number of nanoseconds.
-    /// - `-30s`, with one sign in front that holds for all parts.
-    /// - `n.s`, only in a script: the whole number `n` counted in a unit.
+    /// - `-30s`, with one sign in front that holds for all parts. `+30s` is the same as `30s`.
+    /// - `n.s`, only in a script: the whole number `n`, of any integer type but `u64`, counted in a unit.
     ///
     /// A script calculates with durations `a` and `b` and a `long` `n`:
     ///
@@ -36,7 +36,8 @@ script {
     /// zero traps with `XINI3002`.
     ///
     /// As text, a duration has the largest unit that needs no fraction: `1h30min` becomes `90min`. [string::parse]
-    /// reads one from text. For a length in days or months of the calendar take a [period].
+    /// reads one from text and gives a [Result], so a key takes `"1h30min".parse<duration>().unwrap_or(30s)`. For a
+    /// length in days or months of the calendar take a [period].
     ///
     /// ```xini
     /// #xini 1

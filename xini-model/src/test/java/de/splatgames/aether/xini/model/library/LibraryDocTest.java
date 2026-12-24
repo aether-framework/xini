@@ -477,8 +477,7 @@ class LibraryDocTest {
         assertThat(clock).isNotNull();
         final LibraryDoc doc = LibraryDoc.of(clock.text(), TextRange.empty(clock.text().indexOf("pub fn now")));
         assertThat(doc.cost()).isNull();
-        assertThat(doc.summary())
-                .isEqualTo("Returns the current date and time in UTC, from the clock that the host grants.");
+        assertThat(doc.summary()).isEqualTo("Returns the current date and time in UTC. The offset is always `0`.");
         assertThat(doc.traps()).containsExactly(entry("XINI3018", "when the clock of the host fails"));
         assertThat(doc.examples()).singleElement().extracting(LibraryDoc.Example::info).isEqualTo("");
     }

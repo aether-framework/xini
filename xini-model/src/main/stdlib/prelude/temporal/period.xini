@@ -12,8 +12,8 @@ script {
     ///
     /// A file writes a `P` and then the parts, always in the order `Y`, `M`, `W`, `D` and each at most once: `P1Y6M`,
     /// `P2W3D`, `P30D`. Weeks count as 7 days each, so `P2W` becomes `P14D`. A `-` in front, as in `-P1M`, makes all
-    /// parts negative. Fractions and hours are not possible: `P1.5Y` and `PT1H` are errors. Each part goes up to
-    /// `2147483647`.
+    /// parts negative; a `+` is allowed and changes nothing. Fractions and hours are not possible: `P1.5Y` and `PT1H`
+    /// are errors. Years, months and days each go up to `2147483647`; weeks count into the days.
     ///
     /// A script has no form of its own for a period and does not calculate with it. It reads [period::years],
     /// [period::months] and [period::days], and calculates with these numbers.
@@ -49,7 +49,9 @@ script {
     pub type period;
 
     impl period {
-        /// Returns the years of the period. Months are not turned into years, so `P14M` gives `0`.
+        /// Returns the years of the period.
+        ///
+        /// Months are not turned into years, so `P14M` gives `0`.
         ///
         /// Cost: steps 1; allocation 0.
         ///
@@ -66,7 +68,9 @@ script {
         #[intrinsic]
         fn years(self) -> int;
 
-        /// Returns the months of the period. Months are not turned into years and days not into months.
+        /// Returns the months of the period.
+        ///
+        /// Months are not turned into years and days not into months.
         ///
         /// Cost: steps 1; allocation 0.
         ///
@@ -83,7 +87,9 @@ script {
         #[intrinsic]
         fn months(self) -> int;
 
-        /// Returns the days of the period, with 7 for each week. Days are not turned into months.
+        /// Returns the days of the period, with 7 for each week.
+        ///
+        /// Days are not turned into months.
         ///
         /// Cost: steps 1; allocation 0.
         ///

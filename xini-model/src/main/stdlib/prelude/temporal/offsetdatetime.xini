@@ -2,9 +2,9 @@
 #module xini.prelude
 //! Moments, the same for the whole world.
 //!
-//! Begin with [offsetdatetime]: a day and a time together with the distance to UTC. It is the type to take when
-//! something happens at one exact moment, and the type that `clock::now()` returns. Its page explains the one surprise,
-//! that `==` also compares the offsets.
+//! Begin with [offsetdatetime], which is a day and a time together with the distance to UTC. It is the type to take
+//! when something happens at one exact moment, and the type that `clock::now()` returns. Its page explains the one
+//! surprise, that `==` also compares the offsets.
 //!
 //! @author Erik Pförtner
 
@@ -24,7 +24,8 @@ script {
     ///
     /// A script has no form of its own for a moment. It reads one from a key or gets the current one from
     /// `clock::now()`, compares it and reads its parts. The parts are those that are written, not those in UTC. There
-    /// is no arithmetic. As text the value keeps its offset, and seconds that are zero are left out.
+    /// is no arithmetic. As text the value keeps its offset, and seconds that are zero are left out. A fraction has
+    /// three, six or nine digits in the text, so `08:30:15.5` becomes `08:30:15.500`.
     ///
     /// Take a [datetime] for a wall time that each place reads on its own clock, and a [date] when the time does not
     /// matter.
@@ -164,8 +165,9 @@ script {
         #[intrinsic]
         fn second(self) -> int;
 
-        /// Returns the part of the second in nanoseconds, from `0` to `999999999`. It is `0` when the value has no
-        /// fraction.
+        /// Returns the part of the second in nanoseconds, from `0` to `999999999`.
+        ///
+        /// It is `0` when the value has no fraction.
         ///
         /// Cost: steps 1; allocation 0.
         ///

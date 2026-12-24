@@ -16,10 +16,10 @@
 //! @author Erik Pförtner
 
 script {
-    /// Returns the current date and time in UTC, from the clock that the host grants.
+    /// Returns the current date and time in UTC. The offset is always `0`.
     ///
-    /// The offset is always `0`, even when the clock of the host has another zone. So the hour is not the hour on the
-    /// wall in most places, and a script cannot find out the local zone.
+    /// This is so even when the clock of the host has another zone. The hour is therefore not the hour on the wall in
+    /// most places, and a script cannot find out the local zone.
     ///
     /// Two calls can give different values. A script that needs one moment several times keeps it in a variable.
     /// Compare the result with a key of the type `offsetdatetime`; a `datetime` or a `date` does not mix with it.

@@ -70,8 +70,8 @@ script {
     /// - `30s`, a number and its unit. A number alone is no duration.
     /// - `1h30min`, several units from the largest to the smallest.
     /// - `1.5h`, with a fraction in the last part, if the result is a whole number of nanoseconds.
-    /// - `-30s`, with one sign in front that holds for all parts.
-    /// - `n.s`, only in a script: the whole number `n` counted in a unit.
+    /// - `-30s`, with one sign in front that holds for all parts. `+30s` is the same as `30s`.
+    /// - `n.s`, only in a script: the whole number `n`, of any integer type but `u64`, counted in a unit.
     ///
     /// A script calculates with durations `a` and `b` and a `long` `n`:
     ///
@@ -86,7 +86,8 @@ script {
     /// zero traps with `XINI3002`.
     ///
     /// As text, a duration has the largest unit that needs no fraction: `1h30min` becomes `90min`. [string::parse]
-    /// reads one from text. For a length in days or months of the calendar take a [period].
+    /// reads one from text and gives a [Result], so a key takes `"1h30min".parse<duration>().unwrap_or(30s)`. For a
+    /// length in days or months of the calendar take a [period].
     ///
     /// ```xini
     /// #xini 1
@@ -236,16 +237,17 @@ script {
 #module xini.prelude
 //! What every quantity type has, whatever its units.
 //!
-//! A quantity type is one that a file declares itself, for amounts that are neither a [duration] nor a [size]: ticks,
-//! money, pixels, health points. The line `unit Ticks { t = 1, sec = 20t }` declares the type `Ticks` with two units.
+//! A quantity type is one that a file declares itself, for amounts that are neither a [duration] nor a [size], such as
+//! ticks, money, pixels or health points. The line `unit Ticks { t = 1, sec = 20t }` declares the type `Ticks` with two
+//! units.
 //!
 //! The unit with the factor `1` is the base unit, and every value is a whole number of it. The base type is `long`
 //! unless the declaration names another integer type, as `unit Pixels: u16 { px = 1 }` does. It decides the range: with
 //! an unsigned base type no value is negative.
 //!
 //! Values are written as those of a duration: `2sec`, `1sec5t`, `2.5sec`, and in a script also `n.sec` or
-//! `Ticks::sec(n)`. They must give whole base units. A script calculates with quantities `a` and `b` of one type and a
-//! number `n` of the base type:
+//! `Ticks::sec(n)`, where `n` must have the base type or a type that fits into it. Every value must give whole base
+//! units. A script calculates with quantities `a` and `b` of one type and a number `n` of the base type:
 //!
 //! - `a + b`, `a - b`, `a % b`, `a * n`, `n * a` and `a / n` are quantities of the same type.
 //! - `a / b` is a number of the base type: how many times `b` fits into `a`.
@@ -274,8 +276,9 @@ script {
         #[intrinsic]
         const ZERO: Self;
 
-        /// The smallest value of the type, which is that of its base type. With an unsigned base type it equals
-        /// [quantity::ZERO].
+        /// The smallest value of the type, which is that of its base type.
+        ///
+        /// With an unsigned base type it equals [quantity::ZERO].
         ///
         /// ```xini
         /// #xini 1
@@ -290,7 +293,9 @@ script {
         #[intrinsic]
         const MIN: Self;
 
-        /// The largest value of the type, which is that of its base type. Adding to it traps with `XINI3001`.
+        /// The largest value of the type, which is that of its base type.
+        ///
+        /// Adding to it traps with `XINI3001`.
         ///
         /// ```xini
         /// #xini 1
@@ -360,7 +365,7 @@ script {
     ///
     /// A size has one number and one unit, without a blank. A fraction such as `1.5KiB` is allowed when it gives whole
     /// bytes. Two units in one value, as in `1MiB512KiB`, are an error, and so is a number without a unit. In a script,
-    /// `n.MiB` counts the whole number `n` in a unit.
+    /// `n.MiB` counts the whole number `n`, of any integer type but `u64`, in a unit.
     ///
     /// A script calculates with sizes `a` and `b` and a `long` `n`:
     ///
@@ -375,7 +380,8 @@ script {
     /// zero traps with `XINI3001`, such as `1B - 2B`; `a -| b` stops at `0B` instead.
     ///
     /// Sizes are compared by their bytes, so `1000B` equals `1KB`. As text, a size has the largest unit that needs no
-    /// fraction: `1.5KiB` becomes `1536B`. [string::parse] reads one from text.
+    /// fraction: `1.5KiB` becomes `1536B`. [string::parse] reads one from text and gives a [Result], so a key takes
+    /// `"8MiB".parse<size>().unwrap_or(1MiB)`.
     ///
     /// ```xini
     /// #xini 1

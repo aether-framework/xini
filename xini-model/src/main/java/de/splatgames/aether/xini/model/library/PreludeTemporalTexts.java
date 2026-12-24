@@ -134,8 +134,9 @@ script {
         #[intrinsic]
         fn month(self) -> int;
 
-        /// Returns the day of the month, from `1` to `31`. The last one depends on the month, and in February on the
-        /// year.
+        /// Returns the day of the month, from `1` to `31`.
+        ///
+        /// The last one depends on the month, and in February on the year.
         ///
         /// Cost: steps 1; allocation 0.
         ///
@@ -187,8 +188,8 @@ script {
     /// cannot be compared with it.
     ///
     /// A script has no form of its own for it; it reads one from a key, compares it and reads its parts. The earlier
-    /// day and time is the smaller value. There is no arithmetic. As text it has the form of the file, and seconds that
-    /// are zero are left out.
+    /// day and time is the smaller value. There is no arithmetic. As text, seconds that are zero are left out, and a
+    /// fraction has three, six or nine digits: `08:30:15.5` becomes `08:30:15.500`.
     ///
     /// ```xini
     /// #xini 1
@@ -312,8 +313,9 @@ script {
         #[intrinsic]
         fn second(self) -> int;
 
-        /// Returns the part of the second in nanoseconds, from `0` to `999999999`. It is `0` when the value has no
-        /// fraction.
+        /// Returns the part of the second in nanoseconds, from `0` to `999999999`.
+        ///
+        /// It is `0` when the value has no fraction.
         ///
         /// Cost: steps 1; allocation 0.
         ///
@@ -346,9 +348,9 @@ script {
 #module xini.prelude
 //! Moments, the same for the whole world.
 //!
-//! Begin with [offsetdatetime]: a day and a time together with the distance to UTC. It is the type to take when
-//! something happens at one exact moment, and the type that `clock::now()` returns. Its page explains the one surprise,
-//! that `==` also compares the offsets.
+//! Begin with [offsetdatetime], which is a day and a time together with the distance to UTC. It is the type to take
+//! when something happens at one exact moment, and the type that `clock::now()` returns. Its page explains the one
+//! surprise, that `==` also compares the offsets.
 //!
 //! @author Erik Pförtner
 
@@ -368,7 +370,8 @@ script {
     ///
     /// A script has no form of its own for a moment. It reads one from a key or gets the current one from
     /// `clock::now()`, compares it and reads its parts. The parts are those that are written, not those in UTC. There
-    /// is no arithmetic. As text the value keeps its offset, and seconds that are zero are left out.
+    /// is no arithmetic. As text the value keeps its offset, and seconds that are zero are left out. A fraction has
+    /// three, six or nine digits in the text, so `08:30:15.5` becomes `08:30:15.500`.
     ///
     /// Take a [datetime] for a wall time that each place reads on its own clock, and a [date] when the time does not
     /// matter.
@@ -508,8 +511,9 @@ script {
         #[intrinsic]
         fn second(self) -> int;
 
-        /// Returns the part of the second in nanoseconds, from `0` to `999999999`. It is `0` when the value has no
-        /// fraction.
+        /// Returns the part of the second in nanoseconds, from `0` to `999999999`.
+        ///
+        /// It is `0` when the value has no fraction.
         ///
         /// Cost: steps 1; allocation 0.
         ///
@@ -573,8 +577,8 @@ script {
     ///
     /// A file writes a `P` and then the parts, always in the order `Y`, `M`, `W`, `D` and each at most once: `P1Y6M`,
     /// `P2W3D`, `P30D`. Weeks count as 7 days each, so `P2W` becomes `P14D`. A `-` in front, as in `-P1M`, makes all
-    /// parts negative. Fractions and hours are not possible: `P1.5Y` and `PT1H` are errors. Each part goes up to
-    /// `2147483647`.
+    /// parts negative; a `+` is allowed and changes nothing. Fractions and hours are not possible: `P1.5Y` and `PT1H`
+    /// are errors. Years, months and days each go up to `2147483647`; weeks count into the days.
     ///
     /// A script has no form of its own for a period and does not calculate with it. It reads [period::years],
     /// [period::months] and [period::days], and calculates with these numbers.
@@ -610,7 +614,9 @@ script {
     pub type period;
 
     impl period {
-        /// Returns the years of the period. Months are not turned into years, so `P14M` gives `0`.
+        /// Returns the years of the period.
+        ///
+        /// Months are not turned into years, so `P14M` gives `0`.
         ///
         /// Cost: steps 1; allocation 0.
         ///
@@ -627,7 +633,9 @@ script {
         #[intrinsic]
         fn years(self) -> int;
 
-        /// Returns the months of the period. Months are not turned into years and days not into months.
+        /// Returns the months of the period.
+        ///
+        /// Months are not turned into years and days not into months.
         ///
         /// Cost: steps 1; allocation 0.
         ///
@@ -644,7 +652,9 @@ script {
         #[intrinsic]
         fn months(self) -> int;
 
-        /// Returns the days of the period, with 7 for each week. Days are not turned into months.
+        /// Returns the days of the period, with 7 for each week.
+        ///
+        /// Days are not turned into months.
         ///
         /// Cost: steps 1; allocation 0.
         ///
@@ -691,6 +701,7 @@ script {
     ///
     /// A script has no form of its own for a time; it reads one from a key, compares it and reads its parts. The
     /// earlier time of the day is the smaller one. `08:30` and `08:30:00` are equal, and both become the text `08:30`.
+    /// A fraction has three, six or nine digits in the text, so `08:30:15.5` becomes `08:30:15.500`.
     ///
     /// A time belongs to no day, so a range over midnight needs care: `06:00` is less than `22:00`. The example shows
     /// the test for it.
@@ -753,7 +764,9 @@ script {
         #[intrinsic]
         fn minute(self) -> int;
 
-        /// Returns the second, from `0` to `59`. It is `0` when the time is written without seconds.
+        /// Returns the second, from `0` to `59`.
+        ///
+        /// It is `0` when the time is written without seconds.
         ///
         /// Cost: steps 1; allocation 0.
         ///
@@ -771,8 +784,9 @@ script {
         #[intrinsic]
         fn second(self) -> int;
 
-        /// Returns the part of the second in nanoseconds, from `0` to `999999999`. It is `0` when the time has no
-        /// fraction.
+        /// Returns the part of the second in nanoseconds, from `0` to `999999999`.
+        ///
+        /// It is `0` when the time has no fraction.
         ///
         /// Divide it by `1_000_000` for milliseconds.
         ///

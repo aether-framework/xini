@@ -21,7 +21,7 @@ script {
     ///
     /// A size has one number and one unit, without a blank. A fraction such as `1.5KiB` is allowed when it gives whole
     /// bytes. Two units in one value, as in `1MiB512KiB`, are an error, and so is a number without a unit. In a script,
-    /// `n.MiB` counts the whole number `n` in a unit.
+    /// `n.MiB` counts the whole number `n`, of any integer type but `u64`, in a unit.
     ///
     /// A script calculates with sizes `a` and `b` and a `long` `n`:
     ///
@@ -36,7 +36,8 @@ script {
     /// zero traps with `XINI3001`, such as `1B - 2B`; `a -| b` stops at `0B` instead.
     ///
     /// Sizes are compared by their bytes, so `1000B` equals `1KB`. As text, a size has the largest unit that needs no
-    /// fraction: `1.5KiB` becomes `1536B`. [string::parse] reads one from text.
+    /// fraction: `1.5KiB` becomes `1536B`. [string::parse] reads one from text and gives a [Result], so a key takes
+    /// `"8MiB".parse<size>().unwrap_or(1MiB)`.
     ///
     /// ```xini
     /// #xini 1

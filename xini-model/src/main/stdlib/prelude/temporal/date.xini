@@ -84,8 +84,9 @@ script {
         #[intrinsic]
         fn month(self) -> int;
 
-        /// Returns the day of the month, from `1` to `31`. The last one depends on the month, and in February on the
-        /// year.
+        /// Returns the day of the month, from `1` to `31`.
+        ///
+        /// The last one depends on the month, and in February on the year.
         ///
         /// Cost: steps 1; allocation 0.
         ///

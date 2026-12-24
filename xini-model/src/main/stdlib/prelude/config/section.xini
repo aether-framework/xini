@@ -122,7 +122,8 @@ script {
         /// Returns whether `path` names a key that can be read.
         ///
         /// The path starts at this section, such as `"tls.port"`. A path that names a section or a function gives
-        /// `false`, and so does an empty or malformed one. A key counts even when it has no value.
+        /// `false`, and so does an empty or malformed one. A key counts even when it has no value, as `note: string?`
+        /// without a `=`.
         ///
         /// The key is not read: a computed one is not computed, and a `secret` one is no error.
         ///
@@ -141,6 +142,17 @@ script {
         /// section = ${ root.has("server.tls") } # false
         /// ```
         ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// empty =
+        /// there = ${ self.has("empty") } # true
+        /// missing = ${ self.get("empty").is_none() } # false
+        /// length = ${ match self.get("empty") { Some(Value::Text(text)) => text.len(), _ => -1 } } # 0
+        /// ```
+        ///
         /// @param path the path of the key, seen from this section
         /// @return `true` when the key is there
         /// @see Section::get
@@ -149,8 +161,9 @@ script {
 
         /// Returns the value of the key that `path` names, or `None` when there is none.
         ///
-        /// A key without a value, a section, a function and an empty or malformed path give `None` as well. A key that
-        /// is computed is computed now, and a trap in its script stops this one too.
+        /// A key without a value, such as `note: string?` without a `=`, a section, a function and an empty or
+        /// malformed path give `None` as well. A key that is computed is computed now, and a trap in its script stops
+        /// this one too. A key with an empty value, as in `empty =`, is not missing: it gives an empty `Text`.
         ///
         /// Use it only when the path is not known while writing. `self.port` is checked when the file loads and keeps
         /// its type; `get` gives a [Value], whose `match` needs an arm for the types that do not fit.
