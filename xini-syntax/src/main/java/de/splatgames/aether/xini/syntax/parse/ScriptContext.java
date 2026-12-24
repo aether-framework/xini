@@ -59,6 +59,11 @@ final class ScriptContext {
     static final String LINE_END = "at the end of the line";
 
     /**
+     * Place of a body that a function lacks.
+     */
+    static final String FUNCTION_HEADER = "after the function header";
+
+    /**
      * Tokens that stand behind a parameter list and never directly in it.
      */
     @NotNull
@@ -390,7 +395,8 @@ final class ScriptContext {
             this.missingBefore("`{`", ~opener, UNOPENED, null, null);
         } else if (opener != -1) {
             final int before = this.before(~opener);
-            this.missing(before, ~opener, "`{`", LINE_END, UNOPENED, this.missingBrace(before));
+            this.missing(before, ~opener, "`{`", this.endsFunctionHeader(before) ? FUNCTION_HEADER : LINE_END,
+                    UNOPENED, this.missingBrace(before));
         }
     }
 
@@ -956,6 +962,26 @@ final class ScriptContext {
             }
         }
         return this.lastDirective;
+    }
+
+    /**
+     * Reports whether a line ends with the header of a function.
+     *
+     * @param last raw index of the last token of the line
+     * @return whether the keyword stands on the line and no body begins behind it
+     */
+    private boolean endsFunctionHeader(final int last) {
+        for (int index = last; index >= 0; index--) {
+            this.poll(last - index);
+            final XiniKind kind = this.line.kindAt(index);
+            if (kind == XiniKind.FN || kind == XiniKind.KW_FN) {
+                return true;
+            }
+            if (kind == XiniKind.L_BRACE || kind == XiniKind.EQUALS || kind == XiniKind.NEWLINE) {
+                return false;
+            }
+        }
+        return false;
     }
 
     /**

@@ -52,11 +52,6 @@ final class ScriptRules extends ParserBase<XiniKind> {
     private static final int GENERIC_SCAN_LIMIT = 64;
 
     /**
-     * Place of a body that a function lacks.
-     */
-    private static final String FUNCTION_HEADER = "after the function header";
-
-    /**
      * Shared bounded script-region state.
      */
     @NotNull
@@ -136,14 +131,14 @@ final class ScriptRules extends ParserBase<XiniKind> {
                 closed = this.context.closedAfterRepair(this.context.braceAt());
                 final int saved = this.blocks.enterBody(true);
                 try {
-                    this.blocks.body(FUNCTION_HEADER);
+                    this.blocks.body(ScriptContext.FUNCTION_HEADER);
                 } finally {
                     this.blocks.restoreContext(saved);
                 }
             } else if (this.context.kind() == XiniKind.L_BRACE) {
                 this.context.skipTo(Integer.MAX_VALUE);
             } else {
-                this.context.expectedBody("`=`, `->` or a block", FUNCTION_HEADER, null,
+                this.context.expectedBody("`=`, `->` or a block", ScriptContext.FUNCTION_HEADER, null,
                         this.context.atBound() ? result ? "{ todo() }" : "{ }" : null);
             }
             this.trailing("the end of the function");
@@ -510,14 +505,14 @@ final class ScriptRules extends ParserBase<XiniKind> {
         final int saved = this.blocks.enterBody(true);
         try {
             if (this.context.braceAt() != -1) {
-                this.blocks.body(FUNCTION_HEADER);
+                this.blocks.body(ScriptContext.FUNCTION_HEADER);
             } else if (this.context.kind() == XiniKind.EQUALS) {
                 this.bump();
                 this.expressions.expression();
                 this.itemSemicolon();
             } else {
                 this.context.expectedBody(this.context.library() ? "a block, `=` or `;`" : "a block or `=`",
-                        FUNCTION_HEADER, this.noBody(name, null),
+                        ScriptContext.FUNCTION_HEADER, this.noBody(name, null),
                         this.smallestBody(false, result ? "{ todo() }" : "{ }"));
             }
         } finally {

@@ -3,13 +3,11 @@ error[XINI2100]: missing `)` before this
   |
 5 |     fn area(width: int, height: int -> int {
   |                                     ^^
-  |
 
 error[XINI2100]: missing `(` before this
  --> mem:/input.xini:9:15
   |
 9 |     fn border width: int, height: int) -> int = 2 * (width + height);
   |               ^^^^^
-  |
 
 error: aborting due to 2 previous errors
