@@ -141,15 +141,19 @@ to declaration, find usages, the occurrences of the name under the caret, comple
 fixes, rename, and whole-file or selection reformatting.
 
 The platform renames through a server only in files without a language of their own. `XiniRenameSupport` allows it in
-XINI files as well. The platform shows the reason when the server refuses a new name.
+XINI files as well, and `XiniRenameHandler` stands in front of it: it asks the server which files a rename would change.
+If one of them is read-only, in an excluded folder or not part of the project, nothing is renamed and a message names
+that file. Without a server the message says so. The platform shows the reason when the server refuses a new name.
 
 *Go to declaration* on a declared name shows its uses. The server names no place for a declaration, so
 `XiniDeclarations` tells the platform which names in the tree are declared where they stand, and `XiniUsageSearcher`
-hands its search to the one that the platform runs for *Find usages*. While the server starts, the search waits, and
-`XiniStartingNavigation` repeats the way from a use to its declaration as soon as the server answers. Without a server the
-search says so. Where the server knows a place, that place wins: a
-key that overrides another one leads to that key. Declared names in library texts lead nowhere, and neither do the names of
-`#define`, whose uses the server does not list.
+asks the server for the uses. While the server starts, the search waits, and `XiniStartingNavigation` repeats the way
+from a use to its declaration as soon as the server answers, and takes away the platform's message that there is none.
+`XiniServerFiles` knows which files the server was told about. When a question cannot be asked or gets no answer, a
+message gives the reason, at once for a file that is not part of the project.
+
+Where the server knows a place, that place wins: a key that overrides another one leads to that key. Declared names in
+library texts lead nowhere, and neither do the names of `#define`, whose uses the server does not list.
 
 The quick fixes come from the platform without code of the plugin. The platform asks for the fixes of one message at a
 time, so the server's action for the whole file, `source.fixAll`, does not appear.

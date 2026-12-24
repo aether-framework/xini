@@ -18,22 +18,31 @@ package de.splatgames.aether.xini.intellij.overrides;
 
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.platform.lsp.api.LspClient;
+import org.eclipse.lsp4j.ReferenceContext;
+import org.eclipse.lsp4j.ReferenceParams;
+import org.eclipse.lsp4j.RenameParams;
+import org.eclipse.lsp4j.ResourceOperation;
+import org.eclipse.lsp4j.TextDocumentEdit;
 import org.eclipse.lsp4j.TextDocumentIdentifier;
+import org.eclipse.lsp4j.WorkspaceEdit;
+import org.eclipse.lsp4j.jsonrpc.messages.Either;
 import org.eclipse.lsp4j.jsonrpc.services.JsonRequest;
 import org.eclipse.lsp4j.services.LanguageServer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * The language server with the request that only XINI has.
+ * The language server with the request that only XINI has, and the plugin's own questions to it.
  *
  * <p>The platform speaks to a language server through LSP4J and creates the connection from this interface. It is the
  * only type of the plugin that names LSP4J, which the platform may replace one day:
- * {@link #ask(LspClient, VirtualFile)} takes and returns nothing of it, and the answer has types of its own.
+ * the static methods take and return nothing of it, and the answers have types of their own.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -44,6 +53,11 @@ public interface XiniOverridesServer extends LanguageServer {
      * Longest time to wait for an answer in milliseconds. The server ends a long search by itself before that.
      */
     int TIMEOUT_MILLIS = 5_000;
+
+    /**
+     * Longest time to wait for a search in the whole workspace in milliseconds.
+     */
+    int SEARCH_MILLIS = 15_000;
 
     /**
      * Asks which keys of a document override another one and which are overridden.
@@ -69,6 +83,88 @@ public interface XiniOverridesServer extends LanguageServer {
         final Answer answer = client.sendRequestSync(TIMEOUT_MILLIS,
                 server -> ((XiniOverridesServer) server).keyOverrides(params));
         return answer == null ? null : answer.read();
+    }
+
+    /**
+     * Asks for the declaration and the uses of a name and waits for the answer. Needs a background thread without read
+     * access.
+     *
+     * @param client client of the server
+     * @param file the document
+     * @param line line of the name, counted from 0
+     * @param character character in the line, counted from 0
+     * @return the places, or {@code null} when the server needs too long or answers with an error
+     * @throws com.intellij.openapi.progress.ProcessCanceledException if the caller is cancelled while it waits
+     */
+    @Nullable
+    static List<Use> uses(@NotNull final LspClient client, @NotNull final VirtualFile file, final int line,
+                          final int character) {
+        final ReferenceParams params = new ReferenceParams(client.getDocumentIdentifier(file),
+                new org.eclipse.lsp4j.Position(line, character), new ReferenceContext(true));
+        final List<? extends org.eclipse.lsp4j.Location> places = client.sendRequestSync(SEARCH_MILLIS,
+                server -> server.getTextDocumentService().references(params));
+        if (places == null) {
+            return null;
+        }
+        final List<Use> uses = new ArrayList<>();
+        for (final org.eclipse.lsp4j.Location place : places) {
+            final org.eclipse.lsp4j.Position start = place.getRange().getStart();
+            final org.eclipse.lsp4j.Position end = place.getRange().getEnd();
+            uses.add(new Use(place.getUri(), start.getLine(), start.getCharacter(), end.getLine(),
+                    end.getCharacter()));
+        }
+        return uses;
+    }
+
+    /**
+     * Asks which files a rename would change and waits for the answer. Nothing is changed. Needs a background thread
+     * without read access.
+     *
+     * @param client client of the server
+     * @param file the document
+     * @param line line of the name, counted from 0
+     * @param character character in the line, counted from 0
+     * @param name the new name
+     * @return the addresses of the files, or {@code null} when the server needs too long or refuses
+     * @throws com.intellij.openapi.progress.ProcessCanceledException if the caller is cancelled while it waits
+     */
+    @Nullable
+    static List<String> renamed(@NotNull final LspClient client, @NotNull final VirtualFile file, final int line,
+                                final int character, @NotNull final String name) {
+        final RenameParams params = new RenameParams(client.getDocumentIdentifier(file),
+                new org.eclipse.lsp4j.Position(line, character), name);
+        final WorkspaceEdit edit = client.sendRequestSync(SEARCH_MILLIS,
+                server -> server.getTextDocumentService().rename(params));
+        if (edit == null) {
+            return null;
+        }
+        final Set<String> addresses = new LinkedHashSet<>();
+        if (edit.getChanges() != null) {
+            addresses.addAll(edit.getChanges().keySet());
+        }
+        if (edit.getDocumentChanges() != null) {
+            for (final Either<TextDocumentEdit, ResourceOperation> change : edit.getDocumentChanges()) {
+                if (change.isLeft()) {
+                    addresses.add(change.getLeft().getTextDocument().getUri());
+                }
+            }
+        }
+        return List.copyOf(addresses);
+    }
+
+    /**
+     * A place with a name.
+     *
+     * @param address address of the file
+     * @param line line of the start, counted from 0
+     * @param character character of the start in its line, counted from 0
+     * @param endLine line of the end, counted from 0
+     * @param endCharacter character of the end in its line, which does not belong to the name
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record Use(@NotNull String address, int line, int character, int endLine, int endCharacter) {
     }
 
     /**
