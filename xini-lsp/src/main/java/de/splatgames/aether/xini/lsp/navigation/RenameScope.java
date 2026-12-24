@@ -443,6 +443,14 @@ final class RenameScope {
             this.visit(load, segment);
             return;
         }
+        if (this.target instanceof final NameTarget.SymbolTarget symbol) {
+            final Map<Long, NamePlace> found = this.places.computeIfAbsent(symbol.resource(),
+                    _ -> new LinkedHashMap<>());
+            for (final NamePlace place : RenameSymbols.collect(load, symbol, this.newName, this.obstacles)) {
+                found.put(place.range().packed(), place);
+            }
+            return;
+        }
         final Map<ResourceId, XiniLevel> levels = new HashMap<>();
         for (final XiniDocument document : load.load().graph().documents()) {
             final ResourceId resource = document.unit().resource();

@@ -44,7 +44,9 @@ import java.util.Set;
  * {@code use} item introduces is a name of its own. The requesting document's load is searched first, then the loads
  * of up to {@link #MAX_ROOTS} other open documents whose source graph holds the file of the site under the caret, or
  * the declaring file of the site, so an open file that includes the document contributes its reads and overriding
- * declarations and one that does not contributes nothing. At most {@link #MAX_CANDIDATES} other documents are loaded
+ * declarations and one that does not contributes nothing. A symbol of the preprocessor never leaves its file: its
+ * references are the conditions, {@code #undef} lines, values and scripts of that file that name it, and its
+ * declarations the {@code #define} lines. At most {@link #MAX_CANDIDATES} other documents are loaded
  * to find them. Declaration sites are listed only when the client asks for them. The result holds at most {@link
  * #MAX_REFERENCES} ranges; the host sorts them and removes duplicates. A text of
  * the standard library has none.
@@ -108,6 +110,10 @@ public final class XiniReferences implements ReferencesProvider {
         try (NavigationLoad own = NavigationLoad.open(context)) {
             if (own == null) {
                 return List.of();
+            }
+            final PreprocessorSymbols.Symbol symbol = PreprocessorSymbols.at(own, offset);
+            if (symbol != null) {
+                return PreprocessorSymbols.references(own, symbol.name(), includeDeclaration);
             }
             final Site site = own.siteAt(offset);
             final NameTarget target = NameTarget.of(own, site);

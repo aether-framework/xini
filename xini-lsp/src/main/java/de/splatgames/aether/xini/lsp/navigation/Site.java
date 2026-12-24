@@ -727,7 +727,7 @@ sealed interface Site permits Site.KeyName, Site.KeyValue, Site.SectionName, Sit
     /**
      * The name that a {@code #module} or {@code #define} directive gives, in a file with documentation comments.
      *
-     * <p>The site only answers a hover. It names no target, and a symbol is not followed to its uses.
+     * <p>The site only answers a hover. It names no target: {@link PreprocessorSymbols} finds the uses of a symbol.
      *
      * @param module whether the directive names the module, otherwise it defines a symbol
      * @param name the name as written

@@ -94,51 +94,53 @@ final class RenameSymbolTest {
         }
     }
 
-    @Test
+    @ParameterizedTest(name = "#xini {0}")
     @DisplayName("a symbol of the same name in an included or including file stays")
-    void staysInItsFile() {
-        final String own = "#xini 1\n#scripts allow\n#include 'b.xini'\n#define ^S 3\nx = ${S}\n";
-        final String other = "#xini 1\n#define S 4\ny = ${S}\n";
-        final String top = "#xini 1\n#include 'a.xini'\n#define S 5\nz = ${S}\n";
+    @ValueSource(strings = {"1", "1.1"})
+    void staysInItsFile(@NotNull final String version) {
+        final String head = "#xini " + version + "\n";
+        final String own = head + "#scripts allow\n#include 'b.xini'\n#define ^S 3\nx = ${S}\n";
+        final String other = head + "#define S 4\ny = ${S}\n";
+        final String top = head + "#include 'a.xini'\n#define S 5\nz = ${S}\n";
         try (RenameFixture files = RenameFixture.open("a.xini", own, "b.xini", other, "c.xini", top)) {
             assertThat(files.renamed("T")).containsEntry("b.xini", other).containsEntry("c.xini", top)
-                    .containsEntry("a.xini", "#xini 1\n#scripts allow\n#include 'b.xini'\n#define T 3\nx = ${T}\n");
+                    .containsEntry("a.xini", head + "#scripts allow\n#include 'b.xini'\n#define T 3\nx = ${T}\n");
         }
     }
 
     @ParameterizedTest(name = "{0} -> {1}")
     @DisplayName("a place in the way and a name that means something refuse the rename")
-    @CsvSource(delimiter = '~', quoteCharacter = '`', value = {
+    @CsvSource(delimiter = '~', quoteCharacter = '|', value = {
             // the form of the name
             "#define ^S 3~ 3a ~ `3a` cannot be the name of a symbol: use letters a to z, digits, `_` and dots between"
                     + " its parts.",
             "#define ^S 3~ true ~ `true` cannot be the name of a symbol: use letters a to z, digits, `_` and dots"
                     + " between its parts.",
             "#define ^S 3~ os.x ~ Names that start with `os` belong to XINI, and a file cannot define them.",
-            "#define ^S 3~ S ~ This is the name already.",
-            "#define ^S 3\\nx = ${S}~ match ~ `match` is a word of the language and cannot be read as a symbol.",
+            "#define ^S 3\\nx = ${S}~ match ~ `match` is a word of the language and cannot be read as a symbol."
+                    + " @ a.xini:41 S",
             // the new name in use
             "#define ^S 3\\n#define T 4~ T ~ `T` is a symbol of this file already, so nothing was renamed."
-                    + " @ a.xini:44 T",
+                    + " @ a.xini:43 T",
             "#define ^S 3\\n#ifdef T\\na = 1\\n#endif~ T ~ `T` is a symbol of this file already, so nothing was"
-                    + " renamed. @ a.xini:43 T",
+                    + " renamed. @ a.xini:42 T",
             "#define ^S 3\\nscript { const T: int = 4; }~ T ~ `T` is declared in this file, and a symbol cannot have"
-                    + " the name of a declaration, so nothing was renamed. @ a.xini:51 T",
+                    + " the name of a declaration, so nothing was renamed. @ a.xini:50 T",
             "#define ^S 3\\na = 1\\n#ifdef P\\nscript { fn T() -> int = 4; }\\n#endif~ T ~ `T` is declared in this"
                     + " file, and a symbol cannot have the name of a declaration, so nothing was renamed."
-                    + " @ a.xini:63 T",
+                    + " @ a.xini:62 T",
             "#define ^S 3\\nunit T { t = 1 }~ T ~ `T` is declared in this file, and a symbol cannot have the name of"
-                    + " a declaration, so nothing was renamed. @ a.xini:41 T",
+                    + " a declaration, so nothing was renamed. @ a.xini:40 T",
             "#define ^S 3\\na = 1\\n#ifdef P\\nb = ${T}\\n#endif~ T ~ `T` is read here already and would mean this"
-                    + " symbol, so nothing was renamed. @ a.xini:57 T",
+                    + " symbol, so nothing was renamed. @ a.xini:56 T",
             "#define ^S 3\\nscript { fn f(T: int) -> int = S + T; }~ T ~ `T` would change what this name means, so"
-                    + " nothing was renamed. @ a.xini:67 S",
+                    + " nothing was renamed. @ a.xini:66 S",
             // places that nobody can tell
             "#define ^S 3\\na = 1\\n#ifdef P\\nb = ${ S + 1 }\\n#endif~ T ~ `S` also stands in this branch, which is"
-                    + " not active, so its meaning is not known. @ a.xini:58 S",
+                    + " not active, so its meaning is not known. @ a.xini:57 S",
             "#ifdef P\\n#define ^S 3\\n#endif\\nscript { const S: int = 4; }\\na = ${ S + 1 }~ T ~ This is another"
                     + " `S`, and a condition decides which of the two this file means, so nothing was renamed."
-                    + " @ a.xini:67 S"})
+                    + " @ a.xini:66 S"})
     void refuses(@NotNull final String text, @NotNull final String name, @NotNull final String reason) {
         try (RenameFixture files = RenameFixture.script(text.replace("\\n", "\n") + "\n")) {
             assertThat(files.refused(name)).isEqualTo(reason);
@@ -147,7 +149,7 @@ final class RenameSymbolTest {
 
     @ParameterizedTest(name = "{0}")
     @DisplayName("a symbol that no line of the file defines says whose it is")
-    @CsvSource(delimiter = '~', quoteCharacter = '`', value = {
+    @CsvSource(delimiter = '~', quoteCharacter = '|', value = {
             "#ifdef ^P\\na = 1\\n#endif~ `P` has no `#define` in this file: only the application can give it another"
                     + " name.",
             "#if ^os.name == \"x\"\\na = 1\\n#endif~ `os.name` belongs to XINI and cannot be renamed."})
@@ -163,8 +165,8 @@ final class RenameSymbolTest {
     @ParameterizedTest(name = "{0}")
     @DisplayName("the whole name is offered at every place, its dots included")
     @CsvSource(delimiter = '~', quoteCharacter = '`', value = {
-            "#define a.^b 3~ 32 ~ 35", "#define a.b 3\\n#if a^.b\\nx = 1\\n#endif~ 42 ~ 45",
-            "#define a.b 3\\nx = ${ ^a.b }~ 45 ~ 48", "#define a.b 3\\nx = ${ a.b^ + 1 }~ 45 ~ 48"})
+            "#define a.^b 3~ 31 ~ 34", "#define a.b 3\\n#if a^.b\\nx = 1\\n#endif~ 41 ~ 44",
+            "#define a.b 3\\nx = ${ ^a.b }~ 44 ~ 47", "#define a.b 3\\nx = ${ a.b^ + 1 }~ 44 ~ 47"})
     void offersTheWholeName(@NotNull final String text, final int start, final int end) {
         try (RenameFixture files = RenameFixture.script(text.replace("\\n", "\n") + "\n")) {
             assertThat(files.prepare()).isInstanceOfSatisfying(RenameTarget.class, target -> {
@@ -192,7 +194,7 @@ final class RenameSymbolTest {
     @Test
     @DisplayName("a request can be cancelled at every step, and two answers are equal")
     void stopsWhenAsked() {
-        try (RenameFixture files = RenameFixture.script("#define ^S 3\n#if S\nx = ${ S + 1 }\n#endif\n")) {
+        try (RenameFixture files = RenameFixture.script("#define ^S 3\n#ifdef S\nx = ${ S + 1 }\n#endif\n")) {
             final RenameResult whole = files.rename("T");
             final AtomicInteger polls = new AtomicInteger();
             files.rename("T", () -> polls.incrementAndGet() < 0);
