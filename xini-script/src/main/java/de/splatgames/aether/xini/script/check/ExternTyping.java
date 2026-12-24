@@ -121,7 +121,7 @@ final class ExternTyping {
         final String name = ScriptIdentifiers.normalize(names.getFirst().text());
         final Draft node = names.size() > 1 ? this.tooLong(module, name, names.get(1))
                 : module.equals(HOST) ? this.hostCall(name, calleeSpan, span)
-                : this.capabilityCall(module, name, names.getFirst().span(), calleeSpan, span);
+                : this.capabilityCall(module, name, names.getFirst().span(), qualifier.span(), span);
         if (node == null) {
             this.checker.inferAll(arguments, 0);
             return Draft.error(span);
@@ -201,7 +201,7 @@ final class ExternTyping {
      * Not even its sound parameters are compared: the author changes the declaration first.
      *
      * @param name the function name
-     * @param calleeSpan the span of the path
+     * @param moduleSpan the span of the capability's name in the path
      * @param span the span of the call
      * @return the node without arguments, or {@code null} if the file declares no usable function of the name
      */
@@ -260,7 +260,7 @@ final class ExternTyping {
      */
     @Nullable
     private Draft capabilityCall(@NotNull final String module, @NotNull final String name,
-                                 @NotNull final Span nameSpan, @NotNull final Span calleeSpan,
+                                 @NotNull final Span nameSpan, @NotNull final Span moduleSpan,
                                  @NotNull final Span span) {
         final CapabilityFunction function = CapabilityFunction.find(module, name);
         if (function == null) {
@@ -274,7 +274,7 @@ final class ExternTyping {
             case ENV_GET -> false;
         };
         if (missing) {
-            this.reports.capabilityNotDeclared(calleeSpan, module);
+            this.reports.capabilityNotDeclared(moduleSpan, module);
             return null;
         }
         final Draft node = Draft.of(Draft.Kind.CALL_CAPABILITY, span, function.result());

@@ -1622,7 +1622,7 @@ final class CheckReports {
     /**
      * Reports {@code XINI2619}.
      *
-     * @param span span of the path
+     * @param span span of the capability's name in the path
      * @param capability name of the capability
      */
     void capabilityNotDeclared(@NotNull final Span span, @NotNull final String capability) {
