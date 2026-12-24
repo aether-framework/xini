@@ -142,10 +142,13 @@ final class PublishAgainRequestTest {
     void answersUnknownDocuments() {
         assertThat(this.ask("file:///w/other.xini")).isEqualTo("null");
         assertThat(this.ask("xini:prelude/collections/list")).isEqualTo("null");
+        for (final String uri : List.of(MAIN, "file:///w/other.xini", "xini:prelude/collections/list")) {
+            assertThat(Json.write(this.client.request("xini/readAgain", document(uri)))).isEqualTo("null");
+        }
     }
 
     /**
-     * Verifies that the request finds a change of a closed included file that the editor never reported.
+     * Verifies that {@code xini/readAgain} finds a change of a closed included file that the editor never reported.
      *
      * @param change what happens to the file
      * @param folder the folder of both files
@@ -174,15 +177,16 @@ final class PublishAgainRequestTest {
                 case "emptied" -> Files.writeString(included, "");
                 default -> Files.writeString(included, "#xini 1.1\nport = 80\n");
             }
-            own.request("xini/publishAgain", Json.parse("{\"textDocument\": {\"uri\": \"" + uri + "\"}}"));
-            // the list from before the file was read may come first
-            boolean isRight = false;
-            for (int list = 0; list < 2 && !isRight; list++) {
-                final LspPublishDiagnosticsParams next = own.awaitDiagnostics(uri);
-                assertThat(next.version()).isNull();
-                isRight = messages(next).size() > 1 == isBroken;
-            }
-            assertThat(isRight).isTrue();
+            own.request("xini/publishAgain", document(uri));
+            // this answer needs no file, so the list still tells what the server knew before
+            final LspPublishDiagnosticsParams known = own.awaitDiagnostics(uri);
+            assertThat(known.version()).isNull();
+            assertThat(messages(known).size() > 1).isEqualTo(!isBroken);
+
+            own.request("xini/readAgain", document(uri));
+            final LspPublishDiagnosticsParams next = own.awaitDiagnostics(uri);
+            assertThat(next.version()).isNull();
+            assertThat(messages(next).size() > 1).isEqualTo(isBroken);
         }
     }
 
@@ -194,8 +198,18 @@ final class PublishAgainRequestTest {
      */
     @NotNull
     private String ask(@NotNull final String uri) {
-        final JsonValue params = Json.parse("{\"textDocument\": {\"uri\": \"" + uri + "\"}}");
-        return Json.write(this.client.request("xini/publishAgain", params));
+        return Json.write(this.client.request("xini/publishAgain", document(uri)));
+    }
+
+    /**
+     * Makes the parameters of both requests.
+     *
+     * @param uri address of the document
+     * @return the parameters
+     */
+    @NotNull
+    private static JsonValue document(@NotNull final String uri) {
+        return Json.parse("{\"textDocument\": {\"uri\": \"" + uri + "\"}}");
     }
 
     /**

@@ -200,7 +200,9 @@ When a file is read again from the disk without a difference, the platform count
 server nothing. It would then drop every message, which is about the version before. `XiniReloadedFiles` notices such a
 change and sends `xini/publishAgain`, after which the server sends the messages without a version, and quick fixes and
 renames too. The platform would refuse a fix that the server made before it read this request, so the plugin waits up to
-half a second for the answer before the IDE asks for fixes, and never on the thread that draws the IDE.
+half a second for the answer before the IDE asks for fixes, and never on the thread that draws the IDE. The list of
+intentions at the caret does not wait, because IntelliJ IDEA 2026.2 asks for it under a lock that this thread needs too.
+After the answer the plugin sends `xini/readAgain`, with which the server looks for included files that changed.
 
 The types, functions and methods that XINI brings along are declared in texts that exist in no directory. The server
 names them by addresses such as `xini:prelude/collections/list`, and the plugin opens such an address as a read-only
