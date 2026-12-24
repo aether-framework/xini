@@ -11,10 +11,13 @@
 //! @author Erik Pförtner
 
 script {
-    /// One Unicode character. An emoji that is made of several characters does not fit.
+    /// One Unicode character.
     ///
-    /// In a file declare the type: `sep: char = ';'`. Only a blank needs quotes, and `"\t"` is a tab. Without the
-    /// type the value is a text. An empty value or one of two characters is an error.
+    /// An emoji that is made of several characters does not fit.
+    ///
+    /// In a file declare the type: `sep: char = ';'`. Quotes are needed for a blank and for `"`, `'`, `[` and `{`:
+    /// write `' '`, `'"'` or `"'"`. `"\t"` is a tab. Without the type the value is a text. An empty value or one of
+    /// two characters is an error.
     ///
     /// A script has no form of its own for a character: a text of one character in double quotes, such as `"a"`,
     /// becomes a `char` where one is expected, as in `let c: char = "a"` or in an arm of `match`. Next to `==` it

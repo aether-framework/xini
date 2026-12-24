@@ -68,8 +68,9 @@ script {
     ///
     /// `T?` is the only way to write the type; `Option<T>` is not accepted in a file or in a script.
     ///
-    /// In a file `port: int? = 80` has a value. `port: int?` without `=` has none. The word `None` belongs to
-    /// scripts: in a file it is an error for an `int?` and an ordinary text for a `string?`.
+    /// In a file `port: int? = 80` has a value. `port: int?` has none. Leave out the `=` as well: `port: int? =` is
+    /// an error, and for a `string?` it is the empty text. The word `None` belongs to scripts: in a file it is an
+    /// error for an `int?` and an ordinary text for a `string?`.
     ///
     /// A script does not wrap a value by itself: write `Some(5)`. Methods such as [List::first], [Map::get] and
     /// [string::find] return an optional.
@@ -84,7 +85,7 @@ script {
     /// - `o.unwrap()` traps with `XINI3007` when the value is missing.
     ///
     /// `==` compares two optionals: `None` equals `None`, and `Some(1)` equals `Some(1)`. There is no `<`. An
-    /// optional of an optional is written `(int?)?`.
+    /// optional of an optional is written `(int?)?`, in scripts only.
     ///
     /// Take a [Result] when the reader must learn why there is no value.
     ///

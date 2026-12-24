@@ -24,8 +24,13 @@ script {
     /// - `'C:\new'` stands on one line and keeps every backslash. It suits paths and patterns.
     /// - `"""` and `'''` hold several lines, the first form with escapes and the second without.
     ///
+    /// Bare text loses the blanks at its ends. Quotes are needed to keep them, and for a text that begins with a
+    /// quote, `[` or `{`. Declare the type, as in `version: string = 1.10`: without it `1.10` is a number, `true` a
+    /// `bool` and `5s` a duration.
+    ///
     /// The text of a block begins on the line after the opening mark, and the indentation that its lines share is
-    /// removed. Declare `version: string = 1.10` to keep the zero: without the type the value is a number.
+    /// removed. With the closing mark on a line of its own the text ends with a line break; directly behind the last
+    /// word it does not.
     ///
     /// A script takes only the quoted forms. There `"port \{self.port}"` and a `"""` block insert a value, which
     /// `'...'` does not. Inside a quoted text `${ }` is ordinary text, and in a file `\{` is an error.

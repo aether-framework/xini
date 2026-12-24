@@ -69,12 +69,12 @@ script {
     /// Values of one type in a fixed order, counted from `0`.
     ///
     /// A file writes a list in brackets, with commas between the elements: `[80, 443]`. It may span several lines,
-    /// hold comments and end with a comma. Texts need quotes, and every element has the same type. Write the type of
-    /// an empty list, `ports: List<int> = []`: without it a file takes `[]` for a list of texts, and a script reports
-    /// an error.
+    /// hold comments and end with a comma. Texts need quotes, and every element has the same type; whole and decimal
+    /// numbers together become `double`. Write the type of an empty list, `ports: List<int> = []`: without it a file
+    /// takes `[]` for a list of texts, and a script reports an error.
     ///
-    /// The order is the one you write, and a value may occur more than once. No method sorts or removes duplicates
-    /// unless you ask for it.
+    /// The order is the one you write, and a value may occur more than once. [List::sorted] gives a sorted copy. No
+    /// method removes duplicates.
     ///
     /// `xs[0]` reads an element and traps with `XINI3004` when there is none at that position. [List::get] gives
     /// `None` instead. Negative positions do not count from the end; use [List::last].
@@ -753,14 +753,18 @@ script {
 //! @author Erik Pförtner
 
 script {
-    /// Values that are found by a key. Each key occurs once, and the entries keep the order in which they were added.
+    /// Values that are found by a key.
+    ///
+    /// Each key occurs once, and the entries keep the order in which they were added.
     ///
     /// A file writes a map in braces: `{ web = 100, "api.v2" = 20 }`. The keys are texts, and one that is no plain
-    /// name needs quotes. A key that occurs twice is an error.
+    /// name needs quotes. A key that occurs twice is an error. Write the type of an empty map: `{}` without one
+    /// becomes a `Map<string, string>`.
     ///
-    /// A script writes `["web": 100, "api": 20]`, and `[:]` for an empty map. When a key occurs twice there, the last
-    /// value counts. Keys in a script may also be integers, `bool`, characters, durations, sizes, quantity types and
-    /// enums without fields. Such a map stays inside the script: the value of a key needs texts as keys.
+    /// A script writes `["web": 100, "api": 20]`, and `[:]` for an empty map, which needs a type as well. When a key
+    /// occurs twice there, the last value counts. Keys in a script may also be integers, `bool`, characters,
+    /// durations, sizes, quantity types and enums without fields. Such a map stays inside the script: the value of a
+    /// key needs texts as keys.
     ///
     /// Keys are compared exactly, so `"web"` and `"Web"` are two keys.
     ///
@@ -773,11 +777,11 @@ script {
     ///
     /// A map is a value of its own: after `let mut b = a`, a change of `b` leaves `a` as it was.
     ///
-    /// Two maps are equal when they have equal entries in the same order. The same entries in another order are not
-    /// equal.
+    /// Two maps are equal when they have equal entries in the same order.
     ///
-    /// When the names are known beforehand and each has its own type, a section with one key each fits better. It
-    /// checks the names, which a map does not.
+    /// When the names are known beforehand and each has its own type, a section with one key each fits better. A
+    /// script that uses a name the section does not have is reported before it runs. A missing key of a map shows
+    /// only when it is read.
     ///
     /// ```xini
     /// #xini 1

@@ -61,10 +61,13 @@ final class PreludeTextTexts {
 //! @author Erik Pförtner
 
 script {
-    /// One Unicode character. An emoji that is made of several characters does not fit.
+    /// One Unicode character.
     ///
-    /// In a file declare the type: `sep: char = ';'`. Only a blank needs quotes, and `"\\t"` is a tab. Without the
-    /// type the value is a text. An empty value or one of two characters is an error.
+    /// An emoji that is made of several characters does not fit.
+    ///
+    /// In a file declare the type: `sep: char = ';'`. Quotes are needed for a blank and for `"`, `'`, `[` and `{`:
+    /// write `' '`, `'"'` or `"'"`. `"\\t"` is a tab. Without the type the value is a text. An empty value or one of
+    /// two characters is an error.
     ///
     /// A script has no form of its own for a character: a text of one character in double quotes, such as `"a"`,
     /// becomes a `char` where one is expected, as in `let c: char = "a"` or in an arm of `match`. Next to `==` it
@@ -290,11 +293,13 @@ script {
 //! @author Erik Pförtner
 
 script {
-    /// A path of the file system, kept as written. It is never empty. Nothing checks whether it exists.
+    /// A path of the file system, kept as written.
     ///
-    /// Declare the type: `home: path = /srv/app`. Quotes are needed only for blanks at the ends and for a `#` or `;`
-    /// after a blank. Write a Windows path in single quotes, `'C:\\srv\\new'`, because double quotes read `\\n` as a
-    /// line break.
+    /// It is never empty, and nothing checks whether it exists.
+    ///
+    /// Declare the type: `home: path = /srv/app`. Quotes are needed for blanks at the ends, for a `#` or `;` after a
+    /// blank, and when it begins with `[`, `{` or a quote. Write a Windows path in single quotes, `'C:\\srv\\new'`,
+    /// because double quotes read `\\n` as a line break.
     ///
     /// Nothing is made absolute or shortened, and `~` and `..` stay as they are. Two paths are equal when their texts
     /// are: `/srv/app` and `/srv/app/` differ.
@@ -358,8 +363,13 @@ script {
     /// - `'C:\\new'` stands on one line and keeps every backslash. It suits paths and patterns.
     /// - `""\"` and `'''` hold several lines, the first form with escapes and the second without.
     ///
+    /// Bare text loses the blanks at its ends. Quotes are needed to keep them, and for a text that begins with a
+    /// quote, `[` or `{`. Declare the type, as in `version: string = 1.10`: without it `1.10` is a number, `true` a
+    /// `bool` and `5s` a duration.
+    ///
     /// The text of a block begins on the line after the opening mark, and the indentation that its lines share is
-    /// removed. Declare `version: string = 1.10` to keep the zero: without the type the value is a number.
+    /// removed. With the closing mark on a line of its own the text ends with a line break; directly behind the last
+    /// word it does not.
     ///
     /// A script takes only the quoted forms. There `"port \\{self.port}"` and a `""\"` block insert a value, which
     /// `'...'` does not. Inside a quoted text `${ }` is ordinary text, and in a file `\\{` is an error.
@@ -867,8 +877,9 @@ script {
 //! @author Erik Pförtner
 
 script {
-    /// An address such as `https://example.org/a` or `mailto:admin@example.org`, kept as written. Nothing connects to
-    /// it.
+    /// An address such as `https://example.org/a` or `mailto:admin@example.org`, kept as written.
+    ///
+    /// Nothing connects to it.
     ///
     /// Declare the type: `site: uri = https://example.org/a`. Without it the value is a text and nothing checks it.
     ///

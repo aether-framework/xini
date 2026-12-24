@@ -10,11 +10,13 @@
 //! @author Erik Pförtner
 
 script {
-    /// A path of the file system, kept as written. It is never empty. Nothing checks whether it exists.
+    /// A path of the file system, kept as written.
     ///
-    /// Declare the type: `home: path = /srv/app`. Quotes are needed only for blanks at the ends and for a `#` or `;`
-    /// after a blank. Write a Windows path in single quotes, `'C:\srv\new'`, because double quotes read `\n` as a
-    /// line break.
+    /// It is never empty, and nothing checks whether it exists.
+    ///
+    /// Declare the type: `home: path = /srv/app`. Quotes are needed for blanks at the ends, for a `#` or `;` after a
+    /// blank, and when it begins with `[`, `{` or a quote. Write a Windows path in single quotes, `'C:\srv\new'`,
+    /// because double quotes read `\n` as a line break.
     ///
     /// Nothing is made absolute or shortened, and `~` and `..` stay as they are. Two paths are equal when their texts
     /// are: `/srv/app` and `/srv/app/` differ.

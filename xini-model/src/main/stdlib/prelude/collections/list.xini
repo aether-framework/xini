@@ -19,12 +19,12 @@ script {
     /// Values of one type in a fixed order, counted from `0`.
     ///
     /// A file writes a list in brackets, with commas between the elements: `[80, 443]`. It may span several lines,
-    /// hold comments and end with a comma. Texts need quotes, and every element has the same type. Write the type of
-    /// an empty list, `ports: List<int> = []`: without it a file takes `[]` for a list of texts, and a script reports
-    /// an error.
+    /// hold comments and end with a comma. Texts need quotes, and every element has the same type; whole and decimal
+    /// numbers together become `double`. Write the type of an empty list, `ports: List<int> = []`: without it a file
+    /// takes `[]` for a list of texts, and a script reports an error.
     ///
-    /// The order is the one you write, and a value may occur more than once. No method sorts or removes duplicates
-    /// unless you ask for it.
+    /// The order is the one you write, and a value may occur more than once. [List::sorted] gives a sorted copy. No
+    /// method removes duplicates.
     ///
     /// `xs[0]` reads an element and traps with `XINI3004` when there is none at that position. [List::get] gives
     /// `None` instead. Negative positions do not count from the end; use [List::last].

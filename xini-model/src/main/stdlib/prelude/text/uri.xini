@@ -9,8 +9,9 @@
 //! @author Erik Pförtner
 
 script {
-    /// An address such as `https://example.org/a` or `mailto:admin@example.org`, kept as written. Nothing connects to
-    /// it.
+    /// An address such as `https://example.org/a` or `mailto:admin@example.org`, kept as written.
+    ///
+    /// Nothing connects to it.
     ///
     /// Declare the type: `site: uri = https://example.org/a`. Without it the value is a text and nothing checks it.
     ///
