@@ -669,7 +669,10 @@ final class ScriptContext {
         final Span last = this.line.span(before);
         final TextEdit edit = TextEdit.insert(last.unit(), last.end(), ";");
         final int reported = this.otherReports;
-        this.expected(expected, help, begins && reported == 0 ? TextFixes.certain("Add the missing `;`", edit)
+        // before a name an operator can be missing instead, and a text without its end has swallowed the semicolon
+        final boolean sure = begins && reported == 0 && (this.atBound() || this.kind() != XiniKind.IDENT)
+                && (this.parser.tokens().flags(before) & TokenFlags.UNTERMINATED) == 0;
+        this.expected(expected, help, sure ? TextFixes.certain("Add the missing `;`", edit)
                 : TextFixes.likely("Add the missing `;`", edit));
         // a second forgotten semicolon makes the first fix no less sure
         this.otherReports = reported;

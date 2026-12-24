@@ -16,6 +16,8 @@
 
 package de.splatgames.aether.xini.syntax.parse;
 
+import de.splatgames.aether.nodes.diagnostic.suggest.Applicability;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -93,6 +95,36 @@ final class MissingPunctuationTest {
 
         assertThat(parsed.diagnostics()).containsExactly("XINI2100@26..31");
         assertThat(parsed.reported().getFirst().message().toPlainString()).isEqualTo("expected `;`, found `const`");
+    }
+
+    /**
+     * Checks that a missing semicolon is only suggested where something else can be missing instead.
+     *
+     * @param source source in which the first semicolon is missing
+     * @param sure whether the change is certain
+     */
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '~', quoteCharacter = '`', textBlock = """
+            script {|fn f() -> int {|let a = 1|let b = 2;|a + b|}|}             ~ true
+            script {|fn f() -> int {|let a = 1|return a;|}|}                    ~ true
+            script {|const S: int = 1|type Z = string;|}                        ~ true
+            script {|const S: int = 1|}                                         ~ true
+            script {|fn f() -> int {|let a = 1|a + 2|}|}                        ~ false
+            script {|fn f() -> string {|let s = "abc;|let t = 1;|s|}|}          ~ false
+            script {|const S: string = "abc;|const T: int = 2;|}                ~ false
+            long = ${ 1|half(6) }                                               ~ false
+            raw = ${ ''|half(6)|''' }                                           ~ false
+            """)
+    @DisplayName("the change is certain only before a keyword and behind a finished text")
+    void suggestsTheSemicolon(@NotNull final String source, final boolean sure) {
+        final List<Applicability> found = ScriptParseSupport.parse(source.replace('|', '\n')).reported().stream()
+                .flatMap(diagnostic -> diagnostic.suggestions().stream())
+                .filter(change -> change.message().toPlainString().equals("Add the missing `;`"))
+                .map(Suggestion::applicability).toList();
+
+        assertThat(found).isNotEmpty();
+        assertThat(found.getFirst()).isEqualTo(sure ? Applicability.MACHINE_APPLICABLE
+                : Applicability.MAYBE_INCORRECT);
     }
 
     /**
