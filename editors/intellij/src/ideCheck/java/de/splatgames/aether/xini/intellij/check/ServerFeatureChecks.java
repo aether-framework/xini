@@ -617,8 +617,11 @@ final class ServerFeatureChecks {
         this.check.expect((breaks ? "Enter breaks the line behind " : "Enter accepts the first item behind ") + what,
                 LibraryIdeCheck.await(1, () -> expected.equals(shown(entered))), shown(entered));
 
-        // a value that stands directly behind the sign brings the blank
-        final String written = open.replace("=|", "= |").replace("|", first + "|");
+        // a value that stands directly behind the sign brings the blank, which the platform writes at the last
+        // caret only
+        final int sign = open.lastIndexOf("=|");
+        final String spaced = sign < 0 ? open : open.substring(0, sign) + "= " + open.substring(sign + 1);
+        final String written = spaced.replace("|", first + "|");
         final Editor chosen = this.open(marked);
         this.type(chosen, last);
         if (this.expectList(chosen, "an item to choose behind " + what, List.of(first))) {
