@@ -265,6 +265,19 @@ final class XiniReferencesTest {
     }
 
     @Test
+    @DisplayName("a value that may read the symbol is listed, and a name that no symbol can have is none")
+    void readsThatAreNotSureAreFound() {
+        try (XiniAnalysis fixture = XiniAnalysis.open(INCLUDED, "#xini 1\n#scripts allow\n#define S 1\n#undef S\n"
+                + "script { const S: int = 5; }\n#ifdef P\nb = ${S}\n#endif\n#define T(x) x\n#ifdef T(x)\n#endif\n",
+                XiniLanguageFeatures.create(), new MapFileLoader())) {
+            assertThat(references(fixture, 31, false)).containsExactly(
+                    new FileRange(fixture.file(), TextRange.of(42, 43)),
+                    new FileRange(fixture.file(), TextRange.of(88, 89)));
+            assertThat(references(fixture, 106, true)).isEmpty();
+        }
+    }
+
+    @Test
     @DisplayName("a symbol that the application or XINI sets has its reads in the file")
     void readsOfASymbolOfTheApplicationAreFound() {
         try (XiniAnalysis fixture = XiniAnalysis.open(
