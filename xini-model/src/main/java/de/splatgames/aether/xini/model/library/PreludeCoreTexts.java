@@ -52,16 +52,24 @@ final class PreludeCoreTexts {
 #module xini.prelude
 //! What all types share.
 //!
-//! The methods here can be called on every value in a file that begins with `#xini 1.1`. A type that has a method of
-//! the same name uses its own. `Any` itself is no type that a key or a variable can have.
+//! Begin with [Any]. Its methods can be called on every value in a file that begins with `#xini 1.1`: one writes the
+//! value as text, the other names its type. A type that has a method of the same name uses its own. `Any` itself is no
+//! type that a key or a variable can have.
 //!
 //! @author Erik Pförtner
 
 script {
     /// What every value has, whatever its type.
     ///
+    /// Its two methods, `to_string` and `type_name`, can be called on numbers and texts as well as on lists, maps,
+    /// structs and enums. They are meant for messages and for finding a mistake. They need a file that begins with
+    /// `#xini 1.1`.
+    ///
     /// A method is looked up at the type of the value first and here last, so a type that has its own `to_string` keeps
-    /// it. `Any` is no type of a variable or a key. For a value whose type is known only at run time there is [Value].
+    /// it.
+    ///
+    /// `Any` is not the common type that `Object` is in Java. A key, a variable or a parameter cannot be declared with
+    /// it, and nothing is converted to it. For a value whose type is known only at run time there is [Value].
     ///
     /// There is no `equals`, because `==` compares values by their content, and no `hashCode`, because a map needs no
     /// help from its keys. Values never change, so there is nothing to clone.
@@ -70,10 +78,15 @@ script {
     /// #xini 1.1
     /// #scripts allow
     ///
-    /// [demo]
+    /// [server]
     /// ports: List<int> = [80, 443]
     /// text = ${ self.ports.to_string() } # "[80, 443]"
+    /// line = ${ "listening on \\{self.ports.to_string()}" } # "listening on [80, 443]"
+    /// kind = ${ self.ports.type_name() } # "List<int>"
     /// ```
+    ///
+    /// @see Value
+    /// @see string
     #[stable(version = "1.1")]
     #[intrinsic]
     pub type Any;
@@ -86,6 +99,9 @@ script {
         /// structure, such as `[80, 443]` for a list and `Point { x: 1, y: 2 }` for a struct. The parts of such a value
         /// show their structure too, so a `to_string` that a script declares for the type of a part is not called. The
         /// text is meant for people and is not promised to be valid XINI.
+        ///
+        /// A string template takes only values with a text form of their own. For a list or a map, call this method
+        /// inside it: `"\\{hosts.to_string()}"`. An optional value shows whether it is there, as `Some(5)` or `None`.
         ///
         /// Cost: steps 1 + values walked; allocation UTF-16 length of the result.
         ///
@@ -106,6 +122,9 @@ script {
         ///
         /// A type that a file with `#module shop` declares is written with the module, such as `shop::Euro`.
         /// Diagnostics leave the module out.
+        ///
+        /// It is the type that the script knows, so an empty list has a full name too. `bool` is written as `boolean`,
+        /// `f64` as `double` and an `Option<int>` as `int?`.
         ///
         /// Cost: steps 1; allocation UTF-16 length of the result.
         ///
@@ -457,23 +476,36 @@ script {
 #module xini.prelude
 //! The type of code that does not go on.
 //!
-//! No value has this type, and a script rarely writes it. It explains why [fail()], [todo()] and [unreachable()] fit
-//! in any place.
+//! No value has the type [never], and a script rarely writes it. It explains why [fail()], [todo()] and [unreachable()]
+//! fit in any place.
 //!
 //! @author Erik Pförtner
 
 script {
-    /// The type without a value. [fail()], `return`, `break` and `continue` have it, so they may stand where any other
-    /// type is expected.
+    /// The type of code that does not go on, so it has no value.
+    ///
+    /// [fail()], [todo()] and [unreachable()] return it, and `return`, `break` and `continue` have it too. Such code
+    /// may stand where any other type is expected. In `if ok { 1 } else { fail("no") }` the second branch gives
+    /// nothing, so the whole expression is an `int`.
+    ///
+    /// A script writes `never` in one place: as the return type of a function that always stops, such as one that
+    /// builds the message for [fail()]. A key cannot have this type. A key whose whole script is a call of [fail()] is
+    /// therefore the error `XINI2308`.
+    ///
+    /// A function that returns normally but has nothing to give returns `()`, not `never`.
     ///
     /// ```xini
     /// #xini 1
     /// #scripts allow
     ///
-    /// [demo]
+    /// [pool]
     /// workers: int = 4
     /// used = ${ if self.workers > 0 { self.workers } else { fail("no worker") } } # 4
     /// ```
+    ///
+    /// @see fail
+    /// @see todo
+    /// @see unreachable
     #[intrinsic]
     pub type never;
 }
