@@ -113,8 +113,9 @@ change what is marked experimental; each such change is listed here with the ste
 - Built-in names have their own colour in scripts, so they differ from functions the file declares itself.
 - Fields, methods, variants, local variables and modules in scripts answer: hovering shows the type or the signature,
   *Go to definition* opens the declaration, and *Find usages* lists every use, also across files and in files that are
-  not open. When the workspace is too large to search all of it, a name for which nothing was found gives an error and
-  not an empty list.
+  not open. Uses in an `#if` branch that is not active count too, and so do uses in a value that a later line of the
+  file replaces. When a file cannot be read or the workspace is too large to search all of it, you get what was found.
+  Other editors can ask with the request `xini/uses`, whose answer says whether a use may be missing and why.
 - A type of the file that has the name of a built-in type, such as `List`, has the colour, the hover text and the
   definition of the file's own type. At a declaration, an import or a unit with the name of something in the library, the
   hint `XINI7205` says so and shows the path of the one in the library. A name that the file rejected, such as an import

@@ -47,6 +47,7 @@ import java.util.NavigableMap;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.IntPredicate;
 
 /**
  * Finds the places where a name is written and nobody can say what it means there.
@@ -249,6 +250,45 @@ final class NameScan {
             }
         }
         return new Uses(own, others);
+    }
+
+    /**
+     * Finds the places of one file that hold a name and that the load passes over.
+     *
+     * <p>A name in a script, a type or a unit is firm, because it means something there. Plain text and the names of
+     * keys are not: they may stand for something else.
+     *
+     * @param load a load that reads the file
+     * @param target the target whose name is searched
+     * @param name the normalized name
+     * @param file the file
+     * @param document its document
+     * @param hidden tells for an offset whether the load passes over what stands there
+     * @return the places in offset order
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    @Unmodifiable
+    static List<NameObstacle> passedOver(@NotNull final NavigationLoad load, @NotNull final NameTarget target,
+                                         @NotNull final String name, @NotNull final ResourceId file,
+                                         @NotNull final XiniDocument document, @NotNull final IntPredicate hidden) {
+        final NameScan scan = new NameScan(load, target, name, null);
+        final boolean path = target instanceof NameTarget.PathTarget;
+        int count = 0;
+        for (final SyntaxToken token : syntax(load, file, document).root().descendantTokens()) {
+            if (++count % POLL_INTERVAL == 0) {
+                load.cancellation().checkCancelled();
+            }
+            if (!token.span().unit().equals(document.unit().id()) || COMMENTS.contains(token.kind())
+                    || !hidden.test(token.range().start())) {
+                continue;
+            }
+            final boolean script = ScriptSites.inScript(token.parent());
+            if (script ? !TEXTS.contains(token.kind()) : path && isKey(token) || scan.isCode(token, false)) {
+                scan.token(file, token, name, Set.of(), "", script || !isText(token) && !isKey(token));
+            }
+        }
+        return List.copyOf(scan.found);
     }
 
     /**
@@ -671,7 +711,7 @@ final class NameScan {
         }
         if (before.kind().equals(XiniKind.DOT.kind())) {
             return this.target instanceof NameTarget.FieldTarget || this.target instanceof NameTarget.MethodTarget
-                    || this.target instanceof NameTarget.UnitTarget;
+                    || this.target instanceof NameTarget.UnitTarget || this.target instanceof NameTarget.PathTarget;
         }
         return !before.kind().equals(XiniKind.COLON_COLON.kind()) || this.target.onlyFile() == null
                 && !(this.target instanceof NameTarget.FieldTarget);

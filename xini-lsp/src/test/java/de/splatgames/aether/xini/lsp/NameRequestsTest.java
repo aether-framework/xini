@@ -67,15 +67,17 @@ final class NameRequestsTest {
     private Path folder;
 
     @Test
-    @DisplayName("the uses are locations in open and closed files with the declaration")
+    @DisplayName("the uses are places in open and closed files with the declaration, and the answer is complete")
     void uses() throws IOException {
         try (LspTestClient client = this.start()) {
-            assertThat(this.ask(client, "xini/uses", "steps.xini", 17, null)).isEqualTo("["
+            assertThat(this.ask(client, "xini/uses", "steps.xini", 17, null)).isEqualTo("{\"places\":["
                     + "{\"uri\":\"W/steps.xini\",\"range\":{\"start\":{\"line\":3,\"character\":16},"
-                    + "\"end\":{\"line\":3,\"character\":22}}},"
+                    + "\"end\":{\"line\":3,\"character\":22}},\"inactive\":false},"
                     + "{\"uri\":\"W/walker.xini\",\"range\":{\"start\":{\"line\":3,\"character\":14},"
-                    + "\"end\":{\"line\":3,\"character\":20}}}]");
-            assertThat(this.ask(client, "xini/uses", "steps.xini", 0, null)).isEqualTo("[]");
+                    + "\"end\":{\"line\":3,\"character\":20}},\"inactive\":false}],"
+                    + "\"complete\":true,\"reason\":null}");
+            assertThat(this.ask(client, "xini/uses", "steps.xini", 0, null))
+                    .isEqualTo("{\"places\":[],\"complete\":true,\"reason\":null}");
             assertThat(this.ask(client, "xini/uses", "missing.xini", 17, null)).isEqualTo("null");
             assertThat(client.shutdownAndExit()).isZero();
         }
