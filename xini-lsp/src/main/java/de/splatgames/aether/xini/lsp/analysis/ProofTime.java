@@ -27,10 +27,10 @@ import java.util.function.LongSupplier;
  *
  * <p>The limit keeps an editor quick that asks at every move of the caret. It is not there to hide fixes: right after
  * the start, when nothing is compiled yet, four checks in a short file take about 200 milliseconds. So a request begins
- * another check only when one that takes as long as the last load ends within half a second of the start. The first
- * check always runs, because without it a long file would have no fix at all. {@link CheckedChanges} remembers the
- * results, so the next request at the same mistake goes on where this one stopped. Independent of the time, a request
- * checks at most eight changes.
+ * another check only when one that takes as long as the last load ends within 200 milliseconds of the start. The first
+ * three, which are enough for most mistakes, have half a second, and the very first always runs, because without it a
+ * long file would have no fix at all. {@link CheckedChanges} remembers the results, so the next request at the same
+ * mistake goes on where this one stopped. Independent of the time, a request checks at most eight changes.
  *
  * <h2>Thread safety</h2>
  * An instance serves one request on one thread.
@@ -51,9 +51,19 @@ final class ProofTime {
     private static final int MAX_LINES = 4_000;
 
     /**
-     * Time after which no further check begins.
+     * Number of checks that have the longer time.
+     */
+    private static final int FIRST_PROOFS = 3;
+
+    /**
+     * Time after which none of the first checks begins.
      */
     private static final long LIMIT = TimeUnit.MILLISECONDS.toNanos(500);
+
+    /**
+     * Time after which no further check begins.
+     */
+    private static final long SHORT_LIMIT = TimeUnit.MILLISECONDS.toNanos(200);
 
     /**
      * The clock, in nanoseconds.
@@ -111,7 +121,8 @@ final class ProofTime {
      * @return whether they end in time if each takes as long as the last one; {@code true} before the first load
      */
     boolean allows(final int loads) {
-        return this.last < 0 || this.clock.getAsLong() - this.start + this.last * loads <= LIMIT;
+        return this.last < 0 || this.clock.getAsLong() - this.start + this.last * loads
+                <= (this.left > MAX_PROOFS - FIRST_PROOFS ? LIMIT : SHORT_LIMIT);
     }
 
     /**

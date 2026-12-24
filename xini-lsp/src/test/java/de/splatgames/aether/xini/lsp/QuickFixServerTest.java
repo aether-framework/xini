@@ -1793,8 +1793,8 @@ final class QuickFixServerTest {
     }
 
     @ParameterizedTest(name = "a load takes {0} ms: {1} offers")
-    @DisplayName("a request has half a second for its checks")
-    @CsvSource({"40, 4", "1000, 1"})
+    @DisplayName("a request has half a second for three checks and a fifth of a second for more")
+    @CsvSource({"10, 4", "40, 3", "1000, 1"})
     void timeOfRequest(final long load, final int offers) {
         final String text = HEAD + "script { fn f() -> int { if 20 >= asdasd { 0 } else { 5 } } }\n";
         final AtomicLong clock = new AtomicLong();
@@ -1805,6 +1805,31 @@ final class QuickFixServerTest {
             client.open(URI, "xini", text);
             assertThat(actions(client, text, text.indexOf("asdasd"), "", client.awaitDiagnostics(URI).diagnostics()))
                     .hasSize(offers);
+        }
+    }
+
+    @Test
+    @DisplayName("requests at several places of a long file offer the same as requests in a file of its own")
+    void severalPlaces() {
+        final StringBuilder keys = new StringBuilder();
+        for (int key = 0; key < 400; key++) {
+            keys.append("key").append(key).append(": int = ").append(key).append('\n');
+        }
+        final String text = HEAD + "[a]\nport: int = \"5\"\n[b]\nhost: boolean = \"true\"\n[c]\n" + keys;
+        try (LspTestClient client = start(text)) {
+            final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
+            for (int round = 0; round < 2; round++) {
+                assertThat(actions(client, text, text.indexOf("\"5\""), "", shown)).extracting(LspCodeAction::title)
+                        .containsExactly("Change the type to `string`", "Change to `5`");
+                assertThat(actions(client, text, text.indexOf("\"true\""), "", shown))
+                        .extracting(LspCodeAction::title)
+                        .containsExactly("Change the type to `string`", "Change to `true`");
+            }
+            // now another place needs the type of the first key
+            final String edited = text.replace("[b]\n", "[b]\nsum: int = ${ root.a.port + 1 }\n");
+            client.change(URI, List.of(new LspContentChange(null, edited)));
+            assertThat(actions(client, edited, edited.indexOf("\"5\""), "", client.awaitDiagnostics(URI)
+                    .diagnostics())).extracting(LspCodeAction::title).containsExactly("Change to `5`");
         }
     }
 

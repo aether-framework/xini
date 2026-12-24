@@ -173,6 +173,12 @@ final class ChangeProof implements AutoCloseable {
     private XiniEditorLoad shortLoad;
 
     /**
+     * What an earlier request computed for that load, or {@code null} without one and while the load is open.
+     */
+    @Nullable
+    private LoadState shortState;
+
+    /**
      * What that load says about the shorter text, or {@code null} without one.
      */
     @Nullable
@@ -571,10 +577,10 @@ final class ChangeProof implements AutoCloseable {
             }
             this.isChanged = true;
         } else {
-            current = Objects.requireNonNull(this.shortLoad);
             places = Places.of(part.text(), moved);
+            current = this.shortened(places.text());
         }
-        final Meaning after = current.replaceText(places.text()) ? this.meaning(current) : null;
+        final Meaning after = moved != null || current.replaceText(places.text()) ? this.meaning(current) : null;
         this.time.loaded(since);
         return after == null ? null : new Change(places, moved == null ? whole : Objects.requireNonNull(
                 this.shortBefore), after, moved == null ? null : part, current);
@@ -592,6 +598,13 @@ final class ChangeProof implements AutoCloseable {
             return;
         }
         this.isShortened = true;
+        final Shorter known = this.checked.takeShorter(this.context);
+        if (known != null) {
+            this.excerpt = known.part();
+            this.shortState = known.state();
+            this.shortBefore = known.said();
+            return;
+        }
         final XiniDocument document = current.graph().root();
         if (document == null) {
             return;
@@ -611,6 +624,28 @@ final class ChangeProof implements AutoCloseable {
             this.shortLoad = opened;
             this.shortBefore = said;
         }
+    }
+
+    /**
+     * Loads a change of the shorter text, going on with what an earlier request computed.
+     *
+     * @param text the changed text
+     * @return the load
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    private XiniEditorLoad shortened(@NotNull final String text) {
+        final LoadState kept = this.shortState;
+        this.shortState = null;
+        final XiniEditorLoad open = this.shortLoad;
+        XiniEditorLoad current = open != null && open.replaceText(text) ? open
+                : kept == null ? null : XiniEditorLoad.resume(this.context, kept, text);
+        if (current == null) {
+            current = XiniEditorLoad.openEdited(this.context, this.context.path(),
+                    Map.of(Objects.requireNonNull(this.load).rootFile().resource(), text));
+        }
+        this.shortLoad = current;
+        return current;
     }
 
     /**
@@ -636,7 +671,14 @@ final class ChangeProof implements AutoCloseable {
             this.load.close();
         }
         if (this.shortLoad != null) {
-            this.shortLoad.close();
+            final boolean isLoaded = this.shortLoad.isLoaded();
+            final LoadState released = this.shortLoad.release();
+            this.shortLoad = null;
+            this.shortState = isLoaded ? released : null;
+        }
+        if (this.isShortened && !this.context.cancellation().isCancelled()
+                && (this.excerpt == null) == (this.shortState == null)) {
+            this.checked.giveShorter(this.context, new Shorter(this.excerpt, this.shortState, this.shortBefore));
         }
     }
 
@@ -791,6 +833,18 @@ final class ChangeProof implements AutoCloseable {
             final int place = this.places.original(offset);
             return this.part == null ? place : this.part.original(place);
         }
+    }
+
+    /**
+     * The shorter text of a file, as one request leaves it to the next.
+     *
+     * @param part the text, or {@code null} for a file that has too few lines to leave out
+     * @param state what the load of the text computed, or {@code null} without a text
+     * @param said what the load says about the text, or {@code null} without one
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record Shorter(@Nullable Excerpt part, @Nullable LoadState state, @Nullable Meaning said) {
     }
 
     /**

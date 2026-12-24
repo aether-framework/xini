@@ -74,8 +74,8 @@ change what is marked experimental; each such change is listed here with the ste
   value; move a `unit` out of `script { }`; write `s` for `5sec`; remove a match arm that never runs or the second line
   of a key; use the key that a deprecation recommends; write `string` for `String`. The editor applies each in memory
   first, in files of up to 4,000 lines, and offers it only when the mistake is gone, no new one has come, and all other
-  keys keep their modifiers and declared types. A request takes about half a second at most: the first change is always
-  checked, and what does not fit in the rest of the time comes with the next request at the same place. New code
+  keys keep their modifiers and declared types. The first change is always checked, two more have half a second, and further
+  ones a fifth of a second; the rest comes with the next request at the same place. New code
   contains `todo()` where you decide, for a value and for a body, and the first `todo()` is selected. A `unit` takes its
   comments along. Where another file
   of the workspace includes this one and names the key, function or constant, open or closed, a fix that would change
