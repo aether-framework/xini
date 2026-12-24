@@ -167,8 +167,22 @@ class XiniFoldsTest {
         assertEquals(List.of(), folded("; only\n\n; comments\n"));
         assertEquals(List.of(), folded("[db]\n"));
         assertEquals(List.of("a = [...]\n"), folded("a = [\n1,\n2\n"));
-        assertEquals(List.of(), folded("fn f() {\n1\n"));
+        assertEquals(List.of("fn f() {...}\n"), folded("fn f() {\n1\n"));
         assertEquals(List.of(), XiniFolds.of(platform.file("a.xini", "[db]\na = 1\n"), "[db]\na = 1"));
+    }
+
+    @Test
+    @DisplayName("a part without its closing bracket ends in front of the next one and covers none of its lines")
+    void unclosed() {
+        assertEquals(List.of("a = [...]\nb = 3\n"), folded("a = [\n1,\n2\nb = 3\n"));
+        // A line that begins like a key is the next key, so nothing is left of the map to fold.
+        assertEquals(List.of("a = {\nx = 1\n\n[s]...\n"), folded("a = {\nx = 1\n\n[s]\nb = 3\n"));
+        final String one = "  fn f() {\n    1\n";
+        final String two = "  fn g() {\n    2\n  }\n";
+        final List<String> found = folded("#xini 1.1\nscript {\n" + one + "\n" + two + "}\n");
+        assertEquals(List.of("#xini 1.1\nscript {...}\n",
+                "#xini 1.1\nscript {\n  fn f() {...}\n\n" + two + "}\n",
+                "#xini 1.1\nscript {\n" + one + "\n  fn g() {...}\n}\n"), found);
     }
 
     @Test
@@ -205,8 +219,9 @@ class XiniFoldsTest {
         }
         assertEquals(EnumSet.of(XiniKind.SECTION, XiniKind.IF_BRANCH, XiniKind.ELIF_BRANCH, XiniKind.ELSE_BRANCH,
                 XiniKind.UNIT_DECLARATION, XiniKind.SCRIPT_BLOCK, XiniKind.BLOCK_EXPR, XiniKind.MATCH_EXPR,
-                XiniKind.COMPUTED_VALUE, XiniKind.ENUM_DECL, XiniKind.IMPL_DECL, XiniKind.HEADER,
-                XiniKind.INCLUDE_DIRECTIVE, XiniKind.REGION_DIRECTIVE, XiniKind.LIST_VALUE, XiniKind.MAP_VALUE), kinds);
+                XiniKind.COMPUTED_VALUE, XiniKind.STRUCT_DECL, XiniKind.ENUM_DECL, XiniKind.IMPL_DECL,
+                XiniKind.HEADER, XiniKind.INCLUDE_DIRECTIVE, XiniKind.REGION_DIRECTIVE, XiniKind.LIST_VALUE,
+                XiniKind.MAP_VALUE), kinds);
     }
 
     @Test
