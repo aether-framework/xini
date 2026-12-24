@@ -253,7 +253,15 @@ final class EditorFixesSweepTest {
             "n: int = 3\na = ${ \"n: \" + self.n /* keep three */ + self.n }",
             "// keep three\n//define later = 2\n  //\na = 1",
             "script { enum Kind { Old } enum Other { Old, New } }\nk: Other = Old\n"
-                    + "a: int = ${ match self.k { Old => 1, _ => 2 } }\nb = ${ Kind::Old == Kind::Old }");
+                    + "a: int = ${ match self.k { Old => 1, _ => 2 } }\nb = ${ Kind::Old == Kind::Old }",
+            "a: int = ${ let n = self.port * 2; n }", "a: int = ${ let n: int = helper(3); return n; }",
+            "a: long = ${ let n: long = 5; n }", "a: int = ${ let n = 4; let m = n; m }",
+            "fn b(x: int) -> int {\n    // keep three\n    let n = max(\n        x * 2,\n        1\n    );\n"
+                    + "    return n;\n}\na: int = ${ root.b(2) }",
+            "a: int = ${ if self.port > 1 { let n = self.port; n } else { 2 } }",
+            "a: int = ${ match 1 { 1 => { let n = helper(1); n }, _ => 2 } }",
+            "a: int = ${ let n = if self.port > 1 { 3 } else { 4 }; n }",
+            "a: int = ${ if self.port < 1 { 1 }; let n = -self.port; n }");
 
     /**
      * Where the line stands.
@@ -344,7 +352,7 @@ final class EditorFixesSweepTest {
                 "Move unit out of the script", "Add missing argument as ", "Remove last argument",
                 "Change type to ", "Remove arm that never runs", "Remove second ",
                 "Allow no value with ", "Declare variable with ", "Convert ", "Write value into the text",
-                "Write comment with ");
+                "Write comment with ", "Inline variable");
     }
 
     /**
@@ -449,7 +457,7 @@ final class EditorFixesSweepTest {
             assertThat(count(after.own(), repaired)).as("still there: %s", repaired)
                     .isLessThan(count(before.own(), repaired));
         }
-        if (action.title().startsWith("Remove ") && !action.title().startsWith("Remove '")) {
+        if (changesNoResult(action.title())) {
             // what only the removed text used is unused now
             assertThat(after.own().stream().filter(message -> !message.code().equals("XINI2801")
                     && count(after.own(), message) > count(before.own(), message))).as("new messages").isEmpty();
@@ -457,9 +465,15 @@ final class EditorFixesSweepTest {
                 // without the error in a removed function the file loads for the first time
                 assertThat(after.results()).as("what the scripts give").isEqualTo(before.results());
             }
-            assertThat(after.actions().stream().filter(one -> one.title().equals(action.title())).count())
-                    .as("the same fixes behind the change").isLessThan(before.actions().stream()
-                            .filter(one -> one.title().equals(action.title())).count());
+            if (action.title().equals("Inline variable")) {
+                // the value of the next variable can be redundant only now, but every change takes one away
+                assertThat(action.changed().split("\\blet\\b", -1)).as("the variables")
+                        .hasSize(before.text().split("\\blet\\b", -1).length - 1);
+            } else {
+                assertThat(after.actions().stream().filter(one -> one.title().equals(action.title())).count())
+                        .as("the same fixes behind the change").isLessThan(before.actions().stream()
+                                .filter(one -> one.title().equals(action.title())).count());
+            }
         }
         if (action.title().startsWith("Remove second ")) {
             assertThat(lost(before.text(), action.changed())).as("lost modifiers and types").isEmpty();
@@ -507,6 +521,16 @@ final class EditorFixesSweepTest {
             assertThat(action.changed().contains(note)).as("the comment `%s`", note).isEqualTo(
                     before.text().contains(note) && !isGone);
         }
+    }
+
+    /**
+     * Reports whether a change leaves what the scripts give as it is.
+     *
+     * @param title the title of the change
+     * @return whether it takes away what nothing uses, or puts a value in the place of its variable
+     */
+    private static boolean changesNoResult(@NotNull final String title) {
+        return title.startsWith("Remove ") && !title.startsWith("Remove '") || title.equals("Inline variable");
     }
 
     /**
@@ -676,7 +700,7 @@ final class EditorFixesSweepTest {
             final List<EditorServer.Message> own = server.messages(folder + "/a.xini",
                     text.contains(INACTIVE) ? INACTIVE_CODE : HINT_CODE);
             // behind a change only the fixes of the same kind count, and only behind one that removes
-            final List<EditorServer.Action> actions = change != null && !change.getKey().title().startsWith("Remove ")
+            final List<EditorServer.Action> actions = change != null && !changesNoResult(change.getKey().title())
                     ? List.of() : new ArrayList<>(server.quickFixes(folder + "/a.xini", text));
             if (change == null) {
                 final Matcher statement = STATEMENT.matcher(text.substring(0, text.lastIndexOf("[z]")));

@@ -106,7 +106,7 @@
             </tr>
         </table>
         <p>These features show the value of a <code>secret</code> key, because the open file shows it too.</p>
-        <p>The diagnostics differ from a library load in five ways:</p>
+        <p>The diagnostics differ from a library load in six ways:</p>
         <list>
             <li>Undefined symbols (<code>XINI1721</code>) and host-grant findings (<code>XINI2610</code> to
                 <code>XINI2613</code>) are not shown.</li>
@@ -114,6 +114,8 @@
                 <a href="mark-a-value-as-secret.topic">secret</a>.</li>
             <li>A branch not taken is greyed with <code>XINI7200</code>.</li>
             <li>A function, constant, type, import or parameter that nothing uses is greyed with <code>XINI7202</code>.</li>
+            <li>A local variable whose value only goes back in the next statement gets the hint <code>XINI7206</code>,
+                with the fix <control>Inline variable</control>.</li>
             <li>After 1000 diagnostics, <code>XINI7201</code> counts the rest.</li>
         </list>
         <p>A <path>.xini</path> file is read as XINI. A <path>.ini</path> file is read at the INI

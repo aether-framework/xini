@@ -70,6 +70,11 @@ final class ProvenActions {
     private static final String UNUSED_NAME = "XINI7202";
 
     /**
+     * Code of the hint about a variable whose value only goes back in the next statement.
+     */
+    private static final String REDUNDANT_VARIABLE = "XINI7206";
+
+    /**
      * Code of the error about a cast, for which the parser proposes a conversion without knowing the type of what is
      * cast.
      */
@@ -109,14 +114,14 @@ final class ProvenActions {
      * @param diagnostic the diagnostic that carries it
      * @param suggestion the suggestion
      * @return whether it is a change at an unused name that is not certain, a conversion for a cast, a change at a
-     *         missing return, or a similar name for one that does not exist
+     *         missing return or at a redundant variable, or a similar name for one that does not exist
      * @throws NullPointerException if an argument is {@code null}
      */
     static boolean handles(@NotNull final Diagnostic diagnostic, @NotNull final Suggestion suggestion) {
         final String code = String.valueOf(Objects.requireNonNull(diagnostic, "diagnostic").code());
         final boolean certain = Objects.requireNonNull(suggestion, "suggestion").applicability()
                 == Applicability.MACHINE_APPLICABLE;
-        return code.equals(AS_CAST) || code.equals(MISSING_RETURN)
+        return code.equals(AS_CAST) || code.equals(MISSING_RETURN) || code.equals(REDUNDANT_VARIABLE)
                 || !certain && (code.equals(UNUSED_VARIABLE) || code.equals(UNUSED_NAME))
                 || isSimilar(diagnostic, suggestion);
     }
@@ -154,6 +159,17 @@ final class ProvenActions {
         final List<Integer> places = Objects.requireNonNull(remaining, "remaining")
                 .get(String.valueOf(Objects.requireNonNull(diagnostic, "diagnostic").diagnostic().code()));
         return places != null && !places.contains(diagnostic.range().start());
+    }
+
+    /**
+     * Finds the value that a change leaves where it is.
+     *
+     * @param edits the edits, one in front of the value and one behind it
+     * @return the part of the text between them
+     */
+    @NotNull
+    private static TextRange between(@NotNull final List<TextEdit> edits) {
+        return TextRange.of(edits.getFirst().span().end(), edits.getLast().span().start());
     }
 
     /**
@@ -250,7 +266,9 @@ final class ProvenActions {
                     continue;
                 }
             } else if (change.title().startsWith(REMOVE)
-                    && !proof.guard().holds(() -> proof.holds(change.edits()))) {
+                    && !proof.guard().holds(() -> proof.holds(change.edits()))
+                    || change.title().equals(RedundantVariables.TITLE)
+                    && !proof.guard().holds(() -> proof.moves(change.edits(), between(change.edits())))) {
                 continue;
             }
             final WorkspaceEdit.Builder edit = WorkspaceEdit.builder();

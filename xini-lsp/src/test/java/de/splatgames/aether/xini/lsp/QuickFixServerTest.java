@@ -455,7 +455,58 @@ final class QuickFixServerTest {
                 new Fix("Allow missing file with '#include?'", false, "#include <|>'gone.xini'\n",
                         "#include? 'gone.xini'\n"),
                 new Fix("Declare with 'let mut'", false, "secret a = ${ let n = 1; <|>n = 2; n }\n",
-                        "secret a = ${ let mut n = 1; n = 2; n }\n"));
+                        "secret a = ${ let mut n = 1; n = 2; n }\n"),
+                new Fix("Inline variable", false, """
+                        script {
+                            fn reward(kills: int) -> int {
+                                let <|>coins = kills * 25;
+                                return coins;
+                            }
+                        }
+                        a = ${ reward(2) }
+                        """, """
+                        script {
+                            fn reward(kills: int) -> int {
+                                return kills * 25;
+                            }
+                        }
+                        a = ${ reward(2) }
+                        """),
+                new Fix("Inline variable", false, """
+                        script {
+                            fn reward(kills: int) -> int {
+                                // more than before
+                                let <|>coins: int = max(
+                                    kills * 25, // each
+                                    10
+                                );
+                                coins
+                            }
+                        }
+                        a = ${ reward(2) }
+                        """, """
+                        script {
+                            fn reward(kills: int) -> int {
+                                // more than before
+                                max(
+                                    kills * 25, // each
+                                    10
+                                )
+                            }
+                        }
+                        a = ${ reward(2) }
+                        """),
+                new Fix("Inline variable", false, "secret a = ${ let <|>n = 1; n }\n", "secret a = ${ 1 }\n"),
+                new Fix("Inline variable", false,
+                        "b = 2\na = ${ if self.b > 1 { let <|>n = self.b; n } else { 1 } }\n",
+                        "b = 2\na = ${ if self.b > 1 { self.b } else { 1 } }\n"),
+                new Fix("Inline variable", false,
+                        "b = 2\na = ${ match self.b { 1 => { let <|>n = 3; n }, _ => 1 } }\n",
+                        "b = 2\na = ${ match self.b { 1 => { 3 }, _ => 1 } }\n"),
+                new Fix("Inline variable", false, "a = ${ let <|>n = { let k = 1; k + 1 }; n }\n",
+                        "a = ${ { let k = 1; k + 1 } }\n"),
+                new Fix("Inline variable", false, "a = ${ let <|>n = if 1 < 2 { 1 } else { 2 }; n }\n",
+                        "a = ${ if 1 < 2 { 1 } else { 2 } }\n"));
     }
 
     @ParameterizedTest(name = "[{index}] {0}")
@@ -481,10 +532,12 @@ final class QuickFixServerTest {
                 final String changed = apply(text, action);
                 assertThat(changed).isEqualTo((HEAD + fix.after()).replace("\n", end));
                 client.change(URI, List.of(new LspContentChange(null, changed)));
-                // a new declaration has no use yet for its own parameters
+                // a new declaration does not use its parameters yet, and a short example can hand back its variable
                 assertThat(client.awaitDiagnostics(URI).diagnostics()).extracting(LspDiagnostic::message)
                         .allMatch(message -> fix.title().startsWith("Create ")
-                                && message.startsWith("parameter `") && message.endsWith("` is never used"));
+                                && message.startsWith("parameter `") && message.endsWith("` is never used")
+                                || !fix.title().startsWith("Inline ") && message.startsWith("local variable `")
+                                && message.endsWith("` is redundant"));
                 assertThat(client.serverRequests()).noneMatch(sent -> sent.method().equals("workspace/applyEdit"));
             }
         }
@@ -504,6 +557,9 @@ final class QuickFixServerTest {
                 .map(cast -> Arguments.of(HEAD + "n: int = 3\na = ${ " + cast + " }\n", "Convert with")),
                 Stream.of(Arguments.of(HEAD + "open [s]\n<|>final a = ${ 1 }\n", "Remove 'final'"),
                 Arguments.of(HEAD + "a = ${ let mut <|>n = 2; n = 3; 1 }\n", "Remove"),
+                Arguments.of(HEAD + "a: long = ${ let <|>n: long = 5; n }\nb = ${ let unused = 1; 2 }\n", "Inline"),
+                Arguments.of(HEAD + "a = ${ let mut <|>n = 2; n = 3; n }\nb = ${ let unused = 1; 2 }\n", "Inline"),
+                Arguments.of(HEAD + "a = ${ let <|>n = 2; /* why */ n }\nb = ${ let unused = 1; 2 }\n", "Inline"),
                 Arguments.of(HEAD + "a = ${ let mut <|>n = [1]; n = [2]; 1 }\n", "Remove"),
                 Arguments.of(HEAD + "a = ${ let (<|>n, m) = (1, 2); m }\n", "Remove"),
                 Arguments.of(HEAD + "script { fn one() -> int = 1; }\na = ${ let <|>n = one(); 1 }\n",

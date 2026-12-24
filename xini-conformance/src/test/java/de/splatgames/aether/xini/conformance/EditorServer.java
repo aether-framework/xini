@@ -494,9 +494,9 @@ final class EditorServer implements AutoCloseable {
 
         /**
          * Reads messages, without those that repeat a message as an including file sees it, and without the hints at
-         * names that nothing uses or the library has too. Either file may be checked first, and only its own check
-         * knows them. The folder of a file that
-         * a message names is left out, so that the messages of two folders can be compared.
+         * names that nothing uses, that the library has too or that are redundant. Either file may be checked first,
+         * and only its own check knows them. The folder of a file that a message names is left out, so that the
+         * messages of two folders can be compared.
          *
          * @param sent the messages as the server sent them
          * @return the messages
@@ -507,7 +507,7 @@ final class EditorServer implements AutoCloseable {
             return sent.elements().stream().map(JsonFields::requireObject)
                     .filter(one -> !JsonFields.require(one, "message", JsonCodecs.STRING)
                             .contains(" is included from here")
-                            && !Set.of("XINI7202", "XINI7205")
+                            && !Set.of("XINI7202", "XINI7205", "XINI7206")
                             .contains(JsonFields.require(one, "code", JsonCodecs.STRING)))
                     .map(one -> new Message(JsonFields.require(one, "code", JsonCodecs.STRING),
                             JsonFields.require(one, "message", JsonCodecs.STRING).lines().findFirst().orElse("")

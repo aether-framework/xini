@@ -121,6 +121,11 @@ final class ChangeProof implements AutoCloseable {
     private static final Set<String> MISMATCHES = Set.of("XINI1102", "XINI2301");
 
     /**
+     * The type of what leaves its place, as a {@code return} does.
+     */
+    private static final String NEVER = "never";
+
+    /**
      * What stands for a value that the user has yet to write.
      */
     static final String TODO = "todo()";
@@ -336,7 +341,36 @@ final class ChangeProof implements AutoCloseable {
         Objects.requireNonNull(edits, "edits");
         return this.check(edits, "", () -> {
             final Change change = this.change(edits);
-            return change != null && change.addsNoMessage() && change.addsNoType() && change.keepsKeys(false);
+            return change != null && change.addsNoMessage() && change.addsNoType(null) && change.keepsKeys(false);
+        });
+    }
+
+    /**
+     * Checks a change that takes a variable away and leaves its value in the place of its uses, unless an earlier
+     * request did or the time is over.
+     *
+     * @param edits the edits on the text of the editor, which do not overlap
+     * @param value where the value is in the text of the editor
+     * @return whether the value is known to have the type there that it had at the variable, and the rest of the file
+     *         to mean the same
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    boolean moves(@NotNull final List<TextEdit> edits, @NotNull final TextRange value) {
+        Objects.requireNonNull(edits, "edits");
+        Objects.requireNonNull(value, "value");
+        return this.check(edits, "move", () -> {
+            final String text = this.context.text().asString();
+            final Set<Part> parts = new HashSet<>();
+            for (final Typed typed : this.before().types()) {
+                if (typed.start() >= value.start() && typed.end() <= value.end()) {
+                    final String part = text.substring(typed.start(), typed.end());
+                    parts.add(new Part(part, typed.type()));
+                    parts.add(new Part("(" + part + ")", typed.type()));
+                }
+            }
+            final Change change = this.change(edits);
+            return change != null && change.addsNoMessage() && change.addsNoType(parts) && change.keepsKeys(true);
         });
     }
 
@@ -878,10 +912,11 @@ final class ChangeProof implements AutoCloseable {
         /**
          * Reports whether every expression of the changed text has the type it had.
          *
+         * @param parts the parts of a value that the change moves, or {@code null} for a change that moves none
          * @return whether there is no new type
          */
-        private boolean addsNoType() {
-            return this.places.addsNoType(this.before, this.after);
+        private boolean addsNoType(@Nullable final Set<Part> parts) {
+            return this.places.addsNoType(this.before, this.after, parts);
         }
 
         /**
@@ -1009,6 +1044,17 @@ final class ChangeProof implements AutoCloseable {
     }
 
     /**
+     * A part of a value that moves, with its type.
+     *
+     * @param text the text of the part
+     * @param type the type
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Part(@NotNull String text, @NotNull String type) {
+    }
+
+    /**
      * A key or a function as it is declared.
      *
      * @param path its path
@@ -1093,16 +1139,39 @@ final class ChangeProof implements AutoCloseable {
          *
          * @param before what the load says about the text before
          * @param after what it says about the changed text
+         * @param parts the parts of a value that the change moves, or {@code null} for a change that moves none
          * @return whether there is no new type
          */
-        private boolean addsNoType(@NotNull final Meaning before, @NotNull final Meaning after) {
+        private boolean addsNoType(@NotNull final Meaning before, @NotNull final Meaning after,
+                                   @Nullable final Set<Part> parts) {
             final Set<Typed> types = new HashSet<>();
             for (final Typed typed : before.types()) {
                 types.add(new Typed(this.first(this.after(typed.start(), false)),
                         this.last(this.after(typed.end(), true)), typed.type()));
             }
             return after.types().stream().allMatch(typed -> types.contains(
-                    new Typed(this.first(typed.start()), this.last(typed.end()), typed.type())));
+                    new Typed(this.first(typed.start()), this.last(typed.end()), typed.type()))
+                    || parts != null && (typed.type().equals(NEVER) || this.isWritten(typed.start(), typed.end())
+                    && parts.contains(new Part(this.text.substring(typed.start(), typed.end()), typed.type()))));
+        }
+
+        /**
+         * Reports whether a part of the changed text comes from one edit.
+         *
+         * @param start the start of the part
+         * @param end its end
+         * @return whether one edit wrote all of it
+         */
+        private boolean isWritten(final int start, final int end) {
+            int shift = 0;
+            for (final TextEdit edit : this.edits) {
+                final int from = edit.span().start() + shift;
+                if (start >= from && end <= from + edit.replacement().length()) {
+                    return true;
+                }
+                shift += edit.replacement().length() - edit.span().length();
+            }
+            return false;
         }
 
         /**
