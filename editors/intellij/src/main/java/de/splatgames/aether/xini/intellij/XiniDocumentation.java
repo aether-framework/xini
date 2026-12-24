@@ -64,8 +64,35 @@ public final class XiniDocumentation implements DocumentationTargetProvider {
         if (opened == null || !XiniClientDescriptor.supports(opened)) {
             return List.of();
         }
+        return only(file, opened, offset);
+    }
+
+    /**
+     * Returns the documentation at an offset unless another provider has it already.
+     *
+     * <p>The platform shows the pages of all providers behind each other, with arrows between them. Its own provider
+     * asks the symbol that {@link XiniUses} finds, whose page is the same and leads to the declaration as well.
+     *
+     * @param file file of the editor
+     * @param opened the file on the disk or in the library
+     * @param offset offset of the caret or the mouse
+     * @return one target for a known name without a page, otherwise an empty list
+     */
+    @NotNull
+    static @Unmodifiable List<XiniDocTarget> only(@NotNull final PsiFile file, @NotNull final VirtualFile opened,
+                                                  final int offset) {
         final XiniDocTarget target = at(file.getProject(), opened, offset, false);
-        return target == null ? List.of() : List.of(target);
+        if (target == null) {
+            return List.of();
+        }
+        for (final DocumentationTargetProvider other : EP_NAME.getExtensionList()) {
+            // The two providers of the plugin serve different files and must not ask each other.
+            if (!(other instanceof XiniDocumentation) && !(other instanceof XiniLibraryDocumentation)
+                    && other.documentationTargets(file, offset).stream().anyMatch(XiniDocTarget.class::isInstance)) {
+                return List.of();
+            }
+        }
+        return List.of(target);
     }
 
     /**
@@ -94,7 +121,8 @@ public final class XiniDocumentation implements DocumentationTargetProvider {
                             .toString(), hover.page(), jump);
         }
         final XiniPage page = XiniPages.at(project, file, document, offset);
-        return page == null ? null : new XiniDocTarget(project, wordAt(document.getCharsSequence(), offset), page, jump);
+        return page == null ? null
+                : new XiniDocTarget(project, wordAt(document.getCharsSequence(), offset), page, jump);
     }
 
     /**

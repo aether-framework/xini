@@ -56,10 +56,12 @@ import javax.swing.JEditorPane;
 import javax.swing.JLayeredPane;
 import javax.swing.UIManager;
 import javax.swing.UnsupportedLookAndFeelException;
+import javax.swing.text.BadLocationException;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Point;
+import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
@@ -142,6 +144,11 @@ final class HoverChecks {
             #xini 1
             #scripts allow
             port: int = "eighty"
+            open: bool = "ja"
+            twice = 1
+            twice = 2
+            letter = "\\u{110000}"
+            escape = "\\uZZ"
             script {
                 fn count() -> int = 1
                 private fn unused() -> int = 2
@@ -209,6 +216,10 @@ final class HoverChecks {
         this.expectParts(pages, "hover-section", "Prices and what is added to them.");
         this.check.expect("no documentation names its parts twice", pages.values().stream()
                 .noneMatch(page -> page.contains("```") || page.contains("Default:")), pages);
+        for (final Map.Entry<String, String> hover : HOVERS.entrySet()) {
+            this.expectOnePage(file, SHOP.indexOf(hover.getValue()) + 1, hover.getKey());
+        }
+        this.expectOnePage(file, call, "a call");
         this.checkBase(project, directory);
 
         final long start = System.nanoTime();
@@ -234,6 +245,12 @@ final class HoverChecks {
             themed.put("hint-function", hint(editor, file, call));
             final List<Picture> painted = new ArrayList<>();
             ApplicationManager.getApplication().invokeAndWait(() -> lay(project, editor, themed, tooltips, painted));
+            final Map<String, List<Integer>> edges = new LinkedHashMap<>();
+            ApplicationManager.getApplication().invokeAndWait(() -> painted.stream()
+                    .filter(picture -> picture.name().startsWith("tooltip"))
+                    .forEach(picture -> edges.put(picture.name(), edges((JEditorPane) picture.component()))));
+            this.check.expect("the lines of a message begin at one left edge in " + theme, edges.values().stream()
+                    .allMatch(lines -> lines.size() > 1 && lines.stream().distinct().count() == 1), edges);
             // The panes load their icons beside the painting, so they are painted until the icons are there.
             final int fill = "ExperimentalDark".equals(theme) ? 0x4F8A8E : 0x3D6F73;
             final boolean complete = LibraryIdeCheck.await(() -> {
@@ -308,6 +325,21 @@ final class HoverChecks {
     }
 
     /**
+     * Checks that the IDE has one page about a place. It shows the pages of all providers behind each other, with
+     * arrows between them, so a second page about the same name is only in the way.
+     *
+     * @param file file of the editor
+     * @param offset offset in the file
+     * @param name what stands there
+     * @throws Exception if the IDE cannot answer
+     */
+    private void expectOnePage(@NotNull final PsiFile file, final int offset, @NotNull final String name)
+            throws Exception {
+        final List<String> pages = LibraryIdeCheck.pages(file, offset);
+        this.check.expect(name + " has one page of documentation", pages.size() == 1, pages);
+    }
+
+    /**
      * Returns the documentation at an offset, by the first provider that has one, as the IDE asks them.
      *
      * @param file file of the editor
@@ -343,6 +375,10 @@ final class HoverChecks {
         final Editor editor = LibraryIdeCheck.openText(project, directory.resolve("config/mistakes.xini"), MISTAKES);
         final Map<String, Integer> places = new LinkedHashMap<>();
         places.put("tooltip-mismatch", MISTAKES.indexOf("eighty"));
+        places.put("tooltip-mismatch-help", MISTAKES.indexOf("ja\""));
+        places.put("tooltip-place", MISTAKES.lastIndexOf("twice"));
+        places.put("tooltip-note", MISTAKES.indexOf("110000"));
+        places.put("tooltip-long", MISTAKES.indexOf("uZZ"));
         places.put("tooltip-typo", MISTAKES.indexOf("cuont"));
         places.put("tooltip-unused", MISTAKES.indexOf("unused"));
         places.put("tooltip-missing", MISTAKES.indexOf("warehouse"));
@@ -353,8 +389,12 @@ final class HoverChecks {
         final List<String> looks = LibraryIdeCheck.read(() -> places.values().stream()
                 .map(offset -> look(project, editor, offset)).toList());
         this.check.expect("a wrong value has the look of an error, an unknown name that of an unknown symbol and an "
-                + "unused one is grey", looks.equals(List.of("ERRORS_ATTRIBUTES", "WRONG_REFERENCES_ATTRIBUTES",
+                + "unused one is grey", looks.equals(List.of("ERRORS_ATTRIBUTES", "ERRORS_ATTRIBUTES",
+                "ERRORS_ATTRIBUTES", "ERRORS_ATTRIBUTES", "ERRORS_ATTRIBUTES", "WRONG_REFERENCES_ATTRIBUTES",
                 "NOT_USED_ELEMENT_ATTRIBUTES", "WRONG_REFERENCES_ATTRIBUTES")), looks);
+        final PsiFile file = LibraryIdeCheck.read(() -> Objects.requireNonNull(
+                PsiDocumentManager.getInstance(project).getPsiFile(editor.getDocument())));
+        this.expectOnePage(file, MISTAKES.indexOf("ja\""), "a wrong value");
         final Map<String, String> tooltips = new LinkedHashMap<>();
         for (final Map.Entry<String, Integer> place : places.entrySet()) {
             tooltips.put(place.getKey(), String.valueOf(tooltip(project, editor, place.getValue())));
@@ -472,6 +512,33 @@ final class HoverChecks {
     }
 
     /**
+     * Returns where the lines of a message begin.
+     *
+     * @param pane the message
+     * @return the distance of each line from the left side, from the top to the bottom
+     */
+    @NotNull
+    private static List<Integer> edges(@NotNull final JEditorPane pane) {
+        pane.setSize(560, 4_000);
+        final List<Rectangle2D> lines = new ArrayList<>();
+        try {
+            for (int offset = 1; offset < pane.getDocument().getLength(); offset++) {
+                final Rectangle2D sign = pane.modelToView2D(offset);
+                final Rectangle2D line = lines.isEmpty() ? null : lines.getLast();
+                // The font of the editor is not as high as that of the text, so signs of one line differ a little.
+                if (line != null && sign.getCenterY() < line.getMaxY() && sign.getMaxY() > line.getY()) {
+                    line.add(sign);
+                } else {
+                    lines.add(new Rectangle2D.Double(sign.getX(), sign.getY(), 0, sign.getHeight()));
+                }
+            }
+        } catch (final BadLocationException failure) {
+            throw new IllegalStateException(failure);
+        }
+        return lines.stream().map(line -> (int) line.getX()).toList();
+    }
+
+    /**
      * Returns an icon of the platform as an address with its drawing, because an IDE without a window has no icons.
      *
      * @param name group and name of the icon
@@ -510,7 +577,7 @@ final class HoverChecks {
     }
 
     /**
-     * Paints a component at twice its size.
+     * Paints a component at its size. Enlarged it would have wrong gaps, since a text is laid out for one size.
      *
      * @param component the component
      * @param background colour behind it
@@ -530,14 +597,13 @@ final class HoverChecks {
         component.setPreferredSize(null);
         size.height = Math.min(4_000, Math.max(20, component.getPreferredSize().height));
         component.setSize(size);
-        final BufferedImage image = new BufferedImage(2 * size.width + 32, 2 * size.height + 32,
+        final BufferedImage image = new BufferedImage(size.width + 16, size.height + 16,
                 BufferedImage.TYPE_INT_RGB);
         final Graphics2D graphics = image.createGraphics();
         try {
             graphics.setColor(background);
             graphics.fillRect(0, 0, image.getWidth(), image.getHeight());
-            graphics.translate(16, 16);
-            graphics.scale(2, 2);
+            graphics.translate(8, 8);
             component.paint(graphics);
         } finally {
             graphics.dispose();
