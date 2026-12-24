@@ -38,6 +38,7 @@ import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiFile;
+import com.intellij.psi.PsiManager;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -140,6 +141,7 @@ final class QuickFixChecks {
         this.checkPlaces();
         this.checkLists();
         this.checkEditInBetween();
+        this.checkSameText();
         this.checkFiles(library);
         LibraryIdeCheck.say("the quick fixes took " + (System.nanoTime() - start) / 1_000_000 + " ms");
     }
@@ -328,6 +330,28 @@ final class QuickFixChecks {
             this.accept(editor, title);
         }
         this.expectText(editor, "the fix works after the edit", fixed);
+    }
+
+    /**
+     * Checks a fix after the IDE took over the same text again, as it does for a file that was written anew without a
+     * difference. The IDE then counts a version of the document that it never tells the server.
+     *
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkSameText() throws Exception {
+        final String title = "Change to `slots`";
+        final String text = HEAD + "slots = 1\na = ${ self.slost }\n";
+        final Editor editor = this.open("same.xini", text.replace("slost", "sl|ost"));
+        this.expectFirst(editor, title);
+        ApplicationManager.getApplication().invokeAndWait(() -> WriteCommandAction.runWriteCommandAction(this.project,
+                () -> {
+                    editor.getDocument().setText(text);
+                    // Another file changes, so the IDE asks for the fixes anew.
+                    PsiManager.getInstance(this.project).dropPsiCaches();
+                }));
+        this.expectFirst(editor, title);
+        this.accept(editor, title);
+        this.expectText(editor, "a fix works after the same text was taken over", text.replace("slost", "slots"));
     }
 
     /**
