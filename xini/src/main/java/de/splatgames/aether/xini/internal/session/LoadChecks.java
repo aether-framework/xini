@@ -24,6 +24,7 @@ import de.splatgames.aether.nodes.pipeline.query.QueryEvaluator;
 import de.splatgames.aether.xini.internal.failure.Bounded;
 import de.splatgames.aether.xini.internal.script.ExecutorUnavailableException;
 import de.splatgames.aether.xini.internal.script.ScriptHost;
+import de.splatgames.aether.xini.internal.script.RuntimeMarks;
 import de.splatgames.aether.xini.internal.script.ScriptState;
 import de.splatgames.aether.xini.model.XiniResolvedSnapshot;
 import de.splatgames.aether.xini.model.path.XiniPath;
@@ -32,7 +33,6 @@ import de.splatgames.aether.xini.runtime.ScriptFailure;
 import de.splatgames.aether.xini.runtime.ScriptLimits;
 import de.splatgames.aether.xini.runtime.diagnostic.XiniRuntimeCodes;
 import de.splatgames.aether.xini.runtime.load.LoadScripts;
-import de.splatgames.aether.xini.script.CheckedScript;
 import de.splatgames.aether.xini.script.ScriptForms;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import org.jetbrains.annotations.NotNull;
@@ -187,11 +187,9 @@ public final class LoadChecks {
     @NotNull
     public static Diagnostic located(@NotNull final QueryEvaluator evaluator, @NotNull final ScriptForms.Form form,
                                       @NotNull final Diagnostic diagnostic) {
-        if (diagnostic.anchorSpan() != null) {
-            return diagnostic;
-        }
-        final CheckedScript checked = evaluator.get(XiniScriptQueries.CHECKED_KEY, form.definition());
-        return diagnostic.withLabel(Label.primary(checked.body().body().span()));
+        final Diagnostic placed = diagnostic.anchorSpan() != null ? diagnostic : diagnostic.withLabel(Label.primary(
+                evaluator.get(XiniScriptQueries.CHECKED_KEY, form.definition()).body().body().span()));
+        return RuntimeMarks.narrowed(evaluator, form.definition().file().load(), placed);
     }
 
     /**

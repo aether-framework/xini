@@ -25,6 +25,7 @@ import de.splatgames.aether.xini.model.header.ModuleName;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.LoadKey;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
+import de.splatgames.aether.xini.model.secret.MessageMasking;
 import de.splatgames.aether.xini.model.type.QuantityTypes;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.check.CheckEnvironment;
@@ -90,8 +91,9 @@ public final class CheckEnvironments {
         final FileKey key = new FileKey(load, file);
         final XiniSymbols symbols = context.get(XiniModelQueries.ACTIVE_ITEMS, key).symbols();
         final QuantityTypes quantities = context.get(XiniModelQueries.QUANTITY_TYPES, key);
-        return of(file, scopes, types, symbols, quantities, diagnostics, budget,
-                () -> context.get(XiniScriptQueries.USE_SITE, key))
+        final CheckEnvironment environment = of(file, scopes, types, symbols, quantities, diagnostics, budget,
+                () -> context.get(XiniScriptQueries.USE_SITE, key));
+        return (context.get(MessageMasking.MARKS_KEEP_STARTS, load) ? environment.withWholeStarts() : environment)
                 .withExterns(context.get(XiniScriptQueries.EXTERN_DECLARATIONS, key))
                 .withMinor(minor(context, key))
                 .withModules(declaring -> {

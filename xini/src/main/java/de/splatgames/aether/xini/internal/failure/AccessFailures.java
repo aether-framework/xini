@@ -612,7 +612,7 @@ public final class AccessFailures {
             }
             keys.append(Bounded.head(chain.get(index).toString()));
         }
-        return failure.diagnostic().toBuilder()
+        return state.scripts().marked(failure.diagnostic()).toBuilder()
                 .note(keys.toString())
                 .note(readBy(base, path, operation))
                 .build();
