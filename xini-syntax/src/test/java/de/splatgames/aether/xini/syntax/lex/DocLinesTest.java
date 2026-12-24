@@ -90,7 +90,7 @@ class DocLinesTest {
                 modes.append(stream.modes());
             }
         }
-        assertThat(modes).hasToString("[Line[header=true, cuts=0]]");
+        assertThat(modes).hasToString("[Line[header=true, cuts=0, groups=0]]");
     }
 
     @Test
