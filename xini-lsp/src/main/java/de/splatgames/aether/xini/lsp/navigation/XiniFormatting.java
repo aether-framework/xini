@@ -47,6 +47,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Formats a document or its selected lines with the XINI formatter.
@@ -77,6 +78,12 @@ public final class XiniFormatting implements FormattingProvider {
      */
     @NotNull
     private static final String BYTE_ORDER_MARK = "\uFEFF";
+
+    /**
+     * Start of the line that makes a file a XINI file.
+     */
+    @NotNull
+    private static final String MARKER = "#xini";
 
     /**
      * Largest indentation width the formatter accepts.
@@ -159,25 +166,112 @@ public final class XiniFormatting implements FormattingProvider {
         final int marker = original.asString().startsWith(BYTE_ORDER_MARK) ? 1 : 0;
         final LevelDetection before = XiniLanguage.detectLevel(original, null, unit.name());
         if (removed > 0 && before.level() == XiniLevel.INI) {
-            return new Outcome(null, misplacedMarker(original));
+            return new Outcome(null, misplacedMarker(original, cancellation));
         }
         final SourceUnit moved = removed == 0 ? unit : SourceUnit.standalone(SourceText.of(unit.name(),
                 original.asString().substring(0, marker) + original.asString().substring(marker + removed)));
         final LevelDetection detection = removed == 0 ? before
                 : XiniLanguage.detectLevel(moved.text(), null, unit.name());
-        final XiniParse parse = XiniLanguage.of(detection.level(), options.parseOptions().forVersion(detection))
+        final XiniParse scripts = XiniLanguage.of(detection.level(), options.parseOptions().forVersion(detection))
                 .parse(moved, cancellation);
+        final XiniParse parse = withoutScriptErrors(scripts, options, detection, moved, cancellation);
         final XiniFormatResult result = XiniFormatter.create(options).format(parse, cancellation);
         final String text = selected == null ? result.text()
                 : SelectedLines.of(result.text(), original, selected, cancellation);
-        return new Outcome(text.equals(original.asString()) ? null : text,
-                reason(parse, result, original, removed, selected, cancellation));
+        if (text.equals(original.asString())) {
+            return new Outcome(null, reason(parse, scripts, result, original, removed, selected, cancellation));
+        }
+        if (selected != null) {
+            final SourceText changed = SourceText.of(unit.name(), text);
+            final int blanks = blanksBeforeMarker(changed, unit.name());
+            final XiniParse after = parse.language().parse(SourceUnit.standalone(blanks == 0 ? changed
+                    : SourceText.of(unit.name(), text.substring(0, marker) + text.substring(marker + blanks))),
+                    cancellation);
+            if (!SelectionCheck.sameContent(parse, after, cancellation)) {
+                return new Outcome(null, "the selected lines from line " + line(original, selected.getFirst().start())
+                        + " on have no safe layout of their own; format the whole file instead");
+            }
+        }
+        return new Outcome(text, reason(parse, scripts, result, original, removed, selected, cancellation));
+    }
+
+    /**
+     * Leaves scripts as they are when their errors would keep other parts of the text from its layout.
+     *
+     * <p>A file that does not ask for scripts may hold values that only look like one, such as {@code ${HOME:-/tmp}}.
+     *
+     * @param scripts the text with the structure of its scripts
+     * @param options the options of the formatter
+     * @param detection level and version of the text
+     * @param unit the text
+     * @param cancellation token that ends the work
+     * @return the text without that structure when the file does not allow scripts and has fewer errors this way
+     */
+    @NotNull
+    private static XiniParse withoutScriptErrors(@NotNull final XiniParse scripts,
+                                                 @NotNull final XiniFormatOptions options,
+                                                 @NotNull final LevelDetection detection,
+                                                 @NotNull final SourceUnit unit,
+                                                 @NotNull final Cancellation cancellation) {
+        if (errors(scripts).isEmpty()) {
+            return scripts;
+        }
+        final XiniParse plain = XiniLanguage.of(detection.level(), options.parseOptions().forVersion(detection)
+                .withScriptStructure(ScriptStructure.WHEN_HEADER_ALLOWS)).parse(unit, cancellation);
+        return errors(plain).size() < errors(scripts).size() ? plain : scripts;
+    }
+
+    /**
+     * Returns the places of the errors in a text.
+     *
+     * @param parse the parsed text
+     * @return the offset of each error in the order of the text
+     */
+    @NotNull
+    private static List<Integer> errors(@NotNull final XiniParse parse) {
+        return parse.diagnostics().stream()
+                .filter(diagnostic -> diagnostic.severity().isError() && !diagnostic.labels().isEmpty())
+                .map(diagnostic -> diagnostic.labels().getFirst().span().start()).sorted().toList();
+    }
+
+    /**
+     * Finds the script error that keeps the blocks of a file without permission for scripts from a layout.
+     *
+     * @param parse the formatted form of the text
+     * @param scripts the text with the structure of its scripts
+     * @param removed number of blanks that the text of the editor has in front of it
+     * @param selected the selected lines, or {@code null} for the whole text
+     * @param cancellation token that ends the walk
+     * @return its offset in the text of the editor, or -1 when no selected script block is kept
+     */
+    private static int scriptError(@NotNull final XiniParse parse, @NotNull final XiniParse scripts, final int removed,
+                                   @Nullable final List<TextRange> selected,
+                                   @NotNull final Cancellation cancellation) {
+        final Deque<SyntaxNode> open = new ArrayDeque<>();
+        if (parse != scripts) {
+            open.push(parse.tree().root());
+        }
+        while (!open.isEmpty()) {
+            cancellation.checkCancelled();
+            final SyntaxNode node = open.pop();
+            final TextRange range = node.range();
+            if (XiniKind.of(node.kind()) != XiniKind.SCRIPT_BLOCK) {
+                node.children().reversed().forEach(open::push);
+            } else if (selected == null
+                    || SelectedLines.touches(range.start() + removed, range.end() + removed, selected)) {
+                final Set<Integer> known = Set.copyOf(errors(parse));
+                return removed + errors(scripts).stream().filter(at -> !known.contains(at)).findFirst()
+                        .orElse(range.start());
+            }
+        }
+        return -1;
     }
 
     /**
      * Says why a part of a text keeps its layout.
      *
      * @param parse the parsed text
+     * @param scripts the same with the structure of its scripts, when that has too many errors to be formatted
      * @param result what the formatter made of it
      * @param original the text of the editor
      * @param removed number of blanks that it has in front of the parsed text
@@ -186,18 +280,20 @@ public final class XiniFormatting implements FormattingProvider {
      * @return the reason, or {@code null} when no selected part is kept
      */
     @Nullable
-    private static String reason(@NotNull final XiniParse parse, @NotNull final XiniFormatResult result,
+    private static String reason(@NotNull final XiniParse parse, @NotNull final XiniParse scripts,
+                                 @NotNull final XiniFormatResult result,
                                  @NotNull final SourceText original, final int removed,
                                  @Nullable final List<TextRange> selected, @NotNull final Cancellation cancellation) {
         if (result.status() == XiniFormatResult.Status.INI_LEVEL_KEPT) {
-            return "a file without a '#xini' line is plain INI and keeps its layout";
+            return markerLine(original, cancellation) >= 0 ? misplacedMarker(original, cancellation)
+                    : "the file has no '#xini' line, so it is plain INI, and plain INI keeps every character";
         }
         if (result.status() == XiniFormatResult.Status.REFUSED) {
             for (final Diagnostic diagnostic : result.diagnostics()) {
                 final Span span = diagnostic.anchorSpan();
                 final int at = (span == null ? 0 : span.start()) + removed;
                 if (XiniFormatCodes.MARKER_POSITION.equals(diagnostic.code())) {
-                    return misplacedMarker(original);
+                    return misplacedMarker(original, cancellation);
                 }
                 if (diagnostic.severity() == Severity.BUG) {
                     return "the formatter has no safe layout for line " + line(original, at)
@@ -208,6 +304,10 @@ public final class XiniFormatting implements FormattingProvider {
         final int error = syntaxError(parse, removed, selected, cancellation);
         if (error >= 0) {
             return "line " + line(original, error) + " has a syntax error";
+        }
+        final int script = scriptError(parse, scripts, removed, selected, cancellation);
+        if (script >= 0) {
+            return "line " + line(original, script) + " has a syntax error, so the scripts keep their layout";
         }
         for (final Diagnostic diagnostic : result.diagnostics()) {
             if (XiniFormatCodes.DECLARATION_KEPT.equals(diagnostic.code())) {
@@ -247,12 +347,37 @@ public final class XiniFormatting implements FormattingProvider {
      * Returns the reason for a {@code #xini} line at the wrong place.
      *
      * @param text the text of the editor
+     * @param cancellation token that ends the search
      * @return the reason
      */
     @NotNull
-    private static String misplacedMarker(@NotNull final SourceText text) {
-        return "line " + line(text, Math.max(0, text.asString().indexOf("#xini")))
+    private static String misplacedMarker(@NotNull final SourceText text, @NotNull final Cancellation cancellation) {
+        return "line " + line(text, Math.max(0, markerLine(text, cancellation)))
                 + " has a '#xini' line that does not stand at the start of the file";
+    }
+
+    /**
+     * Finds the first line that starts with {@code #xini}, with or without blanks in front of it.
+     *
+     * @param text the text of the editor
+     * @param cancellation token that ends the search
+     * @return offset of its {@code #}, or -1 when there is none
+     */
+    private static int markerLine(@NotNull final SourceText text, @NotNull final Cancellation cancellation) {
+        final String all = text.asString();
+        for (int at = all.indexOf(MARKER); at >= 0; at = all.indexOf(MARKER, at + 1)) {
+            cancellation.checkCancelled();
+            int start = at;
+            while (start > 0 && " \t\uFEFF".indexOf(all.charAt(start - 1)) >= 0) {
+                start--;
+            }
+            final int end = at + MARKER.length();
+            if ((start == 0 || "\r\n".indexOf(all.charAt(start - 1)) >= 0)
+                    && (end == all.length() || !Character.isLetterOrDigit(all.charAt(end)))) {
+                return at;
+            }
+        }
+        return -1;
     }
 
     /**
