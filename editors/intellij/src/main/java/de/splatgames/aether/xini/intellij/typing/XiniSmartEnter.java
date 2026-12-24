@@ -95,11 +95,15 @@ public final class XiniSmartEnter extends SmartEnterProcessor {
         }
         final XiniKind end = XiniTypingContext.kindAt(editor, last);
         final int offset = XiniTypingContext.tokensAt(editor, last).getEnd();
-        final XiniKind next = XiniTypingContext.kindAt(editor, nextCode(editor, offset));
-        if (next == XiniKind.COMMA || next != null && CONTINUING.contains(next) || isUnclosedText(editor, last)) {
+        final int below = nextCode(editor, offset);
+        final XiniKind next = XiniTypingContext.kindAt(editor, below);
+        final int begin = beginning(editor, last);
+        if (next == XiniKind.COMMA || next != null && CONTINUING.contains(next) || isUnclosedText(editor, last)
+                || (next == XiniKind.L_BRACKET || next == XiniKind.L_PAREN)
+                && XiniTypingContext.indentOfLine(document, below).length()
+                > XiniTypingContext.indentOfLine(document, begin).length()) {
             return false;
         }
-        final int begin = beginning(editor, last);
         final Brackets brackets = Brackets.of(editor, begin, last);
         final String closers = brackets.closers();
         final Statement statement = Statement.of(editor, begin, last);
@@ -137,7 +141,7 @@ public final class XiniSmartEnter extends SmartEnterProcessor {
     private static Set<XiniKind> continuing() {
         final Set<XiniKind> kinds = EnumSet.copyOf(XiniLineLayout.UNFINISHED);
         kinds.remove(XiniKind.BANG);
-        kinds.addAll(EnumSet.of(XiniKind.LT, XiniKind.GT, XiniKind.AS, XiniKind.ELSE));
+        kinds.addAll(EnumSet.of(XiniKind.LT, XiniKind.GT, XiniKind.QUESTION, XiniKind.AS, XiniKind.ELSE));
         return kinds;
     }
 
@@ -151,7 +155,8 @@ public final class XiniSmartEnter extends SmartEnterProcessor {
     private static boolean isUnclosedText(@NotNull final Editor editor, final int last) {
         final HighlighterIterator tokens = XiniTypingContext.tokensAt(editor, last);
         final XiniKind kind = XiniTypingContext.kindAt(tokens);
-        if (kind == XiniKind.TEMPLATE_START || kind == XiniKind.TEMPLATE_TEXT) {
+        if (kind == XiniKind.TEMPLATE_START || kind == XiniKind.TEMPLATE_TEXT
+                || kind == XiniKind.INTERPOLATION_CLOSE || isInScriptOfText(editor, tokens.getEnd())) {
             return true;
         }
         if (kind != XiniKind.STRING && kind != XiniKind.RAW_STRING) {
@@ -163,6 +168,22 @@ public final class XiniSmartEnter extends SmartEnterProcessor {
             index += kind == XiniKind.STRING && text.charAt(index) == '\\' ? 2 : 1;
         }
         return index >= tokens.getEnd();
+    }
+
+    /**
+     * Reports whether a line ends in the script of a text that begins on it.
+     *
+     * @param editor editor with XINI
+     * @param end offset behind the last token of the line
+     * @return {@code true} when the closing bracket of the script and the quotes are missing on the line
+     */
+    private static boolean isInScriptOfText(@NotNull final Editor editor, final int end) {
+        final int line = editor.getDocument().getLineStartOffset(editor.getDocument().getLineNumber(end));
+        int opener = XiniTypingContext.openerBefore(editor, end);
+        while (opener >= line && XiniTypingContext.kindAt(editor, opener) != XiniKind.INTERPOLATION_OPEN) {
+            opener = XiniTypingContext.openerBefore(editor, opener);
+        }
+        return opener >= line;
     }
 
     /**

@@ -173,8 +173,8 @@ public final class XiniTypingActions extends DefaultTypingActionsExtension {
         final int from = CharArrayUtil.shiftForward(text, document.getLineStartOffset(line),
                 XiniTypingContext.BLANKS) >= start ? line : line + 1;
         final int below = document.getLineNumber(end);
-        final NavigableMap<Integer, String> indents = XiniLineLayout.indents(editor, from,
-                end == document.getLineStartOffset(below) ? below - 1 : below);
+        final NavigableMap<Integer, String> indents = XiniLineLayout.indentsOfPasted(editor, from,
+                end == document.getLineStartOffset(below) ? below - 1 : below, start);
         DocumentUtil.executeInBulk(document, () -> {
             for (final Map.Entry<Integer, String> indent : indents.descendingMap().entrySet()) {
                 final int begin = document.getLineStartOffset(indent.getKey());

@@ -118,15 +118,16 @@ class XiniServedFilesTest {
         final Path file = Files.writeString(folder.resolve("unseen.xini"), "a = 1\n");
         try {
             final String path = file.toString().replace('\\', '/');
-            assertFalse(this.isServed(new Revision("unseen.xini", path)));
+            assertTrue(this.isServed(new Revision("unseen.xini", path)),
+                    "the platform refuses the path of a file that is opened later otherwise");
+            assertTrue(this.client.getFileUri(new Revision("unseen.xini", path)).startsWith("untitled:view/"));
             assertNull(LocalFileSystem.getInstance().findFileByPathIfCached(path), "the disk was asked");
         } finally {
             Files.delete(file);
             Files.delete(folder);
         }
         final String inside = this.ide.getProject().getBasePath() + "/unseen.xini";
-        assertTrue(this.isServed(new Revision("unseen.xini", inside)),
-                "the platform refuses the path of a file that is opened later otherwise");
+        assertTrue(this.isServed(new Revision("unseen.xini", inside)));
         assertFalse(this.isServed(new Revision("unseen.xini",
                 this.ide.getProject().getBasePath() + "/a.zip!/unseen.xini")));
     }
