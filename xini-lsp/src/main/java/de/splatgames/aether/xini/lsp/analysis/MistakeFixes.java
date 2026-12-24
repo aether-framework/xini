@@ -46,6 +46,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -72,9 +73,24 @@ final class MistakeFixes {
      * Codes of the mistakes that have proposals.
      */
     @NotNull
-    static final Set<String> CODES = Set.of("XINI0003", "XINI1013", "XINI1100", "XINI1102", "XINI1106",
-            "XINI1201", "XINI1310", "XINI1312", "XINI2117", "XINI2201", "XINI2202", "XINI2209", "XINI2211", "XINI2301",
-            "XINI2305", "XINI2402", "XINI2513");
+    static final Set<String> CODES = Set.of("XINI0003", "XINI0029", "XINI1013", "XINI1100", "XINI1102", "XINI1104",
+            "XINI1106", "XINI1201", "XINI1310", "XINI1312", "XINI2106", "XINI2115", "XINI2117", "XINI2201", "XINI2202",
+            "XINI2209", "XINI2210", "XINI2211", "XINI2301", "XINI2302", "XINI2303", "XINI2305", "XINI2307", "XINI2402",
+            "XINI2513", "XINI2811");
+
+    /**
+     * The types that hold every value of a type, the narrowest first.
+     */
+    @NotNull
+    private static final Map<String, List<String>> WIDER = Map.of("int", List.of("long", "double"),
+            "float", List.of("double"));
+
+    /**
+     * Expressions that a call can follow without parentheses.
+     */
+    @NotNull
+    private static final Set<XiniKind> SIMPLE = Set.of(XiniKind.NAME_EXPR, XiniKind.FIELD_EXPR, XiniKind.CALL_EXPR,
+            XiniKind.METHOD_CALL_EXPR, XiniKind.PAREN_EXPR);
 
     /**
      * Largest number of missing arguments that are added.
@@ -104,6 +120,12 @@ final class MistakeFixes {
     @NotNull
     private static final Pattern READ = Pattern.compile(
             "(?:self|root|super)(?:\\s*\\.\\s*[\\p{L}_][\\p{L}\\p{N}_]*)*?\\s*\\.\\s*([\\p{L}_][\\p{L}\\p{N}_]*)");
+
+    /**
+     * A line that begins as a comment of a script does.
+     */
+    @NotNull
+    private static final Pattern SLASHES = Pattern.compile("[ \\t]*(//+)([^\r\n]?)");
 
     /**
      * A comment on a line of its own in a script.
@@ -246,6 +268,7 @@ final class MistakeFixes {
         final FixGuard guard = this.proof.guard();
         final Proposal first = guard.one(() -> switch (String.valueOf(diagnostic.code())) {
             case "XINI0003" -> this.marker(span.start());
+            case "XINI0029" -> this.comment(span.start());
             case "XINI1013", "XINI1201" -> this.secondKey(token);
             case "XINI1100", "XINI2202" -> {
                 proposals.addAll(this.type(token, diagnostic));
@@ -255,17 +278,24 @@ final class MistakeFixes {
                 proposals.add(guard.one(() -> this.withUnit(span, diagnostic)));
                 yield this.declaredType(token, span, diagnostic);
             }
-            case "XINI2301" -> this.declaredType(token, span, diagnostic);
+            case "XINI1104", "XINI2301", "XINI2303" -> this.declaredType(token, span, diagnostic);
             case "XINI1106" -> this.optional(token, diagnostic);
             case "XINI1310" -> this.value(token);
             case "XINI1312" -> this.successor(span, diagnostic);
+            case "XINI2106", "XINI2115" -> {
+                proposals.addAll(this.variable(token));
+                yield null;
+            }
             case "XINI2117" -> this.unitDeclaration(token);
             case "XINI2201", "XINI2209", "XINI2513" -> {
                 proposals.addAll(new NameFixes(this, this.proof).of(token, diagnostic));
                 yield null;
             }
+            case "XINI2210", "XINI2811" -> this.variant(span, diagnostic);
             case "XINI2211" -> this.unit(span, diagnostic);
+            case "XINI2302" -> this.widened(token, span, diagnostic);
             case "XINI2305" -> this.arguments(token, span, diagnostic);
+            case "XINI2307" -> this.joined(token, span, diagnostic);
             case "XINI2402" -> this.arm(token, span);
             default -> null;
         });
@@ -352,6 +382,145 @@ final class MistakeFixes {
         return new Proposal("Move `#xini` to the top", List.of(
                 this.insert(place, this.text.substring(offset, end) + line),
                 this.replace(TextRange.of(start, next), "")));
+    }
+
+    /**
+     * Writes a comment of a script or of another language as one of the file.
+     *
+     * @param offset where the message stands
+     * @return the proposal, or {@code null} for a line that does not begin with two slashes
+     */
+    @Nullable
+    private Proposal comment(final int offset) {
+        final Matcher slashes = SLASHES.matcher(this.text).region(this.lineStart(offset), this.text.length());
+        // the space keeps a word from being read as a directive
+        return !slashes.lookingAt() ? null : new Proposal("Write the comment with `#`", List.of(this.replace(
+                TextRange.of(slashes.start(1), slashes.end(1)), slashes.group(2).isBlank() ? "#" : "# ")));
+    }
+
+    /**
+     * Declares a variable as XINI does where the word of another language stands.
+     *
+     * @param word the word
+     * @return the same change without and with {@code mut}, which is only right for a variable that is set later;
+     *         nothing for another word
+     */
+    @NotNull
+    private List<Proposal> variable(@NotNull final SyntaxToken word) {
+        final SyntaxToken name = word.nextToken();
+        if (!Set.of("var", "val", "const").contains(word.text()) || name == null
+                || !name.kind().equals(XiniKind.IDENT.kind())) {
+            return List.of();
+        }
+        final String title = "Declare the variable with `let`";
+        return List.of(new Proposal(title, List.of(this.replace(word.range(), "let"))),
+                new Proposal(title, List.of(this.replace(word.range(), "let mut"))));
+    }
+
+    /**
+     * Writes a variant with its enum.
+     *
+     * @param name the span of the variant
+     * @param diagnostic the diagnostic, which names the path
+     * @return the proposal, or {@code null} without a path
+     */
+    @Nullable
+    private Proposal variant(@NotNull final Span name, @NotNull final Diagnostic diagnostic) {
+        final String path = argument(diagnostic, "path");
+        return path == null || !path.endsWith("::" + this.text.substring(name.start(), name.end())) ? null
+                : new Proposal("Change to `" + shown(path) + "`", List.of(TextEdit.replace(name, path)));
+    }
+
+    /**
+     * Converts the operand whose type is the narrower one, which loses nothing.
+     *
+     * @param inner the first token of the operation
+     * @param span the span of the operation
+     * @param diagnostic the diagnostic, which names both types
+     * @return the proposal, or {@code null} when no type holds every value of the other one
+     */
+    @Nullable
+    private Proposal widened(@NotNull final SyntaxToken inner, @NotNull final Span span,
+                             @NotNull final Diagnostic diagnostic) {
+        final List<SyntaxNode> operands = operands(inner, span);
+        final String left = argument(diagnostic, "left");
+        final String right = argument(diagnostic, "right");
+        if (operands.isEmpty() || left == null || right == null) {
+            return null;
+        }
+        final boolean isLeft = WIDER.getOrDefault(left, List.of()).contains(right);
+        if (!isLeft && !WIDER.getOrDefault(right, List.of()).contains(left)) {
+            return null;
+        }
+        final SyntaxNode operand = isLeft ? operands.getFirst() : operands.getLast();
+        final String type = isLeft ? right : left;
+        final TextRange range = operand.range();
+        final boolean isSimple = SIMPLE.contains(XiniKind.of(operand.kind()));
+        final List<TextEdit> edits = new ArrayList<>();
+        if (!isSimple) {
+            edits.add(this.insert(range.start(), "("));
+        }
+        edits.add(this.insert(range.end(), (isSimple ? "" : ")") + ".to<" + type + ">()"));
+        return new Proposal("Convert `" + shown(operand.text().strip()) + "` to `" + type + "`", edits);
+    }
+
+    /**
+     * Writes a value that a text is joined with into the text.
+     *
+     * @param inner the first token of the operation
+     * @param span the span of the operation
+     * @param diagnostic the diagnostic, which names the operator
+     * @return the proposal, or {@code null} unless one side is a text in double quotes and the other is none
+     */
+    @Nullable
+    private Proposal joined(@NotNull final SyntaxToken inner, @NotNull final Span span,
+                            @NotNull final Diagnostic diagnostic) {
+        final List<SyntaxNode> operands = operands(inner, span);
+        if (operands.isEmpty() || !"+".equals(argument(diagnostic, "op"))) {
+            return null;
+        }
+        final TextRange left = operands.getFirst().range();
+        final TextRange right = operands.getLast().range();
+        final boolean isBehind = isText(operands.getFirst());
+        if (isBehind == isText(operands.getLast())) {
+            return null;
+        }
+        // the text keeps what it says; only the quotes move around the value
+        return new Proposal("Write the value into the text", isBehind ? List.of(
+                this.replace(TextRange.of(left.end() - 1, right.start()), "\\{"), this.insert(right.end(), "}\""))
+                : List.of(this.insert(left.start(), "\"\\{"),
+                this.replace(TextRange.of(left.end(), right.start() + 1), "}")));
+    }
+
+    /**
+     * Finds both sides of an operation.
+     *
+     * @param inner the first token of the operation
+     * @param span the span of the operation
+     * @return the two operands, or an empty list when no such operation stands there
+     */
+    @NotNull
+    private static List<SyntaxNode> operands(@NotNull final SyntaxToken inner, @NotNull final Span span) {
+        for (final SyntaxNode node : inner.ancestors()) {
+            if (node.range().start() == span.start() && node.range().end() == span.end()
+                    && node.kind().equals(XiniKind.BINARY_EXPR.kind()) && node.children().size() == 2) {
+                return node.children();
+            }
+        }
+        return List.of();
+    }
+
+    /**
+     * Reports whether an expression is a text in double quotes.
+     *
+     * @param operand the expression
+     * @return whether it is one, with values in it or without
+     */
+    private static boolean isText(@NotNull final SyntaxNode operand) {
+        final String written = operand.text().strip();
+        return (operand.kind().equals(XiniKind.LITERAL_EXPR.kind()) || operand.kind().equals(
+                XiniKind.TEMPLATE_EXPR.kind())) && written.length() > 1 && written.startsWith("\"")
+                && written.endsWith("\"") && !written.startsWith("\"\"\"");
     }
 
     /**
@@ -475,8 +644,11 @@ final class MistakeFixes {
         final SyntaxNode declaration = around(value, Set.of(XiniKind.LET_STMT, XiniKind.CONST_DECL, XiniKind.FN_DECL,
                 XiniKind.CLOSURE_EXPR, XiniKind.ENTRY));
         final String kind = argument(diagnostic, "kind");
-        final String expected = argument(diagnostic, kind == null ? "expected" : "type");
-        final String found = kind == null ? argument(diagnostic, "found") : typeOf(kind);
+        final String type = argument(diagnostic, "type");
+        final String expected = type == null ? argument(diagnostic, "expected") : type;
+        // a message about a number that is too large names no other type
+        final String found = kind != null ? typeOf(kind) : type == null ? argument(diagnostic, "found")
+                : type.equals("int") ? "long" : null;
         if (declaration == null || expected == null || found == null) {
             return null;
         }
@@ -641,6 +813,7 @@ final class MistakeFixes {
         return switch (kind) {
             case "text", "string" -> "string";
             case "integer" -> "int";
+            case "long" -> "long";
             case "real" -> "double";
             case "boolean" -> "boolean";
             default -> null;
