@@ -65,6 +65,11 @@ final class MistakeActions {
     private static final String WITHOUT_VALUE = "XINI1106";
 
     /**
+     * Code of the error about a word of another language, whose change of the parser is not checked against the types.
+     */
+    private static final String FOREIGN_WORD = "XINI2106";
+
+    /**
      * Code of the message about a pattern that names a variant without its enum.
      */
     private static final String LONE_VARIANT = "XINI2811";
@@ -84,11 +89,13 @@ final class MistakeActions {
      * Reports whether this provider decides about a suggestion.
      *
      * @param diagnostic the diagnostic that carries it
-     * @return whether the suggestion changes the type of a key, which other files may set
+     * @return whether the suggestion changes the type of a key, which other files may set, or writes the XINI word for
+     *         one of another language, which this provider offers only where it fits
      * @throws NullPointerException if {@code diagnostic} is {@code null}
      */
     static boolean handles(@NotNull final Diagnostic diagnostic) {
-        return String.valueOf(Objects.requireNonNull(diagnostic, "diagnostic").code()).equals(WITHOUT_VALUE);
+        final String code = String.valueOf(Objects.requireNonNull(diagnostic, "diagnostic").code());
+        return code.equals(WITHOUT_VALUE) || code.equals(FOREIGN_WORD);
     }
 
     /**

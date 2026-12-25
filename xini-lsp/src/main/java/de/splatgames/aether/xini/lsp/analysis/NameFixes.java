@@ -136,11 +136,6 @@ final class NameFixes {
     private static final Pattern SCRIPT_COMMENT = Pattern.compile("//|/\\*");
 
     /**
-     * The name that no function can have.
-     */
-    private static final String RESERVED = "new";
-
-    /**
      * A type for a value whose elements are used.
      */
     private static final String LIST = "List<" + ANY + ">";
@@ -704,9 +699,6 @@ final class NameFixes {
                 || use.kind().equals(XiniKind.NAME_PATTERN.kind());
         if (call != null && (!isStatic && call.equals(use)
                 || isStatic && call.kind().equals(XiniKind.CALL_EXPR.kind()) && use.equals(call.firstChild()))) {
-            if (isStatic && name.text().equals(RESERVED)) {
-                return this.literal(owner, type, call);
-            }
             final String declared = this.function(name.text(), call, isStatic ? "" : "self", isStatic ? owner : ANY);
             return declared == null ? List.of()
                     : List.of(this.method(owner, type, "Create " + (isStatic ? "function" : "method") + " '" + shown
@@ -760,6 +752,27 @@ final class NameFixes {
         }
         edits.addAll(arms);
         return new Proposal(arms.isEmpty() ? title : title + " and the missing arms", edits, owner);
+    }
+
+    /**
+     * Proposes a struct value where {@code new} is called like a function of a type.
+     *
+     * @param word the word {@code new}
+     * @return the proposal, or none for a type of another file and for the word in another place
+     */
+    @NotNull
+    List<@Nullable Proposal> construction(@NotNull final SyntaxToken word) {
+        final SyntaxNode error = word.parent();
+        final SyntaxNode path = error == null ? null : error.parent();
+        final SyntaxNode call = path == null ? null : path.parent();
+        final String behind = "::" + word.text();
+        if (call == null || !call.kind().equals(XiniKind.CALL_EXPR.kind()) || !path.equals(call.firstChild())
+                || !path.text().endsWith(behind)) {
+            return List.of();
+        }
+        final String owner = path.text().substring(0, path.text().length() - behind.length()).strip();
+        final SyntaxNode type = this.declaration(owner);
+        return type == null ? List.of() : this.literal(owner, type, call);
     }
 
     /**

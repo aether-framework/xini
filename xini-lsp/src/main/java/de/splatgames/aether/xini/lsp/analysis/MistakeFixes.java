@@ -462,7 +462,10 @@ final class MistakeFixes {
      *         another one in its place
      */
     @NotNull
-    private List<Proposal> ownWord(@NotNull final SyntaxToken word) {
+    private List<@Nullable Proposal> ownWord(@NotNull final SyntaxToken word) {
+        if (word.text().equals("new")) {
+            return new NameFixes(this, this.proof).construction(word);
+        }
         final String meant = switch (word.text()) {
             case "null", "nil" -> "None";
             case "function", "def", "func" -> "fn";
