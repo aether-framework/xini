@@ -222,6 +222,16 @@ class XiniMoveTest {
     }
 
     @Test
+    @DisplayName("no key is taken into a value without its closing bracket by a change of the lines that follow it")
+    void unclosedValueKeepsItsEnd() {
+        // The value ends before the key only while another key follows that key.
+        final String head = "#xini 1\ns = ${ L\nt = 2\n";
+        final String function = "fn f() -> int = 1\n";
+        assertEquals("STAY", down(head + "|v = 3\n" + function));
+        assertEquals("STAY", up(head + "v = 3\n|" + function));
+    }
+
+    @Test
     @DisplayName("the last line passes the one above it without a line break")
     void lastLine() {
         assertEquals("b = 2\na = 1", up("a = 1\n|b = 2"));
