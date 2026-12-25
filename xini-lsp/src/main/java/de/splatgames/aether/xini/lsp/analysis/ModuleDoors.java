@@ -149,7 +149,8 @@ public final class ModuleDoors {
      *
      * @param load a loaded load
      * @param file a file of the load
-     * @return the other files that name the same module, in the order of the load; empty for a file without a module
+     * @return the other files that belong to the same module, in the order of the load; empty for a file that belongs
+     *         to no module. A file that only uses the module's name is none of them
      * @throws NullPointerException if an argument is {@code null}
      * @throws IllegalStateException if the load is empty
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
@@ -160,14 +161,14 @@ public final class ModuleDoors {
         final ModuleTable table = Objects.requireNonNull(load, "load").evaluator()
                 .get(XiniModelQueries.MODULE_TABLE, load.key());
         final ModuleName own = table.nameOf(file);
-        if (own == null) {
+        if (own == null || !table.isMember(own, file)) {
             return List.of();
         }
         final List<ResourceId> siblings = new ArrayList<>();
         for (final XiniDocument document : load.graph().documents()) {
             load.cancellation().checkCancelled();
             final ResourceId resource = document.unit().resource();
-            if (resource != null && !resource.equals(file) && own.equals(table.nameOf(resource))) {
+            if (resource != null && !resource.equals(file) && table.isMember(own, resource)) {
                 siblings.add(resource);
             }
         }

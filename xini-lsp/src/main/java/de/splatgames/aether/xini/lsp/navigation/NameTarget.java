@@ -185,6 +185,10 @@ sealed interface NameTarget {
             }
             // the files of a segment are found by their places
             case SegmentTarget _ -> homes.add(fallback);
+            case final ModuleTarget module -> {
+                homes.add(module.resource());
+                homes.addAll(ModuleDoors.siblings(own.load(), module.resource()));
+            }
             default -> homes.add(Objects.requireNonNull(home(target), "home"));
         }
         if (homes.isEmpty()) {
@@ -212,6 +216,7 @@ sealed interface NameTarget {
             case final LocalTarget local -> local.resource();
             case final SegmentTarget segment -> segment.local();
             case final SymbolTarget symbol -> symbol.resource();
+            case final ModuleTarget module -> module.resource();
             case PathTarget _ -> null;
         };
     }
@@ -426,5 +431,16 @@ sealed interface NameTarget {
      * @since 0.2.0
      */
     record LocalTarget(@NotNull ResourceId resource, int binding) implements NameTarget {
+    }
+
+    /**
+     * The name of a module, which every file of the module declares.
+     *
+     * @param resource a file of the module that declares the name
+     * @param name the name of the module
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record ModuleTarget(@NotNull ResourceId resource, @NotNull String name) implements NameTarget {
     }
 }

@@ -17,12 +17,16 @@
 package de.splatgames.aether.xini.lsp;
 
 import de.splatgames.aether.nodes.control.Cancellation;
+import de.splatgames.aether.nodes.diagnostic.Severity;
+import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.ide.FilePosition;
+import de.splatgames.aether.nodes.ide.TextReplacement;
 import de.splatgames.aether.nodes.ide.completion.CompletionItem;
 import de.splatgames.aether.nodes.ide.completion.CompletionList;
 import de.splatgames.aether.nodes.ide.completion.CompletionTrigger;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
 import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
+import de.splatgames.aether.nodes.ide.rename.RenameResult;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
@@ -151,6 +155,86 @@ final class ModulePartsInEditorTest {
     }
 
     /**
+     * Verifies that a part that calls a private function of its sibling has no error.
+     */
+    @Test
+    @DisplayName("a part that calls a sibling's private function has no error")
+    void siblingCallHasNoError() {
+        try (XiniAnalysis fixture = XiniAnalysis.open(ANGLE, ANGLE_TEXT,
+                XiniLanguageFeatures.create(), new MapFileLoader().put(DOOR,
+                        DOOR_TEXT).put(VECTOR,
+                        VECTOR_TEXT))) {
+            final List<String> errors = new ArrayList<>();
+            for (final FileDiagnostic item : fixture.analysis().diagnostics(fixture.file(), Cancellation.NONE)) {
+                if (item.diagnostic().severity() == Severity.ERROR) {
+                    errors.add(item.diagnostic().code() + " " + item.diagnostic().message().toPlainString());
+                }
+            }
+            assertThat(errors).isEmpty();
+        }
+    }
+
+    /**
+     * Verifies that the call of a sibling's function goes to its declaration.
+     */
+    @Test
+    @DisplayName("a call of a sibling's function goes to its declaration")
+    void siblingCallGoesToTheDeclaration() {
+        final String text = ANGLE_TEXT;
+        try (XiniAnalysis fixture = XiniAnalysis.open(ANGLE, text,
+                XiniLanguageFeatures.create(), new MapFileLoader().put(DOOR,
+                        DOOR_TEXT).put(VECTOR,
+                        VECTOR_TEXT))) {
+            final List<NavigationTarget> targets = fixture.analysis().definition(
+                    new FilePosition(fixture.file(), text.indexOf("helper") + 1), Cancellation.none());
+            assertThat(targets).hasSize(1);
+            assertThat(targets.getFirst().file()).isEqualTo(fixture.file(VECTOR));
+            final int name = VECTOR_TEXT.indexOf("helper");
+            assertThat(targets.getFirst().focusRange()).isEqualTo(TextRange.of(name, name + "helper".length()));
+        }
+    }
+
+    /**
+     * Verifies that the rename of a private function renames its call in the sibling part.
+     */
+    @Test
+    @DisplayName("a rename in one part renames the uses in its siblings")
+    void renameReachesTheSiblings() {
+        final String text = VECTOR_TEXT;
+        try (XiniAnalysis fixture = XiniAnalysis.open(VECTOR, text,
+                XiniLanguageFeatures.create(), disk())) {
+            final RenameResult result = fixture.analysis().rename(
+                    new FilePosition(fixture.file(), text.indexOf("helper") + 1), "assist", Cancellation.none());
+            assertThat(result).isInstanceOf(RenameResult.Edits.class);
+            final List<String> changes = new ArrayList<>();
+            for (final FileId file : ((RenameResult.Edits) result).edit().files()) {
+                final String written = file.equals(fixture.file()) ? text : ANGLE_TEXT;
+                for (final TextReplacement change : ((RenameResult.Edits) result).edit().edits(file)) {
+                    changes.add((file.equals(fixture.file()) ? "vector " : "angle ")
+                            + written.substring(change.range().start(), change.range().end()) + " -> "
+                            + change.newText());
+                }
+            }
+            assertThat(changes).containsExactlyInAnyOrder("vector helper -> assist", "angle helper -> assist");
+        }
+    }
+    /**
+     * Verifies that a sibling's public types are offered behind the module name, not only the door's.
+     */
+    @Test
+    @DisplayName("completion behind the module name offers the types of every file of the module")
+    void moduleTypesOfEveryFileAreCompleted() {
+        final String part = "#xini 1.1\n#module geo\n#scripts allow\nscript { pub struct Point { x: int } }\n";
+        final String app = "#xini 1.1\n#include 'geo/module.xini'\np: geo:: = 1\n";
+        try (XiniAnalysis fixture = XiniAnalysis.open("file:///w/app.xini", app, XiniLanguageFeatures.create(),
+                new MapFileLoader().put(DOOR, DOOR_TEXT).put(VECTOR, part).put(ANGLE, ANGLE_TEXT))) {
+            assertThat(fixture.analysis().completion(new FilePosition(fixture.file(), app.indexOf("geo:: ") + 5),
+                    CompletionTrigger.invoked(), Cancellation.none()).items())
+                    .extracting(CompletionItem::label).contains("Point");
+        }
+    }
+
+    /**
      * Returns the disk with the door and the part that calls {@code helper}.
      *
      * @return the disk
@@ -158,6 +242,22 @@ final class ModulePartsInEditorTest {
     @NotNull
     static MapFileLoader disk() {
         return new MapFileLoader().put(DOOR, DOOR_TEXT).put(ANGLE, ANGLE_TEXT);
+    }
+
+    @Test
+    @DisplayName("renaming the module name of a part renames every `#module` line and every path to the module")
+    void moduleRenameChangesEveryFile() {
+        final String angle = ANGLE_TEXT + "e = ${ geo::helper() }\n";
+        try (XiniAnalysis fixture = XiniAnalysis.open(VECTOR, VECTOR_TEXT, XiniLanguageFeatures.create(),
+                new MapFileLoader().put(DOOR, DOOR_TEXT).put(ANGLE, angle))) {
+            final RenameResult result = fixture.analysis().rename(
+                    new FilePosition(fixture.file(), VECTOR_TEXT.indexOf("geo") + 1), "shapes", Cancellation.none());
+            assertThat(result).isInstanceOf(RenameResult.Edits.class);
+            final List<FileId> files = new ArrayList<>(((RenameResult.Edits) result).edit().files());
+            assertThat(files).containsExactlyInAnyOrder(fixture.file(DOOR), fixture.file(VECTOR),
+                    fixture.file(ANGLE));
+            assertThat(((RenameResult.Edits) result).edit().edits(fixture.file(ANGLE))).hasSize(2);
+        }
     }
 
     /**

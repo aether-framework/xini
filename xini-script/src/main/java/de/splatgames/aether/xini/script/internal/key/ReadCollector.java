@@ -750,7 +750,9 @@ public final class ReadCollector {
         final int matched = hit.length() - base.size();
         if (hit.key()) {
             final XiniPath path = XiniPath.of(segments.subList(0, hit.length()).toArray(String[]::new));
-            this.key(path, hit.local() ? this.file : only, links.get(matched - 1).span(), whole);
+            final ResourceId defining = hit.local() ? this.file
+                    : only == null ? null : this.table.definer(this.file, only, path);
+            this.key(path, defining, links.get(matched - 1).span(), whole);
             return;
         }
         final boolean method = named == links.size() && named > 0 && links.getLast().form() == Form.METHOD

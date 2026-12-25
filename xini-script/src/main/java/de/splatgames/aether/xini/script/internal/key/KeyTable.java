@@ -77,14 +77,20 @@ public final class KeyTable {
      * Inactive public paths by rank.
      */
     @NotNull private final List<Set<XiniPath>> inactive;
+    /**
+     * Ranks of the files of each module of several files, by the file that stands for the module.
+     */
+    @NotNull private final Map<ResourceId, BitSet> modules;
 
     /**
      * Stores the data and builds the lookup tree.
      *
      * @param files files in rank order
      * @param incomplete whether an include could not be followed
+     * @param modules files of each module of several files, by the file that stands for the module
      */
-    private KeyTable(@NotNull final List<FileKeys> files, final boolean incomplete) {
+    private KeyTable(@NotNull final List<FileKeys> files, final boolean incomplete,
+                     @NotNull final Map<ResourceId, List<ResourceId>> modules) {
         this.files = files;
         this.incomplete = incomplete;
         this.ranks = HashMap.newHashMap(files.size());
@@ -105,6 +111,17 @@ public final class KeyTable {
                 this.mark(item.path(), rank, item.local(), item);
             }
         }
+        this.modules = HashMap.newHashMap(modules.size());
+        modules.forEach((module, members) -> {
+            final BitSet set = new BitSet();
+            for (final ResourceId member : members) {
+                final Integer rank = this.ranks.get(member);
+                if (rank != null) {
+                    set.set(rank);
+                }
+            }
+            this.modules.put(module, set);
+        });
     }
 
     /**
@@ -112,12 +129,14 @@ public final class KeyTable {
      *
      * @param files files in rank order; the visible ranks refer to this order
      * @param incomplete whether an include could not be followed
+     * @param modules files of each module of several files, by the file that stands for the module
      * @return the table
-     * @throws NullPointerException if {@code files} or an element is {@code null}
+     * @throws NullPointerException if an argument or an element is {@code null}
      */
     @NotNull
-    static KeyTable of(@NotNull final List<FileKeys> files, final boolean incomplete) {
-        return new KeyTable(List.copyOf(files), incomplete);
+    static KeyTable of(@NotNull final List<FileKeys> files, final boolean incomplete,
+                       @NotNull final Map<ResourceId, List<ResourceId>> modules) {
+        return new KeyTable(List.copyOf(files), incomplete, Map.copyOf(modules));
     }
 
     /**
@@ -158,7 +177,8 @@ public final class KeyTable {
      * Resolves a path greedily.
      *
      * @param viewer the file that contains the path
-     * @param only the file that has to define the path, or {@code null} for every visible file
+     * @param only the file that has to define the path, which for the file that stands for a module of several files
+     *             means any of its files, or {@code null} for every visible file
      * @param segments the absolute path, whose leading {@code base} segments name a section that exists
      * @param base number of leading segments that the anchor stands for
      * @return the longest prefix of at least {@code base} segments that names a key or a section
@@ -172,13 +192,14 @@ public final class KeyTable {
             return new Hit(base, false, false, Names.NONE);
         }
         final BitSet seen;
+        final boolean own;
         if (single == null) {
             seen = this.visible.get(rank);
+            own = true;
         } else {
-            seen = new BitSet();
-            seen.set(single);
+            seen = this.defining(only, single);
+            own = seen.get(rank);
         }
-        final boolean own = single == null || single.equals(rank);
         Node node = this.root;
         Hit best = new Hit(base, false, false, Names.NONE);
         Node bestNode = base == 0 ? this.root : null;
@@ -198,6 +219,50 @@ public final class KeyTable {
         }
         return bestNode == null ? best
                 : new Hit(best.length(), best.key(), best.local(), new Names(bestNode, seen, own, rank));
+    }
+
+    /**
+     * Returns the ranks of the files that may define what a path through a file names.
+     *
+     * @param only the file the path names
+     * @param rank its rank
+     * @return the files of the module that the file stands for, else the file alone; not to be changed
+     */
+    @NotNull
+    private BitSet defining(@NotNull final ResourceId only, final int rank) {
+        final BitSet members = this.modules.get(only);
+        if (members != null) {
+            return members;
+        }
+        final BitSet single = new BitSet();
+        single.set(rank);
+        return single;
+    }
+
+    /**
+     * Names the file whose definition a path through a module reads.
+     *
+     * @param viewer the file that contains the path
+     * @param only the file the path names
+     * @param path absolute path of a key
+     * @return the highest file of the module with a public definition; {@code only} for a module of one file and when
+     *         no file has one
+     */
+    @NotNull
+    ResourceId definer(@NotNull final ResourceId viewer, @NotNull final ResourceId only,
+                       @NotNull final XiniPath path) {
+        final BitSet members = this.modules.get(only);
+        if (members == null) {
+            return only;
+        }
+        ResourceId result = only;
+        for (final Placed placed : this.definitions(path)) {
+            final ResourceId file = this.files.get(placed.rank()).file();
+            if (members.get(placed.rank()) && (!placed.item().local() || file.equals(viewer))) {
+                result = file;
+            }
+        }
+        return result;
     }
 
     /**
@@ -275,7 +340,8 @@ public final class KeyTable {
      * Reports whether a visible file defines a path in a branch that is not active.
      *
      * @param viewer the file that contains the path
-     * @param only the file that has to define the path, or {@code null} for every visible file
+     * @param only the file that has to define the path, as in
+     *             {@link #find(ResourceId, ResourceId, List, int)}, or {@code null} for every visible file
      * @param path the path
      * @return {@code true} if a definition that is not {@code local} exists there
      */
@@ -286,7 +352,7 @@ public final class KeyTable {
             return false;
         }
         if (only != null) {
-            return this.inactive.get(rank).contains(path);
+            return this.defining(only, rank).stream().anyMatch(index -> this.inactive.get(index).contains(path));
         }
         return this.visible.get(rank).stream().anyMatch(index -> this.inactive.get(index).contains(path));
     }
@@ -312,7 +378,7 @@ public final class KeyTable {
     @Override
     public boolean equals(@Nullable final Object other) {
         return this == other || (other instanceof final KeyTable that && this.incomplete == that.incomplete
-                && this.files.equals(that.files));
+                && this.files.equals(that.files) && this.modules.equals(that.modules));
     }
 
     /**
@@ -322,7 +388,7 @@ public final class KeyTable {
      */
     @Override
     public int hashCode() {
-        return 31 * this.files.hashCode() + Boolean.hashCode(this.incomplete);
+        return 31 * (31 * this.files.hashCode() + this.modules.hashCode()) + Boolean.hashCode(this.incomplete);
     }
 
     /**

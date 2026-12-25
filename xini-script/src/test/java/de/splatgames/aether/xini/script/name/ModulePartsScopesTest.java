@@ -253,6 +253,67 @@ class ModulePartsScopesTest {
                 () -> assertThat(scopes.module(APP, ModuleName.of("shop"))).isNull());
     }
 
+    @Test
+    @DisplayName("a key read through the module finds the key in the door and in every part")
+    void keyReadThroughTheModuleLooksInEveryFile() {
+        final ScriptLoads.Load load = shop("""
+                #xini 1.1
+                #module shop
+                #scripts allow
+                #include 'prices.xini'
+                #include 'stock.xini'
+                first = 1
+                """, """
+                #xini 1.1
+                #module shop
+                price = 2
+                """, """
+                #xini 1.1
+                #module shop
+                #scripts allow
+                stock = 3
+                own: int = ${ shop::root.price + shop::root.first }
+                """, """
+                #xini 1.1
+                #scripts allow
+                #include 'shop/module.xini'
+                total: int = ${ shop::root.price + shop::root.stock + shop::root.first }
+                """);
+
+        assertThat(codes(load)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a public signature cannot write a private type of a sibling part")
+    void publicSignatureCannotWriteASiblingsPrivateType() {
+        final ScriptLoads.Load load = shop("""
+                #xini 1.1
+                #module shop
+                #include 'prices.xini'
+                #include 'stock.xini'
+                """, """
+                #xini 1.1
+                #module shop
+                #scripts allow
+                script {
+                  struct P { x: int }
+                }
+                """, """
+                #xini 1.1
+                #module shop
+                #scripts allow
+                script {
+                  pub struct Q { p: P }
+                  pub fn mk() -> P { P { x: 5 } }
+                }
+                """, """
+                #xini 1.1
+                #include 'shop/module.xini'
+                """);
+
+        assertThat(codes(load)).containsExactly("XINI2204", "XINI2204");
+    }
+
     /**
      * Loads the module {@code shop} of three files and a file that includes it.
      *

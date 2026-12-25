@@ -18,6 +18,7 @@ package de.splatgames.aether.xini.script.internal.key;
 
 import de.splatgames.aether.nodes.control.Budget;
 import de.splatgames.aether.nodes.pipeline.query.QueryContext;
+import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.query.LoadKey;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
@@ -90,8 +91,10 @@ public final class KeyChoices {
             if (seen.key()) {
                 final List<String> segments = new ArrayList<>(base);
                 segments.add(seen.name());
-                key = new ConfigurationTarget.Key(XiniPath.of(segments.toArray(String[]::new)),
-                        seen.local() ? place.file().resource() : place.module());
+                final XiniPath path = XiniPath.of(segments.toArray(String[]::new));
+                final ResourceId module = place.module();
+                key = new ConfigurationTarget.Key(path, seen.local() ? place.file().resource()
+                        : module == null ? null : table.definer(place.file().resource(), module, path));
                 final KeyDefinition definition = winners.definitionOf(key);
                 final KeyTable.Placed placed = table.definition(definition.path(), definition.file().resource());
                 if (placed == null || !(place.use() == KeyPlace.Use.WRITE

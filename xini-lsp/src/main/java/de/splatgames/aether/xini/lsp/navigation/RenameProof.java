@@ -433,6 +433,8 @@ final class RenameProof {
                 case final Site.BuiltInUnit unit -> of(List.of(), unit.unit(), unit.type());
                 case final Site.CallName call -> of(call.key() == null ? List.of() : List.of(call.key()),
                         call.method(), call.declaration());
+                case final Site.ModulePart part when part.target() != null ->
+                        of(List.of(new Symbol(part.module(), part.target())), part.target());
                 case final Site.ModulePart part -> of(List.of(), part.module(), part.target());
                 case final Site.HeaderName header -> of(List.of(new Symbol(header.name(),
                         header.file())), header.module());

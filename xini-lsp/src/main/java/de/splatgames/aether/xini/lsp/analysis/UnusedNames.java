@@ -793,12 +793,14 @@ final class UnusedNames {
             node.used = node.name.startsWith("_");
             imports.add(node);
             this.named.computeIfAbsent(node.name, _ -> new ArrayList<>()).add(node);
-            final ResourceId target = this.evaluator.get(XiniModelQueries.MODULE_TABLE, this.load.key())
-                    .find(use.module());
-            final QuantityDeclaration quantity = target == null ? null : this.evaluator.get(
-                    XiniModelQueries.QUANTITY_TYPES, new FileKey(this.load.key(), target)).find(name);
-            if (quantity != null) {
-                this.unitsOf(quantity, node);
+            for (final ResourceId target : this.evaluator.get(XiniModelQueries.MODULE_TABLE, this.load.key())
+                    .filesOf(use.module())) {
+                final QuantityDeclaration quantity = this.evaluator.get(
+                        XiniModelQueries.QUANTITY_TYPES, new FileKey(this.load.key(), target)).find(name);
+                if (quantity != null) {
+                    this.unitsOf(quantity, node);
+                    break;
+                }
             }
         }
         for (final ScriptItems.PreludeUse use : this.items.preludeUses()) {

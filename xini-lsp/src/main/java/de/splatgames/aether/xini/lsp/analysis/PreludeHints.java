@@ -177,19 +177,21 @@ final class PreludeHints {
      */
     private static boolean exports(@NotNull final XiniEditorLoad load, @NotNull final ScriptItems.UseItem use,
                                    @NotNull final XiniNamespace namespace) {
-        final ResourceId target = load.evaluator().get(XiniModelQueries.MODULE_TABLE, load.key()).find(use.module());
-        if (target == null) {
-            return false;
-        }
-        final FileKey file = new FileKey(load.key(), target);
         final String name = use.name().text();
-        final ScriptItems.Declaration item = load.evaluator().get(XiniScriptQueries.SCRIPT_ITEMS, file)
-                .find(name, namespace);
-        if (item != null) {
-            return item.isPublic();
+        for (final ResourceId target : load.evaluator().get(XiniModelQueries.MODULE_TABLE, load.key())
+                .filesOf(use.module())) {
+            final FileKey file = new FileKey(load.key(), target);
+            final ScriptItems.Declaration item = load.evaluator().get(XiniScriptQueries.SCRIPT_ITEMS, file)
+                    .find(name, namespace);
+            if (item != null) {
+                return item.isPublic();
+            }
+            final QuantityDeclaration quantity = namespace == XiniNamespace.TYPE
+                    ? load.evaluator().get(XiniModelQueries.QUANTITY_TYPES, file).find(name) : null;
+            if (quantity != null) {
+                return quantity.isPublic() && !quantity.isPoisoned();
+            }
         }
-        final QuantityDeclaration quantity = namespace == XiniNamespace.TYPE
-                ? load.evaluator().get(XiniModelQueries.QUANTITY_TYPES, file).find(name) : null;
-        return quantity != null && quantity.isPublic() && !quantity.isPoisoned();
+        return false;
     }
 }
