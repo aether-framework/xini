@@ -611,6 +611,19 @@ experimental public final class de.splatgames.aether.xini.syntax.kind.XiniKindSe
     public static final field STRINGS: de.splatgames.aether.nodes.kind.KindSet
     public static final field TRIVIA: de.splatgames.aether.nodes.kind.KindSet
 
+experimental public final class de.splatgames.aether.xini.syntax.lex.DocLineNames
+    public static method of(java.lang.CharSequence): java.util.List<DocLineNames$Name>
+
+experimental public record de.splatgames.aether.xini.syntax.lex.DocLineNames$Name
+    component start
+    component end
+    public constructor(int, int)
+    public method end(): int
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method start(): int
+    public final method toString(): java.lang.String
+
 experimental public final class de.splatgames.aether.xini.syntax.lex.UnitLiteralShape
     public static final field DURATION_UNITS: java.util.List<java.lang.String>
     public static final field SIZE_UNITS: java.util.List<java.lang.String>

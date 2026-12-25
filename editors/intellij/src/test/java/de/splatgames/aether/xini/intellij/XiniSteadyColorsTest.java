@@ -96,6 +96,22 @@ class XiniSteadyColorsTest {
             """;
 
     /**
+     * Documentation comments with names that refer to something and brackets that do not.
+     */
+    private static final String DOCUMENTATION = """
+            #xini 1.1
+            //! About [a], `[b]` and [List::push].
+            /// Of [a], see <https://example.org/[c]> and [text](https://example.org).
+            /// - [x] done, \\[d] and [1]
+            /// @see a
+            /// @param x the [a]
+            /// ```
+            /// [a]
+            /// ```
+            a = 1
+            """;
+
+    /**
      * Built-in types whose values are never amounts, as alternatives of a pattern.
      */
     private static final String WITHOUT_AMOUNTS = "string|char|bool|boolean|i8|i16|i32|int|i64|long|u8|u16|u32|u64"
@@ -140,7 +156,7 @@ class XiniSteadyColorsTest {
     void agreeOnLookalikes() throws IOException {
         final Map<String, List<String>> flickers = new TreeMap<>();
         for (final String text : List.of("#xini 1\n" + LOOKALIKES, "#xini 1.1\n" + LOOKALIKES,
-                "#xini 1\n//! About.\n/// Of a.\na = 1\n")) {
+                "#xini 1\n//! About.\n/// Of a.\na = 1\n", DOCUMENTATION)) {
             compare("x.xini", text, new TreeMap<>(), new EnumMap<>(XiniKind.class), flickers);
         }
         compare("x.ini", LOOKALIKES, new TreeMap<>(), new EnumMap<>(XiniKind.class), flickers);

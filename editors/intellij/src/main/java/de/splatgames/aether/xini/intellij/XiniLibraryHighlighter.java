@@ -280,7 +280,7 @@ final class XiniLibraryHighlighter extends SyntaxHighlighterBase {
             }
             final XiniLibraryIndex.Token token = this.tokens.get(this.next);
             final boolean inside = token.start() <= this.start;
-            this.type = inside ? typeOf(token) : PLAIN;
+            this.type = inside ? typeOf(token) : this.isDocName(token) ? TYPES.get(XiniColors.DOC_REFERENCE) : PLAIN;
             this.end = Math.min(this.bufferEnd, inside ? token.end() : token.start());
         }
 
@@ -303,6 +303,28 @@ final class XiniLibraryHighlighter extends SyntaxHighlighterBase {
         @Override
         public int getBufferEnd() {
             return this.bufferEnd;
+        }
+
+        /**
+         * Tells whether the text from the current offset up to a token is a name that a documentation line refers
+         * to. The server gives such a name no token and the rest of its line that of a documentation comment.
+         *
+         * @param token the next token, which begins behind the current offset
+         * @return whether a token of a documentation comment stands on both sides of the text on the same line
+         */
+        private boolean isDocName(@NotNull final XiniLibraryIndex.Token token) {
+            final IElementType documentation = TYPES.get(XiniColors.DOC_COMMENT);
+            if (this.next == 0 || typeOf(token) != documentation
+                    || typeOf(this.tokens.get(this.next - 1)) != documentation
+                    || this.tokens.get(this.next - 1).end() != this.start) {
+                return false;
+            }
+            for (int offset = this.start; offset < token.start(); offset++) {
+                if (this.buffer.charAt(offset) == '\n' || this.buffer.charAt(offset) == '\r') {
+                    return false;
+                }
+            }
+            return true;
         }
     }
 }
