@@ -255,6 +255,8 @@ final class EditorFixesSweepTest {
             "fn b(x: int) -> int {\n    let mut k = x;\n    k += 1;\n    k = k * 2; // keep three\n    k\n}",
             "a: int = ${ var n = 1; n }", "a: int = ${ var n = 1; n = 2; n }", "a: int = ${ val n: int = 1; n }",
             "fn a() -> int { const n = 1; n }", "a: int = ${ var /* keep three */ n = 1; n }",
+            "a: int = ${ var mut n = 1; n = 2; n }", "a: int = ${ var (x, y) = (1, 2); x + y }",
+            "a: int = ${ val _ = 1; 2 }", "a: int = ${ var mut /* keep three */ n = 1; n += 1; n }",
             "script { enum Kind { Old, New } fn kind() -> Kind = Old; }\na = ${ kind() == Kind::New }",
             "script { enum Kind { Old, New } fn kind(k: Kind) -> int = match k { Kind::Old => 1, New => 2 }; }\n"
                     + "a: int = ${ kind(Kind::New) }",
