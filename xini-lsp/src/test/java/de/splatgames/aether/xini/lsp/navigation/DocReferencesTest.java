@@ -18,7 +18,6 @@ package de.splatgames.aether.xini.lsp.navigation;
 
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.ide.FilePosition;
-import de.splatgames.aether.nodes.ide.highlight.HighlightKind;
 import de.splatgames.aether.nodes.ide.navigation.DocumentHighlight;
 import de.splatgames.aether.nodes.ide.navigation.Hover;
 import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
@@ -279,16 +278,14 @@ final class DocReferencesTest {
     }
 
     @Test
-    @DisplayName("the names have the colors of what they name")
+    @DisplayName("the names keep the color of the comment")
     void colored() {
         final String text = "#xini 1.1\n/// See [b], [int] and [nothing].\na = 1\nb = 2\n";
         try (XiniAnalysis fixture = open(text)) {
             final var tokens = fixture.analysis().highlights(fixture.file(), null, Cancellation.none());
-            assertThat(tokens).anyMatch(token -> token.range().start() == text.indexOf("b]")
-                    && token.range().length() == 1 && token.kind().equals(HighlightKind.PROPERTY));
-            assertThat(tokens).anyMatch(token -> token.range().start() == text.indexOf("int]")
-                    && token.range().length() == 3 && token.kind().equals(HighlightKind.TYPE));
-            assertThat(tokens).noneMatch(token -> token.range().start() == text.indexOf("nothing]"));
+            for (final String name : List.of("b]", "int]", "nothing]")) {
+                assertThat(tokens).noneMatch(token -> token.range().start() == text.indexOf(name));
+            }
         }
     }
 
