@@ -16,14 +16,23 @@
 
 package de.splatgames.aether.xini.intellij;
 
+import com.intellij.platform.lsp.api.customization.LspCustomization;
 import com.intellij.platform.lsp.api.customization.LspDocumentHighlightsSupport;
+import com.intellij.platform.lsp.api.customization.LspDocumentLinkDisabled;
 import com.intellij.platform.lsp.api.customization.LspDocumentSymbolDisabled;
 import com.intellij.platform.lsp.api.customization.LspFoldingRangeDisabled;
+import com.intellij.platform.lsp.api.customization.LspHoverDisabled;
 import com.intellij.platform.lsp.api.customization.LspSelectionRangeDisabled;
 import de.splatgames.aether.xini.intellij.lang.PlatformProject;
+import de.splatgames.aether.xini.intellij.overrides.XiniOverridesServer;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Method;
+import java.util.Arrays;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -71,5 +80,47 @@ class XiniLspCustomizationTest {
         try (PlatformProject platform = new PlatformProject()) {
             assertTrue(support.shouldAskServerForDocumentHighlights(platform.file("a.xini", "a = 1\n")));
         }
+    }
+
+    @Test
+    @DisplayName("returns one support for quick fixes on every call, and both kinds of fixes are on")
+    void fixes() {
+        final XiniLspCustomization customization = new XiniLspCustomization();
+        final XiniOverridesServer.Fixes fixes =
+                assertInstanceOf(XiniOverridesServer.Fixes.class, customization.getCodeActionsCustomizer());
+
+        assertSame(fixes, customization.getCodeActionsCustomizer());
+        assertTrue(fixes.getQuickFixesSupport());
+        assertTrue(fixes.getIntentionActionsSupport());
+    }
+
+    @Test
+    @DisplayName("turns the links of the server off, because colours get lost beside them")
+    void links() {
+        assertSame(LspDocumentLinkDisabled.INSTANCE, new XiniLspCustomization().getDocumentLinkCustomizer());
+    }
+
+    @Test
+    @DisplayName("turns the hovers of the server off, because the documentation in its parts replaces them")
+    void hovers() {
+        assertSame(LspHoverDisabled.INSTANCE, new XiniLspCustomization().getHoverCustomizer());
+    }
+
+    @Test
+    @DisplayName("knows every feature the platform can switch, so that a new one is decided and not just on")
+    void features() {
+        final List<String> getters = Arrays.stream(LspCustomization.class.getMethods()).map(Method::getName)
+                .filter(name -> name.startsWith("get") && name.endsWith("Customizer")).distinct().sorted().toList();
+
+        assertEquals(List.of(
+                "getCallHierarchyCustomizer", "getCodeActionsCustomizer", "getCodeLensCustomizer",
+                "getCommandsCustomizer", "getCompletionCustomizer", "getDiagnosticsCustomizer",
+                "getDocumentColorCustomizer", "getDocumentHighlightsCustomizer", "getDocumentLinkCustomizer",
+                "getDocumentSymbolCustomizer", "getFindReferencesCustomizer", "getFoldingRangeCustomizer",
+                "getFormattingCustomizer", "getGoToDefinitionCustomizer", "getGoToTypeDefinitionCustomizer",
+                "getHoverCustomizer", "getInlayHintCustomizer", "getOnTypeFormattingCustomizer",
+                "getOptimizeImportsCustomizer", "getRenameCustomizer", "getSelectionRangeCustomizer",
+                "getSemanticTokensCustomizer", "getSignatureHelpCustomizer", "getSymbolKindCustomizer",
+                "getTypeHierarchyCustomizer", "getWorkspaceSymbolCustomizer"), getters);
     }
 }

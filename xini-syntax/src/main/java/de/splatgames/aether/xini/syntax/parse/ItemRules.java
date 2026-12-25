@@ -20,10 +20,14 @@ import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.EditDistance;
 import de.splatgames.aether.nodes.diagnostic.Label;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.lex.TokenFlags;
 import de.splatgames.aether.nodes.parse.Marker;
 import de.splatgames.aether.nodes.parse.Parser;
 import de.splatgames.aether.nodes.parse.grammar.ParserBase;
+import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.xini.syntax.diagnostic.ModifierHelp;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniModifierSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniPathSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniPreprocessSyntaxCodes;
@@ -34,8 +38,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.BitSet;
-import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Implements the line-oriented XINI configuration-item grammar.
@@ -71,11 +75,11 @@ final class ItemRules extends ParserBase<XiniKind> {
     static final int SCRIPTS_LIBRARY = 3;
 
     /**
-     * Modifier spellings in deterministic suggestion order.
+     * Words that begin a script item, which a line without a key is more likely to be than a value without {@code =}.
      */
     @NotNull
-    private static final List<String> MODIFIER_NAMES = List.of(
-            "read-only", "volatile", "secret", "final", "open", "override", "deprecated", "required", "local");
+    private static final Set<String> SCRIPT_WORDS = Set.of("check", "const", "enum", "fn", "let", "pub", "script",
+            "struct", "type", "unit", "use");
 
     /**
      * Shared physical-line and diagnostic state.
@@ -780,7 +784,10 @@ final class ItemRules extends ParserBase<XiniKind> {
         } else {
             modifiers.abandon();
         }
-        if (this.line.onLine() && this.here() == XiniKind.STRAY_TEXT) {
+        final boolean stray = this.line.onLine() && this.here() == XiniKind.STRAY_TEXT;
+        // the lexer has reported a malformed token, which says nothing about the line
+        final boolean explained = stray && !this.line.flagged();
+        if (stray) {
             if (!hadModifiers && !this.line.flagged() && this.line.text(this.line.index()).startsWith("@")) {
                 this.line.report(XiniSyntaxCodes.RESERVED_ANNOTATION,
                         XiniSyntaxCodes.RESERVED_ANNOTATION.message(), this.line.span(this.line.index()));
@@ -799,13 +806,14 @@ final class ItemRules extends ParserBase<XiniKind> {
             if (!hadModifiers && !this.line.flagged() && this.line.text(this.line.index()).startsWith("//")) {
                 final Diagnostic diagnostic = Diagnostic.builder(XiniSyntaxCodes.INVALID_NAME_CHARACTER,
                                 XiniSyntaxCodes.INVALID_NAME_CHARACTER.message(Arg.code("char", "/")))
+                        .payload(this.line.strayLine())
                         .label(Label.primary(this.line.span(this.line.index())))
                         .help("comments outside scripts start with `#` or `;`")
                         .build();
                 this.line.report(this.line.startsDocLine()
                         ? diagnostic.toBuilder().help("documentation comments need `#xini 1.1`").build() : diagnostic);
             } else {
-                this.line.reportStray("a key");
+                this.line.reportStray("a key", this.line.strayLine());
             }
             do {
                 this.bump();
@@ -829,7 +837,8 @@ final class ItemRules extends ParserBase<XiniKind> {
             } else {
                 this.line.reportExpected(hadModifiers ? "a key" : "a section, an entry or a comment");
             }
-        } else if (!this.modifierUnterminated) {
+        } else if (!this.modifierUnterminated && !explained) {
+            // text that cannot stand here is one mistake, and that nothing follows it is no second one
             this.line.reportExpected(hadModifiers ? "a key" : "a section, an entry or a comment");
         }
         boolean junk = false;
@@ -954,6 +963,101 @@ final class ItemRules extends ParserBase<XiniKind> {
     }
 
     /**
+     * Returns the help for a word before a key or section that is no modifier.
+     *
+     * <p>The question for a near modifier is asked only when the line loads with that modifier in place of the word:
+     * the word is the only one before one key, the arguments fit, and the value is there or missing as the modifier
+     * wants it. Otherwise the help is the shape of a line. The line is read once, up to its first {@code =}.
+     *
+     * <p>The question for {@code secret} is asked only together with the change to it. A shortened report never repeats
+     * that question.
+     *
+     * @param word word as written
+     * @param change modifier that the change of the diagnostic writes, or {@code null} for none
+     * @param wordIndex raw token index of the word
+     * @param arguments whether an argument list follows directly
+     * @return text of the help
+     * @since 0.2.0
+     */
+    @NotNull
+    private String modifierHelp(@NotNull final String word, @Nullable final String change, final int wordIndex,
+                                final boolean arguments) {
+        final String near = "secret".equals(change) ? change : ModifierHelp.nearest(word);
+        final String modifier = this.seenModifiers == 0 ? near : null;
+        if (modifier == null || (arguments ? !modifier.equals("deprecated") && !modifier.equals("open")
+                : modifier.equals("deprecated"))) {
+            return ModifierHelp.LINE_SHAPE;
+        }
+        int index = this.line.nextOnLine(wordIndex);
+        if (arguments) {
+            final int closing = this.argumentsEnd(index, modifier.equals("open"));
+            if (closing < 0) {
+                return ModifierHelp.LINE_SHAPE;
+            }
+            index = this.line.nextOnLine(closing);
+        }
+        final boolean valueless = modifier.equals("required");
+        if (index >= 0 && "[".equals(this.line.text(index))) {
+            return valueless ? ModifierHelp.LINE_SHAPE : ModifierHelp.question(modifier);
+        }
+        boolean name = false;
+        boolean typed = false;
+        for (; index >= 0; index = this.line.nextOnLine(index)) {
+            final XiniKind kind = this.line.kindAt(index);
+            if (kind == XiniKind.EQUALS) {
+                return valueless || !(name || typed) ? ModifierHelp.LINE_SHAPE : ModifierHelp.question(modifier);
+            }
+            if (typed) {
+                continue;
+            }
+            typed = name && kind == XiniKind.COLON;
+            final boolean segment = kind == XiniKind.KEY_TEXT || kind == XiniKind.STRING || kind == XiniKind.RAW_STRING;
+            if (name && segment) {
+                return ModifierHelp.LINE_SHAPE;
+            }
+            name = segment;
+        }
+        return valueless && typed ? ModifierHelp.question(modifier) : ModifierHelp.LINE_SHAPE;
+    }
+
+    /**
+     * Finds the end of an argument list that a modifier accepts.
+     *
+     * <p>{@code deprecated} takes one quoted message. {@code open} takes module names and quoted file names with commas
+     * between them. The rules are those of {@link #modifier(int)}; a quoted text must also have content, and one with
+     * an escape is left alone, because its content is checked after parsing.
+     *
+     * @param opening raw token index of the opening parenthesis
+     * @param targets whether the list is one of {@code open}
+     * @return raw token index of the closing parenthesis, or {@code -1} when the modifier refuses the list
+     * @since 0.2.0
+     */
+    private int argumentsEnd(final int opening, final boolean targets) {
+        int index = opening;
+        do {
+            index = this.line.nextOnLine(index);
+            final XiniKind kind = index < 0 ? null : this.line.kindAt(index);
+            if (kind == XiniKind.STRING || kind == XiniKind.RAW_STRING) {
+                final String text = this.line.text(index);
+                if (text.length() <= 2 || kind == XiniKind.STRING && text.indexOf('\\') >= 0) {
+                    return -1;
+                }
+            } else if (kind != XiniKind.KEY_TEXT || !targets) {
+                return -1;
+            }
+            index = this.line.nextOnLine(index);
+            while (kind == XiniKind.KEY_TEXT && index >= 0 && this.line.kindAt(index) == XiniKind.DOT) {
+                final int part = this.line.nextOnLine(index);
+                if (part < 0 || this.line.kindAt(part) != XiniKind.KEY_TEXT) {
+                    return -1;
+                }
+                index = this.line.nextOnLine(part);
+            }
+        } while (targets && index >= 0 && this.line.kindAt(index) == XiniKind.COMMA);
+        return index >= 0 && this.line.kindAt(index) == XiniKind.R_PAREN ? index : -1;
+    }
+
+    /**
      * Parses and remaps one contextual modifier with its optional argument list.
      *
      * <p>Recovery may consume malformed arguments only before {@code recoveryLimit}. Script-item recognition has
@@ -975,7 +1079,7 @@ final class ItemRules extends ParserBase<XiniKind> {
         if (keyword == null) {
             if (this.line.reportUnknownModifierOnce()) {
                 final String excerpt = this.line.excerpt(wordIndex, wordIndex);
-                final String suggestion = EditDistance.bestMatch(word, MODIFIER_NAMES);
+                final String suggestion = EditDistance.bestMatch(word, ModifierHelp.MODIFIERS);
                 final Diagnostic.Builder builder = Diagnostic.builder(XiniModifierSyntaxCodes.UNKNOWN_MODIFIER,
                                 XiniModifierSyntaxCodes.UNKNOWN_MODIFIER.message(Arg.code("word", excerpt)))
                         .label(Label.primary(this.line.span(wordIndex)));
@@ -983,20 +1087,24 @@ final class ItemRules extends ParserBase<XiniKind> {
                         : builder.suggestReplace(this.line.span(wordIndex), suggestion,
                                 "a modifier with a similar name exists");
                 final int next = this.line.nextOnLine(wordIndex);
+                if (suggestion == null && this.isKeyBeforeValue(word, next)) {
+                    final Span name = this.line.span(wordIndex);
+                    final Diagnostic.Builder _ = suggested.suggest(TextFixes.likely("Write `=` between key and value",
+                            TextEdit.replace(Span.of(name.unit(), name.end(), this.line.span(next).start()), " = ")));
+                }
                 final boolean unit = word.equals("unit") || (word.equals("pub") && next >= 0
                         && this.line.kindAt(next) == XiniKind.KEY_TEXT && this.line.text(next).equals("unit"));
                 final Diagnostic.Builder completed = word.equals("fn")
                         ? suggested.help("a function needs a parameter list: `fn name() = ...`")
-                        : unit ? suggested.help("a unit declaration needs a body: `unit Ticks { t = 1 }`") : suggested;
+                        : unit ? suggested.help("a unit declaration needs a body: `unit Ticks { t = 1 }`")
+                        : suggested.help(this.modifierHelp(word, suggestion, wordIndex, arguments));
                 this.line.report(completed.build());
             }
             this.bump();
         } else {
             final int mask = 1 << (keyword.ordinal() - XiniKind.READ_ONLY.ordinal());
             if ((this.seenModifiers & mask) != 0) {
-                this.line.report(XiniModifierSyntaxCodes.REPEATED_MODIFIER,
-                        XiniModifierSyntaxCodes.REPEATED_MODIFIER.message(Arg.code("name", word)),
-                        this.line.span(wordIndex));
+                this.repeatedModifier(word, wordIndex, arguments);
             }
             this.seenModifiers |= mask;
             if (keyword == XiniKind.DEPRECATED && !arguments) {
@@ -1186,6 +1294,55 @@ final class ItemRules extends ParserBase<XiniKind> {
             this.bump();
         } while (this.line.onLine());
         this.complete(error, XiniKind.ERROR);
+    }
+
+    /**
+     * Reports whether a line looks like a key and its value with nothing between them.
+     *
+     * @param word the first word that is no modifier
+     * @param next token index of what follows on the line, or a negative number
+     * @return {@code true} if one value follows, and neither {@code =} nor {@code :} is on the line
+     */
+    private boolean isKeyBeforeValue(@NotNull final String word, final int next) {
+        if (next < 0 || SCRIPT_WORDS.contains(word)) {
+            return false;
+        }
+        final char first = this.line.text(next).charAt(0);
+        final boolean closed = first == '"' || first == '\'' || first == '[' || first == '{';
+        int end = -1;
+        for (int index = next; index >= 0; index = this.line.nextOnLine(index)) {
+            final XiniKind kind = this.line.kindAt(index);
+            if (kind == XiniKind.EQUALS || kind == XiniKind.COLON) {
+                return false;
+            }
+            // a second word could as well be the key, as in `int port 80`
+            if (!closed && (end >= 0 && this.line.span(index).start() != end
+                    || this.line.text(index).strip().chars().anyMatch(Character::isWhitespace))) {
+                return false;
+            }
+            end = this.line.span(index).end();
+        }
+        return true;
+    }
+
+    /**
+     * Reports a modifier that the line already has.
+     *
+     * @param word modifier spelling
+     * @param index token index of the word
+     * @param arguments whether an argument follows, which can differ from the first one
+     */
+    @SuppressWarnings("CheckReturnValue")
+    private void repeatedModifier(@NotNull final String word, final int index, final boolean arguments) {
+        final Span span = this.line.span(index);
+        final Diagnostic.Builder builder = Diagnostic.builder(XiniModifierSyntaxCodes.REPEATED_MODIFIER,
+                XiniModifierSyntaxCodes.REPEATED_MODIFIER.message(Arg.code("name", word))).primary(span, null);
+        final int next = this.line.nextOnLine(index);
+        if (!arguments && next >= 0) {
+            builder.suggest(TextFixes.certain("Remove repeated modifier", TextEdit.delete(
+                    Span.of(span.unit(), span.range().start(), this.line.span(next).range().start()))));
+        }
+        this.line.report(builder.build());
     }
 
     /**

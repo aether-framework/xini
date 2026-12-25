@@ -173,8 +173,9 @@ final class LibraryParseTest {
     void headerLines() {
         assertThat(ScriptParseSupport.library(FILE).diagnostics()).isEmpty();
         assertThat(ScriptParseSupport.library(FILE).tree().text()).isEqualTo(FILE);
+        // the empty documentation line has nothing but the text that cannot stand there, which is one mistake
         assertThat(ScriptParseSupport.parse(FILE).diagnostics()).containsExactly(
-                "XINI0052@30..33", "XINI0029@58..61", "XINI0031@69..75", "XINI0029@77..80", "XINI0031@80..80",
+                "XINI0052@30..33", "XINI0029@58..61", "XINI0031@69..75", "XINI0029@77..80",
                 "XINI0029@81..84", "XINI0031@88..91", "XINI2100@136..137");
         assertThat(ScriptParseSupport.library("k = 1\n#![stable]\n").diagnostics())
                 .containsExactly("XINI0052@6..9");
@@ -443,7 +444,7 @@ final class LibraryParseTest {
             '#[a(b = 1)] type T;' | XINI2100@17..18
             '#[a(b = "x" c)] type T;' | XINI2100@21..22
             '#[a(1 = "x")] type T;' | XINI2100@13..14
-            '#[a(] type T;' | XINI2100@12..13
+            '#[a(] type T;' | XINI2100@13..14
             'type T<>;' | XINI2100@16..17
             'type T<U,>;' | XINI2100@18..19
             'type T<U: >;' | XINI2100@19..20

@@ -83,11 +83,13 @@ final class XiniScriptSyntaxCodesTest {
         assertAll(
                 () -> assertThat(XiniScriptSyntaxCodes.TEXT_AFTER_COMPUTED_VALUE.message().toPlainString())
                         .isEqualTo("a computed value must be the whole value; unexpected text after `}`"),
-                () -> assertThat(XiniScriptSyntaxCodes.SEMICOLON_IN_LINE_BODY.message().toPlainString())
-                        .isEqualTo("`;` in a single-expression body; use a `{ }` body for statements"),
+                () -> assertThat(XiniScriptSyntaxCodes.SEMICOLON_IN_LINE_BODY.message(
+                                Arg.text("problem", "is not needed here; remove it")).toPlainString())
+                        .isEqualTo("`;` is not needed here; remove it"),
                 () -> assertThat(XiniScriptSyntaxCodes.SCRIPTS_WILL_NOT_RUN.message(
-                                Arg.number("n", 2), Arg.text("reason", "execution is denied")).toPlainString())
-                        .isEqualTo("this file contains 2 script forms that will not run: execution is denied"),
+                                Arg.text("scripts", "2 scripts"),
+                                Arg.text("reason", "execution is denied")).toPlainString())
+                        .isEqualTo("2 scripts in this file will not run: execution is denied"),
                 () -> assertThat(XiniScriptSyntaxCodes.UNEXPECTED_CHARACTER.message(
                                 Arg.code("char", "$")).toPlainString())
                         .isEqualTo("unexpected character `$` in a script"),
@@ -103,7 +105,7 @@ final class XiniScriptSyntaxCodesTest {
                 () -> assertThat(XiniScriptSyntaxCodes.CHAINED_COMPARISON.message().toPlainString())
                         .isEqualTo("comparison operators cannot be chained"),
                 () -> assertThat(XiniScriptSyntaxCodes.MISSING_TAIL_EXPRESSION.message().toPlainString())
-                        .isEqualTo("the body of a computed value must end with an expression"),
+                        .isEqualTo("this block gives no value; its last line must be a value"),
                 () -> assertThat(XiniScriptSyntaxCodes.RETURN_OUTSIDE_FUNCTION.message().toPlainString())
                         .isEqualTo("`return` outside of a function"),
                 () -> assertThat(XiniScriptSyntaxCodes.JUMP_OUTSIDE_LOOP.message().toPlainString())

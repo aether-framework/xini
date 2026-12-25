@@ -52,10 +52,9 @@ import java.util.Objects;
  * sites carry the {@code declaration} modifier, units of built-in types {@code defaultLibrary}. Keys, sections and
  * modifiers keep the tokens of the syntax pass, as do attributes such as {@code @deprecated}, which are one
  * {@code decorator}. A key read through {@code self} or {@code root} is a {@code property} on the key's name; a field
- * is a {@link #FIELD} token, except in a shorthand, where the name keeps the kind of the local it stands for.
- * Nothing is emitted inside a masked range, a secret script or an inactive branch, which the diagnostics already grey.
- * Only the load of the requesting document is read. A text of the standard library is no configuration file; its
- * names come from its own syntax tree.
+ * is a {@link #FIELD} token, except in a shorthand, where the name keeps the kind of the local it stands for. Nothing
+ * is emitted inside an inactive branch, which the diagnostics already grey. Only the load of the requesting document
+ * is read. A text of the standard library is no configuration file; its names come from its own syntax tree.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -134,17 +133,17 @@ public final class XiniSemanticTokens implements HighlightProvider {
             final Cancellation cancellation = context.cancellation();
             if (load == null) {
                 SyntaxPaint.paint(context.syntax().tree().root(), range, XiniHighlighting.CLASSIFIER,
-                        SecretView.ofSyntax(context.unit().id(), context.syntax().tree().root(), cancellation),
                         AnnotationNames.NONE, List.of(), false, sink, cancellation);
                 return;
             }
             final SiteIndex index = load.index(load.document());
             final XiniDocument document = index.document();
-            SyntaxPaint.paint(context.syntax().tree().root(), range, XiniHighlighting.CLASSIFIER, index.secrets(),
+            SyntaxPaint.paint(context.syntax().tree().root(), range, XiniHighlighting.CLASSIFIER,
                     QuantitySites.names(load.load(), load.document()), inactive(load),
                     document != null && document.options().docComments(), sink, cancellation);
             int steps = 0;
             Span read = null;
+            Span value = null;
             for (final Site site : index.all()) {
                 if (++steps % POLL_INTERVAL == 0) {
                     cancellation.checkCancelled();
@@ -153,9 +152,14 @@ public final class XiniSemanticTokens implements HighlightProvider {
                     read = site.span();
                 } else if (site instanceof Site.KeyWrite && site.span().equals(read)) {
                     continue;
+                } else if (site instanceof Site.KeyValue) {
+                    value = site.span();
+                } else if (site instanceof Site.VariantName && site.span().equals(value)) {
+                    // a written value keeps the colour of a value, which the editor shows before the server answers
+                    continue;
                 }
                 final HighlightKind kind = kind(site);
-                if (kind == null || index.secrets().opaque(site.span().start(), site.span().end())) {
+                if (kind == null) {
                     continue;
                 }
                 final TextRange placed = load.ownRange(site.nameSpan());
@@ -165,7 +169,7 @@ public final class XiniSemanticTokens implements HighlightProvider {
                 }
                 sink.token(placed, kind, modifiers(site));
                 final Span amount = amount(site);
-                if (amount != null && !index.secrets().opaque(amount.start(), amount.end())) {
+                if (amount != null) {
                     final TextRange number = load.ownRange(amount);
                     if (number != null && !number.isEmpty() && number.end() <= context.text().length()
                             && (range == null || number.end() > range.start() && number.start() < range.end())) {
@@ -185,7 +189,7 @@ public final class XiniSemanticTokens implements HighlightProvider {
     @NotNull
     private static List<TextRange> inactive(@NotNull final NavigationLoad load) {
         final XiniEditorLoad model = load.load();
-        final XiniDocument root = model.isLoaded() ? model.graph().root() : null;
+        final XiniDocument root = model.isLoaded() ? model.own() : null;
         if (root == null) {
             return List.of();
         }

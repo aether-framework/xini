@@ -29,6 +29,7 @@ The first build reaches these hosts over HTTPS; a firewall must let them through
 | `plugins.gradle.org` | plugin portal metadata |
 | `plugins-artifacts.gradle.org` | POMs, module files and jars of the IntelliJ Platform Gradle Plugin |
 | `repo.maven.apache.org` | JUnit, Kotlin and other transitive libraries |
+| `cache-redirector.jetbrains.com` | the test framework of the platform and its libraries |
 | `www.jetbrains.com`, `jb.gg`, `data.services.jetbrains.com` | JetBrains product-release metadata |
 | `download.jetbrains.com`, `download-cdn.jetbrains.com` | the IntelliJ IDEA 2026.2 distribution |
 
@@ -51,10 +52,19 @@ Then test and build the plugin from this directory:
 ./gradlew test ideCheck buildPlugin
 ```
 
-The server jar has to exist first, also for `test`. `ideCheck` starts the IDE without a window, opens two projects below
-`build/ide-check` and looks at the library in them. It takes about a minute and ends after three in any case.
+The server jar has to exist first, also for `test`, which prints a line for each class when it is done. `ideCheck` starts
+IDEs without a window, opens projects below `build/ide-check` and looks at what the plugin does in them. It has five
+parts, each with an IDE and a folder of its own: `ideCheckCompletion`, `ideCheckNavigation`, `ideCheckView`,
+`ideCheckLibrary` and `ideCheckEditing` also run alone. A part takes about a minute, two run at the same time, and
+`-PidesAtOnce=1` to `5` changes that; an IDE needs up to 2 GB of memory. A part ends after three minutes in any case. It
+names the step that stands still, and after the first failure it waits only a little longer for all others.
+On a slow or shared machine, `-Ppatience=5` multiplies its time limits; the value is a whole number from 1 to 20.
 The IDE sometimes receives the server's colours of a file and does not paint them. Where the check misses them, it opens
-the file once more and prints how often it had to; more than one time in ten fails the check.
+the file once more and prints how often it had to; more than one time in ten fails the check. Patience allows more of
+both.
+
+The workflow `.github/workflows/editors.yml` runs the same three tasks for each pull request and keeps the archive for
+seven days.
 
 The installable archive is `build/distributions/xini-intellij-0.2.0.zip`. In an IDE, choose **Install Plugin from
 Disk** and select that archive. After the first successful build, use `./gradlew --offline test buildPlugin`.
@@ -127,12 +137,72 @@ project must be trusted before the platform starts the server.
 ## Supported features
 
 The IntelliJ 2026.2 client shows the XINI server's diagnostics, semantic highlighting, quick documentation on hover, go
-to declaration, find usages, the occurrences of the name under the caret, and whole-file or selection reformatting. The
-server does not provide completion, rename or code actions.
+to declaration, find usages, the occurrences of the name under the caret, completion, the parameters of a call, quick
+fixes, rename, and whole-file or selection reformatting.
+
+Every way to format a file goes through `XiniFormattingService`, which sends the text in the request `xini/format`. The
+platform itself would ask only a server that registers formatting for the file while it runs, and report every other
+file as formatted.
+
+The platform renames through a server only in files without a language of their own. `XiniRenameSupport` allows it in
+XINI files as well, and `XiniRenameHandler` stands in front of it: it asks the server which files a rename would change.
+If one of them is read-only, in an excluded folder or not part of the project, nothing is renamed and a message names
+that file. Without a server the message says so. The platform shows the reason when the server refuses a new name.
+
+*Go to declaration* on a declared name shows its uses. The server names no place for a declaration, so
+`XiniDeclarations` tells the platform which names in the tree are declared where they stand, and `XiniUsageSearcher`
+asks the server for the uses. While the server starts, the search waits, and `XiniStartingNavigation` repeats the way
+from a use to its declaration as soon as the server answers, and takes away the platform's message that there is none.
+`XiniServerFiles` knows which files the server was told about. When a question cannot be asked or gets no answer, a
+message gives the reason, at once for a file that is not part of the project.
+
+Where the server knows a place, that place wins: a key that overrides another one leads to that key. Declared names in
+library texts lead nowhere, and neither do the names of `#define`, whose uses the server does not list.
+
+The quick fixes come from the platform without code of the plugin. The platform asks for the fixes of one message at a
+time, so the server's action for the whole file, `source.fixAll`, does not appear.
+
+The plugin adds little to completion and the parameters of a call: the platform asks the server and shows its answer.
+The platform ignores where the server's edit ends, and it writes the further edits, such as a `use` line, once for each
+caret. `XiniItemInsertion` corrects both when a suggestion is accepted, and opens the list again after a folder in an
+include path. `XiniAcceptingCharacters` keeps a space and `=` from accepting a suggestion. `XiniEnterInList` breaks the
+line when Enter accepts a word that is complete already, unless the suggestion adds something or was chosen by hand, and
+when a list opened by itself behind `=`, `,` or an opening bracket and nothing was typed for it. `XiniGotoSuper` leads
+from an overriding key to the overridden one, like *Go to super* in Java. The plugin turns the server's document links
+off: *Go to definition* opens the same files, and the platform can lose the colours of a file when it draws links as
+well.
+
+The plugin closes typed brackets itself. The platform counts the brackets of the whole file, and in an unfinished file the
+count is wrong. `XiniBracketLayout` decides by the layout instead: a closing bracket below belongs to the typed one only
+if it stands at the indentation of its line, with nothing but deeper lines between.
 
 The structure view, the breadcrumbs, the sticky lines and the folds come from the plugin's own reading of the file, so
 they also cover the functions in scripts and work before the server has started. The plugin turns the server's document
 symbols and folding ranges off, so no part appears twice.
+
+The documentation of a name looks like that of Java: what holds it, the declaration in the colours of the file, the
+comment, then the facts beside grey labels and the file. A click on the place, a type or the file leads there. The server sends the
+parts with its own request `xini/documentation`, `XiniPage` reads them, and `XiniPageHtml` lays them out with the elements
+and colours of the platform, so the plugin turns the server's hovers off. `XiniPages` waits at most 300 ms for an answer
+and adds the places that override a key, which the icons in the gutter know already. While the key for *Go to
+declaration* is held, the small hint shows the declaration alone; `XiniUses` finds it, because the platform asks a
+server only when an action runs.
+
+Icons in the gutter mark the keys that override an entry of another place and those that are overridden, like the icons
+of overriding methods in Java. The answers come from the server's own request `xini/keyOverrides`, which
+`XiniOverridesServer` declares, together with `xini/documentation` for the documentation and with `xini/uses` and
+`xini/renameFiles` for the uses and the rename. It is the only class of the plugin that names the types with which the
+IDE speaks the protocol: the platform takes such an interface in no other form, and `PluginSourcesTest` keeps them out
+of every other class. `XiniOverridesService` asks in the background, for the files that are shown only, and once after a
+pause of 0.7 seconds, however many keys were pressed. Until the next answer the icons move with their lines.
+
+When a file is read again from the disk without a difference, the platform counts a new version of its text and tells the
+server nothing. It would then drop every message, which is about the version before. `XiniReloadedFiles` notices such a
+change and sends `xini/publishAgain`, after which the server sends the messages without a version, and quick fixes and
+renames too. The platform would refuse a fix that the server made before it read this request, so the plugin waits up to
+half a second for the answer before the IDE asks for fixes, and never on the thread that draws the IDE. The list of
+intentions at the caret does not wait, because IntelliJ IDEA 2026.2 asks for it under a lock that this thread needs too.
+After the answer the plugin sends `xini/readAgain`, with which the server looks for included files that changed.
 
 The types, functions and methods that XINI brings along are declared in texts that exist in no directory. The server
 names them by addresses such as `xini:prelude/collections/list`, and the plugin opens such an address as a read-only
@@ -159,7 +229,7 @@ brackets are links in library texts, where the index knows the declaration. The 
 ## The tree of a file
 
 XINI files have a language of their own in the IDE. `XiniParserDefinition` builds their tree with XINI's parser, so it
-has the parser's nodes, tokens and ranges, also for a broken file. The elements have no names, references or errors:
+has the parser's nodes, tokens and ranges, also for a broken file. The elements have no references or errors:
 problems, declarations, usages and the colours of names come from the language server, and each appears once.
 `XiniSemanticTokensSupport` asks for the server's colours, which the platform otherwise leaves out for a file with a
 language of its own. The IDE checks the spelling of comments; keys and values are not checked.
@@ -168,12 +238,21 @@ The tree is built in the background after an edit. While you type, the editor ne
 `XiniEditorLexer` can start again at the beginning of each line, also inside a script, and the editor stops reading as
 soon as the tokens after the change are the old ones.
 
+## Problems
+
+The language server finds the problems, and `XiniOverridesServer.Problems` gives them the look that Java gives its own.
+`XiniProblems` lists the codes for a name that leads nowhere, such as a type, a key, a unit or an included file: these
+have the colour scheme's entry for an unknown symbol, and other errors have the wavy line. What is unused is grey and
+what is deprecated is struck through; the server marks both. A new code for a name that is not found belongs into the
+list.
+
 ## Colours
 
 A file has colours from two sources. `XiniLexerColors` gives each kind of token its colour at once and while you type:
 keys, sections, values, numbers, comments, keywords, directives and operators. It needs no server. The server adds the
 names in scripts, the types and the units, because only it knows what a name stands for; until it answers they have the
-plain text colour.
+plain text colour. A built-in type behind a colon or an arrow, as in `n: int`, has its colour at once, also in the
+examples of a documentation, which no server colours.
 
 Both sources use the same words, such as `property` for a key, and `XiniColors` turns a word into a colour. So nothing
 changes its colour when the answer arrives. `XiniLexerColorsTest` compares every kind with the table inside the bundled

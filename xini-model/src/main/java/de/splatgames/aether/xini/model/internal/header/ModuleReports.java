@@ -28,6 +28,7 @@ import de.splatgames.aether.xini.model.load.XiniSourceGraph;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 /**
  * Builds module-name diagnostics with bounded source text and both conflict sites.
@@ -39,6 +40,12 @@ import java.util.Objects;
  * @since 0.1.0
  */
 final class ModuleReports {
+
+    /**
+     * Paths that a message can show inside single quotes without an escape or a cut.
+     */
+    @NotNull
+    private static final Pattern PLAIN_PATH = Pattern.compile("[A-Za-z0-9_./-]{1,60}");
 
     /**
      * Prevents construction of the static report factory.
@@ -92,7 +99,7 @@ final class ModuleReports {
      *
      * @param conflict validated ordered conflict
      * @param graph source graph that owns both entries
-     * @return a new diagnostic with the later entry as its primary site
+     * @return a new diagnostic with the second entry as its primary site
      * @throws NullPointerException if an argument is {@code null}
      */
     @NotNull
@@ -104,14 +111,16 @@ final class ModuleReports {
         final ModuleTable.Entry second = conflict.second();
         final ModuleName firstName = Objects.requireNonNull(first.name(), "first name");
         final ModuleName secondName = Objects.requireNonNull(second.name(), "second name");
+        final boolean stranger = ModuleTable.isModuleFile(first.resource())
+                && !ModuleTable.isModuleFile(second.resource());
         final Diagnostic.Builder builder = switch (conflict.kind()) {
             case DUPLICATE_NAME -> Diagnostic.builder(XiniModuleCodes.DUPLICATE_MODULE_NAME,
                             XiniModuleCodes.DUPLICATE_MODULE_NAME.message(
                                     Arg.code("name", ModelReports.bounded(secondName.text()))))
                     .primary(Objects.requireNonNull(second.nameSpan(), "second name span"),
-                            "second file with this name")
+                            stranger ? "not a file of this module" : "second file with this name")
                     .secondary(Objects.requireNonNull(first.nameSpan(), "first name span"),
-                            "first file with this name");
+                            stranger ? "the `module.xini` of the module" : "first file with this name");
             case CASE_ONLY -> Diagnostic.builder(XiniModuleCodes.MODULE_NAMES_DIFFER_BY_CASE,
                             XiniModuleCodes.MODULE_NAMES_DIFFER_BY_CASE.message(
                                     Arg.code("a", ModelReports.bounded(secondName.text())),
@@ -123,11 +132,38 @@ final class ModuleReports {
         ModelReports.enteringNote(builder, second.resource(), graph);
         ModelReports.enteringNote(builder, first.resource(), graph);
         final String help = switch (conflict.kind()) {
-            case DUPLICATE_NAME -> "a name must be unique in one load; remove one include or rename one file";
+            case DUPLICATE_NAME -> duplicateHelp(first, second);
             case CASE_ONLY -> "module names are compared exactly; use one spelling for one module and distinct names "
                     + "otherwise";
         };
         final Diagnostic.Builder _ = builder.help(help);
         return builder.build();
+    }
+
+    /**
+     * Says how a file with a taken name becomes part of the module, or what else ends the conflict.
+     *
+     * @param first entry that stands for the name
+     * @param second reported entry
+     * @return help text with at most one short relative path
+     */
+    @NotNull
+    private static String duplicateHelp(@NotNull final ModuleTable.Entry first,
+                                        @NotNull final ModuleTable.Entry second) {
+        if (!ModuleTable.isModuleFile(first.resource())) {
+            return "remove one include or give one file another module name; a module of several files has a "
+                    + "`module.xini` that includes the others";
+        }
+        if (ModuleTable.isModuleFile(second.resource())) {
+            return "a module has one `module.xini`; remove one include or give one of the two another module name";
+        }
+        final String path = ModuleTable.pathFromModuleFile(first.resource(), second.resource());
+        if (path == null) {
+            return "the files of a module lie in the folder of its `module.xini` or below; move this file there and "
+                    + "include it, or give it another module name";
+        }
+        return PLAIN_PATH.matcher(path).matches()
+                ? "add `#include '" + path + "'` to `module.xini`, or give this file another module name"
+                : "include this file in `module.xini`, or give it another module name";
     }
 }

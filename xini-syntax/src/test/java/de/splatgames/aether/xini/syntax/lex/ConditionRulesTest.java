@@ -56,9 +56,10 @@ final class ConditionRulesTest {
         }
 
         assertThat(observed).containsExactly(
-                "KW_IF Line[header=true]", "WHITESPACE Condition[spaced=false]",
+                "KW_IF Line[header=true, cuts=0, groups=0]", "WHITESPACE Condition[spaced=false]",
                 "IDENT Condition[spaced=true]", "WHITESPACE Condition[spaced=false]",
-                "HASH_COMMENT Condition[spaced=true]", "NEWLINE Condition[spaced=false]", "EOF Line[header=true]");
+                "HASH_COMMENT Condition[spaced=true]", "NEWLINE Condition[spaced=false]",
+                "EOF Line[header=true, cuts=0, groups=1]");
     }
 
     @Test
@@ -94,9 +95,9 @@ final class ConditionRulesTest {
         final TokenBuffer nonAscii = LexerSupport.xiniTokens("#if  \n");
 
         assertThat(LexerSupport.diagnostics(dollar))
-                .isEqualTo("XINI1720@4..5 invalid condition: unexpected character `$`");
+                .isEqualTo("XINI1720@4..5 this condition is not valid: unexpected character `$`");
         assertThat(LexerSupport.diagnostics(nonAscii))
-                .isEqualTo("XINI1720@4..5 invalid condition: unexpected character U+00A0");
+                .isEqualTo("XINI1720@4..5 this condition is not valid: unexpected character U+00A0");
     }
 
     @Test
@@ -150,7 +151,7 @@ final class ConditionRulesTest {
         final TokenBuffer tokens = LexerSupport.xiniTokens("#if A // a\\{b}\n");
 
         assertThat(LexerSupport.diagnostics(tokens))
-                .isEqualTo("XINI1720@6..7 invalid condition: "
+                .isEqualTo("XINI1720@6..7 this condition is not valid: "
                         + "a comment on a directive line starts with `;` or `#` after a blank");
     }
 }

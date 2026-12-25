@@ -54,7 +54,7 @@ public enum XiniTypeCodes implements CodeDeclaration {
      * Reports a value whose kind differs from its declared type.
      */
     TYPE_MISMATCH(CodeSpec.of("XINI1102", Severity.ERROR, "value of another type than declared",
-            "{key} expects {type}, found {kind} {text}")),
+            "{text} is {kind}, but {key} needs {type}")),
     /**
      * Reports a value outside the inclusive range of its declared type.
      */
@@ -75,7 +75,7 @@ public enum XiniTypeCodes implements CodeDeclaration {
      * Reports an empty value under a declared type.
      */
     EMPTY_TYPED_VALUE(CodeSpec.of("XINI1107", Severity.ERROR, "empty value under a declared type",
-            "empty value for {key} of type {type}")),
+            "{key} has no value, but needs {type}")),
     /**
      * Reports two declarations of one path with different types.
      */
@@ -163,12 +163,20 @@ public enum XiniTypeCodes implements CodeDeclaration {
      * Reports an invalid ordering or fraction position in a unit literal.
      */
     MALFORMED_UNIT_LITERAL(CodeSpec.of("XINI1130", Severity.ERROR,
-            "malformed unit literal", "malformed unit literal {text}: {reason}")),
+            "malformed unit literal", "{text} is not a valid amount: {reason}")),
     /**
      * Reports a qualified quantity type name whose declaration carries no {@code pub}.
      */
     QUANTITY_NOT_PUBLIC(CodeSpec.of("XINI1132", Severity.ERROR, "quantity type that is not public",
             "quantity type {name} is private to {module}")),
+    /**
+     * Reports a quantity type name that two files of one module both declare.
+     *
+     * @since 0.2.0
+     */
+    QUANTITY_DECLARED_IN_MODULE(CodeSpec.of("XINI1133", Severity.ERROR,
+            "quantity type declared in two files of one module",
+            "quantity type {name} is already declared in another file of module {module}")),
     /**
      * Warns that public visibility is declared in a file that has no module name.
      */

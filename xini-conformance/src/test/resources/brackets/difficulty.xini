@@ -1,0 +1,49 @@
+#xini 1.1
+#module skyharbor.rules
+#scripts allow
+#include 'units.xini'
+
+script {
+    use skyharbor.units::Ticks;
+    use skyharbor.units::Health;
+
+    // Nobody waits less than a second or longer than two minutes, whatever the
+    // difficulty and the zone say.
+    const MIN_RESPAWN: Ticks = 1sec;
+    const MAX_RESPAWN: Ticks = 2minute;
+    // Every fifth kill in a row pays a bonus.
+    const STREAK_STEP: int = 5;
+
+    const S: Health = 1hb;
+
+    type ZoneName = string;
+
+    enum Difficulty { Peaceful, Normal, Hard, Nightmare }
+
+    impl Difficulty {
+        // How much longer a player waits to respawn, in percent of the base time.
+        fn respawn_percent(self) -> long {
+            match self {
+                Difficulty::Peaceful => 50L,
+                Difficulty::Normal => 100L,
+                Difficulty::Hard => 150L,
+                Difficulty::Nightmare => 200L,
+            }
+        }
+
+        fn respawn_full(test : long) -> long { test }
+
+        // Harder games pay more coins.
+        fn reward_percent(self) -> int {
+            match self {
+                Difficulty::Peaceful => 50,
+                Difficulty::Normal => 100,
+                Difficulty::Hard | Difficulty::Nightmare => 175,
+            }
+        }
+    }
+}
+
+[game]
+percent: long = ${ Difficulty::Hard.respawn_percent() }
+coins: int = ${ Difficulty::Hard.reward_percent() }

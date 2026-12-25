@@ -191,7 +191,7 @@ final class BuiltInDefinitionTest {
         final String text = "#xini 1\n#scripts allow\nscript { extern clock; fn f() -> offsetdatetime = clock::now();\n"
                 + "fn g(v: Value) -> long { match v { Value::Int(n) => n, _ => 0L } } }\n";
         try (XiniAnalysis fixture = withLibrary(text)) {
-            assertTarget(fixture, definition(fixture, text.indexOf("now()")), "xini:clock",
+            assertTarget(fixture, definition(fixture, text.indexOf("now()")), "xini:clock/time",
                     "pub fn now() -> offsetdatetime;", "now");
             assertThat(definition(fixture, text.indexOf("Int(n)"))).singleElement().satisfies(target -> {
                 final String library = library("xini:prelude/config/value");
@@ -232,8 +232,8 @@ final class BuiltInDefinitionTest {
             final Hover hover = hover(fixture, caret);
             assertThat(hover).isNotNull();
             assertThat(slice(text, hover.range())).isEqualTo("u16");
-            assertThat(hover.contents().value()).startsWith("```xini\npub type u16\n```\n\n")
-                    .endsWith("declared in `xini:prelude/numeric/integer`");
+            assertThat(hover.contents().value()).startsWith("xini:prelude › numeric › integer\n\n```xini\n"
+                    + "pub type u16\n```\n\n").endsWith("*Since XINI 1.0*");
         }
     }
 

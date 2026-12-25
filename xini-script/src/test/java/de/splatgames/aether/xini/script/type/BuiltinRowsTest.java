@@ -45,7 +45,7 @@ class BuiltinRowsTest {
         final List<BuiltinRow> rows = BuiltinRow.read("""
                 @xini:prelude/core/any
                 1 10 40 20 23 type Any
-                @xini:clock
+                @xini:clock/time
                 0 0 9 2 5 alias i32 = int
                 0 0 9 2 5 capability clock::now() -> offsetdatetime
                 """);
@@ -53,9 +53,9 @@ class BuiltinRowsTest {
         assertThat(rows).containsExactly(
                 new BuiltinRow(new BuiltinDeclaration(ResourceId.parse("xini:prelude/core/any"), TextRange.of(10, 40),
                         TextRange.of(20, 23)), 1, BuiltinRow.Kind.TYPE, "Any"),
-                new BuiltinRow(new BuiltinDeclaration(ResourceId.parse("xini:clock"), TextRange.of(0, 9),
+                new BuiltinRow(new BuiltinDeclaration(ResourceId.parse("xini:clock/time"), TextRange.of(0, 9),
                         TextRange.of(2, 5)), 0, BuiltinRow.Kind.ALIAS, "i32 = int"),
-                new BuiltinRow(new BuiltinDeclaration(ResourceId.parse("xini:clock"), TextRange.of(0, 9),
+                new BuiltinRow(new BuiltinDeclaration(ResourceId.parse("xini:clock/time"), TextRange.of(0, 9),
                         TextRange.of(2, 5)), 0, BuiltinRow.Kind.CAPABILITY, "clock::now() -> offsetdatetime"));
         assertThat(rows).isUnmodifiable();
         assertThat(rows.get(1).name()).isEqualTo("i32");
@@ -70,7 +70,8 @@ class BuiltinRowsTest {
                 "x 0 9 2 5 type int", "-1 0 9 2 5 type int", "0 9 0 2 5 type int", "0 -1 9 2 5 type int",
                 "0 3 9 2 5 type int", "0 0 9 2 99999999999 type int", "0 0 9 2 5 alias i32", "0 0 9 2 5 variant Some",
                 "0 0 9 2 5 quantity count", "@nothing")) {
-            assertThatIllegalStateException().as(line).isThrownBy(() -> BuiltinRow.read("@xini:clock\n" + line + "\n"))
+            assertThatIllegalStateException().as(line)
+                    .isThrownBy(() -> BuiltinRow.read("@xini:clock/time\n" + line + "\n"))
                     .withMessage("malformed library row: " + line);
         }
         assertThatIllegalStateException().isThrownBy(() -> BuiltinRow.read("0 0 9 2 5 type int"))
@@ -110,7 +111,7 @@ class BuiltinRowsTest {
     @Test
     @DisplayName("a declaration names its file and holds its name")
     void checksDeclarations() {
-        final ResourceId source = ResourceId.parse("xini:clock");
+        final ResourceId source = ResourceId.parse("xini:clock/time");
         final TextRange range = TextRange.of(2, 9);
 
         assertThat(new BuiltinDeclaration(source, range, range).name()).isEqualTo(range);

@@ -150,6 +150,7 @@
             <tr><td><a href="value-and-type-diagnostics.topic" anchor="XINI1129"><code>XINI1129</code></a></td><td>Error</td><td>unit that the quantity type does not declare</td><td><a href="value-and-type-diagnostics.topic"/></td></tr>
             <tr><td><a href="value-and-type-diagnostics.topic" anchor="XINI1130"><code>XINI1130</code></a></td><td>Error</td><td>malformed unit literal</td><td><a href="value-and-type-diagnostics.topic"/></td></tr>
             <tr><td><a href="value-and-type-diagnostics.topic" anchor="XINI1132"><code>XINI1132</code></a></td><td>Error</td><td>quantity type that is not public</td><td><a href="value-and-type-diagnostics.topic"/></td></tr>
+            <tr><td><a href="value-and-type-diagnostics.topic" anchor="XINI1133"><code>XINI1133</code></a></td><td>Error</td><td>quantity type declared in two files of one module</td><td><a href="value-and-type-diagnostics.topic"/></td></tr>
             <tr><td><a href="value-and-type-diagnostics.topic" anchor="XINI1201"><code>XINI1201</code></a></td><td>Error</td><td>key defined twice in one file</td><td><a href="value-and-type-diagnostics.topic"/></td></tr>
             <tr><td><a href="value-and-type-diagnostics.topic" anchor="XINI1202"><code>XINI1202</code></a></td><td>Warning</td><td>key defined again at INI level</td><td><a href="value-and-type-diagnostics.topic"/></td></tr>
             <tr><td><a href="value-and-type-diagnostics.topic" anchor="XINI1203"><code>XINI1203</code></a></td><td>Warning</td><td>section reopened</td><td><a href="value-and-type-diagnostics.topic"/></td></tr>
@@ -250,6 +251,7 @@
             <tr><td><a href="script-diagnostics.topic" anchor="XINI2322"><code>XINI2322</code></a></td><td>Error</td><td>string that is not one character</td><td><a href="script-diagnostics.topic"/></td></tr>
             <tr><td><a href="script-diagnostics.topic" anchor="XINI2323"><code>XINI2323</code></a></td><td>Error</td><td>postfix unit on a value that is no fitting integer</td><td><a href="script-diagnostics.topic"/></td></tr>
             <tr><td><a href="script-diagnostics.topic" anchor="XINI2324"><code>XINI2324</code></a></td><td>Error</td><td>malformed unit literal</td><td><a href="script-diagnostics.topic"/></td></tr>
+            <tr><td><a href="script-diagnostics.topic" anchor="XINI2325"><code>XINI2325</code></a></td><td>Error</td><td>body without its result</td><td><a href="script-diagnostics.topic"/></td></tr>
             <tr><td><a href="script-diagnostics.topic" anchor="XINI2401"><code>XINI2401</code></a></td><td>Error</td><td>match that does not cover every value</td><td><a href="script-diagnostics.topic"/></td></tr>
             <tr><td><a href="script-diagnostics.topic" anchor="XINI2402"><code>XINI2402</code></a></td><td>Warning</td><td>match arm that never runs</td><td><a href="script-diagnostics.topic"/></td></tr>
             <tr><td><a href="script-diagnostics.topic" anchor="XINI2403"><code>XINI2403</code></a></td><td>Error</td><td>pattern that can fail in a binding</td><td><a href="script-diagnostics.topic"/></td></tr>
@@ -397,6 +399,7 @@
             <tr><td><a href="tooling-diagnostics.topic" anchor="XINI7005"><code>XINI7005</code></a></td><td>Warning</td><td>formatting would move a `#xini` line into the marker position</td><td><a href="tooling-diagnostics.topic"/></td></tr>
             <tr><td><a href="tooling-diagnostics.topic" anchor="XINI7006"><code>XINI7006</code></a></td><td>Info</td><td>the file is at INI level and was left unchanged</td><td><a href="tooling-diagnostics.topic"/></td></tr>
             <tr><td><a href="tooling-diagnostics.topic" anchor="XINI7007"><code>XINI7007</code></a></td><td>Bug</td><td>the formatter would change what the parser reports</td><td><a href="tooling-diagnostics.topic"/></td></tr>
+            <tr><td><a href="tooling-diagnostics.topic" anchor="XINI7008"><code>XINI7008</code></a></td><td>Info</td><td>formatting kept a declaration without a safe layout unchanged</td><td><a href="tooling-diagnostics.topic"/></td></tr>
             <tr><td><a href="tooling-diagnostics.topic" anchor="XINI7100"><code>XINI7100</code></a></td><td>Error</td><td>the command line names an unknown command</td><td><a href="tooling-diagnostics.topic"/></td></tr>
             <tr><td><a href="tooling-diagnostics.topic" anchor="XINI7101"><code>XINI7101</code></a></td><td>Error</td><td>the command line names no command</td><td><a href="tooling-diagnostics.topic"/></td></tr>
             <tr><td><a href="tooling-diagnostics.topic" anchor="XINI7102"><code>XINI7102</code></a></td><td>Error</td><td>`explain` needs exactly one diagnostic code</td><td><a href="tooling-diagnostics.topic"/></td></tr>
@@ -420,6 +423,7 @@
             <tr><td><a href="tooling-diagnostics.topic" anchor="XINI7203"><code>XINI7203</code></a></td><td>Error</td><td>problem in a source file of the standard library</td><td><a href="tooling-diagnostics.topic"/></td></tr>
             <tr><td><a href="tooling-diagnostics.topic" anchor="XINI7204"><code>XINI7204</code></a></td><td>Warning</td><td>documentation link without a declaration</td><td><a href="tooling-diagnostics.topic"/></td></tr>
             <tr><td><a href="tooling-diagnostics.topic" anchor="XINI7205"><code>XINI7205</code></a></td><td>Hint</td><td>name that the standard library has too</td><td><a href="tooling-diagnostics.topic"/></td></tr>
+            <tr><td><a href="tooling-diagnostics.topic" anchor="XINI7206"><code>XINI7206</code></a></td><td>Hint</td><td>redundant local variable</td><td><a href="tooling-diagnostics.topic"/></td></tr>
         </table>
     </chapter>
     <seealso>

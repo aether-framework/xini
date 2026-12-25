@@ -81,9 +81,9 @@ class MinorVersionTest {
             E::B(1).to_string() ~ string ~ XINI2209 no field or method `to_string` on type `E`
             Field { to_string: 1 }.to_string() ~ string ~ XINI2209 no field or method `to_string` on type `Field`
             (|x: int| x).type_name() ~ string ~ XINI2209 no field or method `type_name` on type `fn(int) -> int`
-            root.server.tls.to_string() ~ string ~ XINI2501 no key or section `server.tls.to_string`
-            root.server.tls.type_name() ~ string ~ XINI2501 no key or section `server.tls.type_name`
-            self.to_string() ~ string ~ XINI2501 no key or section `to_string`
+            root.server.tls.to_string() ~ string ~ XINI2501 there is no key or section `server.tls.to_string`
+            root.server.tls.type_name() ~ string ~ XINI2501 there is no key or section `server.tls.type_name`
+            self.to_string() ~ string ~ XINI2501 there is no key or section `to_string`
             """)
     void everyValue(@NotNull final String expression, @NotNull final String newer, @NotNull final String older) {
         assertThat(verdict(NEWER, expression)).isEqualTo(newer);
@@ -100,8 +100,8 @@ class MinorVersionTest {
             P { x: 1 }.to<int>() ~ XINI2209 no field or method `to` on type `P`
             P { x: 1 }.to_string ~ XINI2209 no field or method `to_string` on type `P`
             [1].nope() ~ XINI2209 no field or method `nope` on type `List<int>`
-            root.own.to_string() ~ XINI2306 `int` is not callable
-            root.server.tls.nope() ~ XINI2501 no key or section `server.tls.nope`
+            root.own.to_string() ~ XINI2306 `int` is not a function
+            root.server.tls.nope() ~ XINI2501 there is no key or section `server.tls.nope`
             """)
     void unchanged(@NotNull final String expression, @NotNull final String verdict) {
         assertThat(verdict(KeyLoads.ALLOW, expression)).isEqualTo(verdict);
@@ -142,22 +142,22 @@ class MinorVersionTest {
             "\\{a2345678901234567890123456789012345678901234567890123456789012345}" } ~ convert it with `to_string()`
             """)
     void notDisplayable(@NotNull final String expression, @NotNull final String help) {
-        assertThat(verdict(NEWER, expression)).startsWith("XINI2316 ").endsWith("convert it explicitly | " + help);
-        assertThat(verdict(KeyLoads.ALLOW, expression)).startsWith("XINI2316 ").endsWith("; convert it explicitly");
+        assertThat(verdict(NEWER, expression)).startsWith("XINI2316 ").endsWith("convert it first | " + help);
+        assertThat(verdict(KeyLoads.ALLOW, expression)).startsWith("XINI2316 ").endsWith("; convert it first");
     }
 
     @ParameterizedTest(name = "{0}")
     @DisplayName("a declared type gets the to_string help unless its own method of that name hides the call")
     @CsvSource(delimiter = '~', quoteCharacter = '^', textBlock = """
-            { let o = G { x: 1 }; "\\{o}" } ~ XINI2316 `G` is not displayable; convert it explicitly \
+            { let o = G { x: 1 }; "\\{o}" } ~ XINI2316 `G` cannot be written as text; convert it first \
             | write `o.to_string()`
-            { let o = P { x: 1 }; "\\{o}" } ~ XINI2316 `P` is not displayable; convert it explicitly \
+            { let o = P { x: 1 }; "\\{o}" } ~ XINI2316 `P` cannot be written as text; convert it first \
             | write `o.to_string()`
-            { let o = E::A; "\\{o}" } ~ XINI2316 `E` is not displayable; convert it explicitly \
+            { let o = E::A; "\\{o}" } ~ XINI2316 `E` cannot be written as text; convert it first \
             | write `o.to_string()`
-            { let o = Own { x: 1 }; "\\{o}" } ~ XINI2316 `Own` is not displayable; convert it explicitly
-            { let o = NoSelf { x: 1 }; "\\{o}" } ~ XINI2316 `NoSelf` is not displayable; convert it explicitly
-            { let o = Extra { x: 1 }; "\\{o}" } ~ XINI2316 `Extra` is not displayable; convert it explicitly
+            { let o = Own { x: 1 }; "\\{o}" } ~ XINI2316 `Own` cannot be written as text; convert it first
+            { let o = NoSelf { x: 1 }; "\\{o}" } ~ XINI2316 `NoSelf` cannot be written as text; convert it first
+            { let o = Extra { x: 1 }; "\\{o}" } ~ XINI2316 `Extra` cannot be written as text; convert it first
             """)
     void helpUnlessAnOwnMethodHidesTheCall(@NotNull final String expression, @NotNull final String verdict) {
         assertThat(verdict(NEWER, expression)).isEqualTo(verdict);

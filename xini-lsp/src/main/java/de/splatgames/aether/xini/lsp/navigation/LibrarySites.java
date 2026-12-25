@@ -21,8 +21,6 @@ import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.highlight.HighlightKind;
 import de.splatgames.aether.nodes.ide.highlight.HighlightModifier;
 import de.splatgames.aether.nodes.ide.highlight.HighlightSink;
-import de.splatgames.aether.nodes.ide.navigation.Hover;
-import de.splatgames.aether.nodes.ide.navigation.Markup;
 import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.text.TextRange;
@@ -30,6 +28,7 @@ import de.splatgames.aether.nodes.syntax.SyntaxElement;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.nodes.syntax.green.GreenTrivia;
+import de.splatgames.aether.xini.lsp.internal.DocPage;
 import de.splatgames.aether.xini.lsp.internal.LibraryDocument;
 import de.splatgames.aether.xini.lsp.internal.LibraryDocuments;
 import de.splatgames.aether.xini.lsp.internal.LibraryMarkdown;
@@ -134,7 +133,8 @@ final class LibrarySites {
         final LibraryNames library = folder == null
                 ? new ShippedLibrary(document.source(), context.text().asString())
                 : new SourceLibrary(context, document, folder);
-        return new LibrarySites(document, library, new Reader(context, library).read(document.root()));
+        return new LibrarySites(document, library,
+                new Reader(context, library, document.source()).read(document.root()));
     }
 
     /**
@@ -189,14 +189,16 @@ final class LibrarySites {
     /**
      * Describes the declaration of the name at a caret.
      *
+     * @param context context of the request
      * @param offset offset of the caret
      * @return the same text as at a use in a configuration file, or {@code null} when nothing is declared
      */
     @Nullable
-    Hover hover(final int offset) {
+    XiniHover.Page hover(@NotNull final FeatureContext context, final int offset) {
         final Name name = this.at(offset);
-        final String text = name == null || name.target() == null ? null : this.library.hover(name.target());
-        return text == null ? null : new Hover(name.range(), Markup.markdown(text));
+        final DocPage page = name == null || name.target() == null ? null
+                : this.library.hover(context, name.target());
+        return page == null ? null : new XiniHover.Page(name.range(), page);
     }
 
     /**
@@ -211,9 +213,8 @@ final class LibrarySites {
                @NotNull final HighlightSink sink) {
         final Cancellation cancellation = context.cancellation();
         final SyntaxNode root = this.document.root();
-        SyntaxPaint.paint(root, range, XiniHighlighting.CLASSIFIER,
-                SecretView.ofSyntax(this.document.unit().id(), root, cancellation), AnnotationNames.NONE,
-                List.of(), true, sink, cancellation);
+        SyntaxPaint.paint(root, range, XiniHighlighting.CLASSIFIER, AnnotationNames.NONE, List.of(), true, sink,
+                cancellation);
         int steps = 0;
         for (final Name name : this.names) {
             if (++steps % POLL_INTERVAL == 0) {
@@ -286,6 +287,12 @@ final class LibrarySites {
         private final LibraryNames library;
 
         /**
+         * Module that the text belongs to.
+         */
+        @NotNull
+        private final String module;
+
+        /**
          * Names so far.
          */
         @NotNull
@@ -314,11 +321,14 @@ final class LibrarySites {
          *
          * @param context context of the request
          * @param library where the names are declared
+         * @param address address of the text in the library
          */
-        private Reader(@NotNull final FeatureContext context, @NotNull final LibraryNames library) {
+        private Reader(@NotNull final FeatureContext context, @NotNull final LibraryNames library,
+                       @NotNull final ResourceId address) {
             this.cancellation = context.cancellation();
             this.source = context.path().resource();
             this.library = library;
+            this.module = LibraryDocuments.moduleOf(address);
         }
 
         /**
@@ -529,51 +539,25 @@ final class LibrarySites {
         }
 
         /**
-         * Looks up a name of a documentation comment; one that names nothing is left out.
+         * Looks up a name of a documentation comment; one that names nothing is left out. A function without a path is
+         * looked up in this text, then in the other texts of the same module and then in the prelude.
          *
          * @param reference the name
          */
         private void reference(@NotNull final Reference reference) {
-            int end = 0;
-            while (end < reference.text().length() && "<(".indexOf(reference.text().charAt(end)) < 0) {
-                end++;
-            }
-            final String path = reference.text().substring(0, end);
-            final int separator = path.lastIndexOf("::");
-            final String name = separator < 0 ? path : path.substring(separator + 2);
-            final String owner = separator < 0 ? "" : path.substring(0, separator);
-            final BuiltinDeclaration type = this.library.type(separator < 0 ? name : owner);
-            final BuiltinDeclaration variant = this.library.variant(name);
-            LibraryNames.Member member = this.library.member(separator < 0 ? LibraryNames.PRELUDE : owner, name);
-            if (member == null && (owner.equals("duration") || owner.equals("size"))) {
-                member = this.library.member("quantity", name);
-            }
-            final HighlightKind kind;
-            final BuiltinDeclaration target;
-            if (separator < 0 && this.functions.containsKey(name)) {
-                kind = HighlightKind.FUNCTION;
-                target = this.functions.get(name);
-            } else if (member != null) {
-                kind = member.kind();
-                target = member.declaration();
-            } else if (separator < 0 && type != null) {
-                kind = HighlightKind.TYPE;
-                target = type;
-            } else if (variant != null && (separator < 0 || type != null && type.source().equals(variant.source())
-                    && type.range().equals(variant.range()))) {
-                kind = HighlightKind.ENUM_MEMBER;
-                target = variant;
-            } else {
+            final LibraryNames.Reference found = this.library.reference(reference.text(), this.module,
+                    this.functions.get(reference.text().replaceFirst("[<(].*", "")));
+            if (found == null) {
                 return;
             }
-            if (separator >= 0) {
-                this.names.add(new Name(TextRange.of(reference.start(), reference.start() + separator),
-                        HighlightKind.TYPE, LIBRARY, type));
+            final int start = reference.start() + found.name().start();
+            if (found.name().start() > 0) {
+                this.names.add(new Name(TextRange.of(reference.start(), start - "::".length()), HighlightKind.TYPE,
+                        LIBRARY, found.owner()));
             }
-            final int start = reference.start() + path.length() - name.length();
-            this.names.add(new Name(TextRange.of(start, start + name.length()), kind,
-                    kind == HighlightKind.VARIABLE ? LIBRARY | HighlightModifier.READONLY.mask() : LIBRARY,
-                    target));
+            this.names.add(new Name(TextRange.of(start, reference.start() + found.name().end()), found.kind(),
+                    found.kind() == HighlightKind.VARIABLE ? LIBRARY | HighlightModifier.READONLY.mask() : LIBRARY,
+                    found.target()));
         }
 
         /**

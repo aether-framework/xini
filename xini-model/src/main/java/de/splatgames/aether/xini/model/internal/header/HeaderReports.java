@@ -16,17 +16,31 @@
 
 package de.splatgames.aether.xini.model.internal.header;
 
+import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.diagnostic.report.DiagnosticBuilder;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
 import de.splatgames.aether.nodes.diagnostic.report.ErrorReported;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.source.SourceUnit;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.xini.model.diagnostic.XiniHeaderCodes;
 import de.splatgames.aether.xini.model.header.EffectiveScriptMode;
+import de.splatgames.aether.xini.model.header.ScriptMode;
 import de.splatgames.aether.xini.model.internal.entry.ModelReports;
+import de.splatgames.aether.xini.model.load.XiniDocument;
+import de.splatgames.aether.xini.syntax.LevelDetection;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
+import de.splatgames.aether.xini.syntax.diagnostic.XiniDirectiveCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
+import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import de.splatgames.aether.xini.syntax.view.FileView;
+import de.splatgames.aether.xini.syntax.view.HeaderView;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Objects;
 
@@ -39,6 +53,15 @@ import java.util.Objects;
  * @since 0.1.0
  */
 public final class HeaderReports {
+
+    /**
+     * Directive that says whether the scripts of a file run.
+     */
+    private static final String SCRIPTS = "#scripts";
+    /**
+     * Mode of that directive in which the scripts run.
+     */
+    private static final String ALLOW = ScriptMode.ALLOW.keyword();
 
     /**
      * Prevents instantiation of the static helper.
@@ -58,11 +81,11 @@ public final class HeaderReports {
         Objects.requireNonNull(diagnostics, "diagnostics");
         Objects.requireNonNull(unit, "unit");
         final Span insertion = Span.of(unit.id(), 0, 0);
-        final ErrorReported _ = diagnostics.build(XiniSyntaxCodes.MISSING_MARKER, insertion,
+        final DiagnosticBuilder report = diagnostics.build(XiniSyntaxCodes.MISSING_MARKER, insertion,
                         XiniSyntaxCodes.MISSING_MARKER.message(
                                 Arg.code("file", ModelReports.boundedFileName(unit.name()))))
-                .help("add `#xini 1` as the first line")
-                .emit();
+                .help("add `#xini 1` as the first line");
+        withMarker(report, unit);
     }
 
     /**
@@ -76,11 +99,22 @@ public final class HeaderReports {
         Objects.requireNonNull(diagnostics, "diagnostics");
         Objects.requireNonNull(unit, "unit");
         final Span insertion = Span.of(unit.id(), 0, 0);
-        final ErrorReported _ = diagnostics.build(XiniSyntaxCodes.MARKER_REQUIRED, insertion,
+        final DiagnosticBuilder report = diagnostics.build(XiniSyntaxCodes.MARKER_REQUIRED, insertion,
                         XiniSyntaxCodes.MARKER_REQUIRED.message(
                                 Arg.code("file", ModelReports.boundedFileName(unit.name()))))
-                .help("add `#xini 1` as the first line")
-                .emit();
+                .help("add `#xini 1` as the first line");
+        withMarker(report, unit);
+    }
+
+    /**
+     * Emits a report about a missing marker, with the line to add if no marker stands further down.
+     *
+     * @param report the open report
+     * @param unit the source
+     */
+    private static void withMarker(@NotNull final DiagnosticBuilder report, @NotNull final SourceUnit unit) {
+        final Suggestion marker = TextFixes.marker(unit.id(), unit.text().asString());
+        final ErrorReported _ = (marker == null ? report : report.suggest(marker)).emit();
     }
 
     /**
@@ -112,27 +146,100 @@ public final class HeaderReports {
      * Warns once that a file's script forms do not run.
      *
      * @param diagnostics active query collector
-     * @param first non-value label span of the first script form in source order
+     * @param first span that shows the first script form in source order
      * @param count positive number of script forms
      * @param reason reason execution is not allowed
+     * @param document document that holds the forms
      * @throws NullPointerException if an argument is {@code null}
      * @throws IllegalArgumentException if {@code count} is not positive or {@code reason} is
      *         {@link EffectiveScriptMode.Reason#ALLOWED}
      */
+    @SuppressWarnings("CheckReturnValue")
     public static void scriptsWillNotRun(@NotNull final Diagnostics diagnostics, @NotNull final Span first,
-                                  final int count, @NotNull final EffectiveScriptMode.Reason reason) {
+                                         final int count, @NotNull final EffectiveScriptMode.Reason reason,
+                                         @NotNull final XiniDocument document) {
         Objects.requireNonNull(diagnostics, "diagnostics");
         Objects.requireNonNull(first, "first");
         Objects.requireNonNull(reason, "reason");
+        Objects.requireNonNull(document, "document");
         if (count < 1) {
             throw new IllegalArgumentException("script form count must be positive: " + count);
         }
-        final ErrorReported _ = diagnostics.build(XiniScriptSyntaxCodes.SCRIPTS_WILL_NOT_RUN, first,
+        final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptSyntaxCodes.SCRIPTS_WILL_NOT_RUN,
                         XiniScriptSyntaxCodes.SCRIPTS_WILL_NOT_RUN.message(
-                                Arg.number("n", count), Arg.text("reason", reasonText(reason))))
-                .primaryLabel("first script form")
-                .help(helpText(reason))
-                .emit();
+                                Arg.text("scripts", count == 1 ? "1 script" : count + " scripts"),
+                                Arg.text("reason", reasonText(reason))))
+                .primary(first, "first script")
+                .help(helpText(reason));
+        final Suggestion request = reason == EffectiveScriptMode.Reason.HEADER_SILENT ? scriptRequest(document) : null;
+        if (request != null) {
+            builder.suggest(request);
+        }
+        diagnostics.emit(builder.build());
+    }
+
+    /**
+     * Builds the change that requests script execution below the version marker, or in the line that was meant to.
+     *
+     * <p>The author decides whether the scripts of a file run, so the change is never certain.
+     *
+     * @param document document whose header requests nothing
+     * @return the change, or {@code null} without a valid marker, beside a mistake in the header and beside a
+     *         {@code #scripts} line that does not count or asks for another mode
+     */
+    @Nullable
+    private static Suggestion scriptRequest(@NotNull final XiniDocument document) {
+        final FileView file = document.view();
+        final HeaderView header = file == null ? null : file.header();
+        if (header == null || document.detection().marker() != LevelDetection.MarkerState.VALID) {
+            return null;
+        }
+        for (final SyntaxNode line : header.syntax().children()) {
+            final XiniKind kind = XiniKind.of(line.kind());
+            if (kind == XiniKind.SCRIPTS_DIRECTIVE || kind == XiniKind.ERROR
+                    || kind == XiniKind.CONDITIONAL_GROUP && line.text().contains(SCRIPTS)) {
+                return null;
+            }
+        }
+        final String text = document.text();
+        final String line = SCRIPTS + " " + ALLOW;
+        final String title = "Request script execution with `" + line + "` (the host must still grant it)";
+        final Span misspelt = misspeltRequest(document, file);
+        if (misspelt != null) {
+            final int behind = TextFixes.lineEnd(text, misspelt.end());
+            final String mode = text.substring(misspelt.end(), behind).strip();
+            if (mode.equals(ALLOW)) {
+                return TextFixes.likely(title, TextEdit.replace(misspelt, SCRIPTS));
+            }
+            if (mode.equals(ScriptMode.DENY.keyword()) || mode.equals(ScriptMode.TEXT.keyword())) {
+                return null;
+            }
+        }
+        final int end = TextFixes.lineEnd(text, document.detection().markerEnd());
+        return TextFixes.likely(title,
+                TextEdit.insert(document.unit().id(), end, TextFixes.terminatorAt(text, end) + line));
+    }
+
+    /**
+     * Finds a comment that was meant to be the {@code #scripts} line of the header.
+     *
+     * @param document document whose header requests nothing
+     * @param file its tree
+     * @return the span of the misspelt name, or {@code null} without one in front of the first section or key
+     */
+    @Nullable
+    private static Span misspeltRequest(@NotNull final XiniDocument document, @NotNull final FileView file) {
+        final SyntaxNode body = file.syntax().child(XiniKind.ROOT_SECTION.kind());
+        final SyntaxNode first = body == null || body.children().isEmpty() ? null : body.children().getFirst();
+        for (final Diagnostic diagnostic : document.diagnostics()) {
+            final Span place = diagnostic.anchorSpan();
+            if (diagnostic.code() == XiniDirectiveCodes.DIRECTIVE_NEAR_MISS && place != null
+                    && (first == null || place.end() <= first.range().start())
+                    && diagnostic.message().toPlainString().contains("`" + SCRIPTS + "`")) {
+                return place;
+            }
+        }
+        return null;
     }
 
     /**

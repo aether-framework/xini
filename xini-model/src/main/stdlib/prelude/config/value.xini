@@ -2,17 +2,33 @@
 #module xini.prelude
 //! Values whose type is known only at run time.
 //!
-//! [Section::get] returns one in a `Some`, or `None` for a missing key, because the name of the key is not known when
-//! the file loads. A `match` finds out which type it holds. A key that the script names directly, as in `self.port`,
-//! has its own type and needs none of this.
+//! [Section::get] returns one in a [Option::Some], or [Option::None] for a missing key, because the name of the key is
+//! not known when the file loads. A `match` finds out which type it holds. A key that the script names directly, as in
+//! `self.port`, has its own type and needs none of this.
 //!
 //! @author Erik Pförtner
 
 script {
-    /// A value whose type is known only at run time, as [Section::get] returns it inside a `Some`.
+    /// A value whose type is known only at run time, as [Section::get] returns it inside a [Option::Some].
     ///
-    /// `Int` holds a value of any integer type but `u64`, `UInt` a `u64` and `Float` a `float` or a `double`. `Other`
-    /// holds the text of a value of any other type, such as a `bigint`, a `path` or a `date`.
+    /// Each variant holds a value of the type in its parentheses:
+    ///
+    /// - `Bool`, `Char`, `Duration` and `Size` hold a value of the type they are named after.
+    /// - `Text` holds a [string].
+    /// - `Int` holds any integer type but `u64`, as a [long]. `UInt` holds a `u64`.
+    /// - `Float` holds a [float] or a [double], as a `double`.
+    /// - [List] and [Map] hold values that are of type `Value` again.
+    /// - `Other` holds the text of a value of any other type, such as a [bigint], a [path], a [date], a quantity or the
+    ///   value of an enum of the file.
+    ///
+    /// Read it with `match`. The key can always be missing or have another type, so a `match` needs an arm for
+    /// [Option::None] and one for the remaining variants; `_` covers both. When a single type is of interest, `if let`
+    /// is shorter.
+    ///
+    /// The number in `Int` is a [long], whatever the type of the key. For a key of type [int], convert it with
+    /// `n.to<int>()`.
+    ///
+    /// A script cannot make a `Value` itself, and no key can have this type: take out what it holds first.
     ///
     /// ```xini
     /// #xini 1
@@ -22,6 +38,43 @@ script {
     /// port: int = 80
     /// found = ${ match self.get("port") { Some(Value::Int(p)) => p, _ => 0L } } # 80L
     /// ```
+    ///
+    /// This function turns any key into a text for a status line:
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    /// script {
+    ///     fn show(value: Value?) -> string {
+    ///         match value {
+    ///             Some(Value::Text(text)) => text,
+    ///             Some(Value::Int(number)) => number.to_string(),
+    ///             Some(Value::List(items)) => "\{items.len()} items",
+    ///             Some(Value::Other(text)) => text,
+    ///             Some(_) => "another type",
+    ///             None => "missing",
+    ///         }
+    ///     }
+    /// }
+    ///
+    /// [event]
+    /// name = "Winter"
+    /// start = 2026-12-19
+    /// maps: List<string> = ["ice", "snow"]
+    /// wait = 30s
+    ///
+    /// [status]
+    /// title = ${ show(root.event.get("name")) } # "Winter"
+    /// begins = ${ show(root.event.get("start")) } # "2026-12-19"
+    /// arenas = ${ show(root.event.get("maps")) } # "2 items"
+    /// pause = ${ show(root.event.get("wait")) } # "another type"
+    /// prize = ${ show(root.event.get("prize")) } # "missing"
+    /// ```
+    ///
+    /// A Java host never meets a `Value`. It reads each key with the getter of its type, and a key of unknown type with
+    /// `getValue`, which returns a `XiniValue`.
+    ///
+    /// @see Section::get
     #[intrinsic]
     pub enum Value {
         Bool(bool), Int(long), UInt(u64), Float(double), Char(char), Text(string), Duration(duration), Size(size),

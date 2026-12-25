@@ -17,8 +17,12 @@
 package de.splatgames.aether.xini.model.internal.entry;
 
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.Note;
+import de.splatgames.aether.nodes.diagnostic.NoteKind;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.diagnostic.message.MessageTemplate;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.source.load.LoadProblem;
@@ -33,6 +37,7 @@ import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.source.FileRead;
 import de.splatgames.aether.xini.syntax.XiniLevel;
+import de.splatgames.aether.xini.syntax.diagnostic.MessageTexts;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniPathSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniValueSyntaxCodes;
@@ -41,6 +46,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.nio.charset.Charset;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -177,14 +183,26 @@ public final class ModelReports {
      * @throws NullPointerException if {@code diagnostics} or {@code span} is {@code null}
      */
     public static void unknownEscape(@NotNull final Diagnostics diagnostics, @NotNull final Span span) {
+        unknownEscape(diagnostics, span, null);
+    }
+
+    /**
+     * Reports an unknown escape in a quoted text with the change that repairs it.
+     *
+     * @param diagnostics active collector
+     * @param span span from the backslash through the escaped unit
+     * @param fix the change for tools, or {@code null}
+     * @throws NullPointerException if {@code diagnostics} or {@code span} is {@code null}
+     */
+    public static void unknownEscape(@NotNull final Diagnostics diagnostics, @NotNull final Span span,
+                                     @Nullable final Suggestion fix) {
         Objects.requireNonNull(diagnostics, "diagnostics");
         Objects.requireNonNull(span, "span");
-        final Diagnostic diagnostic = Diagnostic.builder(XiniValueSyntaxCodes.UNKNOWN_ESCAPE,
+        final Diagnostic.Builder diagnostic = Diagnostic.builder(XiniValueSyntaxCodes.UNKNOWN_ESCAPE,
                         XiniValueSyntaxCodes.UNKNOWN_ESCAPE.message())
                 .primary(span, null)
-                .help("use \\\\, \\" + '\"' + ", \\n, \\t, \\u{...}, or a raw 'single-quoted' segment")
-                .build();
-        diagnostics.emit(diagnostic);
+                .help("use \\\\, \\" + '\"' + ", \\n, \\t, \\u{...}, or a raw 'single-quoted' segment");
+        diagnostics.emit((fix == null ? diagnostic : diagnostic.suggest(fix)).build());
     }
 
     /**
@@ -393,23 +411,35 @@ public final class ModelReports {
     }
 
     /**
-     * Truncates user-controlled names without splitting a surrogate pair.
+     * Builds a note whose names and values can hold a backquote, as a quoted key or a file name can.
+     *
+     * <p>A name written into the text of a note cannot be told from the text; an argument stays apart from it.
+     *
+     * @param kind kind of the note
+     * @param template text with a placeholder for each argument
+     * @param arguments the names and values
+     * @return the note
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if the arguments do not fit the template
+     * @since 0.2.0
+     */
+    @NotNull
+    public static Note note(@NotNull final NoteKind kind, @NotNull final String template,
+                            @NotNull final Arg... arguments) {
+        return Note.of(Objects.requireNonNull(kind, "kind"),
+                MessageTemplate.of(Objects.requireNonNull(template, "template")).bind(arguments), List.of());
+    }
+
+    /**
+     * Brings user-controlled text into one line and truncates it without splitting a surrogate pair.
      *
      * @param value unbounded text
-     * @return text of at most 63 UTF-16 units including an ellipsis
+     * @return one line of at most 63 UTF-16 units including an ellipsis
      * @throws NullPointerException if {@code value} is {@code null}
      */
     @NotNull
     public static String bounded(@NotNull final String value) {
-        Objects.requireNonNull(value, "value");
-        if (value.length() <= 60) {
-            return value;
-        }
-        int end = 60;
-        if (Character.isHighSurrogate(value.charAt(end - 1))) {
-            end--;
-        }
-        return value.substring(0, end) + "...";
+        return MessageTexts.shortened(Objects.requireNonNull(value, "value"), 60);
     }
 
     /**

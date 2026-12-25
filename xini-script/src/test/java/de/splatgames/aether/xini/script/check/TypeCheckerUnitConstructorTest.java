@@ -271,9 +271,9 @@ class TypeCheckerUnitConstructorTest {
     void arity() {
         assertAll(
                 () -> assertThat(described("Ticks::sec()")).containsExactly(
-                        "XINI2305 `Ticks::sec` takes 1 arguments, found 0 @ Ticks::sec()"),
+                        "XINI2305 `Ticks::sec` takes 1 argument, but gets 0 @ Ticks::sec()"),
                 () -> assertThat(described("Ticks::sec(1, [])")).containsExactly(
-                        "XINI2305 `Ticks::sec` takes 1 arguments, found 2 @ Ticks::sec(1, [])"));
+                        "XINI2305 `Ticks::sec` takes 1 argument, but gets 2 @ Ticks::sec(1, [])"));
     }
 
     @Test
@@ -424,7 +424,7 @@ class TypeCheckerUnitConstructorTest {
                 () -> assertThat(described("size::KB(5)")).containsExactly(
                         "XINI2211 no unit `KB` in `size` @ KB"),
                 () -> assertThat(described("Ticks::MIN(1)")).containsExactly(
-                        "XINI2306 `Ticks::MIN` is not callable @ Ticks::MIN"));
+                        "XINI2306 `Ticks::MIN` is not a function @ Ticks::MIN"));
     }
 
     @Test

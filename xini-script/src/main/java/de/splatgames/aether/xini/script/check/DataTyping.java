@@ -18,6 +18,8 @@ package de.splatgames.aether.xini.script.check;
 
 import de.splatgames.aether.nodes.analysis.unify.Expectation;
 import de.splatgames.aether.nodes.control.Budget;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxElement;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
@@ -27,10 +29,11 @@ import de.splatgames.aether.xini.model.value.StringLiterals;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
-import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.CheckType;
+import de.splatgames.aether.xini.script.type.TypeRules;
 import de.splatgames.aether.xini.script.type.TypeTable;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.value.StringValueView;
 import de.splatgames.aether.xini.syntax.view.script.expression.AnchorExprView;
@@ -55,10 +58,9 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.BitSet;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
+import java.util.function.UnaryOperator;
 
 /**
  * Types the expressions that build composite values: list, map, tuple and struct literals, {@code None} and the
@@ -182,7 +184,7 @@ final class DataTyping {
         if (wanted != null) {
             element = wanted.getFirst();
         } else {
-            element = elements.isEmpty() ? this.inference.site("[]", span) : this.inference.literals().fresh();
+            element = elements.isEmpty() ? this.inference.site(span) : this.inference.literals().fresh();
         }
         final Draft node = Draft.of(Draft.Kind.LIST, span, CheckType.listOf(element));
         for (final ExprView part : elements) {
@@ -216,7 +218,7 @@ final class DataTyping {
         } else if (entries.isEmpty()) {
             key = this.inference.literals().fresh();
             value = this.inference.literals().fresh();
-            this.inference.site("[:]", span, CheckType.mapOf(key, value));
+            this.inference.site(span, CheckType.mapOf(key, value));
         } else {
             key = this.inference.literals().fresh();
             value = this.inference.literals().fresh();
@@ -313,7 +315,7 @@ final class DataTyping {
     Draft none(@NotNull final Span span, @NotNull final Expectation<CheckType> expected) {
         final List<CheckType> wanted = this.parts(expected, CheckType.Form.OPTIONAL);
         return Draft.of(Draft.Kind.OPTIONAL, span, CheckType.optionalOf(wanted == null
-                ? this.inference.site("None", span) : wanted.getFirst()));
+                ? this.inference.site(span) : wanted.getFirst()));
     }
 
     /**
@@ -336,17 +338,25 @@ final class DataTyping {
                     this.inference.show(CheckType.optionalOf(this.inference.literals().fresh())));
             return Draft.error(span);
         }
+        final boolean some = name.equals("Some");
+        final int side = name.equals("Err") ? 1 : 0;
+        final List<CheckType> wanted = this.parts(expected, some ? CheckType.Form.OPTIONAL : CheckType.Form.RESULT);
+        final CaretRecorder caret = this.checker.caret();
+        if (caret != null) {
+            caret.callee(span, new CaretTypes.Callee.Constructor(name, wanted == null ? CheckType.ERROR
+                    : wanted.get(side)));
+        }
         if (arguments.size() != 1) {
             this.checker.inferAll(arguments, 0);
             this.reports.wrongArgumentCount(span, name, 1, arguments.size());
             return Draft.error(span);
         }
-        final boolean some = name.equals("Some");
-        final int side = name.equals("Err") ? 1 : 0;
-        final List<CheckType> wanted = this.parts(expected, some ? CheckType.Form.OPTIONAL : CheckType.Form.RESULT);
         final Draft value = wanted == null ? this.checker.infer(arguments.getFirst())
                 : this.checker.check(arguments.getFirst(), wanted.get(side), Inference.Style.MISMATCH);
         final CheckType type = wanted == null ? value.type : wanted.get(side);
+        if (caret != null) {
+            caret.callee(span, new CaretTypes.Callee.Constructor(name, type));
+        }
         final Draft node = Draft.of(some ? Draft.Kind.OPTIONAL : Draft.Kind.RESULT, span, CheckType.ERROR);
         node.children.add(value);
         if (some) {
@@ -355,7 +365,7 @@ final class DataTyping {
             // a value that never yields leaves the other side without a use, and nothing is left to infer
             final CheckType other = wanted != null ? wanted.get(1 - side)
                     : this.inference.resolve(type).form() == CheckType.Form.NEVER ? CheckType.NEVER
-                    : this.inference.site(name, span);
+                    : this.inference.site(span);
             node.flag = side == 0;
             node.type = side == 0 ? CheckType.resultOf(type, other) : CheckType.resultOf(other, type);
         }
@@ -462,7 +472,7 @@ final class DataTyping {
                  @NotNull final Expectation<CheckType> expected) {
         final NameExprView name = view.name();
         final PathTyping.Target target = name == null ? null
-                : this.checker.paths().resolve(name, XiniNamespace.TYPE, "struct", expected);
+                : this.checker.paths().resolve(name, NamePosition.STRUCT, expected);
         final String text = name == null ? "" : PathTyping.pathText(name);
         final Span nameSpan = name == null ? span : name.syntax().span();
         final boolean based = hasBase(view);
@@ -473,10 +483,14 @@ final class DataTyping {
         if (!this.checker.enter(span)) {
             return Draft.error(span);
         }
-        final BitSet given = new BitSet();
+        final List<FieldInitView> fields = view.fields();
+        final GivenFields given = new GivenFields(this.reports, this.budget, text, declared,
+                fields.stream().map(FieldInitView::nameToken).filter(Objects::nonNull)
+                        .map(token -> ScriptIdentifiers.normalize(token.text())).toList(),
+                !based && !view.syntax().containsError());
         boolean valid;
         try {
-            valid = this.fields(view, declared, text, node, given);
+            valid = this.fields(fields, declared, node, given);
         } finally {
             this.checker.leave();
         }
@@ -490,7 +504,7 @@ final class DataTyping {
             // a field that the parser could not read is reported there; it is not missing as well
             valid = false;
         } else {
-            valid &= this.complete(declared, given, text, nameSpan);
+            valid &= given.complete(nameSpan, missing -> this.missingFields(view, missing));
         }
         if (!valid) {
             final Draft poison = Draft.error(span);
@@ -498,6 +512,62 @@ final class DataTyping {
             return poison;
         }
         return this.inference.strict(node);
+    }
+
+    /**
+     * Builds the change that adds the missing fields to a struct literal.
+     *
+     * @param view the literal
+     * @param missing the missing fields in declaration order
+     * @return the change, or {@code null} if a field has a type without a plain first value
+     */
+    @Nullable
+    private Suggestion missingFields(@NotNull final StructExprView view, @NotNull final List<TypeTable.Field> missing) {
+        final List<String> parts = new ArrayList<>();
+        for (final TypeTable.Field field : missing) {
+            this.checker.step();
+            final String value = this.placeholder(field.type());
+            if (value == null) {
+                return null;
+            }
+            parts.add(field.name() + ": " + value);
+        }
+        final List<FieldInitView> fields = view.fields();
+        final TextEdit[] edits = AddedParts.edits(view.syntax(), fields.isEmpty() ? null : fields.getLast().syntax(),
+                parts);
+        return edits == null ? null : TextFixes.likely("Add missing fields", edits);
+    }
+
+    /**
+     * Writes a value that stands in a new field until the author decides.
+     *
+     * @param type the type of the field
+     * @return the source of the value, or {@code null} if no value of the type is as good as another
+     */
+    @Nullable
+    private String placeholder(@NotNull final CheckType type) {
+        if (type.form() == CheckType.Form.OPTIONAL) {
+            return this.checker.meansLibrary("None") ? "None" : null;
+        }
+        if (type.form() == CheckType.Form.LIST) {
+            return "[]";
+        }
+        final XiniSymbol.Item declaration = type.declaration();
+        if (declaration != null) {
+            final TypeTable.EnumType choices = this.environment.types().enumType(declaration);
+            final String name = choices == null ? null : this.environment.typeName(declaration);
+            return name == null ? null : choices.variants().stream()
+                    .filter(variant -> variant.form() == TypeTable.Form.UNIT).findFirst()
+                    .map(variant -> name + "::" + variant.name()).orElse(null);
+        }
+        if (TypeRules.isInteger(type)) {
+            return "0";
+        }
+        if (TypeRules.isFloat(type)) {
+            return "0.0";
+        }
+        return type.equals(CheckType.STRING) ? "\"\"" : type.equals(CheckType.BOOLEAN) ? "false"
+                : type.equals(CheckType.DURATION) ? "0s" : type.equals(CheckType.SIZE) ? "0B" : null;
     }
 
     /**
@@ -561,50 +631,34 @@ final class DataTyping {
     /**
      * Types the fields of a struct literal in source order.
      *
-     * @param view the literal
+     * @param fields the written fields
      * @param declared the declared fields, or {@code null} when they are unknown and the values are only typed
-     * @param name the name of the struct for reports
      * @param node the node that receives the values
-     * @param given receives the positions of the fields that count as given; a field that was reported as malformed or
-     *         unknown makes every position count, so that the same mistake is not reported again as a missing field
+     * @param given counts and reports the fields
      * @return whether every field is well-formed, declared and given once
      */
-    private boolean fields(@NotNull final StructExprView view, @Nullable final List<TypeTable.Field> declared,
-                           @NotNull final String name, @NotNull final Draft node, @NotNull final BitSet given) {
-        final Map<String, Integer> positions = new HashMap<>();
-        if (declared != null) {
-            this.budget.step(declared.size() / UNITS_PER_STEP);
-            for (int index = 0; index < declared.size(); index++) {
-                positions.put(declared.get(index).name(), index);
-            }
-        }
+    private boolean fields(@NotNull final List<FieldInitView> fields, @Nullable final List<TypeTable.Field> declared,
+                           @NotNull final Draft node, @NotNull final GivenFields given) {
         boolean valid = true;
-        for (final FieldInitView field : view.fields()) {
+        for (final FieldInitView field : fields) {
             this.budget.step();
             final SyntaxToken token = field.nameToken();
-            final String fieldName = token == null ? null : ScriptIdentifiers.normalize(token.text());
-            final Integer position = fieldName == null ? null : positions.get(fieldName);
+            final String name = token == null ? null : ScriptIdentifiers.normalize(token.text());
+            final Integer position = given.position(name);
             final CheckType type = position == null || declared == null ? null : declared.get(position).type();
-            final Draft value = this.fieldValue(field, fieldName, type);
-            if (fieldName == null || value == null) {
+            final String meant = name == null || !field.isShorthand() ? null : given.meant(name);
+            if (meant != null && this.checker.paths().readInstead(name, meant)) {
+                // the local of the field is what the shorthand names, so writing it repairs both
+                valid &= given.give(token.span(), name, near -> near);
+                continue;
+            }
+            final Draft value = this.fieldValue(field, name, type);
+            if (name == null || value == null) {
                 valid = false;
-                // the parser reported the field; its name still counts as given
-                if (position != null) {
-                    given.set(position);
-                } else if (declared != null) {
-                    given.set(0, declared.size());
-                }
-            } else if (position == null) {
-                valid = false;
-                if (declared != null) {
-                    given.set(0, declared.size());
-                    this.reports.structField(token.span(), name, fieldName, "there is no such field");
-                }
-            } else if (given.get(position)) {
-                valid = false;
-                this.reports.structField(token.span(), name, fieldName, "the field is given twice");
+                // the parser reported the field
+                given.skip(name);
             } else {
-                given.set(position);
+                valid &= given.give(token.span(), name, repair(field, name, value));
             }
             if (value != null && position != null) {
                 node.fields.add(position);
@@ -612,6 +666,23 @@ final class DataTyping {
             }
         }
         return valid;
+    }
+
+    /**
+     * Tells how a field is written with another name.
+     *
+     * @param field the field
+     * @param name its normalised name
+     * @param value the typed value
+     * @return a function of the other name, or {@code null} for a shorthand whose value does not exist either
+     */
+    @Nullable
+    private static UnaryOperator<String> repair(@NotNull final FieldInitView field, @NotNull final String name,
+                                                @NotNull final Draft value) {
+        if (field.value() != null) {
+            return near -> near;
+        }
+        return value.kind == Draft.Kind.ERROR ? null : near -> near + ": " + name;
     }
 
     /**
@@ -636,7 +707,7 @@ final class DataTyping {
         if (name == null || token == null || !field.isShorthand()) {
             return null;
         }
-        final Draft draft = this.checker.paths().named(name, token.span(),
+        final Draft draft = this.checker.paths().named(name, token.span(), NamePosition.SHORTHAND,
                 type == null ? Expectation.infer() : Expectation.check(type));
         if (type == null) {
             return this.dropped(draft);
@@ -655,31 +726,6 @@ final class DataTyping {
     private Draft dropped(@NotNull final Draft draft) {
         this.inference.poison(draft.type);
         return draft;
-    }
-
-    /**
-     * Reports the fields that a struct literal without a base, or a struct pattern without {@code ..}, leaves out.
-     *
-     * @param declared the declared fields
-     * @param given the positions that count as given
-     * @param name the name of the struct for reports
-     * @param span the span of the name
-     * @return whether no field is missing
-     */
-    boolean complete(@NotNull final List<TypeTable.Field> declared, @NotNull final BitSet given,
-                     @NotNull final String name, @NotNull final Span span) {
-        final List<String> missing = new ArrayList<>();
-        for (int index = 0; index < declared.size(); index++) {
-            if (!given.get(index)) {
-                missing.add(declared.get(index).name());
-            }
-        }
-        if (missing.isEmpty()) {
-            return true;
-        }
-        this.reports.structField(span, name, missing.getFirst(),
-                CheckReports.bounded("missing: `" + String.join("`, `", missing) + "`"));
-        return false;
     }
 
     /**

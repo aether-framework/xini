@@ -1,0 +1,4 @@
+#xini 1
+#scripts allow
+script { enum M { A, B } fn f(m: M) -> int = match <|>m { M::A => 1 /* one */ }; }
+a: int = 1

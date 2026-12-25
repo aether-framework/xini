@@ -50,6 +50,7 @@ experimental public final class de.splatgames.aether.xini.model.condition.Active
     public method conditions(): java.util.List<ConditionResult>
     public method equals(@Nullable java.lang.Object): boolean
     public method excludes(int, int): boolean
+    public method excludesBranch(int, int): boolean
     public method hashCode(): int
     public method inactiveRanges(): java.util.List<de.splatgames.aether.nodes.source.text.TextRange>
     public method isActive(int): boolean
@@ -298,6 +299,7 @@ stable public enum de.splatgames.aether.xini.model.diagnostic.XiniTypeCodes impl
     constant UNIT_NOT_OF_TYPE
     constant MALFORMED_UNIT_LITERAL
     constant QUANTITY_NOT_PUBLIC
+    constant QUANTITY_DECLARED_IN_MODULE
     constant PUB_WITHOUT_MODULE
     constant UNIT_NAME_SCRIPT_WORD
     public method lint(): @Nullable de.splatgames.aether.nodes.diagnostic.code.LintInfo
@@ -539,17 +541,23 @@ experimental public enum de.splatgames.aether.xini.model.header.ModuleName$Viola
 
 experimental public final class de.splatgames.aether.xini.model.header.ModuleTable @ApiStatus.Experimental
     public static final field MAX_FILES: int = 65536
+    public static final field MODULE_FILE: java.lang.String = "module.xini"
     public method conflicts(): java.util.List<ModuleTable$Conflict>
     public method contains(de.splatgames.aether.nodes.source.ResourceId): boolean
     public static method empty(): ModuleTable
     public method equals(@Nullable java.lang.Object): boolean
     public method files(): java.util.List<ModuleTable$Entry>
+    public method filesOf(ModuleName): java.util.List<de.splatgames.aether.nodes.source.ResourceId>
     public method find(ModuleName): @Nullable de.splatgames.aether.nodes.source.ResourceId
     public method hashCode(): int
     public method isDuplicated(ModuleName): boolean
+    public method isMember(ModuleName, de.splatgames.aether.nodes.source.ResourceId): boolean
+    public static method isModuleFile(de.splatgames.aether.nodes.source.ResourceId): boolean
     public method nameOf(de.splatgames.aether.nodes.source.ResourceId): @Nullable ModuleName
     public method named(): java.util.List<ModuleTable$Entry>
     public static method of(java.util.List<ModuleTable$Entry>): ModuleTable
+    public static method of(java.util.List<ModuleTable$Entry>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.List<de.splatgames.aether.nodes.source.ResourceId>>): ModuleTable
+    public static method pathFromModuleFile(de.splatgames.aether.nodes.source.ResourceId, de.splatgames.aether.nodes.source.ResourceId): @Nullable java.lang.String
     public method size(): int
     public method toString(): java.lang.String
     public method unnamed(): java.util.List<de.splatgames.aether.nodes.source.ResourceId>
@@ -722,6 +730,13 @@ experimental public enum de.splatgames.aether.xini.model.load.IncludePathCheck$R
     constant ABOVE_ROOT
     public static method valueOf(java.lang.String): IncludePathCheck$Rule
     public static method values(): IncludePathCheck$Rule[]
+
+experimental public final class de.splatgames.aether.xini.model.load.KnownDocuments @ApiStatus.Experimental
+    public static method create(): KnownDocuments
+    public static method create(java.util.function.Function<? super de.splatgames.aether.nodes.source.text.SourceText, de.splatgames.aether.xini.syntax.XiniParse>): KnownDocuments
+    public method find(de.splatgames.aether.xini.model.source.XiniFileImage, de.splatgames.aether.nodes.source.SourceUnit, XiniLoadOptions): @Nullable XiniDocument @ApiStatus.Internal
+    public method replace(java.util.List<XiniDocument>): void @ApiStatus.Internal
+    public method toString(): java.lang.String
 
 stable public final class de.splatgames.aether.xini.model.load.LoadLimits
     public static final field MAX_FILES_CEILING: int = 65536
@@ -1056,6 +1071,23 @@ experimental public record de.splatgames.aether.xini.model.query.OpenPermit @Api
     public final method toString(): java.lang.String
     public method upper(): de.splatgames.aether.nodes.source.ResourceId
 
+experimental public enum de.splatgames.aether.xini.model.query.OverrideOutlook @ApiStatus.Experimental
+    constant ACCEPTED
+    constant NEEDS_OVERRIDE
+    constant REFUSED
+    public static method valueOf(java.lang.String): OverrideOutlook
+    public static method values(): OverrideOutlook[]
+
+experimental public record de.splatgames.aether.xini.model.query.OverrideProbe @ApiStatus.Experimental
+    component key
+    component written
+    public constructor(KeyRef, java.util.Set<de.splatgames.aether.xini.model.modifier.XiniModifier>)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method key(): KeyRef
+    public final method toString(): java.lang.String
+    public method written(): java.util.Set<de.splatgames.aether.xini.model.modifier.XiniModifier>
+
 experimental public final class de.splatgames.aether.xini.model.query.XiniModelQueries @ApiStatus.Experimental
     public static final field ACTIVE_ITEMS: de.splatgames.aether.nodes.pipeline.query.QueryDef<FileKey, de.splatgames.aether.xini.model.condition.ActiveItems>
     public static final field ANNOTATION_NAMES: de.splatgames.aether.nodes.pipeline.query.QueryDef<FileKey, de.splatgames.aether.xini.model.type.AnnotationNames>
@@ -1065,12 +1097,15 @@ experimental public final class de.splatgames.aether.xini.model.query.XiniModelQ
     public static final field FILE_ENTRIES: de.splatgames.aether.nodes.pipeline.query.QueryDef<FileKey, de.splatgames.aether.xini.model.entry.FileEntries>
     public static final field FILE_TEXT: de.splatgames.aether.nodes.pipeline.query.InputDef<de.splatgames.aether.nodes.source.ResourceId, de.splatgames.aether.xini.model.source.XiniFileImage>
     public static final field HEADER: de.splatgames.aether.nodes.pipeline.query.QueryDef<FileKey, de.splatgames.aether.xini.model.header.XiniHeader>
+    public static final field KNOWN_DOCUMENTS: de.splatgames.aether.nodes.pipeline.query.InputDef<LoadKey, de.splatgames.aether.xini.model.load.KnownDocuments>
     public static final field LOAD_OPTIONS: de.splatgames.aether.nodes.pipeline.query.InputDef<LoadKey, de.splatgames.aether.xini.model.load.XiniLoadOptions>
     public static final field LOCAL_DECLARED_TYPE: de.splatgames.aether.nodes.pipeline.query.QueryDef<LocalKeyRef, de.splatgames.aether.xini.model.entry.DeclaredType>
     public static final field MODEL_CHECK: de.splatgames.aether.nodes.pipeline.query.QueryDef<LoadKey, java.lang.Boolean>
     public static final field MODULE_TABLE: de.splatgames.aether.nodes.pipeline.query.QueryDef<LoadKey, de.splatgames.aether.xini.model.header.ModuleTable>
     public static final field OPEN_PERMITS: de.splatgames.aether.nodes.pipeline.query.QueryDef<OpenPermit, java.lang.Boolean>
+    public static final field OVERRIDE_OUTLOOK: de.splatgames.aether.nodes.pipeline.query.QueryDef<OverrideProbe, OverrideOutlook>
     public static final field QUANTITY_TYPES: de.splatgames.aether.nodes.pipeline.query.QueryDef<FileKey, de.splatgames.aether.xini.model.type.QuantityTypes>
+    public static final field SCRIPTS_ASSUMED: de.splatgames.aether.nodes.pipeline.query.InputDef<LoadKey, java.lang.Boolean> @ApiStatus.Internal
     public static final field SCRIPT_MODE: de.splatgames.aether.nodes.pipeline.query.QueryDef<FileKey, de.splatgames.aether.xini.model.header.EffectiveScriptMode>
     public static final field SNAPSHOT: de.splatgames.aether.nodes.pipeline.query.QueryDef<LoadKey, de.splatgames.aether.xini.model.XiniResolvedSnapshot>
     public static final field SOURCE_GRAPH: de.splatgames.aether.nodes.pipeline.query.QueryDef<LoadKey, de.splatgames.aether.xini.model.load.XiniSourceGraph>

@@ -16,9 +16,9 @@
 
 The XINI language server gains completion and signature help: directives, section and key names, types, modifiers,
 units after a number on a quantity key, script items and `self.`/`root.` paths are offered where they may stand.
-Completion is read-only analysis of the same load the editor already builds, never runs a script and never shows a
-`secret` value. It is planned for 0.2.0 together with Aether Nodes 0.2.0, which adds the slots for completion and
-signature help that the framework lacks today.
+Completion is read-only analysis of the same load the editor already builds and never runs a script. It hides nothing
+beside `secret`, because the file is open in the editor. It is planned for 0.2.0 together with Aether Nodes 0.2.0, which
+adds the slots for completion and signature help that the framework lacks today.
 
 ## Motivation
 
@@ -68,7 +68,7 @@ The proposal has two parts with one owner each:
    patch the framework and does not use the raw-request hook in its place.
 2. **XINI** registers a `XiniCompletion` and a `XiniSignatureHelp` provider in `XiniLanguageFeatures.builder`. They
    answer from the editor load that hover and definition already open (`XiniEditorLoad`), with the same symbols from
-   `xini.symbols.*`, the same unsaved buffers and the same masking.
+   `xini.symbols.*` and the same unsaved buffers.
 
 Both slots are part of Aether Nodes 0.2.0, and XINI 0.2.0 is built on that release. Nothing of this proposal is built
 on a private hook.
@@ -115,7 +115,7 @@ The behaviour XINI relies on:
 ### Where completion applies
 
 Completion is computed from the syntax tree of the current text and the editor load. A position that lies inside a
-comment, a string literal or a value written in a `secret` key gets no items. A position inside an inactive
+comment or a string literal gets no items. A position inside an inactive
 conditional branch gets the data-level items of its context, but no item derived from the load, because the load
 does not see that branch.
 
@@ -132,8 +132,8 @@ does not see that branch.
 | after a number in the value of a key of a quantity type | typing | the units of the key's declared type |
 | inside `${ }`, a `script { }` block, a `fn` body or a `check` | typing | locals, parameters, items, keywords of the expression grammar |
 | after `self.` or `root.` | `.` | key and section names along the path |
-| after `.` on a value in a script | `.` | fields of a struct value, then methods once XIP-0001 declares them |
-| after `::` | `:` | the members of a module, an enum or a quantity type |
+| after `.` on a value in a script | `.` | fields, then methods, of the type of the value |
+| after `::` | `:` | the members of a module or a type |
 
 Each row is specified in detail below.
 
@@ -208,18 +208,48 @@ and the server does not guess a type from the spelling. The same rule applies to
 
 #### Scripts
 
-In a script context the server offers, in this order: locals and parameters in scope, items of the file (`fn`,
-`const`, `struct`, `enum`, `type`, `extern fn`, `extern` capabilities), the names that `use` brought in, the built-in
-functions, and the keywords that may start an expression or a statement. A `mut fn` is offered only where the
-language allows a call of it.
+Inside a script the place of the caret decides what the server offers. A file that does not say `#scripts allow` gets
+nothing there, because nothing in its scripts is checked.
 
-After `self.` the server offers the keys and child sections of the enclosing section; after `root.` the root keys
-and top-level sections; after a further `.` the keys and sections below that path. Each key item shows its declared
-type. A `secret` key is offered with the detail `secret <type>` and nothing else: the script that reads it becomes
-`secret` itself, which the hover of the key already says.
+At a free place, where a value can start, the groups come in this order. Inside a group the items that fit the
+expected type come first, then the names in alphabetical order, upper and lower case mixed.
 
-After `.` on a struct value, the fields of the struct are offered with their types. After `::` on an enum, its
-variants; on a module path, the public items of the module; on a quantity type, its units.
+1. Locals and parameters in scope, the innermost and newest first.
+2. The values that the expected type lists: the variants of an enum, `Some()` and `None`, `Ok()` and `Err()`, `true` and
+   `false`.
+3. The items of the file, then the names that `use` brought in.
+4. The built-in functions and constructors.
+5. The keywords that can stand there. A place where a statement can start gets `let`, `for`, `while` and `loop` too,
+   `return` inside a function, and `break` and `continue` inside a loop.
+6. The functions of the host as `host::name()` and the declared capabilities, then the modules the file sees.
+7. The public items of these modules that the file does not import. Such an item adds its `use` line: behind the last
+   `use` before the caret, else at the start of a script block before the caret, else in a new block behind the
+   header. When the short name is taken, the item writes `module::name` and adds no import.
+
+A local hides an item of the same name, and an item hides a built-in function. In a file of version 1.1 the hidden
+function is offered as `xini.prelude::name`. A file of version 1.0 is not offered what version 1.1 added.
+
+A function writes its name and `()`, with the caret between them when it has parameters, and only its name when `(`
+already follows. Where `::` already follows, only names that a path can start with are offered. A `mut fn` is offered only where the language allows a call of it. On the left side of an assignment the
+server offers only what can be assigned.
+
+| Caret | Items |
+|---|---|
+| after `self.`, `super.`, `root.` or a longer path | the keys, then the sections below that path; a name that is no identifier or a reserved word gets quotes |
+| after `.` on a value | the fields in the order of their declaration, the methods of its `impl` blocks, then the built-in methods of its type; behind an integer the units of the file too. Only what can be called when `(` already follows |
+| after a number | the units of the type that the place expects; with a letter behind the number the units of the other quantity types of the file too |
+| after `::` on an enum or a struct | the variants in the order of their declaration, then the functions of its `impl` blocks without `self` |
+| after `::` on a built-in type | its constants |
+| after `::` on a quantity type | its units, `ZERO`, `MIN` and `MAX` |
+| after `::` on a module | its public items and its keys |
+| in the place of a type | the types that a key can have, `struct` and `enum` types included |
+| in a pattern | the variants of the matched type, those that no arm names yet first, and `_` |
+| in the braces of a struct literal or of a struct pattern | the fields that it does not name yet |
+| directly in a `script { }` block | the words that start an item |
+| in a `use` | the modules, then the public items of the written module |
+
+Nothing is offered where a new name is written, in comments and in text outside `\{ }`, and behind a value whose type
+the checker does not know. An item that is accepted never leads to an error about its own name.
 
 #### Signature help
 
@@ -230,8 +260,7 @@ built-in, highlights the active parameter and shows its documentation once XIP-0
 #### Documentation in items
 
 An item's detail is one line. Its documentation is resolved lazily through `completionItem/resolve` and is plain text
-in 0.2.0, the form hover uses. When XIP-0005 is built, the documentation becomes the Markdown of the `///` comment,
-masked by the same rule as hover.
+in 0.2.0, the form hover uses. When XIP-0005 is built, the documentation becomes the Markdown of the `///` comment.
 
 #### Ordering and bounds
 
@@ -249,14 +278,8 @@ request at any time.
 
 #### Files with a secret
 
-- No item, detail, documentation, filter text or sort text carries a value, neither of a `secret` key nor of any other
-  key.
-- A name that the parser recovered from a broken `secret` entry is not offered. It can be the rest of a password: after
-  `secret k = "ab` and a line break the next line looks like a key. So a load that contains a word like `secret`
-  offers its names only when it has no syntax error besides the one at the cursor, and when each of these words is a
-  modifier the parser found. Otherwise the next rule applies.
-- In such a load, and when the secret values of the load are not fully known, the server offers only what does not
-  come from the file: directives, modifiers, keywords, built-in types and units.
+A file with a secret is completed like any other: a `secret` key, a name beside it and its documentation are offered in
+full. No key item carries a value, of a `secret` key or of any other.
 
 ### Syntax
 
@@ -308,10 +331,8 @@ file, and an INI-level file gets no XINI items at all.
 - **Authority.** None new. Completion runs no script and calls no host function. The include-path items list
   directory entries of the workspace folders and the include roots; nothing outside them is listed, and a symbolic link
   that leaves them is not followed. A file opened from elsewhere cannot make the server list the home directory.
-- **Secrets.** A completion item never carries a value. A `secret` key is offered by name with the detail
-  `secret <type>`. A position inside the value of a `secret` key gets no items, so no item can be anchored in masked
-  text. Names recovered from a broken `secret` entry are not offered. Documentation resolved lazily is masked by the
-  rule of hover. A conformance case and the secret token sweep test cover every item kind.
+- **Secrets.** Completion hides nothing, because the file is open in the editor. A key item carries no value. The log of
+  the server holds no value of the file.
 - **Limits.** 500 items per list; the providers poll cancellation; the load is the one hover already builds, with its
   bounds.
 - **Supply chain.** None. No dependency is added; the framework change adds none either.
@@ -336,8 +357,6 @@ tab-separated, in the order the server returns them.
 - `unit-untyped-key`: no units on a key without a type.
 - `self-path` and `root-path`: key and section names along the path.
 - `secret-key-name`: a `secret` key offered with `secret <type>` and no value.
-- `secret-value-position`: no items inside a masked value.
-- `secret-broken-name`: the rest of an unclosed `secret` literal is not offered as a key.
 - `inactive-branch`: data-level items only.
 - `script-scope`: locals, items, `use` names, built-ins and keywords in that order.
 - `struct-fields` and `enum-variants`: `.` and `::` on user types.

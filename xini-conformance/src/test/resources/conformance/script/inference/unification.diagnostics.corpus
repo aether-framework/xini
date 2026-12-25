@@ -18,7 +18,7 @@ if-else-incompatible
 c: boolean = true
 a = ${ if self.c { 1 } else { "a" } }
 ---
-error XINI2301 5:29
+error XINI2301 5:31
 ===
 match-arms-incompatible
 :error

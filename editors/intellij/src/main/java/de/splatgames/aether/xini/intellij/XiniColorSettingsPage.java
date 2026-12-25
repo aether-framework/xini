@@ -60,6 +60,7 @@ public final class XiniColorSettingsPage implements ColorSettingsPage {
             new AttributesDescriptor("Values//Unit", XiniColors.UNIT),
             new AttributesDescriptor("Comment", XiniColors.COMMENT),
             new AttributesDescriptor("Documentation comment", XiniColors.DOC_COMMENT),
+            new AttributesDescriptor("Documentation comment reference ([name], @see)", XiniColors.DOC_REFERENCE),
             new AttributesDescriptor("Operator", XiniColors.OPERATOR),
             new AttributesDescriptor("Script//Function declaration", XiniColors.FUNCTION_DECLARATION),
             new AttributesDescriptor("Script//Function call", XiniColors.FUNCTION_CALL),
@@ -94,6 +95,7 @@ public final class XiniColorSettingsPage implements ColorSettingsPage {
             Map.entry("unit", XiniColors.UNIT),
             Map.entry("comment", XiniColors.COMMENT),
             Map.entry("docComment", XiniColors.DOC_COMMENT),
+            Map.entry("docReference", XiniColors.DOC_REFERENCE),
             Map.entry("operator", XiniColors.OPERATOR),
             Map.entry("functionDeclaration", XiniColors.FUNCTION_DECLARATION),
             Map.entry("functionCall", XiniColors.FUNCTION_CALL),
@@ -138,7 +140,8 @@ public final class XiniColorSettingsPage implements ColorSettingsPage {
             <operator>:</operator> <builtinType>List</builtinType><operator><</operator><typeParameter>T</typeParameter>\
             <operator>></operator>) <operator>-></operator> <typeParameter>T</typeParameter>;
 
-                <docComment>/// Returns half the cores.</docComment>
+                <docComment>/// Returns half the [</docComment><docReference>cores</docReference><docComment>].</docComment>
+                <docComment>/// @see </docComment><docReference>label</docReference>
                 <decorator>@allow</decorator>(<string>"unused"</string>)
                 <keyword>fn</keyword> <functionDeclaration>half</functionDeclaration>(<parameter>cores</parameter>\
             <operator>:</operator> <builtinType>int</builtinType>) <operator>-></operator> <builtinType>int</builtinType> {

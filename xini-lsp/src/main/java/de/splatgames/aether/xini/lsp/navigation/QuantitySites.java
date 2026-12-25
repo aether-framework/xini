@@ -63,7 +63,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.TreeMap;
 
 /**
@@ -102,8 +101,7 @@ final class QuantitySites {
      * @param file the file
      * @param document the parsed file
      * @param entries the model's entries of the file
-     * @param secrets masked ranges of the file
-     * @param ambiguous start offsets of key paths recovered from malformed secret entries
+     * @param place the part of the file; sites beside it may be missing
      * @return the sites, in no particular order
      * @throws NullPointerException if an argument is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
@@ -112,13 +110,12 @@ final class QuantitySites {
     @Unmodifiable
     static List<Site> of(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file,
                          @NotNull final XiniDocument document, @NotNull final FileEntries entries,
-                         @NotNull final SecretView secrets, @NotNull final Set<Integer> ambiguous) {
+                         @NotNull final SitePlace place) {
         Objects.requireNonNull(load, "load");
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(document, "document");
         Objects.requireNonNull(entries, "entries");
-        Objects.requireNonNull(secrets, "secrets");
-        Objects.requireNonNull(ambiguous, "ambiguous");
+        Objects.requireNonNull(place, "place");
         final Cancellation cancellation = load.cancellation();
         final SourceId unit = document.unit().id();
         final String text = document.text();
@@ -147,7 +144,7 @@ final class QuantitySites {
             }
         }
         final Map<Integer, SyntaxNode> containers = new HashMap<>();
-        for (final SyntaxNode node : document.syntax().root().descendants()) {
+        for (final SyntaxNode node : place.nodes(document.syntax().root())) {
             if (++steps % POLL_INTERVAL == 0) {
                 cancellation.checkCancelled();
             }
@@ -160,21 +157,21 @@ final class QuantitySites {
             if (++steps % POLL_INTERVAL == 0) {
                 cancellation.checkCancelled();
             }
-            if (!declaration.resource().equals(file) || ambiguous.contains(declaration.keySpan().start())) {
+            if (!declaration.resource().equals(file)) {
                 continue;
             }
             final Span annotation = declaration.typeSpan();
-            if (annotation != null && annotation.unit().equals(unit)) {
+            if (annotation != null && annotation.unit().equals(unit) && place.covers(annotation)) {
                 annotations.merge(annotation.start(), annotation.end(), Math::max);
             }
             final Span value = declaration.valueSpan();
-            if (value != null && !secrets.valueOpaque(value.start(), value.end())) {
+            if (value != null && place.covers(value)) {
                 found.addAll(value(load, file, declaration, document, containers));
             }
         }
         if (!annotations.isEmpty()) {
             final AnnotationNames names = names(load, file);
-            for (final SyntaxNode node : document.syntax().root().descendants()) {
+            for (final SyntaxNode node : place.nodes(document.syntax().root())) {
                 if (++steps % POLL_INTERVAL == 0) {
                     cancellation.checkCancelled();
                 }
@@ -200,7 +197,7 @@ final class QuantitySites {
         final List<Site> result = new ArrayList<>(found.size());
         for (final Site site : found) {
             final Span span = site.span();
-            if (span.unit().equals(unit) && span.end() <= text.length() && !secrets.opaque(span.start(), span.end())) {
+            if (span.unit().equals(unit) && span.end() <= text.length()) {
                 result.add(site);
             }
         }
@@ -251,12 +248,16 @@ final class QuantitySites {
         if (quantity != null) {
             return new Site.QuantityName(quantity, alias, token.span(), file);
         }
-        final ResourceId declaring = module == null ? file : moduleFile(load, file, module);
-        final ScriptItems.Declaration item = declaring == null ? null : load.evaluator()
-                .get(XiniScriptQueries.SCRIPT_ITEMS, new FileKey(load.key(), declaring))
-                .find(name, XiniNamespace.TYPE);
-        return item == null || !item.isPublic() && !declaring.equals(file) ? null
-                : new Site.ItemUse(item.symbol(), alias, token.span(), file);
+        for (final ResourceId declaring : module == null ? List.of(file) : moduleFiles(load, file, module)) {
+            final ScriptItems.Declaration item = load.evaluator()
+                    .get(XiniScriptQueries.SCRIPT_ITEMS, new FileKey(load.key(), declaring))
+                    .find(name, XiniNamespace.TYPE);
+            // a private item of another module is an error of the file, and the name still leads to it
+            if (item != null) {
+                return new Site.ItemUse(item.symbol(), alias, token.span(), file);
+            }
+        }
+        return null;
     }
 
     /**
@@ -280,27 +281,30 @@ final class QuantitySites {
     }
 
     /**
-     * Finds the file of a module that another file sees.
+     * Finds the files of a module that another file sees.
      *
      * @param load the load of the provider call
      * @param viewer the file that writes the module
      * @param module the written module
-     * @return the file, or {@code null} when no visible file has the name
+     * @return the files of the module that the viewer sees, the one that stands for the module first
      */
-    @Nullable
-    private static ResourceId moduleFile(@NotNull final XiniEditorLoad load, @NotNull final ResourceId viewer,
-                                         @NotNull final String module) {
+    @NotNull
+    private static List<ResourceId> moduleFiles(@NotNull final XiniEditorLoad load, @NotNull final ResourceId viewer,
+                                                @NotNull final String module) {
         if (ModuleName.check(module) != null) {
-            return null;
+            return List.of();
         }
-        final ResourceId target = load.evaluator().get(XiniModelQueries.MODULE_TABLE, load.key())
-                .find(ModuleName.of(module));
-        return target == null || !load.graph().visibleFrom(viewer).contains(target) ? null : target;
+        return load.evaluator().get(XiniModelQueries.MODULE_TABLE, load.key()).filesOf(ModuleName.of(module)).stream()
+                .filter(target -> load.graph().visibleFrom(viewer).contains(target))
+                .toList();
     }
 
     /**
      * Resolves a quantity-type name the way a key annotation does: a bare name to a type of the file itself, a
-     * qualified name to a public type of the uniquely named file it names, when the viewer includes that file.
+     * qualified name to a type of the uniquely named file it names, when the viewer includes that file.
+     *
+     * <p>A type without {@code pub} is found as well. Naming it from another module is an error that the checker
+     * reports, and the name still leads to the type, as a private method of another class does in Java.
      *
      * @param load the load of the provider call
      * @param viewer the file that writes the name
@@ -318,13 +322,14 @@ final class QuantitySites {
         if (module == null) {
             return load.evaluator().get(XiniModelQueries.QUANTITY_TYPES, new FileKey(load.key(), viewer)).find(name);
         }
-        final ResourceId target = moduleFile(load, viewer, module);
-        if (target == null) {
-            return null;
+        for (final ResourceId target : moduleFiles(load, viewer, module)) {
+            final QuantityDeclaration found = load.evaluator()
+                    .get(XiniModelQueries.QUANTITY_TYPES, new FileKey(load.key(), target)).find(name);
+            if (found != null) {
+                return found;
+            }
         }
-        final QuantityDeclaration found = load.evaluator()
-                .get(XiniModelQueries.QUANTITY_TYPES, new FileKey(load.key(), target)).find(name);
-        return found != null && (found.isPublic() || target.equals(viewer)) ? found : null;
+        return null;
     }
 
     /**
@@ -467,8 +472,7 @@ final class QuantitySites {
                                     @NotNull final Map<Integer, SyntaxNode> containers) {
         final Span span = declaration.valueSpan();
         final XiniValue value = declaration.value();
-        if (span == null || value instanceof XiniValue.Script || value instanceof XiniValue.Secret
-                || declaration.isSecret() || !span.unit().equals(document.unit().id())) {
+        if (span == null || value instanceof XiniValue.Script || !span.unit().equals(document.unit().id())) {
             return List.of();
         }
         final SyntaxNode container = containers.get(span.start());
@@ -567,7 +571,8 @@ final class QuantitySites {
         if (module == null) {
             return;
         }
-        final ResourceId target = moduleFile(load, file, module);
+        final List<ResourceId> files = moduleFiles(load, file, module);
+        final ResourceId target = files.isEmpty() ? null : files.getFirst();
         for (final SyntaxToken part : view.qualifier()) {
             if (part.kind().equals(XiniKind.IDENT.kind())) {
                 found.add(new Site.ModulePart(module, target, part.span(), file, false, true));

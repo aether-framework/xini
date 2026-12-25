@@ -8,7 +8,7 @@ error[XINI2212]: unit sec is declared by Ticks and Ticks
   | = note: `Ticks` is declared in `base.xini`
   | = help: write `Ticks::sec(...)`, `BT::sec(...)` or annotate the type
 
-warning[XINI2801]: unused variable `a`
+warning[XINI2801]: variable `a` is never used
  --> mem:/input.xini:9:12
   |
 9 | r = ${ let a = 3sec; 0 }

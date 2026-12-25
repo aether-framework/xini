@@ -127,6 +127,7 @@ experimental public final class de.splatgames.aether.xini.script.ScriptSyntax @A
 
 experimental public final class de.splatgames.aether.xini.script.XiniScriptQueries @ApiStatus.Experimental
     public static final field AUDIT: de.splatgames.aether.nodes.pipeline.query.QueryDef<de.splatgames.aether.xini.model.query.LoadKey, de.splatgames.aether.xini.script.audit.XiniAuditReport>
+    public static final field CARET_TYPES: de.splatgames.aether.nodes.pipeline.query.QueryDef<CaretKey, de.splatgames.aether.xini.script.check.CaretTypes> @ApiStatus.Internal
     public static final field CHECKED_KEY: de.splatgames.aether.nodes.pipeline.query.QueryDef<de.splatgames.aether.xini.script.name.KeyDefinition, CheckedScript>
     public static final field CONSTANT_BODY: de.splatgames.aether.nodes.pipeline.query.QueryDef<ItemRef, de.splatgames.aether.xini.script.check.CheckedBody>
     public static final field EXTERN_BINDINGS: de.splatgames.aether.nodes.pipeline.query.QueryDef<de.splatgames.aether.xini.model.query.LoadKey, de.splatgames.aether.xini.script.type.ExternBindings>
@@ -134,6 +135,7 @@ experimental public final class de.splatgames.aether.xini.script.XiniScriptQueri
     public static final field FUNCTION_BODY: de.splatgames.aether.nodes.pipeline.query.QueryDef<ItemRef, de.splatgames.aether.xini.script.hir.HirFunction>
     public static final field HOST_GRANTS: de.splatgames.aether.nodes.pipeline.query.InputDef<de.splatgames.aether.xini.model.query.LoadKey, de.splatgames.aether.xini.script.type.HostGrants>
     public static final field ITEM_READS: de.splatgames.aether.nodes.pipeline.query.QueryDef<ItemRef, de.splatgames.aether.xini.script.name.ReadSet>
+    public static final field KEY_CHOICES: de.splatgames.aether.nodes.pipeline.query.QueryDef<KeyPlace, java.util.List<KeyChoice>> @ApiStatus.Internal
     public static final field KEY_DEPENDENCIES: de.splatgames.aether.nodes.pipeline.query.QueryDef<de.splatgames.aether.xini.model.query.LoadKey, KeyDependencies>
     public static final field KEY_FACTS: de.splatgames.aether.nodes.pipeline.query.QueryDef<de.splatgames.aether.xini.script.name.KeyDefinition, de.splatgames.aether.xini.script.type.KeyFacts>
     public static final field KEY_READS: de.splatgames.aether.nodes.pipeline.query.QueryDef<de.splatgames.aether.xini.script.name.KeyDefinition, de.splatgames.aether.xini.script.name.ReadSet>
@@ -146,6 +148,7 @@ experimental public final class de.splatgames.aether.xini.script.XiniScriptQueri
     public static final field SCRIPT_ITEMS: de.splatgames.aether.nodes.pipeline.query.QueryDef<de.splatgames.aether.xini.model.query.FileKey, de.splatgames.aether.xini.script.name.ScriptItems>
     public static final field SCRIPT_SYNTAX: de.splatgames.aether.nodes.pipeline.query.QueryDef<de.splatgames.aether.xini.model.query.FileKey, ScriptSyntax>
     public static final field TYPE_TABLE: de.splatgames.aether.nodes.pipeline.query.QueryDef<de.splatgames.aether.xini.model.query.LoadKey, de.splatgames.aether.xini.script.type.TypeTable>
+    public static final field USE_SITE: de.splatgames.aether.nodes.pipeline.query.QueryDef<de.splatgames.aether.xini.model.query.FileKey, java.util.List<de.splatgames.aether.xini.script.name.UseSite>>
 
 experimental public record de.splatgames.aether.xini.script.audit.AuditedFile @ApiStatus.Experimental
     component resource
@@ -416,10 +419,13 @@ experimental public final class de.splatgames.aether.xini.script.check.CheckEnvi
     public method toString(): java.lang.String
     public method types(): de.splatgames.aether.xini.script.type.TypeTable
     public method withAllowances(java.util.function.BiPredicate<java.lang.String, de.splatgames.aether.nodes.source.Span>): CheckEnvironment
+    public method withCaret(CaretRecorder): CheckEnvironment @ApiStatus.Internal
     public method withConfiguration(ConfigurationFacts): CheckEnvironment
     public method withExterns(de.splatgames.aether.xini.script.type.ExternDeclarations): CheckEnvironment
     public method withMinor(int): CheckEnvironment
     public method withModules(java.util.function.Function<de.splatgames.aether.nodes.source.ResourceId, java.lang.String>): CheckEnvironment
+    public method withUseSite(java.util.function.Supplier<java.util.List<de.splatgames.aether.xini.script.name.UseSite>>): CheckEnvironment
+    public method withWholeStarts(): CheckEnvironment @ApiStatus.Internal
 
 experimental public record de.splatgames.aether.xini.script.check.CheckedBody @ApiStatus.Experimental
     component body
@@ -455,16 +461,22 @@ experimental public interface de.splatgames.aether.xini.script.check.Configurati
 
 experimental public interface de.splatgames.aether.xini.script.check.TypeAnnotations @ApiStatus.Experimental
     public method lower(de.splatgames.aether.xini.syntax.view.script.type.TypeView): de.splatgames.aether.xini.script.type.CheckType
+    public default method masked(): TypeAnnotations
 
 experimental public final class de.splatgames.aether.xini.script.check.TypeChecker @ApiStatus.Experimental
     public static final field MAX_DEPTH: int = 256
     public static final field MAX_DIAGNOSTICS: int = 4096
     public method checkBody(BodyKind, java.util.List<de.splatgames.aether.xini.syntax.view.script.statement.StmtView>, @Nullable de.splatgames.aether.xini.syntax.view.script.expression.ExprView, de.splatgames.aether.nodes.source.Span, de.splatgames.aether.nodes.analysis.unify.Expectation<de.splatgames.aether.xini.script.type.CheckType>): CheckedBody
+    public method checkFirstFunction(de.splatgames.aether.xini.script.name.XiniSymbol$Item, de.splatgames.aether.xini.syntax.view.script.declaration.FnDeclView): de.splatgames.aether.xini.script.hir.HirFunction @ApiStatus.Internal
     public method checkFirstMethod(de.splatgames.aether.xini.script.name.XiniSymbol$Item, de.splatgames.aether.xini.syntax.view.script.declaration.FnDeclView): de.splatgames.aether.xini.script.hir.HirMethod @ApiStatus.Internal
     public method checkFunction(de.splatgames.aether.xini.script.name.XiniSymbol$Item, de.splatgames.aether.xini.syntax.view.script.declaration.FnDeclView): de.splatgames.aether.xini.script.hir.HirFunction
     public method checkKeyFunction(de.splatgames.aether.xini.syntax.view.script.body.FunctionBodyView, de.splatgames.aether.xini.script.type.CheckType, boolean): CheckedBody
     public method checkMethod(de.splatgames.aether.xini.script.name.XiniSymbol$Item, de.splatgames.aether.xini.syntax.view.script.declaration.FnDeclView): de.splatgames.aether.xini.script.hir.HirMethod
     public static method create(CheckEnvironment): TypeChecker
+    public static method firstLine(de.splatgames.aether.nodes.syntax.SyntaxToken): de.splatgames.aether.nodes.source.Span @ApiStatus.Internal
+    public static method mark(de.splatgames.aether.nodes.syntax.SyntaxNode): de.splatgames.aether.nodes.source.Span @ApiStatus.Internal
+    public static method spansLines(de.splatgames.aether.nodes.syntax.SyntaxNode): boolean @ApiStatus.Internal
+    public static method spansLines(java.lang.String): boolean @ApiStatus.Internal
 
 stable public enum de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes implements de.splatgames.aether.nodes.diagnostic.code.CodeDeclaration
     constant NAME_NOT_FOUND
@@ -502,6 +514,7 @@ stable public enum de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes i
     constant CHAR_LENGTH
     constant NOT_AN_INTEGER
     constant MALFORMED_UNIT_LITERAL
+    constant MISSING_RETURN
     constant NON_EXHAUSTIVE_MATCH
     constant UNREACHABLE_ARM
     constant REFUTABLE_PATTERN
@@ -1651,7 +1664,9 @@ experimental public final class de.splatgames.aether.xini.script.name.ReadSet @A
     public method failedAt(de.splatgames.aether.nodes.source.Span): boolean
     public method hasDynamicReads(): boolean
     public method hashCode(): int
+    public method keyNamedAt(de.splatgames.aether.nodes.source.Span): @Nullable java.lang.String
     public static method of(java.util.List<ReadSite>, java.util.List<WriteSite>, java.util.List<de.splatgames.aether.nodes.source.Span>): ReadSet
+    public static method of(java.util.List<ReadSite>, java.util.List<WriteSite>, java.util.List<de.splatgames.aether.nodes.source.Span>, java.util.Map<de.splatgames.aether.nodes.source.Span, java.lang.String>): ReadSet
     public method sites(): java.util.List<ReadSite>
     public method toString(): java.lang.String
     public method writes(): java.util.List<WriteSite>
@@ -1777,20 +1792,27 @@ experimental public final class de.splatgames.aether.xini.script.name.ScriptScop
     public static final field MAX_SUGGESTION_CANDIDATES: int = 256 @ApiStatus.Internal
     public method analysedFiles(): java.util.List<de.splatgames.aether.nodes.source.ResourceId>
     public static method create(java.util.List<de.splatgames.aether.nodes.source.ResourceId>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.List<XiniSymbol>>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.List<XiniSymbol$Import>>, java.util.Map<XiniSymbol, de.splatgames.aether.nodes.source.Span>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.List<XiniSymbol>>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.Map<de.splatgames.aether.xini.model.header.ModuleName, de.splatgames.aether.nodes.source.ResourceId>>): ScriptScopes @ApiStatus.Internal
-    public static method create(java.util.List<de.splatgames.aether.nodes.source.ResourceId>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.List<XiniSymbol>>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.List<XiniSymbol$Import>>, java.util.Map<XiniSymbol, de.splatgames.aether.nodes.source.Span>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.List<XiniSymbol>>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.Map<de.splatgames.aether.xini.model.header.ModuleName, de.splatgames.aether.nodes.source.ResourceId>>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.Map<java.lang.String, java.lang.String>>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.lang.Integer>): ScriptScopes @ApiStatus.Internal
+    public static method create(java.util.List<de.splatgames.aether.nodes.source.ResourceId>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.List<XiniSymbol>>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.List<XiniSymbol$Import>>, java.util.Map<XiniSymbol, de.splatgames.aether.nodes.source.Span>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.List<XiniSymbol>>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.Map<de.splatgames.aether.xini.model.header.ModuleName, de.splatgames.aether.nodes.source.ResourceId>>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.Map<java.lang.String, java.lang.String>>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.lang.Integer>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.Set<java.lang.String>>): ScriptScopes @ApiStatus.Internal
+    public static method create(java.util.List<de.splatgames.aether.nodes.source.ResourceId>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.List<XiniSymbol>>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.List<XiniSymbol$Import>>, java.util.Map<XiniSymbol, de.splatgames.aether.nodes.source.Span>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.List<XiniSymbol>>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.Map<de.splatgames.aether.xini.model.header.ModuleName, de.splatgames.aether.nodes.source.ResourceId>>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.Map<java.lang.String, java.lang.String>>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.lang.Integer>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.Set<java.lang.String>>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.List<de.splatgames.aether.nodes.source.ResourceId>>): ScriptScopes @ApiStatus.Internal
     public static method empty(): ScriptScopes
+    public method enums(de.splatgames.aether.nodes.source.ResourceId): java.util.List<XiniSymbol$Item> @ApiStatus.Internal
     public method equals(@Nullable java.lang.Object): boolean
     public method exports(de.splatgames.aether.nodes.source.ResourceId): java.util.List<XiniSymbol>
+    public method exportsSpelledLike(de.splatgames.aether.nodes.source.ResourceId, XiniNamespace, java.lang.String): java.util.List<XiniSymbol> @ApiStatus.Internal
     public method fileScope(de.splatgames.aether.nodes.source.ResourceId): @Nullable de.splatgames.aether.nodes.analysis.scope.Scope<XiniSymbol>
     public method hashCode(): int
+    public method implTarget(de.splatgames.aether.nodes.source.ResourceId, java.lang.String): @Nullable XiniSymbol$Item @ApiStatus.Internal
+    public method isRejectedImport(de.splatgames.aether.nodes.source.ResourceId, java.lang.String): boolean @ApiStatus.Internal
     public method minor(de.splatgames.aether.nodes.source.ResourceId): int @ApiStatus.Internal
     public method module(de.splatgames.aether.nodes.source.ResourceId, de.splatgames.aether.xini.model.header.ModuleName): @Nullable de.splatgames.aether.nodes.source.ResourceId
     public method moduleAnalysed(de.splatgames.aether.nodes.source.ResourceId, de.splatgames.aether.xini.model.header.ModuleName): boolean
+    public method moduleFiles(de.splatgames.aether.nodes.source.ResourceId): java.util.List<de.splatgames.aether.nodes.source.ResourceId> @ApiStatus.Internal
     public method preludeImport(de.splatgames.aether.nodes.source.ResourceId, java.lang.String): @Nullable java.lang.String
     public method resolve(de.splatgames.aether.nodes.source.ResourceId, java.lang.String, XiniNamespace): ScriptScopes$Lookup
     public method resolveQualified(de.splatgames.aether.nodes.source.ResourceId, de.splatgames.aether.xini.model.header.ModuleName, java.lang.String, XiniNamespace): ScriptScopes$Lookup
     public method resolveQualifiedWithoutSuggestions(de.splatgames.aether.nodes.source.ResourceId, de.splatgames.aether.xini.model.header.ModuleName, java.lang.String, XiniNamespace): ScriptScopes$Lookup @ApiStatus.Internal
     public method spanOf(XiniSymbol): @Nullable de.splatgames.aether.nodes.source.Span
+    public method spelledLike(de.splatgames.aether.nodes.source.ResourceId, XiniNamespace, java.lang.String): java.util.List<XiniSymbol> @ApiStatus.Internal
     public method toString(): java.lang.String
     public method visibleModules(de.splatgames.aether.nodes.source.ResourceId): java.util.Map<de.splatgames.aether.xini.model.header.ModuleName, de.splatgames.aether.nodes.source.ResourceId> @ApiStatus.Internal
 
@@ -1801,6 +1823,7 @@ experimental public record de.splatgames.aether.xini.script.name.ScriptScopes$Lo
     public method edge(): @Nullable XiniEdge
     public method equals(@Nullable java.lang.Object): boolean
     public method hashCode(): int
+    public method item(): @Nullable XiniSymbol$Item @ApiStatus.Internal
     public method resolution(): de.splatgames.aether.nodes.analysis.Resolution<XiniSymbol>
     public final method toString(): java.lang.String
 
@@ -1915,6 +1938,7 @@ experimental public enum de.splatgames.aether.xini.script.type.BuiltinSignature$
     constant U32
     constant STRING
     public method accepts(CheckType, TypeMembers): boolean
+    public method key(): java.lang.String
     public method phrase(): java.lang.String
     public static method valueOf(java.lang.String): BuiltinSignature$Bound
     public static method values(): BuiltinSignature$Bound[]

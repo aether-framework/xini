@@ -70,7 +70,7 @@ final class XiniSyntaxProviderTest {
         final String text = "#xini 1.1\n#module xini.clock\n\nscript {\n    #[intrinsic]\n"
                 + "    pub fn now() -> long;\n}\n";
 
-        assertThat(codeIds(parseDiagnostics("xini:clock", text))).isEmpty();
+        assertThat(codeIds(parseDiagnostics("xini:clock/time", text))).isEmpty();
         assertThat(codeIds(parseDiagnostics("xini:unknown", text))).isEmpty();
         assertThat(codeIds(parseDiagnostics("file:///clock.xini", text))).isNotEmpty();
         assertThat(codeIds(parseDiagnostics("file:///xini:clock", text))).isNotEmpty();
@@ -127,20 +127,18 @@ final class XiniSyntaxProviderTest {
     }
 
     /**
-     * Verifies the editor names the key of a missing delimiter also where the key could be secret value text.
+     * Verifies that a missing delimiter after a secret key is reported like after any other key.
      */
     @Test
-    @DisplayName("a diagnostic about a key beside secret names the key")
-    void diagnosticsBesideSecretNameTheKey() {
-        final String marker = "MARKER_7f3a";
+    @DisplayName("a missing delimiter after a secret key names the key")
+    void missingDelimiterOfASecretKey() {
         final Diagnostics diagnostics = parseDiagnostics(
-                "file:///secret.xini", "#xini 1\n[secret]\nsecret password " + marker + "\n");
-        final Diagnostic diagnostic = diagnostics.snapshot().stream()
-                .filter(candidate -> candidate.code() == XiniSyntaxCodes.MISSING_DELIMITER)
-                .findFirst()
-                .orElseThrow();
+                "file:///secret.xini", "#xini 1\n[secret]\nsecret password hunter2\n");
 
-        assertThat(diagnostic.message().toPlainString()).contains(marker);
+        assertThat(diagnostics.snapshot())
+                .filteredOn(candidate -> candidate.code() == XiniSyntaxCodes.MISSING_DELIMITER)
+                .extracting(candidate -> candidate.message().toPlainString())
+                .containsExactly("`=` or `:` is missing after `hunter2`");
     }
 
     /**

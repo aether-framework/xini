@@ -16,6 +16,8 @@
 
 package de.splatgames.aether.xini.lsp;
 
+import de.splatgames.aether.nodes.json.Json;
+import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionParams;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspContentChange;
 import de.splatgames.aether.nodes.lsp.protocol.symbol.LspDocumentSymbolParams;
 import de.splatgames.aether.nodes.lsp.protocol.structure.LspFoldingRangeParams;
@@ -24,15 +26,19 @@ import de.splatgames.aether.nodes.lsp.protocol.LspPosition;
 import de.splatgames.aether.nodes.lsp.protocol.diagnostic.LspPublishDiagnosticsParams;
 import de.splatgames.aether.nodes.lsp.protocol.structure.LspSelectionRangeParams;
 import de.splatgames.aether.nodes.lsp.protocol.semantic.LspSemanticTokensParams;
+import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspInitializeParams;
 import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspServerInfo;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentIdentifier;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentItem;
 import de.splatgames.aether.nodes.lsp.testing.ClientCapabilityPresets;
 import de.splatgames.aether.nodes.lsp.testing.LspTestClient;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -46,7 +52,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
 /**
- * Verifies server identity, lifecycle, synchronization and syntax protocol responses without naming JSON types.
+ * Verifies server identity, lifecycle, synchronization and syntax protocol responses.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -77,6 +83,13 @@ final class XiniServerTest {
             assertThat(initialization.capabilities().has("semanticTokensProvider")).isTrue();
             assertThat(initialization.capabilities().has("documentLinkProvider")).isTrue();
             assertThat(initialization.capabilities().has("documentFormattingProvider")).isTrue();
+            assertThat(String.valueOf(initialization.capabilities().find("completionProvider")))
+                    .contains("\"resolveProvider\":true").contains("\"[\"", "\":\"", "\"/\"")
+                    .doesNotContain("\"#\"");
+            assertThat(String.valueOf(initialization.capabilities().find("codeActionProvider")))
+                    .contains("\"quickfix\"", "\"source.fixAll\"");
+            assertThat(String.valueOf(initialization.capabilities().find("experimental")))
+                    .isEqualTo("{\"xiniKeyOverrides\":true,\"xiniDocumentation\":true}");
             assertThat(serverInfo.name()).isEqualTo("xini-lsp");
             assertThat(serverInfo.version()).isEqualTo("0.2.0");
 
@@ -114,6 +127,55 @@ final class XiniServerTest {
     }
 
     /**
+     * Shows a value with a backquote to clients with different initialization options.
+     *
+     * @param options initialization options as JSON, or {@code null} for none
+     * @param message expected start of the message
+     */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', nullValues = "none", value = {
+            "none                           | `a`b` is a string",
+            "{\"markInnerBackquotes\":false}  | `a`b` is a string",
+            "{\"markInnerBackquotes\":\"yes\"} | `a`b` is a string",
+            "[true]                         | `a`b` is a string",
+            "{\"markInnerBackquotes\":true}   | `a`\u2060b` is a string"})
+    @DisplayName("server marks a backquote inside a value only for a client that asks for it")
+    void serverMarksBackquotesOnRequest(@Nullable final String options, @NotNull final String message) {
+        try (LspTestClient client = LspTestClient.start(XiniServer.builder(), Duration.ofSeconds(30))) {
+            client.initialize(new LspInitializeParams(null, null, null, null, ClientCapabilityPresets.vscodeLike(),
+                    options == null ? null : Json.parse(options), null, null));
+            client.open(URI, "xini", "#xini 1\nport: int = \"a`b\"\n");
+
+            assertThat(client.awaitDiagnostics(URI).diagnostics()).singleElement()
+                    .satisfies(diagnostic -> assertThat(diagnostic.message()).startsWith(message));
+        }
+    }
+
+    /**
+     * Completes in an unsaved file that includes another open file.
+     */
+    @Test
+    @DisplayName("server completes keys, sections and units with the names of an included file")
+    void serverCompletesWithTheNamesOfAnIncludedFile() {
+        try (LspTestClient client = LspTestClient.start(XiniServer.builder(), Duration.ofSeconds(30))) {
+            client.initialize(ClientCapabilityPresets.vscodeLike());
+            client.open("file:///workspace/base.xini", "xini",
+                    "#xini 1\n[server.log]\nlevel = 'info'\nwait: duration = 5s\n");
+            client.open(URI, "xini",
+                    "#xini 1\n#include 'base.xini'\n[server.log]\nread-only le\nwait = 5m\n[server.]\n");
+
+            assertThat(completion(client, new LspPosition(3, 12))).contains("{\"label\":\"level\",\"kind\":10,"
+                    + "\"detail\":\"string in base.xini\",\"sortText\":\"00000\",\"textEdit\":{\"range\":{"
+                    + "\"start\":{\"line\":3,\"character\":10},\"end\":{\"line\":3,\"character\":12}},"
+                    + "\"newText\":\"level\"}").doesNotContain("\"label\":\"wait\"");
+            assertThat(completion(client, new LspPosition(4, 9)))
+                    .contains("{\"label\":\"min\",\"kind\":11,\"detail\":\"60 s\"");
+            assertThat(completion(client, new LspPosition(5, 8))).contains("\"label\":\"log\"");
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    /**
      * Requests library texts by address, with addresses that name nothing among them.
      */
     @Test
@@ -123,15 +185,15 @@ final class XiniServerTest {
             client.initialize(ClientCapabilityPresets.vscodeLike());
 
             final LspTextDocumentItem item = LspTextDocumentItem.CODEC.decode(client.request("xini/libraryText",
-                    LspTextDocumentIdentifier.CODEC.encode(new LspTextDocumentIdentifier("xini:clock"))));
-            assertThat(item.uri()).isEqualTo("xini:clock");
+                    LspTextDocumentIdentifier.CODEC.encode(new LspTextDocumentIdentifier("xini:clock/time"))));
+            assertThat(item.uri()).isEqualTo("xini:clock/time");
             assertThat(item.languageId()).isEqualTo("xini");
             assertThat(item.version()).isZero();
             assertThat(item.text()).startsWith("#xini 1.1\n#module xini.clock\n").contains("pub fn now()");
-            assertThat(libraryText(client, "XINI:clock")).contains("#module xini.clock");
+            assertThat(libraryText(client, "XINI:clock/module")).contains("#module xini.clock");
 
-            for (final String address : List.of("xini:nothing", "xini:", "xini:prelude/../clock", URI, "", "no uri",
-                    "%", "file://[", "untitled:Untitled-1")) {
+            for (final String address : List.of("xini:nothing", "xini:", "xini:clock", "xini:prelude/../clock/time",
+                    URI, "", "no uri", "%", "file://[", "untitled:Untitled-1")) {
                 assertThat(libraryText(client, address)).as(address).isEqualTo("null");
             }
             assertThat(client.shutdownAndExit()).isZero();
@@ -176,6 +238,19 @@ final class XiniServerTest {
     private static String libraryText(@NotNull final LspTestClient client, @NotNull final String uri) {
         return client.request("xini/libraryText",
                 LspTextDocumentIdentifier.CODEC.encode(new LspTextDocumentIdentifier(uri))).toString();
+    }
+
+    /**
+     * Sends a completion request for the main document and renders its canonical protocol value.
+     *
+     * @param client initialized test client
+     * @param position the caret
+     * @return canonical JSON text
+     */
+    @NotNull
+    private static String completion(@NotNull final LspTestClient client, @NotNull final LspPosition position) {
+        return client.request("textDocument/completion", LspCompletionParams.CODEC.encode(
+                new LspCompletionParams(new LspTextDocumentIdentifier(URI), position, null, null))).toString();
     }
 
     /**

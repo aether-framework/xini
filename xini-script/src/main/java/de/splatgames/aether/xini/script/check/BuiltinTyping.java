@@ -17,6 +17,7 @@
 package de.splatgames.aether.xini.script.check;
 
 import de.splatgames.aether.nodes.analysis.unify.Expectation;
+import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.model.type.XiniType;
@@ -24,13 +25,14 @@ import de.splatgames.aether.xini.model.value.XiniQuantity;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.script.hir.BinaryOperator;
 import de.splatgames.aether.xini.script.hir.UnitArithmetic;
+import de.splatgames.aether.xini.script.name.NearNames;
+import de.splatgames.aether.xini.script.name.Repair;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.type.BuiltinSignature;
 import de.splatgames.aether.xini.script.type.BuiltinSignatures;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.SignatureType;
-import de.splatgames.aether.xini.script.type.TypeMembers;
-import de.splatgames.aether.xini.script.type.TypeRules;
+import de.splatgames.aether.xini.script.type.TypeTable;
 import de.splatgames.aether.xini.syntax.view.script.expression.BlockExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.CallExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.ExprView;
@@ -54,6 +56,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.BooleanSupplier;
 
 /**
  * Types calls of built-in functions and methods, and the constants of built-in types.
@@ -76,6 +79,10 @@ final class BuiltinTyping {
      */
     @NotNull private static final BuiltinSignatures SIGNATURES = BuiltinSignatures.standard();
     /**
+     * Names of the constants of every quantity type.
+     */
+    private static final List<String> QUANTITY_CONSTANTS = List.of("ZERO", "MIN", "MAX");
+    /**
      * Help for a mutating method on something else than a local.
      */
     private static final String NOT_A_PLACE = "only a local declared `let mut` and its parts can be changed";
@@ -87,7 +94,11 @@ final class BuiltinTyping {
     /**
      * Members of the declared types, for the bounds.
      */
-    @NotNull private final TypeMembers types;
+    @NotNull private final TypeTable types;
+    /**
+     * Conversions between built-in types.
+     */
+    @NotNull private final Conversions conversions;
     /**
      * Report sink.
      */
@@ -114,6 +125,7 @@ final class BuiltinTyping {
      *
      * @param checker checker that types the arguments
      * @param types members of the declared types
+     * @param conversions conversions between built-in types
      * @param reports report sink
      * @param inference type solver
      * @param scopes visible locals
@@ -121,11 +133,13 @@ final class BuiltinTyping {
      * @param minor minor version of the language that the file uses
      * @throws NullPointerException if an argument is {@code null}
      */
-    BuiltinTyping(@NotNull final TypeChecker checker, @NotNull final TypeMembers types,
-                  @NotNull final CheckReports reports, @NotNull final Inference inference,
-                  @NotNull final LocalScopes scopes, @NotNull final List<Deferred> deferred, final int minor) {
+    BuiltinTyping(@NotNull final TypeChecker checker, @NotNull final TypeTable types,
+                  @NotNull final Conversions conversions, @NotNull final CheckReports reports,
+                  @NotNull final Inference inference, @NotNull final LocalScopes scopes,
+                  @NotNull final List<Deferred> deferred, final int minor) {
         this.checker = Objects.requireNonNull(checker, "checker");
         this.types = Objects.requireNonNull(types, "types");
+        this.conversions = Objects.requireNonNull(conversions, "conversions");
         this.reports = Objects.requireNonNull(reports, "reports");
         this.inference = Objects.requireNonNull(inference, "inference");
         this.scopes = Objects.requireNonNull(scopes, "scopes");
@@ -176,6 +190,10 @@ final class BuiltinTyping {
         this.open(signature, variables);
         final Draft node = Draft.of(Draft.Kind.CALL_BUILTIN, span, CheckType.ERROR);
         node.builtin = signature;
+        final CaretRecorder caret = this.checker.caret();
+        if (caret != null) {
+            caret.callee(span, new CaretTypes.Callee.Builtin(signature, variables));
+        }
         final boolean counted;
         if (!signature.typeParameters().isEmpty() && arguments.size() == signature.parameters().size()) {
             this.join(node, parameterTypes(signature, variables), arguments, expected);
@@ -348,16 +366,113 @@ final class BuiltinTyping {
     }
 
     /**
-     * Reports a called method that does not exist, with the version of the language that has it, if one does.
+     * Reports a called method that does not exist, with the version of the language that has it, if one does, and
+     * otherwise with the method that has a similar name.
      *
      * @param token the name of the method
      * @param name the normalised name
+     * @param receiver the receiver
      * @param type the type of the receiver
      */
-    void reportMissing(@NotNull final SyntaxToken token, @NotNull final String name, @NotNull final CheckType type) {
+    void reportMissing(@NotNull final SyntaxToken token, @NotNull final String name, @NotNull final Draft receiver,
+                       @NotNull final CheckType type) {
         final BuiltinSignature newer = SIGNATURES.member(type, name, Integer.MAX_VALUE);
-        this.reports.noMember(token.span(), name, this.inference.show(type),
-                newer == null ? null : "raise the header to `#xini 1." + newer.minor() + "`");
+        final Repair repair;
+        if (newer != null) {
+            repair = new Repair("raise the header to `#xini 1." + newer.minor() + "`");
+        } else {
+            repair = this.reports.showsHelp() ? NearNames.closest(token.span(), name, this.methods(receiver, type))
+                    : null;
+        }
+        this.reports.noMember(token.span(), name, this.inference.show(type), repair);
+    }
+
+    /**
+     * Lists the methods that can be called on a receiver.
+     *
+     * @param receiver the receiver
+     * @param type its type
+     * @return the declared methods, then the built-in ones; one that changes the receiver only if it can be changed
+     */
+    @NotNull
+    private List<String> methods(@NotNull final Draft receiver, @NotNull final CheckType type) {
+        final List<String> names = new ArrayList<>();
+        if (type.declaration() != null) {
+            this.types.methods(type.declaration()).stream().filter(TypeTable.MethodType::hasSelf)
+                    .limit(NearNames.MAX_CANDIDATES).forEach(method -> names.add(method.name()));
+        }
+        final boolean changeable = this.isChangeable(receiver);
+        SIGNATURES.members(type, this.minor).stream().filter(method -> changeable || !method.isMutating())
+                .forEach(method -> names.add(method.name()));
+        return names;
+    }
+
+    /**
+     * Reports whether a receiver is a place that a method can change, without a report.
+     *
+     * @param receiver the receiver
+     * @return {@code true} for a mutable local and the places inside it
+     */
+    boolean isChangeable(@NotNull final Draft receiver) {
+        final LocalScopes.Binding local = this.rootLocal(receiver);
+        return local != null && this.scopes.isAssignable(local);
+    }
+
+    /**
+     * Finds the local that a place starts at.
+     *
+     * @param receiver the place
+     * @return the local, or {@code null} when the place starts at something else
+     */
+    @Nullable
+    private LocalScopes.Binding rootLocal(@NotNull final Draft receiver) {
+        Draft root = receiver;
+        while (root.kind == Draft.Kind.FIELD || root.kind == Draft.Kind.INDEX) {
+            this.checker.step();
+            root = root.children.getFirst();
+        }
+        final LocalScopes.Binding local = root.kind != Draft.Kind.LOCAL || root.local == null ? null
+                : this.scopes.find(root.local.name());
+        return local != null && local.id().equals(root.local) ? local : null;
+    }
+
+    /**
+     * Finds the local that a changing method is called on when only {@code mut} is missing there.
+     *
+     * @param members typing of places
+     * @param receiver the receiver
+     * @return the local, or {@code null} when the receiver can be changed or cannot for another reason
+     */
+    @Nullable
+    private LocalScopes.Binding withoutMut(@NotNull final MemberTyping members, @NotNull final Draft receiver) {
+        final LocalScopes.Binding local = this.rootLocal(receiver);
+        return local != null && members.lacksMut(local) ? local : null;
+    }
+
+    /**
+     * Reports a changing method on a local without {@code mut}. The arguments are typed first, because the change that
+     * adds the word is only worth offering where the call is right otherwise.
+     *
+     * @param members typing of places
+     * @param local the local
+     * @param place the span of the receiver
+     * @param parameters the types of the method's parameters
+     * @param arguments the arguments as written
+     * @param bounded tells whether the type that the method is limited to may still be one it has
+     */
+    private void notChangeable(@NotNull final MemberTyping members, @NotNull final LocalScopes.Binding local,
+                               @NotNull final Span place, @NotNull final List<CheckType> parameters,
+                               @NotNull final List<ExprView> arguments, @NotNull final BooleanSupplier bounded) {
+        this.inference.poison(local.type());
+        final List<Diagnostic> outer = this.reports.hold();
+        boolean fits = parameters.size() == arguments.size();
+        for (int index = 0; index < arguments.size(); index++) {
+            final CheckType value = this.checker.infer(arguments.get(index)).type;
+            fits &= index < parameters.size() && this.inference.accepts(parameters.get(index), value);
+            this.inference.poison(value);
+        }
+        final boolean offered = fits && bounded.getAsBoolean();
+        this.reports.release(outer, () -> members.notMutable(local, place, offered));
     }
 
     /**
@@ -387,7 +502,7 @@ final class BuiltinTyping {
             return this.count(view, token, receiver, type, span);
         }
         final BuiltinSignature signature = SIGNATURES.member(type, name, this.minor);
-        final CheckType argument = this.typeArgument(view, token, name, type, signature);
+        final CheckType argument = this.typeArgument(view, token, name, receiver, type, signature);
         if (signature == null || argument.hasError()) {
             this.checker.inferAll(arguments, 0);
             return this.dropped(variables, span);
@@ -400,6 +515,10 @@ final class BuiltinTyping {
         final Draft node = Draft.of(signature.isMutating() ? Draft.Kind.UPDATE_BUILTIN : Draft.Kind.CALL_BUILTIN, span,
                 CheckType.ERROR);
         node.builtin = signature;
+        final CaretRecorder caret = this.checker.caret();
+        if (caret != null) {
+            caret.callee(span, new CaretTypes.Callee.Builtin(signature, variables));
+        }
         for (final BuiltinSignature.TypeParameter parameter : signature.typeParameters()) {
             if (parameter.explicit()) {
                 node.typeArgument = argument;
@@ -411,8 +530,17 @@ final class BuiltinTyping {
                 : Objects.requireNonNull(variables.get(constraint.name()), "constraint");
         // a receiver that can never have the method is reported before its arguments
         final boolean early = constraint != null && this.inference.resolve(limited).isResolved();
-        if ((early && !this.isBounded(constraint.bound(), limited, token.span()))
-                || (signature.isMutating() && !this.place(members, node, receiver))) {
+        if (early && !this.isBounded(constraint.bound(), limited, token.span())) {
+            this.checker.inferAll(arguments, 0);
+            return this.dropped(variables, span);
+        }
+        final LocalScopes.Binding constant = signature.isMutating() ? this.withoutMut(members, receiver) : null;
+        if (constant != null) {
+            this.notChangeable(members, constant, receiver.span, parameterTypes(signature, variables), arguments,
+                    () -> constraint == null || early || this.mayBeBounded(constraint.bound(), limited));
+            return this.dropped(variables, span);
+        }
+        if (signature.isMutating() && !this.place(members, node, receiver)) {
             this.checker.inferAll(arguments, 0);
             return this.dropped(variables, span);
         }
@@ -491,21 +619,19 @@ final class BuiltinTyping {
      * @param view the call
      * @param token the name of the method
      * @param name the normalised name
+     * @param receiver the checked receiver
      * @param type the type of the receiver
      * @param signature the signature, or {@code null} when the type has no such method
      * @return the type argument, {@code ()} for a method that takes none, or the error type after a report
      */
     @NotNull
     private CheckType typeArgument(@NotNull final MethodCallExprView view, @NotNull final SyntaxToken token,
-                                   @NotNull final String name, @NotNull final CheckType type,
-                                   @Nullable final BuiltinSignature signature) {
+                                   @NotNull final String name, @NotNull final Draft receiver,
+                                   @NotNull final CheckType type, @Nullable final BuiltinSignature signature) {
         final List<TypeView> written = view.typeArguments();
         final boolean conversion = isConversion(name);
-        BuiltinSignature.TypeParameter explicit = null;
+        final BuiltinSignature.TypeParameter explicit = signature == null ? null : Conversions.named(signature);
         if (signature != null) {
-            for (final BuiltinSignature.TypeParameter parameter : signature.typeParameters()) {
-                explicit = parameter.explicit() ? parameter : explicit;
-            }
             if (explicit == null) {
                 if (written.isEmpty()) {
                     return CheckType.UNIT;
@@ -514,16 +640,17 @@ final class BuiltinTyping {
                 return CheckType.ERROR;
             }
         } else if (!conversion) {
-            this.reportMissing(token, name, type);
+            this.reportMissing(token, name, receiver, type);
             return CheckType.ERROR;
         } else if (written.isEmpty()) {
             // no type argument would help, so the missing one is not the mistake
             this.reports.noConversion(token.span(), this.inference.show(type), "_", type.equals(CheckType.STRING)
-                    ? "read the text with `.parse<..>()`" : this.conversionHelp(name, type, CheckType.LONG));
+                    ? "read the text with `.parse<..>()`" : this.conversions.methodHelp(name, type, CheckType.LONG,
+                            this.inference.show(CheckType.LONG)));
             return CheckType.ERROR;
         }
         if (written.isEmpty()) {
-            this.reports.cannotInfer(token.span(), name);
+            this.reports.cannotInfer(token.span(), null, "write it, as in `." + name + "<int>()`");
             return CheckType.ERROR;
         }
         if (written.size() > 1) {
@@ -535,12 +662,12 @@ final class BuiltinTyping {
             return CheckType.ERROR;
         }
         if (conversion) {
-            if (explicit != null && explicit.bound().accepts(argument, this.types)
-                    && (!argument.equals(CheckType.CHAR) || type.equals(CheckType.builtIn("u32")))) {
+            if (this.conversions.accepts(signature, type, argument)) {
                 return argument;
             }
-            this.reports.noConversion(token.span(), this.inference.show(type), this.inference.show(argument),
-                    this.conversionHelp(name, type, argument));
+            final String shown = this.inference.show(argument);
+            this.reports.noConversion(token.span(), this.inference.show(type), shown,
+                    this.conversions.methodHelp(name, type, argument, shown));
             return CheckType.ERROR;
         }
         return this.isBounded(Objects.requireNonNull(explicit, "explicit").bound(), argument,
@@ -557,52 +684,6 @@ final class BuiltinTyping {
         return switch (name) {
             case "to", "try_to", "wrapping_to", "saturating_to", "rounding_to" -> true;
             default -> false;
-        };
-    }
-
-    /**
-     * Finds a way to write a conversion that does not exist.
-     *
-     * @param name the conversion method
-     * @param from the type of the receiver
-     * @param to the wanted type
-     * @return the help, or {@code null} when nothing comes close
-     */
-    @Nullable
-    private String conversionHelp(@NotNull final String name, @NotNull final CheckType from,
-                                  @NotNull final CheckType to) {
-        if (to.equals(CheckType.STRING) && TypeRules.isDisplayable(from)) {
-            return "write `.to_string()`";
-        }
-        final boolean number = BuiltinSignature.Bound.NUMERIC.accepts(to, this.types);
-        if (number && from.equals(CheckType.DURATION)) {
-            return "read the number with `.as_nanos()`, `.as_millis()` or `.as_seconds()`";
-        }
-        if (number && from.equals(CheckType.SIZE)) {
-            return "read the number with `.as_bytes()`";
-        }
-        if (number && UnitOperators.baseUnit(from) != null) {
-            return "read the count with `.count()`";
-        }
-        if (from.equals(CheckType.STRING)) {
-            return BuiltinSignature.Bound.PARSABLE.accepts(to, this.types)
-                    ? "read the text with `.parse<" + this.inference.show(to) + ">()`" : null;
-        }
-        if (from.equals(CheckType.CHAR)) {
-            return number ? "a `char` converts to `u32` with `.to<u32>()`" : null;
-        }
-        if (!BuiltinSignature.Bound.NUMERIC.accepts(from, this.types)) {
-            return null;
-        }
-        if (to.equals(CheckType.CHAR)) {
-            return from.equals(CheckType.builtIn("u32")) ? "write `.to<char>()`"
-                    : "write `.to<u32>().to<char>()`";
-        }
-        return switch (name) {
-            case "wrapping_to" -> "`wrapping_to` converts an integer to another integer type";
-            case "saturating_to" -> "`saturating_to` converts a number to an integer type";
-            case "rounding_to" -> "`rounding_to` converts a number to `float` or `double`";
-            default -> null;
         };
     }
 
@@ -697,7 +778,7 @@ final class BuiltinTyping {
                 continue;
             }
             // an argument that leaves the type open is named before the call
-            this.inference.site(signature.name(), span, type);
+            this.inference.site(span, type);
             if (never || this.isLeftOpen(signature, parameter.name(), type, arguments)) {
                 this.inference.literals().diverge(type);
             }
@@ -799,6 +880,20 @@ final class BuiltinTyping {
     }
 
     /**
+     * Tells whether a method that is limited to some types may belong to a type, without a report.
+     *
+     * @param bound the limit
+     * @param type the type
+     * @return {@code true} if the type is within the limit or not decided
+     * @since 0.2.0
+     */
+    private boolean mayBeBounded(@NotNull final BuiltinSignature.Bound bound, @NotNull final CheckType type) {
+        final CheckType resolved = this.inference.resolve(type);
+        return !resolved.isResolved() || resolved.form() == CheckType.Form.NEVER
+                || bound.accepts(resolved, this.types);
+    }
+
+    /**
      * Gives up a call that was reported.
      *
      * @param variables the types of the receiver and of the variables of the call
@@ -828,7 +923,7 @@ final class BuiltinTyping {
                       @NotNull final SyntaxToken token) {
         final String name = ScriptIdentifiers.normalize(token.text());
         if (type != null && UnitOperators.baseUnit(type) != null
-                && (name.equals("ZERO") || name.equals("MIN") || name.equals("MAX"))) {
+                && QUANTITY_CONSTANTS.contains(name)) {
             return quantityConstant(type, name);
         }
         final BuiltinSignature signature = type == null ? null : SIGNATURES.constant(type, name);
@@ -838,9 +933,23 @@ final class BuiltinTyping {
         if (type != null && SIGNATURES.member(type, name, this.minor) != null) {
             this.reports.wrongKind(token.span(), "value", "method", name);
         } else {
-            this.reports.noMember(token.span(), name, typeName);
+            this.reports.noMember(token.span(), name, typeName,
+                    type == null || !this.reports.showsHelp() ? null
+                            : NearNames.closest(token.span(), name, constants(type)));
         }
         return null;
+    }
+
+    /**
+     * Lists the constants of a type.
+     *
+     * @param type the type
+     * @return their names
+     */
+    @NotNull
+    static List<String> constants(@NotNull final CheckType type) {
+        return UnitOperators.baseUnit(type) != null ? QUANTITY_CONSTANTS
+                : SIGNATURES.constants(type).stream().map(BuiltinSignature::name).toList();
     }
 
     /**

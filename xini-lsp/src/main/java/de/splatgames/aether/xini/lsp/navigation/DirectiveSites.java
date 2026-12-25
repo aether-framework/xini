@@ -16,20 +16,14 @@
 
 package de.splatgames.aether.xini.lsp.navigation;
 
-import java.util.TreeSet;
-import java.util.NavigableSet;
-import de.splatgames.aether.xini.syntax.view.SectionView;
-import de.splatgames.aether.xini.syntax.view.item.FunctionItemView;
-import de.splatgames.aether.xini.syntax.view.item.CheckItemView;
-import de.splatgames.aether.xini.syntax.view.value.ComputedValueView;
-import de.splatgames.aether.xini.model.path.XiniPath;
-import de.splatgames.aether.nodes.pipeline.query.Accumulator;
-import de.splatgames.aether.nodes.diagnostic.Severity;
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.Severity;
+import de.splatgames.aether.nodes.pipeline.query.Accumulator;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.SourceId;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad;
@@ -39,10 +33,13 @@ import de.splatgames.aether.xini.model.condition.XiniSymbols;
 import de.splatgames.aether.xini.model.entry.FileEntries;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.modifier.Declaration;
+import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
+import de.splatgames.aether.xini.syntax.diagnostic.MissingPieces;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniDirectiveCodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import de.splatgames.aether.xini.syntax.view.SectionView;
 import de.splatgames.aether.xini.syntax.view.condition.ConditionExpressionView;
 import de.splatgames.aether.xini.syntax.view.condition.ConditionalDirectiveView;
 import de.splatgames.aether.xini.syntax.view.directive.DefineDirectiveView;
@@ -53,6 +50,9 @@ import de.splatgames.aether.xini.syntax.view.directive.XiniDirectiveView;
 import de.splatgames.aether.xini.syntax.view.entry.EntryView;
 import de.splatgames.aether.xini.syntax.view.entry.KeyPathView;
 import de.splatgames.aether.xini.syntax.view.entry.ModifierView;
+import de.splatgames.aether.xini.syntax.view.item.CheckItemView;
+import de.splatgames.aether.xini.syntax.view.item.FunctionItemView;
+import de.splatgames.aether.xini.syntax.view.value.ComputedValueView;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -62,9 +62,11 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.NavigableSet;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 
 /**
  * Finds the sites of header directives, conditions, symbol values and {@code override} words of one file.
@@ -116,12 +118,6 @@ final class DirectiveSites {
     private final XiniSymbols host;
 
     /**
-     * Masked ranges of the file.
-     */
-    @NotNull
-    private final SecretView secrets;
-
-    /**
      * Request cancellation.
      */
     @NotNull
@@ -163,17 +159,15 @@ final class DirectiveSites {
      * @param unit the model unit of the file
      * @param active the branches that are taken and the symbols after all directives
      * @param host the symbols in front of the first directive
-     * @param secrets masked ranges of the file
      * @param cancellation request cancellation
      */
     private DirectiveSites(@NotNull final ResourceId file, @NotNull final SourceId unit,
                            @NotNull final ActiveItems active, @NotNull final XiniSymbols host,
-                           @NotNull final SecretView secrets, @NotNull final Cancellation cancellation) {
+                           @NotNull final Cancellation cancellation) {
         this.file = file;
         this.unit = unit;
         this.active = active;
         this.host = host;
-        this.secrets = secrets;
         this.cancellation = cancellation;
     }
 
@@ -184,7 +178,6 @@ final class DirectiveSites {
      * @param file a file the load read
      * @param document the parsed file
      * @param entries the entries of the file
-     * @param secrets masked ranges of the file
      * @param scripts the sites the checked script bodies of the file give; a value they claim is not a symbol
      * @param symbolReads the spans where a checked script body reads a symbol
      * @param cancellation request cancellation
@@ -196,13 +189,12 @@ final class DirectiveSites {
     @Unmodifiable
     static List<Site> of(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file,
                          @NotNull final XiniDocument document, @NotNull final FileEntries entries,
-                         @NotNull final SecretView secrets, @NotNull final List<Site> scripts,
+                         @NotNull final List<Site> scripts,
                          @NotNull final List<Span> symbolReads, @NotNull final Cancellation cancellation) {
         Objects.requireNonNull(load, "load");
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(document, "document");
         Objects.requireNonNull(entries, "entries");
-        Objects.requireNonNull(secrets, "secrets");
         Objects.requireNonNull(scripts, "scripts");
         Objects.requireNonNull(symbolReads, "symbolReads");
         Objects.requireNonNull(cancellation, "cancellation");
@@ -213,11 +205,11 @@ final class DirectiveSites {
         final XiniSymbols host = Objects.requireNonNull(
                 load.evaluator().inputOrNull(XiniModelQueries.LOAD_OPTIONS, load.key()), "options").symbols()
                 .withMinor(Math.max(0, document.detection().markerMinor()));
-        final DirectiveSites sites = new DirectiveSites(file, document.unit().id(), active, host, secrets,
-                cancellation);
+        final DirectiveSites sites = new DirectiveSites(file, document.unit().id(), active, host, cancellation);
         for (final Diagnostic diagnostic : load.evaluator().accumulated(XiniModelQueries.ACTIVE_ITEMS,
                 new FileKey(load.key(), file), Accumulator.DIAGNOSTICS)) {
-            final Span anchor = diagnostic.anchorSpan();
+            // the editor places a forgotten sign at the end of its line
+            final Span anchor = MissingPieces.atLineEnd(diagnostic).anchorSpan();
             if (diagnostic.severity() == Severity.ERROR && anchor != null && anchor.unit().equals(sites.unit)) {
                 sites.refused.add(anchor.start());
             }
@@ -284,24 +276,13 @@ final class DirectiveSites {
             if (!node.kind().equals(XiniKind.COMPUTED_VALUE.kind())) {
                 continue;
             }
-            final ComputedValueView computed = new ComputedValueView(node);
-            final SyntaxToken open = computed.open();
-            final SyntaxToken close = computed.close();
-            if (open == null || close == null) {
+            final TextRange whole = wholeName(document.text(), node);
+            if (whole == null) {
                 continue;
             }
-            int start = open.range().end();
-            int end = close.range().start();
-            while (start < end && isSpace(document.text().charAt(start))) {
-                start++;
-            }
-            while (end > start && isSpace(document.text().charAt(end - 1))) {
-                end--;
-            }
+            final int start = whole.start();
+            final int end = whole.end();
             final String name = document.text().substring(start, end);
-            if (!XiniSymbols.isValidName(name)) {
-                continue;
-            }
             final boolean known = this.steps.containsKey(name) || this.host.find(name) != null;
             if ((known || !keys.contains(name) && !LITERALS.contains(name))
                     && claimed.subSet(start, true, end, false).isEmpty()
@@ -310,6 +291,32 @@ final class DirectiveSites {
                         Span.of(this.unit, start, end)));
             }
         }
+    }
+
+    /**
+     * Finds the name in a computed value that is one name and nothing else.
+     *
+     * @param text the text of the file
+     * @param node the computed value
+     * @return the range of the name, or {@code null} when the value is anything else than the name of a symbol
+     */
+    @Nullable
+    static TextRange wholeName(@NotNull final String text, @NotNull final SyntaxNode node) {
+        final ComputedValueView computed = new ComputedValueView(node);
+        final SyntaxToken open = computed.open();
+        final SyntaxToken close = computed.close();
+        if (open == null || close == null) {
+            return null;
+        }
+        int start = open.range().end();
+        int end = close.range().start();
+        while (start < end && isSpace(text.charAt(start))) {
+            start++;
+        }
+        while (end > start && isSpace(text.charAt(end - 1))) {
+            end--;
+        }
+        return XiniSymbols.isValidName(text.substring(start, end)) ? TextRange.of(start, end) : null;
     }
 
     /**
@@ -568,10 +575,8 @@ final class DirectiveSites {
             if (value == null) {
                 return this.site(use, Site.SymbolState.UNDEFINED, null, null);
             }
-            // What the host set is shown nowhere, as in the diagnostics and the audit.
-            return this.host.originOf(use.name()) == XiniSymbols.Origin.BUILT_IN
-                    ? this.site(use, Site.SymbolState.BUILT_IN, value, null)
-                    : this.site(use, Site.SymbolState.HOST, null, null);
+            return this.site(use, this.host.originOf(use.name()) == XiniSymbols.Origin.BUILT_IN
+                    ? Site.SymbolState.BUILT_IN : Site.SymbolState.HOST, value, null);
         }
         final Step step = before.getValue();
         if (step.written() == null) {
@@ -623,13 +628,12 @@ final class DirectiveSites {
     }
 
     /**
-     * Adds a site unless it touches a masked range.
+     * Adds a site unless it is empty.
      *
      * @param site the site
      */
     private void add(@NotNull final Site site) {
-        final Span span = site.span();
-        if (span.length() > 0 && !this.secrets.opaque(span.start(), span.end())) {
+        if (site.span().length() > 0) {
             this.found.add(site);
         }
     }

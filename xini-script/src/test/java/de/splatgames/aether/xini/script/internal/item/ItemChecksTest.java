@@ -161,8 +161,8 @@ class ItemChecksTest {
     @ParameterizedTest(name = "{0}")
     @DisplayName("the body of a check gives a truth value or a result")
     @CsvSource(delimiter = '~', quoteCharacter = '^', textBlock = """
-            self.n > 0                                    ~ boolean
-            self.n > 0 && root.s.n < 9                    ~ boolean
+            self.n > 0                                    ~ bool
+            self.n > 0 && root.s.n < 9                    ~ bool
             self.gone > 0                                 ~ XINI2501
             """)
     void checks(@NotNull final String text, @NotNull final String expected) {

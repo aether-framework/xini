@@ -649,7 +649,8 @@ public final class FunctionCalls {
                     throw this.refused(state, this.mismatch(index, declared, kindOf(argument)));
                 }
                 final Conformance conformance = LiteralClassifier.conform(widened(converted, declared), declared,
-                        resolver, Cancellation.NONE);
+                        StructArguments.resolverOf(table, this.signature.parameterTypes().get(index), resolver),
+                        Cancellation.NONE);
                 if (!conformance.conforms()) {
                     throw this.refused(state, this.mismatch(index, declared, converted.type().name()));
                 }

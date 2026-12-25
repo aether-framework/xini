@@ -167,8 +167,43 @@ class XiniFoldsTest {
         assertEquals(List.of(), folded("; only\n\n; comments\n"));
         assertEquals(List.of(), folded("[db]\n"));
         assertEquals(List.of("a = [...]\n"), folded("a = [\n1,\n2\n"));
-        assertEquals(List.of(), folded("fn f() {\n1\n"));
+        assertEquals(List.of("fn f() {...}\n"), folded("fn f() {\n1\n"));
         assertEquals(List.of(), XiniFolds.of(platform.file("a.xini", "[db]\na = 1\n"), "[db]\na = 1"));
+    }
+
+    @Test
+    @DisplayName("a part without its closing bracket ends in front of the next one and covers none of its lines")
+    void unclosed() {
+        assertEquals(List.of("a = [...]\nb = 3\n"), folded("a = [\n1,\n2\nb = 3\n"));
+        // A line that begins like a key is the next key, so nothing is left of the map to fold.
+        assertEquals(List.of("a = {\nx = 1\n\n[s]...\n"), folded("a = {\nx = 1\n\n[s]\nb = 3\n"));
+        final String one = "  fn f() {\n    1\n";
+        final String two = "  fn g() {\n    2\n  }\n";
+        final List<String> found = folded("#xini 1.1\nscript {\n" + one + "\n" + two + "}\n");
+        assertEquals(List.of("#xini 1.1\nscript {...}\n",
+                "#xini 1.1\nscript {\n  fn f() {...}\n\n" + two + "}\n",
+                "#xini 1.1\nscript {\n" + one + "\n  fn g() {...}\n}\n"), found);
+    }
+
+    @Test
+    @DisplayName("a block without its opening brace does not fold, and the blocks in it and behind it do")
+    void unopened() {
+        final String text = """
+                script {
+                  fn f() -> int
+                    if a {
+                      1
+                    }
+                  }
+                  fn g() {
+                    2
+                  }
+                }
+                """;
+        assertEquals(List.of("script {...}\n",
+                        text.replace("{\n      1\n    }", "{...}"),
+                        text.replace("{\n    2\n  }", "{...}")),
+                folded(text));
     }
 
     @Test
@@ -205,12 +240,13 @@ class XiniFoldsTest {
         }
         assertEquals(EnumSet.of(XiniKind.SECTION, XiniKind.IF_BRANCH, XiniKind.ELIF_BRANCH, XiniKind.ELSE_BRANCH,
                 XiniKind.UNIT_DECLARATION, XiniKind.SCRIPT_BLOCK, XiniKind.BLOCK_EXPR, XiniKind.MATCH_EXPR,
-                XiniKind.COMPUTED_VALUE, XiniKind.ENUM_DECL, XiniKind.IMPL_DECL, XiniKind.HEADER,
-                XiniKind.INCLUDE_DIRECTIVE, XiniKind.REGION_DIRECTIVE, XiniKind.LIST_VALUE, XiniKind.MAP_VALUE), kinds);
+                XiniKind.COMPUTED_VALUE, XiniKind.STRUCT_DECL, XiniKind.ENUM_DECL, XiniKind.IMPL_DECL,
+                XiniKind.HEADER, XiniKind.INCLUDE_DIRECTIVE, XiniKind.REGION_DIRECTIVE, XiniKind.LIST_VALUE,
+                XiniKind.MAP_VALUE), kinds);
     }
 
     @Test
-    @DisplayName("every declaration with a block on several lines folds in all sample files")
+    @DisplayName("every declaration with a block in braces on several lines folds in all sample files")
     void nothingLost() {
         int blocks = 0;
         for (final SampleFiles.Sample sample : SampleFiles.all()) {
@@ -222,7 +258,7 @@ class XiniFoldsTest {
                 final ASTNode node = open.removeLast();
                 final XiniKind kind = XiniNodes.kindOf(node);
                 if ((kind == XiniKind.BLOCK_EXPR || kind == XiniKind.UNIT_LIST) && node.textContains('\n')
-                        && isBlockOfDeclaration(node)) {
+                        && isBlockOfDeclaration(node) && XiniNodes.child(node, XiniKind.L_BRACE) != null) {
                     blocks++;
                     assertTrue(starts.contains(node.getStartOffset()), sample.path() + ":" + node.getStartOffset());
                 }
@@ -230,6 +266,21 @@ class XiniFoldsTest {
             }
         }
         assertTrue(blocks > 50, "only " + blocks + " blocks");
+    }
+
+    @Test
+    @DisplayName("a known file has exactly the folds that its text shows")
+    void knownFile() {
+        final SampleFiles.Sample sample = SampleFiles.all().stream()
+                .filter((@NotNull final SampleFiles.Sample found) -> found.path().replace('\\', '/')
+                        .equals("xini-conformance/src/test/resources/brackets/difficulty.xini"))
+                .findFirst().orElseThrow();
+        final PsiFile file = platform.file(sample.name(), sample.text());
+        final List<XiniKind> kinds = new ArrayList<>();
+        XiniFolds.of(file, sample.text()).forEach((@NotNull final XiniFolds.Fold fold) ->
+                kinds.add(XiniNodes.kindOf(fold.element().getNode())));
+        assertEquals(List.of(XiniKind.HEADER, XiniKind.SCRIPT_BLOCK, XiniKind.IMPL_DECL, XiniKind.BLOCK_EXPR,
+                XiniKind.MATCH_EXPR, XiniKind.BLOCK_EXPR, XiniKind.MATCH_EXPR, XiniKind.SECTION), kinds);
     }
 
     @Test

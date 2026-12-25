@@ -40,6 +40,9 @@ import java.util.Set;
  * <p>The places that the body assigns are listed on their own in {@link #writes()}. An assignment that also needs the
  * old value, such as {@code +=}, is listed in both.
  *
+ * <p>A plain name is no path. When a key has that name, {@link #keyNamedAt(Span)} tells how the script reaches the key,
+ * for the help of a report that the name does not exist.
+ *
  * <h2>Thread safety</h2>
  * Instances are immutable and may be shared.
  *
@@ -76,6 +79,10 @@ public final class ReadSet {
      */
     @NotNull private final Set<Span> failures;
     /**
+     * Paths of the keys that plain names of the body also name, by the exact span of the name.
+     */
+    @NotNull private final Map<Span, String> named;
+    /**
      * Whether a section is among the targets.
      */
     private final boolean dynamicReads;
@@ -86,10 +93,12 @@ public final class ReadSet {
      * @param sites resolved places that are read
      * @param writes resolved places that are assigned
      * @param failed spans of unresolved paths
+     * @param named paths of the keys that plain names also name
      * @throws IllegalArgumentException if two places of one list have the same span
      */
     private ReadSet(@NotNull final List<ReadSite> sites, @NotNull final List<WriteSite> writes,
-                    @NotNull final List<Span> failed) {
+                    @NotNull final List<Span> failed, @NotNull final Map<Span, String> named) {
+        this.named = named;
         this.sites = sites.stream().sorted(Comparator.comparing(ReadSite::span, ReadSet::order)).toList();
         this.writes = writes.stream().sorted(Comparator.comparing(WriteSite::span, ReadSet::order)).toList();
         this.failed = failed.stream().sorted(ReadSet::order).toList();
@@ -124,9 +133,28 @@ public final class ReadSet {
     @NotNull
     public static ReadSet of(@NotNull final List<ReadSite> sites, @NotNull final List<WriteSite> writes,
                              @NotNull final List<Span> failed) {
+        return of(sites, writes, failed, Map.of());
+    }
+
+    /**
+     * Creates a set that also knows which plain names are names of keys.
+     *
+     * @param sites the resolved places that are read, in any order, each with its own span
+     * @param writes the resolved places that are assigned, in any order, each with its own span
+     * @param failed the spans of the paths that could not be resolved, in any order
+     * @param named the paths of the keys that plain names of the body also name, by the span of the name
+     * @return an immutable set
+     * @throws NullPointerException if an argument or an element is {@code null}
+     * @throws IllegalArgumentException if two places of one list have the same span
+     * @since 0.2.0
+     */
+    @NotNull
+    public static ReadSet of(@NotNull final List<ReadSite> sites, @NotNull final List<WriteSite> writes,
+                             @NotNull final List<Span> failed, @NotNull final Map<Span, String> named) {
         return new ReadSet(List.copyOf(Objects.requireNonNull(sites, "sites")),
                 List.copyOf(Objects.requireNonNull(writes, "writes")),
-                List.copyOf(Objects.requireNonNull(failed, "failed")));
+                List.copyOf(Objects.requireNonNull(failed, "failed")),
+                Map.copyOf(Objects.requireNonNull(named, "named")));
     }
 
     /**
@@ -199,6 +227,22 @@ public final class ReadSet {
     }
 
     /**
+     * Finds the key that a plain name would mean if it were written as a path.
+     *
+     * <p>The name itself still means a local, an item or nothing; it never reads the key.
+     *
+     * @param span the span of a plain name in an expression
+     * @return the path to write instead, such as {@code self.port}, or {@code null} if no key that the script can use
+     *         there has the name
+     * @throws NullPointerException if {@code span} is {@code null}
+     * @since 0.2.0
+     */
+    @Nullable
+    public String keyNamedAt(@NotNull final Span span) {
+        return this.named.get(Objects.requireNonNull(span, "span"));
+    }
+
+    /**
      * Reports whether the body can read keys that no site names.
      *
      * @return {@code true} if a path ends on a section
@@ -208,7 +252,7 @@ public final class ReadSet {
     }
 
     /**
-     * Compares the places and the failed spans.
+     * Compares the places, the failed spans and the names of keys.
      *
      * @param other the other value
      * @return whether both sets are equal
@@ -216,17 +260,19 @@ public final class ReadSet {
     @Override
     public boolean equals(@Nullable final Object other) {
         return this == other || (other instanceof final ReadSet that && this.sites.equals(that.sites)
-                && this.writes.equals(that.writes) && this.failed.equals(that.failed));
+                && this.writes.equals(that.writes) && this.failed.equals(that.failed)
+                && this.named.equals(that.named));
     }
 
     /**
-     * Hashes the places and the failed spans.
+     * Hashes the places, the failed spans and the names of keys.
      *
      * @return the structural hash
      */
     @Override
     public int hashCode() {
-        return 31 * (31 * this.sites.hashCode() + this.writes.hashCode()) + this.failed.hashCode();
+        return 31 * (31 * (31 * this.sites.hashCode() + this.writes.hashCode()) + this.failed.hashCode())
+                + this.named.hashCode();
     }
 
     /**

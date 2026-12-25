@@ -49,6 +49,27 @@ public final class MarkerScan {
     }
 
     /**
+     * Tells what is wrong with a malformed marker.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    public enum Fault {
+        /**
+         * Nothing stands behind the word of the marker.
+         */
+        NO_VERSION,
+        /**
+         * What stands behind the word of the marker is no version.
+         */
+        NOT_A_VERSION,
+        /**
+         * Something stands behind a correct version.
+         */
+        TEXT_BEHIND_VERSION
+    }
+
+    /**
      * Prevents instantiation of the stateless scanner.
      */
     private MarkerScan() {
@@ -79,6 +100,34 @@ public final class MarkerScan {
         }
         final int[] version = parseVersion(text, start + 5, end);
         return new Marker(start, end, version[0], version[1]);
+    }
+
+    /**
+     * Tells what is wrong with a malformed marker.
+     *
+     * @param text decoded source text
+     * @param marker a marker that {@link #find} returned for the text, with a malformed version
+     * @return what is wrong with it
+     * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    @Contract(pure = true)
+    public static Fault fault(@NotNull final CharSequence text, @NotNull final Marker marker) {
+        Objects.requireNonNull(text, "text");
+        final int suffix = marker.start() + 5;
+        int cursor = suffix;
+        while (cursor < marker.end() && isBlank(text.charAt(cursor))) {
+            cursor++;
+        }
+        if (cursor == marker.end()) {
+            return Fault.NO_VERSION;
+        }
+        while (cursor < marker.end() && !isBlank(text.charAt(cursor)) && text.charAt(cursor) != ';'
+                && text.charAt(cursor) != '#') {
+            cursor++;
+        }
+        return parseVersion(text, suffix, cursor)[0] < 0 ? Fault.NOT_A_VERSION : Fault.TEXT_BEHIND_VERSION;
     }
 
     /**

@@ -13,7 +13,7 @@
             <td>Cause and fix</td>
         </tr>
         <tr>
-            <td><code>`server.port` expects `int`, found string `8080`</code></td>
+            <td><code>`8080` is a string, but `server.port` needs `int`</code></td>
             <td>A value does not match its declared type</td>
         </tr>
         <tr>
@@ -29,11 +29,11 @@
             <td>A key is defined twice</td>
         </tr>
         <tr>
-            <td><code>`40t` is text, not a `Ticks`; `gameplay.delay` has no declared type</code></td>
+            <td><code>`40t` is read as text; give `gameplay.delay` the type `Ticks`</code></td>
             <td>A <tooltip term="unit">unit</tooltip> value stays text</td>
         </tr>
         <tr>
-            <td><code>this file contains 1 script forms that will not run: the host grants `deny`</code></td>
+            <td><code>1 script in this file will not run: the host grants `deny`</code></td>
             <td>A computed value is not computed</td>
         </tr>
         <tr>

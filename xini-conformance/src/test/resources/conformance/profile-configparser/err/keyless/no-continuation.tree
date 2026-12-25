@@ -26,4 +26,4 @@ FILE@0..28
         BARE_VALUE@26..27 "1"
         NEWLINE@27..28 "\n"
   EOF@28..28 ""
-error[XINI0023]@10..14: expected `=` or `:` after key `flag`
+error[XINI0023]@10..14: `=` or `:` is missing after `flag`

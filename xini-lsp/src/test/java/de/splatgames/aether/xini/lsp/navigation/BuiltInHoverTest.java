@@ -67,9 +67,10 @@ final class BuiltInHoverTest {
             assertThat(slice(text, hover.range())).isEqualTo("find");
             assertThat(hover.contents().kind()).isEqualTo(MarkupKind.MARKDOWN);
             assertThat(hover.contents().value())
-                    .startsWith("```xini\nfn find(self, p: fn(T) -> bool) -> T?\n```\n\n")
+                    .startsWith("xini:prelude › collections › list\n\n```xini\n"
+                            + "fn find(self, p: fn(T) -> bool) -> T?\n```\n\n")
                     .contains("Cost: steps ")
-                    .endsWith("Since XINI 1.0, declared in `xini:prelude/collections/list`");
+                    .endsWith("\n\n*Since XINI 1.0*");
         }
     }
 
@@ -82,19 +83,37 @@ final class BuiltInHoverTest {
             final Hover hover = hover(fixture, text.indexOf("clock;") + 1);
             assertThat(hover).isNotNull();
             assertThat(hover.contents().kind()).isEqualTo(MarkupKind.MARKDOWN);
-            assertThat(hover.contents().value()).isEqualTo("""
+            // the lines of the file may move, so only the file of a link is compared
+            final String page = hover.contents().value().replaceAll("#L[0-9]+,[0-9]+>", "#L>");
+            assertThat(page).isEqualTo("""
+                    xini:clock
+
                     ```xini
                     #module xini.clock
                     ```
 
+                    ---
+
                     The current time.
 
-                    A file asks for it with `extern clock;`, and the host must grant it. Two calls can give \
-                    different values.
+                    Begin with [`now`](<xini:clock/time#L>), which gives a moment with its parts, or with \
+                    [`unix_millis`](<xini:clock/time#L>) for a plain number.
 
-                    **Author** Erik Pförtner
+                    The clock is a capability: a script has it only when the file asks and the host agrees. The file \
+                    writes
+                    `extern clock;` in a `script` block, and without this line a use is the error `XINI2619`. The \
+                    host grants it with
+                    `ScriptPolicy.allow().clock(Clock.systemUTC())`. When the scripts of a file may run but the \
+                    clock is not granted,
+                    the file does not load and reports `XINI2613`.
 
-                    Since XINI 1.0, declared in `xini:clock`""");
+                    The host may also pass a clock that stands still, for example in a test. A key that is computed \
+                    from the clock is
+                    not fixed when the file loads, so do not expect the same value from two reads.
+
+                    **Author:** Erik Pförtner
+
+                    *Since XINI 1.0*""");
         }
     }
 
@@ -105,28 +124,59 @@ final class BuiltInHoverTest {
         try (XiniAnalysis fixture = open(used)) {
             final Hover imported = hover(fixture, used.indexOf("use clock") + 5);
             assertThat(imported).isNotNull();
-            assertThat(imported.contents().value()).contains("module clock").doesNotContain("xini.clock");
+            assertThat(imported.contents().value()).contains("clock").doesNotContain("xini.clock");
             final Hover extern = hover(fixture, used.indexOf("clock;") + 1);
             assertThat(extern).isNotNull();
-            assertThat(extern.contents().value()).contains("#module xini.clock").contains("`xini:clock`");
+            assertThat(extern.contents().value()).startsWith("xini:clock\n\n```xini\n#module xini.clock\n");
         }
         final String called = "#xini 1\n#scripts allow\n"
                 + "script { extern clock; fn f() -> offsetdatetime = clock::now(); }\n";
         try (XiniAnalysis fixture = open(called)) {
             final Hover hover = hover(fixture, called.indexOf("clock::now") + 1);
             assertThat(hover).isNotNull();
-            assertThat(hover.contents().value()).contains("`xini:clock`");
+            assertThat(hover.contents().value()).startsWith("xini:clock\n");
         }
     }
 
     @Test
-    @DisplayName("a key keeps its plain-text hover")
-    void keyStaysPlain() {
+    @DisplayName("the prelude shows the documentation of its first file in a path, a use declaration and a type")
+    void preludeShowsItsFile() {
+        final String page = "xini:prelude\n\n```xini\n#module xini.prelude\n```\n\n---\n\n"
+                + "Everything that a script has without a `use`.\n\n";
+        for (final String line : List.of("a = ${ xini.prelude::max(1, 2) }",
+                "script { use xini.prelude::max as larger; }",
+                "a: xini.prelude::List<int> = [1]")) {
+            final String text = "#xini 1.1\n#scripts allow\n" + line + "\n";
+            try (XiniAnalysis fixture = open(text)) {
+                final Hover hover = hover(fixture, text.indexOf("prelude") + 1);
+                assertThat(hover).as(line).isNotNull();
+                assertThat(slice(text, hover.range())).as(line).isEqualTo("prelude");
+                assertThat(hover.contents().value()).as(line).startsWith(page).endsWith("\n\n*Since XINI 1.0*");
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("a module of a file that is named like the prelude keeps its own page")
+    void ownPreludeStaysItsOwn() {
+        final String text = "#xini 1.1\n#module prelude\n#scripts allow\n"
+                + "script { pub fn f() -> int = 1; fn g() -> int = prelude::f(); }\n";
+        try (XiniAnalysis fixture = open(text)) {
+            final Hover hover = hover(fixture, text.indexOf("prelude::f") + 1);
+            assertThat(hover == null ? "" : hover.contents().value()).doesNotContain("xini.prelude")
+                    .doesNotContain("Everything that a script has");
+        }
+    }
+
+    @Test
+    @DisplayName("a key whose value a script computes says so")
+    void keyOfAScript() {
         final String text = "#xini 1\n#scripts allow\na = ${ max(1, 2) }\n";
         try (XiniAnalysis fixture = open(text)) {
             final Hover hover = hover(fixture, text.indexOf("a = "));
             assertThat(hover).isNotNull();
-            assertThat(hover.contents().kind()).isEqualTo(MarkupKind.PLAINTEXT);
+            assertThat(hover.contents().kind()).isEqualTo(MarkupKind.MARKDOWN);
+            assertThat(hover.contents().value()).contains("\n**Value:** computed by a script\n");
         }
     }
 
@@ -162,7 +212,11 @@ final class BuiltInHoverTest {
      */
     private static boolean answers(@NotNull final BuiltinSignature signature, @NotNull final LibraryPart part,
                                    @NotNull final LibraryDoc doc) {
-        final String head = "```xini\n" + LibraryDoc.head(part.text(), signature.declaration().range()) + "\n```";
+        final String declared = LibraryDoc.head(part.text(), signature.declaration().range());
+        final int parameters = declared.indexOf('(');
+        // a long declaration has its parameters on lines of their own
+        final String head = part.resource().canonical().replace("/", " › ") + "\n\n```xini\n"
+                + (parameters < 0 ? declared : declared.substring(0, parameters + 1));
         boolean found = false;
         for (final LibraryDoc.Example example : doc.examples()) {
             final String text = example.text();
@@ -171,8 +225,7 @@ final class BuiltInHoverTest {
                         at = text.indexOf(signature.name(), at + 1)) {
                     final Hover hover = hover(fixture, at);
                     if (hover == null || hover.contents().kind() != MarkupKind.MARKDOWN
-                            || !hover.contents().value().startsWith(head)
-                            || !hover.contents().value().endsWith("`" + part.resource().canonical() + "`")) {
+                            || !hover.contents().value().startsWith(head)) {
                         continue;
                     }
                     assertThat(doc.summary()).as(signature.id()).isNotEmpty();

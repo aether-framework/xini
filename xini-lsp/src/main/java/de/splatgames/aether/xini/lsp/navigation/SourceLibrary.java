@@ -30,7 +30,9 @@ import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
+import de.splatgames.aether.xini.lsp.internal.DocPage;
 import de.splatgames.aether.xini.lsp.internal.LibraryDocument;
+import de.splatgames.aether.xini.lsp.internal.LibraryDocuments;
 import de.splatgames.aether.xini.lsp.internal.LibraryMarkdown;
 import de.splatgames.aether.xini.model.library.LibraryDoc;
 import de.splatgames.aether.xini.script.type.BuiltinDeclaration;
@@ -106,7 +108,8 @@ final class SourceLibrary implements LibraryNames {
     private final Map<String, Declared> variants = new HashMap<>();
 
     /**
-     * Functions, methods and constants by owner and name with a dot between them.
+     * Functions, methods and constants by owner and name with a dot between them. The owner of a free function is its
+     * module.
      */
     @NotNull
     private final Map<String, Declared> members = new HashMap<>();
@@ -144,16 +147,15 @@ final class SourceLibrary implements LibraryNames {
      */
     private void add(@NotNull final SourceFile file) {
         this.files.put(file.resource(), file);
-        final String address = file.source().canonical();
-        final boolean prelude = address.startsWith("xini:" + PRELUDE + '/');
+        final String module = LibraryDocuments.moduleOf(file.source());
         for (final Declared declared : file.declarations()) {
             this.versions.putIfAbsent(declared.declaration(), declared.minor());
             if (declared.kind().equals(HighlightKind.TYPE)) {
                 this.types.putIfAbsent(declared.name(), declared);
             } else if (declared.kind().equals(HighlightKind.ENUM_MEMBER)) {
                 this.variants.putIfAbsent(declared.name(), declared);
-            } else if (!declared.owner().isEmpty() || prelude) {
-                this.members.putIfAbsent((declared.owner().isEmpty() ? PRELUDE : declared.owner()) + '.'
+            } else {
+                this.members.putIfAbsent((declared.owner().isEmpty() ? module : declared.owner()) + '.'
                         + declared.name(), declared);
             }
         }
@@ -200,6 +202,28 @@ final class SourceLibrary implements LibraryNames {
     }
 
     /**
+     * Finds a function of a current text.
+     *
+     * @param source address of the file
+     * @param name the name of the function
+     * @return its declaration, or {@code null}
+     */
+    @Nullable
+    @Override
+    public BuiltinDeclaration function(@NotNull final ResourceId source, @NotNull final String name) {
+        final SourceFile file = this.files.get(source);
+        if (file != null) {
+            for (final Declared declared : file.declarations()) {
+                if (declared.owner().isEmpty() && declared.kind().equals(HighlightKind.FUNCTION)
+                        && declared.name().equals(name)) {
+                    return declared.declaration();
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
      * Returns the declaration itself, because the document is part of the tree.
      *
      * @param declaration the declaration
@@ -225,19 +249,37 @@ final class SourceLibrary implements LibraryNames {
     /**
      * Describes a declaration from the current text of its file.
      *
+     * @param context context of the request
      * @param declaration the declaration
-     * @return Markdown, or {@code null}
+     * @return the page, or {@code null}
      */
     @Nullable
     @Override
-    public String hover(@NotNull final BuiltinDeclaration declaration) {
+    public DocPage hover(@NotNull final FeatureContext context, @NotNull final BuiltinDeclaration declaration) {
         final SourceFile file = this.files.get(declaration.source());
         if (file == null) {
             return null;
         }
         final String text = file.text().asString();
-        return LibraryMarkdown.hover(signature(LibraryDoc.head(text, declaration.range())),
-                LibraryDoc.of(text, declaration.range()), this.minor(declaration), file.source());
+        final String head = signature(LibraryDoc.head(text, declaration.range()));
+        return LibraryMarkdown.page(NavigationLoad.kind(head), head, LibraryDoc.of(text, declaration.range()),
+                this.minor(declaration), file.source(), this.place(context, declaration), name -> {
+                    final BuiltinDeclaration type = this.type(name);
+                    return type == null ? null : this.place(context, type);
+                }, DeclarationLinks.library(context, this, declaration.source()));
+    }
+
+    /**
+     * Returns the place of the name of a declaration.
+     *
+     * @param context context of the request
+     * @param declaration a declaration of this library
+     * @return the place, or {@code null} when the host has no equal text
+     */
+    @Nullable
+    private FileRange place(@NotNull final FeatureContext context, @NotNull final BuiltinDeclaration declaration) {
+        final NavigationTarget target = this.target(context, declaration);
+        return target == null ? null : target.focus();
     }
 
     /**

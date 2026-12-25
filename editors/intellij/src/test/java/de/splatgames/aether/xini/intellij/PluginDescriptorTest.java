@@ -134,28 +134,36 @@ class PluginDescriptorTest {
 
     @ParameterizedTest
     @CsvSource({"additionalLibraryRootsProvider, implementation, XiniLibraryRootsProvider",
+            "codeInsight.lineMarkerProvider, implementationClass, overrides.XiniOverridesMarkers",
             "postStartupActivity, implementation, XiniLibraryPresence$Search",
             "lang.syntaxHighlighterFactory, implementationClass, XiniHighlighterFactory",
             "lang.parserDefinition, implementationClass, lang.XiniParserDefinition",
             "psi.referenceContributor, implementation, XiniLibraryReferences",
-            "platform.backend.documentation.targetProvider, implementation, XiniLibraryDocumentation",
+            "psi.implicitReferenceProvider, implementation, XiniUses",
             "platform.backend.documentation.inlineDocumentationProvider, implementation, XiniInlineDocumentation",
             "platform.backend.documentation.linkHandler, implementation, XiniDocLinks",
             "lang.psiStructureViewFactory, implementationClass, structure.XiniStructureViewFactory",
             "breadcrumbsInfoProvider, implementation, structure.XiniBreadcrumbs",
+            "psi.declarationProvider, implementation, usages.XiniDeclarations",
+            "searcher, implementationClass, usages.XiniUsageSearcher",
+            "codeInsight.gotoSuper, implementationClass, overrides.XiniGotoSuper",
             "extendWordSelectionHandler, implementation, moving.XiniSelectionHandler",
             "basicWordSelectionFilter, implementation, moving.XiniWordFilter",
             "statementUpDownMover, implementation, moving.XiniMover",
             "lang.commenter, implementationClass, typing.XiniCommenter",
             "lang.braceMatcher, implementationClass, typing.XiniBraceMatcher",
             "lang.quoteHandler, implementationClass, typing.XiniQuoteHandler",
+            "lang.surroundDescriptor, implementationClass, XiniSurroundDescriptor",
             "lineIndentProvider, implementation, typing.XiniLineIndentProvider",
+            "inlineActionHandler, implementation, XiniInlineHandler",
+            "lang.refactoringSupport, implementationClass, XiniRefactoringSupport",
             "enterBetweenBracesDelegate, implementationClass, typing.XiniEnterBetweenBraces",
-            "enterHandlerDelegate, implementation, typing.XiniEnterInComment",
             "typingActionsExtension, implementation, typing.XiniTypingActions",
             "typedHandler, implementation, typing.XiniBracketHandler",
             "backspaceHandlerDelegate, implementation, typing.XiniBackspaceHandler",
             "copyPastePreProcessor, implementation, typing.XiniPasteHandler",
+            "completion.contributor, implementationClass, typing.XiniItemInsertion",
+            "lookup.charFilter, implementation, typing.XiniAcceptingCharacters",
             "vfs.asyncListener, implementation, XiniHighlighterFactory$Renames"})
     @DisplayName("the extensions name their classes")
     void extensions(final String tag, final String attribute, final String type) throws Exception {
@@ -163,6 +171,31 @@ class PluginDescriptorTest {
 
         assertEquals(name, only(tag).getAttribute(attribute));
         assertEquals(name, Class.forName(name, false, PluginDescriptorTest.class.getClassLoader()).getName());
+    }
+
+    @Test
+    @DisplayName("Enter has a handler for comments, one for open brackets and one for strings")
+    void enterHandlers() throws Exception {
+        final NodeList nodes = plugin.getElementsByTagName("enterHandlerDelegate");
+        final List<String> names = new ArrayList<>();
+        for (int index = 0; index < nodes.getLength(); index++) {
+            final String name = ((Element) nodes.item(index)).getAttribute("implementation");
+            names.add(Class.forName(name, false, PluginDescriptorTest.class.getClassLoader()).getSimpleName());
+        }
+
+        assertEquals(List.of("XiniEnterInComment", "XiniEnterAfterBrace", "XiniEnterInString"), names);
+    }
+
+    @Test
+    @DisplayName("library files and project files have one documentation each")
+    void documentations() throws Exception {
+        final NodeList nodes = plugin.getElementsByTagName("platform.backend.documentation.targetProvider");
+        final List<String> names = new ArrayList<>();
+        for (int index = 0; index < nodes.getLength(); index++) {
+            final String name = ((Element) nodes.item(index)).getAttribute("implementation");
+            names.add(Class.forName(name, false, PluginDescriptorTest.class.getClassLoader()).getSimpleName());
+        }
+        assertEquals(List.of("XiniLibraryDocumentation", "XiniDocumentation"), names);
     }
 
     @Test
@@ -182,14 +215,25 @@ class PluginDescriptorTest {
     }
 
     @Test
-    @DisplayName("the project listens for XINI files that arrive")
-    void arrivalListener() throws Exception {
-        final Element listener = only("listener");
-        final String name = "de.splatgames.aether.xini.intellij.XiniLibraryPresence$Arrival";
+    @DisplayName("the plugin listens for early navigation, made-up values, a wish to format and new XINI files")
+    void listeners() throws Exception {
+        final NodeList listeners = plugin.getElementsByTagName("listener");
+        final List<String> found = new ArrayList<>();
+        for (int index = 0; index < listeners.getLength(); index++) {
+            final Element listener = (Element) listeners.item(index);
+            final String name = listener.getAttribute("class");
+            assertEquals(name, Class.forName(name, false, PluginDescriptorTest.class.getClassLoader()).getName());
+            found.add(listener.getAttribute("topic") + " " + name);
+        }
 
-        assertEquals(name, listener.getAttribute("class"));
-        assertEquals("com.intellij.openapi.vfs.newvfs.BulkFileListener", listener.getAttribute("topic"));
-        assertEquals(name, Class.forName(name, false, PluginDescriptorTest.class.getClassLoader()).getName());
+        assertEquals(List.of("com.intellij.openapi.actionSystem.ex.AnActionListener "
+                        + "de.splatgames.aether.xini.intellij.usages.XiniStartingNavigation",
+                "com.intellij.openapi.command.CommandListener "
+                        + "de.splatgames.aether.xini.intellij.XiniValueSelection",
+                "com.intellij.openapi.actionSystem.ex.AnActionListener "
+                        + "de.splatgames.aether.xini.intellij.formatting.XiniAskedFormatting",
+                "com.intellij.openapi.vfs.newvfs.BulkFileListener "
+                        + "de.splatgames.aether.xini.intellij.XiniLibraryPresence$Arrival"), found);
     }
 
     @Test
@@ -197,7 +241,8 @@ class PluginDescriptorTest {
     void languageKeys() {
         for (final String tag : List.of("fileType", "lang.parserDefinition", "lang.syntaxHighlighterFactory",
                 "psi.referenceContributor", "lang.psiStructureViewFactory", "lang.commenter", "lang.braceMatcher",
-                "lang.quoteHandler", "enterBetweenBracesDelegate")) {
+                "lang.quoteHandler", "lang.surroundDescriptor", "completion.contributor", "enterBetweenBracesDelegate",
+                "codeInsight.lineMarkerProvider")) {
             assertEquals("XINI", only(tag).getAttribute("language"), tag);
         }
         assertEquals("XINI", XiniPsiLanguage.INSTANCE.getID());

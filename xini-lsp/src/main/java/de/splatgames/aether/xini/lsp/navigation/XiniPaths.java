@@ -17,9 +17,9 @@
 package de.splatgames.aether.xini.lsp.navigation;
 
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
+import de.splatgames.aether.xini.model.entry.FileEntries;
 import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
 import de.splatgames.aether.xini.model.path.XiniPath;
-import de.splatgames.aether.xini.model.entry.FileEntries;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;

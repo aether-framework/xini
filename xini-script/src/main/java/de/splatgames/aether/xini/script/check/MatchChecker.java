@@ -17,8 +17,10 @@
 package de.splatgames.aether.xini.script.check;
 
 import de.splatgames.aether.nodes.control.Budget;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.xini.script.hir.HirExpr;
 import de.splatgames.aether.xini.script.hir.HirPattern;
+import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.TypeTable;
 import org.jetbrains.annotations.NotNull;
@@ -28,6 +30,7 @@ import java.util.ArrayDeque;
 import java.util.BitSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.BiFunction;
 import java.util.stream.Collectors;
 
 /**
@@ -75,6 +78,10 @@ final class MatchChecker {
      * Budget that bounds and cancels the surrounding check.
      */
     @NotNull private final Budget budget;
+    /**
+     * Builds the change that adds the missing arms, or gives {@code null}.
+     */
+    @NotNull private final BiFunction<HirExpr.Match, Result, Suggestion> repairs;
 
     /**
      * Stores what the check needs.
@@ -82,13 +89,33 @@ final class MatchChecker {
      * @param types the declarations of the program
      * @param reports receives the reports
      * @param budget the budget of the surrounding check
+     * @param repairs builds the change that adds the missing arms, or gives {@code null}
      * @throws NullPointerException if an argument is {@code null}
      */
     private MatchChecker(@NotNull final TypeTable types, @NotNull final CheckReports reports,
-                         @NotNull final Budget budget) {
+                         @NotNull final Budget budget,
+                         @NotNull final BiFunction<HirExpr.Match, Result, Suggestion> repairs) {
         this.types = Objects.requireNonNull(types, "types");
         this.reports = Objects.requireNonNull(reports, "reports");
         this.budget = Objects.requireNonNull(budget, "budget");
+        this.repairs = Objects.requireNonNull(repairs, "repairs");
+    }
+
+    /**
+     * Creates a checker that offers a change for the missing arms.
+     *
+     * @param types the declarations of the program
+     * @param reports receives the reports
+     * @param budget the budget of the surrounding check
+     * @param repairs builds the change that adds the missing arms, or gives {@code null}
+     * @return the checker
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    @NotNull
+    static MatchChecker create(@NotNull final TypeTable types, @NotNull final CheckReports reports,
+                               @NotNull final Budget budget,
+                               @NotNull final BiFunction<HirExpr.Match, Result, Suggestion> repairs) {
+        return new MatchChecker(types, reports, budget, repairs);
     }
 
     /**
@@ -103,7 +130,7 @@ final class MatchChecker {
     @NotNull
     static MatchChecker create(@NotNull final TypeTable types, @NotNull final CheckReports reports,
                                @NotNull final Budget budget) {
-        return new MatchChecker(types, reports, budget);
+        return new MatchChecker(types, reports, budget, (_, _) -> null);
     }
 
     /**
@@ -131,7 +158,8 @@ final class MatchChecker {
         if (!result.witnesses().isEmpty()) {
             final String more = result.moreWitnesses() ? " and more" : "";
             this.reports.nonExhaustiveMatch(match.scrutinee().span(), result.witnesses().stream()
-                    .map(witness -> "`" + witness + "`").collect(Collectors.joining(", ", "", more)));
+                    .map(witness -> "`" + witness + "`").collect(Collectors.joining(", ", "", more)),
+                    this.reports.showsHelp() ? this.repairs.apply(match, result) : null);
         }
         result.unreachable().stream().forEach(arm -> this.reports.unreachableArm(patterns.get(arm).span()));
     }
@@ -171,7 +199,8 @@ final class MatchChecker {
      */
     @NotNull
     private Result refute(@NotNull final HirPattern pattern) {
-        return acceptsAll(pattern) || this.hasError(List.of(pattern)) ? new Result(true, List.of(), false, new BitSet())
+        return acceptsAll(pattern) || this.hasError(List.of(pattern))
+                ? new Result(true, List.of(), false, new BitSet(), List.of())
                 : analyse(this.types, this.budget, pattern.type(), List.of(pattern), new BitSet(), MAX_WORK);
     }
 
@@ -193,14 +222,14 @@ final class MatchChecker {
                           @NotNull final BitSet guarded, final long maxWork) {
         final CoverageSearch search = new CoverageSearch(types, budget, maxWork, hasCatchAll(patterns, guarded));
         if (!search.run(scrutinee, patterns, guarded)) {
-            return new Result(false, List.of(), false, new BitSet());
+            return new Result(false, List.of(), false, new BitSet(), List.of());
         }
         final List<String> witnesses = search.witnesses();
         final BitSet unreachable = new BitSet();
         unreachable.set(0, patterns.size());
         unreachable.andNot(search.chosen());
         return new Result(true, witnesses.subList(0, Math.min(witnesses.size(), MAX_WITNESSES)),
-                witnesses.size() > MAX_WITNESSES, unreachable);
+                witnesses.size() > MAX_WITNESSES, unreachable, search.met());
     }
 
     /**
@@ -294,11 +323,12 @@ final class MatchChecker {
      *                  {@link #MAX_WITNESSES}; empty when every value is covered
      * @param moreWitnesses whether further examples exist
      * @param unreachable the positions of the arms that are never chosen
+     * @param declared the declared types whose names the examples can hold
      * @author Erik Pförtner
      * @since 0.1.0
      */
     record Result(boolean complete, @NotNull @Unmodifiable List<String> witnesses, boolean moreWitnesses,
-                  @NotNull BitSet unreachable) {
+                  @NotNull BitSet unreachable, @NotNull @Unmodifiable List<XiniSymbol.Item> declared) {
 
         /**
          * Copies the collections.
@@ -309,6 +339,7 @@ final class MatchChecker {
         Result {
             witnesses = List.copyOf(witnesses);
             unreachable = (BitSet) unreachable.clone();
+            declared = List.copyOf(declared);
         }
     }
 }

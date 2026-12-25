@@ -97,7 +97,14 @@ public enum XiniFormatCodes implements CodeDeclaration {
      */
     DIAGNOSTICS_CHANGED(CodeSpec.of("XINI7007", Severity.BUG,
             "the formatter would change what the parser reports",
-            "the formatter would change what the parser reports; the file was left unchanged"));
+            "the formatter would change what the parser reports; the file was left unchanged")),
+
+    /**
+     * Reports a declaration that stays as it is because no layout of it is safe.
+     */
+    DECLARATION_KEPT(CodeSpec.of("XINI7008", Severity.INFO,
+            "formatting kept a declaration without a safe layout unchanged",
+            "formatting kept a declaration without a safe layout unchanged"));
 
     /**
      * Immutable declaration metadata.

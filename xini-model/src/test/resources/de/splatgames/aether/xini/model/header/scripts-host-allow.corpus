@@ -18,7 +18,7 @@ x = ${ 1 }
 ---
 scripts text text HEADER_REQUESTS_TEXT
 x = script 3:7 3
-warning XINI2015 3:1
+warning XINI2015 3:5
 ===
 silent-header
 :ok
@@ -28,7 +28,7 @@ x = ${ 1 }
 ---
 scripts none deny HEADER_SILENT
 x = script 2:7 0
-warning XINI2015 2:1
+warning XINI2015 2:5
 ===
 first-wins
 :error
@@ -41,7 +41,7 @@ x = ${ 1 }
 scripts text text HEADER_REQUESTS_TEXT
 x = script 4:7 3
 error XINI0212 3:1
-warning XINI2015 4:1
+warning XINI2015 4:5
 ===
 malformed-first
 :error

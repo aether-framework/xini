@@ -1,0 +1,5 @@
+module shop mem:/shop/prices.xini 2:9
+module shop mem:/shop/stock/limits.xini 2:9
+module shop mem:/shop/module.xini 2:9
+unnamed mem:/input.xini
+files shop mem:/shop/module.xini mem:/shop/prices.xini mem:/shop/stock/limits.xini

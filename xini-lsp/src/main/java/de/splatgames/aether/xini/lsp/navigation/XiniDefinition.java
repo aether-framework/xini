@@ -92,107 +92,131 @@ public final class XiniDefinition implements DefinitionProvider {
             if (site == null) {
                 return List.of();
             }
-            final List<FileRange> targets = new ArrayList<>();
-            NavigationTarget library = null;
-            switch (site) {
-                case Site.KeyName name -> {
-                    final List<Declaration> lower = load.lower(name.declaration());
-                    if (!lower.isEmpty()) {
-                        final Declaration overridden = lower.getFirst();
-                        targets.add(load.name(overridden.resource(), overridden.keySpan()));
-                    }
-                }
-                case Site.SectionName name -> {
-                    for (final SectionDeclaration other : load.sections(name.section().path())) {
-                        if (!other.resource().equals(name.section().resource())
-                                || other.ordinal() != name.section().ordinal()) {
-                            targets.add(load.name(other.resource(), other.pathSpan()));
-                        }
-                    }
-                }
-                case Site.IncludePath include -> {
-                    final IncludeEdgeInfo edge = include.edge();
-                    if (edge.target() != null && edge.isLoaded()) {
-                        targets.add(load.start(edge.target()));
-                    }
-                }
-                case Site.KeyRead read -> keys(load, read.target(), targets);
-                case Site.KeyWrite write -> keys(load, write.target(), targets);
-                case Site.SectionRead read -> {
-                    final List<SectionDeclaration> sections = load.sections(read.target().path());
-                    if (!sections.isEmpty()) {
-                        targets.add(load.name(sections.getFirst().resource(), sections.getFirst().pathSpan()));
-                    }
-                }
-                case Site.ItemUse use -> {
-                    final ScriptItems.Declaration declaration = load.declaration(use.item());
-                    if (declaration != null) {
-                        targets.add(load.name(use.item().file(), declaration.nameSpan()));
-                    }
-                }
-                case Site.ItemName _ -> {
-                    // The name is the definition.
-                }
-                case Site.KeyValue _ -> {
-                    // A written value names nothing.
-                }
-                case Site.QuantityName name -> {
-                    if (!name.isDeclaration()) {
-                        targets.add(load.name(name.declaration().resource(), name.declaration().nameSpan()));
-                    }
-                }
-                case Site.UnitName unit -> {
-                    if (!unit.isDeclaration()) {
-                        targets.add(load.name(unit.declaration().resource(), unit.unit().nameSpan()));
-                    }
-                }
-                case Site.BuiltInUnit unit -> {
-                    final BuiltinDeclaration type =
-                            BuiltinSignatures.standard().typeDeclaration(unit.type().name());
-                    library = type == null ? null : NavigationLoad.library(context, type);
-                }
-                case Site.BuiltInName name -> library = NavigationLoad.library(context, name.declaration());
-                case Site.BuiltInType type -> library = NavigationLoad.library(context, type.declaration());
-                case Site.FieldName _, Site.MethodName _, Site.VariantName _, Site.LocalName _ -> {
-                    final Site declaration = load.declared(site);
-                    if (declaration != null && !declaration.span().equals(site.span())) {
-                        targets.add(load.load().locate(declaration.span()));
-                    }
-                }
-                case Site.ModulePart part -> {
-                    if (part.target() != null) {
-                        targets.add(part.annotation() ? load.module(part.target()) : load.start(part.target()));
-                    }
-                }
-                case Site.SymbolUse use -> {
-                    if (use.define() != null) {
-                        targets.add(load.load().locate(use.define()));
-                    }
-                }
-                case Site.OverrideWord word -> {
-                    final NavigationLoad.Overridden overridden = load.overridden(word);
-                    if (overridden != null) {
-                        targets.add(load.name(overridden.file(), overridden.name()));
-                    }
-                }
-                case Site.CallName _, Site.Wildcard _, Site.HeaderName _ -> {
-                    // The name of a section function, check or directive is the definition; a wildcard names nothing.
-                }
-                case Site.DirectiveWord _, Site.AllowAttribute _ -> {
-                    // The standard library declares neither directives nor attributes.
-                }
-            }
-            final List<NavigationTarget> result = new ArrayList<>();
-            if (library != null) {
-                result.add(library);
-            }
-            for (final FileRange target : targets) {
-                if (target != null) {
-                    result.add(NavigationTarget.of(target.file(), target.range()));
-                }
-            }
-            return List.copyOf(result);
+            return targets(context, load, site);
         }
+    }
+
+    /**
+     * Returns what a site leads to.
+     *
+     * @param context active feature context
+     * @param load the load of the request
+     * @param site a site of a file of the load
+     * @return the targets in descending relevance, empty when the site names nothing with a place
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    static List<NavigationTarget> targets(@NotNull final FeatureContext context, @NotNull final NavigationLoad load,
+                                          @NotNull final Site site) {
+        final List<FileRange> targets = new ArrayList<>();
+        NavigationTarget library = null;
+        switch (site) {
+            case Site.KeyName name -> {
+                final List<Declaration> lower = load.lower(name.declaration());
+                if (!lower.isEmpty()) {
+                    final Declaration overridden = lower.getFirst();
+                    targets.add(load.name(overridden.resource(), overridden.keySpan()));
+                }
+            }
+            case Site.SectionName name -> {
+                for (final SectionDeclaration other : load.sections(name.section().path())) {
+                    if (!other.resource().equals(name.section().resource())
+                            || other.ordinal() != name.section().ordinal()) {
+                        targets.add(load.name(other.resource(), other.pathSpan()));
+                    }
+                }
+            }
+            case Site.IncludePath include -> {
+                final IncludeEdgeInfo edge = include.edge();
+                if (edge.target() != null && edge.isLoaded()) {
+                    targets.add(load.start(edge.target()));
+                }
+            }
+            case Site.KeyRead read -> keys(load, read.target(), targets);
+            case Site.KeyWrite write -> keys(load, write.target(), targets);
+            case Site.SectionRead read -> {
+                final List<SectionDeclaration> sections = load.sections(read.target().path());
+                if (!sections.isEmpty()) {
+                    targets.add(load.name(sections.getFirst().resource(), sections.getFirst().pathSpan()));
+                }
+            }
+            case Site.ItemUse use -> {
+                final ScriptItems.Declaration declaration = load.declaration(use.item());
+                if (declaration != null) {
+                    targets.add(load.name(use.item().file(), declaration.nameSpan()));
+                }
+            }
+            case Site.ItemName _ -> {
+                // The name is the definition.
+            }
+            case Site.KeyValue _ -> {
+                // A written value names nothing.
+            }
+            case Site.QuantityName name -> {
+                if (!name.isDeclaration()) {
+                    targets.add(load.name(name.declaration().resource(), name.declaration().nameSpan()));
+                }
+            }
+            case Site.UnitName unit -> {
+                if (!unit.isDeclaration()) {
+                    targets.add(load.name(unit.declaration().resource(), unit.unit().nameSpan()));
+                }
+            }
+            case Site.BuiltInUnit unit -> {
+                final BuiltinDeclaration type =
+                        BuiltinSignatures.standard().typeDeclaration(unit.type().name());
+                library = type == null ? null : NavigationLoad.library(context, type);
+            }
+            case Site.BuiltInName name -> library = NavigationLoad.library(context, name.declaration());
+            case Site.BuiltInType type -> library = NavigationLoad.library(context, type.declaration());
+            case Site.FieldName _, Site.MethodName _, Site.VariantName _, Site.LocalName _ -> {
+                final Site declaration = load.declared(site);
+                if (declaration != null && !declaration.span().equals(site.span())) {
+                    targets.add(load.load().locate(declaration.span()));
+                }
+            }
+            case Site.ModulePart part -> {
+                if (part.target() != null) {
+                    targets.add(part.annotation() ? load.module(part.target()) : load.start(part.target()));
+                }
+            }
+            case Site.SymbolUse use -> {
+                if (use.define() != null) {
+                    targets.add(load.load().locate(use.define()));
+                }
+            }
+            case Site.OverrideWord word -> {
+                final NavigationLoad.Overridden overridden = load.overridden(word);
+                if (overridden != null) {
+                    targets.add(load.name(overridden.file(), overridden.name()));
+                }
+            }
+            case Site.HeaderName name -> {
+                // the module name of a part leads to the door of its module; any other header name is its own
+                // definition
+                if (name.module() && load.load().isThroughDoor()) {
+                    targets.add(load.module(load.load().key().root()));
+                }
+            }
+            case Site.CallName _, Site.Wildcard _ -> {
+                // The name of a section function or check is the definition; a wildcard names nothing.
+            }
+            case Site.DirectiveWord _, Site.AllowAttribute _ -> {
+                // The standard library declares neither directives nor attributes.
+            }
+        }
+        final List<NavigationTarget> result = new ArrayList<>();
+        if (library != null) {
+            result.add(library);
+        }
+        for (final FileRange target : targets) {
+            if (target != null) {
+                result.add(NavigationTarget.of(target.file(), target.range()));
+            }
+        }
+        return List.copyOf(result);
     }
 
     /**

@@ -241,6 +241,40 @@ final class LayerMerge {
     }
 
     /**
+     * Reports whether a file can override a key that the files below it define.
+     *
+     * @param context active query context
+     * @param reference the load
+     * @param graph ranked source graph
+     * @param rank rank of the file
+     * @param path the key
+     * @return {@code false} if the file has the key already, or if a definition below it is closed
+     */
+    private static boolean isReplaceable(@NotNull final QueryContext context, @NotNull final KeyRef reference,
+                                         @NotNull final XiniSourceGraph graph, final int rank,
+                                         @NotNull final XiniPath path) {
+        for (int lower = 0; lower <= rank && lower < graph.documents().size(); lower++) {
+            final XiniFileImage image = graph.documents().get(lower).image();
+            if (image == null) {
+                return false;
+            }
+            final FileKey file = new FileKey(reference.load(), image.resource());
+            final List<Declaration> found = context.get(XiniModelQueries.FILE_ENTRIES, file).chainFind(path);
+            if (context.get(ScriptItemPaths.OF, file).contains(path) || lower == rank && !found.isEmpty()) {
+                return false;
+            }
+            for (final Declaration declaration : found) {
+                if (declaration.effectiveModifiers().contains(XiniModifier.FINAL)
+                        || declaration.value() instanceof XiniValue.Script
+                        && !declaration.effectiveModifiers().contains(XiniModifier.OPEN)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
      * Returns the ranks that define one path without extending a single-file query graph.
      *
      * <p>A load-wide path query is useful only when ranks from several files must be united. For at most one document,
@@ -320,7 +354,7 @@ final class LayerMerge {
                 < TypeAnnotations.RANKED_SINCE) {
             return own;
         }
-        final ResourceId origin = ModelProviders.scriptOrigin(site,
+        final ResourceId origin = ModelProviders.scriptOrigin(context, load, site,
                 context.get(ModelQueries.NAMEABLE_QUANTITIES, siteFile));
         if (origin == null || origin.equals(occurrence.resource())) {
             return own;
@@ -555,7 +589,8 @@ final class LayerMerge {
             final OverrideRules.Context overrideContext = new OverrideRules.Context(graph, paths,
                     () -> context.get(XiniModelQueries.MODULE_TABLE, reference.load()),
                     resource -> context.get(ModelQueries.GRANTS, new FileKey(reference.load(), resource)),
-                    context.cancellation(), below -> scriptItemBelow(context, reference, graph, below));
+                    context.cancellation(), below -> scriptItemBelow(context, reference, graph, below),
+                    (rank, path) -> isReplaceable(context, reference, graph, rank, path));
             verdict = OverrideRules.decide(context.diagnostics(), layers, overrideContext,
                     Math.max(0, ModelProviders.MAX_FORWARDED - reportCounter[0]));
             reportCounter[0] += verdict.emittedReportCount();
@@ -729,7 +764,7 @@ final class LayerMerge {
                                 graph.documents().get(rank).unit().name(), maximum, "diagnostics", null);
                         return reports;
                     }
-                    if (OverrideReports.sectionOverridesNothing(context.diagnostics(), section)) {
+                    if (OverrideReports.sectionOverridesNothing(context.diagnostics(), section, graph, rank)) {
                         reports++;
                     }
                 }

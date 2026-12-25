@@ -19,7 +19,6 @@ package de.splatgames.aether.xini.script.internal.key;
 import de.splatgames.aether.nodes.analysis.Resolution;
 import de.splatgames.aether.nodes.control.Budget;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
-import de.splatgames.aether.nodes.diagnostic.EditDistance;
 import de.splatgames.aether.nodes.diagnostic.code.CodeDeclaration;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
@@ -33,8 +32,10 @@ import de.splatgames.aether.xini.model.value.DecodedString;
 import de.splatgames.aether.xini.model.value.StringLiterals;
 import de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes;
 import de.splatgames.aether.xini.script.name.ConfigurationTarget;
+import de.splatgames.aether.xini.script.name.NearNames;
 import de.splatgames.aether.xini.script.name.ReadSet;
 import de.splatgames.aether.xini.script.name.ReadSite;
+import de.splatgames.aether.xini.script.name.Repair;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.ScriptModuleNames;
 import de.splatgames.aether.xini.script.name.ScriptScopes;
@@ -45,6 +46,7 @@ import de.splatgames.aether.xini.script.type.BuiltinSignature;
 import de.splatgames.aether.xini.script.type.BuiltinSignatures;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.PreludeNames;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.value.StringValueView;
@@ -99,10 +101,6 @@ public final class ReadCollector {
      */
     private static final int MAX_REPORTS = 4_096;
     /**
-     * Most names ranked by distance for one suggestion.
-     */
-    private static final int MAX_RANKED_CANDIDATES = 256;
-    /**
      * Most segments shown of one path, and most longer prefixes looked up in inactive branches.
      */
     private static final int MAX_SEGMENTS = 32;
@@ -147,6 +145,11 @@ public final class ReadCollector {
      * Minor version of the language that the file uses.
      */
     private final int minor;
+
+    /**
+     * Whether messages mask secrets, so that no help names a {@code secret} key.
+     */
+    private final boolean masksSecrets;
     /**
      * Methods that a section has in this version, which a path does not consume as a segment.
      */
@@ -168,6 +171,22 @@ public final class ReadCollector {
      */
     @NotNull private final Map<Span, ConfigurationTarget> writes = new LinkedHashMap<>();
     /**
+     * Paths of the keys that plain names also name, by the span of the name.
+     */
+    @NotNull private final Map<Span, String> named = new LinkedHashMap<>();
+    /**
+     * Syntax of the script that is walked.
+     */
+    @Nullable private SyntaxNode body;
+    /**
+     * Whether the body may write keys, outside its closures.
+     */
+    private boolean writer;
+    /**
+     * Key that holds the script, or {@code null} for the body of an item.
+     */
+    @Nullable private XiniPath own;
+    /**
      * What the statement does with the path that is being resolved.
      */
     @NotNull private Use use = Use.READ;
@@ -175,6 +194,14 @@ public final class ReadCollector {
      * Whether the type checker rejects the current write, so that its path is not reported.
      */
     private boolean quiet;
+    /**
+     * Outermost node of the path that is being resolved.
+     */
+    @Nullable private SyntaxNode site;
+    /**
+     * Whether the current write changes only a part of what the path names, such as an element.
+     */
+    private boolean partial;
     /**
      * Number of reported diagnostics.
      */
@@ -192,12 +219,14 @@ public final class ReadCollector {
      * @param diagnostics report sink
      * @param budget budget stepped for every node
      * @param minor minor version of the language that the file uses
+     * @param masksSecrets whether messages mask secrets, so that no help names a {@code secret} key
      * @throws NullPointerException if an argument other than {@code section} is {@code null}
      * @throws IllegalArgumentException if {@code minor} is negative
      */
     public ReadCollector(@NotNull final ResourceId file, @Nullable final XiniPath section, final boolean receiver,
                   final boolean constant, @NotNull final KeyTable table, @NotNull final ScriptScopes scopes,
-                  @NotNull final Diagnostics diagnostics, @NotNull final Budget budget, final int minor) {
+                  @NotNull final Diagnostics diagnostics, @NotNull final Budget budget, final int minor,
+                  final boolean masksSecrets) {
         this.file = Objects.requireNonNull(file, "file");
         this.section = section;
         this.receiver = receiver;
@@ -207,6 +236,7 @@ public final class ReadCollector {
         this.diagnostics = Objects.requireNonNull(diagnostics, "diagnostics");
         this.budget = Objects.requireNonNull(budget, "budget");
         this.minor = minor;
+        this.masksSecrets = masksSecrets;
         this.methods = sectionMethods(minor);
     }
 
@@ -250,13 +280,33 @@ public final class ReadCollector {
      */
     @NotNull
     public ReadSet collect(@NotNull final SyntaxNode body, final boolean writer) {
-        this.open.push(Objects.requireNonNull(body, "body"));
+        return this.collect(body, writer, null);
+    }
+
+    /**
+     * Resolves every path below a node of the script of a key.
+     *
+     * @param body the syntax of the script
+     * @param writer whether the body may write keys, outside its closures
+     * @param own the key that holds the script, which is never offered to itself, or {@code null} for an item
+     * @return the resolved and the bad paths
+     * @throws NullPointerException if {@code body} is {@code null}
+     * @throws de.splatgames.aether.nodes.control.BudgetExceededException if the budget is exhausted
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
+     */
+    @NotNull
+    public ReadSet collect(@NotNull final SyntaxNode body, final boolean writer, @Nullable final XiniPath own) {
+        this.body = Objects.requireNonNull(body, "body");
+        this.writer = writer;
+        this.own = own;
+        this.open.push(body);
         while (!this.open.isEmpty()) {
             final SyntaxNode node = this.open.pop();
             this.budget.step();
             switch (XiniKind.of(node.kind())) {
                 case FIELD_EXPR, METHOD_CALL_EXPR, CALL_EXPR, ANCHOR_EXPR, NAME_EXPR -> this.chain(node);
-                case ASSIGN_STMT -> this.assignment(new AssignStmtView(node), body, writer);
+                case ASSIGN_STMT -> this.assignment(new AssignStmtView(node));
                 default -> this.later(node.children());
             }
         }
@@ -264,7 +314,7 @@ public final class ReadCollector {
         this.sites.forEach((span, target) -> result.add(new ReadSite(span, target)));
         final List<WriteSite> written = new ArrayList<>(this.writes.size());
         this.writes.forEach((span, target) -> written.add(new WriteSite(span, target)));
-        return ReadSet.of(result, written, List.copyOf(this.failed));
+        return ReadSet.of(result, written, List.copyOf(this.failed), this.named);
     }
 
     /**
@@ -294,11 +344,8 @@ public final class ReadCollector {
      * <p>Names behind an index belong to the value of the key, so only those before it are resolved.
      *
      * @param statement the assignment
-     * @param body the syntax of the script
-     * @param writer whether the body may write keys, outside its closures
      */
-    private void assignment(@NotNull final AssignStmtView statement, @NotNull final SyntaxNode body,
-                            final boolean writer) {
+    private void assignment(@NotNull final AssignStmtView statement) {
         if (statement.value() != null) {
             this.open.push(statement.value().syntax());
         }
@@ -315,6 +362,7 @@ public final class ReadCollector {
                     place = next;
                 }
                 case INDEX_EXPR -> {
+                    this.partial = true;
                     links.clear();
                     final IndexExprView element = new IndexExprView(place);
                     final SyntaxNode next = element.receiver() == null ? null : element.receiver().syntax();
@@ -327,7 +375,11 @@ public final class ReadCollector {
                 }
                 case ANCHOR_EXPR, NAME_EXPR -> {
                     this.use = statement.isCompound() ? Use.UPDATE : Use.WRITE;
-                    this.quiet = !this.constant && (!writer || this.isInClosure(statement.syntax(), body));
+                    this.quiet = !this.constant && !this.mayWrite(statement.syntax());
+                    this.site = place;
+                    // a plain name before a dot is not the key that is assigned
+                    this.partial |= XiniKind.of(place.kind()) == XiniKind.NAME_EXPR && !links.isEmpty()
+                            && !new NameExprView(place).isQualified();
                     Collections.reverse(links);
                     if (XiniKind.of(place.kind()) == XiniKind.ANCHOR_EXPR) {
                         this.anchor(new AnchorExprView(place), links);
@@ -336,6 +388,7 @@ public final class ReadCollector {
                     }
                     this.use = Use.READ;
                     this.quiet = false;
+                    this.partial = false;
                     place = null;
                 }
                 default -> {
@@ -347,20 +400,22 @@ public final class ReadCollector {
     }
 
     /**
-     * Reports whether a statement stands in a closure of the body.
+     * Reports whether a key can be written at a place: the body may write, and no closure surrounds the place.
      *
-     * @param statement the statement
-     * @param body the syntax of the script
-     * @return {@code true} if a closure lies between them
+     * @param place the statement or the expression
+     * @return {@code true} if a write is allowed there
      */
-    private boolean isInClosure(@NotNull final SyntaxNode statement, @NotNull final SyntaxNode body) {
-        for (SyntaxNode node = statement; node != null && !node.equals(body); node = node.parent()) {
+    private boolean mayWrite(@NotNull final SyntaxNode place) {
+        if (!this.writer) {
+            return false;
+        }
+        for (SyntaxNode node = place; node != null && !node.equals(this.body); node = node.parent()) {
             this.budget.step();
             if (XiniKind.of(node.kind()) == XiniKind.CLOSURE_EXPR) {
-                return true;
+                return false;
             }
         }
-        return false;
+        return true;
     }
 
     /**
@@ -370,6 +425,7 @@ public final class ReadCollector {
      */
     private void chain(@NotNull final SyntaxNode top) {
         final List<Link> links = new ArrayList<>();
+        this.site = top;
         SyntaxNode node = top;
         while (node != null) {
             this.budget.step();
@@ -506,6 +562,10 @@ public final class ReadCollector {
     private void module(@NotNull final NameExprView view, @NotNull final List<Link> links) {
         final List<SyntaxToken> qualifier = view.qualifier();
         final List<SyntaxToken> names = view.names();
+        if (!view.isQualified() && names.size() == 1) {
+            this.plain(view.syntax(), ScriptIdentifiers.normalize(names.getFirst().text()));
+            return;
+        }
         if (!view.isQualified() || qualifier.isEmpty() || names.size() != 1) {
             return;
         }
@@ -554,6 +614,102 @@ public final class ReadCollector {
     }
 
     /**
+     * Records the key that a plain name also names, so that a report about the name can tell how the key is reached.
+     *
+     * @param name the syntax of the name
+     * @param text the normalised name
+     */
+    private void plain(@NotNull final SyntaxNode name, @NotNull final String text) {
+        if (this.constant || text.isEmpty()) {
+            return;
+        }
+        if (this.section != null && this.isUsable(name, this.section.segments(), text)) {
+            this.named.put(name.span(), "self." + quoted(text));
+        } else if ((this.section == null || !this.section.isRoot()) && this.isUsable(name, List.of(), text)) {
+            this.named.put(name.span(), "root." + quoted(text));
+        }
+    }
+
+    /**
+     * Reports whether a section has a key that the script could use in place of a plain name.
+     *
+     * @param name the syntax of the name, whose surroundings decide what the key has to be
+     * @param base segments of the section
+     * @param key name of the key
+     * @return {@code true} for a key that can be read, called or written there and that a help may name
+     */
+    private boolean isUsable(@NotNull final SyntaxNode name, @NotNull final List<String> base,
+                             @NotNull final String key) {
+        this.budget.step();
+        if (base.size() == XiniPath.MAX_LENGTH) {
+            return false;
+        }
+        final List<String> segments = new ArrayList<>(base);
+        segments.add(key);
+        final KeyTable.Hit hit = this.table.find(this.file, null, segments, base.size());
+        if (!hit.key() || hit.length() != segments.size()) {
+            return false;
+        }
+        final XiniPath path = XiniPath.of(segments.toArray(String[]::new));
+        final KeyTable.Placed placed = this.table.definition(path, hit.local() ? this.file : null);
+        final SyntaxNode parent = name.parent();
+        final boolean called = parent != null && XiniKind.of(parent.kind()) == XiniKind.CALL_EXPR;
+        // an element or a field of a key cannot be assigned, so the key would not help there
+        return placed != null && !(this.partial && this.use != Use.READ)
+                && !(this.masksSecrets && placed.item().secret())
+                && this.fits(placed.item(), path, called, name);
+    }
+
+    /**
+     * Reports whether a key could stand at a place of a script, which decides whether a report may offer it.
+     *
+     * @param item the definition of the key
+     * @param path the path of the key
+     * @param called whether the place calls it
+     * @param place the syntax of the place
+     * @return {@code true} if the script would load with the key there
+     */
+    private boolean fits(@NotNull final KeyTable.Item item, @NotNull final XiniPath path, final boolean called,
+                         @NotNull final SyntaxNode place) {
+        final KeyTable.Kind kind = item.kind();
+        if (this.use != Use.READ) {
+            return !this.quiet && !this.partial && kind == KeyTable.Kind.DATA && !item.local() && !item.readOnly();
+        }
+        return switch (kind) {
+            case DATA -> !called;
+            // a value that reads a key can lead back to the one that asks for it
+            case COMPUTED -> !called && !path.equals(this.own) && !(this.isComputedValue() && item.dependent());
+            case FUNCTION -> called || isArgument(place);
+            case MUT_FUNCTION -> called && this.mayWrite(place);
+            case CHECK -> false;
+        };
+    }
+
+    /**
+     * Reports whether the script is the value of a computed key.
+     *
+     * @return {@code true} for a computed value
+     */
+    private boolean isComputedValue() {
+        if (this.own == null) {
+            return false;
+        }
+        final KeyTable.Placed placed = this.table.definition(this.own, this.file);
+        return placed != null && placed.item().kind() == KeyTable.Kind.COMPUTED;
+    }
+
+    /**
+     * Reports whether a place is an argument of a call, where a function can be given by its name.
+     *
+     * @param place the syntax of the place
+     * @return {@code true} for an argument
+     */
+    private static boolean isArgument(@NotNull final SyntaxNode place) {
+        final SyntaxNode parent = place.parent();
+        return parent != null && XiniKind.of(parent.kind()) == XiniKind.ARG_LIST;
+    }
+
+    /**
      * Reports whether a name before {@code ::} is a type, which wins over a module.
      *
      * @param name normalised name
@@ -594,7 +750,9 @@ public final class ReadCollector {
         final int matched = hit.length() - base.size();
         if (hit.key()) {
             final XiniPath path = XiniPath.of(segments.subList(0, hit.length()).toArray(String[]::new));
-            this.key(path, hit.local() ? this.file : only, links.get(matched - 1).span(), whole);
+            final ResourceId defining = hit.local() ? this.file
+                    : only == null ? null : this.table.definer(this.file, only, path);
+            this.key(path, defining, links.get(matched - 1).span(), whole);
             return;
         }
         final boolean method = named == links.size() && named > 0 && links.getLast().form() == Form.METHOD
@@ -678,22 +836,25 @@ public final class ReadCollector {
         final int base = segments.size() - namedLinks(links);
         final int unknown = hit.length() - base;
         final XiniPath inactive = this.inactive(only, links, segments.subList(0, base), unknown);
-        String help = null;
+        Repair repair = null;
         if (inactive != null) {
-            help = "`" + shown(inactive.segments()) + "` stands in a branch that is not active";
+            repair = new Repair("`" + shown(inactive.segments()) + "` stands in a branch that is not active");
         } else {
-            final String near = this.suggestion(segments.get(hit.length()), hit.next());
-            if (near != null) {
-                final List<String> path = new ArrayList<>(segments.subList(0, hit.length()));
-                path.add(near);
-                help = "`" + shown(path) + "` exists";
+            final boolean last = hit.length() == segments.size() - 1;
+            final List<String> near = this.suggestions(segments.subList(0, hit.length()), segments.get(hit.length()),
+                    hit.next(), last, last && links.getLast().form() == Form.METHOD);
+            if (!near.isEmpty()) {
+                repair = new Repair(NearNames.question(shown(List.of(near.getFirst()))),
+                        TextFixes.changes(links.get(unknown).label(), near.stream().map(ReadCollector::quoted)
+                                .toList()));
             } else if (hit.length() == segments.size() - 1 && links.getLast().form() == Form.METHOD) {
                 final BuiltinSignature newer = BuiltinSignatures.standard().member(CheckType.SECTION,
                         segments.getLast(), Integer.MAX_VALUE);
-                help = newer == null ? null : "raise the header to `#xini 1." + newer.minor() + "`";
+                repair = newer == null ? null
+                        : new Repair("raise the header to `#xini 1." + newer.minor() + "`");
             }
         }
-        this.report(links.get(unknown).span(), null, help, XiniScriptCodes.KEY_NOT_FOUND,
+        this.report(links.get(unknown).span(), null, repair, XiniScriptCodes.KEY_NOT_FOUND,
                 Arg.code("path", shown(segments.subList(0, hit.length() + 1))));
     }
 
@@ -760,20 +921,69 @@ public final class ReadCollector {
     }
 
     /**
-     * Finds a name that the author may have meant.
+     * Finds the names that the author may have meant.
      *
+     * <p>Only a name that would work at the place is compared: at the end of a path a key has to fit the use, and a
+     * check, which has no value, never does.
+     *
+     * @param base segments before the unknown name
      * @param name the unknown name
      * @param candidates names that exist there
-     * @return the best one, or {@code null}
+     * @param last whether the unknown name ends the path
+     * @param called whether the path is called
+     * @return the closest ones, equally likely; empty when none is close
      */
-    @Nullable
-    private String suggestion(@NotNull final String name, @NotNull final KeyTable.Names candidates) {
+    @NotNull
+    private List<String> suggestions(@NotNull final List<String> base, @NotNull final String name,
+                              @NotNull final KeyTable.Names candidates, final boolean last, final boolean called) {
         final String same = candidates.ignoringCase(name, this.budget);
-        if (same != null) {
-            return same;
+        if (same != null && this.offers(base, same, last, called)) {
+            return List.of(same);
         }
-        return name.isEmpty() || name.length() > MAX_TEXT ? null
-                : EditDistance.bestMatch(name, candidates.first(MAX_RANKED_CANDIDATES, MAX_TEXT, this.budget));
+        if (name.isEmpty() || name.length() > MAX_TEXT) {
+            return List.of();
+        }
+        // only the closest names are examined, and the next ones when none of them fits
+        final List<String> names = new ArrayList<>(candidates.first(NearNames.MAX_CANDIDATES, MAX_TEXT, this.budget));
+        List<String> near = NearNames.nearest(name, names);
+        while (!near.isEmpty()) {
+            final List<String> fitting = near.stream().filter(one -> this.offers(base, one, last, called)).toList();
+            if (!fitting.isEmpty()) {
+                return fitting;
+            }
+            names.removeAll(near);
+            near = NearNames.nearest(name, names);
+        }
+        return List.of();
+    }
+
+    /**
+     * Reports whether a name in a section could replace an unknown one.
+     *
+     * @param base segments of the section
+     * @param name the name
+     * @param last whether it would end the path
+     * @param called whether the path is called
+     * @return {@code true} if it fits
+     */
+    private boolean offers(@NotNull final List<String> base, @NotNull final String name, final boolean last,
+                           final boolean called) {
+        this.budget.step();
+        final List<String> segments = new ArrayList<>(base);
+        segments.add(name);
+        final XiniPath path = XiniPath.of(segments.toArray(String[]::new));
+        final KeyTable.Placed placed = this.table.definition(path, null);
+        if (path.equals(this.own) && !(placed != null && placed.item().kind().isFunction())) {
+            return false;
+        }
+        if (placed == null) {
+            // a section, which can be read through but not assigned
+            return !last || this.use == Use.READ;
+        }
+        if (placed.item().kind() == KeyTable.Kind.CHECK) {
+            return false;
+        }
+        return !last || this.fits(placed.item(), path, called, Objects.requireNonNull(this.site, "site"));
     }
 
     /**
@@ -837,12 +1047,13 @@ public final class ReadCollector {
      *
      * @param span primary span
      * @param label text at the span, or {@code null}
-     * @param help help text, or {@code null}
+     * @param repair help and change, or {@code null}
      * @param code the code
      * @param arguments arguments of the message
      */
-    private void report(@NotNull final Span span, @Nullable final String label, @Nullable final String help,
-                        @NotNull final XiniScriptCodes code, @NotNull final Arg... arguments) {
+    private void report(@NotNull final Span span, @Nullable final String label,
+                        @Nullable final Repair repair, @NotNull final XiniScriptCodes code,
+                        @NotNull final Arg... arguments) {
         if (this.quiet || this.reports > MAX_REPORTS) {
             return;
         }
@@ -852,7 +1063,7 @@ public final class ReadCollector {
                     Arg.number("max", MAX_REPORTS), Arg.text("unit", "configuration path errors"));
             return;
         }
-        this.emit(code, span, label, help, arguments);
+        this.emit(code, span, label, repair, arguments);
     }
 
     /**
@@ -861,13 +1072,16 @@ public final class ReadCollector {
      * @param code the code
      * @param span primary span
      * @param label text at the span, or {@code null}
-     * @param help help text, or {@code null}
+     * @param repair help and change, or {@code null}
      * @param arguments arguments of the message
      */
     private void emit(@NotNull final CodeDeclaration code, @NotNull final Span span, @Nullable final String label,
-                      @Nullable final String help, @NotNull final Arg... arguments) {
+                      @Nullable final Repair repair, @NotNull final Arg... arguments) {
         final Diagnostic.Builder builder = Diagnostic.builder(code, code.message(arguments)).primary(span, label);
-        this.diagnostics.emit((help == null ? builder : builder.help(help)).build());
+        if (repair != null) {
+            repair.addTo(builder);
+        }
+        this.diagnostics.emit(builder.build());
     }
 
     /**

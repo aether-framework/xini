@@ -28,6 +28,7 @@ import de.splatgames.aether.xini.model.header.ModuleTable;
 import de.splatgames.aether.xini.model.header.XiniHeader;
 import de.splatgames.aether.xini.model.internal.header.ModuleTables;
 import de.splatgames.aether.xini.model.internal.merge.ModelProviders;
+import de.splatgames.aether.xini.model.load.KnownDocuments;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.load.XiniLoadOptions;
 import de.splatgames.aether.xini.model.load.XiniSourceGraph;
@@ -140,6 +141,18 @@ public final class XiniModelQueries {
             InputDef.of("xini.model.fileText");
 
     /**
+     * Optional documents of the previous source graph of a load.
+     *
+     * <p>With a value, the graph parses only the files whose content, position in the graph or parsing choices differ
+     * from the previous graph. Without one it parses every file. The results are equal.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    public static final InputDef<LoadKey, KnownDocuments> KNOWN_DOCUMENTS =
+            InputDef.of("xini.model.knownDocuments");
+
+    /**
      * Optional named-type resolver produced for one file by script analysis.
      */
     @NotNull
@@ -170,6 +183,17 @@ public final class XiniModelQueries {
     @NotNull
     public static final QueryDef<FileKey, XiniHeader> HEADER =
             QueryDef.of("xini.model.header", ModelProviders::header);
+
+    /**
+     * Set to {@code true} by a load that answers an editor's questions while a file is written. Every file of such a
+     * load is read as if it asked to run its scripts and the host granted it, so that what its scripts declare is
+     * known. The load is not used to report what is wrong, and no value of it is computed.
+     *
+     * @since 0.2.0
+     */
+    @ApiStatus.Internal
+    @NotNull
+    public static final InputDef<LoadKey, Boolean> SCRIPTS_ASSUMED = InputDef.of("xini.model.scriptsAssumed");
 
     /**
      * Effective script mode of one file; reports a request above the host grant.
@@ -216,10 +240,11 @@ public final class XiniModelQueries {
             QueryDef.of("xini.model.annotationNames", ModelProviders::annotationNames);
 
     /**
-     * Module names of every loaded file in source-graph post-order.
+     * Module names of every loaded file in source-graph post-order, and the files that form each module.
      *
      * <p>The provider demands {@link #SOURCE_GRAPH} and one {@link #HEADER} per loaded document. It reports
-     * {@code XINI1502} for an exact duplicate and {@code XINI1503} for a case-only collision, in later-file order.
+     * {@code XINI1502} for a file whose name another module has and {@code XINI1503} for a case-only collision, in the
+     * order of the reported files.
      * {@link #MODEL_CHECK} demands the table even when no other query needs module-name lookup.
      */
     @NotNull
@@ -268,6 +293,14 @@ public final class XiniModelQueries {
     @NotNull
     public static final QueryDef<KeyRef, DeclarationChain> DECLARATION_CHAIN =
             QueryDef.of("xini.model.declarationChain", ModelProviders::declarationChain);
+
+    /**
+     * What the language says about one more definition of a key, above the definitions of the included files, before it
+     * is written.
+     */
+    @NotNull
+    public static final QueryDef<OverrideProbe, OverrideOutlook> OVERRIDE_OUTLOOK =
+            QueryDef.of("xini.model.overrideOutlook", ModelProviders::overrideOutlook);
 
     /**
      * Resolved immutable snapshot; reports merge-budget exhaustion.

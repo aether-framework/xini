@@ -18,7 +18,7 @@ package de.splatgames.aether.xini.lsp.analysis;
 
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
-import de.splatgames.aether.nodes.pipeline.query.QueryEvaluator;
+import de.splatgames.aether.nodes.pipeline.query.QueryEngine;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.lsp.diagnostic.XiniLspCodes;
@@ -75,10 +75,10 @@ final class PreludeHints {
     @NotNull
     static List<Diagnostic> hints(@NotNull final XiniEditorLoad load) {
         Objects.requireNonNull(load, "load");
-        if (load.graph().root() == null) {
+        if (load.own() == null) {
             return List.of();
         }
-        final QueryEvaluator evaluator = load.evaluator();
+        final QueryEngine evaluator = load.evaluator();
         final FileKey file = load.rootFile();
         final boolean ranked = evaluator.get(XiniModelQueries.HEADER, file).versionMinor()
                 >= PreludeNames.RANKED_SINCE;
@@ -177,19 +177,21 @@ final class PreludeHints {
      */
     private static boolean exports(@NotNull final XiniEditorLoad load, @NotNull final ScriptItems.UseItem use,
                                    @NotNull final XiniNamespace namespace) {
-        final ResourceId target = load.evaluator().get(XiniModelQueries.MODULE_TABLE, load.key()).find(use.module());
-        if (target == null) {
-            return false;
-        }
-        final FileKey file = new FileKey(load.key(), target);
         final String name = use.name().text();
-        final ScriptItems.Declaration item = load.evaluator().get(XiniScriptQueries.SCRIPT_ITEMS, file)
-                .find(name, namespace);
-        if (item != null) {
-            return item.isPublic();
+        for (final ResourceId target : load.evaluator().get(XiniModelQueries.MODULE_TABLE, load.key())
+                .filesOf(use.module())) {
+            final FileKey file = new FileKey(load.key(), target);
+            final ScriptItems.Declaration item = load.evaluator().get(XiniScriptQueries.SCRIPT_ITEMS, file)
+                    .find(name, namespace);
+            if (item != null) {
+                return item.isPublic();
+            }
+            final QuantityDeclaration quantity = namespace == XiniNamespace.TYPE
+                    ? load.evaluator().get(XiniModelQueries.QUANTITY_TYPES, file).find(name) : null;
+            if (quantity != null) {
+                return quantity.isPublic() && !quantity.isPoisoned();
+            }
         }
-        final QuantityDeclaration quantity = namespace == XiniNamespace.TYPE
-                ? load.evaluator().get(XiniModelQueries.QUANTITY_TYPES, file).find(name) : null;
-        return quantity != null && quantity.isPublic() && !quantity.isPoisoned();
+        return false;
     }
 }

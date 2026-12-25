@@ -482,4 +482,4 @@ FILE@0..61
       R_BRACE@59..60 "}"
       NEWLINE@60..61 "\n"
   EOF@61..61 ""
-error[XINI2100]@55..55: expected a second element type, found the end of the script
+error[XINI2100]@55..55: expected a second element type, found `)`

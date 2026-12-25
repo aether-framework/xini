@@ -439,6 +439,27 @@ test('initialize, diagnostics, semantic tokens, library texts, shutdown, and exi
             { line: 10, start: 19, length: 6, type: 'unit' }
         ]);
 
+        const hints = async (id: string): Promise<unknown[]> => {
+            session.send({
+                jsonrpc: '2.0',
+                id,
+                method: 'textDocument/inlayHint',
+                params: {
+                    textDocument: { uri: appUri },
+                    range: { start: { line: 0, character: 0 }, end: { line: 12, character: 0 } }
+                }
+            });
+            const reply = await session.receive((message) => message.id === id && message.method === undefined);
+            return ((reply.result ?? []) as JsonObject[]).map((hint) => [hint.position, hint.label]);
+        };
+        deepStrictEqual(await hints('hints'), []);
+        session.send({
+            jsonrpc: '2.0',
+            method: 'workspace/didChangeConfiguration',
+            params: { settings: { xini: { inlayHints: { units: true } } } }
+        });
+        deepStrictEqual(await hints('hints with units'), [[{ line: 10, character: 25 }, '= 6000 t']]);
+
         const connect = (): Promise<SendRequest> => Promise.resolve(async (method, params) => {
             const id = `${method} ${params.uri}`;
             session.send({ jsonrpc: '2.0', id, method, params });
@@ -446,7 +467,7 @@ test('initialize, diagnostics, semantic tokens, library texts, shutdown, and exi
             equal(reply.error, undefined);
             return reply.result;
         });
-        match(await libraryText('xini:clock', connect), /^#xini 1\.1\n#module xini\.clock\n/);
+        match(await libraryText('xini:clock/time', connect), /^#xini 1\.1\n#module xini\.clock\n/);
         match(await libraryText('xini:prelude/collections/list', connect), /\n#module xini\.prelude\n/);
         equal(await libraryText('xini:nothing', connect),
             '; xini:nothing\n; The library of the running XINI language server has no text with this address.\n');
@@ -473,7 +494,9 @@ test('initialize, diagnostics, semantic tokens, library texts, shutdown, and exi
             return token.line === push && token.start === column;
         }), [{ line: push, start: column, length: 4, type: 'method' }]);
         const hover = await ask('textDocument/hover', { line: push, character: column + 1 }) as JsonObject;
-        match(String((hover.contents as JsonObject).value), /^(```xini\n)?fn push\(/);
+        // The place of the declaration stands above its signature.
+        const [head] = String((hover.contents as JsonObject).value).split('\n\n---\n\n');
+        equal(head, 'xini:prelude › collections › list\n\n```xini\nfn push(mut self, x: T)\n```');
         const link = lines.findIndex((line) => line.includes('[List::push]'));
         const definition = JSON.stringify(await ask('textDocument/definition',
             { line: link, character: lines[link].indexOf('push]') + 1 }));

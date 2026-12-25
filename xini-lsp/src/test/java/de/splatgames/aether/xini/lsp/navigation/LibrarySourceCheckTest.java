@@ -22,9 +22,7 @@ import de.splatgames.aether.nodes.ide.FilePosition;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
 import de.splatgames.aether.nodes.ide.navigation.Hover;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentIdentifier;
-import de.splatgames.aether.nodes.lsp.testing.ClientCapabilityPresets;
 import de.splatgames.aether.nodes.lsp.testing.LspTestClient;
-import de.splatgames.aether.xini.lsp.XiniServer;
 import de.splatgames.aether.xini.lsp.diagnostic.XiniLspCodes;
 import de.splatgames.aether.xini.lsp.MapFileLoader;
 import de.splatgames.aether.xini.lsp.XiniAnalysis;
@@ -38,10 +36,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -68,7 +62,7 @@ final class LibrarySourceCheckTest {
      * Address of the source file about the clock.
      */
     @NotNull
-    private static final String CLOCK = ROOT + "capability/clock.xini";
+    private static final String CLOCK = ROOT + "clock/time.xini";
 
     /**
      * Address of the source file about options.
@@ -269,38 +263,14 @@ final class LibrarySourceCheckTest {
     }
 
     @Test
-    @DisplayName("a marked file with a secret answers every request as an ordinary file and shows no secret text")
-    void secretFilesAreOrdinary() {
-        final String key = "#xini 1.1\n#module xini.clock\n"
-                + "secret k = ${ const TOK: string = \"VALUE9SECRET\"; TOK }\n";
-        final List<String> texts = List.of("#xini 1\nsecret hunter2SECRET\n",
-                "#xini 1\nsecret hunter2SECRET tok = 1\n", "#xini 1\nsecret tok = VALUE9SECRET\n", key,
-                "#xini 1.1\n#module xini.clock\nscript {\n    pub fn f() -> int { let hunter2SECRET = 1; 2 }\n}\n"
-                        + "[s]\nsecret hunter2SECRET tok = \"VALUE9SECRET\"\n",
-                "#xini 1.1\n#module xini.clock\nsecret hunter2SECRET\n");
-        for (final String text : texts) {
-            try (XiniAnalysis marked = open(CLOCK, text); XiniAnalysis plain = XiniAnalysis.open(CLOCK, text)) {
-                final String left = answers(marked, text);
-                assertThat(left).as(text).isEqualTo(answers(plain, text)).doesNotContain("VALUE9SECRET");
-            }
-        }
-    }
-
-    @Test
-    @DisplayName("the text request answers the same with a secret file open below a marker")
-    void libraryTextIgnoresOpenFiles() throws IOException {
-        final Path folder = Files.createTempDirectory("xini-library-secret");
-        try (LspTestClient client = LspTestClient.start(XiniServer.builder(), Duration.ofSeconds(30))) {
-            client.initialize(ClientCapabilityPresets.vscodeLike());
-            final String before = libraryText(client);
-            Files.writeString(folder.resolve(".xini-library"), "");
-            client.open(folder.resolve("clock.xini").toUri().toString(), "xini",
-                    "#xini 1.1\n#module xini.clock\nsecret hunter2SECRET\n");
-            assertThat(libraryText(client)).isEqualTo(before).doesNotContain("hunter2SECRET");
-            assertThat(client.shutdownAndExit()).isZero();
-        } finally {
-            Files.deleteIfExists(folder.resolve(".xini-library"));
-            Files.deleteIfExists(folder);
+    @DisplayName("a source file with a secret is checked and answered as a source file")
+    void secretFilesAreSourceFiles() {
+        final String text = "#xini 1.1\n#module xini.clock\n[s]\nsecret k = 1\n"
+                + "script {\n    fn f(x: int) -> int { x }\n}\n";
+        try (XiniAnalysis marked = open(CLOCK, text);
+             XiniAnalysis same = open(CLOCK, text.replace("secret k", "final k"))) {
+            assertThat(messages(marked)).isNotEmpty().hasSameSizeAs(messages(same));
+            assertThat(hover(marked, text.indexOf("f(x"))).startsWith("xini:clock › time\n\n```xini\nfn f(");
         }
     }
 
@@ -326,7 +296,8 @@ final class LibrarySourceCheckTest {
             final var targets = fixture.analysis().definition(new FilePosition(fixture.file(), use), Cancellation.NONE);
             assertThat(targets).hasSize(1);
             assertThat(targets.getFirst().focusRange().start()).isEqualTo(text.indexOf("struct Point") + 7);
-            assertThat(hover(fixture, text.indexOf("struct Point") + 7)).startsWith("```xini\npub struct Point");
+            assertThat(hover(fixture, text.indexOf("struct Point") + 7)).startsWith("xini:clock › time\n\n```xini\n"
+                    + "pub struct Point");
         }
     }
 
@@ -351,9 +322,11 @@ final class LibrarySourceCheckTest {
                 + "    pub const LIMIT: int = 4242;\n\n");
         try (XiniAnalysis fixture = open(CLOCK, text)) {
             final String function = hover(fixture, text.indexOf("fn double") + 4);
-            assertThat(function).startsWith("```xini\npub fn double(x: int) -> int\n```").doesNotContain("x * 2");
+            assertThat(function).startsWith("xini:clock › time\n\n```xini\npub fn double(x: int) -> int\n```")
+                    .doesNotContain("x * 2");
             final String constant = hover(fixture, text.indexOf("const LIMIT") + 7);
-            assertThat(constant).startsWith("```xini\npub const LIMIT: int").doesNotContain("4242");
+            assertThat(constant).startsWith("xini:clock › time\n\n```xini\npub const LIMIT: int")
+                    .doesNotContain("4242");
         }
     }
 
@@ -429,7 +402,7 @@ final class LibrarySourceCheckTest {
      */
     @NotNull
     private static String clock() {
-        return LibraryTexts.parts().stream().filter(part -> part.resource().canonical().equals("xini:clock"))
+        return LibraryTexts.parts().stream().filter(part -> part.resource().canonical().equals("xini:clock/time"))
                 .findFirst().orElseThrow().text();
     }
 
@@ -454,7 +427,7 @@ final class LibrarySourceCheckTest {
     @NotNull
     private static String libraryText(@NotNull final LspTestClient client) {
         return client.request("xini/libraryText",
-                LspTextDocumentIdentifier.CODEC.encode(new LspTextDocumentIdentifier("xini:clock"))).toString();
+                LspTextDocumentIdentifier.CODEC.encode(new LspTextDocumentIdentifier("xini:clock/time"))).toString();
     }
 
     /**
@@ -469,7 +442,7 @@ final class LibrarySourceCheckTest {
         final MapFileLoader files = new MapFileLoader().put(ROOT + ".xini-library", "");
         for (final LibraryPart part : LibraryTexts.parts()) {
             final String name = part.resource().canonical().substring("xini:".length());
-            files.put(ROOT + (name.contains("/") ? "" : "capability/") + name + ".xini", part.text());
+            files.put(ROOT + name + ".xini", part.text());
         }
         return XiniAnalysis.open(address, text, XiniLanguageFeatures.create(), LibraryDocuments.over(files));
     }

@@ -1,4 +1,4 @@
-error[XINI1720]: invalid condition: expected an operand, found the end of the line
+error[XINI1720]: this condition is not valid: expected an operand, found the end of the line
  --> mem:/input.xini:2:9
   |
 2 | #if A ==

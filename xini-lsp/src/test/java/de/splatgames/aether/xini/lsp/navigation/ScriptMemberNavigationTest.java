@@ -84,15 +84,43 @@ final class ScriptMemberNavigationTest {
     @Test
     @DisplayName("a field answers with its type, its struct, its documentation and its place")
     void fieldHover() {
-        final String point = "field x: int\nin struct Point\nThe way to the right.\nIn blocks.\n"
-                + "defined in a.xini, line 7";
+        final String point = "Point\n\n```xini\nx: int\n```\n\n---\n\nThe way to the right.\nIn blocks.\n\n"
+                + "*a.xini, line 7*";
         for (final String place : List.of("^x: int,\n        y", "self.^x + n", "b.at.^x + (", "[0]).^x +",
                 "c.at.^x = 3", "c.at.^x += 4", "{ ^x: wide", "{b.at.^x}", "2).^x }")) {
             assertThat(hover(MEMBERS, place)).as(place).isEqualTo(point);
         }
-        assertThat(hover(MEMBERS, "{b.^x}")).isEqualTo("field x: string\nin struct Box\ndefined in a.xini, line 10");
+        assertThat(hover(MEMBERS, "{b.^x}")).isEqualTo(
+                "Box\n\n```xini\nx: string\n```\n\n*a.xini, line 10*");
         assertThat(hover(MEMBERS, "Contested { ^hearts: Point"))
-                .isEqualTo("field hearts: int\nin variant Danger::Contested\ndefined in a.xini, line 11");
+                .isEqualTo("Danger::Contested\n\n```xini\nhearts: int\n```\n\n*a.xini, line 11*");
+    }
+
+    @Test
+    @DisplayName("a field, a variant, a parameter and a local show their type as the script writes it")
+    void typesAsWritten() {
+        final String text = """
+                #xini 1.1
+                #scripts allow
+                script {
+                    struct Shop { open: bool, sizes: List<i64>, name: string }
+                    enum Door { Shut, Ajar(bool, f32), Wide { by: i32 } }
+                    fn enter(shop: Shop, loud: bool) -> boolean {
+                        let calm: bool = !loud;
+                        let same = calm;
+                        same && shop.open && shop.sizes.is_empty()
+                    }
+                }
+                a: boolean = ${ let d = Door::Ajar(true, 1.0); let w = Door::Wide { by: 1 }; true }
+                """;
+        assertThat(hover(text, "shop.^open")).contains("\nopen: bool\n");
+        assertThat(hover(text, "shop.^sizes")).contains("\nsizes: List<i64>\n");
+        assertThat(hover(text, "Door::^Ajar")).contains("\nAjar(bool, f32)\n");
+        assertThat(hover(text, "Door::^Wide")).contains("\nWide { by: i32 }\n");
+        assertThat(hover(text, "!^loud")).contains("\nloud: bool\n");
+        assertThat(hover(text, "let ^calm")).contains("\ncalm: bool\n");
+        assertThat(hover(text, "same = ^calm")).contains("\ncalm: bool\n");
+        assertThat(hover(text, "let ^same")).contains("\nsame: bool\n");
     }
 
     @Test
@@ -126,15 +154,15 @@ final class ScriptMemberNavigationTest {
     @Test
     @DisplayName("methods, associated functions and variants answer at the declaration and at the call")
     void methodsAndVariants() {
-        final String plus = "method Point::plus\nfn plus(self: Point, n: int) -> int\ndefined in a.xini, line 14";
+        final String plus = "Point\n\n```xini\nfn plus(self: Point, n: int) -> int\n```\n\n"
+                + "*a.xini, line 14*";
         assertThat(hover(MEMBERS, "fn ^plus")).isEqualTo(plus);
         assertThat(hover(MEMBERS, ".^plus(1)")).isEqualTo(plus);
         assertThat(definition(MEMBERS, ".^plus(1)")).startsWith("14: fn plus");
         assertThat(references(MEMBERS, "fn ^plus"))
                 .containsExactly(at(MEMBERS, "fn ^plus"), at(MEMBERS, ".^plus(1)"));
         assertThat(hover(MEMBERS, "Point::^of"))
-                .isEqualTo("associated function Point::of\nfn of(x: int, y: int) -> Point\n"
-                        + "defined in a.xini, line 13");
+                .isEqualTo("Point\n\n```xini\nfn of(x: int, y: int) -> Point\n```\n\n*a.xini, line 13*");
         assertThat(highlights(MEMBERS, "Point::^of")).containsExactly(at(MEMBERS, "fn ^of"), at(MEMBERS, "Point::^of"));
         assertThat(definition(MEMBERS, "${ rate(Danger::^Contested")).startsWith("11: enum Danger");
         assertThat(references(MEMBERS, "Safe, ^Contested")).containsExactly(at(MEMBERS, "Safe, ^Contested"),
@@ -144,11 +172,11 @@ final class ScriptMemberNavigationTest {
     @Test
     @DisplayName("a shorthand name answers as the local it stands for")
     void shorthand() {
-        assertThat(hover(MEMBERS, "Point { ^x, y }")).isEqualTo("parameter x: int");
+        assertThat(hover(MEMBERS, "Point { ^x, y }")).isEqualTo("```xini\nx: int\n```");
         assertThat(definition(MEMBERS, "Point { ^x, y }")).startsWith("13: fn of");
         assertThat(references(MEMBERS, "=> ^hearts"))
                 .containsExactly(at(MEMBERS, "Contested { ^hearts }"), at(MEMBERS, "=> ^hearts"));
-        assertThat(hover(MEMBERS, "let Point { x: ^wide")).isEqualTo("local wide: int");
+        assertThat(hover(MEMBERS, "let Point { x: ^wide")).isEqualTo("```xini\nwide: int\n```");
     }
 
     @Test
@@ -176,11 +204,12 @@ final class ScriptMemberNavigationTest {
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, app, XiniLanguageFeatures.create(),
                 LibraryDocuments.over(loader))) {
             assertThat(hover(fixture, at(app, "s.^deep")))
-                    .isEqualTo("field deep: int\nin struct Spot\ndefined in lib.xini, line 5");
+                    .isEqualTo("lib.geo › Spot\n\n```xini\ndeep: int\n```\n\n*lib.xini, line 5*");
             assertThat(hover(fixture, at(app, "s.^twice")))
-                    .isEqualTo("method Spot::twice\nfn twice(self: Spot) -> int\ndefined in lib.xini, line 6");
+                    .isEqualTo("lib.geo › Spot\n\n```xini\nfn twice(self: Spot) -> int\n```\n\n"
+                            + "*lib.xini, line 6*");
             assertThat(hover(fixture, at(app, "far(lib.^geo")))
-                    .isEqualTo("module lib.geo\ndefined in lib.xini");
+                    .isEqualTo("```xini\n#module lib.geo\n```\n\n*lib.xini*");
             for (final String place : List.of("s.^deep", "s.^twice", "far(lib.^geo")) {
                 final List<NavigationTarget> targets = fixture.analysis()
                         .definition(new FilePosition(fixture.file(), at(app, place)), Cancellation.none());
@@ -206,9 +235,10 @@ final class ScriptMemberNavigationTest {
                 """;
         assertThat(definition(text, "self.^twice")).startsWith("5: fn twice");
         assertThat(hover(text, "self.^twice"))
-                .isEqualTo("function a.twice\nfn(int) -> int\ndefined in a.xini, line 5");
+                .isEqualTo("\\[a\\]\n\n```xini\nfn twice(n: int) -> int\n```\n\n*a.xini, line 5*");
         assertThat(hover(text, "fn ^twice")).isEqualTo(hover(text, "self.^twice"));
-        assertThat(hover(text, "check ^small")).isEqualTo("check small\ndefined in a.xini, line 6");
+        assertThat(hover(text, "check ^small")).isEqualTo(
+                "```xini\ncheck small\n```\n\n*a.xini, line 6*");
         assertThat(definition(text, "+ self.^k")).startsWith("4: local k");
     }
 
@@ -219,12 +249,12 @@ final class ScriptMemberNavigationTest {
         assertThat(hover(text, "1 ^+")).isEmpty();
         assertThat(hover(text, "^1 +")).isEmpty();
         assertThat(hover(text, "^/*")).isEmpty();
-        assertThat(hover(text, "^${")).startsWith("key abc: int");
+        assertThat(hover(text, "^${")).startsWith("```xini\nabc: int\n```\n");
     }
 
     @Test
-    @DisplayName("nothing in a secret script answers")
-    void secretStaysSilent() {
+    @DisplayName("a secret script answers like any other")
+    void secretScript() {
         final String text = """
                 #xini 1
                 #scripts allow
@@ -236,10 +266,12 @@ final class ScriptMemberNavigationTest {
                 secret pw: string = ${ P { x: "HUSH" }.x }
                 """;
         for (final String place : List.of("p.^x", "{ ^x: \"HUSH", "}.^x }")) {
-            assertThat(hover(text, place)).as(place).doesNotContain("field").doesNotContain("HUSH");
-            assertThat(definition(text, place)).as(place).isEmpty();
+            assertThat(hover(text, place)).as(place).isEqualTo(
+                    "P\n\n```xini\nx: string\n```\n\n*a.xini, line 4*");
+            assertThat(definition(text, place)).as(place).isEqualTo("4: struct P { x: string }");
         }
-        assertThat(references(text, "P { ^x: string")).containsExactly(at(text, "P { ^x: string"));
+        assertThat(references(text, "P { ^x: string")).containsExactly(at(text, "P { ^x: string"), at(text, "p.^x"),
+                at(text, "{ ^x: \"HUSH"), at(text, "}.^x }"));
     }
 
     /**

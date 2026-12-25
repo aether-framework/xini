@@ -22,9 +22,12 @@ import de.splatgames.aether.nodes.lex.Tokenizer;
 import de.splatgames.aether.nodes.source.SourceUnit;
 import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import de.splatgames.aether.xini.syntax.lex.DocLineNames;
 import de.splatgames.aether.xini.syntax.lex.XiniLexer;
 import de.splatgames.aether.xini.syntax.profile.XiniProfile;
 import org.jetbrains.annotations.NotNull;
+
+import java.util.List;
 
 /**
  * Demonstrates direct tokenization of INI-level source text.
@@ -111,6 +114,22 @@ public final class LexerExamples {
                 lexer.lexer(),
                 LexOptions.defaults().withInitialModes(lexer.initialModes()));
         return tokens.dump();
+        // @end
+        // @formatter:on
+    }
+
+    /**
+     * Finds the names that one documentation line refers to.
+     *
+     * @return the one name outside a code span
+     */
+    @NotNull
+    public static List<DocLineNames.Name> docLineNames() {
+        // @formatter:off
+        // @start region="docLineNames"
+        final List<DocLineNames.Name> names = DocLineNames.of("/// Joins [a] and `[b]`.");
+        // one name, "a", from offset 11 to 12
+        return names;
         // @end
         // @formatter:on
     }

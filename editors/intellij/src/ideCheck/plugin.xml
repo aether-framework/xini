@@ -25,5 +25,7 @@
     <depends>de.splatgames.aether.xini</depends>
     <extensions defaultExtensionNs="com.intellij">
         <appStarter id="xini-ide-check" implementation="de.splatgames.aether.xini.intellij.check.LibraryIdeCheck"/>
+        <applicationService serviceInterface="com.intellij.codeInsight.hint.HintManager" overrides="true"
+                            serviceImplementation="de.splatgames.aether.xini.intellij.check.RecordedHints"/>
     </extensions>
 </idea-plugin>

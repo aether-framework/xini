@@ -21,14 +21,19 @@ import de.splatgames.aether.nodes.ide.Analysis;
 import de.splatgames.aether.nodes.ide.AnalysisHost;
 import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.ide.FilePosition;
+import de.splatgames.aether.nodes.ide.FileRange;
 import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.ide.WorkspaceChange;
 import de.splatgames.aether.nodes.ide.highlight.HighlightModifier;
 import de.splatgames.aether.nodes.ide.highlight.HighlightToken;
-import de.splatgames.aether.nodes.ide.navigation.Hover;
 import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
 import de.splatgames.aether.nodes.ide.structure.FoldingRange;
+import de.splatgames.aether.nodes.json.Json;
+import de.splatgames.aether.nodes.lsp.convert.PositionConverter;
+import de.splatgames.aether.nodes.lsp.protocol.LspLocation;
+import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.xini.lsp.internal.LibraryDocuments;
+import de.splatgames.aether.xini.lsp.navigation.XiniHover;
 import de.splatgames.aether.xini.model.library.LibraryPart;
 import de.splatgames.aether.xini.model.library.LibraryTexts;
 import org.jetbrains.annotations.ApiStatus;
@@ -41,8 +46,11 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -53,8 +61,8 @@ import java.util.stream.Stream;
  *
  * <ul>
  *   <li>{@code xini-library/<path>.xini}: the text with the address {@code xini:<path>};
- *   <li>{@code xini-library/modules.txt}: one line for every module with its name, its version, and its file or
- *       directory below {@code xini-library}, separated by tabs;
+ *   <li>{@code xini-library/modules.txt}: one line for every module with its name, its version, and its directory
+ *       below {@code xini-library}, separated by tabs;
  *   <li>{@code xini-library-index/<path>.txt}: the tokens, links, descriptions and folding ranges of the text.
  * </ul>
  *
@@ -62,8 +70,8 @@ import java.util.stream.Stream;
  * is exclusive.
  *
  * <pre>{@code
- * xini-library-index 1 <length> <hash>     first line; String.hashCode of the text
- * d <id> <markdown>                        a description; \\, \n and \t are escaped
+ * xini-library-index 2 <length> <hash>     first line; String.hashCode of the text
+ * d <id> <page>                            a description as JSON on one line, see DocPageJson
  * t <start> <end> <type> <modifier,...>    a token with the names of the server's legend, - without a modifier
  * l <start> <end> <address> <start> <end>  a name and the name of its declaration
  * h <start> <end> <id>                     a name and its description, which stands above
@@ -134,7 +142,7 @@ public final class LibraryExport {
      * @throws IOException if a file cannot be written
      */
     static void write(@NotNull final Path directory, @NotNull final List<LibraryPart> parts) throws IOException {
-        final Map<String, String> modules = new HashMap<>();
+        final Set<String> modules = new HashSet<>();
         try (AnalysisHost host = AnalysisHost.builder(XiniLanguageFeatures.create())
                 .fileLoader(LibraryDocuments.over((@NotNull final VfsPath _, @NotNull final Cancellation _) -> null))
                 .build()) {
@@ -153,17 +161,13 @@ public final class LibraryExport {
                 final String path = part.resource().canonical().substring(SCHEME);
                 save(directory.resolve(TEXTS).resolve(path + ".xini"), part.text());
                 save(directory.resolve(INDEX).resolve(path + ".txt"), index(analysis, part));
-                final int folder = path.indexOf('/');
-                modules.put(folder < 0 ? path : path.substring(0, folder), folder < 0 ? path + ".xini"
-                        : path.substring(0, folder));
+                modules.add(path.substring(0, path.indexOf('/')));
             }
         }
-        save(directory.resolve(TEXTS).resolve("modules.txt"), modules.entrySet().stream()
-                .sorted(Map.Entry.<String, String>comparingByKey(
-                        Comparator.comparing((@NotNull final String name) -> !name.equals("prelude"))
-                                .thenComparing(Comparator.naturalOrder())))
-                .map(module -> "xini:" + module.getKey() + '\t' + XiniServer.SERVER_VERSION + '\t'
-                        + module.getValue() + '\n')
+        save(directory.resolve(TEXTS).resolve("modules.txt"), modules.stream()
+                .sorted(Comparator.comparing((@NotNull final String name) -> !name.equals("prelude"))
+                        .thenComparing(Comparator.naturalOrder()))
+                .map(module -> "xini:" + module + '\t' + XiniServer.SERVER_VERSION + '\t' + module + '\n')
                 .collect(Collectors.joining()));
     }
 
@@ -224,19 +228,21 @@ public final class LibraryExport {
                 line(links, "l", token.start(), token.end(), analysis.path(target.file()).value(),
                         target.focusRange().start(), target.focusRange().end());
             }
-            final Hover hover = analysis.hover(position, Cancellation.NONE);
+            final XiniHover.Page hover = analysis.inFile(file, Cancellation.NONE,
+                    features -> XiniHover.page(features, token.start()));
             if (hover != null) {
-                Integer id = descriptions.get(hover.contents().value());
+                final String page = Json.write(hover.json(null, place -> location(analysis, place)));
+                Integer id = descriptions.get(page);
                 if (id == null) {
                     id = descriptions.size();
-                    descriptions.put(hover.contents().value(), id);
-                    line(hovers, "d", id, escape(hover.contents().value()));
+                    descriptions.put(page, id);
+                    line(hovers, "d", id, page);
                 }
                 line(hovers, "h", hover.range().start(), hover.range().end(), id);
             }
         }
         final StringBuilder result = new StringBuilder();
-        line(result, "xini-library-index", 1, part.text().length(), part.text().hashCode());
+        line(result, "xini-library-index", 2, part.text().length(), part.text().hashCode());
         result.append(tokens).append(links).append(hovers);
         for (final FoldingRange range : analysis.folding(file, Cancellation.NONE)) {
             line(result, "f", range.start(), range.end());
@@ -258,13 +264,16 @@ public final class LibraryExport {
     }
 
     /**
-     * Writes a description on one line.
+     * Returns the address and the lines of a place in the library.
      *
-     * @param markdown the description
-     * @return the escaped text
+     * @param analysis snapshot in which every text is open
+     * @param place the place
+     * @return the location
      */
     @NotNull
-    private static String escape(@NotNull final String markdown) {
-        return markdown.replace("\\", "\\\\").replace("\n", "\\n").replace("\t", "\\t");
+    private static LspLocation location(@NotNull final Analysis analysis, @NotNull final FileRange place) {
+        final SourceText text = Objects.requireNonNull(analysis.text(place.file(), Cancellation.NONE),
+                "every text is open");
+        return new LspLocation(analysis.path(place.file()).value(), PositionConverter.of(text).toRange(place.range()));
     }
 }

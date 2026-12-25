@@ -1,0 +1,8 @@
+#xini 1
+#scripts allow
+#include 'lib.xini'
+script {
+    use app.lib::Pt;
+    fn w(p: Pt) -> int = p.width;
+}
+a = ${ w(app.lib::Pt { width: 3 }) }

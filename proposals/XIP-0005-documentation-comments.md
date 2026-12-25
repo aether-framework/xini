@@ -440,16 +440,13 @@ pub type Port: u16 {
   values. A match is `XINI0127`, an error that no lint level lowers, labelled at the doc line. The message names the
   key's path, never the value, and the excerpt shows the matched characters as `***`. Shorter values are not compared:
   a secret `on` would match every doc that says "on". A computed value is not compared; the file does not hold it.
-- **Every view masks.** Hover, completion, signature help, the generated site and the Java views show no doc text that
-  repeats a secret value, whether or not the check ran. The language server hides such a doc as a whole and shows the
-  line "This documentation is hidden because it repeats a secret value." in its place, as a match is found by the
-  visible text and not by one spelling: the doc text and the value are compared in letters and digits of one case, so
-  emphasis, character references, separators such as `1_234_567`, blanks and the case of hexadecimal digits change
-  nothing, and a number also matches in its plain decimal form. `xini doc` writes no site while `XINI0127` is
-  reported.
-- **The editor knows what the load knows.** It compares with the secrets of the files of the load it has. A file that
-  is open alone, an include in an inactive branch and a value that a script computes are not known to it; where it
-  cannot tell whether a value is secret it shows no doc at all.
+- **The generated site and the Java views mask.** They show no doc text that repeats a secret value, whether or not the
+  check ran. A match is found by the visible text and not by one spelling: the doc text and the value are compared in
+  letters and digits of one case, so emphasis, character references, separators such as `1_234_567`, blanks and the
+  case of hexadecimal digits change nothing, and a number also matches in its plain decimal form. `xini doc` writes no
+  site while `XINI0127` is reported.
+- **The editor hides nothing.** It shows the open file anyway, so hover, completion and signature help show every doc
+  text as written.
 - **Diagnostics stay masked.** The masking of a `secret` key's value in diagnostics is unchanged, and every diagnostic
   of the documentation check masks a matched secret in its excerpt.
 

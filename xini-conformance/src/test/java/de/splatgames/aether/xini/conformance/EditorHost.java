@@ -17,14 +17,23 @@
 package de.splatgames.aether.xini.conformance;
 
 import de.splatgames.aether.nodes.control.Cancellation;
+import de.splatgames.aether.nodes.ide.assist.CodeAction;
+import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
+import de.splatgames.aether.nodes.ide.assist.CodeActionRequest;
+import de.splatgames.aether.nodes.ide.completion.CompletionItem;
+import de.splatgames.aether.nodes.ide.completion.CompletionTrigger;
 import de.splatgames.aether.nodes.ide.AnalysisHost;
 import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.ide.FileLoader;
 import de.splatgames.aether.nodes.ide.FilePosition;
 import de.splatgames.aether.nodes.ide.IdeSettings;
+import de.splatgames.aether.nodes.ide.LanguageFeatures;
+import de.splatgames.aether.nodes.ide.TextReplacement;
 import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.ide.WorkspaceChange;
+import de.splatgames.aether.nodes.ide.WorkspaceEdit;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
+import de.splatgames.aether.nodes.ide.hints.InlayHint;
 import de.splatgames.aether.nodes.ide.navigation.Hover;
 import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
 import de.splatgames.aether.nodes.ide.structure.DocumentSymbol;
@@ -32,7 +41,12 @@ import de.splatgames.aether.nodes.ide.structure.FoldingRange;
 import de.splatgames.aether.nodes.source.text.ColumnUnit;
 import de.splatgames.aether.nodes.source.text.LineColumn;
 import de.splatgames.aether.nodes.source.text.SourceText;
+import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.xini.lsp.XiniLanguageFeatures;
+import de.splatgames.aether.xini.lsp.analysis.XiniCodeActions;
+import de.splatgames.aether.xini.lsp.analysis.XiniDiagnostics;
+import de.splatgames.aether.xini.lsp.navigation.ClosedIncludingTexts;
+import de.splatgames.aether.xini.syntax.XiniParseOptions;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -41,6 +55,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TreeMap;
 
 /**
@@ -81,6 +96,22 @@ final class EditorHost implements AutoCloseable {
     private final VfsPath path;
 
     /**
+     * Describes the language for a machine of any speed: the checks of the quick fixes see a clock that stands still.
+     * A quick fix that fails ends its request, because it would look like a mistake without a fix otherwise.
+     *
+     * @return the features of the language server
+     */
+    @NotNull
+    static LanguageFeatures features() {
+        return XiniLanguageFeatures.builder(XiniParseOptions.defaults())
+                .codeActions(new XiniCodeActions(new ClosedIncludingTexts(Runnable::run, () -> 0L), () -> 0L,
+                        XiniDiagnostics.INSTANCE, line -> {
+                    throw new AssertionError(line);
+                }), Set.of(CodeActionKind.QUICK_FIX, CodeActionKind.REFACTOR_REWRITE, CodeActionKind.REFACTOR_INLINE))
+                .build();
+    }
+
+    /**
      * Opens a document under the given name.
      *
      * @param uri document address, whose extension decides the level as for a file on disk
@@ -89,7 +120,7 @@ final class EditorHost implements AutoCloseable {
      */
     private EditorHost(@NotNull final String uri, @NotNull final String text) {
         this.path = VfsPath.of(Objects.requireNonNull(uri, "uri"));
-        this.host = AnalysisHost.builder(XiniLanguageFeatures.create()).fileLoader(FileLoader.none()).build();
+        this.host = AnalysisHost.builder(features()).fileLoader(FileLoader.none()).build();
         try {
             this.host.apply(WorkspaceChange.builder()
                     .setOverlay(this.path, Objects.requireNonNull(text, "text"), List.of())
@@ -185,6 +216,88 @@ final class EditorHost implements AutoCloseable {
     @Nullable
     Hover hover(final int offset) {
         return this.host.snapshot().hover(new FilePosition(this.file(), offset), Cancellation.NONE);
+    }
+
+    /**
+     * Returns the completion items at a caret position of the document, asked for by hand.
+     *
+     * @param offset caret position in {@code [0, text length]}
+     * @return the items in the order an editor lists them
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    List<CompletionItem> completion(final int offset) {
+        return this.host.snapshot()
+                .completion(new FilePosition(this.file(), offset), CompletionTrigger.invoked(), Cancellation.NONE)
+                .items();
+    }
+
+    /**
+     * Returns the hints that the editor shows in the document while no setting is changed.
+     *
+     * @return the hints in text order
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    List<InlayHint> hints() {
+        return this.host.snapshot().inlayHints(this.file(), TextRange.of(0, this.length()), Cancellation.NONE);
+    }
+
+    /**
+     * Returns the actions that the editor offers for a range of the document.
+     *
+     * @param range the range, empty for a caret
+     * @param only the kinds to ask for, none for those that a menu shows
+     * @return the actions in the order an editor lists them
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    List<CodeAction> actions(@NotNull final TextRange range, @NotNull final Set<CodeActionKind> only) {
+        return this.host.snapshot().codeActions(CodeActionRequest.of(this.file(), range).withOnly(only),
+                Cancellation.NONE);
+    }
+
+    /**
+     * Returns the edits that an action makes in the document.
+     *
+     * @param action an action of this host
+     * @return one line {@code L:C-L:C "<new text>"} per edit in the order of the file, a line break written as
+     *         {@code \\n}
+     * @throws AssertionError if the action changes another file
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    List<String> edits(@NotNull final CodeAction action) {
+        final WorkspaceEdit edit = action.edit();
+        if (edit == null || !edit.files().equals(List.of(this.file()))) {
+            throw new AssertionError(action.title() + ": the action does not change the document alone");
+        }
+        return edit.edits(this.file()).stream().map(one -> this.position(one.range().start()) + "-"
+                + this.position(one.range().end()) + " \"" + one.newText().replace("\n", "\\n") + "\"").toList();
+    }
+
+    /**
+     * Returns the text that the document has after an action.
+     *
+     * @param action an action of this host
+     * @return the whole text
+     * @throws NullPointerException if the action has no edit
+     * @since 0.2.0
+     */
+    @NotNull
+    String applied(@NotNull final CodeAction action) {
+        final StringBuilder text = new StringBuilder();
+        final String before = this.text().asString();
+        int end = 0;
+        for (final TextReplacement one : Objects.requireNonNull(action.edit()).edits(this.file())) {
+            text.append(before, end, one.range().start()).append(one.newText());
+            end = one.range().end();
+        }
+        return text.append(before, end, before.length()).toString();
     }
 
     /**

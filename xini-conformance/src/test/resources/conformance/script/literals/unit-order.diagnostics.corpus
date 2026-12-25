@@ -1,0 +1,117 @@
+===
+duration-order
+:error
+===
+#xini 1
+#scripts allow
+[t]
+v = ${ 30min1h }
+---
+error XINI2324 4:8
+===
+duration-repeated-unit
+:error
+===
+#xini 1
+#scripts allow
+[t]
+v = ${ 1h1h }
+---
+error XINI2324 4:8
+===
+duration-fraction-not-last
+:error
+===
+#xini 1
+#scripts allow
+[t]
+v = ${ 1.5h1min }
+---
+error XINI2324 4:8
+===
+duration-negative-order
+:error
+===
+#xini 1
+#scripts allow
+[t]
+v = ${ -30min1h }
+---
+error XINI2324 4:8
+===
+duration-in-order
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+v = ${ 1h30.5min }
+---
+===
+duration-negative-in-order
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+v = ${ -1h30min }
+---
+===
+size-two-amounts
+:error
+===
+#xini 1
+#scripts allow
+[t]
+v = ${ 1MB1KB }
+---
+error XINI2324 4:8
+===
+size-two-amounts-wrong-order
+:error
+===
+#xini 1
+#scripts allow
+[t]
+v = ${ 1KB1MB }
+---
+error XINI2324 4:8
+===
+size-repeated-unit
+:error
+===
+#xini 1
+#scripts allow
+[t]
+v = ${ 1KB1KB }
+---
+error XINI2324 4:8
+===
+size-two-amounts-negative
+:error
+===
+#xini 1
+#scripts allow
+[t]
+v = ${ -1MB1KB }
+---
+error XINI2324 4:8
+===
+size-negative
+:error
+===
+#xini 1
+#scripts allow
+[t]
+v = ${ -1KB }
+---
+error XINI2303 4:8
+===
+size-one-amount
+:ok
+===
+#xini 1
+#scripts allow
+[t]
+v = ${ 1.5KB }
+---

@@ -55,13 +55,13 @@ class ReparseCheckTest {
      */
     @Test
     void unbalancedBracketIsFound() {
-        final String old = "#xini 1\nk = 1\nj = 2\n";
+        final String old = "#xini 1\nk = 1\n  j = 2\n";
         final TextChange change = TextChange.of(12, 1, "[1");
         final String changed = TextChanges.apply(old, List.of(change));
         final int mismatch = ReparseCheck.firstMismatch(
                 EditSupport.parse("old.xini", old), EditSupport.parse("new.xini", changed),
                 List.of(change), Cancellation.NONE);
-        assertThat(mismatch).isEqualTo(15);
+        assertThat(mismatch).isEqualTo(17);
     }
 
     /**

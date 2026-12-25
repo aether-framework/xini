@@ -78,9 +78,6 @@ import java.util.regex.Pattern;
  * the tree that is neither is not known, so a name that only it declares is reported as unknown; the same holds for a
  * duplicate that it would complete. The shipped text of a part stands in for a part whose file the host cannot read.
  *
- * <p>The messages name declarations of the library, which holds no secret by the rule of
- * {@link LibraryDocument#isSource(String)}.
- *
  * <h2>Thread safety</h2>
  * Stateless and thread-safe.
  *
@@ -158,7 +155,8 @@ final class LibrarySourceCheck {
         final String folder = document.folder();
         final Names own = new Names();
         final List<Item> items = new ArrayList<>();
-        new Walker(cancellation).declarations(document.root(), moduleOf(document.source()), own, items);
+        new Walker(cancellation).declarations(document.root(), LibraryDocuments.moduleOf(document.source()),
+                own, items);
         final Names tree = new Names();
         tree.add(own);
         tree.bounds.clear();
@@ -173,7 +171,7 @@ final class LibrarySourceCheck {
             final Names names = new Names();
             new Walker(cancellation).declarations(XiniLanguage.library()
                             .parse(SourceUnit.standalone(file.text()), cancellation).tree().root(),
-                    moduleOf(file.source()), names, new ArrayList<>());
+                    LibraryDocuments.moduleOf(file.source()), names, new ArrayList<>());
             others.add(names);
         }
         tree.add(others);
@@ -202,23 +200,6 @@ final class LibrarySourceCheck {
     }
 
     /**
-     * Names the module that a text belongs to.
-     *
-     * @param source address of the text in the library, such as {@code xini:prelude/collections/list}
-     * @return {@code prelude}, or the name of a single-file module; empty for another address
-     */
-    @NotNull
-    static String moduleOf(@NotNull final ResourceId source) {
-        final String address = source.canonical();
-        if (!address.startsWith(LibraryDocuments.PREFIX)) {
-            return "";
-        }
-        final String name = address.substring(LibraryDocuments.PREFIX.length());
-        final int slash = name.indexOf('/');
-        return slash < 0 ? name : name.substring(0, slash);
-    }
-
-    /**
      * Reads the declarations of the shipped texts.
      *
      * @return the names, by text
@@ -231,7 +212,7 @@ final class LibrarySourceCheck {
             new Walker(Cancellation.NONE).declarations(XiniLanguage.library()
                             .parse(SourceUnit.standalone(SourceText.of(part.resource().canonical(), part.text())),
                                     Cancellation.NONE).tree().root(),
-                    moduleOf(part.resource()), declared, new ArrayList<>());
+                    LibraryDocuments.moduleOf(part.resource()), declared, new ArrayList<>());
             names.sources.put(part.resource(), declared);
         }
         return names;
@@ -749,7 +730,7 @@ final class LibrarySourceCheck {
          */
         private void module() {
             final String text = this.context.text().asString();
-            final String expected = "xini." + moduleOf(this.document.source());
+            final String expected = "xini." + LibraryDocuments.moduleOf(this.document.source());
             int start = 0;
             while (start < text.length()) {
                 int end = text.indexOf('\n', start);
@@ -764,7 +745,7 @@ final class LibrarySourceCheck {
                 final String name = LibraryDocument.moduleName(stripped);
                 if (name != null) {
                     final int at = start + line.indexOf(name, line.indexOf("#module") + "#module".length());
-                    if (!moduleOf(this.document.source()).isEmpty() && !name.equals(expected)) {
+                    if (!LibraryDocuments.moduleOf(this.document.source()).isEmpty() && !name.equals(expected)) {
                         this.reporter.module(TextRange.of(at, at + name.length()), name,
                                 "the library has no such module here; the file belongs to " + expected);
                     }

@@ -1,0 +1,7 @@
+one = 5t
+many = List<Ticks> [1, 2]
+by_name = Map<string, Ticks> {"a" = 3}
+wrong = x
+inside = List<Ticks> [4]
+small = List<int> [1, 2]
+pairs = Map<string, int> {"b" = 2}

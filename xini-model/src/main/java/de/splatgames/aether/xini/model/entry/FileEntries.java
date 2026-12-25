@@ -102,11 +102,6 @@ public final class FileEntries {
     @NotNull
     private final Map<XiniPath, List<Declaration>> byPath;
     /**
-     * Public declarations by their document-order ordinal.
-     */
-    @NotNull
-    private final Map<Integer, Declaration> declarationsByOrdinal;
-    /**
      * Charged walk steps.
      */
     private final long steps;
@@ -264,7 +259,6 @@ public final class FileEntries {
         }
         final List<Declaration> copied = new ArrayList<>();
         final LinkedHashMap<XiniPath, List<Declaration>> mutable = new LinkedHashMap<>();
-        final LinkedHashMap<Integer, Declaration> mutableOrdinals = new LinkedHashMap<>();
         int previousOrdinal = -1;
         for (final Declaration declaration : declarations) {
             final Declaration checked = Objects.requireNonNull(declaration, "declarations element");
@@ -273,7 +267,6 @@ public final class FileEntries {
             }
             copied.add(checked);
             mutable.computeIfAbsent(checked.path(), ignored -> new ArrayList<>()).add(checked);
-            mutableOrdinals.put(checked.ordinal(), checked);
             previousOrdinal = checked.ordinal();
         }
         final List<Declaration> copiedInactive = new ArrayList<>(inactive.size());
@@ -287,7 +280,7 @@ public final class FileEntries {
             index++;
         }
         for (int ordinal = conditional.nextSetBit(0); ordinal >= 0; ordinal = conditional.nextSetBit(ordinal + 1)) {
-            if (!mutableOrdinals.containsKey(ordinal)) {
+            if (atOrdinal(copied, ordinal) == null) {
                 throw new IllegalArgumentException("conditional declaration ordinal is out of bounds");
             }
         }
@@ -311,7 +304,6 @@ public final class FileEntries {
         this.paths = List.copyOf(immutable.keySet());
         this.sections = List.copyOf(copiedSections);
         this.byPath = Collections.unmodifiableMap(immutable);
-        this.declarationsByOrdinal = Collections.unmodifiableMap(mutableOrdinals);
         this.steps = steps;
         this.termination = Objects.requireNonNull(termination, "termination");
         Objects.requireNonNull(maskedRanges, "maskedRanges");
@@ -332,7 +324,7 @@ public final class FileEntries {
         for (final Map.Entry<Integer, SymbolReference> entry : symbolReferences.entrySet()) {
             final Integer key = Objects.requireNonNull(entry.getKey(), "symbolReferences key");
             final SymbolReference reference = Objects.requireNonNull(entry.getValue(), "symbolReferences value");
-            if (!this.declarationsByOrdinal.containsKey(key)) {
+            if (atOrdinal(this.declarations, key) == null) {
                 throw new IllegalArgumentException("symbol-reference declaration ordinal is out of bounds");
             }
             copiedReferences.put(key, reference);
@@ -346,7 +338,7 @@ public final class FileEntries {
         for (final DeferredComposite deferred : deferredComposites) {
             final DeferredComposite checked = Objects.requireNonNull(deferred, "deferredComposites element");
             if (checked.ordinal() <= previousDeferredOrdinal
-                    || this.declarationsByOrdinal.containsKey(checked.ordinal())
+                    || atOrdinal(this.declarations, checked.ordinal()) != null
                     || !copiedDeferredOrdinals.add(checked.ordinal())) {
                 throw new IllegalArgumentException("deferred-composite ordinals must be unique and ascending");
             }
@@ -416,10 +408,39 @@ public final class FileEntries {
     public boolean isConditional(@NotNull final Declaration declaration) {
         final Declaration checked = Objects.requireNonNull(declaration, "declaration");
         final int ordinal = checked.ordinal();
-        if (ordinal < 0 || ordinal >= this.declarations.size() || this.declarations.get(ordinal) != checked) {
+        if (atOrdinal(this.declarations, ordinal) != checked) {
             throw new IllegalArgumentException("declaration does not belong to this result");
         }
         return this.conditional.get(ordinal);
+    }
+
+    /**
+     * Finds the declaration with one ordinal.
+     *
+     * <p>Ordinals ascend but have gaps, where a value was withheld.
+     *
+     * @param declarations declarations in ascending order of their ordinals
+     * @param ordinal the ordinal
+     * @return the declaration, or {@code null} when none has the ordinal
+     * @since 0.2.0
+     */
+    @Nullable
+    private static Declaration atOrdinal(@NotNull final List<Declaration> declarations, final int ordinal) {
+        int low = 0;
+        int high = declarations.size() - 1;
+        while (low <= high) {
+            final int middle = (low + high) >>> 1;
+            final Declaration candidate = declarations.get(middle);
+            if (candidate.ordinal() == ordinal) {
+                return candidate;
+            }
+            if (candidate.ordinal() < ordinal) {
+                low = middle + 1;
+            } else {
+                high = middle - 1;
+            }
+        }
+        return null;
     }
 
     /**
@@ -438,7 +459,7 @@ public final class FileEntries {
     public SymbolReference symbolReference(@NotNull final Declaration declaration) {
         final Declaration checked = Objects.requireNonNull(declaration, "declaration");
         final int ordinal = checked.ordinal();
-        if (!checked.equals(this.declarationsByOrdinal.get(ordinal))) {
+        if (!checked.equals(atOrdinal(this.declarations, ordinal))) {
             throw new IllegalArgumentException("declaration does not belong to this result");
         }
         return this.symbolReferences.get(ordinal);

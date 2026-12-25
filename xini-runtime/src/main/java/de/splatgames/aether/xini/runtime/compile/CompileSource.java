@@ -25,6 +25,7 @@ import de.splatgames.aether.xini.script.hir.HirMethod;
 import de.splatgames.aether.xini.script.hir.MethodRef;
 import de.splatgames.aether.xini.script.name.ConfigurationTarget;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
+import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.FunctionSignature;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -117,6 +118,23 @@ public interface CompileSource {
      */
     @NotNull
     VariantTypes variants();
+
+    /**
+     * Returns the field layouts for the values of one type.
+     *
+     * <p>The backend asks this for every value that crosses the border between compiled code and configuration values.
+     * A configuration value carries the name of its declared type only. The type knows the declaration, so a source
+     * whose files declare different types of one name answers by it. The answer covers the struct or enum that the type
+     * is or contains, and the types of its fields through {@link VariantTypes#field}.
+     *
+     * @param type type of a key, a parameter, a result or a literal, which may be a list, a map or optional
+     * @return immutable layout lookup, which compiled code keeps; by default {@link #variants()}
+     * @since 0.2.0
+     */
+    @NotNull
+    default VariantTypes variants(@NotNull final CheckType type) {
+        return this.variants();
+    }
 
     /**
      * Returns the declared signature of one host function, the {@code extern fn} a {@code host::name(..)} call names.

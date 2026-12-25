@@ -16,9 +16,11 @@
 
 package de.splatgames.aether.xini.lsp.internal;
 
+import de.splatgames.aether.nodes.source.text.TextRange;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -33,7 +35,8 @@ import java.util.regex.Pattern;
  *
  * <p>The documentation of a configuration file may come from anywhere, and an editor shows it as soon as the pointer
  * rests on a name. Emphasis, headings, lists, quotes, tables and code stay. HTML is shown as text, an image becomes a
- * link, and only {@code http}, {@code https} and {@code mailto} addresses are links.
+ * link, and only {@code http}, {@code https} and {@code mailto} addresses are links. The name of a declaration in
+ * square brackets leads to the declaration. Its address comes from {@link DocLinks} and never from the text.
  *
  * <p>The safety does not depend on reading Markdown exactly as the editor does. Code is written anew, with marks that
  * its text does not contain, a code block always at the start of a line and a code span always on one line. Every other
@@ -45,6 +48,7 @@ import java.util.regex.Pattern;
  * @author Erik Pförtner
  * @since 0.2.0
  * @see LibraryMarkdown#documentation
+ * @see DocLinks
  */
 @ApiStatus.Internal
 public final class StrangerMarkdown {
@@ -77,6 +81,22 @@ public final class StrangerMarkdown {
     @NotNull
     private static final Pattern NAME = Pattern.compile("\\[([A-Za-z_][A-Za-z0-9_]*+"
             + "(?:::[A-Za-z_][A-Za-z0-9_]*+){0,8}+(?:<[A-Za-z0-9_:,<>? ]*>)?(?:\\(\\))?)](?![\\[(:])");
+
+    /**
+     * Any name that a comment can refer to: parts of letters, digits, {@code _} and {@code -} with {@code ::} or a dot
+     * between them.
+     */
+    @NotNull
+    private static final Pattern REFERENCE = Pattern.compile("\\[([\\p{L}_][\\p{L}\\p{N}_-]*+"
+            + "(?:(?:::|\\.)[\\p{L}_][\\p{L}\\p{N}_-]*+){0,16}+)](?![\\[(:])");
+
+    /**
+     * A line with the name that a {@code @see} or a {@code @param} gives.
+     */
+    @NotNull
+    private static final Pattern TAG = Pattern.compile("@(?:see[ \\t]++([\\p{L}_][\\p{L}\\p{N}_-]*+"
+            + "(?:(?:::|\\.)[\\p{L}_][\\p{L}\\p{N}_-]*+){0,16}+)(?:<[A-Za-z0-9_:,<>? ]*>)?(?:\\(\\))?[ \\t]*+"
+            + "|param[ \\t]++([\\p{L}_][\\p{L}\\p{N}_]*+)(?:[ \\t].*+)?)");
 
     /**
      * The box of a task, directly behind the mark of its list item.
@@ -116,13 +136,15 @@ public final class StrangerMarkdown {
      * Renders a description with all its blocks.
      *
      * @param markdown the text as written
+     * @param links finds what the text refers to
      * @return Markdown without blank lines at its end
-     * @throws NullPointerException if {@code markdown} is {@code null}
+     * @throws NullPointerException if an argument is {@code null}
      */
     @NotNull
     @Contract(pure = true)
-    static String description(@NotNull final String markdown) {
+    public static String description(@NotNull final String markdown, @NotNull final DocLinks links) {
         Objects.requireNonNull(markdown, "markdown");
+        Objects.requireNonNull(links, "links");
         final List<String> result = new ArrayList<>();
         final List<String> prose = new ArrayList<>();
         final List<String> code = new ArrayList<>();
@@ -144,7 +166,7 @@ public final class StrangerMarkdown {
                 continue;
             }
             if (marks && (fence.group(1).startsWith("~") || fence.group(2).indexOf('`') < 0)) {
-                addProse(result, prose);
+                addProse(result, prose, links);
                 addCode(result, code, "");
                 open = fence.group(1);
                 final Matcher word = LANGUAGE.matcher(fence.group(2).strip());
@@ -159,7 +181,7 @@ public final class StrangerMarkdown {
                 }
                 blank = true;
             } else if (blank && INDENTED.matcher(line).matches()) {
-                addProse(result, prose);
+                addProse(result, prose, links);
                 code.add(line.substring(line.startsWith("\t") ? 1 : 4));
             } else {
                 addCode(result, code, "");
@@ -167,7 +189,7 @@ public final class StrangerMarkdown {
                 blank = false;
             }
         }
-        addProse(result, prose);
+        addProse(result, prose, links);
         addCode(result, code, language);
         return String.join("\n", result).stripTrailing();
     }
@@ -196,10 +218,12 @@ public final class StrangerMarkdown {
      *
      * @param result lines to add to
      * @param prose the lines
+     * @param links finds what the text refers to
      */
-    private static void addProse(@NotNull final List<String> result, @NotNull final List<String> prose) {
+    private static void addProse(@NotNull final List<String> result, @NotNull final List<String> prose,
+                                 @NotNull final DocLinks links) {
         if (!prose.isEmpty()) {
-            result.add(inline(String.join("\n", prose)));
+            result.add(inline(String.join("\n", prose), links));
             prose.clear();
         }
     }
@@ -208,23 +232,136 @@ public final class StrangerMarkdown {
      * Renders a text that belongs into one line, such as the text of a tag or a summary.
      *
      * @param text the text as written
+     * @param links finds what the text refers to
      * @return Markdown without a line end
-     * @throws NullPointerException if {@code text} is {@code null}
+     * @throws NullPointerException if an argument is {@code null}
      */
     @NotNull
     @Contract(pure = true)
-    public static String line(@NotNull final String text) {
-        return inline(Objects.requireNonNull(text, "text").replaceAll("[\r\n]++", " "));
+    public static String line(@NotNull final String text, @NotNull final DocLinks links) {
+        return inline(Objects.requireNonNull(text, "text").replaceAll("[\r\n]++", " "),
+                Objects.requireNonNull(links, "links"));
+    }
+
+    /**
+     * Finds the names of a comment that refer to declarations: a name in square brackets, the name of a
+     * {@code @see} and the name of a {@code @param}.
+     *
+     * <p>Code spans, code blocks, links, task boxes and escaped brackets hold no such name, just as the page shows none
+     * there as a reference.
+     *
+     * @param comment the text of a whole comment without its marks, its tags included
+     * @return the names in written order
+     * @throws NullPointerException if {@code comment} is {@code null}
+     */
+    @NotNull
+    @Contract(pure = true)
+    public static @Unmodifiable List<Mention> mentions(@NotNull final String comment) {
+        final List<Mention> found = new ArrayList<>();
+        for (final LibraryMarkdown.Block block : LibraryMarkdown.blocks(Objects.requireNonNull(comment, "comment"))) {
+            if (block.form() != LibraryMarkdown.Form.PARAGRAPH) {
+                continue;
+            }
+            int start = block.start();
+            boolean code = true;
+            int part = start;
+            while (start < block.end()) {
+                final int newline = comment.indexOf('\n', start);
+                final int end = newline < 0 || newline > block.end() ? block.end() : newline;
+                final String line = comment.substring(start, end);
+                if (code && INDENTED.matcher(line).matches()) {
+                    // an indented line directly behind a fenced block is shown as code
+                    part = end;
+                } else {
+                    code = false;
+                    if (line.startsWith("@")) {
+                        // a code span cannot begin in one tag and end in the next
+                        mentions(comment, part, start, found);
+                        part = start;
+                        final Matcher tag = TAG.matcher(line);
+                        if (tag.matches()) {
+                            final boolean see = tag.group(1) != null;
+                            final int group = see ? 1 : 2;
+                            found.add(new Mention(TextRange.of(start + tag.start(group), start + tag.end(group)),
+                                    see ? Mention.Form.SEE : Mention.Form.PARAMETER));
+                        }
+                    }
+                }
+                start = end + 1;
+            }
+            mentions(comment, part, block.end(), found);
+        }
+        return List.copyOf(found);
+    }
+
+    /**
+     * Finds the names in square brackets in a part of a paragraph.
+     *
+     * @param comment the comment
+     * @param from offset of the part
+     * @param to offset behind the part
+     * @param found receives the names
+     */
+    private static void mentions(@NotNull final String comment, final int from, final int to,
+                                 @NotNull final List<Mention> found) {
+        if (from >= to) {
+            return;
+        }
+        final String text = comment.substring(from, to);
+        final CodeSpans spans = new CodeSpans(text);
+        int index = 0;
+        while (index < text.length()) {
+            final char unit = text.charAt(index);
+            if (unit == '\\' && index + 1 < text.length() && isMark(text.charAt(index + 1))) {
+                index += 2;
+            } else if (unit == '`') {
+                index = spans.behind(index);
+            } else if (unit == '<') {
+                final Matcher address = BRACKETED.matcher(text).region(index, text.length());
+                index = address.lookingAt() ? address.end() : index + 1;
+            } else if (unit == '[' || unit == '!' && text.startsWith("[", index + 1)) {
+                index = mention(text, index, from, found);
+            } else {
+                index++;
+            }
+        }
+    }
+
+    /**
+     * Reads what an opening square bracket begins.
+     *
+     * @param text the part of the comment
+     * @param start offset of the bracket, or of the {@code !} in front of it
+     * @param from offset of the part in the comment
+     * @param found receives the name, if there is one
+     * @return offset behind what was read
+     */
+    private static int mention(@NotNull final String text, final int start, final int from,
+                               @NotNull final List<Mention> found) {
+        for (final Pattern pattern : List.of(LINK, BOX, REFERENCE, NAME)) {
+            final Matcher matcher = pattern.matcher(text).region(start, text.length()).useTransparentBounds(true)
+                    .useAnchoringBounds(false);
+            if (!matcher.lookingAt()) {
+                continue;
+            }
+            if (pattern == REFERENCE || pattern == NAME) {
+                found.add(new Mention(TextRange.of(from + matcher.start(1), from + matcher.end(1)),
+                        Mention.Form.BRACKETS));
+            }
+            return matcher.end();
+        }
+        return start + 1;
     }
 
     /**
      * Renders text outside code blocks.
      *
      * @param text one or more lines
+     * @param links finds what the text refers to
      * @return the text with its code spans written anew, its links checked and everything else that could act escaped
      */
     @NotNull
-    private static String inline(@NotNull final String text) {
+    private static String inline(@NotNull final String text, @NotNull final DocLinks links) {
         final StringBuilder result = new StringBuilder(text.length() + 16);
         final CodeSpans spans = new CodeSpans(text);
         int index = 0;
@@ -238,7 +375,7 @@ public final class StrangerMarkdown {
             } else if (unit == '<') {
                 index = angle(text, index, result);
             } else if (unit == '!' && text.startsWith("[", index + 1) || unit == '[') {
-                index = bracket(text, index, result);
+                index = bracket(text, index, result, links);
             } else if (unit == '!' && text.startsWith("!", index + 1)) {
                 // The bang of an image may stand behind another one, which a viewer reads as the mark of the image.
                 result.append("\\!");
@@ -259,12 +396,15 @@ public final class StrangerMarkdown {
      * @param text the text
      * @param start offset of the bracket, or of the {@code !} in front of it
      * @param result text to add to
+     * @param links finds what the text refers to
      * @return offset behind what was written
      */
-    private static int bracket(@NotNull final String text, final int start, @NotNull final StringBuilder result) {
+    private static int bracket(@NotNull final String text, final int start, @NotNull final StringBuilder result,
+                               @NotNull final DocLinks links) {
         final Matcher link = LINK.matcher(text).region(start, text.length());
         if (link.lookingAt()) {
-            result.append('[').append(line(link.group(1))).append("](<").append(link.group(2)).append(">)");
+            result.append('[').append(line(link.group(1), DocLinks.NONE)).append("](<").append(link.group(2))
+                    .append(">)");
             return link.end();
         }
         if (text.charAt(start) == '!') {
@@ -277,9 +417,22 @@ public final class StrangerMarkdown {
             result.append(box.group());
             return box.end();
         }
+        final Matcher reference = REFERENCE.matcher(text).region(start, text.length()).useTransparentBounds(true);
+        if (reference.lookingAt()) {
+            final String shown = links.markdown(reference.group(1));
+            if (shown.startsWith("[")) {
+                result.append(shown);
+                return reference.end();
+            }
+        }
         final Matcher name = NAME.matcher(text).region(start, text.length()).useTransparentBounds(true);
         if (name.lookingAt()) {
-            addSpan(result, name.group(1));
+            final String shown = links.markdown(name.group(1));
+            if (shown.startsWith("[")) {
+                result.append(shown);
+            } else {
+                addSpan(result, name.group(1));
+            }
             return name.end();
         }
         result.append("\\[");
@@ -365,6 +518,41 @@ public final class StrangerMarkdown {
     }
 
     /**
+     * A name in a comment that can refer to a declaration.
+     *
+     * @param range place of the name in the comment, without brackets
+     * @param form how the name is written
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    public record Mention(@NotNull TextRange range, @NotNull Form form) {
+
+        /**
+         * How a comment writes a name.
+         *
+         * @author Erik Pförtner
+         * @since 0.2.0
+         */
+        public enum Form {
+
+            /**
+             * In square brackets.
+             */
+            BRACKETS,
+
+            /**
+             * Behind {@code @see}.
+             */
+            SEE,
+
+            /**
+             * Behind {@code @param}, where only a parameter can stand.
+             */
+            PARAMETER
+        }
+    }
+
+    /**
      * Finds the code spans of a text from left to right.
      *
      * <p>A run without a partner is remembered by its length, so that a text of many single runs stays linear.
@@ -417,6 +605,23 @@ public final class StrangerMarkdown {
                 escape(code, result);
             } else {
                 addSpan(result, code);
+            }
+            return close + length;
+        }
+
+        /**
+         * Passes the code span that begins at a run of backticks, or the run when it begins none.
+         *
+         * @param start offset of the run
+         * @return offset behind the span or the run
+         */
+        private int behind(final int start) {
+            final int body = this.runEnd(start);
+            final int length = body - start;
+            final int close = this.lonely.contains(length) ? -1 : this.partner(body, length);
+            if (close < 0) {
+                this.lonely.add(length);
+                return body;
             }
             return close + length;
         }

@@ -1,0 +1,6 @@
+#xini 1
+#scripts allow
+script {
+    struct Box { w: int }
+}
+a: int = ${ let b = Box { w: 1 }; b.<|>h + b.w }

@@ -56,24 +56,43 @@
                 <td>Each kind of item in its own color: sections, keys, directives, modifiers, script items and each <tooltip term="unit">unit</tooltip>.</td>
             </tr>
             <tr>
+                <td>Completion</td>
+                <td>What may stand at the caret: directives, sections, keys, types, values, units, include paths and names in scripts.</td>
+            </tr>
+            <tr>
+                <td>Signature help</td>
+                <td>The parameters of the function that a script calls, with the current one marked.</td>
+            </tr>
+            <tr>
+                <td>Inlay hints</td>
+                <td>Names of parameters and types of variables in scripts; see <a anchor="inlay-hints">below</a>.</td>
+            </tr>
+            <tr>
                 <td>Outline and folding</td>
                 <td>Sections, keys and unit declarations as a tree; sections and blocks fold.</td>
             </tr>
             <tr>
                 <td>Hover</td>
-                <td>Type, value, modifiers, origin and
+                <td>Place, declaration, value, type, origin and
                     <a href="lexical-structure.topic" anchor="documentation-comments">documentation comment</a> of a
-                    declaration, with <code>***</code> for a secret.</td>
+                    declaration, also for a <code>secret</code> key. A
+                    <a href="lexical-structure.topic" anchor="documentation-references">reference in the comment</a>,
+                    such as <code>[Weight]</code>, is a link to its declaration.</td>
             </tr>
             <tr>
                 <td>Go to definition</td>
                 <td>From a key to the entry it overrides, from an include to its file, and from a name in a script
-                    to its declaration.</td>
+                    or in a documentation comment to its declaration.</td>
+            </tr>
+            <tr>
+                <td>Overrides of a key</td>
+                <td>Where a key overrides another entry and where it is overridden, in all files of the workspace;
+                    an editor asks with an <a anchor="overrides">extra request</a>.</td>
             </tr>
             <tr>
                 <td>Find usages</td>
                 <td>Script reads and assignments of keys, reads of sections, uses of units and <tooltip term="quantity type">quantity types</tooltip>,
-                    and uses of fields, methods, variants and local variables.</td>
+                    and uses of fields, methods, variants and local variables; see <a anchor="find-usages">below</a>.</td>
             </tr>
             <tr>
                 <td>Highlight occurrences</td>
@@ -83,11 +102,13 @@
                 <td>Formatting</td>
                 <td>The whole file or a selection, with the editor's indentation settings.</td>
             </tr>
+            <tr>
+                <td>Quick fixes</td>
+                <td>A change for most mistakes; see <a anchor="quick-fixes">below</a>.</td>
+            </tr>
         </table>
-        <p>The hover hides a documentation comment that repeats a secret value. The editor knows the secrets of the
-            loaded files only. A file opened alone, an include in an inactive branch and a value that a script computes
-            are not known to it.</p>
-        <p>The diagnostics differ from a library load in five ways:</p>
+        <p>These features show the value of a <code>secret</code> key, because the open file shows it too.</p>
+        <p>The diagnostics differ from a library load in six ways:</p>
         <list>
             <li>Undefined symbols (<code>XINI1721</code>) and host-grant findings (<code>XINI2610</code> to
                 <code>XINI2613</code>) are not shown.</li>
@@ -95,21 +116,188 @@
                 <a href="mark-a-value-as-secret.topic">secret</a>.</li>
             <li>A branch not taken is greyed with <code>XINI7200</code>.</li>
             <li>A function, constant, type, import or parameter that nothing uses is greyed with <code>XINI7202</code>.</li>
+            <li>A local variable whose value only goes back in the next statement gets the hint <code>XINI7206</code>,
+                with the fix <control>Inline variable</control>.</li>
             <li>After 1000 diagnostics, <code>XINI7201</code> counts the rest.</li>
         </list>
-        <p>Find usages also searches up to eight other open files that include this one, and lists declarations when
-            the editor asks for them. A <path>.xini</path> file is read as XINI. A <path>.ini</path> file is read at the INI
+        <p>A <path>.xini</path> file is read as XINI. A <path>.ini</path> file is read at the INI
             <tooltip term="language level">language level</tooltip>, unless <code>#xini</code>, the <tooltip term="header">header</tooltip>, is its first line or the line
             after a shebang.</p>
+    </chapter>
+    <chapter title="Repair a mistake with a quick fix" id="quick-fixes">
+        <p>At a mistake, the editor offers the change that repairs it. Nothing changes until you choose one. After
+            <code>port 80</code>, for example, it offers to write the missing <code>=</code>.</p>
+        <list>
+            <li>A fix is preferred when only one change can be meant, such as removing an import that nothing uses.
+                The action <control>Apply all safe fixes</control>, of the kind <code>source.fixAll</code>, applies exactly these.</li>
+            <li>A guess is offered, but not preferred. This holds for every name that is only similar.</li>
+            <li>An arm added to a <code>match</code> contains <code>todo()</code>. It stops the script there until
+                you write the arm.</li>
+            <li><code>#scripts allow</code> has a kind of its own, <code>quickfix.scripts.allow</code>. It is never
+                preferred, and the program that loads the file must still grant scripts.</li>
+            <li>A file at the INI level has no quick fixes.</li>
+            <li>For selected statements of a script, <control>Surround with 'if'</control> has the kind
+                <code>refactor.rewrite</code>. Its condition is <code>todo()</code> until you write one.</li>
+            <li>At the name behind <code>let</code>, <control>Inline variable</control> writes the value at every use and
+                has the kind <code>refactor.inline</code>. It is not offered when the value calls a function of your
+                own or gives one to another function, or when something it reads changes before the last use. A value
+                that reads a key with a script moves only to a single use, because the next read can give another
+                result. The same holds for an <code>open</code> key, because another file can give it a script. When two expressions of the script fail, another one can be the first afterwards.</li>
+        </list>
+    </chapter>
+    <chapter title="Find every use of a name" id="find-usages">
+        <p>Find usages searches the files of the workspace that include the declaring file, closed files included. It
+            also lists uses in an <code>#if</code> branch that is not active, and in a value that a later line of the
+            file replaces.</p>
+        <p>One search takes five seconds and reads 256 files at most. If that is not enough, or a file cannot be read,
+            you get what was found, and the editor shows a message that says why uses may be missing. The request
+            <code>xini/uses</code> has the reason in its answer. It takes a <code>textDocument</code> and a
+            <code>position</code> and answers:</p>
+        <code-block lang="json"><![CDATA[
+{
+  "places": [
+    {
+      "uri": "file:///work/server.xini",
+      "range": {
+        "start": { "line": 3, "character": 14 },
+        "end": { "line": 3, "character": 20 }
+      },
+      "inactive": false
+    }
+  ],
+  "complete": false,
+  "reason": "`/work/big.xini` may use this name and cannot be read, so uses may be missing."
+}
+]]></code-block>
+        <p>The places include the declaration. <code>inactive</code> is <code>true</code> in a branch that is not active,
+            and <code>reason</code> is <code>null</code> when the list is complete.</p>
+        <p>The request ends with the error <code>ContentModified</code> when a closed file that the server has read
+            changed on the disk without a notice. Send it again, and the server has read the file anew. The standard
+            <code>textDocument/references</code> looks only at the files of its answer. If your editor does not watch
+            files, it can miss a use that is new in another closed file.</p>
+    </chapter>
+    <chapter title="Rename a key or a section" id="rename">
+        <p>Rename changes a name in every file of the workspace that uses it, closed files included. This works for the
+            names in scripts, for units, for the symbols of <code>#define</code>, and for keys, sections and the functions
+            of a section. After renaming
+            <code>port</code> to <code>listen</code>, overriding entries and paths such as
+            <code>root.server.port</code> say <code>listen</code> too.</p>
+        <warning>
+            <p>Java code that reads a key by its name, as in <code>config.getInt("server.port")</code>, is not found.
+                Change it yourself, together with the records and schemas that name the key.</p>
+        </warning>
+        <p>These rules decide what changes:</p>
+        <list>
+            <li>The caret decides which part of a path changes. In <code>[server.tls]</code>, a rename at
+                <code>server</code> changes that section and everything in it.</li>
+            <li>When one place cannot be changed, nothing is, and the message names the place. Such a place is the same
+                key in an INI file or in an inactive <code>#if</code> branch.</li>
+            <li>A text that a script gives to <code>has</code> or <code>get</code> of a section, as in
+                <code>root.server.has("port")</code>, stops the rename too. So does a <code>const</code> with that
+                text.</li>
+            <li>Other texts of a script stay as they are. The message names the first one that spells either name
+                and says how many there are.</li>
+            <li>A section <code>[server.http]</code> of an INI file counts as <code>server</code> with <code>http</code>
+                in it, because your application can split the name.</li>
+            <li>The keys of a <code>Map</code> are data and stay as they are. A name that a script puts together from
+                parts, or takes from the value of a key, is not found.</li>
+            <li>A symbol of <code>#define</code> changes in its own file only, because no other file can read it. A
+                symbol that your application sets cannot be renamed, nor one whose value <code>${NAME}</code> may mean
+                something else under another condition.</li>
+        </list>
+        <p>A key or section of more than one word needs quotes, as in <code>"max conn"</code>.</p>
+    </chapter>
+    <chapter title="Choose the inlay hints" id="inlay-hints">
+        <p>An inlay hint is text that the editor shows between the characters of the file. It is not part of the file.
+            Three settings choose the hints. A client sends them with <code>workspace/didChangeConfiguration</code>.</p>
+        <deflist>
+            <def title="xini.inlayHints.parameterNames">
+                <p>The name of the parameter in front of an argument, as in <code>spawn(count: 3, loud: true)</code>. It
+                    is shown for your own functions with two or more parameters. The default <code>literals</code> names
+                    numbers, texts and truth values, <code>all</code> names every argument that does not carry the name
+                    itself, and <code>off</code> names none.</p>
+            </def>
+            <def title="xini.inlayHints.types">
+                <p>The type behind the name of a <code>let</code>, unless it is written or the value shows it. A
+                    calculation with literals of two types, such as <code>1 + 2L</code>, and one like
+                    <code>5sec / 1t</code>, whose result is a number, do not show it. The default is
+                    <code>true</code>.</p>
+            </def>
+            <def title="xini.inlayHints.units">
+                <p>The amount in the base unit behind a value with a unit, as in <code>5minute = 6000 t</code>. The
+                    default is <code>false</code>.</p>
+            </def>
+        </deflist>
+        <p>A call shows no names while it is not closed, when it has too few or too many arguments, or when its function
+            is declared twice. The hints do not depend on <code>#scripts</code>, because the editor runs no script.</p>
+    </chapter>
+    <chapter title="Show the overrides of a key" id="overrides">
+        <p>The Language Server Protocol has no request for this, so the server adds <code>xini/keyOverrides</code>.
+            It is there when the answer to <code>initialize</code> holds
+            <code>experimental.xiniKeyOverrides</code>.</p>
+        <list>
+            <li>The request takes <code>textDocument</code> with the <code>uri</code> of a file.</li>
+            <li>The answer has one element in <code>keys</code> per key that overrides another entry or is
+                overridden. Each has a <code>name</code>, a <code>range</code>, and the locations
+                <code>overrides</code> and <code>overriddenBy</code>.</li>
+            <li>The locations are ordered by including file and then by nearness to the key. Nearness is not compared
+                between including files.</li>
+            <li>In a XINI file a key that is written twice is an error, so the file is not listed for its own
+                keys.</li>
+            <li>In a file at the INI level the later line overrides the earlier one.</li>
+            <li><code>complete</code> is <code>false</code> when the server stopped early, after about three seconds or at
+                one of its limits. What it lists is still correct.</li>
+            <li>No value appears in an answer.</li>
+        </list>
+        <p>The server finds files that are not open in the workspace folders. A client follows these rules:</p>
+        <list>
+            <li>Ask when a document is opened, after a pause in typing, and when another XINI file of the workspace
+                changes. Never ask for each key typed.</li>
+            <li>While <code>complete</code> is <code>false</code>, ask again: each request gets further. Stop when the
+                answers no longer grow, because a limit was reached.</li>
+            <li>When a request ends with an error, such as <code>ContentModified</code> after a change of a document or
+                of a closed file on the disk, keep the last answer and ask again later.</li>
+        </list>
+    </chapter>
+    <chapter title="Build your own documentation view" id="documentation-request">
+        <p>A hover holds Markdown, which every editor can show. An editor with a documentation view of its own can ask
+            for the same parts as data with <code>xini/documentation</code>. The request is there when the answer to
+            <code>initialize</code> holds <code>experimental.xiniDocumentation</code>.</p>
+        <list>
+            <li>The request takes <code>textDocument</code> and <code>position</code>, like
+                <code>textDocument/hover</code>. The answer is <code>null</code> where a hover shows nothing.</li>
+            <li><code>range</code> is the name in the file, <code>kind</code> what it stands for, such as
+                <code>function</code> or <code>key</code>, and <code>place</code> the module, section, type or script that
+                holds it. It is missing when only the file does.</li>
+            <li><code>signature</code> has the <code>text</code> of the declaration and its <code>tokens</code>, with
+                offsets into that text and the names of the semantic token types and modifiers.</li>
+            <li><code>text</code> is the documentation comment and <code>deprecated</code> the reason of a deprecated
+                key, both in Markdown.</li>
+            <li><code>rows</code> are the facts. Each has a <code>label</code> and <code>entries</code> with
+                <code>code</code>, a <code>text</code> in Markdown, or both.</li>
+            <li><code>foot</code> is the file and line of the declaration. <code>since</code> is the XINI version of a
+                name of the library.</li>
+            <li>A <code>target</code> is the location of a declaration, wherever one is known.</li>
+        </list>
+        <p>Members without a value are missing. Ignore members that you do not know.</p>
+    </chapter>
+    <chapter title="Get the messages of a file again" id="publish-again">
+        <p>Some editors count a new version of a document although its text is the same, for example after reading the
+            file again. They then drop every message of the server, because it names the version before. Such an editor
+            sends <code>xini/publishAgain</code> with a <code>textDocument</code>. The answer is <code>null</code>.</p>
+        <p>The server sends the messages of the document again, without a version. All later ones have none either, until
+            the editor changes, closes or opens the document.</p>
+        <p>The edits of quick fixes and renames name no version either during that time. Wait for the answer before you
+            ask for one: an edit from before still names the old version.</p>
+        <p>Included files can have changed as well. Send <code>xini/readAgain</code> with the same
+            <code>textDocument</code> after the first answer. The server compares the closed files that the document
+            includes with the disk, reads changed ones again and sends the new messages. The answer is
+            <code>null</code>, and you need not wait for it.</p>
     </chapter>
     <chapter title="What the server does not offer" id="not-in-this-version">
         <p>Version %version% lacks these features. The editor shows no menu entry for them.</p>
         <list>
-            <li>Completion, including unit names; planned for version 0.2</li>
-            <li>Usages of <code>#define</code> symbols, and usages and highlights of names in denied scripts</li>
-            <li>Rename</li>
-            <li>Code actions and quick fixes</li>
-            <li>Inlay hints</li>
+            <li>Usages and highlights of names in denied scripts, except those of <code>#define</code> symbols</li>
             <li>Semantic color deltas; the server sends every color again</li>
         </list>
     </chapter>

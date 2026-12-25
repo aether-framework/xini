@@ -32,6 +32,7 @@ import java.util.Set;
  * What a part of a file contains that decides whether it may pass another part.
  *
  * @param broken whether the parser found an error in it, or a bracket, a string or a comment in it has no end
+ * @param code whether it holds a key, a section or an item, and not only directives and comments
  * @param ordered whether it holds a line that has to stay where it is, such as {@code #define}
  * @param sections whether it holds a section
  * @param regions whether it holds a line of a region
@@ -40,7 +41,7 @@ import java.util.Set;
  * @author Erik Pförtner
  * @since 0.2.0
  */
-record XiniContents(boolean broken, boolean ordered, boolean sections, boolean regions, boolean whole,
+record XiniContents(boolean broken, boolean code, boolean ordered, boolean sections, boolean regions, boolean whole,
                     @NotNull @Unmodifiable Set<String> names) {
 
     /**
@@ -53,6 +54,7 @@ record XiniContents(boolean broken, boolean ordered, boolean sections, boolean r
     @NotNull
     static XiniContents of(@NotNull final ASTNode from, final int end) {
         boolean broken = false;
+        boolean code = false;
         boolean ordered = false;
         boolean sections = false;
         boolean regions = false;
@@ -79,14 +81,19 @@ record XiniContents(boolean broken, boolean ordered, boolean sections, boolean r
             switch (kind) {
                 case ERROR -> broken = true;
                 case DEFINE_DIRECTIVE, UNDEF_DIRECTIVE, INCLUDE_DIRECTIVE -> ordered = true;
+                case FN_ITEM, CHECK_ITEM, SCRIPT_BLOCK, UNIT_DECLARATION -> code = true;
                 case SECTION -> {
+                    code = true;
                     sections = true;
                     final ASTNode header = XiniNodes.child(node, XiniKind.SECTION_HEADER);
                     section = header == null ? "" : path(XiniNodes.child(header, XiniKind.SECTION_PATH)) + ".";
                     names.add(section);
                 }
                 case IF_BRANCH, ELIF_BRANCH, ELSE_BRANCH -> section = "";
-                case ENTRY -> names.add(section + path(XiniNodes.child(node, XiniKind.KEY_PATH)));
+                case ENTRY -> {
+                    code = true;
+                    names.add(section + path(XiniNodes.child(node, XiniKind.KEY_PATH)));
+                }
                 case REGION_DIRECTIVE -> {
                     regions = true;
                     open++;
@@ -100,8 +107,8 @@ record XiniContents(boolean broken, boolean ordered, boolean sections, boolean r
                 }
             }
         }
-        return new XiniContents(broken || brackets != 0, ordered, sections, regions, whole && open == 0,
-                Set.copyOf(names));
+        return new XiniContents(broken || brackets != 0, code, ordered, sections, regions,
+                whole && open == 0, Set.copyOf(names));
     }
 
     /**

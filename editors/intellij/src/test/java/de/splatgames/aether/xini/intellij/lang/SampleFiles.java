@@ -17,7 +17,17 @@
 package de.splatgames.aether.xini.intellij.lang;
 
 import com.intellij.openapi.util.text.StringUtil;
+import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.Severity;
+import de.splatgames.aether.nodes.source.SourceUnit;
+import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
+import de.splatgames.aether.xini.syntax.LevelDetection;
+import de.splatgames.aether.xini.syntax.ScriptStructure;
+import de.splatgames.aether.xini.syntax.XiniLanguage;
+import de.splatgames.aether.xini.syntax.XiniLevel;
+import de.splatgames.aether.xini.syntax.XiniParseOptions;
+import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
@@ -85,10 +95,34 @@ public final class SampleFiles {
      */
     @NotNull
     public static @Unmodifiable List<Sample> ten() {
-        final List<Sample> fitting = all().stream()
+        return spread(all());
+    }
+
+    /**
+     * Returns ten different files between 200 and 2,000 characters without a syntax error, for a test that wants to
+     * see that a change causes none.
+     *
+     * @return the files, taken at equal distances
+     */
+    @NotNull
+    public static @Unmodifiable List<Sample> tenWithoutErrors() {
+        return spread(all().stream().filter((@NotNull final Sample sample) ->
+                sample.errorNodes(sample.text()) == 0 && sample.errors(sample.text()) == 0).toList());
+    }
+
+    /**
+     * Chooses ten files between 200 and 2,000 characters.
+     *
+     * @param samples files to choose from
+     * @return the files, taken at equal distances
+     */
+    @NotNull
+    private static @Unmodifiable List<Sample> spread(@NotNull final List<Sample> samples) {
+        final List<Sample> fitting = samples.stream()
                 .filter((@NotNull final Sample sample) ->
                         sample.text().length() >= 200 && sample.text().length() <= 2_000)
                 .toList();
+        assertTrue(fitting.size() >= 10, () -> "only " + fitting.size() + " files fit");
         final List<Sample> chosen = new ArrayList<>();
         for (int position = 0; position < 10; position++) {
             chosen.add(fitting.get(position * (fitting.size() / 10)));
@@ -137,7 +171,9 @@ public final class SampleFiles {
     }
 
     /**
-     * Reads a file as the IDE does: without a byte order mark and with {@code \n} as the only line end.
+     * Reads a file as the IDE does: without a byte order mark and with {@code \n} as the only line end. The sign
+     * {@code <|>}, with which the cases for tools mark a caret, is no part of the text; {@code <|name>} is the same
+     * with the new name for a rename.
      *
      * @param file file to read
      * @return its text
@@ -145,7 +181,8 @@ public final class SampleFiles {
      */
     @NotNull
     private static String textOf(@NotNull final Path file) throws IOException {
-        final String text = StringUtil.convertLineSeparators(Files.readString(file, StandardCharsets.ISO_8859_1));
+        final String text = StringUtil.convertLineSeparators(Files.readString(file, StandardCharsets.ISO_8859_1))
+                .replaceAll("<\\|[^<>|\\s]*>", "");
         final String decoded = new String(text.getBytes(StandardCharsets.ISO_8859_1), StandardCharsets.UTF_8);
         return decoded.startsWith("\uFEFF") ? decoded.substring(1) : decoded;
     }
@@ -182,6 +219,40 @@ public final class SampleFiles {
         public SyntaxNode parse(@NotNull final String other) {
             return XiniTreeSource.parse(other, this.name, this.library, () -> {
             });
+        }
+
+        /**
+         * Counts the error nodes in the tree of a text under the name of this file.
+         *
+         * @param other text to parse
+         * @return the number
+         */
+        public int errorNodes(@NotNull final String other) {
+            int errors = 0;
+            for (final SyntaxNode node : this.parse(other).descendants()) {
+                if (XiniKind.KINDS.require(node.kind()) == XiniKind.ERROR) {
+                    errors++;
+                }
+            }
+            return errors;
+        }
+
+        /**
+         * Counts the errors the parser reports in a text under the name of this file.
+         *
+         * @param other text to parse
+         * @return the number
+         */
+        public int errors(@NotNull final String other) {
+            final SourceText source = SourceText.of(this.name, other);
+            final LevelDetection detection = XiniLanguage.detectLevel(source, null, source.name());
+            final XiniLanguage language = this.library ? XiniLanguage.library()
+                    : detection.level() == XiniLevel.INI ? XiniLanguage.ini()
+                    : XiniLanguage.xini(XiniParseOptions.defaults()
+                            .withScriptStructure(ScriptStructure.STRUCTURED).forVersion(detection));
+            return (int) language.parse(SourceUnit.standalone(source)).diagnostics().stream()
+                    .filter((@NotNull final Diagnostic found) -> found.severity() == Severity.ERROR)
+                    .count();
         }
     }
 }

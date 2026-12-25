@@ -3,13 +3,34 @@
 //! Sections of the configuration as values.
 //!
 //! A script has a section as `self`, the section it stands in, and as `root`, the whole file. Write `self.port` when
-//! the key is known: its name and its type are checked when the file loads. Use [Section::get] when the script
-//! computes the name; it returns a [Value] in a `Some`, or `None` for a key that is missing.
+//! the key is known: its name and its type are checked when the file loads. Use [Section::get] when the script computes
+//! the name; it returns a [Value] in a [Option::Some], or [Option::None] for a key that is missing.
+//!
+//! [Section::keys] and [Section::sections] list what a section holds, for a script that works on names it does not
+//! know.
 //!
 //! @author Erik Pförtner
 
 script {
     /// A section of the configuration, as `self` and `root` give it when they stand alone.
+    ///
+    /// `self` is the section in which the script stands, `root` is the whole file. A dot goes one step down, so
+    /// `root.server` is the section `[server]` and `root.server.port` the value of its key.
+    ///
+    /// There are two ways to read a key:
+    ///
+    /// - By its name in the script, as in `self.port`, which has the type of the key.
+    /// - By a computed name, as in `self.get(name)`, which gives a [Value] in a [Option::Some].
+    ///
+    /// Take the first way whenever the name is known: a missing key is then the error `XINI2501` when the file loads.
+    /// With `get` it is [Option::None], and the script finds out the type with `match`.
+    ///
+    /// A path in a text starts at the section it is given to and separates its steps with dots:
+    /// `root.get("server.port")`. Upper and lower case count. A name that needs quotes in the file needs them in the
+    /// path as well: `self.has("\"my key\"")`.
+    ///
+    /// A section can only be read. It can be passed to a function that has a parameter of type `Section`, but it is not
+    /// compared with `==`, has no `[]`, and is not the type of a key.
     ///
     /// ```xini
     /// #xini 1
@@ -19,13 +40,43 @@ script {
     /// port: int = 80
     /// known = ${ self.has("port") } # true
     /// ```
+    ///
+    /// Each section below `[servers]` is one server, and the script does not know their names:
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    /// script {
+    ///     fn port_of(servers: Section, name: string) -> long {
+    ///         match servers.get("\{name}.port") {
+    ///             Some(Value::Int(port)) => port,
+    ///             _ => 25565L,
+    ///         }
+    ///     }
+    /// }
+    ///
+    /// [servers.lobby]
+    /// port = 25570
+    ///
+    /// [servers.arena]
+    /// motd = "Fight!"
+    ///
+    /// [proxy]
+    /// names = ${ root.servers.sections() } # ["lobby", "arena"]
+    /// ports = ${ root.servers.sections().map(|name| port_of(root.servers, name)) } # [25570L, 25565L]
+    /// ```
+    ///
+    /// A Java host has a `XiniSection` with the same role, for example from `config.section("server")`.
+    ///
+    /// @see Value
     #[intrinsic]
     pub type Section;
 
     impl Section {
         /// Returns the names of the keys that stand directly in the section, in the order of the file.
         ///
-        /// Functions, checks and sections are not listed. Names of `secret` keys are.
+        /// Functions, checks and sections are not listed. Names of `secret` keys are, and so is the key whose script
+        /// calls this method. An empty section gives an empty list.
         ///
         /// Cost: steps 1 + result length; allocation 1 + elements of the result.
         ///
@@ -36,14 +87,18 @@ script {
         /// [demo]
         /// port: int = 80
         /// host: string = "a"
-        /// count = ${ self.keys().len() } # 3
+        /// names = ${ self.keys() } # ["port", "host", "names"]
         /// ```
         ///
         /// @return a new list of names
+        /// @see Section::sections
         #[intrinsic]
         fn keys(self) -> List<string>;
 
         /// Returns the names of the sections directly below this one, in the order of the file.
+        ///
+        /// Only the next step is listed: for `[servers.lobby]`, `root` has `"servers"` and `root.servers` has
+        /// `"lobby"`. A section without any below it gives an empty list.
         ///
         /// Cost: steps 1 + result length; allocation 1 + elements of the result.
         ///
@@ -51,19 +106,26 @@ script {
         /// #xini 1
         /// #scripts allow
         ///
-        /// [demo]
+        /// [servers.lobby]
         /// port: int = 80
-        /// result = ${ root.sections() } # ["demo"]
+        ///
+        /// [demo]
+        /// result = ${ root.sections() } # ["servers", "demo"]
+        /// below = ${ root.servers.sections() } # ["lobby"]
         /// ```
         ///
         /// @return a new list of names
+        /// @see Section::keys
         #[intrinsic]
         fn sections(self) -> List<string>;
 
         /// Returns whether `path` names a key that can be read.
         ///
         /// The path starts at this section, such as `"tls.port"`. A path that names a section or a function gives
-        /// `false`, and so does an empty or malformed one. A key counts even when it has no value.
+        /// `false`, and so does an empty or malformed one. A key counts even when it has no value, as `note: string?`
+        /// without a `=`.
+        ///
+        /// The key is not read: a computed one is not computed, and a `secret` one is no error.
         ///
         /// Cost: steps 1 + elements or UTF-16 units walked; allocation 0.
         ///
@@ -71,23 +133,41 @@ script {
         /// #xini 1
         /// #scripts allow
         ///
+        /// [server.tls]
+        /// port: int = 443
+        ///
         /// [demo]
-        /// port: int = 80
         /// result = ${ self.has("host") } # false
+        /// key = ${ root.has("server.tls.port") } # true
+        /// section = ${ root.has("server.tls") } # false
+        /// ```
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// empty =
+        /// there = ${ self.has("empty") } # true
+        /// missing = ${ self.get("empty").is_none() } # false
+        /// length = ${ match self.get("empty") { Some(Value::Text(text)) => text.len(), _ => -1 } } # 0
         /// ```
         ///
         /// @param path the path of the key, seen from this section
         /// @return `true` when the key is there
+        /// @see Section::get
         #[intrinsic]
         fn has(self, path: string) -> bool;
 
-        /// Returns the value of the key that `path` names, or `None` when there is none.
+        /// Returns the value of the key that `path` names, or [Option::None] when there is none.
         ///
-        /// A key without a value, a section, a function and an empty or malformed path give `None` as well. A key that
-        /// is computed is computed now, and a trap in its script stops this one too.
+        /// A key without a value, such as `note: string?` without a `=`, a section, a function and an empty or
+        /// malformed path give [Option::None] as well. A key that is computed is computed now, and a trap in its
+        /// script stops this one too. A key with an empty value, as in `empty =`, is not missing: it gives an empty
+        /// `Text`.
         ///
         /// Use it only when the path is not known while writing. `self.port` is checked when the file loads and keeps
-        /// its type; `get` gives a [Value].
+        /// its type; `get` gives a [Value], whose `match` needs an arm for the types that do not fit.
         ///
         /// Cost: steps 1 + elements or UTF-16 units walked; allocation 2 for Some + 2 per Value + 1 + elements per
         /// list + 1 + 2 per entry per map + UTF-16 length of each Other.
@@ -101,11 +181,26 @@ script {
         /// result = ${ self.get("port").is_some() } # true
         /// ```
         ///
+        /// The value of one key chooses the section from which another is read:
+        ///
+        /// ```xini
+        /// #xini 1
+        /// #scripts allow
+        ///
+        /// [demo]
+        /// region: string = "eu"
+        /// limit = ${ match root.get("\{self.region}.limit") { Some(Value::Int(n)) => n, _ => 50L } } # 200L
+        ///
+        /// [eu]
+        /// limit = 200
+        /// ```
+        ///
         /// @param path the path of the key, seen from this section
-        /// @return the value, or `None`
+        /// @return the value, or [Option::None]
         /// @trap XINI3010 when the key needs the value that is being computed
         /// @trap XINI3019 when the key is computed by a script in a file whose scripts do not run
         /// @trap XINI3020 when the key is `secret` and the calling script is not
+        /// @see Section::has
         #[intrinsic]
         fn get(self, path: string) -> Value?;
     }

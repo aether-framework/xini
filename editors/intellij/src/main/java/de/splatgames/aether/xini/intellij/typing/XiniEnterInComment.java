@@ -60,7 +60,8 @@ public final class XiniEnterInComment implements EnterHandlerDelegate {
      * @param advance number of characters the caret moves on after the line break
      * @param context data of the action
      * @param original the platform's own Enter, or {@code null}
-     * @return {@link Result#Continue} outside a comment, {@link Result#Stop} when a documentation comment ends
+     * @return {@link Result#Continue} outside a comment, {@link Result#Stop} when a documentation comment ends or a
+     *         block comment got its end
      */
     @Override
     @NotNull
@@ -84,7 +85,8 @@ public final class XiniEnterInComment implements EnterHandlerDelegate {
             case LINE_COMMENT -> continueText(document, start, "//", offset, advance);
             case DOC_LINE -> continueDocumentation(editor, start, "///", caret, advance);
             case INNER_DOC_LINE -> continueDocumentation(editor, start, "//!", caret, advance);
-            case BLOCK_COMMENT, DOC_COMMENT -> continueBlock(document, start, offset, advance);
+            case BLOCK_COMMENT, DOC_COMMENT -> beginsBlock(document, tokens, offset) ? endBlock(editor, start, caret)
+                    : continueBlock(document, start, offset, advance);
             default -> Result.Continue;
         };
     }
@@ -134,6 +136,58 @@ public final class XiniEnterInComment implements EnterHandlerDelegate {
             return Result.Stop;
         }
         return next(document, prefix, offset, advance);
+    }
+
+    /**
+     * Reports whether a block comment was only just begun.
+     *
+     * @param document text
+     * @param comment tokens of the editor at the comment
+     * @param offset offset of the caret
+     * @return {@code true} when nothing but its beginning stands on the line, and it has no end
+     */
+    private static boolean beginsBlock(@NotNull final Document document, @NotNull final HighlighterIterator comment,
+                                       final int offset) {
+        final CharSequence text = document.getCharsSequence();
+        final int start = comment.getStart();
+        final int length = offset - start;
+        if (length != 2 && (length != 3 || !CharArrayUtil.regionMatches(text, start, "/**"))
+                || !CharArrayUtil.regionMatches(text, start, "/*") || comment.getEnd() < document.getTextLength()
+                || !isBlank(document, offset, lineEnd(document, offset))) {
+            return false;
+        }
+        // Comments nest, so the end of one further down does not have to be the end of this one.
+        int depth = 0;
+        for (int next = start; next < text.length(); next++) {
+            if (CharArrayUtil.regionMatches(text, next, "/*")) {
+                depth++;
+                next++;
+            } else if (CharArrayUtil.regionMatches(text, next, "*/")) {
+                depth--;
+                next++;
+            }
+        }
+        return depth > 0;
+    }
+
+    /**
+     * Writes the end of a block comment and an empty line in front of it.
+     *
+     * @param editor editor with XINI
+     * @param start offset of the comment
+     * @param caret offset of the caret, changed to that in the empty line
+     * @return always {@link Result#Stop}, because the lines are broken already
+     */
+    @NotNull
+    private static Result endBlock(@NotNull final Editor editor, final int start, @NotNull final Ref<Integer> caret) {
+        final Document document = editor.getDocument();
+        final int offset = caret.get();
+        final String indent = XiniTypingContext.indentOfLine(document, start);
+        final String line = "\n" + indent + (offset - start > 2 ? " * " : "");
+        document.replaceString(offset, lineEnd(document, offset), line + "\n" + indent + " */");
+        caret.set(offset + line.length());
+        editor.getCaretModel().moveToOffset(caret.get());
+        return Result.Stop;
     }
 
     /**

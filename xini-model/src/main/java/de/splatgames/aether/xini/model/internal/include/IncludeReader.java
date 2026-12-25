@@ -41,6 +41,7 @@ import de.splatgames.aether.xini.model.load.internal.IncludeRouting;
 import de.splatgames.aether.xini.model.path.internal.QuotedText;
 import de.splatgames.aether.xini.syntax.LevelDetection;
 import de.splatgames.aether.xini.syntax.XiniLevel;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.FileView;
 import de.splatgames.aether.xini.syntax.view.HeaderView;
@@ -412,7 +413,8 @@ final class IncludeReader implements FileScanner {
         final int escapedCodePoint = text.codePointAt(problem + 1);
         final int end = Math.min(path.span().end() - 1, start + 1 + Character.charCount(escapedCodePoint));
         final DiagnosticsSink sink = new DiagnosticsSink(reports);
-        ModelReports.unknownEscape(sink.collector(), Span.of(path.span().unit(), start, end));
+        ModelReports.unknownEscape(sink.collector(), Span.of(path.span().unit(), start, end),
+                TextFixes.backslash(path.span().unit(), text, path.span().start(), problem));
         sink.finish();
         return null;
     }

@@ -19,6 +19,8 @@ package de.splatgames.aether.xini.script.internal.key;
 import de.splatgames.aether.nodes.pipeline.query.QueryContext;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.xini.model.entry.FileEntries;
+import de.splatgames.aether.xini.model.header.ModuleName;
+import de.splatgames.aether.xini.model.header.ModuleTable;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.load.XiniSourceGraph;
 import de.splatgames.aether.xini.model.modifier.Declaration;
@@ -134,7 +136,28 @@ final class KeyTableBuilder {
         for (int rank = 0; rank < this.resources.size(); rank++) {
             files.add(this.file(graph, rank));
         }
-        return KeyTable.of(files, !graph.isComplete());
+        return KeyTable.of(files, !graph.isComplete(), this.modules(key));
+    }
+
+    /**
+     * Finds the modules of several files, whose keys a path through the module reads from any of them.
+     *
+     * @param key load key
+     * @return files of each such module by the file that stands for it
+     */
+    @NotNull
+    private Map<ResourceId, List<ResourceId>> modules(@NotNull final LoadKey key) {
+        final ModuleTable table = this.context.get(XiniModelQueries.MODULE_TABLE, key);
+        final Map<ResourceId, List<ResourceId>> modules = new HashMap<>();
+        for (final ResourceId resource : this.resources) {
+            this.context.checkCancelled();
+            final ModuleName name = table.nameOf(resource);
+            final List<ResourceId> files = name == null ? List.of() : table.filesOf(name);
+            if (files.size() > 1) {
+                modules.put(files.getFirst(), files);
+            }
+        }
+        return modules;
     }
 
     /**
@@ -199,7 +222,7 @@ final class KeyTableBuilder {
             marks = others == null ? marks : marks.with(others);
             final boolean declared = item.secret() || this.headers.at(item.path(), rank, false).secret();
             Slot.put(marks.local() ? local : published, new KeyTable.Item(item.path(), item.kind(), marks.local(),
-                    marks.secret(), declared, marks.deprecated()), item.start());
+                    marks.secret(), declared, marks.deprecated(), false, false), item.start());
         }
         published.keySet().forEach(inactive::remove);
         final List<KeyTable.Item> result = new ArrayList<>(published.size() + local.size());
@@ -244,7 +267,21 @@ final class KeyTableBuilder {
         final boolean declared = declaration.modifiers().contains(XiniModifier.SECRET)
                 || this.headers.at(declaration.path(), rank, false).secret();
         Slot.put(isLocal ? local : published, new KeyTable.Item(declaration.path(), kind, isLocal, secret, declared,
-                null), declaration.span().start());
+                null, declaration.effectiveModifiers().contains(XiniModifier.READ_ONLY),
+                declaration.value() instanceof final XiniValue.Script script && namesAnother(script.script().source())),
+                declaration.span().start());
+    }
+
+    /**
+     * Reports whether the text of a computed value names something that it could depend on. The answer errs on the
+     * side of a dependency, because it only decides whether a report offers the key.
+     *
+     * @param source the text of the script
+     * @return {@code true} for a text with an anchor or a qualified name
+     */
+    private static boolean namesAnother(@NotNull final String source) {
+        return source.contains("self") || source.contains("root") || source.contains("super")
+                || source.contains("::");
     }
 
     /**
@@ -291,7 +328,7 @@ final class KeyTableBuilder {
                 final boolean declared = first.item().declaredSecret() || second.item().declaredSecret();
                 return kept.secret() == secret && kept.declaredSecret() == declared ? later
                         : new Slot(new KeyTable.Item(kept.path(), kept.kind(), kept.local(), secret, declared,
-                                kept.deprecated()), later.start());
+                        kept.deprecated(), kept.readOnly(), kept.dependent()), later.start());
             });
         }
     }

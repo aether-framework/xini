@@ -19,13 +19,11 @@ package de.splatgames.aether.xini.model.internal.modifier;
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
 import de.splatgames.aether.nodes.source.Span;
-import de.splatgames.aether.xini.model.condition.ActiveItems;
 import de.splatgames.aether.xini.model.diagnostic.XiniModifierCodes;
 import de.splatgames.aether.xini.model.internal.entry.ItemWalk;
 import de.splatgames.aether.xini.model.modifier.ModifierSet;
 import de.splatgames.aether.xini.model.modifier.XiniModifier;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
-import de.splatgames.aether.xini.syntax.view.FileView;
 import de.splatgames.aether.xini.syntax.view.entry.ModifierView;
 import de.splatgames.aether.xini.syntax.view.item.CheckItemView;
 import de.splatgames.aether.xini.syntax.view.item.FunctionItemView;
@@ -222,8 +220,7 @@ public final class ModifierChecks {
      * Checks modifiers on active script forms and unit declarations through conditional branches.
      *
      * @param diagnostics active collector
-     * @param view parsed file view
-     * @param active active-item index
+     * @param steps items of the file in source order
      * @param cancellation cooperative token
      * @param limit maximum diagnostics to emit
      * @return number emitted
@@ -231,15 +228,14 @@ public final class ModifierChecks {
      * @throws IllegalArgumentException if {@code limit} is negative
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
-    public static int items(@NotNull final Diagnostics diagnostics, @NotNull final FileView view,
-                     @NotNull final ActiveItems active, @NotNull final Cancellation cancellation, final int limit) {
+    public static int items(@NotNull final Diagnostics diagnostics, @NotNull final List<ItemWalk.Step> steps,
+                            @NotNull final Cancellation cancellation, final int limit) {
         Objects.requireNonNull(diagnostics, "diagnostics");
-        Objects.requireNonNull(view, "view");
-        Objects.requireNonNull(active, "active");
+        Objects.requireNonNull(steps, "steps");
         Objects.requireNonNull(cancellation, "cancellation");
         checkLimit(limit);
         int emitted = 0;
-        for (final ItemWalk.Step step : ItemWalk.steps(view, active, cancellation)) {
+        for (final ItemWalk.Step step : steps) {
             if (emitted == limit) {
                 return emitted;
             }
@@ -327,6 +323,27 @@ public final class ModifierChecks {
     }
 
     /**
+     * Finds the modifier of one definition of a key that another definition of the same key excludes.
+     *
+     * <p>{@code read-only} and {@code volatile} exclude each other across the definitions of a key.
+     *
+     * @param written whether the definition in question has a modifier
+     * @param elsewhere whether another definition has it
+     * @return the excluded modifier of the definition in question, or {@code null} when none is
+     */
+    @Nullable
+    public static XiniModifier clashingAcrossDefinitions(@NotNull final Predicate<XiniModifier> written,
+                                                         @NotNull final Predicate<XiniModifier> elsewhere) {
+        if (written.test(XiniModifier.READ_ONLY) && elsewhere.test(XiniModifier.VOLATILE)) {
+            return XiniModifier.READ_ONLY;
+        }
+        if (written.test(XiniModifier.VOLATILE) && elsewhere.test(XiniModifier.READ_ONLY)) {
+            return XiniModifier.VOLATILE;
+        }
+        return null;
+    }
+
+    /**
      * Reports the one exclusive pair whose members are both protective across same-path definitions.
      *
      * <p>The scope retains protective modifiers only. Consequently, a definition condition such as {@code required}
@@ -343,18 +360,11 @@ public final class ModifierChecks {
                 && facts.written().contains(XiniModifier.VOLATILE))) {
             return 0;
         }
-        final XiniModifier own;
-        final XiniModifier other;
-        if (facts.written().contains(XiniModifier.READ_ONLY) && facts.samePath().contains(XiniModifier.VOLATILE)) {
-            own = XiniModifier.READ_ONLY;
-            other = XiniModifier.VOLATILE;
-        } else if (facts.written().contains(XiniModifier.VOLATILE)
-                && facts.samePath().contains(XiniModifier.READ_ONLY)) {
-            own = XiniModifier.VOLATILE;
-            other = XiniModifier.READ_ONLY;
-        } else {
+        final XiniModifier own = clashingAcrossDefinitions(facts.written()::contains, facts.samePath()::contains);
+        if (own == null) {
             return 0;
         }
+        final XiniModifier other = own == XiniModifier.READ_ONLY ? XiniModifier.VOLATILE : XiniModifier.READ_ONLY;
         final Span ownSite = Objects.requireNonNull(facts.written().site(own), "own site");
         final Span firstOwnSite = Objects.requireNonNull(facts.samePath().site(own), "same-path own site");
         final Span otherSite = Objects.requireNonNull(facts.samePath().site(other), "same-path other site");

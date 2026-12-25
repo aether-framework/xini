@@ -83,10 +83,108 @@ class XiniColorLexerTest {
         assertEquals(kinds, kinds("#xini 1\n" + line, 8));
     }
 
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', quoteCharacter = '`', value = {
+            "a: int = 1                             | int",
+            "a : int? = 1                           | int",
+            "a: path = b                            | path",
+            "a: Ticks = 1                           | ``",
+            "int = 1                                | ``",
+            "fn a(n: int, s: string) -> bool = n;   | int string bool",
+            "script { fn a(n: int) -> path = n; }   | int path",
+            "script { let x: long = int; }          | long",
+            "script { let p = P { x: path }; }      | ``",
+            "script { let p: duration = d; }        | duration",
+            "script { let p = Mode::int; }          | ``",
+            "script { let p = a > int; }            | ``"})
+    @DisplayName("tells a built-in type from another name")
+    void builtInTypes(@NotNull final String line, @NotNull final String types) {
+        assertEquals(types, typesOf("x.xini", "#xini 1\n" + line));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', quoteCharacter = '`', value = {
+            "/// Joins [a] and [List::push].           | a List::push",
+            "//! Uses [server.port], [take()], [Box<T>] | server.port take Box",
+            "/// @see half                             | half",
+            "/// @param cores the [cores]              | cores cores",
+            "/// Escaped \\[b], [1], [c]: d, [e](f)     | ``",
+            "/// See <https://example.org/[a]>         | ``",
+            "/// A [text](https://example.org)         | ``",
+            "/// - [ ] open and - [x] later            | x",
+            "/// - [x] done                            | ``",
+            "///     [a] as code                       | ``",
+            "// [a] is no documentation                | ``"})
+    @DisplayName("finds the names in a documentation line")
+    void documentationNames(@NotNull final String line, @NotNull final String names) {
+        assertEquals(names, docNames("#xini 1.1\n" + line.strip() + "\n"));
+    }
+
+    @Test
+    @DisplayName("keeps the kind of a documentation line in each of its pieces")
+    void documentationPieces() {
+        final String text = "#xini 1.1\n/// Of [a].\n//! [b]\n";
+        final XiniColorLexer lexer = new XiniColorLexer("x.xini", false);
+        final StringJoiner pieces = new StringJoiner(" ");
+        for (lexer.start(text); lexer.getTokenType() != null; lexer.advance()) {
+            if (lexer.getTokenStart() >= 10 && lexer.getTokenType() != TokenType.WHITE_SPACE) {
+                pieces.add(XiniElementTypes.kindOf(lexer.getTokenType()).name() + "<" + lexer.getTokenText() + ">"
+                        + (lexer.getState() == -1 ? "-" : ""));
+            }
+        }
+        assertEquals("DOC_LINE</// Of [> DOC_LINE<a>- DOC_LINE<].>- INNER_DOC_LINE<//! [> INNER_DOC_LINE<b>- "
+                + "INNER_DOC_LINE<]>-", pieces.toString());
+        assertEquals("c", docNames("#xini 1.1\n/// Code `[a]`, ``x ` [b]`` and [c]\n"));
+    }
+
+    @Test
+    @DisplayName("knows no built-in type in INI")
+    void noTypesInIni() {
+        assertEquals("", typesOf("x.ini", "a: int = 1"));
+    }
+
     @Test
     @DisplayName("looks at one line only")
     void looksAtOneLine() {
         assertEquals("KEY_TEXT KEY_TEXT EQUALS BARE_VALUE", kinds("#xini 1\nsecret\na = 1", 8));
+    }
+
+    /**
+     * Finds the built-in types of a text.
+     *
+     * @param name name of the file
+     * @param text the text
+     * @return the names of the built-in types in their order
+     */
+    @NotNull
+    private static String typesOf(@NotNull final String name, @NotNull final String text) {
+        final XiniColorLexer lexer = new XiniColorLexer(name, false);
+        final StringJoiner types = new StringJoiner(" ");
+        for (lexer.start(text); lexer.getTokenType() != null; lexer.advance()) {
+            if (lexer.getTokenType() == XiniElementTypes.BUILTIN_TYPE) {
+                types.add(lexer.getTokenText());
+            }
+        }
+        return types.toString();
+    }
+
+    /**
+     * Finds the names that the documentation lines of a text refer to.
+     *
+     * @param text the text
+     * @return the names in their order
+     */
+    @NotNull
+    private static String docNames(@NotNull final String text) {
+        final XiniColorLexer lexer = new XiniColorLexer("x.xini", false);
+        final StringJoiner names = new StringJoiner(" ");
+        for (lexer.start(text); lexer.getTokenType() != null; lexer.advance()) {
+            if (lexer.getTokenType() == XiniElementTypes.DOC_LINE_NAME
+                    || lexer.getTokenType() == XiniElementTypes.INNER_DOC_LINE_NAME) {
+                names.add(lexer.getTokenText());
+            }
+        }
+        return names.toString();
     }
 
     /**

@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.syntax.parse;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.Label;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.lex.TokenFlags;
 import de.splatgames.aether.nodes.lex.TokenInput;
 import de.splatgames.aether.nodes.parse.Marker;
@@ -136,7 +137,7 @@ final class ScriptFormRules extends ParserBase<XiniKind> {
         this.bump();
         boolean ended = this.regionEnded(keyword, this.parser().currentIndex());
         if (itemKind == XiniKind.KW_FN || itemKind == XiniKind.KW_CHECK) {
-            if (!ended && !this.atEof() && this.current() == XiniKind.IDENT) {
+            if (!ended && !this.line.formEnded() && this.current() == XiniKind.IDENT) {
                 final int name = this.parser().currentIndex();
                 if (this.expressions != null) {
                     this.reportReservedName(name);
@@ -148,11 +149,13 @@ final class ScriptFormRules extends ParserBase<XiniKind> {
             }
         }
 
-        if (itemKind == XiniKind.KW_SCRIPT && !ended && !this.atEof()
+        if (itemKind == XiniKind.KW_SCRIPT && !ended && !this.line.formEnded()
                 && this.current() == XiniKind.L_BRACE) {
             final int opening = this.parser().currentIndex();
             this.bump();
             ended = this.regionEnded(opening, this.parser().currentIndex());
+        } else if (itemKind == XiniKind.KW_SCRIPT && !ended && !this.line.formEnded()) {
+            this.missingScriptBrace(keyword);
         }
         final Marker body = this.open();
         if (this.expressions == null) {
@@ -161,7 +164,7 @@ final class ScriptFormRules extends ParserBase<XiniKind> {
             ended = this.structuredItem(itemKind, keyword, ended);
         }
         this.complete(body, XiniKind.SCRIPT_BODY);
-        if (itemKind == XiniKind.KW_SCRIPT && ended && !this.atEof()
+        if (itemKind == XiniKind.KW_SCRIPT && ended && !this.line.formEnded()
                 && this.flagged(this.parser().currentIndex())) {
             this.bump();
         }
@@ -182,8 +185,21 @@ final class ScriptFormRules extends ParserBase<XiniKind> {
                                final int keyword,
                                final boolean initiallyEnded) {
         boolean ended = initiallyEnded;
+        if (!ended && !this.line.formEnded()) {
+            final int encoded = this.structuredRegionEnd(keyword, itemKind == XiniKind.KW_SCRIPT);
+            ended = encoded < 0 && this.closedInside(~encoded, itemKind == XiniKind.KW_FN);
+            if (ended) {
+                while (!this.line.formEnded()) {
+                    this.bump();
+                }
+                return true;
+            }
+            if (encoded >= 0) {
+                this.reportUnopened(encoded);
+            }
+        }
         if (itemKind == XiniKind.KW_SCRIPT) {
-            while (!ended && !this.atEof()) {
+            while (!ended && !this.line.formEnded()) {
                 final int index = this.parser().currentIndex();
                 if (this.flagged(index)) {
                     ended = true;
@@ -194,7 +210,7 @@ final class ScriptFormRules extends ParserBase<XiniKind> {
                 this.poll(index - keyword);
             }
         } else {
-            while (!ended && !this.atEof()) {
+            while (!ended && !this.line.formEnded()) {
                 final int index = this.parser().currentIndex();
                 this.bump();
                 ended = this.flagged(index) || this.regionEnded(index, this.parser().currentIndex());
@@ -215,23 +231,92 @@ final class ScriptFormRules extends ParserBase<XiniKind> {
     private boolean structuredItem(@NotNull final XiniKind itemKind,
                                    final int keyword,
                                    final boolean initiallyEnded) {
-        if (initiallyEnded || this.atEof()) {
+        if (initiallyEnded || this.line.formEnded()) {
             return initiallyEnded;
         }
         final int encoded = this.structuredRegionEnd(keyword, itemKind == XiniKind.KW_SCRIPT);
-        final boolean ended = encoded >= 0;
+        boolean ended = encoded >= 0;
         final int end = ended ? encoded : ~encoded;
         if (this.parser().currentIndex() < end) {
             final ScriptRules rules = this.requireItems();
             if (itemKind == XiniKind.KW_FN) {
-                rules.functionBody(end);
+                ended |= rules.functionBody(end);
             } else if (itemKind == XiniKind.KW_CHECK) {
                 rules.checkBody(end);
             } else {
-                rules.itemBlock(end);
+                ended |= rules.itemBlock(end);
             }
         }
         return ended;
+    }
+
+    /**
+     * Finds out whether a form without an end of its own is only missing a brace of a block inside it.
+     *
+     * <p>The first such block is reported here, so that a file whose scripts are not read has the same error.
+     *
+     * @param regionEnd exclusive raw bound of the form
+     * @param function whether the form ends with the block that it begins with
+     * @return whether the closing bracket of the form stands inside it
+     */
+    private boolean closedInside(final int regionEnd, final boolean function) {
+        final int start = this.parser().currentIndex();
+        if (start >= regionEnd) {
+            return false;
+        }
+        final ScriptContext context = new ScriptContext(this.parser(), this.line);
+        context.enter(start, regionEnd);
+        try {
+            return context.closedInside(function);
+        } finally {
+            context.leave();
+        }
+    }
+
+    /**
+     * Reports that the opening brace of a script block is missing behind its keyword.
+     *
+     * @param keyword raw keyword index
+     */
+    private void missingScriptBrace(final int keyword) {
+        final int start = this.parser().currentIndex();
+        final int encoded = this.structuredRegionEnd(keyword, true);
+        final int regionEnd = encoded < 0 ? ~encoded : encoded;
+        if (start < regionEnd) {
+            final ScriptContext context = new ScriptContext(this.parser(), this.line);
+            context.enter(start, regionEnd);
+            try {
+                context.openBrace(~start, ScriptContext.LINE_END);
+            } finally {
+                context.leave();
+            }
+        }
+    }
+
+    /**
+     * Reports the first block without an opening brace, so that a file whose scripts are not read has an error too.
+     *
+     * @param regionEnd exclusive raw bound of the form
+     */
+    private void reportUnopened(final int regionEnd) {
+        final int start = this.parser().currentIndex();
+        boolean goesOn = false;
+        // the bound of a script block is its own brace, which is marked like the others
+        for (int index = start; !goesOn && index <= regionEnd && index < this.parser().tokens().size(); index++) {
+            this.poll(index - start);
+            goesOn = this.line.kindAt(index) == XiniKind.R_BRACE
+                    && (this.parser().tokens().flags(index) & XiniLexer.REGION_CUT) != 0;
+        }
+        if (!goesOn || start >= regionEnd) {
+            return;
+        }
+        final ScriptContext context = new ScriptContext(this.parser(), this.line);
+        context.enter(start, regionEnd);
+        try {
+            context.reportUnopened();
+        } finally {
+            context.leave();
+        }
     }
 
     /**
@@ -249,6 +334,9 @@ final class ScriptFormRules extends ParserBase<XiniKind> {
                 final boolean excluded = tokens.kind(index).isTrivia()
                         || (block && this.line.kindAt(index) == XiniKind.R_BRACE);
                 return excluded ? index : index + 1;
+            }
+            if (this.line.isCut(index)) {
+                return ~index;
             }
         }
         return ~tokens.size();
@@ -274,13 +362,7 @@ final class ScriptFormRules extends ParserBase<XiniKind> {
                     .help("write a different name, or a quoted segment for a key")
                     .build());
         } else {
-            final String help = ReservedWords.help(spelling);
-            this.line.report(Diagnostic.builder(XiniScriptSyntaxCodes.NOT_PART_OF_XINI,
-                            XiniScriptSyntaxCodes.NOT_PART_OF_XINI.message(
-                                    Arg.code("word", spelling), Arg.text("help", help)))
-                    .label(Label.primary(this.line.span(index)))
-                    .help(help)
-                    .build());
+            this.line.report(ReservedWords.report(spelling, this.line.span(index)));
         }
     }
 
@@ -309,8 +391,12 @@ final class ScriptFormRules extends ParserBase<XiniKind> {
         this.bump();
         final Marker body = this.open();
         boolean bodyToken = false;
+        boolean closed = false;
         if (this.expressions == null) {
-            while (!this.atEof() && this.current() != XiniKind.SCRIPT_CLOSE) {
+            final int regionEnd = this.computedRegionEnd(opening);
+            closed = regionEnd < this.parser().tokens().size() && this.line.isCut(regionEnd)
+                    && this.closedInside(regionEnd, false);
+            while (!this.line.formEnded() && this.current() != XiniKind.SCRIPT_CLOSE) {
                 final int index = this.parser().currentIndex();
                 this.bump();
                 bodyToken = true;
@@ -318,13 +404,18 @@ final class ScriptFormRules extends ParserBase<XiniKind> {
             }
         } else {
             final int regionEnd = this.computedRegionEnd(opening);
-            if (!this.atEof() && this.parser().currentIndex() < regionEnd) {
+            if (!this.line.formEnded() && this.parser().currentIndex() < regionEnd) {
                 bodyToken = true;
-                this.expressions.valueBody(this.parser().currentIndex(), regionEnd);
+                closed = this.expressions.valueBody(this.parser().currentIndex(), regionEnd);
             }
         }
         this.complete(body, XiniKind.SCRIPT_BODY);
-        final boolean closed = !this.atEof() && this.current() == XiniKind.SCRIPT_CLOSE;
+        if (closed) {
+            // the bracket was taken for the one of a block that has none
+            this.complete(value, XiniKind.COMPUTED_VALUE);
+            return true;
+        }
+        closed = !this.line.formEnded() && this.current() == XiniKind.SCRIPT_CLOSE;
         if (closed) {
             final int closing = this.parser().currentIndex();
             this.bump();
@@ -345,7 +436,7 @@ final class ScriptFormRules extends ParserBase<XiniKind> {
     void misplacedRegion() {
         final Marker error = this.open();
         final int start = this.parser().currentIndex();
-        while (!this.atEof()) {
+        while (!this.line.formEnded()) {
             final int index = this.parser().currentIndex();
             final XiniKind kind = this.current();
             this.bump();
@@ -367,7 +458,8 @@ final class ScriptFormRules extends ParserBase<XiniKind> {
         final TokenInput tokens = this.parser().tokens();
         for (int index = opening + 1; index < tokens.size(); index++) {
             this.poll(index - opening);
-            if (this.line.kindAt(index) == XiniKind.SCRIPT_CLOSE) {
+            if (this.line.kindAt(index) == XiniKind.SCRIPT_CLOSE
+                    || this.line.isCut(index)) {
                 return index;
             }
         }
@@ -386,6 +478,11 @@ final class ScriptFormRules extends ParserBase<XiniKind> {
         final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptSyntaxCodes.UNTERMINATED_REGION,
                         XiniScriptSyntaxCodes.UNTERMINATED_REGION.message())
                 .primary(this.line.span(opening), null);
+        final Suggestion fix = this.line.kindAt(opening) == XiniKind.SCRIPT_OPEN
+                ? this.line.missingCloser(opening, this.parser().currentIndex()) : null;
+        if (fix != null) {
+            final Diagnostic.Builder _ = builder.suggest(fix);
+        }
         final Span hint = this.headerHint(opening + 1);
         this.line.report(hint == null ? builder.build()
                 : builder.secondary(hint, "the region probably ends before here").build());
@@ -402,6 +499,9 @@ final class ScriptFormRules extends ParserBase<XiniKind> {
         final TokenInput tokens = this.parser().tokens();
         for (int index = start; index < tokens.size(); index++) {
             this.poll(index - start);
+            if (this.line.isCut(index)) {
+                return this.headerSpan(index + 1);
+            }
             if ((tokens.flags(index) & TokenFlags.AT_LINE_START) == 0
                     || this.line.kindAt(index) != XiniKind.L_BRACKET) {
                 continue;
@@ -431,6 +531,30 @@ final class ScriptFormRules extends ParserBase<XiniKind> {
             }
         }
         return null;
+    }
+
+    /**
+     * Finds the section header behind the end of a form that lacks its closing bracket.
+     *
+     * @param start raw index behind the line terminator at which the form ends
+     * @return span of the header, or {@code null} when the next line with text is no header
+     */
+    @Nullable
+    private Span headerSpan(final int start) {
+        final TokenInput tokens = this.parser().tokens();
+        int first = start;
+        while (first < tokens.size() && tokens.kind(first).isTrivia()) {
+            this.poll(first - start);
+            first++;
+        }
+        if (this.line.kindAt(first) != XiniKind.L_BRACKET) {
+            return null;
+        }
+        int last = first;
+        for (int next = first; next >= 0; next = this.line.nextOnLine(next)) {
+            last = next;
+        }
+        return this.line.span(first, last);
     }
 
     /**

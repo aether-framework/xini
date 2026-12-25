@@ -2,8 +2,27 @@
 #module xini.prelude
 //! What every quantity type has, whatever its units.
 //!
-//! A quantity type is declared with `unit`, such as `unit Ticks { t = 1, sec = 20t }`. The unit with the factor `1` is
-//! the base unit. The base type is `long` unless the declaration names another, as `unit Ticks: int { t = 1 }` does.
+//! A quantity type is one that a file declares itself, for amounts that are neither a [duration] nor a [size], such as
+//! ticks, money, pixels or health points. The line `unit Ticks { t = 1, sec = 20t }` declares the type `Ticks` with two
+//! units.
+//!
+//! The unit with the factor `1` is the base unit, and every value is a whole number of it. The base type is [long]
+//! unless the declaration names another integer type, as `unit Pixels: u16 { px = 1 }` does. It decides the range: with
+//! an unsigned base type no value is negative.
+//!
+//! Values are written as those of a duration: `2sec`, `1sec5t`, `2.5sec`, and in a script also `n.sec` or
+//! `Ticks::sec(n)`, where `n` must have the base type or a type that fits into it. Every value must give whole base
+//! units. A script calculates with quantities `a` and `b` of one type and a number `n` of the base type:
+//!
+//! - `a + b`, `a - b`, `a % b`, `a * n`, `n * a` and `a / n` are quantities of the same type.
+//! - `a / b` is a number of the base type: how many times `b` fits into `a`.
+//!
+//! Two different quantity types never mix, and neither do a quantity and a plain number in `a + 5`. A result outside
+//! the range of the base type traps with `XINI3001`, a division by zero with `XINI3002`. Quantities are compared and
+//! sorted by their amount.
+//!
+//! As text, a quantity has the largest unit that needs no fraction, so `1sec5t` becomes `25t`. [quantity::count] gives
+//! the plain number. A Java host reads a `XiniQuantity` with `getQuantity`.
 //!
 //! @author Erik Pförtner
 
@@ -24,31 +43,42 @@ script {
 
         /// The smallest value of the type, which is that of its base type.
         ///
+        /// With an unsigned base type it equals [quantity::ZERO].
+        ///
         /// ```xini
         /// #xini 1
         /// #scripts allow
         /// unit Ticks { t = 1, sec = 20t }
+        /// unit Pixels: u16 { px = 1 }
         ///
         /// [demo]
         /// result = ${ Ticks::MIN < Ticks::ZERO } # true
+        /// unsigned = ${ Pixels::MIN } # 0px
         /// ```
         #[intrinsic]
         const MIN: Self;
 
         /// The largest value of the type, which is that of its base type.
         ///
+        /// Adding to it traps with `XINI3001`.
+        ///
         /// ```xini
         /// #xini 1
         /// #scripts allow
         /// unit Ticks { t = 1, sec = 20t }
+        /// unit Pixels: u16 { px = 1 }
         ///
         /// [demo]
         /// result = ${ Ticks::MAX > 1sec } # true
+        /// widest = ${ Pixels::MAX } # 65535px
         /// ```
         #[intrinsic]
         const MAX: Self;
 
         /// Returns the amount as a plain number, counted in the base unit.
+        ///
+        /// This is the only way from a quantity to a number. For the count in another unit divide by it, as in
+        /// `delay / 1sec`.
         ///
         /// ```xini
         /// #xini 1
@@ -58,6 +88,7 @@ script {
         /// [demo]
         /// delay: Ticks = 2sec
         /// result = ${ self.delay.count() } # 40L
+        /// seconds = ${ self.delay / 1sec } # 2L
         /// ```
         ///
         /// @return the number of base units, in the base type of the quantity

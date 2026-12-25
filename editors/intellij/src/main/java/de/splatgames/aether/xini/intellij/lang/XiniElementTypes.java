@@ -46,11 +46,32 @@ public final class XiniElementTypes {
     private static final IElementType @NotNull [] TYPES = types();
 
     /**
-     * Types of all comments, those with documentation among them.
+     * Type of a name that is a built-in type at its place. Its kind is {@link XiniKind#IDENT}, like that of every name;
+     * only {@link XiniColorLexer} uses it.
      */
     @NotNull
-    public static final TokenSet COMMENTS = matching((@NotNull final SyntaxKind kind) ->
-            kind.isComment() || kind.isDocComment());
+    public static final IElementType BUILTIN_TYPE = new XiniElementType(XiniKind.IDENT.kind());
+
+    /**
+     * Type of a name that a line {@code ///} refers to, as {@code [port]}. Its kind is {@link XiniKind#DOC_LINE}, like
+     * that of the rest of the line; only {@link XiniColorLexer} uses it.
+     */
+    @NotNull
+    public static final IElementType DOC_LINE_NAME = new XiniElementType(XiniKind.DOC_LINE.kind());
+
+    /**
+     * Type of a name that a line {@code //!} refers to. Its kind is {@link XiniKind#INNER_DOC_LINE}, like that of the
+     * rest of the line; only {@link XiniColorLexer} uses it.
+     */
+    @NotNull
+    public static final IElementType INNER_DOC_LINE_NAME = new XiniElementType(XiniKind.INNER_DOC_LINE.kind());
+
+    /**
+     * Types of all comments, those with documentation and the names in it among them.
+     */
+    @NotNull
+    public static final TokenSet COMMENTS = TokenSet.orSet(matching((@NotNull final SyntaxKind kind) ->
+            kind.isComment() || kind.isDocComment()), TokenSet.create(DOC_LINE_NAME, INNER_DOC_LINE_NAME));
 
     /**
      * Types of all characters that mean nothing: blanks, line ends, a byte order mark and an end-of-file character.

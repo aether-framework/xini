@@ -123,8 +123,9 @@ class XiniSyntaxCodesTest {
                 () -> assertThat(XiniSyntaxCodes.UNSUPPORTED_VERSION.message(
                         Arg.code("version", "2"), Arg.code("max", "1")).toPlainString())
                         .isEqualTo("unsupported XINI version `2`; this library supports up to `1`"),
-                () -> assertThat(XiniSyntaxCodes.MALFORMED_MARKER.message().toPlainString())
-                        .isEqualTo("malformed `#xini` marker; expected `#xini <major>[.<minor>]`"),
+                () -> assertThat(XiniSyntaxCodes.MALFORMED_MARKER.message(
+                        Arg.text("problem", "`#xini` needs a version")).toPlainString())
+                        .isEqualTo("`#xini` needs a version"),
                 () -> assertThat(XiniSyntaxCodes.MISPLACED_MARKER.message().toPlainString())
                         .isEqualTo("`#xini` must be on the first line of the file, or on the second after a `#!` line"),
                 () -> assertThat(XiniSyntaxCodes.MARKER_IS_COMMENT.message(Arg.number("line", 3)).toPlainString())
@@ -155,7 +156,7 @@ class XiniSyntaxCodesTest {
                 () -> assertThat(XiniSyntaxCodes.KEY_WITHOUT_VALUE.message(Arg.code("key", "flag"))
                         .toPlainString()).isEqualTo("key `flag` has no `=`; it is stored without a value"),
                 () -> assertThat(XiniSyntaxCodes.MISSING_DELIMITER.message(Arg.code("key", "port"))
-                        .toPlainString()).isEqualTo("expected `=` or `:` after key `port`"),
+                        .toPlainString()).isEqualTo("`=` or `:` is missing after `port`"),
                 () -> assertThat(XiniSyntaxCodes.EMPTY_KEY.message(Arg.code("delimiter", "=")).toPlainString())
                         .isEqualTo("empty key before `=`"),
                 () -> assertThat(XiniSyntaxCodes.EMPTY_KEY.message(Arg.code("delimiter", ":")).toPlainString())
@@ -165,7 +166,7 @@ class XiniSyntaxCodesTest {
                 () -> assertThat(XiniSyntaxCodes.COMMENT_LIKE_VALUE.message(Arg.code("char", ";"))
                         .toPlainString()).isEqualTo("the value starts with `;` and is not a comment"),
                 () -> assertThat(XiniSyntaxCodes.INVALID_NAME_CHARACTER.message(Arg.code("char", "*"))
-                        .toPlainString()).isEqualTo("invalid character `*` in a name; quote the segment"),
+                        .toPlainString()).isEqualTo("`*` cannot stand in a name without quotes"),
                 () -> assertThat(XiniSyntaxCodes.UNEXPECTED_CHARACTER.message(Arg.code("char", "^"))
                         .toPlainString()).isEqualTo("unexpected character `^`"),
                 () -> assertThat(XiniSyntaxCodes.EXPECTED_TOKEN.message(

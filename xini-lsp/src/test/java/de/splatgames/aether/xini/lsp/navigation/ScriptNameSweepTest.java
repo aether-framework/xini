@@ -27,7 +27,6 @@ import de.splatgames.aether.nodes.ide.FileRange;
 import de.splatgames.aether.nodes.ide.navigation.Hover;
 import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
 import de.splatgames.aether.nodes.source.text.TextRange;
-import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.lsp.MapFileLoader;
 import de.splatgames.aether.xini.lsp.XiniAnalysis;
@@ -47,6 +46,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -108,15 +108,21 @@ final class ScriptNameSweepTest {
             "ENV");
 
     /**
+     * The name of the file in the place of an expected diagnostic.
+     */
+    private static final Pattern ERROR_FILE = Pattern.compile("(?:mem:/)?([^: ]+):[0-9]+:[0-9]+$");
+
+    /**
      * Documents with an error that the walk left out although no case expects an error there, in the run under test.
      */
-    private static final AtomicInteger SKIPPED = new AtomicInteger();
+    private static final List<String> SKIPPED = Collections.synchronizedList(new ArrayList<>());
 
     /**
      * Number of documents with an error that nothing marks as faulty, such as scripts that need a host; a rise means
-     * that a document the walk used to ask has dropped out. Cases marked {@code :error} do not count.
+     * that a document the walk used to ask has dropped out. Cases marked {@code :error} and cases whose expected
+     * diagnostics have an error in them or in a file they name do not count.
      */
-    private static final int MAX_SKIPPED = 93;
+    private static final int MAX_SKIPPED = 4;
 
     /**
      * Every form in which a script writes the name of a field, a method or an associated function.
@@ -163,7 +169,7 @@ final class ScriptNameSweepTest {
     void everyNameAnswers() throws IOException {
         final Map<String, List<String>> missing = Collections.synchronizedMap(new TreeMap<>());
         final AtomicInteger asked = new AtomicInteger();
-        SKIPPED.set(0);
+        SKIPPED.clear();
         final Path root = root();
         walk("forms", "forms.xini", Map.of("forms.xini", FORMS), false, missing, asked);
         assertThat(asked.get()).as("names of the fixture").isGreaterThan(100);
@@ -189,12 +195,18 @@ final class ScriptNameSweepTest {
                 "xini-examples/src/test/resources/examples", "xini-examples/src/main/resources")) {
             final Map<Path, Map<String, String>> siblings = new HashMap<>();
             for (final Path file : below(root.resolve(folder), ".xini")) {
-                siblings.computeIfAbsent(file.getParent(), _ -> new TreeMap<>())
-                        .put(file.getFileName().toString(), read(file));
+                // the folder of a part of a module belongs to the case above it, whose includes name the folder
+                final Path parent = file.getParent();
+                final Path group = !Files.exists(parent.resolve("case.json"))
+                        && Files.exists(parent.getParent().resolve("case.json")) ? parent.getParent() : parent;
+                siblings.computeIfAbsent(group, _ -> new TreeMap<>())
+                        .put(group.relativize(file).toString().replace('\\', '/'), read(file));
             }
             for (final Map.Entry<Path, Map<String, String>> files : siblings.entrySet()) {
+                final Set<String> wrong = filesWithErrors(files.getKey());
                 for (final String name : files.getValue().keySet()) {
-                    walks.add(() -> walk(files.getKey().getFileName() + "/" + name, name, files.getValue(), false,
+                    final boolean faulty = loadsOneOf(name, files.getValue(), wrong);
+                    walks.add(() -> walk(files.getKey().getFileName() + "/" + name, name, files.getValue(), faulty,
                             missing, asked));
                 }
             }
@@ -206,7 +218,7 @@ final class ScriptNameSweepTest {
         missing.forEach((lacks, places) -> report.add("\n" + lacks + " " + places.size() + " times, such as "
                 + String.join("\n    ", places.subList(0, Math.min(places.size(), 40)))));
         assertThat(report).isEmpty();
-        assertThat(SKIPPED.get()).as("documents with an unexpected error, left out").isLessThanOrEqualTo(MAX_SKIPPED);
+        assertThat(SKIPPED).as("documents with an unexpected error, left out").hasSizeLessThanOrEqualTo(MAX_SKIPPED);
 
     }
 
@@ -249,12 +261,68 @@ final class ScriptNameSweepTest {
                     }
                     assertThat(fixture.analysis().hover(position, Cancellation.none())).isEqualTo(hover);
                     assertThat(fixture.analysis().definition(position, Cancellation.none())).isEmpty();
-                    assertThat(fixture.analysis().references(position, true, Cancellation.none())).isEmpty();
+                    final List<FileRange> uses = fixture.analysis().references(position, true, Cancellation.none());
+                    if (name.group().startsWith("#define")) {
+                        assertThat(uses).as("the symbol of %s", document.getKey()).contains(
+                                new FileRange(fixture.file(), TextRange.of(name.start(1), name.end(1))));
+                    } else {
+                        assertThat(uses).as("the module of %s", document.getKey()).isEmpty();
+                    }
                 } while (name.find());
             }
         }
         assertThat(missing).isEmpty();
         assertThat(asked).as("names of all documents").isGreaterThan(10);
+    }
+
+    /**
+     * Reports whether loading a file of a case loads one of the faulty files, because it is one or names one.
+     *
+     * @param name the file that is loaded
+     * @param texts texts of the files of the case by name
+     * @param wrong the faulty files
+     * @return {@code true} if a faulty file is part of the load
+     */
+    private static boolean loadsOneOf(@NotNull final String name, @NotNull final Map<String, String> texts,
+                                      @NotNull final Set<String> wrong) {
+        final Set<String> loaded = new HashSet<>();
+        final List<String> open = new ArrayList<>(List.of(name));
+        while (!open.isEmpty()) {
+            final String file = open.removeLast();
+            if (wrong.contains(file)) {
+                return true;
+            }
+            final String text = texts.get(file);
+            if (text != null && loaded.add(file)) {
+                final String folder = file.substring(0, file.lastIndexOf('/') + 1);
+                texts.keySet().stream().filter(other -> {
+                    final String written = other.startsWith(folder) ? other.substring(folder.length()) : other;
+                    return text.contains("'" + written + "'") || text.contains("\"" + written + "\"");
+                }).forEach(open::add);
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Lists the files of a case in which its expected diagnostics have an error.
+     *
+     * @param folder folder of the case
+     * @return the names of the files; a line that names no file means the input of the case
+     * @throws IOException if the expectation cannot be read
+     */
+    @NotNull
+    private static Set<String> filesWithErrors(@NotNull final Path folder) throws IOException {
+        final Path expected = folder.resolve("expected.diagnostics");
+        if (!Files.exists(expected)) {
+            return Set.of();
+        }
+        final Set<String> wrong = new HashSet<>();
+        read(expected).lines().filter(line -> line.startsWith("error ")).forEach(line -> {
+            final Matcher place = ERROR_FILE.matcher(line);
+            wrong.add(place.find() ? place.group(1) : "input.xini");
+        });
+        return wrong;
     }
 
     /**
@@ -287,11 +355,10 @@ final class ScriptNameSweepTest {
             if (!errors.isEmpty()) {
                 assertThat(label.equals("forms") ? errors : List.of()).as("errors of the fixture").isEmpty();
                 if (!faulty) {
-                    SKIPPED.incrementAndGet();
+                    SKIPPED.add(label);
                 }
                 return;
             }
-            final List<TextRange> secrets = secretRanges(analysis, file);
             final Map<Integer, HighlightToken> tokens = new HashMap<>();
             for (final HighlightToken token : analysis.highlights(file, null, Cancellation.none())) {
                 tokens.put(token.start(), token);
@@ -320,16 +387,13 @@ final class ScriptNameSweepTest {
                 if (!declaration && targets.isEmpty()) {
                     lacks.add("definition");
                 }
-                final boolean secret = secrets.stream().anyMatch(range -> range.start() <= start
-                        && start < range.end());
-                if (lacks.isEmpty() && !secret) {
+                if (lacks.isEmpty()) {
                     final String wrong = check(analysis, file, text, token.text(), position, declaration, targets);
                     if (wrong != null) {
                         lacks.add(wrong);
                     }
                 }
-                if (!lacks.isEmpty() && (secret && lacks.size() >= 3 ? "secret" : reason(lacks, token.text(), text,
-                        start)) == null) {
+                if (!lacks.isEmpty() && reason(lacks, token.text(), text, start) == null) {
                     final int line = text.lastIndexOf('\n', start) + 1;
                     missing.computeIfAbsent(lacks + " " + token.parent().kind().name(),
                             _ -> Collections.synchronizedList(new ArrayList<>()))
@@ -377,10 +441,6 @@ final class ScriptNameSweepTest {
         if (lacks.size() < 3) {
             return null;
         }
-        final Matcher write = Pattern.compile("self\\.(\\w+) = ").matcher(line);
-        if (write.find() && text.contains("secret " + write.group(1) + " ")) {
-            return "nothing in a secret script or in a value for a secret key answers";
-        }
         if (before.lastIndexOf("#if false") > before.lastIndexOf("#endif")) {
             return "the diagnostics grey an inactive branch";
         }
@@ -389,31 +449,6 @@ final class ScriptNameSweepTest {
         }
         return symbol
                 ? "a symbol of the conditional directives, which a script only reads" : null;
-    }
-
-    /**
-     * Finds the ranges of the elements that carry the modifier {@code secret}, by the syntax.
-     *
-     * @param analysis the analysis
-     * @param file the document
-     * @return the ranges
-     */
-    @NotNull
-    private static List<TextRange> secretRanges(@NotNull final Analysis analysis, @NotNull final FileId file) {
-        final List<TextRange> ranges = new ArrayList<>();
-        for (final SyntaxNode node : analysis.parse(file, Cancellation.none()).tree().root().descendants()) {
-            for (final SyntaxToken token : node.tokens()) {
-                if (token.text().equals("secret")) {
-                    SyntaxNode owner = node;
-                    while (owner.parent() != null && owner.kind().name().contains("MODIFIER")) {
-                        owner = owner.parent();
-                    }
-                    ranges.add(owner.range());
-                    break;
-                }
-            }
-        }
-        return ranges;
     }
 
     /**

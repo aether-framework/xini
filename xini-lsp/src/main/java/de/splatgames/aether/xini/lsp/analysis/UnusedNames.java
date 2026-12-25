@@ -21,9 +21,12 @@ import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.DiagnosticTag;
 import de.splatgames.aether.nodes.diagnostic.Label;
 import de.splatgames.aether.nodes.diagnostic.Severity;
+import de.splatgames.aether.nodes.diagnostic.suggest.Applicability;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.kind.SyntaxKind;
-import de.splatgames.aether.nodes.pipeline.query.QueryEvaluator;
+import de.splatgames.aether.nodes.pipeline.query.QueryEngine;
 import de.splatgames.aether.nodes.pipeline.query.QueryFailedException;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.SourceId;
@@ -50,6 +53,7 @@ import de.splatgames.aether.xini.script.check.CheckedBody;
 import de.splatgames.aether.xini.script.hir.HirExpr;
 import de.splatgames.aether.xini.script.hir.HirFunction;
 import de.splatgames.aether.xini.script.hir.HirMethod;
+import de.splatgames.aether.xini.script.hir.HirStmt;
 import de.splatgames.aether.xini.script.hir.LocalId;
 import de.splatgames.aether.xini.script.hir.MethodRef;
 import de.splatgames.aether.xini.script.name.ItemKind;
@@ -57,6 +61,9 @@ import de.splatgames.aether.xini.script.name.KeyDefinition;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.ScriptItems;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
+import de.splatgames.aether.xini.script.name.XiniSymbol;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
+import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.item.CheckItemView;
 import de.splatgames.aether.xini.syntax.view.entry.ModifierView;
@@ -116,6 +123,11 @@ final class UnusedNames {
     private static final int POLL_INTERVAL = 1_024;
 
     /**
+     * Characters of a wrong place in which words are looked for.
+     */
+    private static final int MAX_WRONG_TEXT = 200;
+
+    /**
      * A word of source text.
      */
     @NotNull
@@ -128,6 +140,19 @@ final class UnusedNames {
     private static final Pattern UNIT = Pattern.compile("\\p{L}+");
 
     /**
+     * The word that offers a declaration to other files, also where the file is no module yet.
+     */
+    @NotNull
+    private static final Pattern PUBLIC = Pattern.compile("\\bpub\\b");
+
+    /**
+     * The errors of the syntax that leave no doubt where an item ends.
+     */
+    @NotNull
+    private static final Set<XiniScriptSyntaxCodes> CLEAR = Set.of(XiniScriptSyntaxCodes.UNIT_DECLARATION_IN_SCRIPT,
+            XiniScriptSyntaxCodes.MISSING_TAIL_EXPRESSION, XiniScriptSyntaxCodes.AS_CAST);
+
+    /**
      * The load of the check.
      */
     @NotNull
@@ -137,7 +162,7 @@ final class UnusedNames {
      * The query evaluator of the load.
      */
     @NotNull
-    private final QueryEvaluator evaluator;
+    private final QueryEngine evaluator;
 
     /**
      * The root document.
@@ -191,7 +216,7 @@ final class UnusedNames {
      * Stands for everything that the application or the runtime reads.
      */
     @NotNull
-    private final Node root = new Node("", "", Span.of(0, 0, 0), 0);
+    private final Node root = new Node("", "", Span.of(0, 0, 0), Span.of(0, 0, 0));
 
     /**
      * Start offsets of the names that the checker resolved to a local.
@@ -224,6 +249,64 @@ final class UnusedNames {
     private final Map<String, TreeSet<Integer>> unresolved = new HashMap<>();
 
     /**
+     * The words of the file outside of comments, with their places, or {@code null} before the first question.
+     */
+    @Nullable
+    private Map<String, List<Integer>> words;
+
+    /**
+     * The words of the values that are plain text, or {@code null} before the first question.
+     */
+    @Nullable
+    private Set<String> plain;
+
+    /**
+     * Makes the changes that remove variables, or {@code null} before the first one.
+     */
+    @Nullable
+    private UnusedVariables variables;
+
+    /**
+     * The offsets of the words at the places of errors, by word.
+     */
+    @NotNull
+    private final Map<String, List<Integer>> wrong = new HashMap<>();
+
+    /**
+     * The checked bodies of the file.
+     */
+    @NotNull
+    private final List<HirExpr> bodies = new ArrayList<>();
+
+    /**
+     * The {@code impl} blocks of the file by the name of their type.
+     */
+    @NotNull
+    private final Map<String, List<ScriptItems.ImplBlock>> implsOf = new HashMap<>();
+
+    /**
+     * The root of the file's script syntax, or the file's own when it has none.
+     */
+    @NotNull
+    private final SyntaxNode scripts;
+
+    /**
+     * The declarations with a {@code let} by the start of the statement.
+     */
+    @NotNull
+    private final Map<Integer, HirStmt.Let> lets = new HashMap<>();
+
+    /**
+     * Whether the document has an error, so that not everything it uses is known.
+     */
+    private final boolean broken;
+
+    /**
+     * Whether an error leaves open where an item ends.
+     */
+    private final boolean unreadable;
+
+    /**
      * The hints found so far.
      */
     @NotNull
@@ -236,6 +319,12 @@ final class UnusedNames {
     private List<Span> allowed = List.of();
 
     /**
+     * The texts of the other files of the file's module in the load, read on first use.
+     */
+    @Nullable
+    private List<String> siblings;
+
+    /**
      * Steps since the start, for the cancellation polls.
      */
     private int steps;
@@ -245,32 +334,68 @@ final class UnusedNames {
      *
      * @param load load of the check
      * @param document the root document of the load
+     * @param reported the diagnostics of the check that the editor shows
      */
-    private UnusedNames(@NotNull final XiniEditorLoad load, @NotNull final XiniDocument document) {
+    private UnusedNames(@NotNull final XiniEditorLoad load, @NotNull final XiniDocument document,
+                        @NotNull final List<Diagnostic> reported) {
         this.load = load;
         this.evaluator = load.evaluator();
         this.document = document;
         this.file = load.rootFile();
         this.items = this.evaluator.get(XiniScriptQueries.SCRIPT_ITEMS, this.file);
+        final SyntaxTree tree = this.evaluator.get(XiniScriptQueries.SCRIPT_SYNTAX, this.file).tree();
+        this.scripts = (tree == null ? document.syntax() : tree).root();
+        this.broken = hasError(document.unit().id(), reported, false);
+        this.unreadable = this.broken && hasError(document.unit().id(), reported, true);
+        if (this.broken) {
+            this.wrongWords(reported);
+        }
     }
 
     /**
-     * Returns one {@code XINI7202} hint for every name of the root document that nothing uses.
+     * Adds one {@code XINI7202} hint for every name of the root document that nothing uses, and to the warnings about
+     * unused variables the change that removes the variable.
      *
-     * <p>A document with an error gets no hint: what it uses is not known before the error is repaired.
+     * <p>What a document with an error uses is not known before the error is repaired. There, only an item of a
+     * {@code script} block whose name stands nowhere else in the file gets a hint.
      *
      * @param load load of the check
      * @param reported the diagnostics of the check that the editor shows
-     * @return hints at the names, ascending, in the model's unit of the root document
+     * @return the diagnostics, then the hints at the names, ascending, in the model's unit of the root document
      * @throws CancelledException if cancellation is observed
      */
     @NotNull
-    static List<Diagnostic> hints(@NotNull final XiniEditorLoad load, @NotNull final List<Diagnostic> reported) {
-        final XiniDocument document = load.graph().root();
-        if (document == null || hasError(document.unit().id(), reported)) {
-            return List.of();
+    static List<Diagnostic> complete(@NotNull final XiniEditorLoad load, @NotNull final List<Diagnostic> reported) {
+        final XiniDocument document = load.own();
+        if (document == null) {
+            return reported;
         }
-        return new UnusedNames(load, document).run();
+        final UnusedNames names = new UnusedNames(load, document, reported);
+        final List<Diagnostic> hints = names.run();
+        final List<Diagnostic> complete = new ArrayList<>(reported.size() + hints.size());
+        for (final Diagnostic diagnostic : reported) {
+            names.poll();
+            complete.add(names.removable(diagnostic));
+        }
+        complete.addAll(hints);
+        return complete;
+    }
+
+    /**
+     * Reports whether an error has one sure repair, as a forgotten semicolon at the end of a line has.
+     *
+     * <p>Such an error leaves no doubt either where the item ends.
+     *
+     * @param diagnostic the error
+     * @return whether a tool may repair it without a question
+     */
+    private static boolean isSure(@NotNull final Diagnostic diagnostic) {
+        for (final Suggestion suggestion : diagnostic.suggestions()) {
+            if (suggestion.applicability() == Applicability.MACHINE_APPLICABLE) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -278,11 +403,15 @@ final class UnusedNames {
      *
      * @param unit the unit of the document
      * @param reported the diagnostics
+     * @param syntax whether only an error counts that leaves open where an item ends
      * @return whether one is an error in the document or an error without a place
      */
-    private static boolean hasError(@NotNull final SourceId unit, @NotNull final List<Diagnostic> reported) {
+    static boolean hasError(@NotNull final SourceId unit, @NotNull final List<Diagnostic> reported,
+                            final boolean syntax) {
         for (final Diagnostic diagnostic : reported) {
-            if (diagnostic.severity().compareTo(Severity.ERROR) < 0) {
+            if (diagnostic.severity().compareTo(Severity.ERROR) < 0
+                    || syntax && (!(diagnostic.code() instanceof final XiniScriptSyntaxCodes code)
+                    || CLEAR.contains(code) || isSure(diagnostic))) {
                 continue;
             }
             if (diagnostic.labels().isEmpty()) {
@@ -308,7 +437,7 @@ final class UnusedNames {
      */
     @NotNull
     static List<Span> allowedItems(@NotNull final XiniEditorLoad load) {
-        final XiniDocument document = load.graph().root();
+        final XiniDocument document = load.own();
         if (document == null) {
             return List.of();
         }
@@ -369,20 +498,231 @@ final class UnusedNames {
             this.unitsOf(token, scripts == null);
         }
         this.inactiveText();
-        this.parameters(tree);
         this.reach();
-        for (final Node node : this.nodes) {
-            if (!node.used) {
-                this.hint(node.phrase, node.name, node.nameSpan);
+        if (this.broken) {
+            for (final Node node : this.nodes) {
+                if (!node.used && node.isItem && !this.isWritten(node.name, List.of(node.span))) {
+                    this.hint(node.phrase, node.name, node.nameSpan, this.unreadable ? null : this.removal(node));
+                }
             }
-        }
-        for (final Node node : imports) {
-            if (!node.used) {
-                this.hint(node.phrase, node.name, node.nameSpan);
+        } else {
+            this.parameters(tree);
+            this.users();
+            for (final Node node : this.nodes) {
+                if (!node.used) {
+                    this.hint(node.phrase, node.name, node.nameSpan, this.removal(node));
+                }
+            }
+            for (final Node node : imports) {
+                if (!node.used && !this.isWritten(node.name, List.of(node.span))) {
+                    this.hint(node.phrase, node.name, node.nameSpan, TextFixes.certain(
+                            "Remove unused import `" + node.name + "`",
+                            SourceRemoval.of(this.document.unit().text().asString(), List.of(node.span))
+                                    .toArray(TextEdit[]::new)));
+                }
             }
         }
         this.hints.sort(Comparator.comparingInt(hint -> hint.labels().getFirst().span().start()));
         return this.hints;
+    }
+
+    /**
+     * Reports whether a name stands somewhere else in the file, also where it is only plain text: it can be a script
+     * that lost its braces.
+     *
+     * @param name the name
+     * @param own the places that do not count
+     * @return {@code true} if the name stands outside of comments and of the places
+     */
+    private boolean isWritten(@NotNull final String name, @NotNull final List<Span> own) {
+        if (this.words == null) {
+            this.words = new HashMap<>();
+            for (final SyntaxToken token : this.document.syntax().root().descendantTokens()) {
+                final Matcher matcher = WORD.matcher(token.text());
+                while (matcher.find()) {
+                    this.poll();
+                    this.words.computeIfAbsent(ScriptIdentifiers.normalize(matcher.group()), _ -> new ArrayList<>())
+                            .add(token.span().start() + matcher.start());
+                }
+            }
+        }
+        for (final int place : this.words.getOrDefault(name, List.of())) {
+            this.poll();
+            if (own.stream().noneMatch(span -> span.start() <= place && place < span.end())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Remembers for every declaration which others name it, unused ones included.
+     */
+    private void users() {
+        for (final Node node : this.nodes) {
+            for (final Node target : node.uses) {
+                this.poll();
+                if (target != node) {
+                    target.users.add(node);
+                }
+            }
+        }
+    }
+
+    /**
+     * Makes the change that removes an unused declaration.
+     *
+     * <p>A type goes with its {@code impl} blocks. There is no change when another declaration names the removed one,
+     * even if nothing uses that one either, because it would no longer load.
+     *
+     * @param node the declaration
+     * @return the change, or {@code null} when the rest of the file could need the declaration
+     */
+    @Nullable
+    private Suggestion removal(@NotNull final Node node) {
+        final String front = this.document.unit().text().asString().substring(node.span.start(), node.nameSpan.start());
+        if (PUBLIC.matcher(front).find()) {
+            return null;
+        }
+        final Set<Node> removed = new HashSet<>(Set.of(node));
+        final List<Span> spans = new ArrayList<>(List.of(node.span));
+        if (node.isItem && (node.phrase.equals(ItemKind.STRUCT.phrase())
+                || node.phrase.equals(ItemKind.ENUM.phrase()))) {
+            for (final ScriptItems.ImplBlock block : this.implsOf.getOrDefault(node.name, List.of())) {
+                spans.add(block.span());
+                for (final ScriptItems.Method method : block.methods()) {
+                    final Node member = this.byStart.get(method.span().start());
+                    if (member != null) {
+                        removed.add(member);
+                    }
+                }
+            }
+        }
+        for (final Node each : removed) {
+            this.poll();
+            if (each.used || !removed.containsAll(each.users)) {
+                return null;
+            }
+        }
+        if (node.owner == null && this.isPlainText(node.name) || this.isMeant(node.name, spans)) {
+            return null;
+        }
+        final List<TextEdit> edits = SourceRemoval.of(this.document.unit().text().asString(), spans);
+        return edits.isEmpty() ? null : TextFixes.likely("Remove unused " + node.phrase + " `" + node.name + "`",
+                edits.toArray(TextEdit[]::new));
+    }
+
+    /**
+     * Reports whether a misspelled name in an error can stand for a declaration, which is then only seemingly unused.
+     *
+     * @param name the name of the declaration
+     * @param own the places that go with it
+     * @return whether an error elsewhere stands at a word like it
+     */
+    private boolean isMeant(@NotNull final String name, @NotNull final List<Span> own) {
+        for (final Map.Entry<String, List<Integer>> word : this.wrong.entrySet()) {
+            this.poll();
+            if (!TextFixes.nearest(word.getKey(), List.of(name)).isEmpty() && word.getValue().stream()
+                    .anyMatch(place -> own.stream().noneMatch(span -> span.start() <= place && place < span.end()))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Collects the words at the places of the errors in the file.
+     *
+     * @param reported the diagnostics of the load
+     */
+    private void wrongWords(@NotNull final List<Diagnostic> reported) {
+        final String text = this.document.unit().text().asString();
+        for (final Diagnostic diagnostic : reported) {
+            this.poll();
+            final Span span = diagnostic.anchorSpan();
+            if (diagnostic.severity().compareTo(Severity.ERROR) < 0 || span == null
+                    || !span.unit().equals(this.document.unit().id())) {
+                continue;
+            }
+            final Matcher matcher = WORD.matcher(text).region(span.start(),
+                    Math.min(span.end(), span.start() + MAX_WRONG_TEXT));
+            while (matcher.find()) {
+                this.wrong.computeIfAbsent(ScriptIdentifiers.normalize(matcher.group()), _ -> new ArrayList<>())
+                        .add(matcher.start());
+            }
+        }
+    }
+
+    /**
+     * Reports whether a name stands in a value that is plain text, which can be a script that lost its braces.
+     *
+     * @param name the name
+     * @return whether a plain value has the word
+     */
+    private boolean isPlainText(@NotNull final String name) {
+        if (this.plain == null) {
+            this.plain = new HashSet<>();
+            for (final SyntaxToken token : this.document.syntax().root().descendantTokens()) {
+                this.poll();
+                if (token.kind().equals(XiniKind.BARE_VALUE.kind())) {
+                    final Matcher matcher = WORD.matcher(token.text());
+                    while (matcher.find()) {
+                        this.poll();
+                        this.plain.add(ScriptIdentifiers.normalize(matcher.group()));
+                    }
+                }
+            }
+        }
+        return this.plain.contains(name);
+    }
+
+    /**
+     * Adds to a warning about an unused variable the change that removes the variable, as its first one.
+     *
+     * @param diagnostic a diagnostic of the check
+     * @return the diagnostic, with the change when it is such a warning and nothing else needs the variable
+     */
+    @NotNull
+    private Diagnostic removable(@NotNull final Diagnostic diagnostic) {
+        final Span span = diagnostic.anchorSpan();
+        if (!"XINI2801".equals(String.valueOf(diagnostic.code())) || span == null
+                || !diagnostic.tags().contains(DiagnosticTag.UNNECESSARY)
+                || !span.unit().equals(this.document.unit().id()) || this.unreadable
+                || this.isMeant(ScriptIdentifiers.normalize(this.document.unit().text().asString()
+                        .substring(span.start(), span.end())), List.of(span))) {
+            return diagnostic;
+        }
+        if (this.variables == null) {
+            this.variables = new UnusedVariables(this.document.unit().text().asString(), this.scripts, this.lets,
+                    this::poll);
+        }
+        final Suggestion removal = this.variables.removal(span);
+        if (removal == null) {
+            return diagnostic;
+        }
+        final List<Suggestion> suggestions = new ArrayList<>(List.of(removal));
+        suggestions.addAll(diagnostic.suggestions());
+        return diagnostic.withSuggestions(suggestions);
+    }
+
+    /**
+     * Collects the checked bodies of a document.
+     *
+     * @param load a load with a document
+     * @return the bodies of its items, methods, keys and section functions; empty when nothing was read
+     */
+    @NotNull
+    static List<HirExpr> bodies(@NotNull final XiniEditorLoad load) {
+        final XiniDocument document = load.own();
+        if (document == null) {
+            return List.of();
+        }
+        final UnusedNames names = new UnusedNames(load, document, List.of());
+        if (names.evaluator.get(XiniScriptQueries.SCRIPT_SYNTAX, names.file).tree() != null) {
+            names.blockBodies();
+            names.sectionBodies(names.scripts);
+        }
+        return names.bodies;
     }
 
     /**
@@ -397,17 +737,21 @@ final class UnusedNames {
             if (!declaration.isAccepted() || !kind.mayBePublic()) {
                 continue;
             }
-            final Node node = this.declare(kind.phrase(), declaration.symbol().name().text(), declaration.nameSpan(),
-                    declaration.span(), declaration.isPublic());
+            final String name = declaration.symbol().name().text();
+            final Node node = this.declare(kind.phrase(), name, declaration.nameSpan(),
+                    declaration.span(), declaration.isPublic() || this.isNamedBySibling(name));
+            node.isItem = true;
             this.named.computeIfAbsent(node.name, _ -> new ArrayList<>()).add(node);
         }
         for (final ScriptItems.ImplBlock block : this.items.impls()) {
             final String owner = block.typeName().text();
+            this.implsOf.computeIfAbsent(owner, _ -> new ArrayList<>()).add(block);
             for (final ScriptItems.Method method : block.methods()) {
                 this.poll();
                 // another file can get a value of a private type from a public function and call its methods
                 final Node node = this.declare(method.hasSelf() ? "method" : "associated function",
-                        method.name().text(), method.nameSpan(), method.span(), exports);
+                        method.name().text(), method.nameSpan(), method.span(),
+                        exports || this.isNamedBySibling(method.name().text()));
                 node.owner = owner;
                 this.methods.computeIfAbsent(node.name, _ -> new ArrayList<>()).add(node);
             }
@@ -423,7 +767,8 @@ final class UnusedNames {
                 .declarations()) {
             this.poll();
             final Node node = this.declare(ItemKind.QUANTITY.phrase(), ScriptIdentifiers.normalize(quantity.name()),
-                    quantity.nameSpan(), quantity.span(), module && quantity.isPublic());
+                    quantity.nameSpan(), quantity.span(),
+                    module && (quantity.isPublic() || this.isNamedBySibling(quantity.name())));
             this.named.computeIfAbsent(node.name, _ -> new ArrayList<>()).add(node);
             this.unitsOf(quantity, node);
         }
@@ -444,23 +789,25 @@ final class UnusedNames {
                 continue;
             }
             final Span span = use.aliasSpan() == null ? use.nameSpan() : use.aliasSpan();
-            final Node node = new Node("import", use.localName().text(), span, use.span().end());
+            final Node node = new Node("import", use.localName().text(), span, use.span());
             node.imported = true;
             node.used = node.name.startsWith("_");
             imports.add(node);
             this.named.computeIfAbsent(node.name, _ -> new ArrayList<>()).add(node);
-            final ResourceId target = this.evaluator.get(XiniModelQueries.MODULE_TABLE, this.load.key())
-                    .find(use.module());
-            final QuantityDeclaration quantity = target == null ? null : this.evaluator.get(
-                    XiniModelQueries.QUANTITY_TYPES, new FileKey(this.load.key(), target)).find(name);
-            if (quantity != null) {
-                this.unitsOf(quantity, node);
+            for (final ResourceId target : this.evaluator.get(XiniModelQueries.MODULE_TABLE, this.load.key())
+                    .filesOf(use.module())) {
+                final QuantityDeclaration quantity = this.evaluator.get(
+                        XiniModelQueries.QUANTITY_TYPES, new FileKey(this.load.key(), target)).find(name);
+                if (quantity != null) {
+                    this.unitsOf(quantity, node);
+                    break;
+                }
             }
         }
         for (final ScriptItems.PreludeUse use : this.items.preludeUses()) {
             this.poll();
             final Span span = use.aliasSpan() == null ? use.nameSpan() : use.aliasSpan();
-            final Node node = new Node("import", use.localName().text(), span, use.span().end());
+            final Node node = new Node("import", use.localName().text(), span, use.span());
             node.imported = true;
             node.used = node.name.startsWith("_");
             imports.add(node);
@@ -482,7 +829,7 @@ final class UnusedNames {
     @NotNull
     private Node declare(@NotNull final String phrase, @NotNull final String name, @NotNull final Span nameSpan,
                          @NotNull final Span span, final boolean used) {
-        final Node node = new Node(phrase, name, nameSpan, span.end());
+        final Node node = new Node(phrase, name, nameSpan, span);
         if (used || name.startsWith("_")) {
             this.root.uses.add(node);
         }
@@ -529,8 +876,11 @@ final class UnusedNames {
         }
         for (final ScriptItems.ImplBlock block : this.items.impls()) {
             final String owner = block.typeName().text();
-            final ScriptItems.Declaration type = this.items.find(owner, XiniNamespace.TYPE);
-            if (type == null || type.symbol().kind() != ItemKind.STRUCT && type.symbol().kind() != ItemKind.ENUM) {
+            final ScriptItems.Declaration local = this.items.find(owner, XiniNamespace.TYPE);
+            // the type may be declared by another file of the module
+            final XiniSymbol.Item type = local != null ? local.symbol() : this.evaluator
+                    .get(XiniScriptQueries.SCOPES, this.file.load()).implTarget(this.file.resource(), owner);
+            if (type == null || type.kind() != ItemKind.STRUCT && type.kind() != ItemKind.ENUM) {
                 continue;
             }
             for (final ScriptItems.Method method : block.methods()) {
@@ -608,6 +958,8 @@ final class UnusedNames {
             return;
         }
         final BodyUses uses = BodyUses.of(body, this.localNames, this.calls, this::poll);
+        this.lets.putAll(uses.lets());
+        this.bodies.add(body);
         this.functions.put(span.start(), new Parameters(uses, parameters));
         for (final HirExpr.Closure closure : uses.closures()) {
             this.closures.put(closure.span(), new Parameters(uses, closure.parameters()));
@@ -886,7 +1238,7 @@ final class UnusedNames {
     @NotNull
     private Node ownerOf(final int offset) {
         final Map.Entry<Integer, Node> entry = this.byStart.floorEntry(offset);
-        return entry != null && offset < entry.getValue().end ? entry.getValue() : this.root;
+        return entry != null && offset < entry.getValue().span.end() ? entry.getValue() : this.root;
     }
 
     /**
@@ -981,7 +1333,7 @@ final class UnusedNames {
         final TreeSet<Integer> written = this.unresolved.get(name);
         final Integer next = written == null ? null : written.ceiling(span.start());
         if (next == null || next >= span.end()) {
-            this.hint("parameter", name, token.span());
+            this.hint("parameter", name, token.span(), null);
         }
     }
 
@@ -991,18 +1343,87 @@ final class UnusedNames {
      * @param phrase what is unused
      * @param name its name
      * @param span the span of the name
+     * @param removal the change that removes it, or {@code null} where nothing is offered
      */
-    private void hint(@NotNull final String phrase, @NotNull final String name, @NotNull final Span span) {
+    private void hint(@NotNull final String phrase, @NotNull final String name, @NotNull final Span span,
+                      @Nullable final Suggestion removal) {
         for (final Span allowed : this.allowed) {
             if (allowed.contains(span)) {
                 return;
             }
         }
-        this.hints.add(Diagnostic.builder(XiniLspCodes.UNUSED_NAME,
+        final Diagnostic.Builder hint = Diagnostic.builder(XiniLspCodes.UNUSED_NAME,
                         XiniLspCodes.UNUSED_NAME.message(Arg.text("what", phrase + " `" + name + "`")))
                 .primary(span, null)
-                .tag(DiagnosticTag.UNNECESSARY)
-                .build());
+                .tag(DiagnosticTag.UNNECESSARY);
+        if (removal != null) {
+            final Diagnostic.Builder _ = hint.suggest(removal);
+        }
+        this.hints.add(hint.build());
+    }
+
+    /**
+     * Reports whether another file of the file's module writes a name.
+     *
+     * <p>The files of one module see each other's items without {@code pub}, so an item that a sibling names may be
+     * used there. Only the siblings that the load read count: a part read through the door of its module has them all,
+     * a file read alone has none. A word is enough, as a comment or a string that holds it only keeps a hint away.
+     *
+     * @param name the name of an item
+     * @return whether a sibling holds it as a word
+     */
+    private boolean isNamedBySibling(@NotNull final String name) {
+        List<String> texts = this.siblings;
+        if (texts == null) {
+            texts = new ArrayList<>();
+            for (final ResourceId sibling : ModuleDoors.siblings(this.load, this.file.resource())) {
+                final XiniDocument other = this.load.graph().find(sibling);
+                if (other != null) {
+                    texts.add(other.text());
+                }
+            }
+            this.siblings = texts;
+        }
+        for (final String text : texts) {
+            this.poll();
+            if (isWord(text, name)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Reports whether a text holds a name as a whole word of a script.
+     *
+     * @param text the text
+     * @param name the name
+     * @return whether an occurrence has no letter, digit or underscore on either side
+     */
+    private static boolean isWord(@NotNull final String text, @NotNull final String name) {
+        if (name.isEmpty()) {
+            return false;
+        }
+        int at = text.indexOf(name);
+        while (at >= 0) {
+            final int end = at + name.length();
+            if ((at == 0 || !isNamePart(text.charAt(at - 1)))
+                    && (end == text.length() || !isNamePart(text.charAt(end)))) {
+                return true;
+            }
+            at = text.indexOf(name, at + 1);
+        }
+        return false;
+    }
+
+    /**
+     * Reports whether a character may stand inside a name.
+     *
+     * @param character the character
+     * @return whether it is a letter, a digit or an underscore
+     */
+    private static boolean isNamePart(final char character) {
+        return Character.isLetterOrDigit(character) || character == '_';
     }
 
     /**
@@ -1093,15 +1514,27 @@ final class UnusedNames {
         private final Span nameSpan;
 
         /**
-         * Where the declaration ends.
+         * The span of the whole declaration.
          */
-        private final int end;
+        @NotNull
+        private final Span span;
 
         /**
          * The declarations that the text of this one uses.
          */
         @NotNull
         private final Set<Node> uses = new HashSet<>();
+
+        /**
+         * The declarations whose text uses this one.
+         */
+        @NotNull
+        private final Set<Node> users = new HashSet<>();
+
+        /**
+         * Whether this is an item of a {@code script} block and neither a method nor a quantity type.
+         */
+        private boolean isItem;
 
         /**
          * The type that a method belongs to, or {@code null}.
@@ -1125,14 +1558,14 @@ final class UnusedNames {
          * @param phrase what is declared
          * @param name its normalized name
          * @param nameSpan the span of the name
-         * @param end where the declaration ends
+         * @param span the span of the whole declaration
          */
         private Node(@NotNull final String phrase, @NotNull final String name, @NotNull final Span nameSpan,
-                     final int end) {
+                     @NotNull final Span span) {
             this.phrase = phrase;
             this.name = name;
             this.nameSpan = nameSpan;
-            this.end = end;
+            this.span = span;
         }
     }
 

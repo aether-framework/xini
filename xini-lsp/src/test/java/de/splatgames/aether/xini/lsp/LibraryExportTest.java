@@ -18,6 +18,8 @@ package de.splatgames.aether.xini.lsp;
 
 import de.splatgames.aether.nodes.ide.highlight.HighlightKind;
 import de.splatgames.aether.nodes.ide.highlight.HighlightModifier;
+import de.splatgames.aether.nodes.json.Json;
+import de.splatgames.aether.nodes.json.JsonObject;
 import de.splatgames.aether.xini.model.library.LibraryPart;
 import de.splatgames.aether.xini.model.library.LibraryTexts;
 import org.jetbrains.annotations.NotNull;
@@ -78,8 +80,8 @@ final class LibraryExportTest {
         }
         final String version = XiniServer.SERVER_VERSION;
         assertThat(files.get("xini-library/modules.txt")).isEqualTo("xini:prelude\t" + version + "\tprelude\n"
-                + "xini:clock\t" + version + "\tclock.xini\nxini:env\t" + version + "\tenv.xini\n"
-                + "xini:random\t" + version + "\trandom.xini\n");
+                + "xini:clock\t" + version + "\tclock\nxini:env\t" + version + "\tenv\n"
+                + "xini:random\t" + version + "\trandom\n");
     }
 
     @Test
@@ -99,14 +101,31 @@ final class LibraryExportTest {
     @DisplayName("the index of the clock names its functions, links and descriptions")
     void clockRecords(@NotNull @TempDir final Path temp) throws IOException {
         LibraryExport.main(new String[] {temp.toString()});
-        final String text = Files.readString(temp.resolve("xini-library/clock.xini"));
-        final List<String> lines = Files.readAllLines(temp.resolve("xini-library-index/clock.txt"));
+        final String text = Files.readString(temp.resolve("xini-library/clock/time.xini"));
+        final List<String> lines = Files.readAllLines(temp.resolve("xini-library-index/clock/time.txt"));
         final int now = text.indexOf("fn now(") + 3;
         final int see = text.indexOf("@see now") + 5;
         assertThat(lines).contains("t\t" + now + '\t' + (now + 3) + "\tfunction\tdeclaration,defaultLibrary",
-                "l\t" + see + '\t' + (see + 3) + "\txini:clock\t" + now + '\t' + (now + 3));
+                "l\t" + see + '\t' + (see + 3) + "\txini:clock/time\t" + now + '\t' + (now + 3));
         assertThat(lines).contains("h\t" + now + '\t' + (now + 3) + "\t1").anyMatch(line -> line.startsWith(
-                "d\t1\t```xini\\npub fn now() -> offsetdatetime\\n```\\n\\nReturns the current date"));
+                "d\t1\t{\"kind\":\"function\",\"place\":{\"text\":\"xini:clock › time\",")
+                && line.contains("\"signature\":{\"text\":\"pub fn now() -> offsetdatetime\",")
+                && line.contains("\"text\":\"Returns the current date"));
+    }
+
+    @Test
+    @DisplayName("the index of a module text links the functions in the other files of the module")
+    void moduleRecords(@NotNull @TempDir final Path temp) throws IOException {
+        LibraryExport.main(new String[] {temp.toString()});
+        final String module = Files.readString(temp.resolve("xini-library/clock/module.xini"));
+        final String time = Files.readString(temp.resolve("xini-library/clock/time.xini"));
+        final int now = module.indexOf("[now]") + 1;
+        final int millis = module.indexOf("[unix_millis]") + 1;
+        final int toNow = time.indexOf("fn now(") + 3;
+        final int toMillis = time.indexOf("fn unix_millis(") + 3;
+        assertThat(Files.readAllLines(temp.resolve("xini-library-index/clock/module.txt"))).contains(
+                "l\t" + now + '\t' + (now + 3) + "\txini:clock/time\t" + toNow + '\t' + (toNow + 3),
+                "l\t" + millis + '\t' + (millis + 11) + "\txini:clock/time\t" + toMillis + '\t' + (toMillis + 11));
     }
 
     @Test
@@ -141,7 +160,7 @@ final class LibraryExportTest {
         final String index = files.get("xini-library-index/" + path + ".txt");
         assertThat(index).as(path).endsWith("\n").doesNotContain("\r");
         final String[] lines = index.split("\n");
-        assertThat(lines[0]).isEqualTo("xini-library-index\t1\t" + text.length() + '\t' + text.hashCode());
+        assertThat(lines[0]).isEqualTo("xini-library-index\t2\t" + text.length() + '\t' + text.hashCode());
         final Map<String, Integer> ends = new TreeMap<>(Map.of("t", 0, "l", 0, "h", 0));
         int descriptions = 0;
         int links = 0;
@@ -151,7 +170,8 @@ final class LibraryExportTest {
             if (fields[0].equals("d")) {
                 assertThat(fields).as(at).hasSize(3);
                 assertThat(Integer.parseInt(fields[1])).as(at).isEqualTo(descriptions++);
-                assertThat(fields[2].replaceAll("\\\\[\\\\nt]", "")).as(at).isNotEmpty().doesNotContain("\\");
+                assertThat(Json.parse(fields[2])).as(at).isInstanceOf(JsonObject.class);
+                assertThat(fields[2]).as(at).startsWith("{\"kind\":\"").contains("\"place\":{\"text\":\"xini:");
                 continue;
             }
             final int start = Integer.parseInt(fields[1]);

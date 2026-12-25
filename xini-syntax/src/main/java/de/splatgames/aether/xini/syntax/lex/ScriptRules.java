@@ -21,10 +21,12 @@ import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.kind.SyntaxKind;
 import de.splatgames.aether.nodes.lex.CharClass;
 import de.splatgames.aether.nodes.lex.LexContext;
+import de.splatgames.aether.nodes.lex.Lexer;
 import de.splatgames.aether.nodes.lex.TextChecks;
 import de.splatgames.aether.nodes.lex.TokenFlags;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
+import de.splatgames.aether.xini.syntax.internal.DirectiveNames;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.kind.XiniKindSets;
 import org.jetbrains.annotations.NotNull;
@@ -43,6 +45,13 @@ import java.util.Locale;
  * @since 0.1.0
  */
 final class ScriptRules {
+
+    /**
+     * Most characters behind a semicolon that are read to find the end of the line.
+     *
+     * @since 0.2.0
+     */
+    private static final int MAX_LINE_LOOK_AHEAD = 256;
 
     /**
      * Contains the two script blank units.
@@ -109,12 +118,21 @@ final class ScriptRules {
     private final boolean library;
 
     /**
+     * Lexer without recovery that tells whether an open form closes, or {@code null} when no form ends early.
+     */
+    @Nullable
+    private final Lexer unrecovered;
+
+    /**
      * Creates the script token rules of one lexer.
      *
      * @param library whether the attributes of library files are accepted
+     * @param unrecovered lexer without recovery that tells whether an open form closes, or {@code null} when no form
+     *         ends early
      */
-    ScriptRules(final boolean library) {
+    ScriptRules(final boolean library, @Nullable final Lexer unrecovered) {
         this.library = library;
+        this.unrecovered = unrecovered;
     }
 
     /**
@@ -136,15 +154,28 @@ final class ScriptRules {
                     || frame.region() == XiniMode.Script.Region.LINE_BODY) && frame.depth() == 0) {
                 if (frame.region() == XiniMode.Script.Region.LINE_BODY) {
                     this.checkContinuation(cx);
+                } else if (MissingOpener.opens(cx, XiniMode.Script.Region.BLOCK, frame, this.unrecovered)) {
+                    return XiniKind.NEWLINE;
                 }
                 cx.flag(XiniLexer.REGION_END);
                 leaveFrame(cx);
+            } else if (MissingCloser.before(cx, frame, this.unrecovered)) {
+                XiniRules.cut(cx);
             }
             return XiniKind.NEWLINE;
         }
         if (BLANK.contains(current)) {
             cx.eatWhile(BLANK);
             return XiniKind.WHITESPACE;
+        }
+        if (current == '\\' && cx.peek(1) == '{' && frame.region() == XiniMode.Script.Region.INTERPOLATION
+                && !cx.modes().isBase()) {
+            // the next interpolation of the same text begins, so the brace of this one is missing
+            cx.flag(XiniLexer.REGION_CUT);
+            leaveFrame(cx);
+            if (cx.mode() instanceof final XiniMode.Template around) {
+                return this.template(cx, around);
+            }
         }
         if (current == '"') {
             return cx.lookingAt("\"\"\"") ? this.textBlock(cx) : this.string(cx);
@@ -178,13 +209,17 @@ final class ScriptRules {
         }
         if (current == '#') {
             cx.eatWhile(LINE_BODY);
-            final Diagnostic diagnostic = Diagnostic.builder(XiniScriptSyntaxCodes.HASH_IN_SCRIPT,
+            final Diagnostic.Builder report = Diagnostic.builder(XiniScriptSyntaxCodes.HASH_IN_SCRIPT,
                             XiniScriptSyntaxCodes.HASH_IN_SCRIPT.message())
-                    .primary(cx.unit().span(cx.tokenStart(), cx.tokenStart() + 1), null)
-                    .suggestReplace(cx.unit().span(cx.tokenStart(), cx.tokenStart() + 1), "//",
-                            "script comments start with two slashes")
-                    .build();
-            cx.report(diagnostic);
+                    .primary(cx.unit().span(cx.tokenStart(), cx.tokenStart() + 1), null);
+            // a directive that stands in a script is no comment that lost its slashes
+            if (DirectiveNames.recognize(cx.text(), cx.tokenStart(), cx.offset()) < 0
+                    && DirectiveNames.nearMiss(cx.text(), cx.tokenStart(), cx.offset()) < 0) {
+                final Diagnostic.Builder _ = report.suggestReplace(
+                        cx.unit().span(cx.tokenStart(), cx.tokenStart() + 1), "//",
+                        "script comments start with two slashes");
+            }
+            cx.report(report.build());
             cx.flag(TokenFlags.MALFORMED);
             return XiniKind.ERROR_TOKEN;
         }
@@ -410,7 +445,8 @@ final class ScriptRules {
                 }
             }
             cx.error(XiniScriptSyntaxCodes.UNTERMINATED_LITERAL,
-                    XiniScriptSyntaxCodes.UNTERMINATED_LITERAL.message(), opening, opening + 2);
+                    XiniScriptSyntaxCodes.UNTERMINATED_LITERAL.message(Arg.text("what", "comment")),
+                    opening, opening + 2);
             cx.flag(TokenFlags.UNTERMINATED);
             return XiniKind.BLOCK_COMMENT;
         }
@@ -636,8 +672,19 @@ final class ScriptRules {
     private XiniKind unterminated(@NotNull final LexContext cx, final int opening, final int length,
                                   @NotNull final XiniKind kind) {
         cx.error(XiniScriptSyntaxCodes.UNTERMINATED_LITERAL,
-                XiniScriptSyntaxCodes.UNTERMINATED_LITERAL.message(), opening, opening + length);
+                XiniScriptSyntaxCodes.UNTERMINATED_LITERAL.message(Arg.text("what", "string")),
+                opening, opening + length);
         cx.flag(TokenFlags.UNTERMINATED);
+        if (length == 1 && cx.mode() instanceof final XiniMode.Script frame
+                && frame.region() == XiniMode.Script.Region.INTERPOLATION) {
+            // the quote was most likely the end of the text around an interpolation without its brace
+            cx.flag(XiniLexer.REGION_CUT);
+            leaveFrame(cx);
+            if (cx.mode() instanceof final XiniMode.Template around
+                    && around.form() == XiniMode.Template.Form.STRING) {
+                leaveFrame(cx);
+            }
+        }
         return kind;
     }
 
@@ -666,7 +713,8 @@ final class ScriptRules {
             }
         }
         cx.error(XiniScriptSyntaxCodes.UNTERMINATED_LITERAL,
-                XiniScriptSyntaxCodes.UNTERMINATED_LITERAL.message(), start, cx.offset());
+                XiniScriptSyntaxCodes.UNTERMINATED_LITERAL.message(Arg.text("what", "string")),
+                start, cx.offset());
         cx.flag(TokenFlags.UNTERMINATED);
         leaveFrame(cx);
         return XiniKind.TEMPLATE_TEXT;
@@ -695,7 +743,8 @@ final class ScriptRules {
                 cx.advance();
             } else {
                 cx.error(XiniScriptSyntaxCodes.UNTERMINATED_LITERAL,
-                        XiniScriptSyntaxCodes.UNTERMINATED_LITERAL.message(), start, cx.offset());
+                        XiniScriptSyntaxCodes.UNTERMINATED_LITERAL.message(Arg.text("what", "string")),
+                        start, cx.offset());
                 cx.flag(TokenFlags.UNTERMINATED);
                 return XiniKind.TEMPLATE_TEXT;
             }
@@ -768,15 +817,50 @@ final class ScriptRules {
         } else if ((current == ')' || current == ']') && this.countsBrackets(frame)) {
             this.changeDepth(frame, cx, -1);
         } else if (current == '=' && frame.region() == XiniMode.Script.Region.HEAD && frame.depth() == 0) {
-            cx.replace(new XiniMode.Script(XiniMode.Script.Region.LINE_BODY, 0));
+            cx.replace(frame.with(XiniMode.Script.Region.LINE_BODY, 0));
         } else if (current == ';' && frame.region() == XiniMode.Script.Region.LINE_BODY && frame.depth() == 0) {
             cx.error(XiniScriptSyntaxCodes.SEMICOLON_IN_LINE_BODY,
-                    XiniScriptSyntaxCodes.SEMICOLON_IN_LINE_BODY.message());
+                    XiniScriptSyntaxCodes.SEMICOLON_IN_LINE_BODY.message(Arg.text("problem", endsLine(cx)
+                            ? "is not needed here; remove it"
+                            : "is not allowed here; put several statements in `{ }`")));
             cx.flag(TokenFlags.MALFORMED);
         } else if (current == '.' && isAsciiDigit(cx.peek())) {
             cx.push(new XiniMode.TupleIndex());
         }
         return kind;
+    }
+
+    /**
+     * Reports whether nothing but blanks, comments and further semicolons follows on the line.
+     *
+     * <p>A comment that goes over the end of the line ends it. The look-ahead is bounded, because a line can consist of
+     * semicolons only and each of them asks.
+     *
+     * @param cx active lexer context
+     * @return whether the line, or the file, ends here; {@code false} when that is further away than the bound
+     */
+    private static boolean endsLine(@NotNull final LexContext cx) {
+        int comments = 0;
+        for (int ahead = 0; ahead < MAX_LINE_LOOK_AHEAD; ahead++) {
+            final int next = cx.peek(ahead);
+            if (next == -1 || next == '\n' || next == '\r') {
+                return true;
+            }
+            if (next == '/' && cx.peek(ahead + 1) == '*') {
+                comments++;
+                ahead++;
+            } else if (comments > 0) {
+                if (next == '*' && cx.peek(ahead + 1) == '/') {
+                    comments--;
+                    ahead++;
+                }
+            } else if (next == '/' && cx.peek(ahead + 1) == '/') {
+                return true;
+            } else if (next != ' ' && next != '\t' && next != ';') {
+                return false;
+            }
+        }
+        return false;
     }
 
     /**
@@ -802,7 +886,7 @@ final class ScriptRules {
      */
     private void openBrace(@NotNull final XiniMode.Script frame, @NotNull final LexContext cx) {
         if (frame.region() == XiniMode.Script.Region.HEAD && frame.depth() == 0) {
-            cx.replace(new XiniMode.Script(XiniMode.Script.Region.BLOCK, 1));
+            cx.replace(frame.with(XiniMode.Script.Region.BLOCK, 1));
         } else {
             this.changeDepth(frame, cx, 1);
         }
@@ -822,16 +906,39 @@ final class ScriptRules {
             XiniRules.leaveAboveValue(cx);
             return XiniKind.SCRIPT_CLOSE;
         }
-        if (frame.region() == XiniMode.Script.Region.BLOCK && frame.depth() == 1) {
-            cx.flag(XiniLexer.REGION_END);
-            cx.replace(new XiniMode.Trailer(false));
-            return XiniKind.R_BRACE;
+        if ((frame.region() == XiniMode.Script.Region.BLOCK || frame.region() == XiniMode.Script.Region.ITEMS)
+                && (frame.depth() == 1 || frame.resumed())) {
+            return this.closeBody(frame, cx);
         }
         if (frame.region() == XiniMode.Script.Region.INTERPOLATION && frame.depth() == 1) {
             leaveFrame(cx);
             return XiniKind.INTERPOLATION_CLOSE;
         }
         this.changeDepth(frame, cx, -1);
+        return XiniKind.R_BRACE;
+    }
+
+    /**
+     * Applies a closing curly bracket that can end a function body or a script block.
+     *
+     * @param frame region frame at token start
+     * @param cx active lexer context
+     * @return kind of the bracket
+     */
+    @NotNull
+    private XiniKind closeBody(@NotNull final XiniMode.Script frame, @NotNull final LexContext cx) {
+        final boolean ends = frame.resumed() ? MissingOpener.ends(cx, frame)
+                : !MissingOpener.goesOn(cx, frame, this.unrecovered);
+        if (ends ? frame.resumed() : frame.depth() == 1) {
+            // a brace was supplied before this one, which must not go without an error
+            cx.flag(XiniLexer.REGION_CUT);
+        }
+        if (ends) {
+            cx.flag(XiniLexer.REGION_END);
+            cx.replace(new XiniMode.Trailer(false));
+        } else if (frame.depth() > 1) {
+            this.changeDepth(frame, cx, -1);
+        }
         return XiniKind.R_BRACE;
     }
 
@@ -849,7 +956,7 @@ final class ScriptRules {
         } else {
             depth = Math.max(0, frame.depth() - 1);
         }
-        cx.replace(new XiniMode.Script(frame.region(), depth));
+        cx.replace(frame.with(frame.region(), depth));
     }
 
     /**

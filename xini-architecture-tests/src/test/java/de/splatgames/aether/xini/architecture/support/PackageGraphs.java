@@ -150,10 +150,13 @@ public final class PackageGraphs {
                 edges(edge(".", "wire", "diagnostic", "internal"), edge("wire", "diagnostic"),
                         edge("internal", "wire", "diagnostic"))));
         graphs.add(graph("xini-cli", false, List.of(".", "diagnostic", "internal"), Map.of()));
-        graphs.add(graph("xini-lsp", true, List.of(".", "analysis", "diagnostic", "internal", "navigation"),
-                edges(edge(".", "analysis", "diagnostic", "internal", "navigation"),
+        graphs.add(graph("xini-lsp", true,
+                List.of(".", "analysis", "completion", "diagnostic", "hint", "internal", "navigation", "rename"),
+                edges(edge(".", "analysis", "completion", "diagnostic", "hint", "internal", "navigation", "rename"),
+                        edge("completion", "analysis", "internal", "navigation"),
                         edge("analysis", "diagnostic", "internal"), edge("internal", "diagnostic"),
-                        edge("navigation", "analysis", "internal"))));
+                        edge("navigation", "analysis", "internal"), edge("hint", "navigation"),
+                        edge("rename", "navigation"))));
         return List.copyOf(graphs);
     }
 

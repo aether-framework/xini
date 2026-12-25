@@ -3,27 +3,70 @@
 //! Maps from keys to values.
 //!
 //! A map keeps the order in which its keys were added. [Map::insert] and [Map::remove] change the map itself, and the
-//! variable must be declared `let mut`; a copy taken before stays as it was.
-//! Every other method leaves the map as it is.
+//! variable must be declared `let mut`; a copy taken before stays as it was. Every other method leaves the map as it
+//! is.
+//!
+//! [Map::get] returns [Option::None] for a missing key, while `m[k]` traps. [Map::keys], [Map::values] and
+//! [Map::entries] turn a map into a list, which has the methods for sorting and searching. [Map::merge] lays one map
+//! over another, such as own settings over defaults.
 //!
 //! @author Erik Pförtner
 
 script {
-    /// Values that are found by a key. Each key occurs once, and the entries keep the order in which they were added.
+    /// Values that are found by a key.
     ///
-    /// The keys of a map in a file are texts. In a script they may also be integers, `bool`, characters, durations,
-    /// sizes, quantity types and enums without fields.
+    /// Each key occurs once, and the entries keep the order in which they were added.
+    ///
+    /// A file writes a map in braces: `{ web = 100, "api.v2" = 20 }`. The keys are texts, and one that is no plain
+    /// name needs quotes. A key that occurs twice is an error. Write the type of an empty map: `{}` without one
+    /// becomes a `Map<string, string>`.
+    ///
+    /// A script writes `["web": 100, "api": 20]`, and `[:]` for an empty map, which needs a type as well. When a key
+    /// occurs twice there, the last value counts. Keys in a script may also be integers, [bool], characters,
+    /// durations, sizes, quantity types and enums without fields. Such a map stays inside the script: the value of a
+    /// key needs texts as keys.
+    ///
+    /// Keys are compared exactly, so `"web"` and `"Web"` are two keys.
+    ///
+    /// `m["web"]` reads a value and traps with `XINI3005` when the key is missing. [Map::get] gives [Option::None]
+    /// instead, and `m.get("web") ?? 10` puts a default in its place. In a `let mut` variable `m["web"] = 5` sets a
+    /// value or adds the key.
+    ///
+    /// `for (k, v) in m { }` walks the entries in their order. A new value leaves a key at its place; a key that was
+    /// removed and added again comes last. For another order sort the keys: `m.keys().sorted()`.
+    ///
+    /// A map is a value of its own: after `let mut b = a`, a change of `b` leaves `a` as it was.
     ///
     /// Two maps are equal when they have equal entries in the same order.
+    ///
+    /// When the names are known beforehand and each has its own type, a section with one key each fits better. A
+    /// script that uses a name the section does not have is reported before it runs. A missing key of a map shows
+    /// only when it is read.
     ///
     /// ```xini
     /// #xini 1
     /// #scripts allow
     ///
-    /// [demo]
-    /// limits: Map<string, int> = { web = 100, api = 20 }
-    /// api = ${ self.limits["api"] } # 20
+    /// [limits]
+    /// requests: Map<string, int> = { web = 100, api = 20 }
+    /// api = ${ self.requests["api"] } # 20
+    /// mail = ${ self.requests.get("mail") ?? 10 } # 10
     /// ```
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [shop]
+    /// prices: Map<string, int> = { tea = 4, coffee = 6 }
+    /// winter = ${ self.prices.merge(["tea": 5, "punch": 7]) } # {tea = 5, coffee = 6, punch = 7}
+    /// names = ${ self.winter.keys().sorted().join(", ") } # "coffee, punch, tea"
+    /// ```
+    ///
+    /// The host reads it as a `java.util.Map` with `String` keys in the order of the file, which cannot be changed:
+    /// `getMap("limits.requests", Integer.class)`.
+    ///
+    /// @see List
     #[intrinsic]
     pub type Map<K, V>;
 
@@ -60,9 +103,9 @@ script {
         #[intrinsic]
         fn is_empty(self) -> bool;
 
-        /// Returns the value of the key `k`, or `None` when the map has no such key.
+        /// Returns the value of the key `k`, or [Option::None] when the map has no such key.
         ///
-        /// Use `m[k]` when a missing key is a mistake: it traps where `get` gives `None`.
+        /// Use `m[k]` when a missing key is a mistake: it traps where `get` gives [Option::None].
         ///
         /// Cost: steps 1 + elements or UTF-16 units walked; allocation 1 + fields.
         ///
@@ -75,11 +118,14 @@ script {
         /// ```
         ///
         /// @param k the key
-        /// @return the value, or `None`
+        /// @return the value, or [Option::None]
+        /// @see Map::contains_key
         #[intrinsic]
         fn get(self, k: K) -> V?;
 
         /// Returns whether the map has the key `k`.
+        ///
+        /// To read the value as well, take [Map::get], which answers both questions in one call.
         ///
         /// Cost: steps 1 + elements or UTF-16 units walked; allocation 0.
         ///
@@ -109,6 +155,8 @@ script {
         /// ```
         ///
         /// @return a new list of the keys
+        /// @see Map::values
+        /// @see Map::entries
         #[intrinsic]
         fn keys(self) -> List<K>;
 
@@ -125,6 +173,8 @@ script {
         /// ```
         ///
         /// @return a new list of the values
+        /// @see Map::keys
+        /// @see Map::entries
         #[intrinsic]
         fn values(self) -> List<V>;
 
@@ -141,12 +191,14 @@ script {
         /// ```
         ///
         /// @return a new list of pairs
+        /// @see Map::keys
+        /// @see Map::values
         #[intrinsic]
         fn entries(self) -> List<(K, V)>;
 
         /// Returns the entries of both maps. For a key that both have, the value of `other` wins.
         ///
-        /// A key keeps the place at which it was added first.
+        /// A key keeps the place at which it was added first. Neither of the two maps changes.
         ///
         /// Cost: steps 1 + elements or UTF-16 units walked; allocation 1 + 2 per entry of the result.
         ///
@@ -177,6 +229,7 @@ script {
         ///
         /// @param f gives the new value for an old one
         /// @return a new map with the new values
+        /// @see List::map
         #[intrinsic]
         fn map_values<U>(self, f: fn(V) -> U) -> Map<K, U>;
 
@@ -194,12 +247,14 @@ script {
         ///
         /// @param p the condition on key and value
         /// @return a new map with the matching entries
+        /// @see List::filter
         #[intrinsic]
         fn filter(self, p: fn(K, V) -> bool) -> Map<K, V>;
 
         /// Gives the key `k` the value `v` in the map that a `let mut` variable holds.
         ///
-        /// A key that is already there keeps its place and gets the new value. A new key is added at the end.
+        /// A key that is already there keeps its place and gets the new value. A new key is added at the end. Writing
+        /// `m[k] = v` does the same.
         ///
         /// Cost: steps 1 + elements or UTF-16 units walked; allocation min(16, 1 + size) per container on the path.
         ///
@@ -213,6 +268,7 @@ script {
         ///
         /// @param k the key
         /// @param v the value
+        /// @see Map::remove
         #[intrinsic]
         fn insert(mut self, k: K, v: V);
 
@@ -230,6 +286,7 @@ script {
         /// ```
         ///
         /// @param k the key
+        /// @see Map::insert
         #[intrinsic]
         fn remove(mut self, k: K);
     }

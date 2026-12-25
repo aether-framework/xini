@@ -19,7 +19,10 @@ package de.splatgames.aether.xini.script.check;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.DiagnosticTag;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.xini.script.name.Repair;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -62,8 +65,8 @@ class CheckReportsTest {
 
         final List<Diagnostic> all = sink.snapshot().all();
         assertThat(all.get(0).message().toPlainString())
-                .isEqualTo("literal `" + "9".repeat(48) + "...` does not fit `u8`");
-        assertThat(all.get(1).message().toPlainString()).isEqualTo("literal `12` does not fit `u8`");
+                .isEqualTo("`" + "9".repeat(48) + "...` does not fit `u8`");
+        assertThat(all.get(1).message().toPlainString()).isEqualTo("`12` does not fit `u8`");
         assertThat(CheckReports.bounded("x".repeat(48))).hasSize(48);
         assertThat(CheckReports.bounded("x".repeat(49))).hasSize(51);
     }
@@ -75,10 +78,10 @@ class CheckReportsTest {
         final CheckReports reports = new CheckReports(sink);
 
         reports.doNotMix(SPAN, "int", "long", "+");
-        reports.cannotInfer(SPAN, "x");
+        reports.cannotInfer(SPAN, "x", CheckReports.TYPE_AFTER_NAME);
         reports.notCallable(SPAN, "int");
-        reports.expectedBoolean(SPAN, "int");
-        reports.unused(SPAN, "value");
+        reports.expectedBoolean(SPAN, "int", "help");
+        reports.unused(SPAN, "this value");
         reports.charLength(SPAN, 2);
         reports.tooDeep(SPAN, 256);
         reports.typeTooLarge(SPAN);
@@ -90,8 +93,9 @@ class CheckReportsTest {
                         "XINI2300", "none");
         assertThat(all).extracting(item -> item.message().toPlainString()).containsExactly(
                 "`int` and `long` do not mix in `+`; convert one side explicitly",
-                "cannot infer the type of `x`; add an annotation", "`int` is not callable",
-                "expected boolean, found `int`", "unused value", "a char is exactly one character, found 2",
+                "the type of `x` is not clear; write it after the name", "`int` is not a function",
+                "expected `bool`, but this is `int`", "this value is never used",
+                "a char is exactly one character, found 2",
                 "script nested deeper than 256", "type exceeds a structural limit", "broken contract");
         assertThat(all.get(4).severity().name()).isEqualTo("WARNING");
         assertThat(all.get(8).severity().name()).isEqualTo("BUG");
@@ -103,8 +107,8 @@ class CheckReportsTest {
         final Diagnostics sink = Diagnostics.create();
         final CheckReports reports = new CheckReports(sink);
 
-        reports.unused(SPAN, "value");
-        reports.unusedVariable(SPAN, "x");
+        reports.unused(SPAN, "this value");
+        reports.unusedVariable(SPAN, "x", null);
 
         final List<Diagnostic> all = sink.snapshot().all();
         assertThat(all.get(0).tags()).isEmpty();
@@ -119,16 +123,40 @@ class CheckReportsTest {
         final Diagnostics secret = Diagnostics.create();
         final CheckReports secretReports = new CheckReports(secret, true);
         for (final CheckReports reports : List.of(openReports, secretReports)) {
-            reports.unusedVariable(SPAN, "hidden");
+            reports.unusedVariable(SPAN, "hidden", null);
             reports.shadowChangesType(SPAN, "hidden");
             reports.bindingLooksLikeVariant(SPAN, "Hidden", "Color.Hidden");
         }
 
         assertThat(open.snapshot().all()).extracting(item -> item.message().toPlainString()).containsExactly(
-                "unused variable `hidden`", "`hidden` is shadowed with a different type in the same block",
+                "variable `hidden` is never used", "this second `hidden` has another type than the first one",
                 "`Hidden` binds a new variable; a variant is written `Color.Hidden`");
         assertThat(secret.snapshot().all()).extracting(item -> item.message().toPlainString())
                 .allSatisfy(text -> assertThat(text).doesNotContainIgnoringCase("hidden"))
                 .hasSize(3);
+    }
+
+    @Test
+    @DisplayName("a secret script gets neither help nor a change about a name")
+    void namesGetNoHelpInASecretScript() {
+        final Diagnostics open = Diagnostics.create();
+        final CheckReports openReports = new CheckReports(open, false);
+        final Diagnostics secret = Diagnostics.create();
+        final CheckReports secretReports = new CheckReports(secret, true);
+        final Repair repair = new Repair("help", TextFixes.likely("Change to `y`", TextEdit.replace(SPAN, "y")));
+        for (final CheckReports reports : List.of(openReports, secretReports)) {
+            reports.nameNotFound(SPAN, "x", "this scope", repair);
+            reports.noMember(SPAN, "x", "int", repair);
+            reports.structField(SPAN, "P", "has no", "x", repair);
+            reports.hostFunctionNotDeclared(SPAN, "x", "help");
+            reports.expectedBoolean(SPAN, "int", "help");
+        }
+
+        assertThat(openReports.showsHelp()).isTrue();
+        assertThat(secretReports.showsHelp()).isFalse();
+        assertThat(open.snapshot().all()).hasSize(5).allSatisfy(item -> assertThat(item.notes()).hasSize(1));
+        assertThat(secret.snapshot().all()).hasSize(5).allSatisfy(item -> assertThat(item.notes()).isEmpty());
+        assertThat(open.snapshot().all()).filteredOn(item -> !item.suggestions().isEmpty()).hasSize(3);
+        assertThat(secret.snapshot().all()).allSatisfy(item -> assertThat(item.suggestions()).isEmpty());
     }
 }

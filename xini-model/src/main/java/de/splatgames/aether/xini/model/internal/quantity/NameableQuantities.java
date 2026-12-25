@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.xini.model.internal.quantity;
 
+import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.xini.model.header.ModuleName;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
@@ -35,9 +36,10 @@ import java.util.Objects;
 /**
  * Answers which quantity types one file can write in a type annotation.
  *
- * <p>A file names a quantity type by the bare name of a type of its own, or as {@code module::Name} for a {@code pub}
- * type of a named file that it includes, directly or transitively. This value holds the file's own table and, for
- * every uniquely named file of its visible set, that file's table, so that the annotation resolver, the lint for an
+ * <p>A file names a quantity type by the bare name of a type of its own or of another file of its module, or as
+ * {@code module::Name} for a {@code pub} type of a module that it includes, directly or transitively. This value holds
+ * the file's own table, the tables of the other files of its module and, for every module of its visible set, the
+ * tables of all files of that module, so that the annotation resolver, the lint for an
  * untyped unit literal and the unit note of a mismatch read one memoized answer and never walk the include graph per
  * key. The visible set and the module table decide membership; the script mode of a file never does, because a
  * quantity type is data in every mode.
@@ -57,25 +59,35 @@ public final class NameableQuantities {
     private final QuantityTypes own;
 
     /**
-     * Uniquely named files of the visible set by module name, in visible-set order.
+     * Quantity declarations of the other files of the file's module, in the order of the module's files.
+     */
+    @NotNull
+    private final @Unmodifiable List<QuantityTypes> siblings;
+
+    /**
+     * Modules of the visible set by module name, in visible-set order.
      */
     @NotNull
     private final Map<ModuleName, Module> modules;
 
     /**
-     * Own types with a complete type followed by the public types of the named files, in lookup order.
+     * Own types and those of the module's other files with a complete type, followed by the public types of the
+     * other modules, in lookup order.
      */
     @NotNull
     private final List<Candidate> candidates;
 
     /**
-     * Stores the file's own table and the module entries, and derives the candidate list.
+     * Stores the file's own table, those of its module and the module entries, and derives the candidate list.
      *
      * @param own quantity declarations of the file itself
+     * @param siblings quantity declarations of the other files of the file's module
      * @param modules module entries in visible-set order
      */
-    private NameableQuantities(@NotNull final QuantityTypes own, @NotNull final List<Module> modules) {
+    private NameableQuantities(@NotNull final QuantityTypes own, @NotNull final List<QuantityTypes> siblings,
+                               @NotNull final List<Module> modules) {
         this.own = own;
+        this.siblings = siblings;
         final Map<ModuleName, Module> byName = new LinkedHashMap<>();
         for (final Module module : modules) {
             byName.putIfAbsent(module.name(), module);
@@ -87,11 +99,18 @@ public final class NameableQuantities {
                 found.add(new Candidate(declaration, declaration.name()));
             }
         }
+        for (final QuantityTypes sibling : siblings) {
+            for (final QuantityDeclaration declaration : sibling.declarations()) {
+                if (declaration.type() != null) {
+                    found.add(new Candidate(declaration, declaration.name()));
+                }
+            }
+        }
         for (final Module module : byName.values()) {
-            if (module.resource().equals(own.resource())) {
+            if (module.contains(own.resource())) {
                 continue;
             }
-            for (final QuantityDeclaration declaration : module.types().declarations()) {
+            for (final QuantityDeclaration declaration : module.declarations()) {
                 if (declaration.isPublic() && declaration.type() != null) {
                     found.add(new Candidate(declaration, module.name().text() + "::" + declaration.name()));
                 }
@@ -110,22 +129,66 @@ public final class NameableQuantities {
     @NotNull
     @Contract(value = "_ -> new", pure = true)
     public static NameableQuantities empty(@NotNull final QuantityTypes own) {
-        return new NameableQuantities(Objects.requireNonNull(own, "own"), List.of());
+        return new NameableQuantities(Objects.requireNonNull(own, "own"), List.of(), List.of());
     }
 
     /**
      * Creates the answer of a file with its visible named files.
      *
      * @param own quantity declarations of the file itself
-     * @param modules uniquely named files of the visible set in visible-set order; a repeated name keeps the first
+     * @param siblings quantity declarations of the other files of the file's module, empty for a module of one file
+     *                 or a file without a module
+     * @param modules modules of the visible set in visible-set order; a repeated name keeps the first
      * @return the answer
      * @throws NullPointerException if an argument or element is {@code null}
      */
     @NotNull
-    @Contract(value = "_, _ -> new", pure = true)
-    public static NameableQuantities of(@NotNull final QuantityTypes own, @NotNull final List<Module> modules) {
+    @Contract(value = "_, _, _ -> new", pure = true)
+    public static NameableQuantities of(@NotNull final QuantityTypes own, @NotNull final List<QuantityTypes> siblings,
+                                        @NotNull final List<Module> modules) {
         return new NameableQuantities(Objects.requireNonNull(own, "own"),
+                List.copyOf(Objects.requireNonNull(siblings, "siblings")),
                 List.copyOf(Objects.requireNonNull(modules, "modules")));
+    }
+
+    /**
+     * Reports every type of a file whose name an earlier file of its module already declares.
+     *
+     * <p>The files of a module share one namespace, so each name may be declared once in the whole module. Each pair
+     * is reported once, in the later file, and points at the first declaration. At most {@code maximum} reports are
+     * emitted.
+     *
+     * @param diagnostics active collector
+     * @param own quantity declarations of the file
+     * @param earlier quantity declarations of the files of the module that come before it
+     * @param module module name of the files
+     * @param maximum largest number of reports
+     * @throws NullPointerException if an argument or element is {@code null}
+     * @since 0.2.0
+     */
+    public static void reportDeclaredBefore(@NotNull final Diagnostics diagnostics, @NotNull final QuantityTypes own,
+                                            @NotNull final List<QuantityTypes> earlier,
+                                            @NotNull final ModuleName module, final int maximum) {
+        Objects.requireNonNull(diagnostics, "diagnostics");
+        Objects.requireNonNull(module, "module");
+        int reports = 0;
+        for (final QuantityDeclaration declaration : own.declarations()) {
+            if (reports >= maximum) {
+                return;
+            }
+            if (own.find(declaration.name()) != declaration) {
+                continue;
+            }
+            for (final QuantityTypes file : earlier) {
+                final QuantityDeclaration first = file.find(declaration.name());
+                if (first != null) {
+                    QuantityReports.declaredInModule(diagnostics, declaration.nameSpan(), first.nameSpan(),
+                            declaration.name(), module.text());
+                    reports++;
+                    break;
+                }
+            }
+        }
     }
 
     /**
@@ -140,10 +203,49 @@ public final class NameableQuantities {
     }
 
     /**
-     * Finds the entry of a uniquely named file of the visible set.
+     * Returns the quantity declarations of the other files of the file's own module.
+     *
+     * @return the tables of the other files of the module, in the order of the module, empty outside a module
+     */
+    @NotNull
+    @Unmodifiable
+    @Contract(pure = true)
+    public List<QuantityTypes> siblings() {
+        return this.siblings;
+    }
+
+    /**
+     * Finds the type that a bare name means: one of the file itself, else one of another file of its module.
+     *
+     * <p>The files of a module share one namespace, so a type without {@code pub} in one file is visible in all of
+     * them. A name declared in two files is reported where the types are read; this lookup takes the first.
+     *
+     * @param name type name
+     * @return the declaration, or {@code null} when neither the file nor its module declares the name
+     * @throws NullPointerException if {@code name} is {@code null}
+     * @since 0.2.0
+     */
+    @Nullable
+    @Contract(pure = true)
+    public QuantityDeclaration local(@NotNull final String name) {
+        final QuantityDeclaration found = this.own.find(name);
+        if (found != null) {
+            return found;
+        }
+        for (final QuantityTypes sibling : this.siblings) {
+            final QuantityDeclaration declaration = sibling.find(name);
+            if (declaration != null) {
+                return declaration;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Finds the entry of a module of the visible set.
      *
      * @param name module name
-     * @return the entry, or {@code null} when no visible file is uniquely named so
+     * @return the entry, or {@code null} when no module of the visible set has that name
      * @throws NullPointerException if {@code name} is {@code null}
      */
     @Nullable
@@ -153,10 +255,22 @@ public final class NameableQuantities {
     }
 
     /**
+     * Lists the entries of the modules of the visible set.
+     *
+     * @return entries in visible-set order, the file itself included when it has a name
+     * @since 0.2.0
+     */
+    @NotNull
+    @Contract(pure = true)
+    public @Unmodifiable List<Module> modules() {
+        return List.copyOf(this.modules.values());
+    }
+
+    /**
      * Looks up the qualified form {@code module::name}.
      *
-     * <p>Only the {@code pub} declarations of the named file answer; a declaration without {@code pub} is reported as
-     * private so the caller can say so. The own table is consulted only when the file names itself.
+     * <p>Only the {@code pub} declarations of the files of the named module answer; a declaration without {@code pub}
+     * is reported as private so the caller can say so. The file's own module answers only when the file names it.
      *
      * @param module module name written before the separator
      * @param name type name in NFC
@@ -170,7 +284,7 @@ public final class NameableQuantities {
         if (entry == null) {
             return Lookup.NoModule.INSTANCE;
         }
-        final QuantityDeclaration declaration = entry.types().find(name);
+        final QuantityDeclaration declaration = entry.find(name);
         if (declaration == null) {
             return new Lookup.NoType(entry);
         }
@@ -180,7 +294,8 @@ public final class NameableQuantities {
     /**
      * Lists the types the file can name that have a complete type.
      *
-     * @return own types in file order, then public types of each named file in visible-set order
+     * @return own types in file order, those of the module's other files, then public types of each other module in
+     *         visible-set order
      */
     @NotNull
     @Contract(pure = true)
@@ -198,6 +313,7 @@ public final class NameableQuantities {
     @Contract(value = "null -> false", pure = true)
     public boolean equals(@Nullable final Object other) {
         return this == other || (other instanceof final NameableQuantities that && this.own.equals(that.own)
+                && this.siblings.equals(that.siblings)
                 && List.copyOf(this.modules.values()).equals(List.copyOf(that.modules.values())));
     }
 
@@ -227,26 +343,87 @@ public final class NameableQuantities {
     }
 
     /**
-     * Carries one uniquely named file of the visible set.
+     * Carries one module of the visible set with the tables of all its files.
      *
-     * @param resource canonical file identity
-     * @param name module name the file declares
-     * @param types quantity declarations of the file
+     * @param resource canonical identity of the file that stands for the module: its only file or its
+     *                 {@code module.xini}
+     * @param name module name
+     * @param files quantity declarations of every file of the module, the standing file first
      * @author Erik Pförtner
      * @since 0.1.0
      */
-    public record Module(@NotNull ResourceId resource, @NotNull ModuleName name, @NotNull QuantityTypes types) {
+    public record Module(@NotNull ResourceId resource, @NotNull ModuleName name,
+                         @NotNull @Unmodifiable List<QuantityTypes> files) {
 
         /**
-         * Rejects null components.
+         * Rejects null components and copies the tables.
          *
-         * @throws NullPointerException if a component is {@code null}
+         * @throws NullPointerException if a component or table is {@code null}
          */
         @SuppressWarnings("RequireJavadocComplete")
         public Module {
             Objects.requireNonNull(resource, "resource");
             Objects.requireNonNull(name, "name");
-            Objects.requireNonNull(types, "types");
+            files = List.copyOf(Objects.requireNonNull(files, "files"));
+        }
+
+        /**
+         * Finds a declaration of the module, the public one first.
+         *
+         * <p>A public declaration answers before one without {@code pub} of the same name in another file, so that
+         * {@code module::Name} means what the module exports.
+         *
+         * @param name type name
+         * @return the declaration, or {@code null} when no file of the module declares the name
+         * @throws NullPointerException if {@code name} is {@code null}
+         * @since 0.2.0
+         */
+        @Nullable
+        @Contract(pure = true)
+        public QuantityDeclaration find(@NotNull final String name) {
+            QuantityDeclaration hidden = null;
+            for (final QuantityTypes file : this.files) {
+                final QuantityDeclaration declaration = file.find(name);
+                if (declaration != null && declaration.isPublic()) {
+                    return declaration;
+                }
+                if (hidden == null) {
+                    hidden = declaration;
+                }
+            }
+            return hidden;
+        }
+
+        /**
+         * Lists the declarations of every file of the module.
+         *
+         * @return declarations in file order, the standing file first
+         * @since 0.2.0
+         */
+        @NotNull
+        public List<QuantityDeclaration> declarations() {
+            final List<QuantityDeclaration> declarations = new ArrayList<>();
+            for (final QuantityTypes file : this.files) {
+                declarations.addAll(file.declarations());
+            }
+            return declarations;
+        }
+
+        /**
+         * Reports whether a file belongs to the module.
+         *
+         * @param file canonical file identity
+         * @return whether one of the tables is that of the file
+         * @since 0.2.0
+         */
+        @Contract(pure = true)
+        public boolean contains(@NotNull final ResourceId file) {
+            for (final QuantityTypes table : this.files) {
+                if (table.resource().equals(file)) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         /**
@@ -257,7 +434,7 @@ public final class NameableQuantities {
         @NotNull
         public List<String> publicNames() {
             final List<String> names = new ArrayList<>();
-            for (final QuantityDeclaration declaration : this.types.declarations()) {
+            for (final QuantityDeclaration declaration : this.declarations()) {
                 if (declaration.isPublic() && declaration.type() != null) {
                     names.add(declaration.name());
                 }

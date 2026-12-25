@@ -26,6 +26,7 @@ import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.xini.lsp.MapFileLoader;
 import de.splatgames.aether.xini.lsp.XiniAnalysis;
 import de.splatgames.aether.xini.lsp.XiniLanguageFeatures;
+import de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad;
 import de.splatgames.aether.xini.syntax.XiniParseOptions;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
@@ -65,7 +66,7 @@ final class KeyOverridesTest {
     private static final String HEAD = "#xini 1\n";
 
     /**
-     * A word that no answer may hold.
+     * The value of the secret keys.
      */
     private static final String MARKER = "MARKERq7";
 
@@ -98,15 +99,29 @@ final class KeyOverridesTest {
     }
 
     @Test
-    @DisplayName("the smallest distance of an occurrence counts, whichever load is read first")
-    void smallestDistance() {
+    @DisplayName("an including file that sees both orders them, not the document's own load")
+    void diamond() {
+        final String right = HEAD + "#include 'd.xini'\nx = 3\n";
+        final MapFileLoader disk = new MapFileLoader()
+                .put(FOLDER + "d.xini", HEAD + "x = 1\n")
+                .put(FOLDER + "l.xini", HEAD + "#include 'd.xini'\nx = 2\n")
+                .put(FOLDER + "r.xini", right)
+                .put(FOLDER + "t.xini", HEAD + "#include 'l.xini'\n#include 'r.xini'\n");
+
+        assertThat(answer("r.xini", right, disk, "t.xini"))
+                .containsExactly("complete", "x 26..27 | l.xini:26..27 d.xini:8..9 | ");
+    }
+
+    @Test
+    @DisplayName("across including files the order is by their address, then by distance within one")
+    void stableOrderAcrossRoots() {
         final MapFileLoader disk = new MapFileLoader()
                 .put(FOLDER + "a.xini", HEAD + "#include 'base.xini'\nx = 2\n")
                 .put(FOLDER + "b.xini", HEAD + "#include 'base.xini'\n#include 'a.xini'\nx = 3\n")
                 .put(FOLDER + "c.xini", HEAD + "#include 'base.xini'\n#include 'z.xini'\n#include 'a.xini'\n")
                 .put(FOLDER + "z.xini", HEAD + "x = 5\n");
         final String[] expected = {"complete",
-                "x 8..9 |  | a.xini:29..30 z.xini:8..9 b.xini:47..48"};
+                "x 8..9 |  | a.xini:29..30 b.xini:47..48 z.xini:8..9"};
 
         assertThat(answer("base.xini", HEAD + "x = 1\n", disk, "a.xini", "b.xini", "c.xini"))
                 .containsExactly(expected);
@@ -152,19 +167,12 @@ final class KeyOverridesTest {
     }
 
     @Test
-    @DisplayName("a broken document with a modifier that does not exist gives no names")
+    @DisplayName("a file with a modifier that does not exist answers for the keys that were read")
     void brokenFilesWithUnknownModifiers() {
-        final String text = HEAD + "geheim pw HUNTER2 = 1\nHUNTER2 = 1\nHUNTER2=2\n";
-        try (Fixture fixture = new Fixture("bad.xini", text, new MapFileLoader())) {
-            assertThat(fixture.compute(true, Cancellation.none())).isEqualTo(KeyOverrides.EMPTY);
-        }
         final MapFileLoader disk = new MapFileLoader()
                 .put(FOLDER + "top.xini", HEAD + "#include 'base.xini'\ngeheim pw HUNTER2 = 1\nx = 2\n");
-        assertThat(answer("base.xini", HEAD + "x = 1\n", disk, "top.xini")).containsExactly("complete");
-        // a word close to a modifier that exists is unknown all the same
-        try (Fixture fixture = new Fixture("bad.xini", HEAD + "x = 1\nsecure socket\n", new MapFileLoader())) {
-            assertThat(fixture.compute(true, Cancellation.none())).isEqualTo(KeyOverrides.EMPTY);
-        }
+        assertThat(answer("base.xini", HEAD + "x = 1\n", disk, "top.xini"))
+                .containsExactly("complete", "x 8..9 |  | top.xini:51..52");
     }
 
     @Test
@@ -182,6 +190,7 @@ final class KeyOverridesTest {
                 polls.incrementAndGet();
                 return false;
             };
+            fixture.keeps = true;
             fixture.compute(true, Cancellation.none(), roots);
             fixture.compute(true, counting);
             final int alone = polls.getAndSet(0);
@@ -232,6 +241,18 @@ final class KeyOverridesTest {
     }
 
     @Test
+    @DisplayName("a key that is written twice in one XINI file is an error and overrides nothing")
+    void repeatedInOneXiniFile() {
+        final String text = HEAD + "x = 1\nx = 2\n";
+        final MapFileLoader disk = new MapFileLoader()
+                .put(FOLDER + "top.xini", HEAD + "#include 'base.xini'\nx = 3\n");
+
+        assertThat(answer("base.xini", text, new MapFileLoader())).containsExactly("complete");
+        assertThat(answer("base.xini", text, disk, "top.xini")).containsExactly("complete",
+                "x 8..9 |  | top.xini:29..30", "x 14..15 |  | top.xini:29..30");
+    }
+
+    @Test
     @DisplayName("a place is the last part of the written name, with its quotes")
     void lastPartOfTheName() {
         final MapFileLoader disk = new MapFileLoader()
@@ -257,7 +278,7 @@ final class KeyOverridesTest {
     }
 
     @Test
-    @DisplayName("a secret key gives its name and places, never a value or a type")
+    @DisplayName("a secret key answers like any other key")
     void secretKeys() {
         final String base = HEAD + "secret pw = \"" + MARKER + "\"\n";
         final MapFileLoader disk = new MapFileLoader().put(FOLDER + "base.xini", base).put(FOLDER + "top.xini",
@@ -265,35 +286,30 @@ final class KeyOverridesTest {
         try (Fixture fixture = new Fixture("base.xini", base, disk)) {
             assertThat(fixture.answer(true, "top.xini")).containsExactly(
                     "complete", "pw 15..17 |  | top.xini:45..47");
-            assertThat(fixture.compute(true, Cancellation.none(), "top.xini").toString()).doesNotContain(MARKER)
-                    .doesNotContain("string");
         }
     }
 
     @Test
-    @DisplayName("a broken document that mentions a secret gives nothing, a broken including file is left out")
+    @DisplayName("a broken file with a secret or a misspelled one keeps its relations")
     void brokenFilesWithSecrets() {
         final String[] broken = {
                 HEAD + "x = 1\nsecret password " + MARKER + "\n",
-                HEAD + "x = 1\nnames = [\"a\nsecret pw = \"\n" + MARKER + " = 1\n",
-                HEAD + "x = 1\nsecrte pw = \"\n" + MARKER + " = 1\n"};
+                HEAD + "x = 1\nsecret pw = \"\n",
+                HEAD + "x = 1\nsecrte pw = \"" + MARKER + "\"\n"};
         for (final String text : broken) {
             final MapFileLoader disk = new MapFileLoader()
                     .put(FOLDER + "bad.xini", text)
-                    .put(FOLDER + "over.xini", HEAD + "#include 'bad.xini'\nx = 2\n" + MARKER + " = 2\n")
-                    .put(FOLDER + "badtop.xini", text.replace(HEAD, HEAD + "#include 'base.xini'\n"))
-                    .put(FOLDER + "top.xini", HEAD + "#include 'badtop.xini'\nx = 3\n");
-            assertThat(answer("bad.xini", text, disk, "over.xini")).as(text).containsExactly("complete");
+                    .put(FOLDER + "over.xini", HEAD + "#include 'bad.xini'\nx = 2\n");
+            assertThat(answer("bad.xini", text, disk, "over.xini")).as(text)
+                    .containsExactly("complete", "x 8..9 |  | over.xini:28..29");
             assertThat(answer("over.xini", HEAD + "#include 'bad.xini'\nx = 2\n", disk)).as(text)
-                    .containsExactly("complete");
-            assertThat(answer("base.xini", HEAD + "x = 1\n", disk, "top.xini")).as(text)
-                    .containsExactly("complete", "x 8..9 |  | top.xini:31..32");
+                    .containsExactly("complete", "x 28..29 | bad.xini:8..9 | ");
         }
     }
 
     @Test
-    @DisplayName("a broken document without a word like secret keeps its relations")
-    void brokenWithoutSecrets() {
+    @DisplayName("a broken document keeps its relations")
+    void brokenDocument() {
         final MapFileLoader disk = new MapFileLoader()
                 .put(FOLDER + "top.xini", HEAD + "#include 'base.xini'\nx = 2\n");
         assertThat(answer("base.xini", HEAD + "x = 1\nnames = [\"a\n", disk, "top.xini"))
@@ -370,6 +386,7 @@ final class KeyOverridesTest {
                 .put(FOLDER + "a.xini", HEAD + "#include 'base.xini'\n" + keys(1_500))
                 .put(FOLDER + "b.xini", HEAD + "#include 'base.xini'\nk10000 = 3\n");
         try (Fixture fixture = new Fixture("base.xini", HEAD + keys(1_500), disk)) {
+            fixture.keeps = true;
             final KeyOverrides expected = fixture.compute(true, Cancellation.none(), "a.xini", "b.xini");
             final AtomicInteger polls = new AtomicInteger();
             assertThat(fixture.compute(true, () -> {
@@ -402,7 +419,8 @@ final class KeyOverridesTest {
     @Test
     @DisplayName("null arguments are rejected")
     void rejectsNull() {
-        assertThatThrownBy(() -> KeyOverrides.of(null, List.of(), true)).isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> KeyOverrides.of(null, List.of(), true, () -> false))
+                .isInstanceOf(NullPointerException.class);
         assertThatThrownBy(() -> new KeyOverrides(true, null)).isInstanceOf(NullPointerException.class);
         assertThat(KeyOverrides.EMPTY).isEqualTo(new KeyOverrides(true, List.of()));
     }
@@ -417,7 +435,9 @@ final class KeyOverridesTest {
     private static int polls(final boolean repeated, final int entries) {
         final String text = repeated ? "x = 1\n".repeat(entries) : keys(entries);
         try (Fixture fixture = new Fixture("a.ini", text, new MapFileLoader())) {
+            fixture.keeps = true;
             fixture.compute(true, Cancellation.none());
+            assertThat(fixture.held).hasSize(1);
             final AtomicInteger polls = new AtomicInteger();
             fixture.compute(true, () -> {
                 polls.incrementAndGet();
@@ -497,6 +517,19 @@ final class KeyOverridesTest {
         private final List<KeyOverrides> answers = new ArrayList<>();
 
         /**
+         * Whether the next call keeps the loads of the open document and of its candidates.
+         */
+        private boolean keeps;
+
+        /**
+         * The kept loads. The server holds their states softly, so a full heap could take one at any moment, and the
+         * next call would load everything again. A state is kept here before the call that fills it: afterwards would
+         * be too late, because the heap could take it in between.
+         */
+        @NotNull
+        private final List<XiniEditorLoad> held = new ArrayList<>();
+
+        /**
          * Opens a document.
          *
          * @param document name of the document
@@ -507,9 +540,25 @@ final class KeyOverridesTest {
                         @NotNull final MapFileLoader disk) {
             this.analysis = XiniAnalysis.open(FOLDER + document, text,
                     XiniLanguageFeatures.builder(XiniParseOptions.defaults()).documentHighlights((context, _) -> {
-                        this.answers.add(KeyOverrides.of(context, this.roots, this.searched));
+                        if (this.keeps) {
+                            this.keeps = false;
+                            this.keep(XiniEditorLoad.openForHelp(context));
+                            this.roots.forEach(root -> this.keep(XiniEditorLoad.openForHelp(context, root)));
+                        }
+                        this.answers.add(KeyOverrides.of(context, this.roots, this.searched, () -> false));
                         return List.of();
                     }).build(), disk);
+        }
+
+        /**
+         * Holds the state of a load and hands it back, so that the next request for the same file takes it.
+         *
+         * @param load an open load
+         */
+        private void keep(@NotNull final XiniEditorLoad load) {
+            try (load) {
+                this.held.add(load);
+            }
         }
 
         /**
@@ -541,9 +590,10 @@ final class KeyOverridesTest {
         @NotNull
         private List<String> answer(final boolean complete, @NotNull final String... candidates) {
             final KeyOverrides found = this.compute(complete, Cancellation.none(), candidates);
-            for (final String name : List.of("low.xini", "mid.xini", "top.xini", "shared.xini", "base.xini", "a.xini",
-                    "b.xini", "z.xini", "a.ini", "open.xini", "cycle.xini", "bad.xini", "badtop.xini", "over.xini",
-                    "fixed.xini", "refused.xini", "local.xini", "branch.xini", "c.xini")) {
+            for (final String name : List.of("low.xini", "mid.xini", "top.xini", "shared.xini", "base.xini",
+                    "a.xini", "b.xini", "z.xini", "a.ini", "open.xini", "cycle.xini", "bad.xini", "badtop.xini",
+                    "over.xini", "d.xini", "l.xini", "r.xini", "t.xini", "fixed.xini", "refused.xini",
+                    "local.xini", "branch.xini", "c.xini")) {
                 this.names.put(this.analysis.file(FOLDER + name), name);
             }
             final List<String> lines = new ArrayList<>();

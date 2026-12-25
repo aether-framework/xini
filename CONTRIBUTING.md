@@ -61,7 +61,9 @@ one is never the right fix.
    tests included.
 3. **Banned dependencies:** jqwik, LSP4J, Truffle and the GraalVM SDK, Gson, Jackson, Guava, Lombok, Mockito and other
    mocking libraries, logging frameworks, picocli and other reflective command-line frameworks. A new dependency of any
-   kind needs a stated reason and the maintainer's approval.
+   kind needs a stated reason and the maintainer's approval. One exception: a single class of the IntelliJ plugin,
+   `XiniOverridesServer`, may use the LSP4J types that the IntelliJ Platform brings along, because the platform's
+   interface for requests of our own is made of them. Nothing is added as a dependency and nothing is shipped.
 4. **No preview or incubator features.** A class file compiled with `--enable-preview` does not load for consumers who
    do not pass the same flag.
 5. **Code style is checked by the compiler.** Aether Style Guard requires `this.` on every instance field access,

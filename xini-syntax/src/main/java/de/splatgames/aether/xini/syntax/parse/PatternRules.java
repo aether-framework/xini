@@ -193,12 +193,8 @@ final class PatternRules extends ParserBase<XiniKind> {
         this.context.expected("a pattern", "a pattern takes a plain string");
         final Marker error = this.open();
         if (this.context.kind() == XiniKind.TEMPLATE_START) {
-            final int closer = this.context.closer(this.parser().currentIndex());
-            if (closer > this.parser().currentIndex()) {
-                do {
-                    this.bump();
-                } while (!this.context.atBound() && this.parser().currentIndex() <= closer);
-            } else {
+            final int end = this.context.after(this.parser().currentIndex());
+            while (!this.context.atBound() && this.parser().currentIndex() < end) {
                 this.bump();
             }
         } else {
@@ -219,10 +215,11 @@ final class PatternRules extends ParserBase<XiniKind> {
         final int afterName = qualifier >= 0 ? this.afterQualifiedName(qualifier) : this.context.next(start);
         final XiniKind following = this.context.kindAt(afterName);
         final boolean named = qualifier >= 0 || following == XiniKind.L_PAREN || following == XiniKind.L_BRACE
-                || following == XiniKind.DOT_DOT || following == XiniKind.DOT_DOT_EQ;
+                || following == XiniKind.DOT_DOT || following == XiniKind.DOT_DOT_EQ
+                || this.context.braceAt(afterName) != -1;
         if (!named) {
             final Marker binding = this.open();
-            this.context.name();
+            this.context.usedName();
             if (this.context.kind() == XiniKind.AT) {
                 this.bump();
                 this.guarded(false, true);
@@ -233,8 +230,7 @@ final class PatternRules extends ParserBase<XiniKind> {
         CompletedMarker name = this.namePattern(qualifier);
         if (this.context.kind() == XiniKind.L_PAREN && this.context.closer(this.parser().currentIndex()) >= 0) {
             name = this.tupleStruct(name);
-        } else if (this.context.kind() == XiniKind.L_BRACE
-                && this.context.closer(this.parser().currentIndex()) >= 0) {
+        } else if (this.context.braceAt() != -1) {
             name = this.struct(name);
         }
         return name;
@@ -307,9 +303,9 @@ final class PatternRules extends ParserBase<XiniKind> {
     @NotNull
     private CompletedMarker struct(@NotNull final CompletedMarker name) {
         final Marker struct = Objects.requireNonNull(name, "name").precede();
-        final int opener = this.parser().currentIndex();
+        final int opener = this.context.braceAt();
         final int closer = this.context.closer(opener);
-        this.bump();
+        this.context.openBrace(opener, ScriptContext.LINE_END);
         final int previousBound = this.context.narrow(closer);
         final int savedChain = this.context.openChain();
         this.context.chain(0);
@@ -331,17 +327,16 @@ final class PatternRules extends ParserBase<XiniKind> {
                 this.bump();
             } else if (!this.context.atBound()) {
                 this.context.expected("`,` or `}`", null);
-                this.skipElement(closer);
+                if (!this.context.startsLine()) {
+                    this.skipElement(closer);
+                }
             }
             if (this.parser().position() == before && !this.context.atBound()) {
                 this.consumeErrorToken();
             }
         }
         this.context.chain(savedChain);
-        this.context.widen(previousBound);
-        if (!this.context.atBound() && this.parser().currentIndex() == closer) {
-            this.bump();
-        }
+        this.context.close(previousBound, opener);
         return this.complete(struct, XiniKind.STRUCT_PATTERN);
     }
 
@@ -406,21 +401,24 @@ final class PatternRules extends ParserBase<XiniKind> {
                 comma = true;
             } else if (!this.context.atBound()) {
                 this.context.expected("`,` or " + closerKind.kind().display(), null);
-                this.skipElement(closer);
+                if (!this.context.startsLine()) {
+                    this.skipElement(closer);
+                }
             }
             if (this.parser().position() == before && !this.context.atBound()) {
                 this.consumeErrorToken();
             }
         }
-        if (rejectSingle && count == 1 && !comma) {
+        final boolean single = rejectSingle && count == 1 && !comma;
+        if (single) {
             this.context.expected("`,` after a single tuple pattern", null);
+        }
+        if (single || rejectSingle && !this.context.closes(closer, opener)) {
+            // how many elements the tuple has is not known, so its size is not compared with the value
             this.complete(this.open(), XiniKind.ERROR);
         }
         this.context.chain(savedChain);
-        this.context.widen(previousBound);
-        if (!this.context.atBound() && this.context.kind() == closerKind) {
-            this.bump();
-        }
+        this.context.close(previousBound, opener);
     }
 
     /**
@@ -482,12 +480,8 @@ final class PatternRules extends ParserBase<XiniKind> {
         final int index = this.parser().currentIndex();
         this.context.tooDeep(index, this.context.openChain() > ScriptContext.MAX_OPEN_CHAIN);
         final Marker error = this.open();
-        final int closer = this.context.closer(index);
-        if (closer > index) {
-            do {
-                this.bump();
-            } while (!this.context.atBound() && this.parser().currentIndex() <= closer);
-        } else if (!this.context.atBound()) {
+        final int end = this.context.after(index);
+        while (!this.context.atBound() && this.parser().currentIndex() < end) {
             this.bump();
         }
         return this.complete(error, XiniKind.ERROR);
@@ -513,8 +507,7 @@ final class PatternRules extends ParserBase<XiniKind> {
             if (this.context.kindAt(cursor) == XiniKind.COMMA) {
                 break;
             }
-            final int closer = this.context.closer(cursor);
-            cursor = closer > cursor && closer < bound ? this.context.next(closer) : this.context.next(cursor);
+            cursor = this.context.after(cursor);
         }
         this.context.skipTo(cursor);
     }

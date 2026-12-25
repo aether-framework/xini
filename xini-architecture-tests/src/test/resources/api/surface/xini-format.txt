@@ -85,6 +85,7 @@ stable public enum de.splatgames.aether.xini.format.diagnostic.XiniFormatCodes i
     constant MARKER_POSITION
     constant INI_LEVEL_KEPT
     constant DIAGNOSTICS_CHANGED
+    constant DECLARATION_KEPT
     public method lint(): @Nullable de.splatgames.aether.nodes.diagnostic.code.LintInfo
     public method space(): de.splatgames.aether.nodes.diagnostic.code.CodeSpace
     public method spec(): de.splatgames.aether.nodes.diagnostic.code.CodeSpec

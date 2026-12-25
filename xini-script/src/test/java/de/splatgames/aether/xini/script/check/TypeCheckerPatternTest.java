@@ -93,15 +93,15 @@ class TypeCheckerPatternTest {
             match n { (_,) => 1 } ~ XINI2405 ~ (_,) / int
             match n { 5 ..= 4 => 1 } ~ XINI2406 ~ empty range pattern `5 ..= 4`
             match n { 5 .. 5 => 1 } ~ XINI2406 ~ empty range pattern `5 .. 5`
-            match t { (a, a) => 1 } ~ XINI2407 ~ `a` is bound more than once in this pattern
-            match p { Point { x, y: x } => 1 } ~ XINI2407 ~ `x` is bound more than once in this pattern
-            match p { Point { z: 1, .. } => 1 } ~ XINI2310 ~ struct `Point`: missing, unknown or repeated field `z`
-            match p { Point { z, .. } => 1 } ~ XINI2310 ~ struct `Point`: missing, unknown or repeated field `z`
-            match p { Point { x: 1 } => 1 } ~ XINI2310 ~ struct `Point`: missing, unknown or repeated field `y`
-            match p { Point { x, x, .. } => 1 } ~ XINI2310 ~ struct `Point`: missing, unknown or repeated field `x`
-            match p { Point { x, x: 1, .. } => 1 } ~ XINI2310 ~ struct `Point`: missing, unknown or repeated field `x`
-            match p { Point { x: 1, x, .. } => 1 } ~ XINI2310 ~ struct `Point`: missing, unknown or repeated field `x`
-            match p { Point {x: a, x: c, .. } => 1 } ~ XINI2310 ~ struct `Point`: missing, unknown or repeated field `x`
+            match t { (a, a) => 1 } ~ XINI2407 ~ `a` stands twice in this pattern
+            match p { Point { x, y: x } => 1 } ~ XINI2407 ~ `x` stands twice in this pattern
+            match p { Point { z: 1, .. } => 1 } ~ XINI2310 ~ struct `Point` has no field `z`
+            match p { Point { z, .. } => 1 } ~ XINI2310 ~ struct `Point` has no field `z`
+            match p { Point { x: 1 } => 1 } ~ XINI2310 ~ struct `Point` needs field `y`
+            match p { Point { x, x, .. } => 1 } ~ XINI2310 ~ struct `Point` repeats field `x`
+            match p { Point { x, x: 1, .. } => 1 } ~ XINI2310 ~ struct `Point` repeats field `x`
+            match p { Point { x: 1, x, .. } => 1 } ~ XINI2310 ~ struct `Point` repeats field `x`
+            match p { Point {x: a, x: c, .. } => 1 } ~ XINI2310 ~ struct `Point` repeats field `x`
             match None { None ..= None => 1 } ~ XINI2405 ~ range / Option<_>
             match None { None => 1, None ..= None => 1 } ~ XINI2405 ~ range / Option<_>
             let f = |x| match x { None ..= None => 1, _ => 2 }; f(None) ~ XINI2405 ~ range / Option<_>
@@ -113,8 +113,9 @@ class TypeCheckerPatternTest {
         assertThat(outcome.errors()).containsExactly(code);
         assertThat(outcome.first(code).message()).isEqualTo(switch (code) {
             case "XINI2404" -> "alternatives of a pattern bind different names or types";
-            case "XINI2405" -> "pattern of type `" + message.substring(0, message.indexOf(" / "))
-                    + "` cannot match a value of type `" + message.substring(message.indexOf(" / ") + 3) + "`";
+            case "XINI2405" -> "expected `" + message.substring(message.indexOf(" / ") + 3)
+                    + "`, but this pattern is " + (message.startsWith("range / ") ? "a range"
+                    : "`" + message.substring(0, message.indexOf(" / ")) + "`");
             default -> message;
         });
         assertThat(outcome.codes()).doesNotContain("XINI2402");
@@ -136,7 +137,7 @@ class TypeCheckerPatternTest {
 
         assertThat(outcome.errors()).containsExactly("XINI2403");
         assertThat(outcome.first("XINI2403").message()).isEqualTo(
-                "refutable pattern in a `let`, `for` or closure parameter; use `match` or `if let`");
+                "this pattern does not fit every value; use `match` or `if let`");
         assertThat(CheckSupport.errorNodes(outcome.function().body())).isEmpty();
     }
 
@@ -237,7 +238,7 @@ class TypeCheckerPatternTest {
         final CheckSupport.Outcome outcome = check(body);
 
         assertThat(outcome.errors()).containsExactly("XINI2201");
-        assertThat(outcome.first("XINI2201").message()).isEqualTo("cannot find `a` in this scope");
+        assertThat(outcome.first("XINI2201").message()).isEqualTo("`a` is not defined");
     }
 
     @Test
@@ -286,7 +287,8 @@ class TypeCheckerPatternTest {
             "if let = o { 1 } else { 2 }", "if let Some(a) { 1 } else { 2 }", "let (a, ) = ; 0",
             "match n { (a) => 1 }", "match t { (a, => 1 }", "match n { 1 ..= => 1, _ => 2 }",
             "match p { Point { x: } => 1 }", "match shape { Shape::Line( => 1 }", "match n { a @ => 1 }",
-            "match n { 1 | => 1 }", "match n", "while let { } 0", "for (a in list { } 0", "|(a| a; 0"})
+            "match n { 1 | => 1 }", "match n", "while let { } 0", "for (a in list { } 0", "|(a| a; 0",
+            "match t { (a, b => 1 }", "let (a, = t; 0"})
     void survivesMalformedSyntax(@NotNull final String body) {
         assertThat(check(body).codes()).doesNotContain("BUG", "XINI2304", "XINI2401", "XINI2402", "XINI2403",
                 "XINI2405");
@@ -300,7 +302,7 @@ class TypeCheckerPatternTest {
         final CheckSupport.Outcome mismatch = withSymbol("match \"a\" { PORT => 1, _ => 2 }");
 
         assertThat(single.codes()).containsExactly("XINI2401");
-        assertThat(single.first("XINI2401").message()).isEqualTo("non-exhaustive `match`: `_` not covered");
+        assertThat(single.first("XINI2401").message()).isEqualTo("this `match` has no arm for `_`");
         assertThat(range.codes()).containsExactly("XINI2401");
         assertThat(mismatch.codes()).containsExactly("XINI2405");
         assertThat(single.diagnostics().toString() + range.diagnostics() + mismatch.diagnostics())
@@ -312,7 +314,7 @@ class TypeCheckerPatternTest {
     @DisplayName("a missing string is shown as _")
     void hidesStrings() {
         assertThat(check("match u { (_, \"key\") => 1 }").first("XINI2401").message())
-                .isEqualTo("non-exhaustive `match`: `_` not covered");
+                .isEqualTo("this `match` has no arm for `_`");
     }
 
     @Test

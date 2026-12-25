@@ -27,6 +27,7 @@ import de.splatgames.aether.nodes.ide.IdeLimits;
 import de.splatgames.aether.nodes.ide.LanguageFeatures;
 import de.splatgames.aether.nodes.ide.diagnostics.DiagnosticsProvider;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
+import de.splatgames.aether.nodes.ide.diagnostics.RelatedLocation;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspContentChange;
 import de.splatgames.aether.nodes.lsp.protocol.diagnostic.LspDiagnostic;
 import de.splatgames.aether.nodes.lsp.protocol.diagnostic.LspPublishDiagnosticsParams;
@@ -45,6 +46,8 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.time.Duration;
 import java.util.List;
@@ -115,7 +118,8 @@ final class XiniDiagnosticsTest {
     @DisplayName("a library text has no findings and including one reports what a load would report")
     void libraryTextsHaveNoFindings() {
         final FileLoader loader = LibraryDocuments.over(new MapFileLoader());
-        try (XiniAnalysis fixture = XiniAnalysis.open("xini:clock", BROKEN, XiniLanguageFeatures.create(), loader)) {
+        try (XiniAnalysis fixture = XiniAnalysis.open("xini:clock/time", BROKEN,
+                XiniLanguageFeatures.create(), loader)) {
             assertThat(diagnostics(fixture)).isEmpty();
         }
         for (final FileLoader each : List.of(loader, new MapFileLoader())) {
@@ -123,6 +127,44 @@ final class XiniDiagnosticsTest {
                     XiniLanguageFeatures.create(), each)) {
                 assertThat(diagnostics(fixture)).extracting(XiniDiagnosticsTest::code).containsExactly("XINI1417");
             }
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '#', ignoreLeadingAndTrailingWhitespace = false, value = {
+            "8080 |`8080 ` is a string, but `sp` needs `int`",
+            "a`b|`a`\u2060b` is a string, but `sp` needs `int`",
+            "a ` b|`a `\u2060 b` is a string, but `sp` needs `int`",
+            "`|``\u2060` is a string, but `sp` needs `int`",
+            "0123456789012345678901234567890123456789012345678901234567`8`0|"
+                    + "`0123456789012345678901234567890123456789012345678901234567`\u20608...` is a string, "
+                    + "but `sp` needs `int`"})
+    @DisplayName("a backquote inside a value is told from one that ends it for a client that asks for it only")
+    void backquotesInValues(@NotNull final String value, @NotNull final String message) {
+        final String text = "#xini 1\nsp: int = \"" + value + "\"\n";
+        final LanguageFeatures asking = XiniLanguageFeatures.builder(XiniParseOptions.defaults())
+                .diagnostics(XiniDiagnostics.marking(() -> true))
+                .build();
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text, asking, new MapFileLoader())) {
+            assertThat(only(diagnostics(fixture)).diagnostic().message().toPlainString()).isEqualTo(message);
+        }
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text, XiniLanguageFeatures.create(),
+                new MapFileLoader())) {
+            assertThat(only(diagnostics(fixture)).diagnostic().message().toPlainString())
+                    .isEqualTo(message.replace("\u2060", ""));
+        }
+    }
+
+    @Test
+    @DisplayName("a backquote inside a key is marked in a note as well")
+    void backquotesInNotes() {
+        final String text = "#xini 1\nunit Ticks { t = 1 }\n\"a`b\" = 40t\n";
+        final LanguageFeatures asking = XiniLanguageFeatures.builder(XiniParseOptions.defaults())
+                .diagnostics(XiniDiagnostics.marking(() -> true))
+                .build();
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text, asking, new MapFileLoader())) {
+            assertThat(only(diagnostics(fixture)).diagnostic().notes()).extracting(note -> note.message()
+                    .toPlainString()).containsExactly("declare `a`\u2060b: Ticks`");
         }
     }
 
@@ -357,6 +399,81 @@ final class XiniDiagnosticsTest {
             assertThat(error.range().start().character()).isEqualTo(11);
             assertThat(client.shutdownAndExit()).isZero();
         }
+    }
+
+    /**
+     * Verifies that a mistake of an included file reads the same from the including file as from the file itself, so
+     * that the host shows it once.
+     */
+    @Test
+    @DisplayName("an included file's mistake reads the same from the including file as from the file itself")
+    void includedMistakeReadsTheSame() {
+        final String below = "#xini 1.1\n#scripts allow\nopen x = ${ 1 }\n";
+        final String middle = "#xini 1.1\n#include 'c.xini'\nx = 2\n";
+        final MapFileLoader disk = new MapFileLoader().put("file:///w/b.xini", middle)
+                .put("file:///w/c.xini", below);
+        try (XiniAnalysis above = XiniAnalysis.open(ROOT, "#xini 1.1\n#include 'b.xini'\n",
+                XiniLanguageFeatures.create(), disk);
+             XiniAnalysis itself = XiniAnalysis.open("file:///w/b.xini", middle, XiniLanguageFeatures.create(),
+                     disk)) {
+            final FileDiagnostic seen = only(diagnostics(above));
+            final FileDiagnostic own = only(diagnostics(itself));
+
+            assertThat(code(seen)).isEqualTo(code(own)).isEqualTo("XINI1602");
+            assertThat(seen.range()).isEqualTo(own.range());
+            assertThat(shown(seen)).isEqualTo(shown(own)).contains("note: file:///w/c.xini is included from here");
+        }
+    }
+
+    /**
+     * Verifies that a mistake that only the including file causes is still reported, with what leads to it.
+     */
+    @Test
+    @DisplayName("a mistake that only the including file causes stays in the file it shows in")
+    void includingFileIsTheCause() {
+        final MapFileLoader disk = new MapFileLoader()
+                .put("file:///w/b.xini", "#xini 1.1\nx = 2\n")
+                .put("file:///w/c.xini", "#xini 1.1\n#scripts allow\nopen x = ${ 1 }\n");
+        try (XiniAnalysis above = XiniAnalysis.open(ROOT, "#xini 1.1\n#include 'c.xini'\n#include 'b.xini'\n",
+                XiniLanguageFeatures.create(), disk)) {
+            final FileDiagnostic seen = only(diagnostics(above));
+
+            assertThat(code(seen)).isEqualTo("XINI1602");
+            assertThat(shown(seen)).contains("note: file:///w/c.xini is included from here")
+                    .noneMatch(text -> text.endsWith("b.xini is included from here"));
+        }
+    }
+
+    /**
+     * Verifies that includes nested too deeply say how they were entered, also from an included file.
+     */
+    @Test
+    @DisplayName("includes nested too deeply name every include that leads to them")
+    void includeDepthKeepsItsChain() {
+        final MapFileLoader disk = new MapFileLoader();
+        for (int index = 1; index <= 20; index++) {
+            disk.put("file:///w/f" + index + ".xini", "#xini 1.1\n#include 'f" + (index + 1) + ".xini'\n");
+        }
+        try (XiniAnalysis above = XiniAnalysis.open(ROOT, "#xini 1.1\n#include 'f1.xini'\n",
+                XiniLanguageFeatures.create(), disk)) {
+            final List<FileDiagnostic> deep = diagnostics(above).stream()
+                    .filter(item -> "XINI1407".equals(code(item))).toList();
+
+            assertThat(deep).hasSize(1);
+            assertThat(shown(deep.getFirst())).contains("note: file:///w/f1.xini is included from here",
+                    "note: file:///w/f16.xini is included from here");
+        }
+    }
+
+    /**
+     * Returns the texts a client shows beside a diagnostic.
+     *
+     * @param item mapped diagnostic
+     * @return the messages of the related places
+     */
+    @NotNull
+    private static List<String> shown(@NotNull final FileDiagnostic item) {
+        return item.related().stream().map(RelatedLocation::message).toList();
     }
 
     /**

@@ -81,16 +81,16 @@ class ConfigurationPathTest {
             self                              | XINI2308 `Section` cannot be the type of a key
             root                              | XINI2308 `Section` cannot be the type of a key
             super                             | XINI2308 `Section` cannot be the type of a key
-            super.Port                        | XINI2501 no key or section `server.Port` ~ `server.port` exists
-            root.server.prot                  | XINI2501 no key or section `server.prot` ~ `server.port` exists
-            root.zzzzzz.a.b                   | XINI2501 no key or section `zzzzzz`
-            root.server.zzzzzz(1)             | XINI2501 no key or section `server.zzzzzz`
+            super.Port                        | XINI2501 there is no key or section `server.Port` ~ did you mean `port`?
+            root.server.prot                  | XINI2501 there is no key or section `server.prot` ~ did you mean `port`?
+            root.zzzzzz.a.b                   | XINI2501 there is no key or section `zzzzzz`
+            root.server.zzzzzz(1)             | XINI2501 there is no key or section `server.zzzzzz`
             super.super.super.port            | XINI2503 `super` above the root section
             super.super.super                 | XINI2503 `super` above the root section
             self."a\\{1}"                      | XINI2512 a quoted path segment must be a plain string literal
             self."a\\q"                        | XINI2512 a quoted path segment must be a plain string literal
             root.server.positive              | XINI2507 `server.positive` is a `check`, not a value
-            port + 1                          | XINI2201 cannot find `port` in this scope
+            port + 1                          | XINI2201 `port` is not defined
             """)
     void serverPaths(@NotNull final String expression, @NotNull final String expected) {
         assertThat(KeyLoads.script(SERVER.formatted(expression)).verdict("server.tls.v"))
@@ -138,7 +138,7 @@ class ConfigurationPathTest {
                 value = ${ root.shared }
                 """);
 
-        assertThat(loads.verdict("base.xini", "down")).isEqualTo("XINI2501 no key or section `only`");
+        assertThat(loads.verdict("base.xini", "down")).isEqualTo("XINI2501 there is no key or section `only`");
         assertThat(loads.verdict("up")).isEqualTo("int");
         assertThat(loads.verdict("base.xini", "value")).isEqualTo("string");
     }
@@ -153,13 +153,15 @@ class ConfigurationPathTest {
             m::LONE                           | int
             m::http                           | XINI2308 `Section` cannot be the type of a key
             m::root                           | XINI2308 `Section` cannot be the type of a key
-            m::http.prot                      | XINI2501 no key or section `http.prot` ~ `http.port` exists
-            m::root.here                      | XINI2501 no key or section `here`
+            m::http.prot                      | XINI2501 there is no key or section `http.prot` ~ did you mean `port`?
+            m::root.here                      | XINI2501 there is no key or section `here`
             m::both                           | XINI2206 `m::both` is both an item and a key; write \
             `m::root.both` for the key
             m::root.both                      | int
-            n::http.port                      | XINI2513 no file named `n` is visible from this file
-            n::root.http.port                 | XINI2513 no file named `n` is visible from this file
+            n::http.port                      | XINI2513 cannot find a type or module named `n` ~ \
+            a module name comes from the `#module` line of an included file
+            n::root.http.port                 | XINI2513 cannot find a type or module named `n` ~ \
+            a module name comes from the `#module` line of an included file
             """)
     void modulePaths(@NotNull final String expression, @NotNull final String expected) {
         final KeyLoads loads = KeyLoads.files("root.xini", """
@@ -262,7 +264,7 @@ class ConfigurationPathTest {
         final Diagnostics diagnostics = Diagnostics.create();
 
         final ReadSet reads = new ReadCollector(loads.load().key().root(), null, true, false, loads.table(),
-                loads.scopes(), diagnostics, Budget.builder().build(), 0)
+                loads.scopes(), diagnostics, Budget.builder().build(), 0, true)
                 .collect(Objects.requireNonNull(script.node(), "node"));
 
         assertThat(reads.sites()).extracting(site -> loads.text("root.xini", site.span()))
@@ -278,7 +280,7 @@ class ConfigurationPathTest {
         final Diagnostics diagnostics = Diagnostics.create();
 
         final ReadSet reads = new ReadCollector(loads.load().key().root(), null, false, false, loads.table(),
-                loads.scopes(), diagnostics, Budget.builder().build(), 0)
+                loads.scopes(), diagnostics, Budget.builder().build(), 0, true)
                 .collect(Objects.requireNonNull(script.node(), "node"));
 
         assertThat(reads.sites()).hasSize(1);
@@ -295,7 +297,7 @@ class ConfigurationPathTest {
         final KeyScript script = loads.keyScript("root.xini", "v");
 
         assertThatThrownBy(() -> new ReadCollector(loads.load().key().root(), null, false, false, loads.table(),
-                loads.scopes(), Diagnostics.create(), Budget.builder().cancellation(() -> true).build(), 0)
+                loads.scopes(), Diagnostics.create(), Budget.builder().cancellation(() -> true).build(), 0, true)
                 .collect(Objects.requireNonNull(script.node(), "node"))).isInstanceOf(CancelledException.class);
     }
 
@@ -312,14 +314,14 @@ class ConfigurationPathTest {
                 """);
 
         assertThat(loads.verdict("v")).isEqualTo(
-                "XINI2501 no key or section `qqqqqq`\nXINI2501 no key or section `wwwwww`");
+                "XINI2501 there is no key or section `qqqqqq`\nXINI2501 there is no key or section `wwwwww`");
     }
 
     @Test
     @DisplayName("a chain of 5,000 segments is followed on a small stack")
     void longChain() throws InterruptedException {
         assertThat(onSmallStack("[a]\nv: int = 1\n[t]\nw = ${ root" + ".a".repeat(5_000) + " }\n"))
-                .startsWith("XINI2501 no key or section `a.a`");
+                .startsWith("XINI2501 there is no key or section `a.a`");
     }
 
     @Test
@@ -363,7 +365,8 @@ class ConfigurationPathTest {
         }
         final KeyLoads loads = KeyLoads.script(text + "[t]\nw = ${ root.w.KEY999 }\n");
 
-        assertThat(loads.verdict("t.w")).isEqualTo("XINI2501 no key or section `w.KEY999` | `w.key999` exists");
+        assertThat(loads.verdict("t.w"))
+                .isEqualTo("XINI2501 there is no key or section `w.KEY999` | did you mean `key999`?");
         assertThat(List.of(loads.diagnostics("root.xini", "t.w"))).hasSize(1);
     }
 }

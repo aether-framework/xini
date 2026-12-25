@@ -293,9 +293,9 @@ class TypeCheckerQuantityLiteralTest {
     @DisplayName("literal-mismatch: rule 3 types the literal first and the ordinary mismatch follows")
     void literalMismatch() {
         assertThat(described("let h: Health = 40t;\nlet d: duration = 40t;\nlet t: Ticks = 30s;\n0", false))
-                .containsExactly("XINI2301 mismatched types: expected `Health`, found `Ticks` @ 40t",
-                        "XINI2301 mismatched types: expected `duration`, found `Ticks` @ 40t",
-                        "XINI2301 mismatched types: expected `Ticks`, found `duration` @ 30s");
+                .containsExactly("XINI2301 expected `Health`, but this is `Ticks` @ 40t",
+                        "XINI2301 expected `duration`, but this is `Ticks` @ 40t",
+                        "XINI2301 expected `Ticks`, but this is `duration` @ 30s");
     }
 
     @Test
@@ -319,18 +319,20 @@ class TypeCheckerQuantityLiteralTest {
     @DisplayName("literal-not-whole, literal-order, literal-fraction-not-last, literal-range, "
             + "literal-negative-unsigned: malformed and out-of-range literals")
     @CsvSource(delimiter = '~', textBlock = """
-            literal-not-whole         ~ let h: Health = 0.5hp;   ~ XINI2324 malformed unit literal `0.5hp` of \
+            literal-not-whole         ~ let h: Health = 0.5hp;   ~ XINI2324 `0.5hp` is not a valid \
             `Health`: a fraction that is no whole number of `hp` @ 0.5hp
-            literal-order             ~ let t: Ticks = 30sec1minute; ~ XINI2324 malformed unit literal \
-            `30sec1minute` of `Ticks`: units not in descending order @ 30sec1minute
-            literal-fraction-not-last ~ let t = 1.5minute30sec;  ~ XINI2324 malformed unit literal `1.5minute30sec` \
-            of `Ticks`: a fraction before the last amount @ 1.5minute30sec
-            literal-range             ~ let h: Health = 2_000_000_000heart; ~ XINI2303 literal \
+            literal-order             ~ let t: Ticks = 30sec1minute; ~ XINI2324 \
+            `30sec1minute` is not a valid `Ticks`: units not in descending order @ 30sec1minute \
+            | write the amounts from the largest unit to the smallest, each unit at most once
+            literal-fraction-not-last ~ let t = 1.5minute30sec;  ~ XINI2324 `1.5minute30sec` \
+            is not a valid `Ticks`: a fraction before the last amount @ 1.5minute30sec \
+            | write a fraction in only the last amount
+            literal-range             ~ let h: Health = 2_000_000_000heart; ~ XINI2303 \
             `2_000_000_000heart` does not fit `Health` @ 2_000_000_000heart
-            literal-range             ~ let h = 99999999999999999999999hp; ~ XINI2303 literal \
+            literal-range             ~ let h = 99999999999999999999999hp; ~ XINI2303 \
             `99999999999999999999999hp` does not fit `Health` @ 99999999999999999999999hp
-            literal-negative-unsigned ~ let p: Px = -5px;        ~ XINI2303 literal `-5px` does not fit `Px` @ -5px
-            literal-negative-unsigned ~ let p = 65536px;         ~ XINI2303 literal `65536px` does not fit `Px` \
+            literal-negative-unsigned ~ let p: Px = -5px;        ~ XINI2303 `-5px` does not fit `Px` @ -5px
+            literal-negative-unsigned ~ let p = 65536px;         ~ XINI2303 `65536px` does not fit `Px` \
             @ 65536px
             """)
     void malformed(@NotNull final String id, @NotNull final String statement, @NotNull final String expected) {
@@ -393,6 +395,6 @@ class TypeCheckerQuantityLiteralTest {
         final List<String> found = assertTimeoutPreemptively(Duration.ofSeconds(60),
                 () -> described("let a = " + text + ";\n0", false));
 
-        assertThat(found).hasSize(1).first().asString().startsWith("XINI2324 malformed unit literal `1t1t1t");
+        assertThat(found).hasSize(1).first().asString().startsWith("XINI2324 `1t1t1t");
     }
 }

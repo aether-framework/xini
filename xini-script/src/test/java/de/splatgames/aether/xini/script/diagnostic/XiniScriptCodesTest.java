@@ -52,6 +52,7 @@ class XiniScriptCodesTest {
                 new CodeRange(2322, 2322, "character literals"),
                 new CodeRange(2323, 2323, "postfix unit receivers"),
                 new CodeRange(2324, 2324, "malformed unit literals"),
+                new CodeRange(2325, 2325, "bodies without their result"),
                 new CodeRange(2401, 2408, "patterns and their coverage"),
                 new CodeRange(2501, 2505, "configuration paths and cycles"),
                 new CodeRange(2506, 2506, "values derived from a secret"),
@@ -79,7 +80,8 @@ class XiniScriptCodesTest {
                         "XINI2300", "XINI2301", "XINI2302", "XINI2303", "XINI2304", "XINI2305",
                         "XINI2306", "XINI2307", "XINI2308", "XINI2309", "XINI2310", "XINI2311", "XINI2312",
                         "XINI2313", "XINI2314", "XINI2315", "XINI2316", "XINI2317", "XINI2318", "XINI2319",
-                        "XINI2320", "XINI2321", "XINI2322", "XINI2323", "XINI2324", "XINI2401", "XINI2402", "XINI2403",
+                        "XINI2320", "XINI2321", "XINI2322", "XINI2323", "XINI2324", "XINI2325", "XINI2401", "XINI2402",
+                        "XINI2403",
                         "XINI2404",
                         "XINI2405", "XINI2406", "XINI2407", "XINI2408", "XINI2501", "XINI2502", "XINI2503",
                         "XINI2504", "XINI2505", "XINI2506", "XINI2507", "XINI2510", "XINI2511", "XINI2512", "XINI2513",
@@ -105,17 +107,18 @@ class XiniScriptCodesTest {
     @Test
     @DisplayName("the typing codes render their templates and keep their severities")
     void rendersTypingTemplates() {
-        assertThat(XiniScriptCodes.MISMATCHED_TYPES.message(Arg.type("expected", "int"), Arg.type("found", "string"))
-                .toPlainString()).isEqualTo("mismatched types: expected `int`, found `string`");
+        assertThat(XiniScriptCodes.MISMATCHED_TYPES.message(Arg.type("expected", "int"), Arg.text("verb", "is"),
+                Arg.type("found", "string")).toPlainString()).isEqualTo("expected `int`, but this is `string`");
         assertThat(XiniScriptCodes.TYPES_DO_NOT_MIX.message(Arg.type("left", "int"), Arg.type("right", "long"),
                 Arg.code("op", "*")).toPlainString())
                 .isEqualTo("`int` and `long` do not mix in `*`; convert one side explicitly");
         assertThat(XiniScriptCodes.LITERAL_DOES_NOT_FIT.message(Arg.code("text", "256"), Arg.type("type", "u8"))
-                .toPlainString()).isEqualTo("literal `256` does not fit `u8`");
-        assertThat(XiniScriptCodes.CANNOT_INFER.message(Arg.code("name", "x")).toPlainString())
-                .isEqualTo("cannot infer the type of `x`; add an annotation");
+                .toPlainString()).isEqualTo("`256` does not fit `u8`");
+        assertThat(XiniScriptCodes.CANNOT_INFER.message(Arg.code("name", "x"),
+                Arg.text("advice", "write it after the name")).toPlainString())
+                .isEqualTo("the type of `x` is not clear; write it after the name");
         assertThat(XiniScriptCodes.NOT_CALLABLE.message(Arg.type("type", "int")).toPlainString())
-                .isEqualTo("`int` is not callable");
+                .isEqualTo("`int` is not a function");
         assertThat(XiniScriptCodes.OPERATOR_NOT_DEFINED.message(Arg.code("op", "+"), Arg.type("type", "bool"))
                 .toPlainString()).isEqualTo("operator `+` is not defined for `bool`");
         assertThat(XiniScriptCodes.NO_MEMBER.message(Arg.text("what", "field or method"), Arg.code("name", "cores"),
@@ -127,28 +130,32 @@ class XiniScriptCodesTest {
                 .toPlainString()).isEqualTo("a postfix unit needs an integer that `int` contains, found `long`");
         assertThat(XiniScriptCodes.UNQUALIFIED_VARIANT.message(Arg.code("path", "Sink::Console")).toPlainString())
                 .isEqualTo("enum variants are written qualified: `Sink::Console`");
-        assertThat(XiniScriptCodes.STRUCT_FIELD.message(Arg.code("name", "Server"), Arg.code("field", "port"))
-                .toPlainString()).isEqualTo("struct `Server`: missing, unknown or repeated field `port`");
+        assertThat(XiniScriptCodes.STRUCT_FIELD.message(Arg.code("name", "Server"), Arg.text("problem", "has no"),
+                Arg.code("field", "port")).toPlainString()).isEqualTo("struct `Server` has no field `port`");
         assertThat(XiniScriptCodes.NOT_DISPLAYABLE.message(Arg.type("type", "List<int>")).toPlainString())
-                .isEqualTo("`List<int>` is not displayable; convert it explicitly");
-        assertThat(XiniScriptCodes.NOT_MUTABLE.message(Arg.code("name", "x")).toPlainString())
-                .isEqualTo("cannot assign to `x`: it is not declared mut");
-        assertThat(XiniScriptCodes.TRY_NOT_ALLOWED.message(Arg.type("type", "Result<_, string>")).toPlainString())
-                .isEqualTo("? cannot be used here: the body does not return `Result<_, string>`");
+                .isEqualTo("`List<int>` cannot be written as text; convert it first");
+        assertThat(XiniScriptCodes.NOT_MUTABLE.message(Arg.code("name", "x"),
+                Arg.text("problem", "cannot be changed: it is declared without `mut`")).toPlainString())
+                .isEqualTo("`x` cannot be changed: it is declared without `mut`");
+        assertThat(XiniScriptCodes.TRY_NOT_ALLOWED.message(Arg.text("problem",
+                "needs a body that returns `Result<_, string>`")).toPlainString())
+                .isEqualTo("`?` needs a body that returns `Result<_, string>`");
         assertThat(XiniScriptCodes.CAPTURED_ASSIGNMENT.message(Arg.code("name", "sum")).toPlainString())
-                .isEqualTo("cannot assign to captured variable `sum` in a closure");
-        assertThat(XiniScriptCodes.EXPECTED_BOOLEAN.message(Arg.type("type", "int")).toPlainString())
-                .isEqualTo("expected boolean, found `int`");
+                .isEqualTo("a closure cannot change `sum`, which is declared outside it");
+        assertThat(XiniScriptCodes.EXPECTED_BOOLEAN.message(Arg.text("verb", "is"),
+                Arg.type("type", "int")).toPlainString())
+                .isEqualTo("expected `bool`, but this is `int`");
         assertThat(XiniScriptCodes.NEGATED_UNSIGNED.message(Arg.type("type", "u8")).toPlainString())
                 .isEqualTo("cannot negate a value of unsigned type `u8`");
         assertThat(XiniScriptCodes.CHAR_LENGTH.message(Arg.number("n", 2)).toPlainString())
                 .isEqualTo("a char is exactly one character, found 2");
-        assertThat(XiniScriptCodes.UNUSED.message(Arg.text("what", "value")).toPlainString())
-                .isEqualTo("unused value");
+        assertThat(XiniScriptCodes.UNUSED.message(Arg.text("what", "this value")).toPlainString())
+                .isEqualTo("this value is never used");
         assertThat(XiniScriptCodes.SHADOW_CHANGES_TYPE.message(Arg.code("name", "x")).toPlainString())
-                .isEqualTo("`x` is shadowed with a different type in the same block");
-        assertThat(XiniScriptCodes.FLOAT_EQUALITY.message(Arg.code("op", "==")).toPlainString())
-                .isEqualTo("`==` between floating-point values");
+                .isEqualTo("this second `x` has another type than the first one");
+        assertThat(XiniScriptCodes.FLOAT_EQUALITY.message(Arg.code("op", "=="),
+                Arg.type("type", "double")).toPlainString())
+                .isEqualTo("`==` on `double` values is rarely exact");
         assertThat(XiniScriptCodes.WRONG_ARGUMENT_COUNT.spec().summary()).isEqualTo("wrong argument count");
         assertThat(XiniScriptCodes.UNKNOWN_UNIT.message(Arg.text("what", "unit `sec` in scope")).toPlainString())
                 .isEqualTo("no unit `sec` in scope");
@@ -158,7 +165,7 @@ class XiniScriptCodesTest {
                 Arg.type("b", "Frames")).toPlainString()).isEqualTo("unit `sec` is declared by `Ticks` and `Frames`");
         assertThat(XiniScriptCodes.MALFORMED_UNIT_LITERAL.message(Arg.code("text", "0.5hp"),
                 Arg.type("type", "Health"), Arg.text("reason", "a fraction before the last amount")).toPlainString())
-                .isEqualTo("malformed unit literal `0.5hp` of `Health`: a fraction before the last amount");
+                .isEqualTo("`0.5hp` is not a valid `Health`: a fraction before the last amount");
         assertThat(List.of(XiniScriptCodes.UNUSED, XiniScriptCodes.SHADOW_CHANGES_TYPE,
                 XiniScriptCodes.FLOAT_EQUALITY))
                 .allSatisfy(code -> assertThat(code.defaultSeverity().name()).isEqualTo("WARNING"));
@@ -171,7 +178,7 @@ class XiniScriptCodesTest {
     @DisplayName("the codes about writes and checks render their templates and keep their severities")
     void rendersEffectTemplates() {
         assertThat(XiniScriptCodes.CHECK_RESULT.message(Arg.type("type", "int")).toPlainString())
-                .isEqualTo("a check must be `boolean` or `Result<(), string>`, found `int`");
+                .isEqualTo("a check must be `bool` or `Result<(), string>`, found `int`");
         assertThat(XiniScriptCodes.DERIVED_FROM_SECRET.message(Arg.code("path", "db.password")).toPlainString())
                 .isEqualTo("this value is derived from the secret `db.password`; mark it `secret`");
         assertThat(XiniScriptCodes.MUT_FN_CALL.message(Arg.code("path", "app.reset"),
@@ -187,7 +194,7 @@ class XiniScriptCodesTest {
                 Arg.type("expected", "u16")).toPlainString())
                 .isEqualTo("cannot write `string` to `app.port` of type `u16`");
         assertThat(XiniScriptCodes.WRITE_NOT_GRANTED.message(Arg.code("path", "app.reset")).toPlainString())
-                .isEqualTo("`app.reset` needs the write capability, which is not granted; calls will be denied");
+                .isEqualTo("`app.reset` writes keys, which this file may not do; calls to it will fail");
         assertThat(List.of(XiniScriptCodes.WRITE_NOT_GRANTED, XiniScriptCodes.REDUNDANT_FINAL))
                 .allSatisfy(code -> assertThat(code.defaultSeverity().name()).isEqualTo("WARNING"));
         assertThat(List.of(XiniScriptCodes.WRITE_OUTSIDE_MUT_FN, XiniScriptCodes.SECRET_WRITES_OPEN,

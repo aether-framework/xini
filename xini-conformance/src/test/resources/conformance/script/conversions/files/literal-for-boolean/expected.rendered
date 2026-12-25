@@ -1,0 +1,25 @@
+error[XINI1102]: yes is text, but fast needs boolean
+ --> mem:/input.xini:2:17
+  |
+2 | fast: boolean = yes
+  |                 ^^^
+  |
+  | = help: write `true` or `false`
+
+error[XINI1102]: 1 is an integer, but safe needs boolean
+ --> mem:/input.xini:3:17
+  |
+3 | safe: boolean = 1
+  |                 ^
+  |
+  | = help: write `true` or `false`
+
+error[XINI1102]: True is text, but sure needs boolean
+ --> mem:/input.xini:4:17
+  |
+4 | sure: boolean = True
+  |                 ^^^^
+  |
+  | = help: did you mean `true`?
+
+error: aborting due to 3 previous errors

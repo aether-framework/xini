@@ -32,6 +32,7 @@ import de.splatgames.aether.nodes.source.SourceUnit;
 import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.nodes.syntax.SyntaxTree;
 import de.splatgames.aether.nodes.syntax.TriviaPolicy;
+import de.splatgames.aether.xini.syntax.diagnostic.MissingPieces;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniDirectiveCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniDocSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniModifierSyntaxCodes;
@@ -430,7 +431,9 @@ public final class XiniLanguage {
             level = XiniLevel.INI;
             reason = LevelDetection.Reason.DEFAULT;
         }
-        return new LevelDetection(level, reason, state, major, minor, start, end);
+        return new LevelDetection(level, reason, state, major, minor, start, end,
+                state == LevelDetection.MarkerState.MALFORMED
+                        ? MarkerScan.fault(text.asString(), candidate) : null);
     }
 
     /**
@@ -516,8 +519,10 @@ public final class XiniLanguage {
         final Diagnostics rewritten = this.language.newDiagnostics();
         FrontendConditions.rewrite(rawList, unit, tokens, tree, this.options.limits(),
                 this.language.parseOptions().maxEvents(), rewritten, cancellation);
-        final DiagnosticList diagnostics = rewritten.finish().sortedByLocation();
-        return new XiniParse(this, unit, tree, diagnostics, status);
+        final DiagnosticList diagnostics = RecoveryReports.settle(
+                rewritten.finish().sortedByLocation(), unit, tokens, cancellation);
+        return new XiniParse(this, unit, tree,
+                MissingPieces.placed(diagnostics, unit.text().asString(), cancellation), status);
     }
 
     /**

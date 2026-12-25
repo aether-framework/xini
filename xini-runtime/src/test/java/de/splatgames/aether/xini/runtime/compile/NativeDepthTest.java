@@ -123,7 +123,7 @@ class NativeDepthTest {
             "{ let mut v = [1]; v[one() - 1] += one(); v[0] == 2 }",
             "(min(one(), 1) == 1)", "\"a\".contains(\"a\".trim())",
             "(g().to_string() == \"true\")", "([g()].to_string() == \"[true]\")",
-            "([g()].type_name() == \"List<boolean>\")"})
+            "([g()].type_name() == \"List<bool>\")"})
     void fitsWhateverTheCheckerAccepts(@NotNull final String shape) {
         int count = 257;
         Program program;

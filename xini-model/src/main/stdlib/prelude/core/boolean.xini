@@ -2,25 +2,60 @@
 #module xini.prelude
 //! The truth type.
 //!
-//! Conditions of `if` and `while` and the operators `&&`, `||` and `!` work on it. No other type stands in for it: a
-//! number or a text is never true or false.
+//! Begin with [boolean], or [bool] for short. Conditions of `if` and `while` and the operators `&&`, `||` and `!` work
+//! on it. No other type stands in for it: a number or a text is never true or false.
 //!
 //! @author Erik Pförtner
 
 script {
     /// A truth value, `true` or `false`.
     ///
+    /// Most files write its short name [bool], and messages and [Any::type_name] say `bool` as well.
+    ///
+    /// Only `true` and `false` in lower case are truth values. `yes`, `no`, `on`, `off`, `1` and `True` are not, and at
+    /// a key that is declared `bool` they are the error `XINI1102`. Without a declared type `yes` is a text, which no
+    /// condition accepts.
+    ///
+    /// In a script a condition must be a `bool`: nothing counts as true on its own, neither a number nor a text.
+    /// Compare instead, as in `count != 0` or `!name.is_empty()`. Comparisons with `==`, `!=`, `<` and `>` give a
+    /// `bool`.
+    ///
+    /// - `a && b` is true when both are. When `a` is `false`, `b` is not computed.
+    /// - `a || b` is true when one of them is. When `a` is `true`, `b` is not computed.
+    /// - `!a` is the opposite. `a != b` is true when exactly one of them is.
+    ///
+    /// `&&` binds tighter than `||`. `&`, `|` and `^` are for the bits of integers and not defined here.
+    ///
+    /// A `bool` has no order, so [min()] and a sorted list refuse it, and [numeric::to] does not make a number of it:
+    /// write `if on { 1 } else { 0 }`. [string::parse] reads `true` and `false` from a text, and [Any::to_string]
+    /// writes them.
+    ///
     /// ```xini
     /// #xini 1
     /// #scripts allow
     ///
-    /// [demo]
+    /// [server]
     /// tls: bool = true
+    /// certificate: string = ""
     /// port = ${ if self.tls { 443 } else { 80 } } # 443
+    /// ready = ${ !self.tls || !self.certificate.is_empty() } # false
     /// ```
+    ///
+    /// A key that may be left out is declared `bool?`; then a script sees the difference between `false` and no answer.
+    ///
+    /// A host reads the value as a Java `boolean` with `getBoolean`. It fails with `XINI5001` on `yes`. The lenient
+    /// view takes `yes`, `no`, `on`, `off`, `1` and `0` as well, and `True` in any case of letters.
+    ///
+    /// @see string::parse
+    /// @see Option
     #[intrinsic]
     pub type boolean;
 
-    /// The short name of `boolean`; both names mean the same type.
+    /// The short name of [boolean]; both names mean the same type.
+    ///
+    /// It is the usual spelling: `tls: bool = true`. The page of [boolean] says what is true, how `&&`, `||` and `!`
+    /// work and what is no truth value.
+    ///
+    /// @see boolean
     pub type bool = boolean;
 }

@@ -3,3 +3,5 @@ error[XINI2204]: `Lives` is private to `app.main`
   |
 6 |     pub fn f() -> Lives = 1life;
   |                   ^^^^^ used in a `pub` signature
+  |
+  | = help: a `pub` signature needs `pub` types; add `pub` to `Lives`

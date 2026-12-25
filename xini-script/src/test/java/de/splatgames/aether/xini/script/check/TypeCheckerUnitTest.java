@@ -42,7 +42,7 @@ class TypeCheckerUnitTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource(delimiter = ';', value = {
             "d + e; duration", "d - e; duration", "d % e; duration", "d +% e; duration", "d -| e; duration",
-            "d / e; long", "d < e; boolean", "d == e; boolean",
+            "d / e; long", "d < e; bool", "d == e; bool",
             "d * 2; duration", "2 * d; duration", "d / 2; duration", "d * m; duration", "m * d; duration",
             "d *% 2; duration", "2 *| d; duration", "d * 2 + e; duration", "1h / 1min; long",
             "s + t; size", "s / t; long", "s * 2; size", "2 *| s; size", "s / m; size", "s % t; size",
@@ -98,7 +98,7 @@ class TypeCheckerUnitTest {
         assertThat(smallest.codes()).isEmpty();
         assertThat(CheckSupport.show(CheckSupport.tail(smallest))).isEqualTo("duration:PT-2562047H-47M-16.854775808S");
         assertThat(CheckSupport.body("", "size", "-1KB").first("XINI2303").message())
-                .isEqualTo("literal `-1KB` does not fit `size`");
+                .isEqualTo("`-1KB` does not fit `size`");
         assertThat(CheckSupport.tail(CheckSupport.body("", "duration", "- -30s")))
                 .isInstanceOfSatisfying(HirExpr.Unary.class, negation ->
                         assertThat(CheckSupport.show(negation.operand())).isEqualTo("duration:PT-30S"));
@@ -167,7 +167,7 @@ class TypeCheckerUnitTest {
     @CsvSource(delimiter = ';', value = {
             "d / (return 1L); duration", "s / (return 1L); size", "(return 1L) / d; long", "d * (return 1L); duration",
             "(return 1L) * s; size", "d + (return 1L); duration", "d % (return 1L); duration",
-            "d == (return 1L); boolean", "d / fail(`a`); duration"
+            "d == (return 1L); bool", "d / fail(`a`); duration"
     })
     @DisplayName("an operation with an operand that never yields has the type of the other side")
     void typesOperationsThatNeverYield(@NotNull final String expression, @NotNull final String type) {

@@ -105,6 +105,7 @@ public final class QuantityReader {
      *
      * @param resource declaring file identity
      * @param view parsed file view
+     * @param steps items of the file in source order
      * @param active active-item index
      * @param module effective module name of the file, or {@code null} for an unnamed file
      * @param minor minor version of the language that the file uses
@@ -116,11 +117,13 @@ public final class QuantityReader {
      */
     @NotNull
     public static QuantityTypes read(@NotNull final ResourceId resource, @NotNull final FileView view,
+                              @NotNull final List<ItemWalk.Step> steps,
                               @NotNull final ActiveItems active, @Nullable final ModuleName module,
                               final int minor, @NotNull final Diagnostics diagnostics,
                               @NotNull final Cancellation cancellation) {
         Objects.requireNonNull(resource, "resource");
         Objects.requireNonNull(view, "view");
+        Objects.requireNonNull(steps, "steps");
         Objects.requireNonNull(active, "active");
         Objects.requireNonNull(diagnostics, "diagnostics");
         Objects.requireNonNull(cancellation, "cancellation");
@@ -131,7 +134,7 @@ public final class QuantityReader {
         boolean definitionsIndexed = false;
         int inspectedSteps = 0;
         int inspectedDeclarations = 0;
-        for (final ItemWalk.Step step : ItemWalk.steps(view, active, cancellation)) {
+        for (final ItemWalk.Step step : steps) {
             if ((inspectedSteps & 1_023) == 0) {
                 cancellation.checkCancelled();
             }
@@ -152,7 +155,7 @@ public final class QuantityReader {
             if (declaration.isPublic() && module == null) {
                 final SyntaxToken pub = declaration.syntax().token(XiniKind.KW_PUB.kind());
                 if (pub != null && reporter.reserve(XiniTypeCodes.PUB_WITHOUT_MODULE, pub.span())) {
-                    QuantityReports.pubWithoutModule(diagnostics, pub.span());
+                    QuantityReports.pubWithoutModule(diagnostics, pub);
                 }
             }
             final Span first = firstNames.putIfAbsent(name, nameToken.span());

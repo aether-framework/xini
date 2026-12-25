@@ -12,7 +12,134 @@ change what is marked experimental; each such change is listed here with the ste
 
 🖊️ **Editors**
 
-- The IntelliJ plugin is on the [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/37502-xini), so the IDE installs and updates it.
+- Names in documentation comments, such as `[List::push]`, `[port]` or the name behind `@see`, link to what they
+  name, like `{@link}` in Java: in the documentation popup, with Ctrl+click, in find usages and in rename. IntelliJ
+  IDEA gives them their own colour, which falls back to the colour of `{@link}`.
+- A private item of another module looks like a private method in Java: it keeps its colour, the error is underlined,
+  the hover shows its documentation, Ctrl+click goes to it, and the quick fix "Make 'name' pub" adds `pub` to its
+  declaration. A name that a module lacks reads "cannot resolve function `name` in module `m`", with a similar name
+  or the note that there is none, and the quick fix "Create function 'name' in module 'm'" adds it to the module.
+- A module can be renamed from its `#module` line and from the module name in front of `::`; all files of the module
+  and all paths to it change. Ctrl+click on the value of a key whose type is an enum goes to its variant.
+- Completion suggests what may stand at the caret while you type: directives and the words after `#xini` and
+  `#scripts`, the symbols of a condition with their origin, modifiers, `true` and `false` for a `bool`, and types,
+  those of the file and its modules included. A header offers the sections, and a key line the keys that the included
+  files have in this section and your file does not set yet, with `override` where the language asks for it. Behind a
+  number stand the units of the key's type. The documentation of a type or key is shown beside the list.
+  A key of a `bool` or of an enum lists its values as soon as you type `=` or the blank behind it.
+  What you accept directly behind `=` or the `:` of a type stands with a blank in front of it.
+- Beside `for`, `while`, `if`, `match`, `fn`, `struct`, `enum` and `impl`, completion offers the frame of the
+  construct with the caret in its first gap, and a `match` with all its arms for a local whose type lists its cases.
+  A frame is indented as your file is. An editor without snippets gets no frames, and behind `else` only `if` is
+  offered.
+- Completion works inside scripts. Behind a dot stand the fields, keys and methods of the value with their types, behind
+  `::` the constants, variants, functions and units of a type or the public names of a module. At a free place your
+  locals come first, then the names of the file, those of the language and the keywords, and what fits the expected
+  type stands at the top of its group. A function writes its parentheses. A public name of an included file that you have
+  not imported stands last and adds its `use` line. A number gets the units of the expected type.
+  Every help of the editor answers in a script also while the file has no `#scripts allow` or sets `deny`: completion,
+  signature help, hover, go to declaration, references, rename, highlights, colours, inlay hints, grey unused names and
+  their removal. The editor runs no script, and the errors inside scripts are reported as before.
+- While you write the arguments of a call in a script, the editor shows the signature of the function and marks the
+  parameter you are at: for your own functions and methods, those of a section, `extern fn`, closures, enum variants and
+  everything built in. The documentation of the function and of its parameters comes with it, and `max(1, ` already
+  shows `int` instead of `T`.
+- Completion in the path of an `#include` lists the folders and the `.xini` and `.ini` files of the workspace, files that
+  are not saved yet included.
+- Quick fixes at most mistakes: the missing `use`, `==` for `=`, a name that is nearly right, a conversion such as
+  `.to<long>()`, the missing fields of a struct, the missing arms of a `match`, `override`, `let mut`, the result type of
+  a function, a raw string for a Windows path, a forgotten `=`, `yes` for `true`, a cast with `as` whose conversion exists, a misspelt `#include`
+  or `#define` in the header, a `#xini` line that is not the first one, a word without effect, and more. Where a change could break the file or one that includes
+  it, there is no fix. A fix whose result is certain is preferred, and *Apply all safe fixes*, which IntelliJ IDEA does
+  not offer, applies exactly these. A missing arm is added with `todo()`, which stops the script until you write it. Where a file has scripts and does not say whether they run, the editor offers to write `#scripts allow`; it
+  never does so on its own, and the host still decides.
+- *Remove …* at a grey name takes away the variable, function, method, constant or type that nothing uses, with its
+  documentation and its attributes. Where the value of a variable can fail or do something, as a call, a calculation or
+  a list element can, only the name goes and the value stays, and the title says so. The editor first checks the file
+  without the name and offers the removal only when that changes no type and brings no new message, except that another
+  name is unused then, in files of up to 4,000 lines. A parameter and a `pub` item are never removed, and *Apply all
+  safe fixes* leaves all of these to you.
+- A local variable whose value only goes back in the next statement, as in `let coins = kills * 25; return coins;`, gets
+  a weak hint, and *Inline variable* turns that into `return kills * 25;`. There is no hint where a comment would be
+  lost or where the written type of the variable decides the type of its value.
+- *Inline variable* also stands at the name of any other local variable, behind `let`. It writes the value at every use,
+  with brackets where it needs them, and is offered only when the script still gives the same. In IntelliJ IDEA it also
+  stands under *Refactor | Inline* (`Ctrl+Alt+N`).
+- A name that a script uses and nobody declares always gets fixes: create the local variable, parameter, constant, key
+  or function, for a type the struct, enum, type alias or quantity type, and the missing variant, field or method of a
+  type in the same file. The spelling decides the order, so `MAX_SPEED` begins with the constant. A similar name that
+  exists stands above all of these, unless its type does not fit. The types come from the place, else the type is `int`. A variable that a loop or
+  several branches write to is declared in front of them, and a comment stays with what it describes. A new variant
+  also adds the arm that a `match` lacks then, a method that `string` does not have becomes a function that takes the
+  value, and `Zed::new(1)` becomes `Zed { a: 1 }`.
+- A literal that only its quotes or its decimal places keep from the declared type is changed to that type: `"5"` becomes
+  `5`, `"true"` becomes `true`, and `5.0` becomes `5` for an `int`. A `required` key that no other file includes gets a
+  value of its own instead.
+- Statements that you select in a script can be put into an `if`, where that takes nothing from the lines behind them.
+  In IntelliJ IDEA the entry stands in the list of *Alt+Enter* and under *Code | Surround With* (`Ctrl+Alt+T`), and the
+  condition is selected so that you can type yours.
+- An unknown type of a key gets the fix that fits its value: a similar type, a new enum for a word, a new quantity type
+  for `5km`, and `int` for `1`, because a struct or an enum cannot hold a number.
+- In a file of thousands of lines the first *Alt+Enter* shows more of its fixes at once: a check leaves out the plain
+  keys that nothing else names. A type that is nearly the name of a public one in an included file gets that one first,
+  and the title names the file.
+- *Alt+Enter* knows more mistakes that people bring from other languages: `let` for `var`, `val` and `const` in a block,
+  `Mode::Fast` for a lone `Fast`, a conversion for `n * 1.5`, `"n: \{n}\{m}"` for `"n: " + n + m`, `#` for one or all of
+  several comment lines that begin with `//` outside scripts, and `long` for an `int` whose number is too large.
+  *Surround with `if`* also takes whole statements directly in `${ }`.
+- More fixes for *Alt+Enter*: add the missing argument or remove the one too many; give a declaration the type of its
+  value; move a `unit` out of `script { }`; write `s` for `5sec`; remove a match arm that never runs or the second line
+  of a key; use the key that a deprecation recommends; write `string` for `String`. The editor applies each in memory
+  first, in files of up to 4,000 lines, and offers it only when the mistake is gone, no new one has come, and all other
+  keys keep their modifiers and declared types. The first change is always checked, two more have half a second, and further
+  ones a fifth of a second; the rest comes with the next request at the same place. New code
+  contains `todo()` where you decide, for a value and for a body, and the first `todo()` is selected. A `unit` takes its
+  comments along. Where another file
+  of the workspace includes this one and names the key, function or constant, open or closed, a fix that would change
+  what that file reads is not offered.
+- *Allow no value with `?`* is no longer offered while a file that includes this one, open or closed, names the key.
+- *Rename* changes a function, constant, type, field, variant, method, parameter or local of a script, a quantity type or
+  a unit in every file of the workspace that reads it, closed files included. The language server loads the changed files
+  before it answers. If the new name would change what anything means, or a place cannot be judged, such as one in an
+  inactive `#if` branch or behind an `#include` in one, nothing changes and the message names the place. Files are found
+  by their `#include` lines, whatever they are called. Not searched are the folders `target`, `build`, `out` and
+  `node_modules`, another Git checkout inside the workspace, and backups such as `base.xini.bak`: a file there that uses
+  the name keeps the old one. A name written as text, such as the variant in `s == "Fast"`, is not changed either.
+- *Rename* also changes a key, a section or a function of a section, in every file of the workspace that writes or reads
+  it: overriding entries, headers, dotted keys and the paths in scripts. `self.has("port")` and a key in an INI file are
+  named and stop the rename, also when the script holds the section in a variable or the INI file writes the path as
+  `[server.http]`. Other texts that spell the name stay as they are, and the message names the first one. The new name
+  may need quotes, as in `"max conn"`. Java code that reads the key by its name is not found; the editor reminds you to
+  change the application too.
+  In IntelliJ IDEA rename is *Shift+F6*.
+  There, nothing is renamed when one of the files is read-only, in an excluded folder or not part of the project; a
+  message names the file.
+- *Rename* and *Find references* work on the symbol of a `#define`: they reach its `#define` and `#undef` lines, the
+  conditions, values such as `${SLOW}` and the scripts of that file. A symbol does not cross an `#include`, so other
+  files stay as they are. A symbol that only the application or XINI sets cannot be renamed, and neither can one that a
+  script reads in an inactive `#if` branch, because the name may mean something else there.
+- *Reformat Code* in IntelliJ IDEA lays out a XINI file; until now it always said the file was formatted already. It
+  works for the whole file and for selected lines, in the dialog, for folders, before a commit and on save, where XINI
+  is in the list of file types under *Tools | Actions on Save*, with the indentation of your code style and of
+  `.editorconfig`. Undo takes one step and the caret stays at its text. Where a syntax error keeps lines as they are, a
+  message names its line, and before a commit a notification names the file. A selection changes only the selected lines
+  in every editor, and a line beside them where a line break or a comma moves between the two. Scripts are laid out
+  whether `#scripts` allows them to run or not; where it does not, a script with an error stays as it is and the others
+  are laid out. A `#xini` line with only blanks in front of it moves to the start of the file.
+- The formatter no longer gives up on a whole file because of one comment without a safe place: it keeps that declaration
+  as it is, formats the rest and reports `XINI7008`. Two comments no longer become one, and a unit without its closing
+  brace no longer gets a comma.
+- Inlay hints in scripts: a number, text or `true` in a call shows the name of its parameter, `spawn(count: 3, loud: true)`,
+  and a `let` shows its type where the value does not say it. Functions with one parameter and those of the language
+  show no names. A third kind shows an amount in the base unit, `5minute = 6000 t`, and is off by default. The settings
+  `xini.inlayHints.parameterNames` (`literals`, `all`, `off`), `xini.inlayHints.types` and `xini.inlayHints.units`
+  switch each kind in VS Code and other clients that send settings. The hints do not depend on `#scripts`.
+- The VS Code extension sends its `xini` settings to the server, at the start and after each change. The new setting
+  `xini.symbols` defines symbols for the `#if` branches in the editor; a `#define` in the file wins.
+- The model tells a tool whether a file may set a key that another file has (`XiniModelQueries.OVERRIDE_OUTLOOK`),
+  and `ActiveItems.excludesBranch` whether a branch and a place exclude each other.
+- The IntelliJ plugin is on the [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/37502-xini), so the IDE
+  installs and updates it.
 - *Go to definition* on a built-in function, method, constant or type opens the part of the XINI library that declares
   it. The declarations open as read-only documents, with colours, documentation on hover, folding and *Go to
   definition*.
@@ -20,40 +147,87 @@ change what is marked experimental; each such change is listed here with the ste
 - IntelliJ IDEA shows the `///` comments in scripts and all documentation comments of the XINI library as formatted text,
   with its own icon beside the comment, *Toggle Rendered View* and the setting *Render documentation comments*. Tags
   such as `@param`, `@author` and `@since` become sections, and names in the library lead to their declarations.
+- Names in documentation comments are references, as `{@link}` and `@see` are in Java: `[Weight]`, `[List::push]`,
+  `[server.port]` or `@see Weight`, in your own files and in the XINI library. They are links in the documentation that
+  an editor shows, *Go to declaration* follows them in the comment, *Find usages* lists them, and a rename changes
+  them. A name that refers to nothing stays plain text.
 - In files with `#xini 1.1`, hovering a documented key, section, unit, function or `#define` shows its `///` text with
-  `@author` and `@since`, and hovering the name of a module shows the `//!` text of the file. IntelliJ IDEA has the
-  rendered view for both. A documentation that repeats the value of a `secret` key, in whatever spelling, is hidden and
-  the hover says so; the editor knows the secrets of the files of the loaded files only. Only web and mail addresses
-  become links, and an image is shown as a link.
+  `@author` and `@since`, and hovering the name of a module, `xini.prelude` included, shows the `//!` text of
+  its file. IntelliJ IDEA has the rendered view for both. Only web and mail addresses become links, and an image is
+  shown as a link.
 - Documentation comments have the colour of documentation. IntelliJ IDEA has the entry *Documentation comment* for them
   under *Color Scheme | XINI*.
+- The documentation of a name begins with the module, section, type or script that holds it and its declaration in the
+  colours of the language, without a word such as "function" in front of it. Below stand your documentation comment and
+  then the facts with a label each: the parameters, the result, the value, the type when the
+  file does not write it, the units and what the entry overrides. A long declaration has one parameter on each line.
+  Other editors can ask the language server for the same parts as data with the request `xini/documentation`, which the
+  capability `experimental.xiniDocumentation` announces.
 - Hovering a built-in name shows its declaration, its documentation, its cost and the XINI version that added it. Types
   behind a key, such as `port: u16`, answer too, also in files without scripts.
 - The documentation of the XINI library names its authors. Hovering a library module, such as `clock` in
   `extern clock;`, shows what the module is for, who wrote it and the XINI version that added it.
 - Symbols answer wherever conditions and values read them, such as `FAST` in `#ifdef FAST` or `${FAST}`: hovering shows
-  the value and where it comes from, *Go to definition* opens the `#define` that is in force there. The value of a
-  symbol that the host sets is never shown, and no value is shown where it may be a secret.
+  the value and where it comes from, *Go to definition* opens the `#define` that is in force there. For a
+  symbol that the host sets, hovering shows its value and says so.
 - More places explain themselves on hover: the words `#xini`, `#scripts` with the effective mode, `#define` and
   `override` with the definition it overrides, also before a function or a section, the other directive words, `@allow` with what it silences, the wildcard `_`, and built-in units with
   their factor, such as `1 h = 60 min`. *Go to definition* follows `override` to the overridden key, a built-in unit to
   its type in the library and the module name in a type such as `shop.base::Wait` to its `#module` line.
+- VS Code shows above a key how many entries it overrides and how many override it, such as `overridden by 2`, from all
+  files of the workspace. A click opens the place or a list. Other editors can ask the language server with the request
+  `xini/keyOverrides`, which the capability `experimental.xiniKeyOverrides` announces.
 - Names that nothing uses are grey: variables, functions, methods, constants, types, imports and parameters. Names that
   begin with `_` and the `pub` items of a module keep their colour.
   `@allow("unused")` before an item keeps it and everything inside it from being grey or warned about in the editor.
   The parameters of `open` and `override` functions keep their colour.
+  In a file with an error, a constant, function or type is grey when its name stands nowhere else in the file.
+- IntelliJ IDEA marks problems as in Java. A name, type, key, unit or included file that is not found has the colour of
+  an unknown symbol, a straight red underline in the usual colour schemes, and only real mistakes have the wavy line. A
+  `final` that says nothing, a second `#include` of the same file and a `match` arm that never runs are grey, and a
+  deprecated key is struck through where a script reads it or a file overrides it.
+- The tooltip of a problem in IntelliJ IDEA reads like one of Java: a sentence with the names as code, the needed and the
+  found type below each other, a help on a line of its own, other places as links and the code small and grey at the end.
+- IntelliJ IDEA colours a built-in type such as `int` behind a colon or an arrow without the server, also in the
+  examples of a documentation.
 - Built-in names have their own colour in scripts, so they differ from functions the file declares itself.
 - Fields, methods, variants, local variables and modules in scripts answer: hovering shows the type or the signature,
-  *Go to definition* opens the declaration, and *Find usages* lists every use, also across files.
+  *Go to definition* opens the declaration, and *Find usages* lists every use, also across files and in files that are
+  not open. Uses in an `#if` branch that is not active count too, and so do uses in a value that a later line of the
+  file replaces. When a file cannot be read or the workspace is too large to search all of it, you get what was found.
+  Other editors can ask with the request `xini/uses`, whose answer says whether a use may be missing and why.
 - A type of the file that has the name of a built-in type, such as `List`, has the colour, the hover text and the
   definition of the file's own type. At a declaration, an import or a unit with the name of something in the library, the
   hint `XINI7205` says so and shows the path of the one in the library. A name that the file rejected, such as an import
   of an item without `pub`, has no hint.
 - Fields of structs and enum variants have a colour entry of their own, so a colour scheme can tell them from keys.
+- *Go to Declaration* in IntelliJ IDEA works in both directions, as in Java: from a use to the declaration, and on the
+  declared name itself to its uses, also in files that are not open. One use opens at once. Asked right after a file is
+  opened, it waits for the language server. When uses may be missing, a message says why, and the *Find* window lists
+  uses in inactive branches in a group of their own.
 - Typing in IntelliJ IDEA works as in Java. Comment actions write `;` in data and `//` or `/* */` in scripts. Brackets and
   quotes close themselves, and a third quote opens a text block. Enter indents between brackets and continues comments,
   and a closing bracket moves below the line that it closes. Backspace takes a pair back, and lines pasted into a comment
-  stay in the comment.
+  stay in the comment. In front of a `{` or a statement that slipped to a deeper line, Backspace first goes back to the
+  indentation of the line above and then joins the two lines. Behind a line comment and in a text block it joins
+  nothing and removes one character at a time.
+- In IntelliJ IDEA lines within brackets take their place on Enter, on paste and with *Auto-Indent Lines*, also in a file
+  with mistakes and without the language server. Enter splits a string in a script and closes a `/*` comment or a block
+  that has text behind its `{`. *Complete Current Statement* (*Ctrl+Shift+Enter*) adds missing brackets, the block behind
+  `fn`, `if` or `while`, and the `;` at the end.
+- The errors of a file in IntelliJ IDEA are right again after the file was read again from the disk without a difference,
+  for example after a `git checkout`. Before, they could be missing, or stay after the mistake was repaired in an
+  included file. Quick fixes work again after it as well. Other editors that drop messages and refuse fixes in the same
+  way can send the request `xini/publishAgain`.
+- *Find references* tells the user in every editor why uses may be missing, for example when more files use the name than
+  one search reads. The search itself still answers with what it found.
+- An editor that does not watch files no longer gets old places. When a closed file changed on the disk, *Find
+  references*, rename, quick fixes and the requests `xini/uses`, `xini/renameFiles` and `xini/keyOverrides` end with the
+  error `ContentModified`, and the next request reads the file again. Rename and the three requests also notice a file
+  that had no place in the answer so far, such as one that has just gained its first use of the name.
+- Quick fixes follow a closed included file that changed on the disk without a notice to the server. They are checked
+  against what the disk has now, also for a file outside of the workspace. A message that no longer holds has no fix.
+  The request `xini/readAgain` reads such files again and sends the new messages.
 - IntelliJ IDEA knows the structure of XINI files: the plugin reads them with XINI's own parser. Problems and navigation
   still come from the language server.
 - *Extend Selection* in IntelliJ IDEA grows from a name over the expression, the statement and the block to the whole
@@ -70,11 +244,31 @@ change what is marked experimental; each such change is listed here with the ste
 - IntelliJ IDEA highlights the name at the caret wherever the file uses it.
 - IntelliJ IDEA colours keys, sections, values, comments and keywords as soon as a file opens and while you type, also
   without the language server. The server adds the colours of names in scripts, types and units.
+- IntelliJ IDEA shows an icon beside a key that overrides an entry of another place and beside a key that is overridden,
+  from all files of the project. A click opens the other place, or a list when there are several. The icons can be
+  switched off under *Settings | Editor | General | Gutter Icons*.
+- *Go to Super* (`Ctrl+U`) in IntelliJ IDEA leads from a key to the entry it overrides.
+- IntelliJ IDEA opens the completion list by itself while you type, and again after you choose a folder in the path of an
+  `#include`. One *Undo* takes back all that a suggestion has written, its `use` line included.
+- In IntelliJ IDEA, *Tab* in the completion list replaces the whole rest of a name, also behind a hyphen. A space or `=`
+  accepts no suggestion, so a new key stays as you type it. *Enter* starts a new line when the word is already complete, as
+  in `size: int`, and when the list opened by itself and you have typed nothing for it, as behind `flag: bool =` or
+  an opening bracket. Choose a suggestion with the arrow keys to accept it with *Enter* there. Behind `.`, `::` and in a
+  path *Enter* accepts the first suggestion.
+- A typed `{`, `(` or `[` in IntelliJ IDEA gets its closing bracket in unfinished files too, also when values with
+  `${ }` follow the script. *Enter* behind a `{` without a closing bracket adds it.
 - Editors that use the language server also highlight the symbols of the preprocessor, where `#define` and `#undef`
   name them and where conditions test them.
 
 📝 **Language**
 
+- A module can have several files. Its `module.xini` names the module with `#module` and lists its other files
+  with `#include`; each of them says the same `#module` line. The files of a module see each other's names without
+  `pub`, and every file of it offers its `pub` items to other files as `m::name`: functions, constants, types, enums,
+  quantity types and their units, at keys, in scripts, when saving and in exports. An `impl` block may stand in any
+  file of the module of its type, also behind a `use` of that type. A name declared in two files of one module is an
+  error with both places (`XINI1133` for quantity types, `XINI2203` in scripts). A file that says `#module m` but is
+  not listed by the module gets nothing of it.
 - Files with `#xini 1.1` can document themselves: `///` lines describe the key, section, unit, unit member, script
   function or `#define` below them, and `//!` lines in the header describe the file. They change no value. Files with
   `#xini 1` or `#xini 1.0` and plain INI files are read as before; the error `XINI0029` at such a line now also says
@@ -115,6 +309,44 @@ change what is marked experimental; each such change is listed here with the ste
     write `xini.prelude::List` or `xini.prelude::Map` for the built-in type.
   - A unit that the file declares wins over an imported one with the same name. Two units of the file with the same name
     are still ambiguous.
+- An unknown name in a script comes with the name you probably meant, if that name works at that place: a local variable,
+  a constant, a function, a field, a method, an enum variant or a constant of a type. For a misspelled local variable
+  the extra warning about an unused variable is gone.
+  - A key written without its section, such as `slots * 4`, gets the help to write `self.slots` or `root.slots`.
+  - `null` and `nil` get the help that the empty value is `None`.
+  - A missing import comes with the line to add, such as `use xini.time::parse_date;`, for functions, types and units of
+    the library. An unknown module comes with the right one. When two modules fit, both are named.
+  - In the library and on the command line, a script that is `secret` or reads a `secret` key gets none of these helps.
+    The editor shows them.
+- An error about a type says what to write instead, if XINI knows a way that works:
+  - `.to<long>()`, `.to_string()` or `.parse<int>()` for a value of the wrong type, and the result type for a function
+    that returns a value but declares none.
+  - A comparison for a condition that is a number or a text, and `==` for an assignment inside a condition.
+  - The help to remove the last `;` when it hides the value of a block.
+- An error about a value, a type or an override says what to write instead as well:
+  - A number without a unit at a `duration` or a `size` gets the help to write `5s` or `5MB`, and a misspelled unit
+    such as `5minn` the question whether you meant `5min`. A wrong value at a `bool` gets the help to write `true` or
+    `false`.
+  - The message about the value of a key names the type as your file writes it, so `open: bool = ja` says "needs `bool`".
+    Messages about scripts still say `boolean`.
+  - `list<int>`, `[int]` and `map<string, int>` get the help to write `List<int>` or `Map<string, int>`.
+  - `XINI1600` says in which file the key is `final` or needs `open`, and whether `override` is missing as well.
+  - An unknown modifier, as in `port 80`, comes with the shape of a line. If the word is clearly a misspelled modifier, as
+    in `overide port = 80`, the help asks whether you meant `override`. It asks only when the files of the load have no
+    other syntax error and no other unknown word, and write neither `secret` nor a word close to it.
+    An editor always asks and offers the change.
+- A function or closure without its result is one error at its closing brace, `XINI2325` "missing return
+  statement", no longer a mismatch of types on every line of the body. A wrong last expression is marked alone.
+  The quick fix "Add 'return' statement" writes the line with a value of the declared type and selects the value, so
+  that typing replaces it; where the last statement has the wanted type, "Return this value" is offered as well.
+- A report about an expression or statement that goes over several lines marks one part of it, its operator,
+  keyword or name, not all of its lines. This holds for the errors of a running script as well. In a file that writes
+  `secret` such a mark begins where the expression begins.
+- A report about a whole function or check of a section marks it up to its name, not its body, and `XINI2619` marks
+  the capability, `clock`, not the whole path.
+- The message for a wrong number of arguments writes "1 argument" and "2 arguments", for functions and for types.
+- The warning `XINI2015` says how many scripts of the file will not run and points at the first one, or at its key when the
+  value is secret; the editor always shows the script. Before, it pointed at the start of the entry.
 - Interpolating a list, a struct or another value without a text form is still an error with `#xini 1.1`, and so are the
   forms of the standard library files: `#[...]` attributes, `where` clauses, generic declarations and declarations
   without a body.
@@ -133,17 +365,82 @@ change what is marked experimental; each such change is listed here with the ste
   
 ### 🐛 Fixed
 
+- The value of a key that names a variant, such as `High` in `level: Level = High`, was a plain value in the editors.
+  *Go to definition* opens the variant now, and *Find usages*, the highlights and a rename include the value.
+- In the library and on the command line, the line and column of a report about a file that writes a `secret` can
+  point at the start of the statement or value instead of the exact character. The editor still marks the exact place.
+- A symbol in `#if` or `#elif` that is not a valid name, such as `#if DÉBUG`, is the error `XINI1700`, as it already was
+  in `#ifdef`. Loading such a file ended in an internal error before.
+- A list in an inactive branch that mixes a value with a unit and one without, such as `[1, 5s]`, no longer ends the
+  load in an internal error when another key follows it in the branch.
+- A misspelled field in a struct literal or a struct pattern is one error, `XINI2310` with the text "has no field", and no
+  longer also reports the right field as missing. A field that is given twice says "repeats field", also when another
+  field is missing.
 - A function type without a result, such as `fn(int)`, no longer ends in the internal error `XINI3026` when a function
   returns it or a script stores it in a variable, a list, a field or an optional.
 - Function types are now checked: a file that passed a function of the wrong type to a parameter such as `fn(int)`
   without ever running it gets an error now, and an `extern fn` with a function type in its signature is refused
   with `XINI2615`. A broken `->` in a function type reports `XINI2100` only.
+- `FileEntries.isConditional` no longer refuses a key that stands behind a list with an unresolved unit.
 - `function(path)` on a key whose signature holds a type that cannot cross to Java, such as a function type or a tuple,
   throws a `XiniTypeException` with `XINI5006` instead of an `IllegalArgumentException`.
+- A word of another language in a script is one error now, where it brought up to four before. `var price = 4;` says
+  only that `var` is not part of XINI script, and `price` is known below. The same holds for `val`, `null`, `new`,
+  `void`, `class` and `interface` with a body, `short x = 4;` and the other words of `XINI2106`. New there are
+  `function`, `def` and `func` for `fn`, `elif` for `else if`, and `switch` for `match`, and `int x = 4;` asks for
+  `let`. The message no longer repeats its help. *Alt+Enter* writes the XINI word, and the title says `let mut` for a
+  variable that changes later. `var (x, y) = (1, 2);` and `var mut n = 1;` are one error as well.
+- The editors showed a mistake of an included file twice while the including file was open, once with a second
+  "is included from here".
+- Two files of a load may each declare a `struct` or `enum` of one name. Reading a value of the type that came second
+  ended in the internal error `XINI3026` when their fields differed, and a host function that took or returned such a
+  type failed with `XINI3018`. Each value now has the fields of its own type, whatever the order of the includes.
+- `function(path).call(...)` accepts the name of an enum constant as text, also in a field of a record, when the enum
+  is declared in another file than the function.
+- A duration in a script with its units in the wrong order, a unit twice or a fraction before the last amount, such as
+  `${ 30min1h }`, `${ 1h1h }` or `${ 1.5h1min }`, is the error `XINI2324` when the file loads, as it already was for a
+  quantity. It loaded before and ended in the internal error `XINI3026` when the key was read. The message says how to
+  write it, for quantities too. A size with two amounts, such as `${ 1MB1KB }`, is `XINI2324` instead of `XINI2211`,
+  which claimed that `MB` was no unit.
+- A decimal with a large exponent, such as `a: decimal = 1e999999999`, is written with an exponent when it is exported
+  as flattened XINI or saved. It was written with all its zeros, which ended in an exception that was no
+  `XiniException` or used up the memory. Saving a decimal such as `1E+3` into a XINI file, which ended in the internal
+  error `XINI4038`, works as well, and an exported decimal keeps its scale: `1e3` is written as `1E+3`, not as `1000`.
+  A plain INI file still gets a whole decimal such as `1E+18` with all its digits, as long as it fits `u64`.
 
 ### 🔄 Changed
 
+- The messages you meet most often name your mistake in plain words, in the editors and on the command line:
+  "`cuont` is not defined", "`8080` is a string, but `port` needs `int`", "variable `x` is never used", "`x` cannot be
+  changed: it is declared without `mut`", "missing `:` or `=` before the key". No code changed. Code that compares
+  message texts needs the new ones.
+- Quick fixes have short titles of one form with the name in them, such as "Remove unused function 'idle'" and
+  "Declare with 'let mut'".
+- A forgotten `}` or `]` no longer takes the rest of the file with it. The list, map, block or script ends before the
+  line that can only be a new section, key or item, the missing bracket is reported there, and everything behind it keeps
+  its meaning, its colours and its names. A file that loads is read exactly as before, and a file with an unclosed
+  bracket in a conditional branch keeps its error. The formatter keeps the list, map or script without its bracket as
+  it is and formats the rest. Where another layout would change what lines mean, it keeps those lines, or the whole
+  file.
+- A missing `;`, `)`, `]`, `}`, `{` or body is reported at the end of the line it is missing on, no longer at the next
+  item or statement. A script with several forgotten semicolons gets one error for each and none for what follows, and a
+  quick fix adds the `;`. It counts as certain only where nothing else can be meant.
+- A forgotten `{` in a script costs only its block: the function, `struct` or `if` that lacks it keeps its name and its
+  contents, and everything behind the block is read as before.
+- A function whose parameter list lacks its `(` or `)` keeps its parameters, so its calls give no errors any more. It
+  has one error, which names the bracket. In a header over several lines the quick fix writes the `)` before `->`, `=`
+  or `{`, so that the header does not end too early.
+- A forgotten `]` or `)` before a `let` on the next line, or before the `=>` of a `match` arm, gives an error at its place
+  and no others behind it. A block that lacks its `{` and begins with a minus sign has one error as well.
+- Quick fixes add a missing `{`, `}`, `]`, `(` or `)` in a script, and the missing bracket of a list, a map or a computed
+  value `${ }`, where its place is clear. The bracket of a block or list over several lines gets its own line, as deep as
+  the line that opens it.
+- The language server answers faster after an edit. It keeps what it knows about a file and its includes and computes
+  only what the edit changed.
+- A loaded file needs less memory, most of all when it defines the same keys many times.
 - IntelliJ IDEA checks the spelling in XINI files only in comments, no longer in keys, values and scripts.
+- IntelliJ IDEA no longer underlines the path of an `#include` permanently and shows no tooltip for it. `Ctrl`+click and
+  *Go to definition* still open the file.
 - A report with shortened messages, which you get for a failed load of a file that may contain a `secret`, ends with a
   note that says so and points to the editor. The output of `--diagnostic-format short` has no notes, so it has not
   this one either.
@@ -155,6 +452,8 @@ change what is marked experimental; each such change is listed here with the ste
   install the new one.
 - Search engines can find the user documentation. Every page has its own description, and shared links show the right
   title, text and address.
+- An expression inside a text whose bracket or quote is missing, as in `"\{name"`, is an error in a conditional branch
+  that is left out too, like every other unclosed bracket.
 - An attribute written `#[...]` or `#![...]` inside a script is reported as a reserved attribute (`XINI0052`) over the
   whole attribute, like outside a script, and no longer as a number sign (`XINI2004`). The item behind it is read
   normally, so no follow-up errors appear. A single `#` in a script is still `XINI2004`.

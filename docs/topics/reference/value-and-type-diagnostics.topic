@@ -96,7 +96,7 @@ delay = 40t]]></code-block>
     <chapter title="XINI1102: value of another type than declared" id="XINI1102">
         <secondary-label ref="error"/>
         <p>A value has another type than its declared type accepts. The declaration requires one type, while the supplied value has a different kind.</p>
-        <p>The value is refused because it cannot satisfy the declared type contract. Replace the value with one of the declared type, or change the declaration to the intended type.</p>
+        <p>The value is refused because it cannot satisfy the declared type contract. Replace the value with one of the declared type, or change the declaration to the intended type. A <code>duration</code> or a <code>size</code> needs a unit, such as <code>5s</code> or <code>5MB</code>, and a <code>boolean</code> is <code>true</code> or <code>false</code>.</p>
         <code-block lang="plain text"><![CDATA[port: int = 80a]]></code-block>
     </chapter>
     <chapter title="XINI1104: value out of range for its declared type" id="XINI1104">
@@ -254,6 +254,19 @@ unit Lives { hp = 1 }
 
 ; main.xini
 y: app.base::Lives = 1hp]]></code-block>
+    </chapter>
+    <chapter title="XINI1133: quantity type declared in two files of one module" id="XINI1133">
+        <secondary-label ref="error"/>
+        <p>Two files of one module declare a quantity type of the same name. The files of a module share one namespace: each of them names the types of the others without a qualifier, and other files reach the public ones as <code>module::Name</code>. The declaration that comes first in the order of the module's files keeps the name: <code>module.xini</code> first, then the files it includes, in the order of its <code>#include</code> lines. The later one is reported where it stands, together with the first.</p>
+        <p>Remove one of the declarations or give it another name. A type without <code>pub</code> counts as well.</p>
+        <code-block lang="plain text"><![CDATA[; shop/module.xini
+#module shop
+#include 'units.xini'
+unit Money { eur = 1 }
+
+; shop/units.xini
+#module shop
+unit Money { cent = 1 }]]></code-block>
     </chapter>
     <chapter title="XINI1201: key defined twice in one file" id="XINI1201">
         <secondary-label ref="error"/>

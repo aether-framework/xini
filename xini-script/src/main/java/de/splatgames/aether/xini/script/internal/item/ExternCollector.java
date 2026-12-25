@@ -35,6 +35,7 @@ import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.ScriptItems;
 import de.splatgames.aether.xini.script.type.ExternDeclarations;
+import de.splatgames.aether.xini.syntax.diagnostic.MessageTexts;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniValueSyntaxCodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.item.ScriptBlockView;
@@ -194,11 +195,7 @@ public final class ExternCollector {
      */
     @NotNull
     static String bounded(@NotNull final String text) {
-        if (text.length() <= MAX_TEXT) {
-            return text;
-        }
-        final int end = Character.isHighSurrogate(text.charAt(MAX_TEXT - 1)) ? MAX_TEXT - 1 : MAX_TEXT;
-        return text.substring(0, end) + "...";
+        return MessageTexts.shortened(text, MAX_TEXT);
     }
 
     /**

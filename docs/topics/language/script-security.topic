@@ -33,7 +33,7 @@
         <code-block lang="plain text" src="samples/lg-script-security-mode-deny-modes.txt"/>
         <p>Each diagnostics line gives the severity, the code and the line and column.</p>
         <code-block lang="plain text" src="samples/lg-script-security-mode-deny-expected.txt"/>
-        <p><code>XINI2015</code> stands once, at the first script form of the file. The script of line 6 is not
+        <p><code>XINI2015</code> stands once, at the first script of the file. The script of line 6 is not
             reported, and neither form is checked.</p>
     </chapter>
     <chapter title="No ambient authority" id="no-ambient-authority">

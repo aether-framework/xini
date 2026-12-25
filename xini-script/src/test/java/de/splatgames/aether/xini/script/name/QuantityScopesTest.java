@@ -165,7 +165,7 @@ class QuantityScopesTest {
                 "XINI2204 `Secret` is private to `app.low`",
                 "XINI2204 `Hidden` is private to `app.game`",
                 "XINI2204 `Nothing` is private to `app.low` | scripts are not enabled in `app.low`",
-                "XINI2513 no file named `app.gone` is visible from this file");
+                "XINI2513 cannot find a module named `app.gone` | did you mean `app.game`?");
     }
 
     @Test

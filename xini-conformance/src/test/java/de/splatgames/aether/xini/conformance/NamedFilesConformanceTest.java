@@ -42,7 +42,7 @@ final class NamedFilesConformanceTest {
     /**
      * Minimum number of committed named-file cases.
      */
-    private static final long MINIMUM_CASES = 53L;
+    private static final long MINIMUM_CASES = 64L;
 
     @TestFactory
     @DisplayName("named-file cases match their snapshots")

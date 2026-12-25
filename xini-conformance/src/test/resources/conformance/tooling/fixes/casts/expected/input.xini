@@ -1,0 +1,7 @@
+#xini 1
+#scripts allow
+n: int = 3
+a = ${ self.n.to<long>() }
+b = ${ (self.n + 1).to<double>() }
+c = ${ (1 + self.n).to<int>() }
+d = ${ self.n.to_string() }

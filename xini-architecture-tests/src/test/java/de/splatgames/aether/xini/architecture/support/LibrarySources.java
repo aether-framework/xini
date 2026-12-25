@@ -30,10 +30,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.SequencedMap;
 
@@ -72,7 +70,7 @@ public final class LibrarySources {
     private static final int MAX_LINE = 120;
 
     /**
-     * File name of the part that stands for a module of several parts.
+     * File name of the part that describes its module.
      */
     private static final String MODULE_FILE = "module.xini";
 
@@ -127,10 +125,8 @@ public final class LibrarySources {
         Objects.requireNonNull(repository, "repository");
         final List<LibraryPart> result = new ArrayList<>();
         for (final String file : files(repository)) {
-            final String identity = identity(repository, file);
-            final int separator = identity.indexOf('/');
-            result.add(new LibraryPart(ResourceId.parse(SCHEME + identity),
-                    separator < 0 ? identity : identity.substring(0, separator), text(repository, file)));
+            final String identity = identity(file);
+            result.add(new LibraryPart(ResourceId.parse(SCHEME + identity), module(identity), text(repository, file)));
         }
         result.sort(Comparator.comparing(LibraryPart::module)
                 .thenComparing(part -> !part.resource().canonical().equals(SCHEME + part.module() + "/module"))
@@ -150,20 +146,16 @@ public final class LibrarySources {
     public static @Unmodifiable List<String> violations(@NotNull final Repository repository) {
         Objects.requireNonNull(repository, "repository");
         final List<String> result = new ArrayList<>();
-        final Map<String, String> identities = new HashMap<>();
-        for (final String file : files(repository)) {
-            final String identity = identity(repository, file);
-            final String first = identities.putIfAbsent(identity, file);
-            if (first != null) {
-                result.add(file + " has the same identity xini:" + identity + " as " + first + "; rename one");
-            }
-            final String module = identity.contains("/") ? identity.substring(0, identity.indexOf('/')) : identity;
-            final boolean part = identity.contains("/") && !identity.equals(module + "/module");
+        final List<String> files = files(repository);
+        for (final String file : files) {
+            final String identity = identity(file);
+            final String module = module(identity);
+            final boolean part = !identity.equals(module + "/module");
             if (!file.matches("([a-z][a-z0-9_]*/){1,3}[a-z][a-z0-9_]*\\.xini")) {
-                result.add(file + " needs lower-case names and at most two folders below its module");
+                result.add(file + " needs a folder of its module, lower-case names and at most two folders below it");
             }
-            if (part && identity.indexOf('/') == identity.lastIndexOf('/')) {
-                result.add(file + " stands beside " + MODULE_FILE + "; move it into a folder named after its topic");
+            if (!files.contains(module + '/' + MODULE_FILE)) {
+                result.add(file + " has no " + module + '/' + MODULE_FILE + ", which describes the module");
             }
             final String text = text(repository, file);
             if (!text.startsWith("#xini 1.1\n#module xini." + module + "\n")) {
@@ -469,22 +461,24 @@ public final class LibrarySources {
     /**
      * Derives the identity of a file without its scheme.
      *
-     * <p>A first-level folder with a module file is a module, and its files are named by their path. Any other
-     * first-level folder only groups modules of a single file each.
-     *
-     * @param repository repository to read
      * @param file path relative to the library directory
-     * @return identity such as {@code prelude/collections/list} or {@code clock}
+     * @return identity such as {@code prelude/collections/list}
      */
     @NotNull
-    private static String identity(@NotNull final Repository repository, @NotNull final String file) {
-        final String path = file.substring(0, file.length() - ".xini".length());
-        final int separator = path.indexOf('/');
-        if (separator < 0) {
-            return path;
-        }
-        final Path module = repository.root().resolve(DIRECTORY).resolve(path.substring(0, separator));
-        return Files.isRegularFile(module.resolve(MODULE_FILE)) ? path : path.substring(separator + 1);
+    private static String identity(@NotNull final String file) {
+        return file.substring(0, file.length() - ".xini".length());
+    }
+
+    /**
+     * Returns the module that a part belongs to.
+     *
+     * @param identity identity of the part without its scheme
+     * @return the first folder, or the whole identity when the file lies in none
+     */
+    @NotNull
+    private static String module(@NotNull final String identity) {
+        final int separator = identity.indexOf('/');
+        return separator < 0 ? identity : identity.substring(0, separator);
     }
 
     /**

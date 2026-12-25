@@ -105,7 +105,8 @@ final class NumberForms {
             return text(text, style, new LiteralFinding(LiteralFinding.Kind.NUMBER_OUT_OF_RANGE, subject, null));
         }
         final long bits = ((IntegerResult.Value) decoded).bits();
-        final BigInteger magnitude = new BigInteger(Long.toUnsignedString(bits));
+        final BigInteger magnitude = bits >= 0 ? BigInteger.valueOf(bits)
+                : new BigInteger(Long.toUnsignedString(bits));
         final boolean negative = signEnd > 0 && text.charAt(0) == '-';
         final BigInteger value;
         if (negative) {

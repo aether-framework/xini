@@ -74,7 +74,7 @@ public enum XiniPreprocessSyntaxCodes implements CodeDeclaration {
      * Reports malformed or unsupported condition syntax.
      */
     INVALID_CONDITION(CodeSpec.of("XINI1720", Severity.ERROR, "invalid condition",
-            "invalid condition: {reason}")),
+            "this condition is not valid: {reason}")),
 
     /**
      * Reports condition nesting beyond the effective parser limit.

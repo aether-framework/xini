@@ -79,9 +79,11 @@ class XiniElementTypesTest {
     }
 
     @Test
-    @DisplayName("count seven comments and three kinds of white space")
+    @DisplayName("count seven comments, the names in two of them and three kinds of white space")
     void countsTheSets() {
-        assertEquals(7, XiniElementTypes.COMMENTS.getTypes().length);
+        assertEquals(9, XiniElementTypes.COMMENTS.getTypes().length);
+        assertTrue(XiniElementTypes.COMMENTS.contains(XiniElementTypes.DOC_LINE_NAME));
+        assertTrue(XiniElementTypes.COMMENTS.contains(XiniElementTypes.INNER_DOC_LINE_NAME));
         assertEquals(Set.of(TokenType.WHITE_SPACE,
                         XiniElementTypes.of(XiniKind.KINDS.kind(XiniKind.BYTE_ORDER_MARK)),
                         XiniElementTypes.of(XiniKind.KINDS.kind(XiniKind.EOF_CHARACTER))),

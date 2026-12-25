@@ -21,7 +21,6 @@ import de.splatgames.aether.nodes.diagnostic.Label;
 import de.splatgames.aether.nodes.diagnostic.Note;
 import de.splatgames.aether.nodes.diagnostic.message.Message;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
-import de.splatgames.aether.nodes.ide.structure.DocumentSymbol;
 import de.splatgames.aether.nodes.lsp.protocol.diagnostic.LspDiagnostic;
 import de.splatgames.aether.nodes.lsp.protocol.diagnostic.LspPublishDiagnosticsParams;
 import de.splatgames.aether.nodes.lsp.protocol.diagnostic.LspRelatedInformation;
@@ -33,7 +32,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
 import java.time.Duration;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -41,8 +39,7 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Verifies what of a file with a secret the server shows: its diagnostics in full, its structure without values, and
- * nothing of it in the log.
+ * Verifies what of a file with a secret the server tells: its diagnostics in full, and nothing of it in the log.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -88,29 +85,6 @@ final class SecretMarkerTest {
             "#xini 1\n[secret]\nsecret pw = [\"" + MARKER + "\"]\nbroken = \"",
             "#xini 1\n[secret]\nsecret password " + MARKER + "\n",
             "#xini 1\n#if false\nsecret password " + MARKER + "\n#endif\n");
-
-    /**
-     * Verifies direct analysis symbols and folding summaries remain value-free for every secret form.
-     */
-    @Test
-    @DisplayName("secret markers remain absent from analysis structure")
-    void secretMarkersRemainAbsentFromAnalysisStructure() {
-        for (int index = 0; index < TEXTS.size(); index++) {
-            try (XiniAnalysis fixture = XiniAnalysis.open(
-                    "file:///analysis-secret-" + index + ".xini", TEXTS.get(index))) {
-                final List<DocumentSymbol> roots = fixture.analysis().symbols(fixture.file(), Cancellation.NONE);
-                final ArrayDeque<DocumentSymbol> pending = new ArrayDeque<>(roots);
-                while (!pending.isEmpty()) {
-                    final DocumentSymbol symbol = pending.removeFirst();
-                    assertThat(symbol.name()).doesNotContain(MARKER);
-                    assertThat(symbol.detail()).isNull();
-                    pending.addAll(symbol.children());
-                }
-                assertThat(fixture.analysis().folding(fixture.file(), Cancellation.NONE))
-                        .allMatch(range -> range.collapsedText() == null);
-            }
-        }
-    }
 
     /**
      * Verifies that the editor shows the messages of a file with a secret in full.

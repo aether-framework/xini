@@ -1,4 +1,4 @@
-error[XINI2005]: `;` in a single-expression body; use a `{ }` body for statements
+error[XINI2005]: `;` is not allowed here; put several statements in `{ }`
  --> mem:/input.xini:3:24
   |
 3 | fn a(x: int) -> int = x; x

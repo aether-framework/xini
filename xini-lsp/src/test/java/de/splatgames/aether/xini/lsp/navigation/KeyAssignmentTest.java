@@ -103,16 +103,18 @@ final class KeyAssignmentTest {
     }
 
     /**
-     * Verifies that the hover on an assignment is the one of the key, with the value of a secret key masked.
+     * Verifies that the hover on an assignment is the one of the key, a secret key included.
      */
     @Test
-    @DisplayName("hover on an assignment shows the key and masks a secret")
+    @DisplayName("hover on an assignment shows the key, a secret one too")
     void hover() {
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, TEXT)) {
             for (final String caret : List.of("k = 2", "k = 3", "k += 4")) {
-                assertThat(hover(fixture, caret)).as(caret).startsWith("key s.k: int\nvalue: 1\n");
+                assertThat(hover(fixture, caret)).as(caret).startsWith("\\[s\\]\n\n```xini\nk: int\n```\n\n---\n\n"
+                        + "**Value:** `1`\n");
             }
-            assertThat(hover(fixture, "p = \"x")).startsWith("key s.p\nvalue: ***\n").doesNotContain("MARKERq7");
+            assertThat(hover(fixture, "p = \"x")).startsWith("\\[s\\]\n\n```xini\nsecret p\n```\n\n---\n\n"
+                    + "**Value:** `\"MARKERq7\"`\n\n**Type:** `string`\n");
         }
     }
 
@@ -132,25 +134,35 @@ final class KeyAssignmentTest {
     }
 
     /**
-     * Verifies that no hover names the amount that a secret key is given.
+     * Verifies that the hover names the amount that a secret key is given.
      */
     @Test
-    @DisplayName("an amount assigned to a secret key has no hover")
+    @DisplayName("an amount assigned to a secret key has a hover")
     void secretAmount() {
         final String text = "#xini 1\n#scripts allow\nunit Ticks { t = 1, sec = 20t }\n"
                 + "secret p: Ticks = 1t\nq: Ticks = 1t\n"
                 + "mut fn f(b: boolean) {\n  self.p = 40sec;\n  self.p += if b { 41sec } else { Ticks::sec(42) };\n"
                 + "  self.q = 43sec;\n}\n";
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
-            for (final String caret : List.of("sec;\n  self.p +=", "sec }", "sec(42)")) {
-                assertThat(fixture.analysis().hover(new FilePosition(fixture.file(), text.indexOf(caret) + 1),
-                        Cancellation.none())).as(caret).isNull();
-            }
-            final Hover open = fixture.analysis().hover(new FilePosition(fixture.file(), text.indexOf("sec;\n}") + 1),
-                    Cancellation.none());
-            assertThat(open).isNotNull();
-            assertThat(open.contents().value()).isEqualTo("Ticks: 860 t = 43sec");
+            assertThat(amount(fixture, text.indexOf("sec;\n  self.p +=") + 1)).startsWith("Ticks\n\n```xini\n")
+                    .contains("**Value:** `40sec = 800 t`");
+            assertThat(amount(fixture, text.indexOf("sec }") + 1)).contains("**Value:** `41sec = 820 t`");
+            assertThat(amount(fixture, text.indexOf("sec;\n}") + 1)).contains("**Value:** `43sec = 860 t`");
         }
+    }
+
+    /**
+     * Requests the hover text at an offset.
+     *
+     * @param fixture the open fixture
+     * @param offset the UTF-16 offset of the caret
+     * @return the text
+     */
+    @NotNull
+    private static String amount(@NotNull final XiniAnalysis fixture, final int offset) {
+        final Hover hover = fixture.analysis().hover(new FilePosition(fixture.file(), offset), Cancellation.none());
+        assertThat(hover).isNotNull();
+        return hover.contents().value();
     }
 
     /**

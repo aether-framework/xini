@@ -25,16 +25,20 @@ import de.splatgames.aether.xini.model.header.ModuleName;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.LoadKey;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
+import de.splatgames.aether.xini.model.secret.MessageMasking;
 import de.splatgames.aether.xini.model.type.QuantityTypes;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.check.CheckEnvironment;
 import de.splatgames.aether.xini.script.internal.type.AnnotationLowering;
 import de.splatgames.aether.xini.script.name.ScriptScopes;
+import de.splatgames.aether.xini.script.name.UseSite;
 import de.splatgames.aether.xini.script.type.TypeTable;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.List;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 /**
  * Builds the environment a type checker needs for one file of a load.
@@ -87,7 +91,9 @@ public final class CheckEnvironments {
         final FileKey key = new FileKey(load, file);
         final XiniSymbols symbols = context.get(XiniModelQueries.ACTIVE_ITEMS, key).symbols();
         final QuantityTypes quantities = context.get(XiniModelQueries.QUANTITY_TYPES, key);
-        return of(file, scopes, types, symbols, quantities, diagnostics, budget)
+        final CheckEnvironment environment = of(file, scopes, types, symbols, quantities, diagnostics, budget,
+                () -> context.get(XiniScriptQueries.USE_SITE, key));
+        return (context.get(MessageMasking.MARKS_KEEP_STARTS, load) ? environment.withWholeStarts() : environment)
                 .withExterns(context.get(XiniScriptQueries.EXTERN_DECLARATIONS, key))
                 .withMinor(minor(context, key))
                 .withModules(declaring -> {
@@ -122,6 +128,7 @@ public final class CheckEnvironments {
      * @param quantities quantity types declared in the file
      * @param diagnostics the sink for the checker's diagnostics
      * @param budget the budget charged by the checker; its cancellation token is polled while lowering annotations
+     * @param useSite gives the place of the file for another import; asked only by a report
      * @return the environment, with an annotation seam over {@code types}
      * @throws NullPointerException if an argument is {@code null}
      */
@@ -129,10 +136,12 @@ public final class CheckEnvironments {
     public static CheckEnvironment of(@NotNull final ResourceId file, @NotNull final ScriptScopes scopes,
                                       @NotNull final TypeTable types, @NotNull final XiniSymbols symbols,
                                       @NotNull final QuantityTypes quantities, @NotNull final Diagnostics diagnostics,
-                                      @NotNull final Budget budget) {
+                                      @NotNull final Budget budget,
+                                      @NotNull final Supplier<List<UseSite>> useSite) {
         Objects.requireNonNull(budget, "budget");
         return CheckEnvironment.of(file, scopes, types, symbols,
-                AnnotationLowering.of(file, scopes, quantities, types, diagnostics, budget.cancellation()),
-                diagnostics, budget);
+                AnnotationLowering.of(file, scopes, quantities, types, diagnostics, budget.cancellation(),
+                        useSite),
+                diagnostics, budget).withUseSite(useSite);
     }
 }

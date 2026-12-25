@@ -1,0 +1,6 @@
+#xini 1
+#scripts allow
+#if 1 == 2
+fn a() -> int
+#endif
+k = ${ 41 + 1 }

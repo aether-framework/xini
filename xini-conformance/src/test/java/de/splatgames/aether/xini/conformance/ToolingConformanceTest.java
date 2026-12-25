@@ -30,6 +30,8 @@ import org.junit.jupiter.api.DynamicNode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -40,13 +42,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.TimeUnit;
+import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Runs the {@code tooling} group: inactive ranges under editor symbol sets, folding ranges and outline, hovers and
- * definitions, and formatter output.
+ * definitions, overrides between files, renames, inlay hints, and formatter output.
  *
  * <p>Directory cases run through {@link ToolingCaseSubject}. The {@code formatted} corpora below {@code tooling/format}
  * map one input to its formatted text under the default options and run the formatting invariants on every input.
@@ -66,7 +69,8 @@ final class ToolingConformanceTest {
      * Committed lower bound of directory cases per subgroup, so an empty or moved directory cannot pass.
      */
     private static final Map<String, Long> MINIMUM_CASES = Map.of("inactive", 4L, "outline", 8L, "format", 19L,
-            "hover-sites", 3L, "definition-sites", 3L);
+            "hover-sites", 3L, "definition-sites", 3L, "overrides", 7L, "rename", 13L,
+            "completion", 7L, "quick-fix", 6L, "inlay", 6L);
 
     /**
      * Longest run of one dynamic test.
@@ -113,6 +117,130 @@ final class ToolingConformanceTest {
 
     @TestFactory
     @Timeout(value = 120, unit = TimeUnit.SECONDS)
+    @DisplayName("every completion case offers its expected items")
+    @NotNull
+    Stream<DynamicNode> completion() {
+        return BoundedNodes.bound(cases("completion"), LIMIT);
+    }
+
+    @TestFactory
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
+    @DisplayName("every quick-fix case offers its expected changes at the caret and for the whole file")
+    @NotNull
+    Stream<DynamicNode> quickFix() {
+        return BoundedNodes.bound(cases("quick-fix"), LIMIT);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
+    @DisplayName("every quick-fix case offers the same changes behind a line for the system or a byte order mark")
+    @ValueSource(strings = {"#!/usr/bin/env xini\n", "\uFEFF", "\uFEFF#!/usr/bin/env xini\n"})
+    void quickFixBehind(@NotNull final String front) throws IOException {
+        assertThat(offers(front, false)).hasSizeGreaterThan(6).containsExactlyEntriesOf(offers("", false));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
+    @DisplayName("every quick-fix case offers the same changes with the line ends of Windows")
+    @ValueSource(strings = {"", "#!/usr/bin/env xini\r\n", "\uFEFF"})
+    void quickFixWindows(@NotNull final String front) throws IOException {
+        final Map<String, Map<String, String>> actual = offers(front, text -> text.replaceAll("\\R", "\r\n"));
+        actual.values().forEach(offers -> offers.replaceAll((_, changed) -> {
+            // the first line is the kind of the action
+            assertThat(changed.substring(changed.indexOf('\n') + 1)).doesNotContainPattern("(?<!\r)\n");
+            return changed.replace("\r\n", "\n");
+        }));
+        assertThat(actual).hasSizeGreaterThan(6).containsExactlyEntriesOf(offers("", false));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
+    @DisplayName("every quick-fix case without a version line offers the same changes behind a comment or a blank line")
+    @ValueSource(strings = {"; a comment\n", "; one\n; two\n\n", "\n", "#!/usr/bin/env xini\n", "\uFEFF",
+            "\uFEFF; a comment\n"})
+    void quickFixBehindComment(@NotNull final String front) throws IOException {
+        assertThat(offers(front, true)).hasSizeGreaterThan(6).containsExactlyEntriesOf(offers("", true));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
+    @DisplayName("every quick-fix case has no other changes when its version line is not the first line, an error")
+    @ValueSource(strings = {"; a comment\n", "\n", "\uFEFF; a comment\n"})
+    void quickFixMisplaced(@NotNull final String front) throws IOException {
+        final Map<String, Map<String, String>> expected = offers("", false);
+        final Map<String, Map<String, String>> actual = offers(front, false);
+
+        assertThat(actual).hasSameSizeAs(expected);
+        actual.forEach((name, offers) -> assertThat(expected.get(name)).as(name).containsAllEntriesOf(offers));
+        assertThat(actual.values().stream().filter(offers -> !offers.isEmpty())).hasSizeGreaterThan(30);
+    }
+
+    /**
+     * Collects what every quick-fix case offers behind another text.
+     *
+     * @param front the text in front of the file
+     * @param isUnmarked whether to leave out the version line
+     * @return the actions by the name of the case
+     * @throws IOException if a case cannot be read
+     */
+    @NotNull
+    private static Map<String, Map<String, String>> offers(@NotNull final String front, final boolean isUnmarked)
+            throws IOException {
+        return offers(front, text -> isUnmarked ? text.replaceFirst("\\A#xini [^\n]*\n", "") : text);
+    }
+
+    /**
+     * Collects what every quick-fix case offers behind another text and with a change of its own text.
+     *
+     * @param front the text in front of the file
+     * @param change changes the text of the file
+     * @return the actions by the name of the case
+     * @throws IOException if a case cannot be read
+     */
+    @NotNull
+    private static Map<String, Map<String, String>> offers(@NotNull final String front,
+                                                           @NotNull final UnaryOperator<String> change)
+            throws IOException {
+        final Map<String, Map<String, String>> offers = new TreeMap<>();
+        try (Stream<Path> files = Files.walk(TOOLING.resolve("quick-fix"))) {
+            for (final Path file : files.filter(one -> one.endsWith(ConformanceLayout.MANIFEST)).sorted().toList()) {
+                final Path directory = file.getParent();
+                final String name = directory.getFileName().toString();
+                final ConformanceCase subject = new ConformanceCase(name, directory,
+                        CaseManifest.parse(CaseDirectories.readManifest(file, name), name));
+                final String root = subject.manifest().root();
+                offers.put(name, ToolingCaseSubject.offers(root, front, change.apply(subject.text(root))));
+            }
+        }
+        return offers;
+    }
+
+    @TestFactory
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
+    @DisplayName("every overrides case names the related occurrences of its keys, seen from each of its files")
+    @NotNull
+    Stream<DynamicNode> overrides() {
+        return BoundedNodes.bound(cases("overrides"), LIMIT);
+    }
+
+    @TestFactory
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
+    @DisplayName("every rename case changes its expected places in every file, or names the place in the way")
+    @NotNull
+    Stream<DynamicNode> rename() {
+        return BoundedNodes.bound(cases("rename"), LIMIT);
+    }
+
+    @TestFactory
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
+    @DisplayName("every inlay case shows its expected hints and no other")
+    @NotNull
+    Stream<DynamicNode> inlay() {
+        return BoundedNodes.bound(cases("inlay"), LIMIT);
+    }
+
+    @TestFactory
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
     @DisplayName("every format case writes its expected bytes and keeps the formatting invariants")
     @NotNull
     Stream<DynamicNode> format() {
@@ -143,13 +271,6 @@ final class ToolingConformanceTest {
                         .count()).as(minimum.getKey()).isGreaterThanOrEqualTo(minimum.getValue());
             }
         }
-    }
-
-    @Test
-    @DisplayName("the secret scan collects a quoted value both as written and without its quotes")
-    void secretScanCollectsUnquotedContent() {
-        assertThat(ToolingCaseSubject.secretTexts("secret token = \"hunter22\"\nsecret pin = plain-text\n"))
-                .containsExactly("\"hunter22\"", "hunter22", "plain-text");
     }
 
     @Test

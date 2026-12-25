@@ -1,0 +1,55 @@
+#xini 1.1
+#module xini.clock
+//! The current time, as a moment with its parts or as a plain number.
+//!
+//! @author Erik Pförtner
+
+script {
+    /// Returns the current date and time in UTC. The offset is always `0`.
+    ///
+    /// This is so even when the clock of the host has another zone. The hour is therefore not the hour on the wall in
+    /// most places, and a script cannot find out the local zone.
+    ///
+    /// Two calls can give different values. A script that needs one moment several times keeps it in a variable.
+    /// Compare the result with a key of the type `offsetdatetime`; a `datetime` or a `date` does not mix with it.
+    ///
+    /// ```
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// script { extern clock; }
+    ///
+    /// [sale]
+    /// start: offsetdatetime = 2026-12-19T09:00+01:00
+    /// end: offsetdatetime = 2027-01-06T00:00+01:00
+    /// running = ${ let now = clock::now(); now >= self.start && now < self.end }
+    /// ```
+    ///
+    /// @return the current date and time in UTC
+    /// @trap XINI3018 when the clock of the host fails
+    /// @see unix_millis
+    #[intrinsic]
+    pub fn now() -> offsetdatetime;
+
+    /// Returns the milliseconds since 1970-01-01 00:00 UTC, from the clock that the host grants.
+    ///
+    /// This is the form in which many programs and databases store a moment, and the only one with which a script can
+    /// calculate: the difference of two values is a number of milliseconds, and `n.ms` makes a duration of it.
+    ///
+    /// ```
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// script { extern clock; }
+    ///
+    /// [season]
+    /// started: long = 1_797_667_200_000
+    /// running_for = ${ (clock::unix_millis() - self.started).ms }
+    /// ```
+    ///
+    /// @return the number of milliseconds, negative before 1970
+    /// @trap XINI3018 when the clock of the host fails
+    /// @see now
+    #[intrinsic]
+    pub fn unix_millis() -> long;
+}

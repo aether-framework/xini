@@ -295,9 +295,43 @@ final class Draft {
     }
 
     /**
+     * Tells how a method call can be written behind the source of a node.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    enum Postfix {
+        /**
+         * Nothing can be written there, because the node is no expression of its own in the source.
+         */
+        NONE,
+        /**
+         * The call follows directly.
+         */
+        DIRECT,
+        /**
+         * The call would belong to the last part of the expression only, unless parentheses are put around it.
+         */
+        PARENTHESES
+    }
+
+    /**
      * Node shape.
      */
     @NotNull Kind kind;
+    /**
+     * How a method call can be written behind the source of the node.
+     *
+     * @since 0.2.0
+     */
+    @NotNull Postfix postfix = Postfix.NONE;
+    /**
+     * Span of the whole expression in the source with the parentheses around it, or {@code null} for a node that is no
+     * expression of its own.
+     *
+     * @since 0.2.0
+     */
+    @Nullable Span written;
     /**
      * Source span.
      */
@@ -381,6 +415,18 @@ final class Draft {
      */
     boolean flag;
     /**
+     * Closing brace of a written block, or {@code null} if it has none.
+     */
+    @Nullable Span closing;
+    /**
+     * Whether the value of a written block is the result of a function or a closure.
+     */
+    boolean result;
+    /**
+     * Whether {@code todo} and {@code None} mean the library where a result is missing.
+     */
+    boolean library;
+    /**
      * Declaration index of a variant or of a field, position of a tuple element, or number of steps of an
      * {@link Kind#UPDATE_BUILTIN}.
      */
@@ -443,5 +489,19 @@ final class Draft {
         final Draft draft = new Draft(kind, span, type);
         draft.children.add(child);
         return draft;
+    }
+
+    /**
+     * Returns the node whose value a block passes on: the last expression of the innermost block that ends in one.
+     *
+     * @return that node, or this node if it is no block with a value
+     */
+    @NotNull
+    Draft valueSource() {
+        Draft value = this;
+        while (value.kind == Kind.BLOCK && value.flag) {
+            value = value.children.getLast();
+        }
+        return value;
     }
 }

@@ -22,19 +22,25 @@ import com.intellij.openapi.util.TextRange;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
+import com.intellij.psi.PsiFileFactory;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Deque;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * Decides what <em>Move Statement Up</em> and <em>Move Statement Down</em> do at a place of a XINI file.
  *
  * <p>A unit changes places with its neighbour in the same container. It stays where a move would change what the file
  * means as data: a key never leaves its section, and two parts with the same key, a definition or half a region never
- * pass each other. A blank line passes a whole unit or nothing.
+ * pass each other. A blank line passes a whole unit or nothing. In a file with a value or block without its closing
+ * bracket, a unit also stays where a move would change which lines that value or block holds.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -64,6 +70,23 @@ final class XiniMove {
     @NotNull
     static Plan plan(@NotNull final PsiFile file, @NotNull final CharSequence text,
                      @NotNull final List<TextRange> selections, final boolean down) {
+        final Plan plan = planUnits(file, text, selections, down);
+        return plan instanceof final Swap swap && !keepsUnclosed(file, text, swap) ? Stay.INSTANCE : plan;
+    }
+
+    /**
+     * Decides about one move from the units alone, as {@link #plan(PsiFile, CharSequence, List, boolean)} does before
+     * it looks at what the parser makes of the result.
+     *
+     * @param file XINI file with a tree that fits the text
+     * @param text text of the file
+     * @param selections the selection of each caret, as for {@code plan}
+     * @param down whether to move down instead of up
+     * @return what happens
+     */
+    @NotNull
+    private static Plan planUnits(@NotNull final PsiFile file, @NotNull final CharSequence text,
+                                  @NotNull final List<TextRange> selections, final boolean down) {
         final List<Span> spans = new ArrayList<>();
         for (final TextRange selection : selections) {
             ProgressManager.checkCanceled();
@@ -87,6 +110,76 @@ final class XiniMove {
         }
         final Span block = joined(spans);
         return block == null ? Stay.INSTANCE : plan(text, block.first(), block.last(), down);
+    }
+
+    /**
+     * Reports whether every value and block without its closing bracket holds the same lines after a swap.
+     *
+     * <p>Where such a form ends depends on the lines that follow it, also on lines that do not touch it, so the text
+     * after the swap is parsed and compared.
+     *
+     * @param file file with a tree that fits the text
+     * @param text text of the file
+     * @param swap lines that are to change places
+     * @return {@code true} when no bracket is open or the open forms hold what they held
+     */
+    private static boolean keepsUnclosed(@NotNull final PsiFile file, @NotNull final CharSequence text,
+                                         @NotNull final Swap swap) {
+        final List<String> before = unclosedForms(file);
+        if (before.isEmpty()) {
+            return true;
+        }
+        final PsiFile after = PsiFileFactory.getInstance(file.getProject())
+                .createFileFromText(file.getName(), file.getLanguage(), swapped(text, swap));
+        return after != null && before.equals(unclosedForms(after));
+    }
+
+    /**
+     * Describes the values and blocks of a file that lack a closing bracket. A section header is not meant.
+     *
+     * @param file file to look at
+     * @return for each of them its kind and its lines in sorted order, the whole list sorted
+     */
+    @NotNull
+    private static List<String> unclosedForms(@NotNull final PsiFile file) {
+        final List<String> forms = new ArrayList<>();
+        final Deque<ASTNode> open = new ArrayDeque<>(List.of(file.getNode()));
+        while (!open.isEmpty()) {
+            ProgressManager.checkCanceled();
+            final ASTNode node = open.removeLast();
+            if (XiniNodes.kindOf(node) != XiniKind.SECTION_HEADER && openBracket(node) != null) {
+                forms.add(XiniNodes.kindOf(node) + node.getText().lines().sorted()
+                        .collect(Collectors.joining("\n", "\n", "")));
+            }
+            for (ASTNode child = node.getFirstChildNode(); child != null; child = child.getTreeNext()) {
+                open.add(child);
+            }
+        }
+        Collections.sort(forms);
+        return forms;
+    }
+
+    /**
+     * Returns a text with the lines of a swap changed around.
+     *
+     * @param text text of the file
+     * @param swap lines to change around
+     * @return the text after the move
+     */
+    @NotNull
+    private static String swapped(@NotNull final CharSequence text, @NotNull final Swap swap) {
+        final boolean down = swap.first() < swap.second();
+        final int upper = down ? swap.first() : swap.second();
+        final int upperEnd = down ? swap.firstEnd() : swap.secondEnd();
+        final int lower = down ? swap.second() : swap.first();
+        final int lowerEnd = down ? swap.secondEnd() : swap.firstEnd();
+        final List<String> lines = List.of(text.toString().split("\n", -1));
+        final List<String> moved = new ArrayList<>(lines.subList(0, upper));
+        moved.addAll(lines.subList(lower, lowerEnd));
+        moved.addAll(lines.subList(upperEnd, lower));
+        moved.addAll(lines.subList(upper, upperEnd));
+        moved.addAll(lines.subList(lowerEnd, lines.size()));
+        return String.join("\n", moved);
     }
 
     /**
@@ -144,7 +237,8 @@ final class XiniMove {
      * Decides about the move of blank lines.
      *
      * <p>Blank lines pass the whole unit beside them. They stay where that unit holds them, where a comment would
-     * start or stop to belong to a declaration, and at the edges of the file.
+     * start or stop to belong to a declaration, below a value or block without its closing bracket, and at the edges of
+     * the file.
      *
      * @param file file with the lines
      * @param text text of the file
@@ -167,6 +261,7 @@ final class XiniMove {
                 ? null : XiniUnit.at(near);
         if (unit == null || (down ? unit.first().getStartOffset() <= end : unit.end() > start)
                 || XiniContents.of(unit.first(), unit.end()).broken()
+                || unclosed(XiniUnit.code(down ? blank.getNode() : unit.first(), false), unit.first()) != null
                 // A file has to begin with its version line, if it has one.
                 || !down && unit.node() != null && XiniNodes.kindOf(unit.node()) == XiniKind.HEADER
                 // Behind a last line without a break, the blank line would be that break and so be gone.
@@ -225,7 +320,8 @@ final class XiniMove {
                 || mixesSections(first, moved, partner, passed)
                 || !keepsRegions(single ? first : null, moved, partner, passed)
                 || becomesValue(upper, down ? partner : last)
-                || joinsHeader(down ? first : partner, lower)) {
+                || joinsHeader(down ? first : partner, lower)
+                || extendsUnclosed(down ? first : partner, upper, lower, down ? partner : last)) {
             return Stay.INSTANCE;
         }
         return new Swap(line(text, first.first().getStartOffset()), line(text, last.end()) + 1,
@@ -309,16 +405,16 @@ final class XiniMove {
     }
 
     /**
-     * Reports whether a directive would become part of the header, which it could not leave again.
+     * Reports whether a directive or a condition without code would become part of the header, which it could not leave
+     * again.
      *
      * @param upper first unit that comes to stand below
      * @param lower unit that comes to stand above
-     * @return {@code true} for a directive that would be the first code behind the header
+     * @return {@code true} for a unit without code that would be the first one behind the header
      */
     private static boolean joinsHeader(@NotNull final XiniUnit upper, @NotNull final XiniUnit lower) {
-        final XiniKind kind = lower.node() == null ? null : XiniNodes.kindOf(lower.node());
-        return (isRegionLine(lower) || kind == XiniKind.ERROR_DIRECTIVE || kind == XiniKind.WARNING_DIRECTIVE)
-                && XiniNodes.kindOf(upper.container()) == XiniKind.ROOT_SECTION && !upper.hasCodeAbove();
+        return lower.node() != null && XiniNodes.kindOf(upper.container()) == XiniKind.ROOT_SECTION
+                && !upper.hasCodeAbove() && !XiniContents.of(lower.first(), lower.end()).code();
     }
 
     /**
@@ -355,6 +451,151 @@ final class XiniMove {
             }
         }
         return false;
+    }
+
+    /**
+     * Reports whether a value or block without its closing bracket would take in code that comes to stand below it.
+     *
+     * @param upperFirst first unit that comes to stand below
+     * @param upperLast last unit that comes to stand below
+     * @param lowerFirst first unit that comes to stand above
+     * @param lowerLast last unit that comes to stand above
+     * @return {@code true} when a condition or code further to the right comes below something without its closing
+     *         bracket
+     */
+    private static boolean extendsUnclosed(@NotNull final XiniUnit upperFirst, @NotNull final XiniUnit upperLast,
+                                           @NotNull final XiniUnit lowerFirst, @NotNull final XiniUnit lowerLast) {
+        final ASTNode upperCode = firstCode(upperFirst.first(), upperLast.end());
+        final ASTNode lowerCode = firstCode(lowerFirst.first(), lowerLast.end());
+        // A comment is part of no value, so passing one changes nothing about what follows what.
+        return upperCode != null && lowerCode != null
+                && (takesIn(XiniUnit.code(upperFirst.first(), false), upperFirst.first(), lowerCode)
+                || takesIn(lastCode(lowerLast), XiniNodes.next(lowerLast.last()), upperCode)
+                || takesIn(lastCode(upperLast), XiniNodes.next(upperLast.last()),
+                        XiniUnit.code(lowerLast.last(), true)));
+    }
+
+    /**
+     * Reports whether something without its closing bracket would go on in the code that comes to stand below it.
+     *
+     * @param upper last code above, or {@code null} at the start of the file
+     * @param lower leaf that stands behind it now, or {@code null} at the end of the file
+     * @param code first leaf of the code that comes to stand below, or {@code null} for the end of the file
+     * @return {@code true} for a condition and for code further to the right than the line with the opening bracket
+     */
+    private static boolean takesIn(@Nullable final ASTNode upper, @Nullable final ASTNode lower,
+                                   @Nullable final ASTNode code) {
+        final ASTNode open = code == null ? null : unclosed(upper, lower);
+        return open != null && (startsCondition(code) || indent(code) > indent(open));
+    }
+
+    /**
+     * Returns the first leaf of code from a leaf on.
+     *
+     * @param first leaf to start with
+     * @param end where to stop
+     * @return the leaf, or {@code null} when only comments stand there
+     */
+    @Nullable
+    private static ASTNode firstCode(@NotNull final ASTNode first, final int end) {
+        final ASTNode leaf = XiniNodes.isComment(first) ? XiniUnit.code(first, true) : first;
+        return leaf == null || leaf.getStartOffset() >= end ? null : leaf;
+    }
+
+    /**
+     * Returns the last leaf of code up to the end of a unit.
+     *
+     * @param unit unit with code in it
+     * @return the leaf, or {@code null} when there is none
+     */
+    @Nullable
+    private static ASTNode lastCode(@NotNull final XiniUnit unit) {
+        return XiniNodes.isComment(unit.last()) ? XiniUnit.code(unit.last(), false) : unit.last();
+    }
+
+    /**
+     * Reports whether a conditional group starts with a leaf.
+     *
+     * @param leaf leaf of code
+     * @return {@code true} for the first leaf of a group
+     */
+    private static boolean startsCondition(@NotNull final ASTNode leaf) {
+        ASTNode node = leaf;
+        while (node != null && node.getStartOffset() == leaf.getStartOffset()) {
+            if (XiniNodes.kindOf(node) == XiniKind.CONDITIONAL_GROUP) {
+                return true;
+            }
+            node = node.getTreeParent();
+        }
+        return false;
+    }
+
+    /**
+     * Counts the characters before the first one on the line of a node that is not blank.
+     *
+     * @param node node of the tree
+     * @return the number of blanks and tabs
+     */
+    private static int indent(@NotNull final ASTNode node) {
+        final CharSequence text = node.getPsi().getContainingFile().getNode().getChars();
+        int start = node.getStartOffset();
+        while (start > 0 && text.charAt(start - 1) != '\n') {
+            start--;
+        }
+        int end = start;
+        while (end < text.length() && (text.charAt(end) == ' ' || text.charAt(end) == '\t')) {
+            end++;
+        }
+        return end - start;
+    }
+
+    /**
+     * Returns what ends between two leaves without its closing bracket, so that only the parser's guess says where it
+     * ends. A section header is not meant: it ends with its line, with or without the bracket.
+     *
+     * @param upper last code above, or {@code null} at the start of the file
+     * @param lower leaf below, or {@code null} at the end of the file
+     * @return the innermost opening bracket around the upper leaf without a closing one, or {@code null}
+     */
+    @Nullable
+    private static ASTNode unclosed(@Nullable final ASTNode upper, @Nullable final ASTNode lower) {
+        ASTNode node = upper == null ? null : upper.getTreeParent();
+        while (node != null && (lower == null
+                || node.getStartOffset() + node.getTextLength() <= lower.getStartOffset())) {
+            final ASTNode open = XiniNodes.kindOf(node) == XiniKind.SECTION_HEADER ? null : openBracket(node);
+            if (open != null) {
+                return open;
+            }
+            node = node.getTreeParent();
+        }
+        return null;
+    }
+
+    /**
+     * Returns the first opening bracket of a node that has more of them than closing ones.
+     *
+     * @param node composite
+     * @return the bracket, or {@code null} when every bracket is closed
+     */
+    @Nullable
+    static ASTNode openBracket(@NotNull final ASTNode node) {
+        int brackets = 0;
+        ASTNode first = null;
+        for (ASTNode child = node.getFirstChildNode(); child != null; child = child.getTreeNext()) {
+            ProgressManager.checkCanceled();
+            final XiniKind kind = XiniNodes.kindOf(child);
+            // As an operator, "<" and ">" need no partner.
+            if (kind == null || kind == XiniKind.LT || kind == XiniKind.GT) {
+                continue;
+            }
+            if (XiniNodes.OPENING.containsValue(kind)) {
+                brackets++;
+                first = first == null ? child : first;
+            } else if (XiniNodes.OPENING.containsKey(kind)) {
+                brackets--;
+            }
+        }
+        return brackets > 0 ? first : null;
     }
 
     /**

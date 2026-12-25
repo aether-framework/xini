@@ -18,12 +18,16 @@ package de.splatgames.aether.xini.syntax.lex;
 
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.lex.CharClass;
 import de.splatgames.aether.nodes.lex.LexContext;
 import de.splatgames.aether.nodes.lex.LexMode;
+import de.splatgames.aether.nodes.lex.Lexer;
 import de.splatgames.aether.nodes.lex.ModeStack;
 import de.splatgames.aether.nodes.lex.TextChecks;
 import de.splatgames.aether.nodes.lex.TokenFlags;
+import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniDirectiveCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniPreprocessSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
@@ -36,6 +40,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Locale;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 /**
  * Applies the stateless XINI-level configuration token rules.
@@ -48,6 +53,19 @@ import java.util.Objects;
  */
 final class XiniRules implements LevelRules {
 
+    /**
+     * Longest rest of a line that is read behind a word that is similar to a directive, in UTF-16 units.
+     */
+    private static final int MAX_DIRECTIVE = 512;
+    /**
+     * What follows an include: one quoted path.
+     */
+    private static final Pattern INCLUDED = Pattern.compile("\"[^\"\\\\]+\"|'[^']+'");
+    /**
+     * What follows a definition: an upper-case name, and a number, a text, a truth value or nothing.
+     */
+    private static final Pattern DEFINED = Pattern.compile(
+            "[A-Z][A-Z0-9_]*(\\s+([0-9]+|true|false|\"[^\"\\\\]*\"|'[^']*'))?");
     /**
      * Contains every code point except LF and CR, including lone surrogate values.
      */
@@ -171,15 +189,24 @@ final class XiniRules implements LevelRules {
     private final boolean docs;
 
     /**
+     * Lexer without recovery that tells whether an open form closes, or {@code null} when no form ends early.
+     */
+    @Nullable
+    private final Lexer unrecovered;
+
+    /**
      * Creates the rules of one XINI-level lexer.
      *
      * @param library whether the forms of library files are accepted
      * @param docs whether documentation comments are recognized at the data level
+     * @param unrecovered lexer without recovery that tells whether an open form closes, or {@code null} when no form
+     *         ends early
      */
-    XiniRules(final boolean library, final boolean docs) {
-        this.scripts = new ScriptRules(library);
+    XiniRules(final boolean library, final boolean docs, @Nullable final Lexer unrecovered) {
+        this.scripts = new ScriptRules(library, unrecovered);
         this.library = library;
         this.docs = docs;
+        this.unrecovered = unrecovered;
     }
 
     /**
@@ -203,7 +230,8 @@ final class XiniRules implements LevelRules {
                 && template.form() == XiniMode.Template.Form.STRING && (current == '\n' || current == '\r'))) {
             if (cx.mode() instanceof XiniMode.Template) {
                 cx.error(XiniScriptSyntaxCodes.UNTERMINATED_LITERAL,
-                        XiniScriptSyntaxCodes.UNTERMINATED_LITERAL.message(), cx.tokenStart(), cx.tokenStart() + 1);
+                        XiniScriptSyntaxCodes.UNTERMINATED_LITERAL.message(Arg.text("what", "string")),
+                        cx.tokenStart(), cx.tokenStart() + 1);
             }
             this.leaveFrame(cx);
             current = cx.peek();
@@ -226,15 +254,17 @@ final class XiniRules implements LevelRules {
             this.flagTextEnd(cx);
             return kind;
         }
-        if (current == '\n') {
+        if (current == '\n' || current == '\r') {
             cx.advance();
-            this.leaveLine(cx);
-            return XiniKind.NEWLINE;
-        }
-        if (current == '\r') {
-            cx.advance();
-            cx.eat('\n');
-            this.leaveLine(cx);
+            if (current == '\r') {
+                cx.eat('\n');
+            }
+            if (cx.mode() instanceof XiniMode.Composite composite
+                    && MissingCloser.before(cx, composite, this.unrecovered)) {
+                cut(cx);
+            } else {
+                this.leaveLine(cx);
+            }
             return XiniKind.NEWLINE;
         }
         if (BLANK.contains(current)) {
@@ -286,8 +316,8 @@ final class XiniRules implements LevelRules {
         if (startMode instanceof XiniMode.Value) {
             return this.value(cx, current);
         }
-        if (startMode instanceof XiniMode.Composite(final int depth)) {
-            return this.composite(cx, current, depth);
+        if (startMode instanceof XiniMode.Composite composite) {
+            return this.composite(cx, current, composite);
         }
         if (startMode instanceof XiniMode.Trailer(final boolean spaced)) {
             return this.trailer(cx, current, spaced);
@@ -368,6 +398,7 @@ final class XiniRules implements LevelRules {
         if (index >= 0) {
             final XiniKind kind = DIRECTIVE_KINDS[index];
             cx.reset(cx.tokenStart() + 1 + DirectiveNames.spelling(index).length());
+            countGroup(cx, kind);
             cx.push(kind == XiniKind.KW_IF || kind == XiniKind.KW_ELIF
                     ? new XiniMode.Condition(false) : new XiniMode.Directive(kind));
             return kind;
@@ -381,11 +412,44 @@ final class XiniRules implements LevelRules {
         final int nearMiss = DirectiveNames.nearMiss(cx.text(), cx.tokenStart(), end);
         if (nearMiss >= 0) {
             final String name = "#" + DirectiveNames.spelling(nearMiss);
-            cx.warning(XiniDirectiveCodes.DIRECTIVE_NEAR_MISS,
-                    XiniDirectiveCodes.DIRECTIVE_NEAR_MISS.message(Arg.code("name", name)),
-                    cx.tokenStart(), DirectiveNames.nearMissEnd(cx.text(), cx.tokenStart(), end));
+            final Span place = cx.unit().span(cx.tokenStart(),
+                    DirectiveNames.nearMissEnd(cx.text(), cx.tokenStart(), end));
+            final Diagnostic.Builder builder = Diagnostic.builder(XiniDirectiveCodes.DIRECTIVE_NEAR_MISS,
+                    XiniDirectiveCodes.DIRECTIVE_NEAR_MISS.message(Arg.code("name", name))).primary(place, null);
+            // below the first section or key the directive would be an error
+            if (cx.mode() instanceof XiniMode.Line line && line.header()
+                    && isMeant(name, cx.text(), place.end(), end)) {
+                final Diagnostic.Builder _ = builder.suggest(TextFixes.likely("Change to `" + name + "`",
+                        TextEdit.replace(place, name)));
+            }
+            cx.report(builder.build());
         }
         return XiniKind.HASH_COMMENT;
+    }
+
+    /**
+     * Tells whether the rest of a line shows that a directive was meant and not a sentence.
+     *
+     * <p>A condition can only follow from the lines around it, and a request for scripts is offered where one is
+     * missing, so neither is decided here.
+     *
+     * @param name the directive with a similar name
+     * @param text complete source text
+     * @param start offset behind the word
+     * @param end exclusive physical-line end
+     * @return {@code true} for an include with one quoted path and for a definition of an upper-case name
+     */
+    private static boolean isMeant(@NotNull final String name, @NotNull final String text, final int start,
+                                   final int end) {
+        if (end - start > MAX_DIRECTIVE) {
+            return false;
+        }
+        final String rest = text.substring(start, end).strip();
+        return switch (name) {
+            case "#include", "#include?" -> INCLUDED.matcher(rest).matches();
+            case "#define" -> DEFINED.matcher(rest).matches();
+            default -> false;
+        };
     }
 
     /**
@@ -465,7 +529,7 @@ final class XiniRules implements LevelRules {
      * @return whether the file documentation and the file attributes may stand here
      */
     private boolean inLibraryHeader(@NotNull final LexContext cx) {
-        return this.library && cx.mode() instanceof XiniMode.Line(final boolean header) && header;
+        return this.library && cx.mode() instanceof XiniMode.Line line && line.header();
     }
 
     /**
@@ -474,8 +538,25 @@ final class XiniRules implements LevelRules {
      * @param cx active lexer context
      */
     private void leaveHeader(@NotNull final LexContext cx) {
-        if (cx.mode() instanceof XiniMode.Line(final boolean header) && header) {
-            cx.replace(new XiniMode.Line(false));
+        if (cx.mode() instanceof XiniMode.Line line && line.header()) {
+            cx.replace(new XiniMode.Line(false, line.cuts(), line.groups()));
+        }
+    }
+
+    /**
+     * Counts the conditional groups that are open on the lines of the file.
+     *
+     * @param cx active lexer context at a directive
+     * @param kind keyword of the directive
+     */
+    private static void countGroup(@NotNull final LexContext cx, @NotNull final XiniKind kind) {
+        if (!(cx.mode() instanceof XiniMode.Line line)) {
+            return;
+        }
+        if (kind == XiniKind.KW_IF || kind == XiniKind.KW_IFDEF || kind == XiniKind.KW_IFNDEF) {
+            cx.replace(new XiniMode.Line(line.header(), line.cuts(), line.groups() + 1));
+        } else if (kind == XiniKind.KW_ENDIF && line.groups() > 0) {
+            cx.replace(new XiniMode.Line(line.header(), line.cuts(), line.groups() - 1));
         }
     }
 
@@ -684,7 +765,10 @@ final class XiniRules implements LevelRules {
         } else if (cx.lexemeEquals("check")) {
             candidate = this.matchesNamedItem(cx, '=') ? XiniKind.KW_CHECK : null;
         } else if (cx.lexemeEquals("script")) {
-            candidate = this.matchesScriptBlock(cx) ? XiniKind.KW_SCRIPT : null;
+            if (!this.matchesScriptBlock(cx)) {
+                return this.scriptWithoutBrace(cx);
+            }
+            candidate = XiniKind.KW_SCRIPT;
         } else if (cx.lexemeEquals("unit")) {
             return this.unitKeyword(cx);
         } else if (cx.lexemeEquals("pub")) {
@@ -695,9 +779,39 @@ final class XiniRules implements LevelRules {
         if (candidate == null) {
             return null;
         }
-        final XiniMode.Script frame = new XiniMode.Script(XiniMode.Script.Region.HEAD, 0);
+        final XiniMode.Script frame = new XiniMode.Script(candidate == XiniKind.KW_SCRIPT
+                ? XiniMode.Script.Region.ITEMS : XiniMode.Script.Region.HEAD, 0, indent(cx));
         this.enterFromKey(cx, frame);
         return cx.mode().equals(frame) ? candidate : null;
+    }
+
+    /**
+     * Enters a script block whose opening brace is missing.
+     *
+     * @param cx active lexer context behind {@code script}
+     * @return script keyword kind when nothing else stands on the line and a block follows, otherwise {@code null}
+     */
+    @Nullable
+    private XiniKind scriptWithoutBrace(@NotNull final LexContext cx) {
+        if (!(cx.mode() instanceof XiniMode.Key) || !this.standsAlone(cx)) {
+            return null;
+        }
+        final XiniMode.Script head = new XiniMode.Script(XiniMode.Script.Region.ITEMS, 0, indent(cx));
+        return MissingOpener.opens(cx, head.region(), head, this.unrecovered) ? XiniKind.KW_SCRIPT : null;
+    }
+
+    /**
+     * Reports whether the current word is the only one on its line.
+     *
+     * @param cx active lexer context behind the word
+     * @return whether only blanks stand beside it
+     */
+    private boolean standsAlone(@NotNull final LexContext cx) {
+        final int mark = cx.offset();
+        cx.eatWhile(BLANK);
+        final int next = cx.peek();
+        cx.reset(mark);
+        return (next == '\n' || next == '\r') && startsLine(cx.text(), cx.tokenStart());
     }
 
     /**
@@ -868,7 +982,7 @@ final class XiniRules implements LevelRules {
         }
         if (unitHead && current == '{') {
             cx.advance();
-            cx.replace(new XiniMode.Composite(1));
+            cx.replace(new XiniMode.Composite(1, indent(cx)));
             return XiniKind.L_BRACE;
         }
         if (current == ';' || current == '#') {
@@ -919,7 +1033,7 @@ final class XiniRules implements LevelRules {
         final XiniKind kind;
         if (current == '$' && cx.peek(1) == '{') {
             cx.advance(2);
-            final XiniMode.Script script = new XiniMode.Script(XiniMode.Script.Region.VALUE, 1);
+            final XiniMode.Script script = new XiniMode.Script(XiniMode.Script.Region.VALUE, 1, indent(cx));
             cx.push(script);
             if (cx.mode().equals(script)) {
                 return XiniKind.SCRIPT_OPEN;
@@ -946,7 +1060,7 @@ final class XiniRules implements LevelRules {
             }
         } else if (current == '[' || current == '{') {
             cx.advance();
-            cx.push(new XiniMode.Composite(1));
+            cx.push(new XiniMode.Composite(1, indent(cx)));
             kind = current == '[' ? XiniKind.L_BRACKET : XiniKind.L_BRACE;
             if (cx.mode() instanceof XiniMode.Composite) {
                 return kind;
@@ -971,17 +1085,19 @@ final class XiniRules implements LevelRules {
      *
      * @param cx active lexer context
      * @param current first UTF-16 unit
-     * @param depth positive counted bracket depth
+     * @param frame frame at token start
      * @return element, punctuation, string or comment declaration
      */
     @NotNull
-    private XiniKind composite(@NotNull final LexContext cx, final int current, final int depth) {
+    private XiniKind composite(@NotNull final LexContext cx, final int current,
+                               @NotNull final XiniMode.Composite frame) {
+        final int depth = frame.depth();
         if (current == '$' && cx.peek(1) == '{') {
             cx.advance(2);
             cx.error(XiniScriptSyntaxCodes.SCRIPT_OPENER_NOT_ALLOWED,
                     XiniScriptSyntaxCodes.SCRIPT_OPENER_NOT_ALLOWED.message(), cx.tokenStart(), cx.offset());
             cx.flag(TokenFlags.MALFORMED);
-            final XiniMode.Script script = new XiniMode.Script(XiniMode.Script.Region.VALUE, 1);
+            final XiniMode.Script script = new XiniMode.Script(XiniMode.Script.Region.VALUE, 1, frame.indent());
             cx.push(script);
             return cx.mode().equals(script) ? XiniKind.SCRIPT_OPEN : XiniKind.ERROR_TOKEN;
         }
@@ -1014,13 +1130,13 @@ final class XiniRules implements LevelRules {
         }
         if (current == '[' || current == '{') {
             cx.advance();
-            cx.replace(new XiniMode.Composite(depth == Integer.MAX_VALUE ? Integer.MAX_VALUE : depth + 1));
+            cx.replace(frame.withDepth(depth == Integer.MAX_VALUE ? Integer.MAX_VALUE : depth + 1));
             return current == '[' ? XiniKind.L_BRACKET : XiniKind.L_BRACE;
         }
         if (current == ']' || current == '}') {
             cx.advance();
             if (depth > 1) {
-                cx.replace(new XiniMode.Composite(depth - 1));
+                cx.replace(frame.withDepth(depth - 1));
             } else {
                 leaveAboveValue(cx);
             }
@@ -1056,6 +1172,38 @@ final class XiniRules implements LevelRules {
         } else {
             cx.pop();
         }
+    }
+
+    /**
+     * Ends every open form at a line terminator, so that the next line is a line of the file.
+     *
+     * @param cx active lexer context after the line terminator
+     */
+    static void cut(@NotNull final LexContext cx) {
+        cx.flag(XiniLexer.REGION_CUT);
+        while (!cx.modes().isBase()) {
+            cx.pop();
+        }
+        cx.replace(new XiniMode.Line(false, MissingCloser.cuts(cx) + 1, 0));
+    }
+
+    /**
+     * Counts the blanks before the line that holds the current token.
+     *
+     * @param cx active lexer context
+     * @return number of blanks at the start of the line
+     */
+    private static int indent(@NotNull final LexContext cx) {
+        final String text = cx.text();
+        int start = cx.tokenStart();
+        while (start > cx.rangeStart() && text.charAt(start - 1) != '\n' && text.charAt(start - 1) != '\r') {
+            start--;
+        }
+        int end = start;
+        while (end < cx.tokenStart() && isBlank(text.charAt(end))) {
+            end++;
+        }
+        return end - start;
     }
 
     /**
@@ -1459,7 +1607,7 @@ final class XiniRules implements LevelRules {
      * @param unit UTF-16 unit
      * @return whether the unit is U+0020 or U+0009
      */
-    private static boolean isBlank(final char unit) {
+    static boolean isBlank(final char unit) {
         return unit == ' ' || unit == '\t';
     }
 }

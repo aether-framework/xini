@@ -64,7 +64,15 @@
         </dependency>
         <dependency>
             <groupId>de.splatgames.aether.nodes</groupId>
+            <artifactId>aether-nodes-json</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>de.splatgames.aether.nodes</groupId>
             <artifactId>aether-nodes-lsp</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>de.splatgames.aether.nodes</groupId>
+            <artifactId>aether-nodes-query</artifactId>
         </dependency>
         <dependency>
             <groupId>org.jetbrains</groupId>

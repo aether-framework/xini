@@ -80,17 +80,17 @@ class TypeCheckerNominalTest {
     @ParameterizedTest(name = "{1}")
     @DisplayName("each wrong name or field is one report")
     @CsvSource(delimiter = '~', quoteCharacter = '@', textBlock = """
-            @@ ~ let p = Point { x: 1 }; 0 ~ 10 ~ XINI2310 ~ struct `Point`: missing, unknown or repeated field `y`
-            @@ ~ let p = Point { }; 0 ~ 10 ~ XINI2310 ~ struct `Point`: missing, unknown or repeated field `x`
+            @@ ~ let p = Point { x: 1 }; 0 ~ 10 ~ XINI2310 ~ struct `Point` needs field `y`
+            @@ ~ let p = Point { }; 0 ~ 10 ~ XINI2310 ~ struct `Point` needs field `x`
             @@ ~ let p = Point { x: 1, y: 2, z: 3 }; 0 ~ 30 ~ XINI2310 ~ \
-            struct `Point`: missing, unknown or repeated field `z`
+            struct `Point` has no field `z`
             @@ ~ let p = Point { x: 1, y: 2, x: 3 }; 0 ~ 30 ~ XINI2310 ~ \
-            struct `Point`: missing, unknown or repeated field `x`
-            @@ ~ let p = Point { x: "a", y: 2 }; 0 ~ 21 ~ XINI2301 ~ mismatched types: expected `int`, found `string`
-            b: Box ~ let p = Point { x: 1, ..b }; 0 ~ 26 ~ XINI2301 ~ mismatched types: expected `Point`, found `Box`
+            struct `Point` repeats field `x`
+            @@ ~ let p = Point { x: "a", y: 2 }; 0 ~ 21 ~ XINI2301 ~ expected `int`, but this is `string`
+            b: Box ~ let p = Point { x: 1, ..b }; 0 ~ 26 ~ XINI2301 ~ expected `Point`, but this is `Box`
             @@ ~ let p: Point = Point { x: 1 }; 0 ~ 17 ~ XINI2310 ~ \
-            struct `Point`: missing, unknown or repeated field `y`
-            @@ ~ let p = Nope { x: 1 }; 0 ~ 10 ~ XINI2201 ~ cannot find `Nope` in this scope
+            struct `Point` needs field `y`
+            @@ ~ let p = Nope { x: 1 }; 0 ~ 10 ~ XINI2201 ~ `Nope` is not defined
             @@ ~ let p = Sink { }; 0 ~ 10 ~ XINI2208 ~ expected a struct, found enum `Sink`
             @@ ~ let p = Whole { }; 0 ~ 10 ~ XINI2208 ~ expected a struct, found type alias `Whole`
             @@ ~ let p = point { }; 0 ~ 10 ~ XINI2208 ~ expected a struct, found function `point`
@@ -103,10 +103,10 @@ class TypeCheckerNominalTest {
             expected a struct variant, found tuple variant `Sink::File`
             @@ ~ let s = Sink::Console { }; 0 ~ 10 ~ XINI2208 ~ \
             expected a struct variant, found unit variant `Sink::Console`
-            @@ ~ let s = Sink::File; 0 ~ 10 ~ XINI2305 ~ `Sink::File` takes 2 arguments, found 0
-            @@ ~ let s = Sink::File("a"); 0 ~ 10 ~ XINI2305 ~ `Sink::File` takes 2 arguments, found 1
+            @@ ~ let s = Sink::File; 0 ~ 10 ~ XINI2305 ~ `Sink::File` takes 2 arguments, but gets 0
+            @@ ~ let s = Sink::File("a"); 0 ~ 10 ~ XINI2305 ~ `Sink::File` takes 2 arguments, but gets 1
             @@ ~ let s = Sink::Syslog { host: "a" }; 0 ~ 10 ~ XINI2310 ~ \
-            struct `Sink::Syslog`: missing, unknown or repeated field `port`
+            struct `Sink::Syslog` needs field `port`
             @@ ~ let s = Sink::Nope; 0 ~ 16 ~ XINI2209 ~ no field or method `Nope` on type `Sink`
             @@ ~ let s = Point::Nope; 0 ~ 17 ~ XINI2209 ~ no field or method `Nope` on type `Point`
             @@ ~ let s = Console; 0 ~ 10 ~ XINI2210 ~ enum variants are written qualified: `Sink::Console`
@@ -117,7 +117,7 @@ class TypeCheckerNominalTest {
             @@ ~ let f = Point::sum; 0 ~ 10 ~ XINI2208 ~ expected a value, found method `Point::sum`
             @@ ~ let f = Point::origin; 0 ~ 10 ~ XINI2208 ~ expected a value, found associated function `Point::origin`
             @@ ~ let p = Point; 0 ~ 10 ~ XINI2208 ~ expected a value, found struct `Point`
-            @@ ~ let p = gone::x; 0 ~ 10 ~ XINI2513 ~ no file named `gone` is visible from this file
+            @@ ~ let p = gone::x; 0 ~ 10 ~ XINI2513 ~ cannot find a type or module named `gone`
             p: Point ~ p.z ~ 4 ~ XINI2209 ~ no field or method `z` on type `Point`
             p: Point ~ p."x" ~ 4 ~ XINI2209 ~ no field or method `"..."` on type `Point`
             p: Point ~ p.0 ~ 4 ~ XINI2209 ~ no field or method `0` on type `Point`
@@ -175,7 +175,7 @@ class TypeCheckerNominalTest {
         assertThat(CheckSupport.data(CheckSupport.letValue(good, 1))).isEqualTo("Mode#0{}");
         assertThat(hidden.errors()).containsExactly("XINI2204");
         assertThat(gone.errors()).containsExactly("XINI2201");
-        assertThat(gone.first("XINI2201").message()).isEqualTo("cannot find `NOPE` in module `lib`");
+        assertThat(gone.first("XINI2201").message()).isEqualTo("cannot resolve name `NOPE` in module `lib`");
         assertThat(member.errors()).containsExactly("XINI2209");
     }
 

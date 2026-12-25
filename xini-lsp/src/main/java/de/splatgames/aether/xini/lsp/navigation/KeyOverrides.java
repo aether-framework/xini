@@ -21,11 +21,16 @@ import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.FileRange;
 import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.source.ResourceId;
+import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.xini.lsp.internal.LibraryDocuments;
+import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.path.XiniPath;
+import de.splatgames.aether.xini.syntax.XiniLanguage;
+import de.splatgames.aether.xini.syntax.XiniLevel;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Range;
 import org.jetbrains.annotations.Unmodifiable;
 
@@ -38,6 +43,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
+import java.util.stream.Collectors;
 
 /**
  * The override relations of one document: which of its keys override another occurrence, and which are overridden.
@@ -48,6 +55,14 @@ import java.util.Set;
  * <p>No occurrence is both below and above one key. The load of the document decides for the files that it reads, so
  * an including file that orders them differently, as one in an include cycle does, changes nothing about them. An
  * occurrence in another file that one including file puts below the key and another above it is listed as above.
+ *
+ * <p>Each list is ordered by including file and then by nearness. What an including file knows is ordered as its load
+ * orders the occurrences, the nearest to the key first, and where several know an occurrence the one with the smallest
+ * address counts. Nearness is never compared between two loads. Occurrences that only the load of the document knows
+ * come first, the nearest first.
+ *
+ * <p>A key that a XINI document writes twice is an error there, so no occurrence in the document is listed for it. At
+ * the INI level the later one overrides the earlier one.
  *
  * @param complete whether every relation is listed; {@code false} when a bound was reached, and what is listed is
  *                 correct even then
@@ -97,25 +112,26 @@ public record KeyOverrides(boolean complete, @NotNull @Unmodifiable List<Key> ke
     /**
      * Computes the override relations of the context's document.
      *
-     * <p>The load of the document answers what the document and its includes override in one another. The load of
-     * each root adds the occurrences in the files that only it reads; a root that cannot be loaded or does not include
-     * the document adds nothing. Each load is closed before the next one is opened, and what a root costs here grows
-     * with the files that only it reads. A document with a syntax error whose text holds a word like {@code secret}
-     * or an unknown modifier gets {@link #EMPTY}, because a name in it can be the rest of a secret value; an
-     * occurrence in another file of that kind is left out. A text of the standard library has no relations.
+     * <p>The load of the document answers what the document and its includes override in one another. The load of each
+     * root adds the occurrences in the files that only it reads; a root that cannot be loaded or does not include the
+     * document adds nothing. Each load is closed before the next one is opened, and what a root costs here grows with
+     * the files that only it reads. A text of the standard library has no relations.
      *
      * @param context active feature context
      * @param roots files that may include the document, in search order; repeated files and the document itself are
      *              ignored, and at most {@value #MAX_ROOTS} others are loaded
      * @param complete whether {@code roots} holds every candidate; {@code false} when the caller's search hit a bound
+     * @param spent tells before each root whether the time is over; the remaining roots are then left out and the
+     *              answer is not complete
      * @return the relations of the document
-     * @throws NullPointerException if {@code context}, {@code roots} or an element is {@code null}
+     * @throws NullPointerException if an argument or an element of {@code roots} is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @NotNull
     public static KeyOverrides of(@NotNull final FeatureContext context, @NotNull final List<VfsPath> roots,
-                                  final boolean complete) {
+                                  final boolean complete, @NotNull final BooleanSupplier spent) {
         Objects.requireNonNull(context, "context");
+        Objects.requireNonNull(spent, "spent");
         final Set<VfsPath> others = new LinkedHashSet<>(List.copyOf(Objects.requireNonNull(roots, "roots")));
         others.remove(context.path());
         if (LibraryDocuments.isLibraryDocument(context)) {
@@ -124,27 +140,41 @@ public record KeyOverrides(boolean complete, @NotNull @Unmodifiable List<Key> ke
         final Collector collector;
         final ResourceId document;
         try (NavigationLoad own = NavigationLoad.open(context)) {
-            if (own == null || own.hidesNames(own.document())) {
+            if (own == null) {
                 return EMPTY;
             }
             document = own.document();
-            collector = new Collector(document, own.files(), ownKeys(own), context.cancellation());
+            collector = new Collector(document, own.files(), ownKeys(own), repeatsOverride(own),
+                    context.cancellation());
             collector.collectOwn(own);
         }
         int searched = 0;
         for (final VfsPath root : others) {
             context.cancellation().checkCancelled();
-            if (searched == MAX_ROOTS) {
+            if (searched == MAX_ROOTS || spent.getAsBoolean()) {
                 return collector.result(false);
             }
             searched++;
             try (NavigationLoad other = NavigationLoad.openOther(context, root)) {
-                if (other != null && other.load().graph().find(document) != null) {
-                    collector.collectRoot(other);
+                if (other != null && collector.reads(other)) {
+                    collector.collectRoot(other, root.value());
                 }
             }
         }
         return collector.result(complete);
+    }
+
+    /**
+     * Reports whether a key that is written again in the document overrides the earlier one.
+     *
+     * @param own the load of the document
+     * @return whether the document is at the INI level; at the XINI level a repeated key is an error
+     */
+    private static boolean repeatsOverride(@NotNull final NavigationLoad own) {
+        final XiniDocument read = Objects.requireNonNull(own.load().graph().find(own.document()),
+                "the load read its document");
+        final String name = read.unit().name();
+        return XiniLanguage.detectLevel(SourceText.of(name, read.text()), null, name).level() != XiniLevel.XINI;
     }
 
     /**
@@ -179,8 +209,8 @@ public record KeyOverrides(boolean complete, @NotNull @Unmodifiable List<Key> ke
      *
      * @param name the full path of the key
      * @param range the last part of its written name
-     * @param overrides the lower occurrences, the nearest first
-     * @param overriddenBy the higher occurrences, the nearest first
+     * @param overrides the lower occurrences, in the order that the type describes
+     * @param overriddenBy the higher occurrences, in the same order
      * @author Erik Pförtner
      * @since 0.2.0
      */
@@ -222,10 +252,22 @@ public record KeyOverrides(boolean complete, @NotNull @Unmodifiable List<Key> ke
         private final ResourceId document;
 
         /**
-         * The files that the load of the document reads; that load alone decides how their occurrences stand.
+         * The files that the load of the document reads, behind their links; that load alone decides how their
+         * occurrences stand.
          */
         @NotNull
         private final Set<ResourceId> files;
+
+        /**
+         * Tells which files of different loads are the same.
+         */
+        @NotNull
+        private final RealFiles real = new RealFiles();
+
+        /**
+         * Whether occurrences in the document itself stand below and above one another.
+         */
+        private final boolean repeats;
 
         /**
          * The keys of the document, in document order.
@@ -256,13 +298,16 @@ public record KeyOverrides(boolean complete, @NotNull @Unmodifiable List<Key> ke
          * @param document the document
          * @param files the files that the load of the document reads
          * @param keys the keys of the document, in document order
+         * @param repeats whether a key written again in the document overrides the earlier one
          * @param cancellation the token of the request
          */
         private Collector(@NotNull final ResourceId document, @NotNull final Set<ResourceId> files,
-                          @NotNull final List<OwnKey> keys, @NotNull final Cancellation cancellation) {
-            this.document = document;
-            this.files = files;
+                          @NotNull final List<OwnKey> keys, final boolean repeats,
+                          @NotNull final Cancellation cancellation) {
+            this.document = this.real.of(document);
+            this.files = files.stream().map(this.real::of).collect(Collectors.toSet());
             this.keys = keys;
+            this.repeats = repeats;
             this.cancellation = cancellation;
             for (final OwnKey key : keys) {
                 this.byPath.computeIfAbsent(key.path(), _ -> new ArrayList<>()).add(key);
@@ -283,7 +328,7 @@ public record KeyOverrides(boolean complete, @NotNull @Unmodifiable List<Key> ke
             for (final OwnKey key : this.keys) {
                 this.poll();
                 if (read.add(key.path())) {
-                    this.collect(load, key.path(), Set.of());
+                    this.collect(load, key.path(), Set.of(), "");
                 }
                 if (key.isRelated() && ++related > MAX_KEYS) {
                     return;
@@ -292,15 +337,26 @@ public record KeyOverrides(boolean complete, @NotNull @Unmodifiable List<Key> ke
         }
 
         /**
+         * Reports whether a load reads the document, under this address or another one.
+         *
+         * @param load the load of a root
+         * @return whether the root includes the document
+         */
+        private boolean reads(@NotNull final NavigationLoad load) {
+            return load.files().stream().map(this.real::of).anyMatch(this.document::equals);
+        }
+
+        /**
          * Adds the relations with the files that only a root reads.
          *
          * @param load the load of a root that reads the document
+         * @param root the address of the root
          * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
          */
-        private void collectRoot(@NotNull final NavigationLoad load) {
+        private void collectRoot(@NotNull final NavigationLoad load, @NotNull final String root) {
             final Set<XiniPath> added = new LinkedHashSet<>();
             for (final ResourceId file : load.files()) {
-                if (this.files.contains(file)) {
+                if (this.files.contains(this.real.of(file))) {
                     continue;
                 }
                 for (final XiniPath path : load.paths(file)) {
@@ -311,7 +367,7 @@ public record KeyOverrides(boolean complete, @NotNull @Unmodifiable List<Key> ke
                 }
             }
             for (final XiniPath path : added) {
-                this.collect(load, path, this.files);
+                this.collect(load, path, this.files, root);
             }
         }
 
@@ -320,24 +376,31 @@ public record KeyOverrides(boolean complete, @NotNull @Unmodifiable List<Key> ke
          *
          * @param load a load that reads the document
          * @param path the path of a key of the document
-         * @param decided the files whose occurrences are not added
+         * @param decided the files whose occurrences are not added; a root only tells how near they are
+         * @param root the address of the load's root, or the empty string for the load of the document
          * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
          */
         private void collect(@NotNull final NavigationLoad load, @NotNull final XiniPath path,
-                             @NotNull final Set<ResourceId> decided) {
-            final List<Place> places = new ArrayList<>();
+                             @NotNull final Set<ResourceId> decided, @NotNull final String root) {
+            final List<Seen> added = new ArrayList<>();
+            final List<Seen> known = new ArrayList<>();
             final Map<Integer, Integer> ranks = new HashMap<>();
             int rank = 0;
             for (final Declaration occurrence : load.overriding(path)) {
                 this.poll();
                 final ResourceId file = occurrence.resource();
-                if (file.equals(this.document)) {
+                final ResourceId same = this.real.of(file);
+                final boolean own = same.equals(this.document);
+                if (own) {
                     ranks.put(occurrence.keySpan().start(), rank);
                 }
-                if (!decided.contains(file) && !load.hidesNames(file)) {
+                final Spot spot = new Spot(same, occurrence.keySpan().start());
+                if (decided.contains(same)) {
+                    known.add(new Seen(spot, null, rank));
+                } else if (this.repeats || !own) {
                     final FileRange name = load.lastName(occurrence);
                     if (name != null) {
-                        places.add(new Place(name, file.canonical(), rank));
+                        added.add(new Seen(spot, new Place(name, file.canonical(), root, 0), rank));
                     }
                 }
                 rank++;
@@ -346,7 +409,8 @@ public record KeyOverrides(boolean complete, @NotNull @Unmodifiable List<Key> ke
                 this.poll();
                 final Integer own = ranks.get(key.start());
                 if (own != null) {
-                    key.add(places, own);
+                    key.add(added, own);
+                    key.order(known, own, root);
                 }
             }
         }
@@ -388,23 +452,67 @@ public record KeyOverrides(boolean complete, @NotNull @Unmodifiable List<Key> ke
     }
 
     /**
-     * One occurrence in a chain.
+     * What names one occurrence in every load.
      *
-     * @param name the last part of the written name
-     * @param uri the address of the file
-     * @param rank the number of occurrences below it, or, in a {@link Direction}, its distance from the key
+     * @param file its file, behind links
+     * @param start the start of its key
      * @author Erik Pförtner
      * @since 0.2.0
      */
-    private record Place(@NotNull FileRange name, @NotNull String uri, int rank) {
+    private record Spot(@NotNull ResourceId file, int start) {
+    }
+
+    /**
+     * One occurrence as one load sees it.
+     *
+     * @param spot the occurrence
+     * @param place what an answer says about it, or {@code null} when another load says that
+     * @param rank the number of occurrences below it in that load
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Seen(@NotNull Spot spot, @Nullable Place place, int rank) {
+    }
+
+    /**
+     * A listed occurrence with what orders it.
+     *
+     * @param name the last part of the written name
+     * @param uri the address of the file
+     * @param root the address of the including file whose load orders it, or the empty string while only the load of
+     *             the document knows it
+     * @param distance its distance from the key in that load
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Place(@NotNull FileRange name, @NotNull String uri, @NotNull String root, int distance) {
 
         /**
-         * The order of an answer: the nearest first, then by address and place.
+         * The order of an answer.
          */
         @NotNull
-        private static final Comparator<Place> ORDER = Comparator.comparingInt(Place::rank)
+        private static final Comparator<Place> ORDER = Comparator.comparing(Place::root)
+                .thenComparingInt(Place::distance)
                 .thenComparing(Place::uri)
                 .thenComparingInt(place -> place.name().range().start());
+
+        /**
+         * Moves the occurrence to another load's order.
+         *
+         * @param other the address of that load's root, or the empty string
+         * @param away the distance in that load
+         * @return this place, or the moved one when that load counts
+         */
+        @NotNull
+        private Place ordered(@NotNull final String other, final int away) {
+            final boolean counts;
+            if (other.equals(this.root)) {
+                counts = away < this.distance;
+            } else {
+                counts = this.root.isEmpty() || !other.isEmpty() && other.compareTo(this.root) < 0;
+            }
+            return counts ? new Place(this.name, this.uri, other, away) : this;
+        }
     }
 
     /**
@@ -426,33 +534,64 @@ public record KeyOverrides(boolean complete, @NotNull @Unmodifiable List<Key> ke
          *
          * <p>An occurrence that stands above the key in one chain stays there, whatever another chain says.
          *
-         * @param places occurrences of the chain in ascending rank
+         * @param seen occurrences of the chain in ascending rank, each with its place
          * @param rank the rank of the key in the chain
          */
-        private void add(@NotNull final List<Place> places, final int rank) {
+        private void add(@NotNull final List<Seen> seen, final int rank) {
+            final int below = first(seen, rank);
+            final int above = first(seen, rank + 1);
+            for (int index = Math.max(0, below - Direction.KEPT); index < below; index++) {
+                final Seen one = seen.get(index);
+                if (!this.upper.contains(one.spot())) {
+                    this.lower.add(one.spot(), Objects.requireNonNull(one.place()), rank - one.rank());
+                }
+            }
+            for (int index = above; index < Math.min(seen.size(), above + Direction.KEPT); index++) {
+                final Seen one = seen.get(index);
+                this.lower.remove(one.spot());
+                this.upper.add(one.spot(), Objects.requireNonNull(one.place()), one.rank() - rank);
+            }
+            this.lower.trim();
+            this.upper.trim();
+        }
+
+        /**
+         * Orders what is already listed as the chain of an including file has it.
+         *
+         * @param seen occurrences of the chain in ascending rank
+         * @param rank the rank of the key in the chain
+         * @param root the address of the including file
+         */
+        private void order(@NotNull final List<Seen> seen, final int rank, @NotNull final String root) {
+            final int below = first(seen, rank);
+            for (int index = Math.max(0, below - Direction.KEPT); index < below; index++) {
+                this.lower.order(seen.get(index).spot(), root, rank - seen.get(index).rank());
+            }
+            final int above = first(seen, rank + 1);
+            for (int index = above; index < Math.min(seen.size(), above + Direction.KEPT); index++) {
+                this.upper.order(seen.get(index).spot(), root, seen.get(index).rank() - rank);
+            }
+        }
+
+        /**
+         * Finds the first occurrence of a rank or higher.
+         *
+         * @param seen occurrences in ascending rank
+         * @param rank the rank
+         * @return its index, or the size when every rank is lower
+         */
+        private static int first(@NotNull final List<Seen> seen, final int rank) {
             int found = 0;
-            int end = places.size();
+            int end = seen.size();
             while (found < end) {
                 final int middle = (found + end) >>> 1;
-                if (places.get(middle).rank() < rank) {
+                if (seen.get(middle).rank() < rank) {
                     found = middle + 1;
                 } else {
                     end = middle;
                 }
             }
-            final int below = found;
-            final int above = below < places.size() && places.get(below).rank() == rank ? below + 1 : below;
-            for (int index = Math.max(0, below - Direction.KEPT); index < below; index++) {
-                if (!this.upper.contains(places.get(index))) {
-                    this.lower.add(places.get(index), rank - places.get(index).rank());
-                }
-            }
-            for (int index = above; index < Math.min(places.size(), above + Direction.KEPT); index++) {
-                this.lower.remove(places.get(index));
-                this.upper.add(places.get(index), places.get(index).rank() - rank);
-            }
-            this.lower.trim();
-            this.upper.trim();
+            return found;
         }
 
         /**
@@ -466,7 +605,7 @@ public record KeyOverrides(boolean complete, @NotNull @Unmodifiable List<Key> ke
     }
 
     /**
-     * The occurrences on one side of a key, each with its smallest distance over all loads.
+     * The occurrences on one side of a key, each with the order of one load.
      *
      * @author Erik Pförtner
      * @since 0.2.0
@@ -474,15 +613,15 @@ public record KeyOverrides(boolean complete, @NotNull @Unmodifiable List<Key> ke
     private static final class Direction {
 
         /**
-         * Number of nearest occurrences kept: one more than an answer lists, so that a cut is noticed.
+         * Number of first occurrences kept: one more than an answer lists, so that a cut is noticed.
          */
         private static final int KEPT = MAX_OCCURRENCES + 1;
 
         /**
-         * The occurrences by place; the shared empty map until there is one.
+         * The occurrences; the shared empty map until there is one.
          */
         @NotNull
-        private Map<FileRange, Place> places = Map.of();
+        private Map<Spot, Place> places = Map.of();
 
         /**
          * Creates a side without occurrences.
@@ -491,48 +630,69 @@ public record KeyOverrides(boolean complete, @NotNull @Unmodifiable List<Key> ke
         }
 
         /**
-         * Adds an occurrence unless it is known at a smaller distance.
+         * Adds an occurrence, or moves it to the order of this load if that one counts.
          *
-         * @param place the occurrence
+         * @param spot the occurrence
+         * @param place what an answer says about it
          * @param distance its distance from the key in the current load
          */
-        private void add(@NotNull final Place place, @Range(from = 1, to = Integer.MAX_VALUE) final int distance) {
+        private void add(@NotNull final Spot spot, @NotNull final Place place,
+                         @Range(from = 1, to = Integer.MAX_VALUE) final int distance) {
             if (this.places.isEmpty()) {
                 this.places = new HashMap<>();
             }
-            this.places.merge(place.name(), new Place(place.name(), place.uri(), distance),
-                    (known, added) -> added.rank() < known.rank() ? added : known);
+            final Place known = this.places.get(spot);
+            this.places.put(spot, known == null ? new Place(place.name(), place.uri(), place.root(), distance)
+                    : known.ordered(place.root(), distance));
+        }
+
+        /**
+         * Moves a listed occurrence to the order of a load, if that one counts.
+         *
+         * @param spot the occurrence
+         * @param root the address of the load's root
+         * @param distance its distance from the key in that load
+         */
+        private void order(@NotNull final Spot spot, @NotNull final String root,
+                           @Range(from = 1, to = Integer.MAX_VALUE) final int distance) {
+            final Place known = this.places.get(spot);
+            if (known != null) {
+                this.places.put(spot, known.ordered(root, distance));
+            }
         }
 
         /**
          * Reports whether an occurrence is on this side.
          *
-         * @param place the occurrence
+         * @param spot the occurrence
          * @return whether it is
          */
-        private boolean contains(@NotNull final Place place) {
-            return this.places.containsKey(place.name());
+        private boolean contains(@NotNull final Spot spot) {
+            return this.places.containsKey(spot);
         }
 
         /**
          * Removes an occurrence from this side, if it is on it.
          *
-         * @param place the occurrence
+         * @param spot the occurrence
          */
-        private void remove(@NotNull final Place place) {
+        private void remove(@NotNull final Spot spot) {
             if (!this.places.isEmpty()) {
-                this.places.remove(place.name());
+                this.places.remove(spot);
             }
         }
 
         /**
-         * Drops what lies behind the nearest {@link #KEPT} occurrences.
-         *
-         * <p>A dropped occurrence has that many nearer ones, and further loads only bring those nearer.
+         * Drops what lies behind the first {@link #KEPT} occurrences.
          */
         private void trim() {
             if (this.places.size() > KEPT) {
-                this.sorted().subList(KEPT, this.places.size()).forEach(place -> this.places.remove(place.name()));
+                this.places.entrySet().stream()
+                        .sorted(Map.Entry.comparingByValue(Place.ORDER))
+                        .skip(KEPT)
+                        .map(Map.Entry::getKey)
+                        .toList()
+                        .forEach(this.places::remove);
             }
         }
 
@@ -548,23 +708,11 @@ public record KeyOverrides(boolean complete, @NotNull @Unmodifiable List<Key> ke
         /**
          * Returns the places to list.
          *
-         * @return at most {@link #MAX_OCCURRENCES} places, the nearest first
+         * @return at most {@link #MAX_OCCURRENCES} places, in the order of an answer
          */
         @NotNull
         private List<FileRange> ranges() {
-            return this.sorted().stream().limit(MAX_OCCURRENCES).map(Place::name).toList();
-        }
-
-        /**
-         * Sorts the occurrences.
-         *
-         * @return the occurrences in the order of an answer
-         */
-        @NotNull
-        private List<Place> sorted() {
-            final List<Place> sorted = new ArrayList<>(this.places.values());
-            sorted.sort(Place.ORDER);
-            return sorted;
+            return this.places.values().stream().sorted(Place.ORDER).limit(MAX_OCCURRENCES).map(Place::name).toList();
         }
     }
 }

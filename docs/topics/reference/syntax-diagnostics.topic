@@ -137,9 +137,9 @@
     </chapter>
     <chapter title="XINI0031: unexpected token" id="XINI0031">
         <secondary-label ref="error"/>
-        <p>The parser found a token other than the token required by the configuration grammar. The location marks the first token that cannot belong to the expected form. Recovery retains the text so that later entries remain available.</p>
+        <p>Something unexpected stands at a place where the file format does not allow it, or a punctuation mark is missing before it. A message with "missing" names the mark that belongs before the marked place. Otherwise the message names what is expected there and what was found. Recovery retains the text so that later entries remain available.</p>
         <code-block lang="plain text"><![CDATA[a.b c = 1]]></code-block>
-        <p>Insert the expected token or remove the unexpected token. Check separators between path segments, keys, type annotations, and collection elements before changing a valid neighbouring token. A quoted path segment is required when a name contains punctuation that is not part of an identifier.</p>
+        <p>Add what is missing, or remove what does not belong there. Check separators between path segments, keys, type annotations, and collection elements before changing text beside them that is right. A quoted path segment is required when a name contains punctuation that is not part of an identifier.</p>
     </chapter>
     <chapter title="XINI0040: frontend limit exceeded" id="XINI0040">
         <secondary-label ref="error"/>
@@ -297,7 +297,7 @@ Welcome]]></code-block>
     <chapter title="XINI1101: malformed type" id="XINI1101">
         <secondary-label ref="error"/>
         <p>A malformed type does not match the supported reference syntax. Type references begin with a name and may contain a module qualifier, type arguments, and question marks. The diagnostic labels the first token that prevents that structure from completing.</p>
-        <p>Correct the punctuation or supply the missing name. Type meaning and generic arity are checked later, so syntactically complete unknown types are accepted by the parser.</p>
+        <p>Correct the punctuation or supply the missing name. A list type is written <code>List&lt;int&gt;</code> and a map type <code>Map&lt;string, int&gt;</code>, with a capital letter. Type meaning and generic arity are checked later, so syntactically complete unknown types are accepted by the parser.</p>
         <code-block lang="plain text"><![CDATA[port: int[] = 1]]></code-block>
     </chapter>
     <chapter title="XINI1120: malformed unit declaration" id="XINI1120">
@@ -415,8 +415,8 @@ port = 1]]></code-block>
     </chapter>
     <chapter title="XINI1300: unknown modifier" id="XINI1300">
         <secondary-label ref="error"/>
-        <p>An unknown modifier appears before the key or section header. Modifier words are contextual, and only the nine supported spellings are recognized in that position. The diagnostic labels the first unknown word on the line and may suggest a close spelling.</p>
-        <p>Correct the word or move it into the key position. Quote a key segment when its intended text would otherwise be read as separate words.</p>
+        <p>An unknown modifier appears before the key or section header. Modifier words are contextual, and only the nine supported spellings are recognized in that position. The diagnostic labels the first unknown word on the line and the help names the modifier when the word is clearly a misspelling of one. A word close to <code>secret</code> is never named. No modifier is named either while the files of the load have another syntax error or another unknown word, or while one of them writes <code>secret</code>.</p>
+        <p>A line is <code>key = value</code>, so a key without <code>=</code> before its value is read this way too: <code>port 80</code> needs <code>port = 80</code>. Correct the word, add the missing <code>=</code>, or move the word into the key position. Quote a key segment when its intended text would otherwise be read as separate words.</p>
         <code-block lang="plain text"><![CDATA[raed-only x = 1]]></code-block>
     </chapter>
     <chapter title="XINI1301: repeated modifier" id="XINI1301">
@@ -588,7 +588,7 @@ workers = ${ cores * 2 }]]></code-block>
     </chapter>
     <chapter title="XINI2100: unexpected script token" id="XINI2100">
         <secondary-label ref="error"/>
-        <p>An unexpected script token appears where the grammar requires another construct. The primary label identifies the point at which parsing could no longer continue with the current expression, pattern, type, or statement.</p>
+        <p>A script lacks something that the grammar requires, such as a bracket, a <code>;</code> or a body, or another token stands in its place. A message with "missing" marks where the forgotten part belongs. Otherwise the label marks the token at which the expression, pattern, type or statement could not go on.</p>
         <p>Replace the token with the expected form, or add the missing delimiter shown in the message. Quoting a field segment is necessary when its name is a reserved word.</p>
         <code-block lang="ini"><![CDATA[value = ${ self.match }
 value = ${ self."match" }]]></code-block>
@@ -616,10 +616,22 @@ script { struct DisplayValue { text: string } }]]></code-block>
     </chapter>
     <chapter title="XINI2106: word that XINI does not use" id="XINI2106">
         <secondary-label ref="error"/>
-        <p>This word is not used by the XINI script language. It commonly comes from another programming language and has a direct XINI spelling or construct. Follow the diagnostic help to express the same intent without importing foreign syntax.</p>
+        <p>This word is not used by the XINI script language. It commonly comes from another programming language and has a direct XINI spelling or construct. The help below the error names it.</p>
+        <p>The word is read as what it means, so that nothing else is reported for the same place: <code>var</code> and <code>val</code> as <code>let mut</code> (in front of a tuple as <code>let</code>), <code>function</code>, <code>def</code> and <code>func</code> in front of a name with parameters as <code>fn</code>, <code>elif</code> and <code>elseif</code> as <code>else if</code>, and <code>switch</code> as <code>match</code>. The file still does not load until the word is replaced.</p>
         <p>Names that deliberately match one of these spellings must be changed when they are script identifiers. A quoted configuration-key segment is still available when the spelling belongs to data rather than code.</p>
-        <code-block lang="ini"><![CDATA[x = ${ null }
-x: int? = ${ None }]]></code-block>
+        <code-block lang="ini"><![CDATA[script {
+    fn cost(count: int) -> int {
+        var price = 4;
+        price * count
+    }
+}]]></code-block>
+        <p><code>var</code> is written <code>let</code>, or <code>let mut</code> when the variable changes later:</p>
+        <code-block lang="ini"><![CDATA[script {
+    fn cost(count: int) -> int {
+        let price = 4;
+        price * count
+    }
+}]]></code-block>
     </chapter>
     <chapter title="XINI2107: as cast" id="XINI2107">
         <secondary-label ref="error"/>

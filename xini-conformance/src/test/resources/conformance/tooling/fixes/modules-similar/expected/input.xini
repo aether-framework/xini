@@ -1,0 +1,8 @@
+#xini 1
+#scripts allow
+#include 'lib.xini'
+script {
+    use app.lib::LIMIT;
+}
+a = ${ app.lib::helper(2) + LIMIT }
+b = ${ app.lib::helper(3) }

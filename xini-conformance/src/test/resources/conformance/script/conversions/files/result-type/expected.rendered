@@ -1,0 +1,9 @@
+error[XINI2301]: expected no value, but this is int
+ --> mem:/input.xini:3:12
+  |
+3 | fn one() = 1
+  |            ^
+  |
+  | = help: add the result type: `-> int`
+
+error: aborting due to 1 previous error

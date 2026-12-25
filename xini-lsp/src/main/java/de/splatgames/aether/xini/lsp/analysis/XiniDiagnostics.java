@@ -36,16 +36,20 @@ import de.splatgames.aether.xini.model.diagnostic.XiniPreprocessCodes;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes;
+import de.splatgames.aether.xini.syntax.diagnostic.MissingPieces;
 import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.HashSet;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 
 /**
  * Publishes the diagnostics of the XINI model for an open editor document.
@@ -56,6 +60,7 @@ import java.util.Set;
  * include, condition, modifier, type and value findings and, for files that request scripts, the script checks, with
  * findings in inactive conditional branches demoted the way the model demotes them. A diagnostic that both checks
  * reach is published once. The host's own parse reports nothing, so no finding is published twice. No script runs.
+ * The load is kept for the requests that follow at the same document, such as the first one for quick fixes.
  *
  * <p>A diagnostic anchored in an included file is published on that file; the host unions the contributions of every
  * open document that includes it and removes equal ones. A document that does not resolve yields no diagnostics.
@@ -63,14 +68,15 @@ import java.util.Set;
  * <p>A text of the XINI library, opened under its {@code xini:} address, is not checked: it declares functions without
  * bodies, which no configuration may do, and the user cannot change it.
  *
- * <p>Four things differ from a library load. The undefined-symbol error {@code XINI1721} and the host-grant findings
+ * <p>Five things differ from a library load. The undefined-symbol error {@code XINI1721} and the host-grant findings
  * {@code XINI2610} to {@code XINI2613} are not shown: the editor does not know the symbols, host functions and grants
  * of the host that will load the file, and a configuration is not wrong because the editor lacks them; symbols set in
  * the editor settings (see {@link EditorSymbols}) are seen. Every message is published in full, also in a file that
  * holds a secret: the file is open in the editor, so there is nothing to hide from it. No diagnostic is written to a
  * log. The body of every branch not taken in the root document is one {@code XINI7200} hint tagged
  * {@link DiagnosticTag#UNNECESSARY}, which clients grey. A name in the root document that nothing uses is greyed by one
- * {@code XINI7202} hint with the same tag, unless the document has an error. And one check publishes at most
+ * {@code XINI7202} hint with the same tag, unless the document has an error. A local variable whose value only goes
+ * back in the next statement has one {@code XINI7206} hint. And one check publishes at most
  * {@link #MAX_DIAGNOSTICS} diagnostics, the most severe first, followed by one {@code XINI7201} at the start of the
  * root that counts the rest, over every file of the check.
  *
@@ -79,7 +85,7 @@ import java.util.Set;
  * the context's cancellation every 1,024 diagnostics.
  *
  * <h2>Thread safety</h2>
- * Stateless and thread-safe; all state of a call lives in its load.
+ * Thread-safe, and without a state of its own; all state of a call lives in its load.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -88,10 +94,10 @@ import java.util.Set;
 public final class XiniDiagnostics implements DiagnosticsProvider {
 
     /**
-     * The shared stateless provider.
+     * The shared stateless provider, whose messages hold nothing but what they say.
      */
     @NotNull
-    public static final XiniDiagnostics INSTANCE = new XiniDiagnostics();
+    public static final XiniDiagnostics INSTANCE = new XiniDiagnostics(() -> false);
 
     /**
      * Largest number of diagnostics one check publishes, inactive hints included, before the {@code XINI7201} that
@@ -108,9 +114,47 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
     private static final int POLL_INTERVAL = 1_024;
 
     /**
-     * Prevents construction outside the shared instance.
+     * Tells whether the client asks for a mark behind a backquote inside a name or a value.
+     *
+     * @since 0.2.0
      */
-    private XiniDiagnostics() {
+    @NotNull
+    private final BooleanSupplier marks;
+
+    /**
+     * Creates a provider.
+     *
+     * @param marks tells whether the client asks for the marks
+     */
+    private XiniDiagnostics(@NotNull final BooleanSupplier marks) {
+        this.marks = marks;
+    }
+
+    /**
+     * Creates the provider of a server whose client may ask for marks in the messages.
+     *
+     * <p>A name or a value stands between backquotes in a message. A marked message has the invisible character
+     * U+2060 behind each backquote that is part of the name or the value.
+     *
+     * @param marks tells whether the client asks for them; the answer must not change after the first check
+     * @return the provider
+     * @throws NullPointerException if {@code marks} is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    @Contract("_ -> new")
+    public static XiniDiagnostics marking(@NotNull final BooleanSupplier marks) {
+        return new XiniDiagnostics(Objects.requireNonNull(marks, "marks"));
+    }
+
+    /**
+     * Reports whether the messages of this provider have the marks.
+     *
+     * @return whether the client asks for them
+     * @since 0.2.0
+     */
+    boolean isMarking() {
+        return this.marks.getAsBoolean();
     }
 
     /**
@@ -138,10 +182,69 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
             }
             return;
         }
-        final XiniEditorLoad load = XiniEditorLoad.open(context);
-        if (!load.isLoaded()) {
-            return;
+        final List<Diagnostic> shown = new ArrayList<>();
+        final Set<String> greyed = new HashSet<>();
+        final boolean isMarked = this.isMarking();
+        final boolean isUnread;
+        // the requests at the document go on with this load
+        try (XiniEditorLoad load = XiniEditorLoad.openShared(context, context.path())) {
+            if (!load.isLoaded()) {
+                return;
+            }
+            isUnread = load.leavesScriptsUnread();
+            for (final Diagnostic diagnostic : shown(load, cancellation)) {
+                if (isUnread && diagnostic.code() == XiniLspCodes.UNUSED_NAME) {
+                    // a script that is not read may hold the use, or an error that leaves the use open
+                    continue;
+                }
+                final Diagnostic translated = HostDiagnostics.translate(diagnostic, load, isMarked);
+                if (load.isThroughDoor() && !isOwn(translated, context)) {
+                    // the door and the other parts of the module have messages of their own
+                    continue;
+                }
+                shown.add(translated);
+                greyed.add(place(translated));
+            }
         }
+        // text that does nothing is grey as a help, so it is greyed also where the library checks no script
+        if (isUnread) {
+            try (XiniEditorLoad help = XiniEditorLoad.openAssumed(context, context.path())) {
+                for (final Diagnostic diagnostic : shown(help, cancellation)) {
+                    if (diagnostic.code() != XiniLspCodes.INACTIVE_BRANCH
+                            && (isUnused(diagnostic) || diagnostic.code() == XiniLspCodes.REDUNDANT_VARIABLE
+                            || diagnostic.tags().contains(DiagnosticTag.UNNECESSARY))) {
+                        final Diagnostic translated = HostDiagnostics.translate(diagnostic, help, isMarked);
+                        if ((!help.isThroughDoor() || isOwn(translated, context)) && greyed.add(place(translated))) {
+                            shown.add(translated);
+                        }
+                    }
+                }
+            }
+        }
+        final List<Diagnostic> kept = bound(shown, cancellation);
+        int count = 0;
+        for (final Diagnostic diagnostic : kept) {
+            if (count++ % POLL_INTERVAL == 0) {
+                cancellation.checkCancelled();
+            }
+            diagnostics.emit(diagnostic);
+        }
+        if (kept.size() < shown.size()) {
+            diagnostics.emit(Diagnostic.builder(XiniLspCodes.DIAGNOSTICS_OMITTED,
+                    XiniLspCodes.DIAGNOSTICS_OMITTED.message(Arg.number("count", shown.size() - kept.size()))).build());
+        }
+    }
+
+    /**
+     * Collects what a load has to say about its files.
+     *
+     * @param load the load
+     * @param cancellation cancellation of the request
+     * @return the diagnostics, on the load's own source map
+     */
+    @NotNull
+    private static List<Diagnostic> shown(@NotNull final XiniEditorLoad load,
+                                          @NotNull final Cancellation cancellation) {
         final Set<Diagnostic> collected = new LinkedHashSet<>(load.evaluator().accumulated(
                 XiniModelQueries.MODEL_CHECK, load.key(), Accumulator.DIAGNOSTICS));
         collected.addAll(load.evaluator().accumulated(
@@ -149,7 +252,7 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
         final List<Diagnostic> filtered = new ArrayList<>(collected.size());
         final List<Span> allowed = hasUnused(collected) ? UnusedNames.allowedItems(load) : List.of();
         int count = 0;
-        for (final Diagnostic diagnostic : collected) {
+        for (final Diagnostic diagnostic : collected.stream().map(MissingPieces::atLineEnd).toList()) {
             if (count++ % POLL_INTERVAL == 0) {
                 cancellation.checkCancelled();
             }
@@ -157,22 +260,34 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
                 filtered.add(diagnostic);
             }
         }
-        final List<Diagnostic> shown = filtered;
-        shown.addAll(inactiveHints(load));
-        shown.addAll(UnusedNames.hints(load, filtered));
+        filtered.addAll(inactiveHints(load));
+        final List<Diagnostic> shown = new ArrayList<>(UnusedNames.complete(load, filtered));
         shown.addAll(PreludeHints.hints(load));
-        final List<Diagnostic> kept = bound(shown, cancellation);
-        count = 0;
-        for (final Diagnostic diagnostic : kept) {
-            if (count++ % POLL_INTERVAL == 0) {
-                cancellation.checkCancelled();
-            }
-            diagnostics.emit(HostDiagnostics.translate(diagnostic, load));
-        }
-        if (kept.size() < shown.size()) {
-            diagnostics.emit(Diagnostic.builder(XiniLspCodes.DIAGNOSTICS_OMITTED,
-                    XiniLspCodes.DIAGNOSTICS_OMITTED.message(Arg.number("count", shown.size() - kept.size()))).build());
-        }
+        shown.addAll(RedundantVariables.hints(load, filtered));
+        return shown;
+    }
+
+    /**
+     * Names what a diagnostic is about, so that two readings of a file report it once.
+     *
+     * @param diagnostic a diagnostic on the host's source map
+     * @return its code and place
+     */
+    @NotNull
+    private static String place(@NotNull final Diagnostic diagnostic) {
+        return diagnostic.code() + " " + diagnostic.anchorSpan();
+    }
+
+    /**
+     * Reports whether a diagnostic stands in the context's own document.
+     *
+     * @param diagnostic a diagnostic on the host's source map
+     * @param context the context of the request
+     * @return whether its anchor is in the document's unit
+     */
+    private static boolean isOwn(@NotNull final Diagnostic diagnostic, @NotNull final FeatureContext context) {
+        final Span anchor = diagnostic.anchorSpan();
+        return anchor != null && anchor.unit().equals(context.unit().id());
     }
 
     /**
@@ -232,7 +347,7 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
      */
     @NotNull
     private static List<Diagnostic> inactiveHints(@NotNull final XiniEditorLoad load) {
-        final XiniDocument root = load.graph().root();
+        final XiniDocument root = load.own();
         if (root == null) {
             return List.of();
         }

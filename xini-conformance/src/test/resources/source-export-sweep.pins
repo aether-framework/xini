@@ -19,6 +19,7 @@ refused export/local-read	XINI4106 key _ that is read in one file only (a _ key,
 refused export/local-secret	XINI4106 it is a secret key
 refused limits/deadline/block	XINI4106 host function _, which a file declares with an _
 refused override/grant-by-path	XINI4102
+refused override/grant-module-part	XINI4102
 refused override/required-open-script-override	XINI4102
 refused override/script-double-opt-in	XINI4102
 refused prelude/names/files/annotation-enum	XINI4103
@@ -52,12 +53,24 @@ refused script/evaluation/files/membership-read	XINI4106 read of a section
 refused script/files/crlf-bom	XINI4106 function _, which a flattened export does not carry
 refused script/files/mode-deny	XINI4102
 refused script/files/run-host	XINI4106 host function _, which a file declares with an _
+refused script/files/same-type-names-fewer-fields-first	XINI4106 function _, which a flattened export does not carry
+refused script/files/same-type-names-more-fields-first	XINI4106 function _, which a flattened export does not carry
 refused script/host/files/capabilities-denied	XINI4106 capability call _, which a file declares with _
 refused script/host/files/echo-values	XINI4106 host function _, which a file declares with an _
 refused script/host/files/extern-match	XINI4106 host function _, which a file declares with an _
 refused script/host/files/fail-and-err	XINI4106 host function _, which a file declares with an _
 refused script/host/files/volatile-not-kept	XINI4106 host function _, which a file declares with an _
 refused script/items/files/declared-enum-loads	XINI4103
+refused script/items/files/module-behind-module	XINI4106 function _, which a flattened export does not carry
+refused script/items/files/module-door-with-parts	XINI4106 alias _ made by a use declaration
+refused script/items/files/module-own-name-wins	XINI4106 function _, which a flattened export does not carry
+refused script/items/files/module-part-impl	XINI4106 function _, which a flattened export does not carry
+refused script/items/files/module-part-impl-own-import	XINI4106 function _, which a flattened export does not carry
+refused script/items/files/module-part-import-wins	XINI4106 function _, which a flattened export does not carry
+refused script/items/files/module-part-script-type	XINI4103
+refused script/items/files/module-part-script-type-override	XINI4103
+refused script/items/files/module-part-struct-type	XINI4106 function _, which a flattened export does not carry
+refused script/items/files/module-parts-share	XINI4106 _ of a type of module shop, whose name the written file would not carry | XINI4106 alias _ made by a use declaration | XINI4106 function _, which a flattened export does not carry
 refused script/items/files/pub-use	XINI4106 alias _ made by a use declaration | XINI4106 function _, which a flattened export does not carry
 refused script/items/files/text-mode-items	XINI4106 its file shows scripts as text, while the document runs the scripts of other keys
 refused script/modes/files/forms-allow	XINI4106 constant _, which a flattened export does not carry | XINI4106 preprocessor symbol _ defined in a file
@@ -103,12 +116,55 @@ refused security/secrets/audit-secret-host-call	XINI4102
 refused security/secrets/computed-secret	XINI4102
 refused security/secrets/computed-secret-text-mode	XINI4102
 refused security/secrets/dynamic-read-fails	XINI4102
+refused security/secrets/script-behind-a-secret	XINI4102
+refused tooling/inlay/literal-arguments	XINI4102
+refused tooling/inlay/methods	XINI4102
+refused tooling/inlay/section-functions	XINI4102
+refused tooling/inlay/unclosed-call	XINI4102
+refused tooling/quick-fix/arm-behind-a-mistake	XINI4102
+refused tooling/quick-fix/arm-in-the-middle	XINI4102
+refused tooling/quick-fix/arm-that-never-runs	XINI4102
+refused tooling/quick-fix/create-assigned-variable	XINI4102
+refused tooling/quick-fix/create-beside-a-pattern	XINI4102
+refused tooling/quick-fix/create-constant	XINI4102
+refused tooling/quick-fix/create-field	XINI4102
+refused tooling/quick-fix/create-function	XINI4102
+refused tooling/quick-fix/create-function-beside-parentheses	XINI4102
+refused tooling/quick-fix/create-function-hidden-by-a-local	XINI4102
+refused tooling/quick-fix/create-function-without-a-result	XINI4102
+refused tooling/quick-fix/create-method	XINI4102
+refused tooling/quick-fix/create-struct	XINI4102
+refused tooling/quick-fix/create-variable	XINI4102
+refused tooling/quick-fix/create-variable-for-branches	XINI4102
+refused tooling/quick-fix/create-variant	XINI4102
+refused tooling/quick-fix/create-variant-behind-a-comment	XINI4102
+refused tooling/quick-fix/create-variant-with-arms	XINI4102
+refused tooling/quick-fix/create-without-a-type	XINI4102
+refused tooling/quick-fix/declared-type	XINI4102
+refused tooling/quick-fix/deprecated-key	XINI4102
+refused tooling/quick-fix/deprecated-without-advice	XINI4102
+refused tooling/quick-fix/extra-argument	XINI4102
+refused tooling/quick-fix/missing-argument	XINI4102
+refused tooling/quick-fix/similar-name	XINI4102
+refused tooling/quick-fix/similar-unit	XINI4102
+refused tooling/quick-fix/struct-literal-for-new	XINI4102
+refused tooling/quick-fix/type-of-another-language	XINI4102
+refused tooling/quick-fix/type-of-the-key-that-is-read	XINI4102
+refused tooling/quick-fix/unit-in-script	XINI4102
+refused tooling/quick-fix/unused-function	XINI4102
+refused tooling/quick-fix/unused-variable	XINI4102
+refused tooling/quick-fix/unused-variable-that-can-fail	XINI4102
+refused tooling/quick-fix/unused-variable-that-decides-a-type	XINI4102
+refused tooling/quick-fix/unused-variable-with-a-call	XINI4102
+refused tooling/rename/capture	XINI4102
+refused tooling/rename/field-shorthand	XINI4102
+refused tooling/rename/inactive-branch	XINI4102
 renamed core/quantity/modes-and-files/qualified-two-modules
 renamed script/quantity/types/files/nominal-key
-skipped load-errors 691
+skipped load-errors 778
 skipped not-loadable-by-the-facade 3
 skipped platform-or-forced-level 9
 undecided limits/max-file-bytes/at-limit
 undecided limits/max-nesting/at-limit
 undecided limits/max-tokens/at-limit
-written 544
+written 578

@@ -407,6 +407,7 @@ experimental public interface de.splatgames.aether.xini.runtime.compile.CompileS
     public default method shapes(): de.splatgames.aether.xini.runtime.value.ValueShapes
     public method variantName(de.splatgames.aether.xini.script.name.XiniSymbol$Item, int): java.lang.String
     public method variants(): de.splatgames.aether.xini.runtime.value.VariantTypes
+    public default method variants(de.splatgames.aether.xini.script.type.CheckType): de.splatgames.aether.xini.runtime.value.VariantTypes
 
 experimental public final class de.splatgames.aether.xini.runtime.compile.CompiledConstant @ApiStatus.Experimental
     public method evaluate(de.splatgames.aether.nodes.runtime.ExecutionContext, de.splatgames.aether.xini.runtime.backend.ScriptEnvironment): java.lang.Object
@@ -913,6 +914,7 @@ experimental public final class de.splatgames.aether.xini.runtime.value.Values
 
 experimental public interface de.splatgames.aether.xini.runtime.value.VariantTypes
     public static final field NONE: VariantTypes
+    public default method field(de.splatgames.aether.xini.model.type.XiniType, java.lang.String, int): VariantTypes
     public method layout(de.splatgames.aether.xini.model.type.XiniType, java.lang.String): @Nullable VariantTypes$Layout
 
 experimental public record de.splatgames.aether.xini.runtime.value.VariantTypes$Layout @ApiStatus.Experimental

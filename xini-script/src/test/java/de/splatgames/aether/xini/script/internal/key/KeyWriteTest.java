@@ -91,7 +91,7 @@ class KeyWriteTest {
     @DisplayName("a value of another type gives one report at the value")
     @CsvSource(delimiter = '|', quoteCharacter = '^', textBlock = """
             self.port = "x";              | XINI2606 cannot write `string` to `port` of type `u16`
-            self.port = true;             | XINI2606 cannot write `boolean` to `port` of type `u16`
+            self.port = true;             | XINI2606 cannot write `bool` to `port` of type `u16`
             self.name = 1;                | XINI2606 cannot write `int` to `name` of type `string`
             self.port = self.name;        | XINI2606 cannot write `string` to `port` of type `u16`
             let a: long = 1; self.plain = a; | XINI2606 cannot write `long` to `plain` of type `int`
@@ -235,7 +235,7 @@ class KeyWriteTest {
         final KeyScript script = loads.keyScript("root.xini", "t.v");
         assertThatThrownBy(() -> new ReadCollector(loads.load().key().root(), XiniPath.parse("t"), false, false,
                 loads.table(), loads.scopes(), Diagnostics.create(),
-                Budget.builder().cancellation(() -> true).build(), 0)
+                Budget.builder().cancellation(() -> true).build(), 0, true)
                 .collect(Objects.requireNonNull(script.node(), "node"), true)).isInstanceOf(CancelledException.class);
     }
 }

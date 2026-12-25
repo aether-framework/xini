@@ -118,10 +118,11 @@ public interface XiniSnapshot extends XiniSection {
     XiniType findQuantityType(@NotNull final String name);
 
     /**
-     * Finds a quantity type that the file of one module declares.
+     * Finds a quantity type that a file of one module declares.
      *
-     * <p>This form tells two types of one name apart. A type of a file without {@code #module} is found with
-     * {@link #findQuantityType(String)} only.
+     * <p>This form tells two types of one name apart. A module of several files exports what any of its files declares
+     * with {@code pub}, so the public type of the name answers before one that a file keeps to itself. A type of a
+     * file without {@code #module} is found with {@link #findQuantityType(String)} only.
      *
      * @param module module name of the declaring file, matched exactly
      * @param name type name, matched exactly

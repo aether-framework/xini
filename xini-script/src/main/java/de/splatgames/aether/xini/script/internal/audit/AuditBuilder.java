@@ -47,6 +47,7 @@ import de.splatgames.aether.xini.script.audit.AuditedInclude;
 import de.splatgames.aether.xini.script.audit.AuditedScript;
 import de.splatgames.aether.xini.script.audit.XiniAuditReport;
 import de.splatgames.aether.xini.script.internal.effect.BodyEffects;
+import de.splatgames.aether.xini.script.internal.item.ItemChecks;
 import de.splatgames.aether.xini.script.internal.item.RefusedIncludes;
 import de.splatgames.aether.xini.script.internal.key.KeyQueries;
 import de.splatgames.aether.xini.script.internal.key.KeyTable;
@@ -326,7 +327,7 @@ public final class AuditBuilder {
                 slots[row] = -1;
                 continue;
             }
-            final AuditFacts.Subject subject = subject(key, sites.get(row));
+            final AuditFacts.Subject subject = subject(context, key, sites.get(row));
             final Integer known = index.putIfAbsent(subject, subjects.size());
             if (known == null) {
                 slots[row] = subjects.size();
@@ -406,18 +407,22 @@ public final class AuditBuilder {
     /**
      * Names the script of one row of an analysed file.
      *
+     * <p>A method is named by the file of its type, which may be another file of the module than the row's.
+     *
+     * @param context active query context
      * @param key the file
      * @param site the row
      * @return the definition of a section script, or the item of a function or method
      */
     @NotNull
-    private static AuditFacts.Subject subject(@NotNull final FileKey key, @NotNull final AuditedScript site) {
+    private static AuditFacts.Subject subject(@NotNull final QueryContext context, @NotNull final FileKey key,
+                                              @NotNull final AuditedScript site) {
         final XiniPath path = site.path();
         if (path != null) {
             return new AuditFacts.Subject(new KeyDefinition(key, path), null);
         }
         final String name = Objects.requireNonNull(site.name(), "name");
-        return new AuditFacts.Subject(null, new ItemRef(key, site.owner(), name));
+        return new AuditFacts.Subject(null, ItemChecks.home(context, new ItemRef(key, site.owner(), name)));
     }
 
     /**
@@ -563,7 +568,7 @@ public final class AuditBuilder {
                         pending.add(new KeyDefinition(file, path));
                     } else if (script.name() != null) {
                         pending.add(script.owner() == null ? new ItemRef(file, script.name())
-                                : new ItemRef(file, script.owner(), script.name()));
+                                : ItemChecks.home(context, new ItemRef(file, script.owner(), script.name())));
                     }
                 }
             }

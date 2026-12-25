@@ -216,8 +216,8 @@ class TypeCheckerQuantityNamesTest {
             private-qualified     ~ app.low::Secret  ~ XINI2204 `Secret` is private to `app.low` @ app.low::Secret?
             no-quantity-no-script ~ app.low::Nothing ~ XINI2204 `Nothing` is private to `app.low` @ app.low::Nothing? \
             | scripts are not enabled in `app.low`
-            module-not-visible    ~ app.gone::Ticks  ~ XINI2513 no file named `app.gone` is visible from this file \
-            @ app.gone::Ticks?
+            module-not-visible    ~ app.gone::Ticks  ~ XINI2513 cannot find a module named `app.gone` \
+            @ app.gone::Ticks? | a module name comes from the `#module` line of an included file
             """)
     void qualifiedMistakes(@NotNull final String id, @NotNull final String type, @NotNull final String expected) {
         assertThat(checked("script { fn f() -> int { let x: " + type + "? = None; 0 } }\n"))
@@ -241,7 +241,7 @@ class TypeCheckerQuantityNamesTest {
         assertAll(
                 () -> assertThat(outcome.errors()).containsExactly("XINI2301"),
                 () -> assertThat(outcome.first("XINI2301").message())
-                        .isEqualTo("mismatched types: expected `Ticks`, found `Ticks`"));
+                        .isEqualTo("expected `Ticks`, but this is `Ticks`"));
     }
 
     @Test
@@ -256,7 +256,7 @@ class TypeCheckerQuantityNamesTest {
                     0
                   }
                 }
-                """)).containsExactly("XINI2301 mismatched types: expected `Ticks`, found `Ticks` @ a"
+                """)).containsExactly("XINI2301 expected `Ticks`, but this is `Ticks` @ a"
                 + " | the expected `Ticks` is declared in `root.xini`, the found `Ticks` in `base.xini`");
     }
 
@@ -293,14 +293,15 @@ class TypeCheckerQuantityNamesTest {
     @DisplayName("pub-signature-private: a public signature that names a private quantity type")
     void publicSignature() {
         assertThat(reported("unit Lives { life = 1 }\nscript { pub fn f() -> Lives = f(); }\n",
-                XiniScriptQueries.TYPE_TABLE)).containsExactly("XINI2204 `Lives` is private to `app.main` @ Lives");
+                XiniScriptQueries.TYPE_TABLE)).containsExactly("XINI2204 `Lives` is private to `app.main` @ Lives"
+                + " | a `pub` signature needs `pub` types; add `pub` to `Lives`");
     }
 
     @Test
     @DisplayName("impl-quantity: a quantity type has no impl block")
     void implQuantity() {
         assertThat(reported("unit Ticks { t = 1 }\nscript { impl Ticks { } }\n", XiniScriptQueries.TYPE_TABLE))
-                .containsExactly("XINI2208 expected a struct or enum of this file, found quantity type `Ticks`"
+                .containsExactly("XINI2208 expected a struct or enum of this module, found quantity type `Ticks`"
                         + " @ Ticks");
     }
 

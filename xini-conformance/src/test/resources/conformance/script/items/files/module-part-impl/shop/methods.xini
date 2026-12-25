@@ -1,0 +1,13 @@
+#xini 1.1
+#module shop
+#scripts allow
+script {
+  impl Price {
+    fn twice(self) -> int { self.cents * 2 }
+    fn zero() -> Price { Price { cents: 0 } }
+  }
+  impl Size {
+    fn base() -> int { 7 }
+  }
+  pub fn total() -> int { Price::zero().cents + Price { cents: 5 }.twice() }
+}

@@ -56,6 +56,6 @@ final class XiniModifierSyntaxCodesTest {
                 .isEqualTo("modifier `secret` is repeated");
         assertThat(XiniModifierSyntaxCodes.MALFORMED_MODIFIER_ARGUMENT.message(
                 Arg.code("name", "deprecated"), Arg.text("expected", "one quoted message")).toPlainString())
-                .isEqualTo("malformed argument of `deprecated`; expected one quoted message");
+                .isEqualTo("`deprecated` needs one quoted message");
     }
 }

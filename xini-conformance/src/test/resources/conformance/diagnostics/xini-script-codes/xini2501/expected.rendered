@@ -1,7 +1,7 @@
-error[XINI2501]: no key or section `Port`
+error[XINI2501]: there is no key or section `Port`
  --> mem:/input.xini:4:8
   |
 4 | x = ${ self.Port }
   |        ^^^^^^^^^
   |
-  | = help: `port` exists
+  | = help: did you mean `port`?

@@ -309,4 +309,31 @@ class FlatXiniExportTest {
         java.util.Objects.requireNonNull(value, "value");
         return SecretPayloads.unmask(value);
     }
+
+    @Test
+    @DisplayName("a decimal with a large exponent is written with an exponent and loads as the same decimal")
+    void largeDecimalsKeepTheirExponent() {
+        final String text = flat("""
+                #xini 1
+                a: decimal = 1e999999999
+                b: decimal = -12.50e-999999999
+                c: decimal = 1e3
+                d: decimal = 2.50
+                l: List<decimal> = [12.50e30]
+                m: Map<string, decimal> = {k = 1e-300}
+                """, XiniExport.flatXini());
+
+        assertAll(
+                () -> assertThat(text).isEqualTo("""
+                        #xini 1
+
+                        a: decimal = 1E+999999999
+                        b: decimal = -1.250E-999999998
+                        c: decimal = 1E+3
+                        d: decimal = 2.50
+                        l: List<decimal> = [1.250E+31]
+                        m: Map<string, decimal> = {k = 1E-300}
+                        """),
+                () -> assertThat(flat(text, XiniExport.flatXini())).isEqualTo(text));
+    }
 }

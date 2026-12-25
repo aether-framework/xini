@@ -1,0 +1,5 @@
+#xini 1
+#module math
+#include 'vector.xini'
+#scripts allow
+script { pub fn one() -> int = 1; }

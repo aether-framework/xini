@@ -207,7 +207,7 @@ class ConfigurationCostTest {
         final Diagnostics diagnostics = Diagnostics.create();
         final Budget budget = Budget.builder().build();
         new ReadCollector(loads.load().key().root(), XiniPath.of("t"), false, false, loads.table(),
-                loads.scopes(), diagnostics, budget, 0).collect(Objects.requireNonNull(script.node(), "node"));
+                loads.scopes(), diagnostics, budget, 0, true).collect(Objects.requireNonNull(script.node(), "node"));
         assertThat(budget.steps()).isLessThan(200_000L);
         return String.join(",", diagnostics.snapshot().iterator().next().notes().stream()
                 .map(note -> note.message().toPlainString()).toList()) + " " + diagnostics.snapshot().size();
@@ -216,7 +216,7 @@ class ConfigurationCostTest {
     @Test
     @DisplayName("a suggestion examines a bounded number of names, and finds a name that differs in case among all")
     void suggestions() {
-        assertThat(misspelled("KEY4999")).isEqualTo("`s.key4999` exists 400");
-        assertThat(misspelled("kez100")).isEqualTo("`s.key100` exists 400");
+        assertThat(misspelled("KEY4999")).isEqualTo("did you mean `key4999`? 400");
+        assertThat(misspelled("kez100")).isEqualTo("did you mean `key100`? 400");
     }
 }

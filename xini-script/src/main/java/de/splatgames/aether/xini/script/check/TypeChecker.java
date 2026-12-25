@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.script.check;
 import de.splatgames.aether.nodes.analysis.Resolution;
 import de.splatgames.aether.nodes.analysis.unify.Expectation;
 import de.splatgames.aether.nodes.control.Budget;
+import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
@@ -33,6 +34,7 @@ import de.splatgames.aether.xini.script.hir.UnaryOperator;
 import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.ScriptScopes;
+import de.splatgames.aether.xini.script.name.XiniEdge;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.CheckType;
@@ -41,6 +43,7 @@ import de.splatgames.aether.xini.script.type.PreludeNames;
 import de.splatgames.aether.xini.script.type.TypeTable;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.lex.UnitLiteralShape;
+import de.splatgames.aether.xini.syntax.view.script.declaration.ParamListView;
 import de.splatgames.aether.xini.syntax.view.script.expression.AnchorExprView;
 import de.splatgames.aether.xini.syntax.view.script.statement.AssignStmtView;
 import de.splatgames.aether.xini.syntax.view.script.expression.BinaryExprView;
@@ -53,6 +56,7 @@ import de.splatgames.aether.xini.syntax.view.script.statement.EmptyStmtView;
 import de.splatgames.aether.xini.syntax.view.script.statement.ExprStmtView;
 import de.splatgames.aether.xini.syntax.view.script.expression.ExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.FieldExprView;
+import de.splatgames.aether.xini.syntax.view.script.declaration.ConstDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.FnDeclView;
 import de.splatgames.aether.xini.syntax.view.script.expression.ForExprView;
 import de.splatgames.aether.xini.syntax.view.script.body.FunctionBodyView;
@@ -270,6 +274,10 @@ public final class TypeChecker {
      */
     @NotNull private final List<Draft> discarded = new ArrayList<>();
     /**
+     * Collector of what is known at a caret, or {@code null} for an ordinary check.
+     */
+    @Nullable private final CaretRecorder caret;
+    /**
      * Current level of the typed tree.
      */
     private int depth;
@@ -281,6 +289,10 @@ public final class TypeChecker {
      * Whether a body was checked already.
      */
     private boolean used;
+    /**
+     * Block or line of the function being checked, or {@code null} outside one.
+     */
+    @Nullable private SyntaxNode functionBody;
 
     /**
      * Stores the environment.
@@ -291,14 +303,16 @@ public final class TypeChecker {
         this.environment = environment;
         this.references = new References(environment);
         this.budget = environment.budget();
-        this.reports = new CheckReports(environment.diagnostics(), environment.isMasked());
-        this.inference = new Inference(this.reports,
+        this.reports = new CheckReports(environment.diagnostics(), environment.isMasked(),
+                environment.keepsStarts());
+        final Conversions conversions = new Conversions(environment.types(), environment.minor());
+        this.inference = new Inference(this.reports, conversions,
                 name -> PreludeNames.isHidden(environment.scopes(), environment.file(), name));
         this.literals = new LiteralTyping(this.reports, this.inference, this.budget, environment::quantitiesInScope,
                 environment::quantityRanks, environment::spelling, environment::poisonedDeclares,
                 this.references::unit);
-        this.builtins = new BuiltinTyping(this, environment.types(), this.reports, this.inference, this.scopes,
-                this.deferred, environment.minor());
+        this.builtins = new BuiltinTyping(this, environment.types(), conversions, this.reports, this.inference,
+                this.scopes, this.deferred, environment.minor());
         this.units = new UnitOperators(this.reports, this.inference);
         this.data = new DataTyping(this, environment, this.reports, this.inference, this.literals, this.deferred);
         this.flow = new FlowTyping(this, environment, this.reports, this.inference, this.scopes, this.deferred);
@@ -309,12 +323,28 @@ public final class TypeChecker {
                 this.data, this.flow, postfix);
         this.patterns = new PatternTyping(this, environment.types(), this.reports, this.inference, this.literals,
                 this.paths, this.data, this.scopes, this.deferred);
-        this.matches = new MatchTyping(this, this.inference, this.scopes, this.patterns);
+        this.matches = new MatchTyping(this, this.inference, this.scopes, this.patterns,
+                environment);
         this.effects = new EffectChecker(this.reports, this.flow);
         this.configuration = new ConfigurationTyping(this, environment, this.reports, this.inference, this.flow,
                 this.effects);
         this.members = new MemberTyping(this, environment.types(), this.reports, this.inference, this.paths,
                 this.scopes, this.configuration, postfix);
+        this.caret = environment.caret();
+        if (this.caret != null) {
+            this.caret.attach(this.inference, this.scopes, this.effects);
+        }
+    }
+
+    /**
+     * Returns the collector of what is known at a caret.
+     *
+     * @return the collector, or {@code null} for an ordinary check
+     * @since 0.2.0
+     */
+    @Nullable
+    CaretRecorder caret() {
+        return this.caret;
     }
 
     /**
@@ -359,6 +389,45 @@ public final class TypeChecker {
      */
     @NotNull
     public HirFunction checkFunction(@NotNull final XiniSymbol.Item function, @NotNull final FnDeclView declaration) {
+        return this.function(function, declaration, false);
+    }
+
+    /**
+     * Checks an item function that the caller knows to be the accepted one of its name.
+     *
+     * <p>The result equals that of {@link #checkFunction(XiniSymbol.Item, FnDeclView)}, which compares the position of
+     * the declaration with the accepted one. The declaration may therefore stand in an edited copy of the file.
+     *
+     * @param function the function's symbol
+     * @param declaration the function's syntax
+     * @return the checked function, with poison where a diagnostic was reported
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if {@code function} is not an {@code fn} item or belongs to another file
+     * @throws IllegalStateException if this checker has checked a body already
+     * @throws de.splatgames.aether.nodes.control.BudgetExceededException if the budget is exhausted
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
+     */
+    @NotNull
+    @ApiStatus.Internal
+    public HirFunction checkFirstFunction(@NotNull final XiniSymbol.Item function,
+                                          @NotNull final FnDeclView declaration) {
+        return this.function(function, declaration, true);
+    }
+
+    /**
+     * Checks an item function against its signature.
+     *
+     * @param function the function's symbol
+     * @param declaration the function's syntax
+     * @param first whether the caller knows that the signature belongs to the declaration
+     * @return the checked function
+     * @throws NullPointerException if a symbol or a declaration is missing
+     * @throws IllegalArgumentException if {@code function} is not an {@code fn} item or belongs to another file
+     */
+    @NotNull
+    private HirFunction function(@NotNull final XiniSymbol.Item function, @NotNull final FnDeclView declaration,
+                                 final boolean first) {
         Objects.requireNonNull(function, "function");
         Objects.requireNonNull(declaration, "declaration");
         if (function.kind() != ItemKind.FN) {
@@ -369,7 +438,7 @@ public final class TypeChecker {
         }
         this.begin();
         final SyntaxToken token = declaration.nameToken();
-        final Span accepted = this.environment.scopes().spanOf(function);
+        final Span accepted = first ? null : this.environment.scopes().spanOf(function);
         // two functions of one name have equal symbols, and the signature belongs to the accepted one
         final FunctionSignature declared = token != null && accepted != null && !accepted.equals(token.span()) ? null
                 : this.environment.types().signature(function);
@@ -391,7 +460,7 @@ public final class TypeChecker {
      * @param declaration the method's syntax
      * @return the checked method, with poison where a diagnostic was reported
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code owner} is neither a struct nor an enum, or belongs to another file
+     * @throws IllegalArgumentException if {@code owner} is neither a struct nor an enum, or belongs to another module
      * @throws IllegalStateException if this checker has checked a body already
      * @throws de.splatgames.aether.nodes.control.BudgetExceededException if the budget is exhausted
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
@@ -412,7 +481,7 @@ public final class TypeChecker {
      * @param declaration the method's syntax, the first one of its name in the active blocks of the file
      * @return the checked method, with poison where a diagnostic was reported
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code owner} is neither a struct nor an enum, or belongs to another file
+     * @throws IllegalArgumentException if {@code owner} is neither a struct nor an enum, or belongs to another module
      * @throws IllegalStateException if this checker has checked a body already
      * @throws de.splatgames.aether.nodes.control.BudgetExceededException if the budget is exhausted
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
@@ -431,7 +500,7 @@ public final class TypeChecker {
      * @param first whether the declaration is known to be the first one of its name
      * @return the checked method
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code owner} is neither a struct nor an enum, or belongs to another file
+     * @throws IllegalArgumentException if {@code owner} is neither a struct nor an enum, or belongs to another module
      */
     @NotNull
     private HirMethod method(@NotNull final XiniSymbol.Item owner, @NotNull final FnDeclView declaration,
@@ -441,8 +510,8 @@ public final class TypeChecker {
         if (owner.kind() != ItemKind.STRUCT && owner.kind() != ItemKind.ENUM) {
             throw new IllegalArgumentException("not a struct or an enum: " + owner.kind());
         }
-        if (!owner.file().equals(this.environment.file())) {
-            throw new IllegalArgumentException("the type belongs to another file");
+        if (!this.environment.scopes().moduleFiles(this.environment.file()).contains(owner.file())) {
+            throw new IllegalArgumentException("the type belongs to another module");
         }
         this.begin();
         this.effects.begin(EffectChecker.Place.METHOD);
@@ -569,8 +638,9 @@ public final class TypeChecker {
                     parameterSpans.getOrDefault(parameter.name(), span), true);
             parameterIds.add(binding.id());
         }
+        this.inference.resultBehind(resultPlace(declaration));
         return new Callable(signature, parameterIds, this.function(declaration.block(), declaration.expression(),
-                signature.result(), span));
+                signature.result(), declaration.returnType() != null, span));
     }
 
     /**
@@ -579,18 +649,24 @@ public final class TypeChecker {
      * @param block the block, or {@code null}
      * @param line the expression of a line body, or {@code null}
      * @param result the result type
+     * @param written whether the declaration names the result type
      * @param span the span of the declaration
      * @return the typed body; an error node when the parser found neither form
      */
     @NotNull
     private HirExpr function(@Nullable final BlockExprView block, @Nullable final ExprView line,
-                             @NotNull final CheckType result, @NotNull final Span span) {
+                             @NotNull final CheckType result, final boolean written, @NotNull final Span span) {
         this.flow.begin(FlowTyping.Owner.FUNCTION, result);
+        // the value of a body that was not read, or that leaves early without one, does not give the result type
+        final SyntaxNode read = block != null ? block.syntax() : line != null ? line.syntax() : null;
+        this.functionBody = read;
+        final Inference.Style style = written || read != null && unfinished(read) ? Inference.Style.MISMATCH
+                : Inference.Style.RESULT;
         final Draft body;
         if (block != null) {
-            body = this.check(block, result, Inference.Style.MISMATCH);
+            body = this.check(block, result, style);
         } else if (line != null) {
-            body = this.check(line, result, Inference.Style.MISMATCH);
+            body = this.check(line, result, style);
         } else {
             body = Draft.error(span);
         }
@@ -599,6 +675,22 @@ public final class TypeChecker {
         final BodyFinisher finisher = this.finisher();
         finisher.finish();
         return finisher.expression(body);
+    }
+
+    /**
+     * Reports whether a function body has a part that the parser could not read, or a {@code return} without a value.
+     *
+     * @param body the block or the expression of the body
+     * @return {@code true} if the type of the body says nothing about the result of the function
+     */
+    private static boolean unfinished(@NotNull final SyntaxNode body) {
+        for (final SyntaxNode node : body.descendants()) {
+            final XiniKind kind = XiniKind.of(node.kind());
+            if (kind == XiniKind.ERROR || kind == XiniKind.RETURN_EXPR && new ReturnExprView(node).value() == null) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -650,7 +742,7 @@ public final class TypeChecker {
             }
         }
         final HirExpr body = this.function(function.block(), function.expression(), type.arguments().getLast(),
-                function.syntax().span());
+                function.returnType() != null, function.syntax().span());
         return new CheckedBody(body instanceof final HirExpr.Block block ? block
                 : new HirExpr.Block(List.of(), body, body.type(), body.span()), this.localIds(),
                 this.references.list());
@@ -691,6 +783,13 @@ public final class TypeChecker {
             case CHECK -> EffectChecker.Place.CHECK;
             case CONSTANT -> EffectChecker.Place.CONSTANT;
         });
+        if (kind == BodyKind.CONSTANT) {
+            final SyntaxNode declaration = tail == null ? null : tail.syntax().parent();
+            final SyntaxToken name = declaration == null || !declaration.kind().equals(XiniKind.CONST_DECL.kind())
+                    ? null : new ConstDeclView(declaration).nameToken();
+            this.paths.help().beginConstant(name == null ? null : ScriptIdentifiers.normalize(name.text()),
+                    name == null ? null : declaration);
+        }
         this.flow.begin(kind == BodyKind.CHECK ? FlowTyping.Owner.CHECK : FlowTyping.Owner.VALUE, CheckType.ERROR);
         this.budget.step();
         final Draft body;
@@ -758,9 +857,12 @@ public final class TypeChecker {
     @NotNull
     private BodyFinisher finisher() {
         return new BodyFinisher(this.inference, this.reports, this.scopes, this.deferred, this.discarded,
-                this.environment.types(), MatchChecker.create(this.environment.types(), this.reports, this.budget),
+                this.environment.types(), MatchChecker.create(this.environment.types(), this.reports, this.budget,
+                this.matches::missingArms),
                 this.budget, at -> this.environment.minor() >= PreludeNames.RANKED_SINCE
-                && !this.environment.isAllowed(PreludeNames.SHADOWED_CHECK, at));
+                && !this.environment.isAllowed(PreludeNames.SHADOWED_CHECK, at),
+                name -> this.environment.scopes().resolve(this.environment.file(), name, XiniNamespace.VALUE)
+                        .resolution() instanceof Resolution.Found<XiniSymbol>);
     }
 
     /**
@@ -796,10 +898,48 @@ public final class TypeChecker {
     }
 
     /**
+     * Finds where a function can name its result type.
+     *
+     * @param declaration the function
+     * @return the span of its parameter list, or {@code null} if it has none or if an arrow follows already
+     */
+    @Nullable
+    private static Span resultPlace(@NotNull final FnDeclView declaration) {
+        final ParamListView parameters = declaration.parameters();
+        final SyntaxToken last = parameters == null ? null : parameters.syntax().lastToken();
+        final SyntaxToken next = last == null ? null : last.nextToken();
+        return next == null || next.kind().equals(XiniKind.ARROW.kind()) ? null : parameters.syntax().span();
+    }
+
+    /**
+     * Reports whether a short name still means what the library declares.
+     *
+     * @param name a name of the prelude
+     * @return {@code false} if a visible local or an item of the file has the name
+     */
+    boolean meansLibrary(@NotNull final String name) {
+        return this.scopes.bindings().stream().noneMatch(binding -> name.equals(binding.id().name()))
+                && !(this.environment.scopes().resolve(this.environment.file(), name, XiniNamespace.VALUE)
+                instanceof ScriptScopes.Lookup(Resolution.Found<XiniSymbol> _, final XiniEdge edge)
+                && edge != XiniEdge.PRELUDE);
+    }
+
+    /**
      * Charges the budget for one unit of work that is no expression of its own.
      */
     void step() {
         this.budget.step();
+    }
+
+    /**
+     * Returns the budget of the body.
+     *
+     * @return the budget
+     * @since 0.2.0
+     */
+    @NotNull
+    Budget budget() {
+        return this.budget;
     }
 
     /**
@@ -886,8 +1026,33 @@ public final class TypeChecker {
     @NotNull
     Draft condition(@NotNull final ExprView view) {
         final Draft draft = this.infer(view);
+        if (this.caret != null) {
+            this.caret.expected(view.syntax().span(), Expectation.check(CheckType.BOOLEAN));
+        }
+        // the syntax error offers `==`; what stands in front of the `=` is no condition of its own
+        if (stoppedAtEquals(view)) {
+            return Draft.error(view.syntax().span());
+        }
         this.inference.coerce(draft, CheckType.BOOLEAN, Inference.Style.BOOLEAN);
         return draft;
+    }
+
+    /**
+     * Reports whether a condition is only the part in front of an {@code =}.
+     *
+     * @param view the condition
+     * @return {@code true} if the next token behind the expression, inside its parentheses, is {@code =}
+     */
+    private static boolean stoppedAtEquals(@NotNull final ExprView view) {
+        ExprView inner = view;
+        while (inner instanceof final ParenExprView group && group.inner() != null) {
+            inner = group.inner();
+        }
+        SyntaxToken next = inner.syntax().lastToken();
+        do {
+            next = next == null ? null : next.nextToken();
+        } while (next != null && next.kind().isTrivia());
+        return next != null && XiniKind.of(next.kind()) == XiniKind.EQUALS;
     }
 
     /**
@@ -895,16 +1060,57 @@ public final class TypeChecker {
      *
      * @param pattern the condition with a pattern, or {@code null}
      * @param plain the condition without one, or {@code null}
+     * @param block the block behind the condition, or {@code null} when the condition stopped before one; then the
+     *              syntax error is the only report, because the type of half a condition says nothing
      * @param span the span to use for poison when the syntax has neither
      * @return the draft node
      */
     @NotNull
     Draft condition(@Nullable final LetConditionView pattern, @Nullable final ExprView plain,
-                    @NotNull final Span span) {
+                    @Nullable final BlockExprView block, @NotNull final Span span) {
         if (pattern != null) {
             return this.matches.condition(pattern);
         }
+        if (plain != null && block == null) {
+            this.halfCondition(plain);
+            return Draft.error(span);
+        }
         return plain == null ? Draft.error(span) : this.condition(plain);
+    }
+
+    /**
+     * Reads the names of a condition whose rest is missing.
+     *
+     * <p>The operands before the last {@code &&} or {@code ||} are complete and stay conditions; what follows it may
+     * have any type.
+     *
+     * @param view the part of the condition that was read
+     */
+    private void halfCondition(@NotNull final ExprView view) {
+        ExprView rest = view;
+        while (rest instanceof final BinaryExprView binary && isShortCircuit(binary)) {
+            final ExprView left = binary.left();
+            final ExprView right = binary.right();
+            if (left == null || right == null) {
+                break;
+            }
+            final Draft _ = this.condition(left);
+            rest = right;
+        }
+        final Draft _ = this.infer(rest);
+    }
+
+    /**
+     * Reports whether an operator combines two conditions.
+     *
+     * @param view the operation
+     * @return {@code true} for {@code &&} and {@code ||}
+     */
+    private static boolean isShortCircuit(@NotNull final BinaryExprView view) {
+        final SyntaxToken token = view.operator();
+        final XiniKind kind = token == null ? null : XiniKind.of(token.kind());
+        final BinaryOperator operator = kind == null ? null : binaryOperator(kind);
+        return operator != null && operator.isShortCircuit();
     }
 
     /**
@@ -918,48 +1124,233 @@ public final class TypeChecker {
     Draft expression(@NotNull final ExprView view, @NotNull final Expectation<CheckType> expected) {
         final Span span = view.syntax().span();
         this.budget.step();
+        if (spansLines(view.syntax())) {
+            this.reports.narrow(span, mark(view.syntax()));
+        }
         if (!this.enter(span)) {
             return Draft.error(span);
         }
+        if (this.caret != null) {
+            this.caret.visit(span);
+            this.caret.expected(span, expected);
+        }
         try {
             final Draft read = this.configuration.read(view, span);
-            if (read != null) {
-                return read;
-            }
-            return switch (view) {
-                case final LiteralExprView literal -> this.literals.literal(literal, span, expected);
-                case final PrefixExprView prefix -> this.prefix(prefix, span, expected);
-                case final BinaryExprView binary -> this.binary(binary, span, expected);
-                case final NameExprView name -> this.paths.value(name, span, expected);
-                case final ParenExprView paren -> paren.inner() == null
-                        ? Draft.error(span) : this.expression(paren.inner(), expected);
-                case final TupleExprView tuple -> this.data.tuple(tuple, span, expected);
-                case final ListExprView list -> this.data.list(list, span, expected);
-                case final MapExprView map -> this.data.map(map, span, expected);
-                case final StructExprView struct -> this.data.struct(struct, span, expected);
-                case final TemplateExprView template -> this.data.template(template, span);
-                case final FieldExprView field -> this.members.field(field, span, expected, this.takePartner(span));
-                case final IndexExprView index -> this.members.index(index, span);
-                case final BlockExprView block ->
-                        this.block(block.statements(), block.tail(), span, expected, false);
-                case final IfExprView conditional -> this.conditional(conditional, span, expected);
-                case final MatchExprView match -> this.matches.match(match, span, expected);
-                case final CallExprView call -> this.paths.call(call, span, expected);
-                case final ReturnExprView returned -> this.flow.returned(returned, span);
-                case final MethodCallExprView call -> this.members.method(call, span);
-                case final AnchorExprView anchor -> this.paths.anchor(anchor, span);
-                case final ClosureExprView closure -> this.flow.closure(closure, span, expected);
-                case final LoopExprView loop -> this.flow.loop(loop, span, expected);
-                case final WhileExprView loop -> this.flow.whileLoop(loop, span);
-                case final ForExprView loop -> this.flow.forLoop(loop, span);
-                case final BreakExprView jump -> this.flow.broken(jump, span);
-                case final ContinueExprView _ -> this.flow.continued(span);
-                case final TryExprView attempt -> this.flow.attempt(attempt, span);
-                default -> this.unsupported(view, span);
-            };
+            final Draft draft = read != null ? read : this.dispatch(view, span, expected);
+            draft.postfix = postfix(view);
+            draft.written = span;
+            return draft;
         } finally {
             this.leave();
         }
+    }
+
+    /**
+     * Reports whether a piece of source goes over several lines, without the blank lines and comments around it. A
+     * report about such a piece marks one part of it.
+     *
+     * @param node the piece of source
+     * @return {@code true} if a line ends inside it
+     * @throws NullPointerException if {@code node} is {@code null}
+     * @since 0.2.0
+     */
+    @ApiStatus.Internal
+    public static boolean spansLines(@NotNull final SyntaxNode node) {
+        return spansLines(node.text());
+    }
+
+    /**
+     * Reports whether a text holds a line break, which is a line feed or a carriage return.
+     *
+     * @param text the text
+     * @return {@code true} if a line ends inside it
+     * @throws NullPointerException if {@code text} is {@code null}
+     * @since 0.2.0
+     */
+    @ApiStatus.Internal
+    public static boolean spansLines(@NotNull final String text) {
+        return text.indexOf('\n') >= 0 || text.indexOf('\r') >= 0;
+    }
+
+    /**
+     * Returns where a report about a piece of source that goes over several lines points: at the part of an expression
+     * or a statement that stands for it, and at the first token of everything else, as far as its first line goes.
+     *
+     * @param node the piece of source, which has a token
+     * @return the mark, which lies on one line
+     * @throws NullPointerException if {@code node} is {@code null}
+     * @since 0.2.0
+     */
+    @ApiStatus.Internal
+    @NotNull
+    public static Span mark(@NotNull final SyntaxNode node) {
+        final SyntaxToken token;
+        if (ExprView.TYPE.accepts(node.kind())) {
+            token = anchor(ExprView.TYPE.cast(node));
+        } else if (StmtView.TYPE.accepts(node.kind())) {
+            token = anchor(StmtView.TYPE.cast(node));
+        } else {
+            token = Objects.requireNonNull(node.firstToken(), "firstToken");
+        }
+        return firstLine(token);
+    }
+
+    /**
+     * Returns the span of a token up to its first line break, which a text in triple quotes has inside it.
+     *
+     * @param token the token
+     * @return its span, or the part of it that lies on its first line
+     * @throws NullPointerException if {@code token} is {@code null}
+     * @since 0.2.0
+     */
+    @ApiStatus.Internal
+    @NotNull
+    public static Span firstLine(@NotNull final SyntaxToken token) {
+        final String text = token.text();
+        int length = 0;
+        while (length < text.length() && text.charAt(length) != '\n' && text.charAt(length) != '\r') {
+            length++;
+        }
+        final Span span = token.span();
+        return length == text.length() ? span : new Span(span.unit(), span.start(), span.start() + length);
+    }
+
+    /**
+     * Returns the token that stands for an expression in a report: the operator of an operation, the name of a
+     * member, a call or a struct, the parenthesis of a call of a computed value, and the first token of everything
+     * else, which is the keyword of {@code if},
+     * {@code match} and of a loop.
+     *
+     * @param view the expression, which has a token
+     * @return the token
+     * @since 0.2.0
+     */
+    @NotNull
+    private static SyntaxToken anchor(@NotNull final ExprView view) {
+        final SyntaxToken token = switch (view) {
+            case final BinaryExprView binary -> binary.operator();
+            case final MethodCallExprView call -> call.nameToken();
+            case final FieldExprView field -> field.nameToken();
+            case final TryExprView attempt -> attempt.syntax().lastToken();
+            case final NameExprView name -> name.names().isEmpty() ? null : name.names().getLast();
+            case final CallExprView call -> {
+                final ExprView callee = call.callee();
+                if (callee instanceof NameExprView || callee instanceof FieldExprView) {
+                    yield anchor(callee);
+                }
+                // the call of a computed value: the callee can be another call, which is not the one that is wrong
+                final SyntaxNode list = call.syntax().child(XiniKind.ARG_LIST.kind());
+                yield list == null ? null : list.firstToken();
+            }
+            case final StructExprView struct -> {
+                final NameExprView name = struct.name();
+                yield name == null ? null : anchor(name);
+            }
+            default -> null;
+        };
+        return token != null ? token : Objects.requireNonNull(view.syntax().firstToken(), "firstToken");
+    }
+
+    /**
+     * Returns the token that stands for a statement in a report: the operator of an assignment, what stands for the
+     * expression of an expression statement, and the first token of every other statement.
+     *
+     * @param view the statement, which has a token
+     * @return the token
+     * @since 0.2.0
+     */
+    @NotNull
+    private static SyntaxToken anchor(@NotNull final StmtView view) {
+        if (view instanceof final AssignStmtView assign) {
+            final SyntaxToken operator = assign.operator();
+            if (operator != null) {
+                return operator;
+            }
+        }
+        if (view instanceof final ExprStmtView statement) {
+            final ExprView expression = statement.expression();
+            if (expression != null) {
+                return anchor(expression);
+            }
+        }
+        return Objects.requireNonNull(view.syntax().firstToken(), "firstToken");
+    }
+
+    /**
+     * Types one expression by its syntax.
+     *
+     * @param view the expression, which reads no key
+     * @param span its span
+     * @param expected the expectation that flows in
+     * @return the draft node; poison for a syntax error or an unsupported form
+     */
+    @NotNull
+    private Draft dispatch(@NotNull final ExprView view, @NotNull final Span span,
+                           @NotNull final Expectation<CheckType> expected) {
+        return switch (view) {
+            case final LiteralExprView literal -> this.literals.literal(literal, span, expected);
+            case final PrefixExprView prefix -> this.prefix(prefix, span, expected);
+            case final BinaryExprView binary -> this.binary(binary, span, expected);
+            case final NameExprView name -> this.paths.value(name, span, expected);
+            case final ParenExprView paren -> paren.inner() == null
+                    ? Draft.error(span) : this.expression(paren.inner(), expected);
+            case final TupleExprView tuple -> this.data.tuple(tuple, span, expected);
+            case final ListExprView list -> this.data.list(list, span, expected);
+            case final MapExprView map -> this.data.map(map, span, expected);
+            case final StructExprView struct -> this.data.struct(struct, span, expected);
+            case final TemplateExprView template -> this.data.template(template, span);
+            case final FieldExprView field -> this.members.field(field, span, expected, this.takePartner(span));
+            case final IndexExprView index -> this.members.index(index, span);
+            case final BlockExprView block -> {
+                final Draft node = this.block(block.statements(), block.tail(), span, expected, false);
+                // what the parser could not read may have been the value, and it was reported already
+                node.closing = unfinished(block.syntax()) ? null : this.environment.keepsStarts()
+                        ? block.syntax().span() : BlockValues.closingBrace(block.syntax());
+                node.result = BlockValues.givesResult(block.syntax(), this.functionBody);
+                node.library = node.result && !node.flag && this.meansLibrary("todo") && this.meansLibrary("None");
+                yield node;
+            }
+            case final IfExprView conditional -> this.conditional(conditional, span, expected);
+            case final MatchExprView match -> this.matches.match(match, span, expected);
+            case final CallExprView call -> this.paths.call(call, span, expected);
+            case final ReturnExprView returned -> this.flow.returned(returned, span);
+            case final MethodCallExprView call -> this.members.method(call, span);
+            case final AnchorExprView anchor -> this.paths.anchor(anchor, span);
+            case final ClosureExprView closure -> this.flow.closure(closure, span, expected);
+            case final LoopExprView loop -> this.flow.loop(loop, span, expected);
+            case final WhileExprView loop -> this.flow.whileLoop(loop, span);
+            case final ForExprView loop -> this.flow.forLoop(loop, span);
+            case final BreakExprView jump -> this.flow.broken(jump, span);
+            case final ContinueExprView _ -> this.flow.continued(span);
+            case final TryExprView attempt -> this.flow.attempt(attempt, span);
+            default -> this.unsupported(view, span);
+        };
+    }
+
+    /**
+     * Tells how a method call can be written behind an expression.
+     *
+     * @param view the expression
+     * @return {@link Draft.Postfix#DIRECT} for the forms that end in a name, a literal or a bracket
+     */
+    @NotNull
+    private static Draft.Postfix postfix(@NotNull final ExprView view) {
+        return switch (view) {
+            case final LiteralExprView _ -> Draft.Postfix.DIRECT;
+            case final NameExprView _ -> Draft.Postfix.DIRECT;
+            case final ParenExprView _ -> Draft.Postfix.DIRECT;
+            case final TupleExprView _ -> Draft.Postfix.DIRECT;
+            case final ListExprView _ -> Draft.Postfix.DIRECT;
+            case final MapExprView _ -> Draft.Postfix.DIRECT;
+            case final StructExprView _ -> Draft.Postfix.DIRECT;
+            case final TemplateExprView _ -> Draft.Postfix.DIRECT;
+            case final FieldExprView _ -> Draft.Postfix.DIRECT;
+            case final IndexExprView _ -> Draft.Postfix.DIRECT;
+            case final CallExprView _ -> Draft.Postfix.DIRECT;
+            case final MethodCallExprView _ -> Draft.Postfix.DIRECT;
+            case final TryExprView _ -> Draft.Postfix.DIRECT;
+            default -> Draft.Postfix.PARENTHESES;
+        };
     }
 
     /**
@@ -1368,6 +1759,16 @@ public final class TypeChecker {
         node.children.add(right);
         final CheckType first = this.inference.resolve(left.type);
         final CheckType second = this.inference.resolve(right.type);
+        if (this.caret != null
+                && (operator == BinaryOperator.EQUAL || operator == BinaryOperator.NOT_EQUAL)) {
+            // an operand that is still being typed has no type, the other one says what it has to be
+            if (!first.hasError() && first.isResolved()) {
+                this.caret.expected(right.span, Expectation.check(first));
+            }
+            if (!second.hasError() && second.isResolved()) {
+                this.caret.expected(left.span, Expectation.check(second));
+            }
+        }
         if (first.hasError() || second.hasError()) {
             this.inference.poison(first);
             this.inference.poison(second);
@@ -1565,12 +1966,30 @@ public final class TypeChecker {
                 node.children.add(draft);
             }
         }
+        Draft value = null;
         if (tail != null) {
-            final Draft value = this.expression(tail, expected);
+            if (BlockValues.isStatement(tail) && this.wantsValue(expected)) {
+                // checked against the expected type it would be marked as a whole; the block lacks the value
+                final Draft inferred = this.infer(tail);
+                if (this.inference.resolve(inferred.type).form() == CheckType.Form.NEVER) {
+                    value = inferred;
+                } else {
+                    node.children.add(Draft.with(Draft.Kind.EXPR, tail.syntax().span(), CheckType.UNIT, inferred));
+                }
+            } else {
+                value = this.expression(tail, expected);
+            }
+        }
+        if (value != null) {
             node.children.add(value);
             node.flag = true;
             node.type = value.type;
         } else if (requireTail) {
+            // the parser has reported the last `;`, so its value is not reported as unused as well
+            if (!node.children.isEmpty() && !this.discarded.isEmpty()
+                    && this.discarded.getLast() == node.children.getLast()) {
+                this.discarded.removeLast();
+            }
             node.children.add(Draft.error(span));
             node.flag = true;
             node.type = CheckType.ERROR;
@@ -1586,6 +2005,20 @@ public final class TypeChecker {
     }
 
     /**
+     * Tells whether an expectation asks for a value other than {@code ()}.
+     *
+     * @param expected the expectation
+     * @return {@code true} for a known type that is neither {@code ()} nor poisoned
+     */
+    private boolean wantsValue(@NotNull final Expectation<CheckType> expected) {
+        if (!(expected instanceof final Expectation.Check<CheckType> check)) {
+            return false;
+        }
+        final CheckType wanted = this.inference.resolve(check.expected());
+        return wanted.form() != CheckType.Form.UNIT && !wanted.hasError();
+    }
+
+    /**
      * Types one statement.
      *
      * @param view the statement
@@ -1598,8 +2031,14 @@ public final class TypeChecker {
         if (view instanceof EmptyStmtView) {
             return null;
         }
+        if (spansLines(view.syntax())) {
+            this.reports.narrow(span, mark(view.syntax()));
+        }
         if (!this.enter(span)) {
             return Draft.with(Draft.Kind.EXPR, span, CheckType.UNIT, Draft.error(span));
+        }
+        if (this.caret != null) {
+            this.caret.visit(span);
         }
         try {
             return switch (view) {
@@ -1693,6 +2132,9 @@ public final class TypeChecker {
         if (nameToken != null) {
             final LocalScopes.Binding binding = this.scopes.declare(ScriptIdentifiers.normalize(nameToken.text()),
                     type, view.isMutable(), nameToken.span(), false);
+            if (!view.isMutable()) {
+                binding.changeableByMut();
+            }
             node.local = binding.id();
             node.mutable = view.isMutable();
         }
@@ -1738,8 +2180,18 @@ public final class TypeChecker {
             if (lookup.resolution() instanceof Resolution.Found<XiniSymbol>) {
                 this.reports.notMutable(placeSpan, name, "only a local declared `let mut` can be assigned");
             } else {
-                this.paths.lookup(null, name, placeSpan, XiniNamespace.VALUE, "value", null);
+                this.paths.lookup(null, name, placeSpan, NamePosition.ASSIGN, null);
             }
+        }
+        if (local != null && this.members.lacksMut(local)) {
+            final CheckType wanted = this.inference.wanted(local.type());
+            this.inference.poison(local.type());
+            final List<Diagnostic> outer = this.reports.hold();
+            final Draft value = this.infer(valueView);
+            this.reports.release(outer, () -> this.members.notMutable(local, placeSpan,
+                    this.inference.accepts(wanted, value.type)));
+            this.inference.poison(value.type);
+            return Draft.with(Draft.Kind.EXPR, span, CheckType.UNIT, value);
         }
         if (local == null || !this.members.isWritable(local, placeSpan)) {
             final Draft value = this.infer(valueView);
@@ -1809,7 +2261,7 @@ public final class TypeChecker {
                 this.scopes.open();
                 try {
                     // the branch record is one level of the tree
-                    node.children.add(this.condition(arm.letCondition(), arm.condition(), armSpan));
+                    node.children.add(this.condition(arm.letCondition(), arm.condition(), block, armSpan));
                     body = block == null ? Draft.error(armSpan) : this.check(block, target,
                             Inference.Style.MISMATCH);
                 } finally {

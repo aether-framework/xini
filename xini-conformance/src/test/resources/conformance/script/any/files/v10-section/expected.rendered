@@ -1,4 +1,4 @@
-error[XINI2501]: no key or section s.to_string
+error[XINI2501]: there is no key or section s.to_string
  --> mem:/input.xini:6:8
   |
 6 | a = ${ root.s.to_string() }

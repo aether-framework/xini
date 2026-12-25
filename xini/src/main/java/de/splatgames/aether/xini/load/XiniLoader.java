@@ -584,15 +584,15 @@ public interface XiniLoader {
         Builder scriptsBelow(@NotNull final Path directory, @NotNull final ScriptMode ceiling);
 
         /**
-         * Adds or replaces the ceiling for a uniquely claimed module name.
+         * Adds or replaces the ceiling for the files of one module.
          *
-         * <p>The name is the file's own {@code #module} claim. This grant applies only when exactly one file in a load
-         * claims the name and can lower, but never raise, the answer from {@link #scripts(ScriptMode)} or
-         * {@link #scriptsBelow(Path, ScriptMode)}. A name claimed by two files receives {@link ScriptMode#DENY}
-         * wherever this builder grants it.
+         * <p>The name is the files' own {@code #module} claim. This grant applies to the files of the module: its only
+         * file, or its {@code module.xini} and the files that it includes as parts. It can lower, but never raise, the
+         * answer from {@link #scripts(ScriptMode)} or {@link #scriptsBelow(Path, ScriptMode)}. A name claimed by files
+         * that are not one module receives {@link ScriptMode#DENY} wherever this builder grants it.
          *
          * @param module valid module name claimed by a file
-         * @param ceiling maximum mode for the unique claimant
+         * @param ceiling maximum mode for the files of the module
          * @return this builder
          * @throws NullPointerException if an argument is {@code null}
          * @throws IllegalArgumentException if the name is invalid or more than 1,024 module grants are added

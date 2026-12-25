@@ -17,8 +17,13 @@
 package de.splatgames.aether.xini.script.check;
 
 import de.splatgames.aether.nodes.analysis.unify.Expectation;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.xini.script.hir.HirExpr;
+import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.CheckType;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.script.expression.ExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.LetConditionView;
@@ -27,6 +32,10 @@ import de.splatgames.aether.xini.syntax.view.script.expression.MatchExprView;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -44,6 +53,15 @@ import java.util.Objects;
 final class MatchTyping {
 
     /**
+     * Check function that new arms call.
+     */
+    private static final String TODO = "todo";
+    /**
+     * Cases that a pattern names without a type in front.
+     */
+    @NotNull private static final List<String> LIBRARY_CASES = List.of("Some", "None", "Ok", "Err");
+
+    /**
      * Checker that types the expressions.
      */
     @NotNull private final TypeChecker checker;
@@ -59,6 +77,14 @@ final class MatchTyping {
      * Typing of the patterns.
      */
     @NotNull private final PatternTyping patterns;
+    /**
+     * Names that the file sees.
+     */
+    @NotNull private final CheckEnvironment environment;
+    /**
+     * Syntax of every {@code match} that was typed, by its span.
+     */
+    @NotNull private final Map<Span, MatchExprView> views = new HashMap<>();
 
     /**
      * Stores the collaborators.
@@ -67,14 +93,70 @@ final class MatchTyping {
      * @param inference type solver
      * @param scopes visible locals
      * @param patterns typing of the patterns
+     * @param environment names that the file sees
      * @throws NullPointerException if an argument is {@code null}
      */
     MatchTyping(@NotNull final TypeChecker checker, @NotNull final Inference inference,
-                @NotNull final LocalScopes scopes, @NotNull final PatternTyping patterns) {
+                @NotNull final LocalScopes scopes, @NotNull final PatternTyping patterns,
+                @NotNull final CheckEnvironment environment) {
         this.checker = Objects.requireNonNull(checker, "checker");
         this.inference = Objects.requireNonNull(inference, "inference");
         this.scopes = Objects.requireNonNull(scopes, "scopes");
         this.patterns = Objects.requireNonNull(patterns, "patterns");
+        this.environment = Objects.requireNonNull(environment, "environment");
+    }
+
+    /**
+     * Builds the change that adds an arm for every missing case of a {@code match}.
+     *
+     * <p>Each new arm stops with {@code todo()}, so that it hides no case that the author has not thought about.
+     *
+     * @param match the checked expression
+     * @param result its missing cases
+     * @return the change, or {@code null} if not every case is known or the file cannot write one of them
+     */
+    @Nullable
+    Suggestion missingArms(@NotNull final HirExpr.Match match, @NotNull final MatchChecker.Result result) {
+        final MatchExprView view = this.views.get(match.span());
+        if (view == null || view.syntax().containsError() || result.moreWitnesses()
+                || !this.checker.meansLibrary(TODO)) {
+            return null;
+        }
+        final List<String> arms = new ArrayList<>();
+        for (final String witness : result.witnesses()) {
+            this.checker.step();
+            if (witness.equals(Witness.ANY) || witness.length() > CheckReports.MAX_TEXT
+                    || !this.isWritable(witness, result.declared()) || !this.namesLibraryCases(witness)) {
+                return null;
+            }
+            arms.add(witness + " => todo()");
+        }
+        final List<MatchArmView> written = view.arms();
+        final TextEdit[] edits = AddedParts.edits(view.syntax(), written.isEmpty() ? null : written.getLast().syntax(),
+                arms);
+        return edits == null ? null : TextFixes.likely("Add missing arms, each with `todo()`", edits);
+    }
+
+    /**
+     * Reports whether the cases of the library that an example names still have their meaning here.
+     *
+     * @param witness the example
+     * @return {@code false} if a local or an item of the file has the name of one of them
+     */
+    private boolean namesLibraryCases(@NotNull final String witness) {
+        return LIBRARY_CASES.stream().allMatch(name -> !witness.contains(name) || this.checker.meansLibrary(name));
+    }
+
+    /**
+     * Reports whether the file reaches every type of an example by the name that the example uses.
+     *
+     * @param witness the example
+     * @param declared the declared types that the examples can name
+     * @return {@code false} for a type that is not imported or has another name here
+     */
+    private boolean isWritable(@NotNull final String witness, @NotNull final List<XiniSymbol.Item> declared) {
+        return declared.stream().filter(item -> witness.contains(item.name().text()))
+                .allMatch(item -> item.name().text().equals(this.environment.typeName(item)));
     }
 
     /**
@@ -93,6 +175,7 @@ final class MatchTyping {
     @NotNull
     Draft match(@NotNull final MatchExprView view, @NotNull final Span span,
                 @NotNull final Expectation<CheckType> expected) {
+        this.views.put(span, view);
         final Draft value = this.tested(view.scrutinee(), span);
         final CheckType target = expected instanceof final Expectation.Check<CheckType> check ? check.expected()
                 : this.inference.literals().fresh();

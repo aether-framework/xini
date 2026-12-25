@@ -1,0 +1,2 @@
+exit 0
+input.xini:3:7: info[XINI7008]: formatting kept a declaration without a safe layout unchanged

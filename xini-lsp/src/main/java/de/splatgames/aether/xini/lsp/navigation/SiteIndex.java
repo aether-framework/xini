@@ -25,7 +25,6 @@ import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.lsp.analysis.InactiveRegions;
 import de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad;
-import de.splatgames.aether.xini.lsp.internal.SecretKeyMasking;
 import de.splatgames.aether.xini.model.entry.FileEntries;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
@@ -55,9 +54,7 @@ import java.util.Set;
  * Every site of one file, in offset order.
  *
  * <p>Only spans in the file's own model unit that end inside its text become sites, so an offset of the file always
- * means the same position in a site. A span inside a masked range yields no site, a value span of a file whose values
- * are all opaque neither, and a declaration whose key the parser recovered from a malformed secret entry yields none at
- * all: its key could be the secret value.
+ * means the same position in a site.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -79,7 +76,7 @@ final class SiteIndex {
     /**
      * The index of a file the model did not read.
      */
-    private static final SiteIndex EMPTY = new SiteIndex(List.of(), new SecretView(List.of(), true, false), null);
+    private static final SiteIndex EMPTY = new SiteIndex(List.of(), null);
 
     /**
      * Sites in offset order.
@@ -98,11 +95,6 @@ final class SiteIndex {
     private final Map<Object, Site> declared;
 
     /**
-     * Masked ranges of the file.
-     */
-    private final SecretView secrets;
-
-    /**
      * The parsed file, or {@code null} for an index built without one.
      */
     @Nullable
@@ -112,11 +104,9 @@ final class SiteIndex {
      * Creates an index.
      *
      * @param sites sites in offset order
-     * @param secrets masked ranges of the file
      * @param document the parsed file, or {@code null}
      */
-    private SiteIndex(@NotNull final List<Site> sites, @NotNull final SecretView secrets,
-                      @Nullable final XiniDocument document) {
+    private SiteIndex(@NotNull final List<Site> sites, @Nullable final XiniDocument document) {
         this.sites = sites;
         final Set<Span> spans = new HashSet<>();
         final Map<Object, Site> members = new HashMap<>();
@@ -136,14 +126,13 @@ final class SiteIndex {
                 default -> false;
             };
             final Object target = !declares ? null
-                    : site instanceof final Site.CallName call ? call.key() : XiniReferences.nominal(site);
+                    : site instanceof final Site.CallName call ? call.key() : NameTarget.nominal(site);
             if (target != null) {
                 members.putIfAbsent(target, site);
             }
         }
         this.names = Set.copyOf(spans);
         this.declared = Map.copyOf(members);
-        this.secrets = secrets;
         this.document = document;
     }
 
@@ -158,6 +147,39 @@ final class SiteIndex {
      */
     @NotNull
     static SiteIndex of(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file) {
+        return of(load, file, SitePlace.EVERYWHERE);
+    }
+
+    /**
+     * Finds the site at one caret without the sites of the rest of the file.
+     *
+     * @param load the load of the provider call
+     * @param file a file the load read
+     * @param offset the caret, not negative
+     * @return what {@link #at(int)} of the whole index gives
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
+     */
+    @Nullable
+    static Site at(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file, final int offset) {
+        return of(load, file, SitePlace.at(offset)).at(offset);
+    }
+
+    /**
+     * Builds the index of a part of a file.
+     *
+     * @param load the load of the provider call
+     * @param file a file the load read
+     * @param place the part of the file
+     * @return an index with every site of the place
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
+     */
+    @NotNull
+    private static SiteIndex of(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file,
+                                @NotNull final SitePlace place) {
         Objects.requireNonNull(load, "load");
         Objects.requireNonNull(file, "file");
         if (!load.isLoaded()) {
@@ -169,22 +191,22 @@ final class SiteIndex {
         }
         final Cancellation cancellation = load.cancellation();
         final FileEntries entries = load.evaluator().get(XiniModelQueries.FILE_ENTRIES, new FileKey(load.key(), file));
-        final SecretView secrets = SecretView.of(entries, document, cancellation);
-        final Set<Integer> ambiguous = SecretKeyMasking.ambiguousSecretKeys(document.syntax().root(), cancellation);
         final SiteIndex built = build(file, document.unit().id(), document.text().length(), lines(entries),
-                entries.sections(), load.graph().edgesFrom(file), ambiguous, secrets, cancellation);
+                entries.sections(), load.graph().edgesFrom(file), cancellation);
         final List<Site> merged = new ArrayList<>(built.sites);
         final List<Span> symbolReads = new ArrayList<>();
-        final List<Site> scripts = ScriptSites.of(load, file, document, entries, secrets, symbolReads);
+        final List<Site> scripts = ScriptSites.of(load, file, document, entries, symbolReads, place);
         merged.addAll(scripts);
-        merged.addAll(QuantitySites.of(load, file, document, entries, secrets, ambiguous));
-        merged.addAll(annotations(load, file, document, secrets));
-        merged.addAll(DirectiveSites.of(load, file, document, entries, secrets, scripts, symbolReads, cancellation));
+        merged.addAll(QuantitySites.of(load, file, document, entries, place));
+        merged.addAll(EnumValueSites.of(load, file, document, entries, place));
+        merged.addAll(annotations(load, file, document));
+        merged.addAll(DirectiveSites.of(load, file, document, entries, scripts, symbolReads, cancellation));
         if (document.options().docComments()) {
-            merged.addAll(header(file, document, secrets, cancellation));
+            merged.addAll(header(file, document, cancellation));
         }
+        merged.removeIf(site -> !place.covers(site.span()));
         merged.sort(ORDER);
-        return new SiteIndex(List.copyOf(merged), secrets, document);
+        return new SiteIndex(List.copyOf(merged), document);
     }
 
     /**
@@ -192,14 +214,13 @@ final class SiteIndex {
      *
      * @param file the file
      * @param document the parsed file
-     * @param secrets masked ranges of the file
      * @param cancellation request cancellation
      * @return the sites in written order
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @NotNull
     private static List<Site> header(@NotNull final ResourceId file, @NotNull final XiniDocument document,
-                                     @NotNull final SecretView secrets, @NotNull final Cancellation cancellation) {
+                                     @NotNull final Cancellation cancellation) {
         final List<Site> found = new ArrayList<>();
         int count = 0;
         for (final SyntaxNode node : document.syntax().root().descendants()) {
@@ -212,8 +233,7 @@ final class SiteIndex {
             }
             final SyntaxToken name = module ? new ModuleDirectiveView(node).name()
                     : new DefineDirectiveView(node).name();
-            if (name != null && !name.range().isEmpty()
-                    && !secrets.opaque(name.range().start(), name.range().end())) {
+            if (name != null && !name.range().isEmpty()) {
                 found.add(new Site.HeaderName(module, name.text(), Span.of(document.unit().id(), name.range()), file));
             }
         }
@@ -226,15 +246,14 @@ final class SiteIndex {
      * @param load the load of the provider call
      * @param file the file
      * @param document the parsed file
-     * @param secrets masked ranges of the file
      * @return the sites in written order
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @NotNull
     private static List<Site> annotations(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file,
-                                          @NotNull final XiniDocument document, @NotNull final SecretView secrets) {
+                                          @NotNull final XiniDocument document) {
         final List<Site> found = BuiltInSites.annotations(document.syntax().root(),
-                QuantitySites.names(load, file), secrets, file, load.cancellation());
+                QuantitySites.names(load, file), file, load.cancellation());
         final List<TextRange> inactive = file.equals(load.rootFile().resource()) ? InactiveRegions.of(load) : List.of();
         if (found.isEmpty() || inactive.isEmpty()) {
             return found;
@@ -261,8 +280,6 @@ final class SiteIndex {
      * @param declarations visible declarations of the file
      * @param sections section headers of the file
      * @param edges include edges whose includer is the file
-     * @param ambiguous start offsets of key paths recovered from malformed secret entries
-     * @param secrets masked ranges of the file
      * @param cancellation request cancellation
      * @return the index, without a parsed file
      * @throws NullPointerException if an argument is {@code null}
@@ -272,15 +289,12 @@ final class SiteIndex {
     static SiteIndex build(@NotNull final ResourceId file, @NotNull final SourceId unit, final int length,
                            @NotNull final List<Declaration> declarations,
                            @NotNull final List<SectionDeclaration> sections, @NotNull final List<IncludeEdgeInfo> edges,
-                           @NotNull final Set<Integer> ambiguous, @NotNull final SecretView secrets,
                            @NotNull final Cancellation cancellation) {
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(unit, "unit");
         Objects.requireNonNull(declarations, "declarations");
         Objects.requireNonNull(sections, "sections");
         Objects.requireNonNull(edges, "edges");
-        Objects.requireNonNull(ambiguous, "ambiguous");
-        Objects.requireNonNull(secrets, "secrets");
         Objects.requireNonNull(cancellation, "cancellation");
         final List<Site> sites = new ArrayList<>();
         int count = 0;
@@ -289,15 +303,12 @@ final class SiteIndex {
                 cancellation.checkCancelled();
             }
             final Span key = declaration.keySpan();
-            if (!declaration.resource().equals(file) || !inFile(key, unit, length)
-                    || ambiguous.contains(key.start())) {
+            if (!declaration.resource().equals(file) || !inFile(key, unit, length)) {
                 continue;
             }
-            if (!secrets.opaque(key.start(), key.end())) {
-                sites.add(new Site.KeyName(declaration));
-            }
+            sites.add(new Site.KeyName(declaration));
             final Span value = declaration.valueSpan();
-            if (value != null && inFile(value, unit, length) && !secrets.valueOpaque(value.start(), value.end())) {
+            if (value != null && inFile(value, unit, length)) {
                 sites.add(new Site.KeyValue(declaration));
             }
         }
@@ -306,8 +317,7 @@ final class SiteIndex {
                 cancellation.checkCancelled();
             }
             final Span path = section.pathSpan();
-            if (section.resource().equals(file) && inFile(path, unit, length)
-                    && !secrets.opaque(path.start(), path.end())) {
+            if (section.resource().equals(file) && inFile(path, unit, length)) {
                 sites.add(new Site.SectionName(section));
             }
         }
@@ -316,13 +326,12 @@ final class SiteIndex {
                 cancellation.checkCancelled();
             }
             final Span path = edge.directive();
-            if (edge.includer().equals(file) && inFile(path, unit, length)
-                    && !secrets.opaque(path.start(), path.end())) {
+            if (edge.includer().equals(file) && inFile(path, unit, length)) {
                 sites.add(new Site.IncludePath(edge, path));
             }
         }
         sites.sort(ORDER);
-        return new SiteIndex(List.copyOf(sites), secrets, null);
+        return new SiteIndex(List.copyOf(sites), null);
     }
 
     /**
@@ -337,6 +346,49 @@ final class SiteIndex {
     }
 
     /**
+     * Returns the sites that start in a range.
+     *
+     * @param range the range
+     * @return the sites in order
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    List<Site> within(@NotNull final TextRange range) {
+        int low = 0;
+        int high = this.sites.size();
+        while (low < high) {
+            final int middle = low + high >>> 1;
+            if (this.sites.get(middle).span().start() < range.start()) {
+                low = middle + 1;
+            } else {
+                high = middle;
+            }
+        }
+        int end = low;
+        while (end < this.sites.size() && this.sites.get(end).span().start() < range.end()) {
+            end++;
+        }
+        return this.sites.subList(low, end);
+    }
+
+    /**
+     * Reports whether a name is a shorthand, which names a field and a local at once.
+     *
+     * @param name the span of the name
+     * @return whether it is
+     * @since 0.2.0
+     */
+    boolean isShorthand(@NotNull final Span name) {
+        for (final Site site : this.within(name.range())) {
+            if (site instanceof final Site.FieldName field && field.shorthand() && field.span().equals(name)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Reports whether a span is the span of a key, section, item, function,
      * quantity-type or unit name in its declaration.
      *
@@ -345,16 +397,6 @@ final class SiteIndex {
      */
     boolean isName(@NotNull final Span span) {
         return this.names.contains(span);
-    }
-
-    /**
-     * Returns the masked ranges of the file.
-     *
-     * @return the file's secret view
-     */
-    @NotNull
-    SecretView secrets() {
-        return this.secrets;
     }
 
     /**
@@ -390,14 +432,25 @@ final class SiteIndex {
             }
             if (offset < span.end()) {
                 if (inside == null || span.length() < inside.span().length() && !callsKey(site, inside)
-                        || callsKey(inside, site)) {
+                        || callsKey(inside, site) || namesVariant(site, inside)) {
                     inside = site;
                 }
-            } else if (offset == span.end() && touching == null) {
+            } else if (offset == span.end() && (touching == null || namesVariant(site, touching))) {
                 touching = site;
             }
         }
         return inside != null ? inside : touching;
+    }
+
+    /**
+     * Reports whether a site is the variant that the written value of a key names, which answers instead of the value.
+     *
+     * @param site a site
+     * @param value a site that stands before it
+     * @return whether the second site is a value and the first one the variant that is its whole text
+     */
+    private static boolean namesVariant(@NotNull final Site site, @NotNull final Site value) {
+        return site instanceof Site.VariantName && value instanceof Site.KeyValue && site.span().equals(value.span());
     }
 
     /**
@@ -422,7 +475,7 @@ final class SiteIndex {
     /**
      * Returns the site that declares a field, method, variant, local or function of a section.
      *
-     * @param target the identity as {@link XiniReferences#nominal(Site)} gives it, or the path of a
+     * @param target the identity as {@link NameTarget#nominal(Site)} gives it, or the path of a
      *               section function
      * @return the site, or {@code null} when this file does not declare it
      */

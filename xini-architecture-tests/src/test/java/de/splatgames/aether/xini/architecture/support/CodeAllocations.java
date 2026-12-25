@@ -246,7 +246,7 @@ public final class CodeAllocations {
                         range(1_104, 1_108, "types and conversion, quantity types"),
                         range(1_112, 1_117, "types and conversion, quantity types"),
                         range(1_121, 1_130, "types and conversion, quantity types"),
-                        range(1_132, 1_132, "types and conversion, quantity types"),
+                        range(1_132, 1_133, "types and conversion, quantity types"),
                         range(2_812, 2_813, "script language: lexing, names, types, checks")),
                 allocation("model.diagnostic.XiniPathCodes", "model",
                         range(1_201, 1_206, "sections and paths"), range(1_214, 1_214, "sections and paths")),
@@ -299,7 +299,7 @@ public final class CodeAllocations {
                         range(2_208, 2_210, "script language: lexing, names, types, checks"),
                         range(2_211, 2_212, "script language: lexing, names, types, checks"),
                         range(2_300, 2_321, "script language: lexing, names, types, checks"),
-                        range(2_322, 2_324, "script language: lexing, names, types, checks"),
+                        range(2_322, 2_325, "script language: lexing, names, types, checks"),
                         range(2_401, 2_408, "script language: lexing, names, types, checks"),
                         range(2_501, 2_507, "script language: lexing, names, types, checks"),
                         range(2_510, 2_510, "script language: lexing, names, types, checks"),
@@ -334,11 +334,11 @@ public final class CodeAllocations {
                 allocation("isolation.diagnostic.XiniIsolationCodes", "isolation",
                         range(6_000, 6_008, "isolation")),
                 allocation("format.diagnostic.XiniFormatCodes", "format",
-                        range(7_000, 7_007, "formatter")),
+                        range(7_000, 7_008, "formatter")),
                 allocation("cli.diagnostic.XiniCliCodes", "cli",
                         range(7_100, 7_112, "command line"), range(7_150, 7_153, "command line")),
                 allocation("lsp.diagnostic.XiniLspCodes", "lsp",
-                        range(7_200, 7_205, "language server")));
+                        range(7_200, 7_206, "language server")));
     }
 
     /**

@@ -23,6 +23,7 @@ import de.splatgames.aether.nodes.diagnostic.Severity;
 import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.FileRange;
 import de.splatgames.aether.nodes.ide.VfsPath;
+import de.splatgames.aether.nodes.ide.highlight.HighlightKind;
 import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
 import de.splatgames.aether.nodes.pipeline.query.Accumulator;
 import de.splatgames.aether.nodes.source.ResourceId;
@@ -34,8 +35,14 @@ import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
+import de.splatgames.aether.xini.lsp.analysis.ModuleDoors;
+import de.splatgames.aether.xini.lsp.analysis.WrittenTypes;
 import de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad;
+import de.splatgames.aether.xini.lsp.internal.DocLinks;
+import de.splatgames.aether.xini.lsp.internal.DocPage;
+import de.splatgames.aether.xini.lsp.internal.DocSignature;
 import de.splatgames.aether.xini.lsp.internal.LibraryMarkdown;
+import de.splatgames.aether.xini.lsp.internal.StrangerMarkdown;
 import de.splatgames.aether.xini.model.condition.ActiveItems;
 import de.splatgames.aether.xini.model.diagnostic.XiniOverrideCodes;
 import de.splatgames.aether.xini.model.entry.FileEntries;
@@ -51,19 +58,19 @@ import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.KeyRef;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
-import de.splatgames.aether.xini.model.secret.SecretSummaries;
 import de.splatgames.aether.xini.script.ScriptSyntax;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes;
 import de.splatgames.aether.xini.script.name.ConfigurationTarget;
 import de.splatgames.aether.xini.script.name.ItemKind;
-import de.splatgames.aether.xini.script.name.KeyDefinition;
 import de.splatgames.aether.xini.script.name.ScriptItems;
+import de.splatgames.aether.xini.script.name.ScriptModuleNames;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.BuiltinDeclaration;
-import de.splatgames.aether.xini.script.type.CheckType;
+import de.splatgames.aether.xini.script.type.BuiltinSignatures;
 import de.splatgames.aether.xini.script.type.FunctionSignature;
 import de.splatgames.aether.xini.script.type.TypeTable;
+import de.splatgames.aether.xini.syntax.diagnostic.MissingPieces;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.item.FunctionItemView;
 import org.jetbrains.annotations.NotNull;
@@ -85,10 +92,9 @@ import java.util.function.Function;
  * One load of a provider call with the site indexes of the files it read.
  *
  * <p>Indexes are built lazily per file and kept with the model load, so a later request on unchanged files finds them
- * again; a caller closes the load when its call ends. Every range this type hands out passes the secret
- * view of its file: a target is either a name site of its file or the start of a whole file, so no response points
- * into a masked range. Included files are never parsed by the host; their ranges are located through the model's own
- * text, which {@link XiniEditorLoad#locate(Span)} enters into the host's source map.
+ * again; a caller closes the load when its call ends. Every range that this type hands out is a name site of its file
+ * or the start of a whole file. Included files are never parsed by the host; their ranges are located through the
+ * model's own text, which {@link XiniEditorLoad#locate(Span)} enters into the host's source map.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -142,7 +148,18 @@ final class NavigationLoad implements AutoCloseable {
     static NavigationLoad open(@NotNull final FeatureContext context) {
         Objects.requireNonNull(context, "context");
         context.cancellation().checkCancelled();
-        final XiniEditorLoad load = XiniEditorLoad.openShared(context, context.path());
+        return own(context, XiniEditorLoad.openForHelp(context));
+    }
+
+    /**
+     * Takes a load of the context's own document.
+     *
+     * @param context the feature context of the provider call
+     * @param load the open load, closed when it does not serve
+     * @return the load, or {@code null} when the document does not resolve or the model did not read it
+     */
+    @Nullable
+    private static NavigationLoad own(@NotNull final FeatureContext context, @NotNull final XiniEditorLoad load) {
         final ResourceId document = load.document();
         if (!load.isLoaded() || document == null) {
             load.close();
@@ -173,7 +190,40 @@ final class NavigationLoad implements AutoCloseable {
         Objects.requireNonNull(context, "context");
         Objects.requireNonNull(root, "root");
         context.cancellation().checkCancelled();
-        final XiniEditorLoad load = XiniEditorLoad.openShared(context, root);
+        return other(context, XiniEditorLoad.openForHelp(context, root));
+    }
+
+    /**
+     * Opens the load that a root would have if some of its files had another text.
+     *
+     * <p>Sites and diagnostics can be read from it, but no range: its spans count in the other texts.
+     *
+     * @param context the feature context of the provider call
+     * @param root the root of the load
+     * @param texts the texts to read in the place of what the host has, by file
+     * @return the load, or {@code null} when a path does not resolve or the model did not read the root
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
+     */
+    @Nullable
+    static NavigationLoad openEdited(@NotNull final FeatureContext context, @NotNull final VfsPath root,
+                                     @NotNull final Map<ResourceId, String> texts) {
+        Objects.requireNonNull(context, "context");
+        Objects.requireNonNull(root, "root");
+        context.cancellation().checkCancelled();
+        return other(context, XiniEditorLoad.openEdited(context, root, texts));
+    }
+
+    /**
+     * Takes a load whose root need not be the context's own document.
+     *
+     * @param context the feature context of the provider call
+     * @param load the open load, closed when it does not serve
+     * @return the load, or {@code null} when a path does not resolve or the model did not read the root
+     */
+    @Nullable
+    private static NavigationLoad other(@NotNull final FeatureContext context, @NotNull final XiniEditorLoad load) {
         final ResourceId document = load.document();
         if (!load.isLoaded() || document == null) {
             load.close();
@@ -190,6 +240,31 @@ final class NavigationLoad implements AutoCloseable {
     @NotNull
     Cancellation cancellation() {
         return this.context.cancellation();
+    }
+
+    /**
+     * Returns the context of the provider call.
+     *
+     * @return the context
+     * @since 0.2.0
+     */
+    @NotNull
+    FeatureContext context() {
+        return this.context;
+    }
+
+    /**
+     * Returns the text of a place.
+     *
+     * @param file a file of this load
+     * @param span the place, in the text that this load reads
+     * @return the text as written, empty when the load does not hold the file
+     * @since 0.2.0
+     */
+    @NotNull
+    String text(@NotNull final ResourceId file, @NotNull final Span span) {
+        final XiniDocument document = this.load.graph().find(file);
+        return document == null ? "" : document.text().substring(span.start(), span.end());
     }
 
     /**
@@ -245,41 +320,6 @@ final class NavigationLoad implements AutoCloseable {
     }
 
     /**
-     * Returns the secret values of the load, collecting them on first use.
-     *
-     * @return the texts that no documentation may show
-     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
-     */
-    @NotNull
-    SecretTexts secretTexts() {
-        SecretTexts texts = this.indexes.secrets;
-        if (texts == null) {
-            texts = SecretTexts.of(this.load);
-            this.indexes.secrets = texts;
-        }
-        return texts;
-    }
-
-    /**
-     * Replaces the documentation of a field or variant that repeats a secret value of the load.
-     *
-     * @param documentation the documentation as written, or {@code null}
-     * @return the text to show, or {@code null} for none
-     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
-     */
-    @Nullable
-    private String masked(@Nullable final String documentation) {
-        if (documentation == null) {
-            return null;
-        }
-        final SecretTexts secrets = this.secretTexts();
-        if (!secrets.isComplete()) {
-            return null;
-        }
-        return secrets.repeats(documentation, false, this.cancellation()) ? SecretTexts.NOTE : documentation;
-    }
-
-    /**
      * Ends the use of the load.
      */
     @Override
@@ -295,7 +335,44 @@ final class NavigationLoad implements AutoCloseable {
      */
     @Nullable
     Site siteAt(final int offset) {
-        return this.index(this.document).at(offset);
+        final SiteIndex index = this.indexes.sites.get(this.document);
+        final Site site = index != null ? index.at(offset) : SiteIndex.at(this.load, this.document, offset);
+        return site != null ? site : DocReferences.at(this, this.document, offset);
+    }
+
+    /**
+     * Finds the site at an offset of a file, without the names in its comments.
+     *
+     * @param file a file of the load
+     * @param offset UTF-16 offset in the file
+     * @return the site, or {@code null} when none is there
+     * @since 0.2.0
+     */
+    @Nullable
+    Site siteIn(@NotNull final ResourceId file, final int offset) {
+        final SiteIndex index = this.indexes.sites.get(file);
+        return index != null ? index.at(offset) : SiteIndex.at(this.load, file, offset);
+    }
+
+    /**
+     * Returns what the documentation comments of a file refer to, reading them on first use.
+     *
+     * <p>They are no sites of the index, as they do nothing in the file: a name that only a comment mentions is unused.
+     *
+     * @param file a file of the load
+     * @return the sites in written order, empty when the load did not read the file
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    List<Site> mentions(@NotNull final ResourceId file) {
+        List<Site> mentions = this.indexes.mentions.get(file);
+        if (mentions == null) {
+            mentions = DocReferences.of(this, file).stream().flatMap(mention -> mention.sites().stream()).toList();
+            this.indexes.mentions.put(file, mentions);
+        }
+        return mentions;
     }
 
     /**
@@ -358,30 +435,6 @@ final class NavigationLoad implements AutoCloseable {
     }
 
     /**
-     * Reports whether a name of a file can be the rest of a secret value.
-     *
-     * <p>In a file with a syntax error an open quote or bracket can swallow a {@code secret} modifier, and a part of
-     * the value then stands where a key is expected. No token of the file tells, so the rule of
-     * {@link SecretSummaries#mayHoldSecret} decides.
-     *
-     * @param file a file of the load
-     * @return whether no name of the file may be shown; {@code false} when the load did not read the file
-     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
-     */
-    boolean hidesNames(@NotNull final ResourceId file) {
-        Boolean hidden = this.indexes.hidden.get(file);
-        if (hidden == null) {
-            final XiniDocument read = this.load.graph().find(file);
-            final List<Diagnostic> errors = read == null ? List.of()
-                    : BrokenElements.syntaxErrors(this.load, file, read);
-            hidden = !errors.isEmpty()
-                    && SecretSummaries.mayHoldSecret(read.text(), DiagnosticList.of(errors), this.cancellation());
-            this.indexes.hidden.put(file, hidden);
-        }
-        return hidden;
-    }
-
-    /**
      * Locates the start of a file of the load.
      *
      * @param file a file of the load
@@ -391,6 +444,33 @@ final class NavigationLoad implements AutoCloseable {
     FileRange start(@NotNull final ResourceId file) {
         final XiniDocument target = this.load.graph().find(file);
         return target == null ? null : this.load.locate(Span.empty(target.unit().id(), 0));
+    }
+
+    /**
+     * Locates the script block around a name.
+     *
+     * @param file the file that holds the name
+     * @param name the span of the name
+     * @return the host range of the word {@code script}, or {@code null} when no block is around the name or the word
+     *         cannot be placed
+     */
+    @Nullable
+    FileRange script(@NotNull final ResourceId file, @NotNull final Span name) {
+        final XiniDocument read = this.index(file).document();
+        if (read == null || name.end() > read.syntax().root().range().end()) {
+            return null;
+        }
+        final SyntaxToken token = read.syntax().root().tokenAtOffset(name.start()).preferRight();
+        if (token == null) {
+            return null;
+        }
+        for (final SyntaxNode node : token.ancestors()) {
+            if (node.kind().equals(XiniKind.SCRIPT_BLOCK.kind())) {
+                final int start = node.range().start();
+                return this.load.locate(new Span(name.unit(), start, start + "script".length()));
+            }
+        }
+        return null;
     }
 
     /**
@@ -417,6 +497,55 @@ final class NavigationLoad implements AutoCloseable {
     List<Declaration> locals(@NotNull final XiniPath path) {
         return this.load.evaluator().get(XiniModelQueries.DECLARATION_CHAIN, new KeyRef(this.load.key(), path))
                 .locals();
+    }
+
+    /**
+     * Returns the name that the header of a file gives its module.
+     *
+     * @param file a file, or {@code null}
+     * @return the name, or {@code null} when the header gives none or the load does not read the file
+     */
+    @Nullable
+    String moduleName(@Nullable final ResourceId file) {
+        if (file == null || this.load.graph().find(file) == null) {
+            return null;
+        }
+        final ModuleName name = this.load.evaluator().get(XiniModelQueries.HEADER, new FileKey(this.load.key(), file))
+                .moduleName();
+        return name == null ? null : name.toString();
+    }
+
+    /**
+     * Reports whether a file is a module, or none, under every condition.
+     *
+     * <p>Without a module {@code pub} means nothing, but a {@code #module} line in an inactive branch can give the file
+     * one with other symbols.
+     *
+     * @param file the file
+     * @return whether the load reads the file and its header names a module or holds no such line at all
+     */
+    boolean isModuleKnown(@NotNull final ResourceId file) {
+        final XiniDocument document = this.load.graph().find(file);
+        return document != null && (this.moduleName(file) != null || !document.text().contains("#module"));
+    }
+
+    /**
+     * Reports whether only its own file can use an item.
+     *
+     * @param item an item
+     * @return whether its declaration is read and no {@code pub} can count under any condition
+     */
+    boolean isPrivate(@NotNull final XiniSymbol.Item item) {
+        if (!this.isModuleKnown(item.file())) {
+            return false;
+        }
+        for (final ScriptItems.Declaration declaration : this.load.evaluator()
+                .get(XiniScriptQueries.SCRIPT_ITEMS, new FileKey(this.load.key(), item.file())).declarations()) {
+            if (declaration.symbol().equals(item)) {
+                return !declaration.isPublic();
+            }
+        }
+        return false;
     }
 
     /**
@@ -625,32 +754,17 @@ final class NavigationLoad implements AutoCloseable {
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @NotNull
-    private DiagnosticList diagnostics() {
+    DiagnosticList diagnostics() {
         DiagnosticList diagnostics = this.indexes.diagnostics;
         if (diagnostics == null) {
             final Set<Diagnostic> collected = new LinkedHashSet<>(this.load.evaluator()
                     .accumulated(XiniModelQueries.MODEL_CHECK, this.load.key(), Accumulator.DIAGNOSTICS));
             collected.addAll(this.load.evaluator()
                     .accumulated(XiniScriptQueries.SCRIPT_CHECK, this.load.key(), Accumulator.DIAGNOSTICS));
-            diagnostics = DiagnosticList.of(new ArrayList<>(collected));
+            diagnostics = DiagnosticList.of(collected.stream().map(MissingPieces::atLineEnd).toList());
             this.indexes.diagnostics = diagnostics;
         }
         return diagnostics;
-    }
-
-    /**
-     * Reports whether the load may hold a secret that nothing marks, by the rule that shortens the diagnostics.
-     *
-     * @return whether a value of the load may be such a secret
-     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
-     */
-    boolean mayHoldSecret() {
-        Boolean possible = this.indexes.possibleSecret;
-        if (possible == null) {
-            possible = SecretSummaries.summarise(this.load.graph(), this.diagnostics(), this.cancellation());
-            this.indexes.possibleSecret = possible;
-        }
-        return possible;
     }
 
     /**
@@ -791,23 +905,6 @@ final class NavigationLoad implements AutoCloseable {
     }
 
     /**
-     * Returns the hover text of a section function: its type and its place.
-     *
-     * @param path the path of the function
-     * @param declaration the site that declares it
-     * @return the text, or {@code null} when the document is not loaded
-     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
-     */
-    @Nullable
-    String functionHover(@NotNull final XiniPath path, @NotNull final Site declaration) {
-        final Integer line = this.line(declaration.file(), declaration.span());
-        final CheckType type = this.load.evaluator().get(XiniScriptQueries.KEY_FACTS,
-                new KeyDefinition(new FileKey(this.load.key(), declaration.file()), path)).type();
-        return line == null ? null : HoverText.item("function", path.toString(),
-                type.hasError() ? null : type.name(), declaration.file(), line);
-    }
-
-    /**
      * Returns the site that declares the field, method, variant or local that a site names.
      *
      * @param site the site of the name
@@ -823,19 +920,33 @@ final class NavigationLoad implements AutoCloseable {
             case Site.LocalName local -> local.file();
             default -> null;
         };
-        final Object target = owner == null ? null : XiniReferences.nominal(site);
-        return target == null ? null : this.index(owner).declared(target);
+        final Object target = owner == null ? null : NameTarget.nominal(site);
+        if (target == null) {
+            return null;
+        }
+        final Site found = this.index(owner).declared(target);
+        if (found != null || !(site instanceof Site.MethodName)) {
+            return found;
+        }
+        // an impl block in another file of the module declares methods of the type too
+        for (final ResourceId sibling : ModuleDoors.siblings(this.load, owner)) {
+            final Site other = this.index(sibling).declared(target);
+            if (other != null) {
+                return other;
+            }
+        }
+        return null;
     }
 
     /**
-     * Returns the hover text of a field: its type, the struct or variant around it, its documentation and its place.
+     * Describes a field: its type, the struct or variant around it, its documentation and its place.
      *
      * @param field the site of the field's name
      * @return the text, or {@code null} when no loaded file declares the field
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @Nullable
-    String fieldHover(@NotNull final Site.FieldName field) {
+    DocPage fieldHover(@NotNull final Site.FieldName field) {
         final TypeTable types = this.types();
         final String owner = ScriptSites.nameOf(this.load, field.owner());
         final List<TypeTable.Field> fields;
@@ -857,22 +968,25 @@ final class NavigationLoad implements AutoCloseable {
         }
         for (final TypeTable.Field candidate : fields) {
             if (candidate.name().equals(field.name())) {
-                return HoverText.field(field, owner, candidate.type().name(),
-                        this.masked(((Site.FieldName) declaration).documentation()), line);
+                return this.noted(new HoverPages(this).member(DocPage.Kind.FIELD, field.name(),
+                                XiniSemanticTokens.FIELD, WrittenTypes.at(": " + candidate.type().name(),
+                                        this.text(declaration.file()), declaration.span().end()),
+                                field.variant() == null ? owner : owner + "::" + field.variant(), declaration.file(),
+                                declaration.span()), ((Site.FieldName) declaration).documentation(), declaration);
             }
         }
         return null;
     }
 
     /**
-     * Returns the hover text of an enum variant: the variant with its payload and documentation, and its enum.
+     * Describes an enum variant: the variant with its payload and documentation, and its enum.
      *
      * @param variant the site of the variant's name
      * @return the text, or {@code null} when no loaded file declares the variant
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @Nullable
-    String variantHover(@NotNull final Site.VariantName variant) {
+    DocPage variantHover(@NotNull final Site.VariantName variant) {
         final TypeTable.EnumType type = this.types().enumType(variant.item());
         final String owner = ScriptSites.nameOf(this.load, variant.item());
         final Site declaration = this.declared(variant);
@@ -882,11 +996,32 @@ final class NavigationLoad implements AutoCloseable {
         }
         for (final TypeTable.Variant candidate : type.variants()) {
             if (candidate.name().equals(variant.name())) {
-                return HoverText.variant(owner + "::" + candidate.name() + payload(candidate), owner,
-                        this.masked(this.variantDocumentation(declaration)), declaration.file(), line);
+                return this.noted(new HoverPages(this).member(DocPage.Kind.VARIANT, candidate.name(),
+                        HighlightKind.ENUM_MEMBER, WrittenTypes.at(payload(candidate),
+                        this.text(declaration.file()), declaration.span().end()), owner, declaration.file(),
+                        declaration.span()), this.variantDocumentation(declaration), declaration);
             }
         }
         return this.itemHover(variant.item());
+    }
+
+    /**
+     * Adds the documentation of a member to its page.
+     *
+     * @param page the page
+     * @param documentation the text of the comment, or {@code null} without one
+     * @param declaration the site that declares the member
+     * @return the page, with the text if there is one
+     */
+    @NotNull
+    private DocPage noted(@NotNull final DocPage page, @Nullable final String documentation,
+                          @NotNull final Site declaration) {
+        if (documentation == null) {
+            return page;
+        }
+        final DocLinks links = DocReferences.links(this, declaration.file(), declaration.span());
+        return page.withText(StrangerMarkdown.description(documentation, links),
+                StrangerMarkdown.line(documentation, links));
     }
 
     /**
@@ -896,7 +1031,7 @@ final class NavigationLoad implements AutoCloseable {
      * @return the empty text, the types in parentheses or the fields in braces
      */
     @NotNull
-    private static String payload(@NotNull final TypeTable.Variant variant) {
+    static String payload(@NotNull final TypeTable.Variant variant) {
         final List<String> parts = new ArrayList<>();
         for (final TypeTable.Field field : variant.fields()) {
             parts.add(variant.form() == TypeTable.Form.STRUCT ? field.name() + ": " + field.type().name()
@@ -927,21 +1062,21 @@ final class NavigationLoad implements AutoCloseable {
     }
 
     /**
-     * Returns the hover text of a method or associated function: its signature and its place.
+     * Describes a method or associated function: its signature and its place.
      *
      * @param method the site of the name
      * @return the text, or {@code null} when no loaded file declares the method
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @Nullable
-    String methodHover(@NotNull final Site.MethodName method) {
+    DocPage methodHover(@NotNull final Site.MethodName method) {
         final TypeTable.MethodType type = this.types().method(method.owner(), method.name());
         final String owner = ScriptSites.nameOf(this.load, method.owner());
         final Site declaration = this.declared(method);
         final Integer line = declaration == null ? null : this.line(declaration.file(), declaration.span());
         return type == null || owner == null || line == null ? null
-                : HoverText.item(type.hasSelf() ? "method" : "associated function", owner + "::" + method.name(),
-                type.signature().toString(), declaration.file(), line);
+                : new HoverPages(this).item(DocPage.Kind.METHOD, type.signature().toString(), owner,
+                declaration.file(), declaration.span());
     }
 
     /**
@@ -965,6 +1100,18 @@ final class NavigationLoad implements AutoCloseable {
         final XiniDocument read = this.load.graph().find(site.file());
         return read == null || site.span().end() > read.text().length() ? ""
                 : read.text().substring(site.span().start(), site.span().end());
+    }
+
+    /**
+     * Returns the text of a file.
+     *
+     * @param file the file
+     * @return the text, empty when the load did not read the file
+     */
+    @NotNull
+    String text(@NotNull final ResourceId file) {
+        final XiniDocument read = this.load.graph().find(file);
+        return read == null ? "" : read.text();
     }
 
     /**
@@ -1022,51 +1169,86 @@ final class NavigationLoad implements AutoCloseable {
     }
 
     /**
-     * Builds the hover of a declaration of the standard library as Markdown: its head as declared, its documentation
-     * and the version that added it.
+     * Describes a declaration of the standard library: its head as declared, its documentation and the version that
+     * added it.
      *
+     * @param context context of the request
      * @param declaration the declaration
      * @param minor the minor version of the language that added it
-     * @return the hover text, or {@code null} when the library has no such part
+     * @return the page, or {@code null} when the library has no such part
      */
     @Nullable
-    static String libraryHover(@NotNull final BuiltinDeclaration declaration, final int minor) {
+    static DocPage libraryHover(@NotNull final FeatureContext context,
+                                @NotNull final BuiltinDeclaration declaration, final int minor) {
         final LibraryPart part = LibraryTexts.find(declaration.source());
-        return part == null ? null : LibraryMarkdown.hover(LibraryDoc.head(part.text(), declaration.range()),
-                LibraryDoc.of(part.text(), declaration.range()), minor, declaration.source());
+        if (part == null) {
+            return null;
+        }
+        final String head = LibraryDoc.head(part.text(), declaration.range());
+        return LibraryMarkdown.page(kind(head), head, LibraryDoc.of(part.text(), declaration.range()), minor,
+                declaration.source(), HoverPages.place(context, declaration), name -> {
+                    final BuiltinDeclaration type = BuiltinSignatures.standard().typeDeclaration(name);
+                    return type == null ? null : HoverPages.place(context, type);
+                }, DeclarationLinks.shipped(context, declaration.source()));
     }
 
     /**
-     * Builds the hover of a module of the standard library as Markdown: its header line, the documentation of its file
-     * and the version that added it.
+     * Finds what a declaration of the library declares.
      *
+     * @param head the declaration without its body
+     * @return its kind
+     */
+    @NotNull
+    static DocPage.Kind kind(@NotNull final String head) {
+        final String declared = head.startsWith("pub ") ? head.substring(4).stripLeading() : head;
+        return declared.startsWith("const ") ? DocPage.Kind.CONSTANT
+                : declared.startsWith("enum ") ? DocPage.Kind.ENUM
+                : declared.startsWith("struct ") ? DocPage.Kind.STRUCT
+                : declared.startsWith("type ") ? DocPage.Kind.TYPE
+                : declared.contains("(self") || declared.contains("(mut self") ? DocPage.Kind.METHOD
+                : DocPage.Kind.FUNCTION;
+    }
+
+    /**
+     * Describes a module of the standard library: its header line, the documentation of its {@code module.xini} and the
+     * version that added it.
+     *
+     * <p>The prelude is named {@value ScriptModuleNames#PRELUDE} everywhere, a capability module by its bare name such
+     * as {@code clock}. The page has the name of the module as its place and not the address of the file.
+     *
+     * @param context context of the request
      * @param part the module name under the caret
-     * @return the hover text, or {@code null} when the name is no library module of a single file, or stands in a
-     *         {@code use} declaration, which never names one
+     * @return the page, or {@code null} when the name is no library module, or is a bare name in a {@code use}
+     *         declaration, which names a file that is loaded
      */
     @Nullable
-    static String libraryModuleHover(@NotNull final Site.ModulePart part) {
-        if (part.target() != null || part.imported() || ModuleName.check(part.module()) != null) {
+    static DocPage libraryModuleHover(@NotNull final FeatureContext context,
+                                      @NotNull final Site.ModulePart part) {
+        final boolean prelude = ScriptModuleNames.isPrelude(part.module());
+        if (part.target() != null || !prelude && (part.imported() || part.module().equals("prelude")
+                || ModuleName.check(part.module()) != null)) {
             return null;
         }
+        final String module = "xini:" + (prelude ? "prelude" : part.module());
         for (final LibraryPart text : LibraryTexts.parts()) {
-            if (text.resource().canonical().equals("xini:" + part.module())) {
-                return LibraryMarkdown.hover("#module xini." + text.module(), LibraryDoc.file(text.text()),
-                        LibraryTexts.moduleMinor(text), text.resource());
+            if (text.resource().canonical().equals(module + "/module")) {
+                return LibraryMarkdown.page(DocPage.Kind.MODULE, "#module xini." + text.module(),
+                        LibraryDoc.file(text.text()), LibraryTexts.moduleMinor(text), ResourceId.parse(module), null,
+                        DocSignature.NO_PLACES, DeclarationLinks.shipped(context, text.resource()));
             }
         }
         return null;
     }
 
     /**
-     * Builds the hover of a script item: what it is, its signature when it is a function, and where it is declared.
+     * Describes a script item: its signature when it is a function, otherwise its declaration, and its place.
      *
      * @param item the item
-     * @return the hover text, or {@code null} when the declaration is not found
+     * @return the page, or {@code null} when the declaration is not found
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @Nullable
-    String itemHover(@NotNull final XiniSymbol.Item item) {
+    DocPage itemHover(@NotNull final XiniSymbol.Item item) {
         final ScriptItems.Declaration declaration = this.declaration(item);
         final XiniDocument file = this.load.graph().find(item.file());
         final String name = ScriptSites.nameOf(this.load, item);
@@ -1076,9 +1258,15 @@ final class NavigationLoad implements AutoCloseable {
         final FunctionSignature signature = item.kind() == ItemKind.FN || item.kind() == ItemKind.EXTERN_FN
                 ? this.types().signature(item)
                 : null;
-        final int line = file.unit().text().lines().lineOf(declaration.nameSpan().start()) + 1;
-        return HoverText.item(item.kind().phrase(), name,
-                signature == null ? null : signature.toString(), item.file(), line);
+        final String head = signature != null ? signature.toString()
+                : HoverPages.head(file.text(), TextRange.of(declaration.span().start(), declaration.span().end()));
+        return new HoverPages(this).item(switch (item.kind()) {
+            case CONST -> DocPage.Kind.CONSTANT;
+            case STRUCT -> DocPage.Kind.STRUCT;
+            case ENUM -> DocPage.Kind.ENUM;
+            case TYPE_ALIAS -> DocPage.Kind.TYPE;
+            default -> DocPage.Kind.FUNCTION;
+        }, head.isEmpty() ? name : head, null, item.file(), declaration.nameSpan());
     }
 
     /**
@@ -1116,25 +1304,14 @@ final class NavigationLoad implements AutoCloseable {
         private final Map<ResourceId, BrokenElements> broken = new HashMap<>();
 
         /**
-         * Whether the names of a file may not be shown, by file.
+         * What the documentation comments refer to, by file.
          */
-        private final Map<ResourceId, Boolean> hidden = new HashMap<>();
+        private final Map<ResourceId, List<Site>> mentions = new HashMap<>();
 
         /**
          * What the load reports.
          */
         private DiagnosticList diagnostics;
-
-        /**
-         * Whether the load may hold a secret that nothing marks.
-         */
-        private Boolean possibleSecret;
-
-        /**
-         * The secret values of all files, or {@code null} until they are asked for.
-         */
-        @Nullable
-        private SecretTexts secrets;
 
         /**
          * Creates an empty set of indexes.

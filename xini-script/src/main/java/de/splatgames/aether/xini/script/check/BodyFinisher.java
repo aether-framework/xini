@@ -17,6 +17,8 @@
 package de.splatgames.aether.xini.script.check;
 
 import de.splatgames.aether.nodes.control.Budget;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.model.value.Conformance;
 import de.splatgames.aether.xini.model.value.XiniValue;
@@ -36,6 +38,7 @@ import de.splatgames.aether.xini.script.type.TypeMembers;
 import de.splatgames.aether.xini.script.type.TypeRules;
 import de.splatgames.aether.xini.script.type.TypeTable;
 import de.splatgames.aether.xini.script.type.TypeVerdict;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -105,6 +108,10 @@ final class BodyFinisher {
      * Whether a local at a place is reported when it hides a check function.
      */
     @NotNull private final Predicate<Span> reportsHidden;
+    /**
+     * Whether an item that the file sees has a name.
+     */
+    @NotNull private final Predicate<String> isItem;
 
     /**
      * Stores the state of the checking pass.
@@ -118,13 +125,14 @@ final class BodyFinisher {
      * @param matches check of the arms of a {@code match} and of patterns that have to match always
      * @param budget budget charged per rebuilt node
      * @param reportsHidden whether a local at a place is reported when it hides a check function
+     * @param isItem whether an item that the file sees has a name
      * @throws NullPointerException if an argument is {@code null}
      */
     BodyFinisher(@NotNull final Inference inference, @NotNull final CheckReports reports,
                  @NotNull final LocalScopes scopes, @NotNull final List<Deferred> deferred,
                  @NotNull final List<Draft> discarded, @NotNull final TypeMembers members,
                  @NotNull final MatchChecker matches, @NotNull final Budget budget,
-                 @NotNull final Predicate<Span> reportsHidden) {
+                 @NotNull final Predicate<Span> reportsHidden, @NotNull final Predicate<String> isItem) {
         this.inference = Objects.requireNonNull(inference, "inference");
         this.reports = Objects.requireNonNull(reports, "reports");
         this.scopes = Objects.requireNonNull(scopes, "scopes");
@@ -134,6 +142,29 @@ final class BodyFinisher {
         this.matches = Objects.requireNonNull(matches, "matches");
         this.budget = Objects.requireNonNull(budget, "budget");
         this.reportsHidden = Objects.requireNonNull(reportsHidden, "reportsHidden");
+        this.isItem = Objects.requireNonNull(isItem, "isItem");
+    }
+
+    /**
+     * Builds the change that marks a local as unused on purpose.
+     *
+     * @param binding the local that nothing reads
+     * @return the change, or {@code null} if the new name could mean something else or stands at several places
+     */
+    @Nullable
+    private Suggestion marked(@NotNull final LocalScopes.Binding binding) {
+        final String name = binding.id().name();
+        final Span span = binding.span();
+        if (binding.renaming() == LocalScopes.Renaming.NONE || span.end() - span.start() != name.length()) {
+            return null;
+        }
+        final boolean field = binding.renaming() == LocalScopes.Renaming.FIELD;
+        final String text = field ? name + ": _" : "_" + name;
+        if (!field && (this.isItem.test(text)
+                || this.scopes.bindings().stream().anyMatch(other -> other.id().name().equals(text)))) {
+            return null;
+        }
+        return TextFixes.likely("Change to `" + text + "`", TextEdit.replace(span, text));
     }
 
     /**
@@ -177,13 +208,14 @@ final class BodyFinisher {
         for (final LocalScopes.Binding binding : this.scopes.bindings()) {
             this.budget.step();
             if (this.inference.claimUnsolved(binding.type())) {
-                this.reports.cannotInfer(binding.span(), binding.id().name());
+                this.reports.cannotInfer(binding.span(), binding.id().name(), binding.takesType()
+                        ? CheckReports.TYPE_AFTER_NAME : CheckReports.TYPE_AT_DECLARATION);
             }
         }
         for (final Inference.Site site : this.inference.sites()) {
             this.budget.step();
             if (this.inference.claimUnsolved(site)) {
-                this.reports.cannotInfer(site.span(), site.name());
+                this.reports.cannotInfer(site.span(), null, CheckReports.TYPE_IN_VARIABLE);
             }
         }
         for (final Draft statement : this.discarded) {
@@ -191,7 +223,7 @@ final class BodyFinisher {
             final CheckType type = this.inference.resolve(statement.children.getFirst().type);
             if (type.form() != CheckType.Form.UNIT && type.form() != CheckType.Form.NEVER && !type.hasError()
                     && type.isResolved()) {
-                this.reports.unused(statement.span, "value");
+                this.reports.unused(statement.span, "this value");
             }
         }
         for (final LocalScopes.Shadow shadow : this.scopes.shadows()) {
@@ -206,7 +238,8 @@ final class BodyFinisher {
         for (final LocalScopes.Binding binding : this.scopes.bindings()) {
             this.budget.step();
             if (!binding.parameter() && binding.reads() == 0 && !binding.id().name().startsWith("_")) {
-                this.reports.unusedVariable(binding.span(), binding.id().name());
+                this.reports.unusedVariable(binding.span(), binding.id().name(),
+                        this.reports.showsHelp() ? this.marked(binding) : null);
             }
             if (PreludeNames.isCheckFunction(binding.id().name()) && this.reportsHidden.test(binding.span())) {
                 this.reports.checkFunctionHidden(binding.span(), binding.id().name());
@@ -282,7 +315,7 @@ final class BodyFinisher {
             case FLOAT_EQUALITY -> {
                 if (OperatorRules.isFloat(type)) {
                     this.reports.floatEquality(check.span(),
-                            Objects.requireNonNull(check.binary(), "binary").symbol());
+                            Objects.requireNonNull(check.binary(), "binary").symbol(), this.inference.show(type));
                 }
             }
             case MAP_KEY -> {
@@ -306,7 +339,7 @@ final class BodyFinisher {
             }
             case RANGE_PATTERN -> {
                 if (type.form() != CheckType.Form.NEVER && !isRangeable(type)) {
-                    this.reports.patternType(check.span(), this.inference.show(type), "range");
+                    this.reports.rangePattern(check.span(), this.inference.show(type));
                 }
             }
             case BOUND -> {

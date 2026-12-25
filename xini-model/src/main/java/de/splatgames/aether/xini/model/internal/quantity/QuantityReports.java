@@ -19,12 +19,15 @@ package de.splatgames.aether.xini.model.internal.quantity;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.model.condition.XiniSymbols;
 import de.splatgames.aether.xini.model.diagnostic.XiniPreprocessCodes;
 import de.splatgames.aether.xini.model.diagnostic.XiniTypeCodes;
 import de.splatgames.aether.xini.model.internal.entry.ModelReports;
 import de.splatgames.aether.xini.model.internal.entry.TypeAnnotations;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -106,6 +109,29 @@ final class QuantityReports {
                                 Arg.type("name", ModelReports.bounded(Objects.requireNonNull(name, "name")))))
                 .primary(Objects.requireNonNull(span, "span"), null)
                 .secondary(Objects.requireNonNull(first, "first"), "first declared here")
+                .build());
+    }
+
+    /**
+     * Reports a declaration whose name an earlier file of the same module already declares.
+     *
+     * @param diagnostics active collector
+     * @param span later declaration-name span
+     * @param first declaration-name span in the earlier file
+     * @param name normalized quantity name
+     * @param module module name of both files
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    static void declaredInModule(@NotNull final Diagnostics diagnostics, @NotNull final Span span,
+                                 @NotNull final Span first, @NotNull final String name, @NotNull final String module) {
+        Objects.requireNonNull(diagnostics, "diagnostics");
+        diagnostics.emit(Diagnostic.builder(XiniTypeCodes.QUANTITY_DECLARED_IN_MODULE,
+                        XiniTypeCodes.QUANTITY_DECLARED_IN_MODULE.message(
+                                Arg.type("name", ModelReports.bounded(Objects.requireNonNull(name, "name"))),
+                                Arg.code("module", ModelReports.bounded(Objects.requireNonNull(module, "module")))))
+                .primary(Objects.requireNonNull(span, "span"), null)
+                .secondary(Objects.requireNonNull(first, "first"), "first declared here")
+                .help("the files of a module share one namespace; rename one of the types")
                 .build());
     }
 
@@ -265,11 +291,17 @@ final class QuantityReports {
      * Warns that a unit declaration carries {@code pub} in a file without a module name.
      *
      * @param diagnostics active collector
-     * @param span span of the {@code pub} keyword
+     * @param pub the {@code pub} keyword
      * @throws NullPointerException if an argument is {@code null}
      */
-    static void pubWithoutModule(@NotNull final Diagnostics diagnostics, @NotNull final Span span) {
+    static void pubWithoutModule(@NotNull final Diagnostics diagnostics, @NotNull final SyntaxToken pub) {
         Objects.requireNonNull(diagnostics, "diagnostics");
-        diagnostics.report(XiniTypeCodes.PUB_WITHOUT_MODULE, Objects.requireNonNull(span, "span"));
+        final Diagnostic.Builder builder = Diagnostic.builder(XiniTypeCodes.PUB_WITHOUT_MODULE,
+                XiniTypeCodes.PUB_WITHOUT_MODULE.message()).primary(pub.span(), null);
+        final TextEdit edit = TextFixes.without(pub);
+        if (edit != null) {
+            final Diagnostic.Builder _ = builder.suggest(TextFixes.likely("Remove `pub`", edit));
+        }
+        diagnostics.emit(builder.build());
     }
 }

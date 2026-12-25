@@ -1,4 +1,4 @@
-error[XINI2311]: cannot assign to `x`: it is not declared mut
+error[XINI2311]: `x` cannot be changed: it is declared without `mut`
  --> mem:/input.xini:3:21
   |
 3 | v = ${ { let x = 1; x = 2; x } }

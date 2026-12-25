@@ -46,7 +46,7 @@ class XiniLibraryIndexTest {
     /**
      * First line of the index of {@link #TEXT}.
      */
-    private static final String HEAD = "xini-library-index\t1\t10\t1584875013\n";
+    private static final String HEAD = "xini-library-index\t2\t10\t1584875013\n";
 
     @Test
     @DisplayName("reads tokens, links, documentation and foldable parts")
@@ -61,8 +61,10 @@ class XiniLibraryIndexTest {
                 new XiniLibraryIndex.Link(94, 97, "xini:box", 73, 76),
                 new XiniLibraryIndex.Link(109, 112, "xini:lid", 57, 60)), box.links());
         assertEquals(List.of(new XiniLibraryIndex.Fold(32, 79)), box.folds());
-        assertEquals(new XiniLibraryIndex.Hover(73, 76,
-                "```xini\ntype Box<T>\n```\n\nKeeps a\tvalue, not a \\ path."), box.hovers().get(1));
+        assertEquals(new XiniLibraryIndex.Hover(73, 76, new XiniPage("type", new XiniPage.Place("xini:box", null),
+                "type Box<T>", List.of(new XiniPage.Token(0, 4, "keyword", List.of(), null),
+                        new XiniPage.Token(5, 8, "type", List.of("declaration"), null)),
+                null, "Keeps a\tvalue, not a \\ path.", List.of(), null, null)), box.hovers().get(1));
     }
 
     @Test
@@ -87,7 +89,7 @@ class XiniLibraryIndexTest {
         assertNull(box.hoverAt(66));
         assertNull(box.hoverAt(0));
         assertNull(box.hoverAt(121));
-        final XiniLibraryIndex adjacent = XiniLibraryIndex.parse(HEAD + "d\t0\ta\nh\t2\t4\t0\nh\t4\t6\t0\n", TEXT);
+        final XiniLibraryIndex adjacent = XiniLibraryIndex.parse(HEAD + "d\t0\t{\"signature\":{\"text\":\"a\"}}\nh\t2\t4\t0\nh\t4\t6\t0\n", TEXT);
         assertEquals(4, adjacent.hoverAt(4).start());
     }
 
@@ -112,9 +114,9 @@ class XiniLibraryIndexTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "\n", "xini-library-index\t2\t10\t1584875013\n", "other\t1\t10\t1584875013\n",
-            "xini-library-index\t1\t10\n", "xini-library-index\t1\tten\t1584875013\n",
-            "xini-library-index\t1\t10\t1584875013"})
+    @ValueSource(strings = {"", "\n", "xini-library-index\t1\t10\t1584875013\n", "other\t2\t10\t1584875013\n",
+            "xini-library-index\t2\t10\n", "xini-library-index\t2\tten\t1584875013\n",
+            "xini-library-index\t2\t10\t1584875013"})
     @DisplayName("does not use an index with another first line")
     void refusesOtherHeads(final String content) {
         assertNull(XiniLibraryIndex.parse(content, TEXT));
@@ -124,7 +126,8 @@ class XiniLibraryIndexTest {
     @ValueSource(strings = {"t\t0\t2\tkeyword", "t\t0\t2\t\t-", "t\t2\t2\tkeyword\t-", "t\t0\t11\tkeyword\t-",
             "t\t-1\t2\tkeyword\t-", "t\t0\t4\tkeyword\t-\nt\t3\t5\tkeyword\t-", "t\t5\t6\ta\t-\nt\t0\t1\ta\t-",
             "t\t0\t99999999999\ta\t-", "l\t0\t2\tfile:a\t0\t2", "l\t0\t2\txini:a\t2\t2", "l\t0\t2\txini:a\t0",
-            "h\t0\t2\t0", "d\t1\ta", "d\t0\ta\\", "d\t0\ta\\x", "d\t0", "f\t3\t3", "f\t0\t11"})
+            "h\t0\t2\t0", "d\t1\t{\"signature\":{\"text\":\"a\"}}", "d\t0\t{\"signature\":", "d\t0\t{}", "d\t0\ta",
+            "d\t0", "f\t3\t3", "f\t0\t11"})
     @DisplayName("does not use an index with a damaged or cut record")
     void refusesDamagedRecords(final String record) {
         assertNull(XiniLibraryIndex.parse(HEAD + record + "\n", TEXT));

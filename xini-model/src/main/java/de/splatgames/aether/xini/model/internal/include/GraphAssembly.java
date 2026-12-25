@@ -102,7 +102,8 @@ public final class GraphAssembly {
 
         final IncludeReader reader = new IncludeReader(options);
         final GraphLoad.Result result = GraphLoad.run(root, options, reader,
-                resource -> context.inputOrNull(XiniModelQueries.FILE_TEXT, resource), context.cancellation());
+                resource -> context.inputOrNull(XiniModelQueries.FILE_TEXT, resource),
+                context.inputOrNull(XiniModelQueries.KNOWN_DOCUMENTS, key), context.cancellation());
         final EdgeIndexes edgeIndexes = edgeIndexes(result, context);
         int count = 0;
         boolean limited = false;
@@ -135,7 +136,8 @@ public final class GraphAssembly {
                     context.checkCancelled();
                 }
                 includeReports.add(GraphReports.edge(result.graph().edges().get(edgeIndex),
-                        result.facts().get(edgeIndex), result.graph(), limits));
+                        result.facts().get(edgeIndex), result.graph(), limits,
+                        document.unit().text().asString()));
             }
             final List<Integer> documentEdges = edgeIndexes.all().getOrDefault(documentResource, List.of());
             includeReports.addAll(GraphReports.caseMismatches(result.graph(), documentEdges, context.cancellation()));

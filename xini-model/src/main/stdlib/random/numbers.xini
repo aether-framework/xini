@@ -1,0 +1,73 @@
+#xini 1.1
+#module xini.random
+//! Random whole numbers, and random shares between 0 and 1.
+//!
+//! @author Erik Pförtner
+
+script {
+    /// Returns a random `long` from the whole range of the type, so half of the numbers are negative.
+    ///
+    /// For a number in a range take [next_int]; the remainder `%` of a negative number is negative.
+    ///
+    /// ```
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// script { extern random; }
+    ///
+    /// [world]
+    /// seed = ${ random::next_long() }
+    /// ```
+    ///
+    /// @return the random number
+    /// @see next_int
+    #[intrinsic]
+    pub fn next_long() -> long;
+
+    /// Returns a random `int` from `0` up to, but not including, `bound`.
+    ///
+    /// Each of these numbers is equally likely.
+    ///
+    /// For a range that begins elsewhere add its first number: `random::next_int(6) + 1` is a dice, from 1 to 6. A list
+    /// gives one of its entries with the length as the bound.
+    ///
+    /// ```
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// script { extern random; }
+    ///
+    /// [lobby]
+    /// maps: List<string> = ["ice", "forest", "castle"]
+    /// map = ${ self.maps[random::next_int(self.maps.len())] }
+    /// dice = ${ random::next_int(6) + 1 }
+    /// ```
+    ///
+    /// @param bound the number that is never reached
+    /// @return the random number
+    /// @trap XINI3009 when `bound` is not positive
+    /// @see next_double
+    #[intrinsic]
+    pub fn next_int(bound: int) -> int;
+
+    /// Returns a random `double` from `0.0` up to, but not including, `1.0`.
+    ///
+    /// Compare it with a share to let something happen that often: the result is less than `0.25` in about one of four
+    /// calls.
+    ///
+    /// ```
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// script { extern random; }
+    ///
+    /// [chest]
+    /// chance: double = 0.25
+    /// rare = ${ random::next_double() < self.chance }
+    /// ```
+    ///
+    /// @return the random number
+    /// @see next_int
+    #[intrinsic]
+    pub fn next_double() -> double;
+}

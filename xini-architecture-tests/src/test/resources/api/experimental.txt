@@ -82,6 +82,7 @@ type de.splatgames.aether.xini.model.header.ScriptCeiling
 type de.splatgames.aether.xini.model.header.XiniHeader
 type de.splatgames.aether.xini.model.load.IncludeEdgeInfo
 type de.splatgames.aether.xini.model.load.IncludePathCheck
+type de.splatgames.aether.xini.model.load.KnownDocuments
 type de.splatgames.aether.xini.model.load.XiniDocument
 type de.splatgames.aether.xini.model.load.XiniLoadOptions
 type de.splatgames.aether.xini.model.load.XiniResolvers
@@ -98,6 +99,8 @@ type de.splatgames.aether.xini.model.query.KeyRef
 type de.splatgames.aether.xini.model.query.LoadKey
 type de.splatgames.aether.xini.model.query.LocalKeyRef
 type de.splatgames.aether.xini.model.query.OpenPermit
+type de.splatgames.aether.xini.model.query.OverrideOutlook
+type de.splatgames.aether.xini.model.query.OverrideProbe
 type de.splatgames.aether.xini.model.query.XiniModelQueries
 type de.splatgames.aether.xini.model.source.ContentHash
 type de.splatgames.aether.xini.model.source.FileRead

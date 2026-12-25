@@ -127,12 +127,17 @@ final class XiniTypingContext {
     /**
      * Returns the kind of the token an iterator stands at.
      *
+     * <p>A script without its closing bracket reaches over the values below it, and there a <code>${</code> is no token
+     * of a script. It reads as the beginning of a block here, because its closing bracket counts as one.
+     *
      * @param tokens tokens of the editor
      * @return the kind, or {@code null} for white space and behind the last token
      */
     @Nullable
     static XiniKind kindAt(@NotNull final HighlighterIterator tokens) {
-        return tokens.atEnd() ? null : kindOf(tokens.getTokenType());
+        final XiniKind kind = tokens.atEnd() ? null : kindOf(tokens.getTokenType());
+        return kind == XiniKind.ERROR_TOKEN && CharArrayUtil.regionMatches(tokens.getDocument().getCharsSequence(),
+                tokens.getStart(), tokens.getEnd(), "${") ? XiniKind.L_BRACE : kind;
     }
 
     /**
@@ -150,13 +155,29 @@ final class XiniTypingContext {
     /**
      * Returns the tokens of an editor from an offset on.
      *
+     * <p>The highlighter splits a documentation line around the names it refers to; the iterator then stands at the
+     * first piece of the line, so that its start is that of the comment.
+     *
      * @param editor editor with XINI
      * @param offset offset of a character
-     * @return an iterator at the token with that character
+     * @return an iterator at the token with that character, or at the first piece of its documentation line
      */
     @NotNull
     static HighlighterIterator tokensAt(@NotNull final Editor editor, final int offset) {
-        return editor.getHighlighter().createIterator(offset);
+        final HighlighterIterator tokens = editor.getHighlighter().createIterator(offset);
+        final XiniKind kind = tokens.atEnd() ? null : kindOf(tokens.getTokenType());
+        if (kind != XiniKind.DOC_LINE && kind != XiniKind.INNER_DOC_LINE) {
+            return tokens;
+        }
+        // Two lines stand apart by a line end, so a piece of the same kind right before belongs to the same line.
+        while (tokens.getStart() > 0) {
+            tokens.retreat();
+            if (tokens.atEnd() || kindOf(tokens.getTokenType()) != kind) {
+                tokens.advance();
+                break;
+            }
+        }
+        return tokens;
     }
 
     /**
@@ -171,6 +192,10 @@ final class XiniTypingContext {
     static int openerBefore(@NotNull final Editor editor, final int offset) {
         if (offset <= 0) {
             return -1;
+        }
+        final XiniOpenBrackets known = XiniOpenBrackets.of(editor);
+        if (known != null) {
+            return known.before(offset);
         }
         final Document document = editor.getDocument();
         final HighlighterIterator tokens = tokensAt(editor, offset - 1);
@@ -263,26 +288,6 @@ final class XiniTypingContext {
     }
 
     /**
-     * Reports whether an opening bracket has a closing one of its shape.
-     *
-     * @param editor editor with XINI
-     * @param opener start of the opening bracket
-     * @return {@code true} when the brackets of that shape are balanced again somewhere behind it
-     */
-    static boolean isClosed(@NotNull final Editor editor, final int opener) {
-        final HighlighterIterator tokens = tokensAt(editor, opener);
-        final XiniKind shape = shapeOf(kindAt(tokens));
-        int open = 0;
-        for (; !tokens.atEnd(); tokens.advance()) {
-            final XiniKind kind = kindAt(tokens);
-            if (shapeOf(kind) == shape && (open += isOpener(kind) ? 1 : -1) == 0) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
      * Reports whether only blanks stand before an offset on its line.
      *
      * @param document text
@@ -328,7 +333,7 @@ final class XiniTypingContext {
      * @return a tab when the code style asks for tabs, otherwise as many blanks as it says
      */
     @NotNull
-    private static String oneLevel(@NotNull final Editor editor) {
+    static String oneLevel(@NotNull final Editor editor) {
         if (editor.getProject() == null) {
             return " ".repeat(new CommonCodeStyleSettings.IndentOptions().INDENT_SIZE);
         }

@@ -1,10 +1,9 @@
 # XINI for VS Code
 
 This extension gives `.xini` files the XINI language server: diagnostics, hover, go to definition, find references,
-highlighting of the name under the cursor, semantic highlighting (quantity units included), an outline, folding,
-document links, and formatting. A TextMate grammar colours comments, directives, sections, strings, and numbers until
-the server has started, and wherever it cannot start. Version 0.1.1 is experimental and offers no completion, rename or
-code actions.
+highlighting of the name under the cursor, completion, rename, quick fixes, semantic highlighting (quantity units
+included), an outline, folding, document links, and formatting. A TextMate grammar colours comments, directives, sections, strings, and numbers until
+the server has started, and wherever it cannot start. The extension is experimental.
 
 The [XINI releases](https://github.com/aether-framework/xini/releases) carry the extension as `xini-0.1.1.vsix`; it has
 no marketplace listing. The [documentation](https://docs.splatgames.de/user/aether/xini/edit-xini-in-vs-code.html)
@@ -65,6 +64,14 @@ server setting.
 text of open files, secrets included; leave it `off` unless you are diagnosing the server. The extension itself never
 reads, logs, or echoes document values.
 
+## Overrides of a key
+
+Above a key stand `overrides 1` and `overridden by 2` when other entries of the same key are below or above it in the
+include chain, in any file of the workspace. A click jumps to a single place and lists several. `at least` stands before
+the number when the server could not read every file in time. The extension sends the request `xini/keyOverrides` once a
+document has been unchanged for a second, and again when a XINI document is saved. The setting `editor.codeLens` of VS
+Code turns the entries off.
+
 ## Library texts
 
 The types, functions and methods that XINI brings along are declared in texts that exist in no directory. The server
@@ -80,9 +87,8 @@ outline and **Go to Definition**, which stays in the folder, and real mistakes a
 attribute, a module that the tree does not have, a key or a section, a function without a body that is no
 `#[intrinsic]`, a name declared twice, and a link in a comment that names nothing.
 
-A file below the marker is a library file only if its header has `#module xini...` and its text has the word `secret`
-nowhere. Every other file there is an ordinary XINI file with the checks of one, so a file with a secret never gets the
-reading of a library file. The library has no secrets.
+A file below the marker is a library file only if its header has `#module xini...`. Every other file there is
+an ordinary XINI file with the checks of one.
 
 The server knows the files of the folder that the extension ships and every open document of the folder. A new file that
 is closed, and that no open file shows, is not known to the others until you open it; the host gives the server no list

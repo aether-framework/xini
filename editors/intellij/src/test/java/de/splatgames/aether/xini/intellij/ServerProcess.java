@@ -37,7 +37,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * The bundled language server in a process of its own, asked for the colours of texts.
+ * The bundled language server in a process of its own, asked about texts.
  *
  * <p>It speaks just enough of the protocol for that. The process ends after four minutes in any case, so a server that
  * does not answer makes a test fail and not hang.
@@ -133,13 +133,62 @@ final class ServerProcess implements AutoCloseable {
      */
     @NotNull
     @Unmodifiable List<Part> colours(@NotNull final String name, @NotNull final String text) throws IOException {
-        final String document = "{\"uri\":\"file:///xini-colours/" + (this.requests + 1) + "/" + name + "\"";
+        return this.parts(this.ask("file:///xini-colours/" + (this.requests + 1) + "/" + name, text,
+                "textDocument/semanticTokens/full"), text);
+    }
+
+    /**
+     * Opens a text, asks one question about the whole of it and closes it.
+     *
+     * @param uri address of its file
+     * @param text the text, with {@code \\n} as its only line end
+     * @param method name of a request that takes nothing but the document
+     * @return the answer as JSON
+     * @throws IOException if the server does not answer
+     */
+    @NotNull
+    String ask(@NotNull final String uri, @NotNull final String text, @NotNull final String method)
+            throws IOException {
+        return this.ask(uri, text, method, "");
+    }
+
+    /**
+     * Opens a text, asks one question about a place in it and closes it.
+     *
+     * @param uri address of its file
+     * @param text the text, with {@code \\n} as its only line end
+     * @param method name of a request that takes the document and a position
+     * @param line zero-based line
+     * @param character number of UTF-16 units before the place in its line
+     * @return the answer as JSON
+     * @throws IOException if the server does not answer
+     */
+    @NotNull
+    String ask(@NotNull final String uri, @NotNull final String text, @NotNull final String method, final int line,
+               final int character) throws IOException {
+        return this.ask(uri, text, method, ",\"position\":{\"line\":" + line + ",\"character\":" + character + "}");
+    }
+
+    /**
+     * Opens a text, asks one question about it and closes it.
+     *
+     * @param uri address of its file
+     * @param text the text
+     * @param method name of the request
+     * @param more further parameters as JSON, each behind a comma
+     * @return the answer as JSON
+     * @throws IOException if the server does not answer
+     */
+    @NotNull
+    String ask(@NotNull final String uri, @NotNull final String text, @NotNull final String method,
+               @NotNull final String more) throws IOException {
+        final String document = "{\"uri\":\"" + uri + "\"";
         this.send("{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didOpen\",\"params\":{\"textDocument\":" + document
                 + ",\"languageId\":\"xini\",\"version\":1,\"text\":" + quoted(text) + "}}}");
-        final String answer = this.ask("textDocument/semanticTokens/full", "{\"textDocument\":" + document + "}}");
+        final String answer = this.ask(method, "{\"textDocument\":" + document + "}" + more + "}");
         this.send("{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didClose\",\"params\":{\"textDocument\":" + document
                 + "}}}");
-        return this.parts(answer, text);
+        return answer;
     }
 
     /**

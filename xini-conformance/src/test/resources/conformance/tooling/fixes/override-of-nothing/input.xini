@@ -1,0 +1,6 @@
+#xini 1
+#include 'base.xini'
+override size = 3
+final override  tall = 4
+override [box]
+x = 5

@@ -115,7 +115,10 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
- * Opens two projects in an IDE without a window and looks at what the XINI plugin shows for its library.
+ * Opens projects in an IDE without a window and looks at what the XINI plugin does there.
+ *
+ * <p>The system property {@code xini.check.part} names the part of the check that runs. Each part has an IDE and
+ * projects of its own, so parts can run at the same time.
  *
  * <p>The check sees the plugin from outside, through the platform. Each line it writes begins with {@code IDE-CHECK};
  * the last one is {@code IDE-CHECK passed} when every expectation held. Every wait has a bound, and the process ends in
@@ -272,6 +275,11 @@ public final class LibraryIdeCheck implements ApplicationStarter {
             """;
 
     /**
+     * Factor for every time limit of the check, 1 on the machine of a developer and more on a slow or shared one.
+     */
+    static final int PATIENCE = Integer.getInteger("xini.check.patience", 1);
+
+    /**
      * Number of expectations that did not hold.
      */
     private int failures;
@@ -309,23 +317,149 @@ public final class LibraryIdeCheck implements ApplicationStarter {
      */
     @Override
     public void main(@NotNull final List<String> arguments) {
+        CheckClock.start();
         try {
-            this.check(Path.of(System.getProperty("xini.check.directory")));
+            final Path directory = Path.of(System.getProperty("xini.check.directory"));
+            final String part = System.getProperty("xini.check.part", "");
+            GeneralSettings.getInstance().setConfirmOpenNewProject(GeneralSettings.OPEN_PROJECT_NEW_WINDOW);
+            switch (part) {
+                case "library" -> this.checkLibrary(directory);
+                case "view" -> this.checkView(directory);
+                case "completion" -> this.checkCompletion(directory);
+                case "navigation" -> this.checkNavigation(directory);
+                case "editing" -> this.checkEditing(directory);
+                default -> throw new IllegalArgumentException("there is no part '" + part + "'");
+            }
+            this.checkReopened();
+            this.checkLog(directory);
+        } catch (final CheckClock.OutOfTimeException late) {
+            say("FAILED every step runs: the check stopped in the step '" + CheckClock.step() + "', because "
+                    + late.getMessage());
         } catch (final Throwable broken) {
             broken.printStackTrace(System.out);
-            this.expect("the check ran to its end", false, broken);
+            this.expect("the step '" + CheckClock.step() + "' ran to its end", false, broken);
         }
         say(this.failures == 0 ? "passed" : "failed: " + this.failures);
         Runtime.getRuntime().halt(this.failures == 0 ? 0 : 1);
     }
 
     /**
-     * Checks a project with XINI and one without.
+     * Creates a project with one XINI file, opens both and waits for the language server.
+     *
+     * @param folder directory of the new project
+     * @return the project
+     * @throws Exception if the IDE cannot open it
+     */
+    @NotNull
+    private Project serve(@NotNull final Path folder) throws Exception {
+        createProject(folder);
+        Files.writeString(Files.createDirectories(folder.resolve("config")).resolve("app.xini"), APP);
+        final Project project = open(folder);
+        openEditor(project, LocalFileSystem.getInstance()
+                .refreshAndFindFileByNioFile(folder.resolve("config/app.xini")));
+        this.client(project);
+        return project;
+    }
+
+    /**
+     * Checks Rename, Reformat Code, the hints in a line, the parameters of a call and a search without a server.
+     *
+     * @param directory empty directory for the project
+     * @throws Exception if the IDE cannot open a project or answer a question
+     */
+    private void checkEditing(@NotNull final Path directory) throws Exception {
+        final Path folder = directory.resolve("editing");
+        final Project project = this.serve(folder);
+        new ServerFeatureChecks(this, project, folder).checkMore(find(this.client(project), LIST));
+        CheckClock.step("hints", () -> new InlayHintChecks(this).check(project, folder));
+        final RenameChecks rename =
+                new RenameChecks(this, project, Files.createDirectories(folder.resolve("rename")));
+        final ReloadChecks reload =
+                new ReloadChecks(this, project, Files.createDirectories(folder.resolve("reload")));
+        CheckClock.step("reload", reload::check);
+        CheckClock.step("messages after a reload", reload::checkMessages);
+        CheckClock.step("rename", () -> reload.expectNone("rename", () -> {
+            rename.check();
+            return null;
+        }));
+        final FormattingChecks formatting =
+                new FormattingChecks(this, project, Files.createDirectories(folder.resolve("layout")));
+        CheckClock.step("formatting", () -> reload.expectNone("Reformat Code", () -> {
+            formatting.check();
+            return null;
+        }));
+        CheckClock.step("formatting without the server", formatting::checkWithoutServer);
+        CheckClock.step("a search without the server", () ->
+                new UsageChecks(this, project, Files.createDirectories(folder.resolve("uses"))).checkWithoutServer());
+        CheckClock.step("a rename without the server", rename::checkWithoutServer);
+    }
+
+    /**
+     * Checks completion with the server and without it.
+     *
+     * @param directory empty directory for the project
+     * @throws Exception if the IDE cannot open a project or answer a question
+     */
+    private void checkCompletion(@NotNull final Path directory) throws Exception {
+        final Path folder = directory.resolve("completion");
+        final Project project = this.serve(folder);
+        final ServerFeatureChecks features = new ServerFeatureChecks(this, project, folder);
+        features.check();
+        CheckClock.step("the files of the project", () -> this.checkUntouched(folder));
+        // Stops the server of the project, so nothing that needs it may follow.
+        CheckClock.step("completion without the server", features::checkWithoutServer);
+    }
+
+    /**
+     * Checks the ways from a use to its declaration and back, and the quick fixes.
+     *
+     * @param directory empty directory for the project
+     * @throws Exception if the IDE cannot open a project or answer a question
+     */
+    private void checkNavigation(@NotNull final Path directory) throws Exception {
+        final Path folder = directory.resolve("navigation");
+        final Project project = this.serve(folder);
+        final ServerFeatureChecks features = new ServerFeatureChecks(this, project, folder);
+        features.prepare();
+        CheckClock.step("uses", new UsageChecks(this, project, features.folder())::check);
+        CheckClock.step("moments", new NavigationStateChecks(this, project, features.folder())::check);
+        final VirtualFile library = find(this.client(project), LIST);
+        CheckClock.step("quick fixes", () -> new QuickFixChecks(this, project, features.folder()).check(library));
+        CheckClock.step("the files of the project", () -> this.checkUntouched(folder));
+    }
+
+    /**
+     * Checks the structure, the colours and the icons of a file, with the server and without it.
+     *
+     * @param directory empty directory for the project
+     * @throws Exception if the IDE cannot open a project or answer a question
+     */
+    private void checkView(@NotNull final Path directory) throws Exception {
+        final Path folder = directory.resolve("view");
+        final Project project = this.serve(folder);
+        final StructureChecks structure = new StructureChecks(this);
+        CheckClock.step("structure", () -> structure.check(project, folder));
+        CheckClock.step("colours", () -> new ColourChecks(this).check(project, folder));
+        final OverrideChecks overrides = new OverrideChecks(this);
+        CheckClock.step("overrides", () -> overrides.check(project, folder));
+        CheckClock.step("documentation", () -> new HoverChecks(this).check(project, folder,
+                directory.resolveSibling("pictures")));
+        CheckClock.step("keys", () -> this.checkKeys(project,
+                Files.writeString(folder.resolve("config/typed.xini"), TYPED)));
+        CheckClock.step("a renamed file", () -> this.checkRename(project, folder));
+        CheckClock.step("the files of the project", () -> this.checkUntouched(folder));
+        // Stops the server of the project, so nothing that needs it may follow.
+        CheckClock.step("structure without the server", () -> structure.checkWithoutServer(project));
+        CheckClock.step("overrides without the server", () -> overrides.checkWithoutServer(project, folder));
+    }
+
+    /**
+     * Checks the library in a project with XINI and in one without, and what the editor does without the server.
      *
      * @param directory empty directory for the projects
      * @throws Exception if the IDE cannot open a project or answer a question
      */
-    private void check(@NotNull final Path directory) throws Exception {
+    private void checkLibrary(@NotNull final Path directory) throws Exception {
         this.checkColors();
         final Path plain = createProject(directory.resolve("plain"));
         final Path xini = createProject(directory.resolve("xini"));
@@ -336,21 +470,20 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         final Path shared = Files.writeString(xini.resolve("config/shared.xini"), SHARED);
         final Path reader = Files.writeString(xini.resolve("config/reader.xini"), READER);
         final Path typed = Files.writeString(xini.resolve("config/typed.xini"), TYPED);
-        final Path prelude = Files.createDirectories(xini.resolve("sources/prelude"));
+        final Path module = Files.createDirectories(xini.resolve("sources/clock"));
         Files.writeString(xini.resolve("sources/.xini-library"), "");
-        Files.writeString(prelude.resolve("module.xini"),
+        Files.writeString(module.resolve("module.xini"),
                 "#xini 1.1\n#![stable(version = \"1.0\")]\n//! The module.\n");
-        final Path part = Files.writeString(prelude.resolve("part.xini"),
+        final Path part = Files.writeString(module.resolve("part.xini"),
                 "#xini 1.1\n//! One part.\nscript {\n    /// A function.\n    pub fn f() -> int;\n}\n");
         // The project of XINI itself contains the sources of the library; they are files like any other.
-        final List<Path> sources = List.of(xini.resolve("xini-model/src/main/stdlib/capability/clock.xini"),
-                xini.resolve("xini-library/clock.xini"));
+        final List<Path> sources = List.of(xini.resolve("xini-model/src/main/stdlib/clock/time.xini"),
+                xini.resolve("xini-library/clock/time.xini"));
         for (final Path source : sources) {
             Files.createDirectories(source.getParent());
             Files.writeString(source, CLOCK);
         }
 
-        GeneralSettings.getInstance().setConfirmOpenNewProject(GeneralSettings.OPEN_PROJECT_NEW_WINDOW);
         final Project other = open(plain);
         final Project project = open(xini);
         this.expect("a project with a XINI file lists four modules without opening one",
@@ -365,32 +498,38 @@ public final class LibraryIdeCheck implements ApplicationStarter {
                 .refreshAndFindFileByNioFile(xini.resolve("config/app.xini"));
         openEditor(project, app);
         final LspClient client = this.client(project);
-        this.checkAddresses(project, client);
-        this.checkList(project, client);
-        this.checkLibraryComments(project, client);
-        this.checkOwnComments(project, documented, legacy, part);
-        this.checkConfiguration(project, configuration);
-        this.checkOwnFile(project, client, app);
-        for (final Path source : sources) {
-            this.checkOwnFile(project, client,
-                    LocalFileSystem.getInstance().refreshAndFindFileByNioFile(source));
-        }
-        this.checkTwoFiles(project, shared, reader);
-        this.checkSpelling(project, shared);
-        this.checkTyping(project, typed);
-        this.checkSelecting(project, xini);
-        this.checkMoving(project, xini);
-        this.checkLongFile(project, xini);
-        final StructureChecks structure = new StructureChecks(this);
-        structure.check(project, xini);
-        new ColourChecks(this).check(project, xini);
-        this.checkKeys(project, typed);
-        this.checkRename(project, xini);
-        this.checkUntouched(xini);
-        // Stops the server of the project, so nothing that needs it may follow.
-        structure.checkWithoutServer(project);
-        this.checkReopened();
+        CheckClock.step("addresses", () -> this.checkAddresses(project, client));
+        CheckClock.step("a library text", () -> this.checkList(project, client));
+        CheckClock.step("comments of the library", () -> this.checkLibraryComments(project, client));
+        CheckClock.step("own comments", () -> this.checkOwnComments(project, documented, legacy, part));
+        CheckClock.step("comments of a configuration", () -> this.checkConfiguration(project, configuration));
+        CheckClock.step("own files", () -> {
+            this.checkOwnFile(project, client, app);
+            for (final Path source : sources) {
+                this.checkOwnFile(project, client,
+                        LocalFileSystem.getInstance().refreshAndFindFileByNioFile(source));
+            }
+        });
+        CheckClock.step("two files", () -> this.checkTwoFiles(project, shared, reader));
+        CheckClock.step("spelling", () -> this.checkSpelling(project, shared));
+        CheckClock.step("typing", () -> this.checkTyping(project, typed));
+        CheckClock.step("selecting", () -> this.checkSelecting(project, xini));
+        CheckClock.step("moving", () -> this.checkMoving(project, xini));
+        CheckClock.step("a long file", () -> this.checkLongFile(project, xini));
+        CheckClock.step("the files of the project", () -> this.checkUntouched(xini));
+        CheckClock.step("a first file", () -> this.checkFirstFile(directory, plain, other));
+    }
 
+    /**
+     * Checks that the modules appear with the first XINI file of a project, opened or not.
+     *
+     * @param directory directory of the projects
+     * @param plain directory of the project without XINI
+     * @param other that project
+     * @throws Exception if the IDE cannot open a project or answer a question
+     */
+    private void checkFirstFile(@NotNull final Path directory, @NotNull final Path plain,
+                                @NotNull final Project other) throws Exception {
         this.expect("a project without a XINI file lists no module", libraries(other).isEmpty(), libraries(other));
         final Path late = Files.writeString(plain.resolve("late.xini"), APP);
         openEditor(other, LocalFileSystem.getInstance().refreshAndFindFileByNioFile(late));
@@ -405,15 +544,15 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         LocalFileSystem.getInstance().refreshAndFindFileByNioFile(arrived);
         this.expect("the modules appear when a XINI file arrives that nobody opens",
                 await(() -> libraries(waiting).size() == 4), libraries(waiting));
-        this.checkLog(directory);
     }
 
     /**
-     * Waits for colours of the language server and, if they do not come, closes the file and opens it once more.
+     * Waits for colours of the language server and, if they do not come, closes the file and opens it again.
      *
      * <p>The platform now and then receives the server's colours and does not paint them, and then asks again only
      * after an edit. The check counts how often it had to open a file again, and {@link #checkReopened()} fails when
-     * that happens too often. Only colours of the server are waited for like this.
+     * that happens too often. Only colours of the server are waited for like this. More patience opens the file more
+     * often instead of waiting longer, because colours that were lost never come.
      *
      * @param expectation what is expected
      * @param project project of the editor
@@ -427,28 +566,35 @@ public final class LibraryIdeCheck implements ApplicationStarter {
                               @NotNull final Editor editor, @NotNull final Predicate<List<String>> arrived)
             throws Exception {
         this.waits++;
-        if (await(() -> arrived.test(serverColours(project, editor)))) {
+        if (await(30, () -> arrived.test(serverColours(project, editor)))) {
             return editor;
         }
         this.reopened++;
         final VirtualFile file = read(() -> FileDocumentManager.getInstance().getFile(editor.getDocument()));
-        say("no colours of the server, opening again: " + file.getName() + " " + serverColours(project, editor));
-        ApplicationManager.getApplication().invokeAndWait(() ->
-                FileEditorManager.getInstance(project).closeFile(file));
-        final Editor again = openEditor(project, file);
-        this.expect(expectation, await(() -> arrived.test(serverColours(project, again))),
-                serverColours(project, again));
-        return again;
+        Editor shown = editor;
+        for (int attempt = 0; attempt < PATIENCE; attempt++) {
+            say("no colours of the server, opening again: " + file.getName() + " " + serverColours(project, shown));
+            ApplicationManager.getApplication().invokeAndWait(() ->
+                    FileEditorManager.getInstance(project).closeFile(file));
+            final Editor again = openEditor(project, file);
+            if (await(30, () -> arrived.test(serverColours(project, again)))) {
+                return again;
+            }
+            shown = again;
+        }
+        this.expect(expectation, false, serverColours(project, shown));
+        return shown;
     }
 
     /**
      * Fails when more than one wait in ten needed its file opened again; one is allowed for fewer than ten waits.
+     * Patience multiplies what is allowed, but at least one wait has to do without.
      */
     private void checkReopened() {
         final String count = this.reopened + " of " + this.waits + " waits for the server's colours";
         say("files opened again: " + count);
         this.expect("few files have to be opened again for the server's colours",
-                this.reopened <= Math.max(1, this.waits / 10), count);
+                this.reopened <= Math.max(1, Math.min(this.waits - 1, PATIENCE * Math.max(1, this.waits / 10))), count);
     }
 
     /**
@@ -567,8 +713,9 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         }
         say("looked at " + counts[0] + " texts with " + counts[1] + " references in " + root.getUrl());
         this.expect("every library text is found, read-only, coloured and linked",
-                counts[0] == 32 && counts[1] > 0 && problems.isEmpty(), problems);
-        for (final String unknown : List.of("xini:nothing", "xini:prelude", "xini:../modules", "xini:CLOCK")) {
+                counts[0] == 35 && counts[1] > 0 && problems.isEmpty(), problems);
+        for (final String unknown : List.of("xini:nothing", "xini:prelude", "xini:clock", "xini:../modules",
+                "xini:CLOCK/time")) {
             this.expect("an unknown address has no file", client.getDescriptor().findFileByUri(unknown) == null,
                     unknown);
         }
@@ -606,8 +753,9 @@ public final class LibraryIdeCheck implements ApplicationStarter {
                 target.getContainingFile().getVirtualFile()) && target.getTextOffset() == name), target);
         this.expect("white space leads nowhere", read(() -> file.findReferenceAt(use - 1)) == null, use - 1);
 
-        final String documentation = documentation(file, use + 1);
-        this.expect("int has documentation", documentation.contains("int"), documentation);
+        final List<String> documentation = pages(file, use + 1);
+        this.expect("int has one page of documentation", documentation.size() == 1
+                && documentation.getFirst().contains("int"), documentation);
         final int folds = folds(file, editor.getDocument());
         this.expect("the text can be folded", folds > 0, folds);
         final List<String> outline = StructureChecks.outlineOf(file, editor);
@@ -653,12 +801,15 @@ public final class LibraryIdeCheck implements ApplicationStarter {
             }
             final List<String> texts = rendered(project, openEditor(project, file), file);
             count += texts.size();
-            if (texts.isEmpty() || texts.stream().anyMatch(text -> text.contains("///") || text.contains("//!"))) {
+            // The comment of a file has the version that stands in the module.xini of its folder.
+            if (texts.isEmpty() || !texts.getFirst().contains("XINI 1.0")
+                    || texts.stream().anyMatch(text -> text.contains("///") || text.contains("//!"))) {
                 problems.add(file.getPath() + " " + texts);
             }
         }
         say("rendered " + count + " comments of the library");
-        this.expect("every library text has rendered comments", count > 200 && problems.isEmpty(), problems);
+        this.expect("every library text has rendered comments and its version",
+                count > 200 && problems.isEmpty(), problems);
 
         final Editor editor = openEditor(project, list);
         final List<String> texts = rendered(project, editor, list);
@@ -715,7 +866,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
      * @throws ReflectiveOperationException if the answer of the platform has another form
      */
     @Nullable
-    private static DocumentationTarget follow(@NotNull final DocumentationTarget source, @NotNull final String url)
+    static DocumentationTarget follow(@NotNull final DocumentationTarget source, @NotNull final String url)
             throws ReflectiveOperationException {
         for (final DocumentationLinkHandler handler : LINK_HANDLERS.getExtensionList()) {
             final LinkResolveResult result = handler.resolveLink(source, url);
@@ -757,7 +908,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
 
         final VirtualFile source = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(part);
         final List<String> library = rendered(project, openEditor(project, source), source);
-        this.expect("a source of the prelude takes the version of its module for the file only",
+        this.expect("a source of the library takes the version of its module for the file only",
                 library.size() == 2 && library.getFirst().contains("XINI 1.0")
                         && !library.getLast().contains("Since:"), library);
     }
@@ -787,9 +938,11 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         final PsiFile source = read(() -> PsiManager.getInstance(project).findFile(file));
         for (final String[] entry : new String[][]{{"[server]", "Where the shop listens."},
                 {"port:", "Port of the shop"}, {"hosts", "Opens "}}) {
-            final String hover = documentation(source, CONFIGURATION.indexOf(entry[0]) + 1, "Lsp");
+            final String hover = documentation(source, CONFIGURATION.indexOf(entry[0]) + 1, "XiniDocumentation");
+            // The icon of the file at the foot is the only picture; a comment cannot add one.
+            final String foreign = hover.replace("<div class=\"bottom\"><img src=\"data:image/svg+xml;base64,", "");
             this.expect("the hover of " + entry[0] + " has its documentation", hover.contains(entry[1])
-                    && !hover.contains("href=\"javascript") && !hover.contains("<img"), hover);
+                    && !hover.contains("href=\"javascript") && !foreign.contains("<img"), hover);
         }
     }
 
@@ -1140,7 +1293,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
             final long median = times.get(times.size() / 2);
             say(action + " in 5,000 lines: first " + first + " us, median " + median + " us, longest "
                     + times.getLast() + " us");
-            this.expect(action + " takes less than a second in a long file", median < 1_000_000, median);
+            this.expectQuick(action + " in a long file", 1_000, median);
         }
     }
 
@@ -1181,7 +1334,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
      * @return the project, the editor and its file
      */
     @NotNull
-    private static DataContext context(@NotNull final Project project, @NotNull final Editor editor) {
+    static DataContext context(@NotNull final Project project, @NotNull final Editor editor) {
         return SimpleDataContext.builder().add(CommonDataKeys.PROJECT, project).add(CommonDataKeys.EDITOR, editor)
                 .add(CommonDataKeys.VIRTUAL_FILE, FileDocumentManager.getInstance().getFile(editor.getDocument()))
                 .build();
@@ -1316,6 +1469,22 @@ public final class LibraryIdeCheck implements ApplicationStarter {
     }
 
     /**
+     * Stops the language server of a project.
+     *
+     * <p>The platform starts it again as soon as a XINI file is opened or its editor is selected.
+     *
+     * @param project the project
+     * @throws Exception if the IDE cannot answer
+     */
+    void stopServer(@NotNull final Project project) throws Exception {
+        final Class<? extends LspIntegrationProvider> provider = provider();
+        final LspClientManager manager = LspClientManager.getInstance(project);
+        ApplicationManager.getApplication().invokeAndWait(() -> manager.stopClients(provider));
+        this.expect("the language server is stopped", await(() -> manager.getClients(provider).stream()
+                .noneMatch(client -> "Running".equals(client.getState().toString()))), manager.getClients(provider));
+    }
+
+    /**
      * Returns the class that brings the language server of XINI.
      *
      * @return the class, loaded by the XINI plugin
@@ -1336,7 +1505,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
      * @throws Exception if the IDE cannot answer
      */
     @NotNull
-    private LspClient client(@NotNull final Project project) throws Exception {
+    LspClient client(@NotNull final Project project) throws Exception {
         final Class<? extends LspIntegrationProvider> provider = provider();
         final LspClientManager manager = LspClientManager.getInstance(project);
         this.expect("the language server runs", await(() -> {
@@ -1389,6 +1558,28 @@ public final class LibraryIdeCheck implements ApplicationStarter {
                 }
             }
             return colours;
+        });
+    }
+
+    /**
+     * Returns all pages of documentation the IDE shows for an offset.
+     *
+     * @param file file of the editor
+     * @param offset offset in the file
+     * @return the pages of all providers
+     * @throws Exception if the IDE cannot answer
+     */
+    @NotNull
+    static List<String> pages(@NotNull final PsiFile file, final int offset) throws Exception {
+        return read(() -> {
+            final List<String> pages = new ArrayList<>();
+            for (final DocumentationTargetProvider provider : DocumentationTargetProvider.EP_NAME.getExtensionList()) {
+                for (final DocumentationTarget target : provider.documentationTargets(file, offset)) {
+                    pages.add(target.getClass().getSimpleName() + " of " + provider.getClass().getSimpleName() + ": "
+                            + target.computeDocumentation());
+                }
+            }
+            return pages;
         });
     }
 
@@ -1488,7 +1679,8 @@ public final class LibraryIdeCheck implements ApplicationStarter {
     }
 
     /**
-     * Creates a project with one module, which the language client needs to serve a file.
+     * Creates a project with one module, which the language client needs to serve a file. Its folder {@code excluded}
+     * is not part of the module.
      *
      * @param directory directory of the project
      * @return the directory
@@ -1506,7 +1698,8 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         Files.writeString(directory.resolve("check.iml"), """
                 <?xml version="1.0" encoding="UTF-8"?>
                 <module type="EMPTY_MODULE" version="4"><component name="NewModuleRootManager">
-                <content url="file://$MODULE_DIR$" /><orderEntry type="sourceFolder" forTests="false" />
+                <content url="file://$MODULE_DIR$"><excludeFolder url="file://$MODULE_DIR$/excluded" /></content>
+                <orderEntry type="sourceFolder" forTests="false" />
                 </component></module>
                 """);
         return directory;
@@ -1537,7 +1730,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
      * @return the editor
      */
     @NotNull
-    private static Editor openEditor(@NotNull final Project project, @NotNull final VirtualFile file) {
+    static Editor openEditor(@NotNull final Project project, @NotNull final VirtualFile file) {
         final Editor[] editor = new Editor[1];
         ApplicationManager.getApplication().invokeAndWait(() -> editor[0] = FileEditorManager.getInstance(project)
                 .openTextEditor(new OpenFileDescriptor(project, file), true));
@@ -1557,21 +1750,38 @@ public final class LibraryIdeCheck implements ApplicationStarter {
     }
 
     /**
-     * Waits for a condition for at most 30 seconds.
+     * Waits for a condition for at most 30 seconds, times the patience.
      *
      * @param condition condition to wait for
      * @return whether it held in time
      * @throws Exception if the condition fails
      */
     static boolean await(@NotNull final Callable<Boolean> condition) throws Exception {
-        final long end = System.nanoTime() + 30_000_000_000L;
-        while (System.nanoTime() < end) {
-            if (condition.call()) {
-                return true;
-            }
-            Thread.sleep(100);
-        }
-        return false;
+        return await(30 * PATIENCE, condition);
+    }
+
+    /**
+     * Waits for a condition.
+     *
+     * @param seconds longest time to wait; after a failure it can be less, see {@link CheckClock}
+     * @param condition condition to wait for
+     * @return whether it held in time
+     * @throws Exception if the condition fails
+     */
+    static boolean await(final int seconds, @NotNull final Callable<Boolean> condition) throws Exception {
+        return CheckClock.await(seconds, condition);
+    }
+
+    /**
+     * Expects that something took less than a time, times the patience.
+     *
+     * @param what what was measured
+     * @param limit limit in milliseconds
+     * @param micros measured time in microseconds
+     */
+    void expectQuick(@NotNull final String what, final int limit, final long micros) {
+        final long allowed = (long) limit * PATIENCE;
+        this.expect(what + " takes less than " + allowed + " ms", micros < allowed * 1_000, micros + " us");
     }
 
     /**
@@ -1584,6 +1794,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
     void expect(@NotNull final String expectation, final boolean holds, final Object seen) {
         if (!holds) {
             this.failures++;
+            CheckClock.fail();
             final String detail = String.valueOf(seen);
             say("FAILED " + expectation + ": " + detail.substring(0, Math.min(detail.length(), 2000)));
         }

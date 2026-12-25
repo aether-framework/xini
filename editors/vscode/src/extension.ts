@@ -15,11 +15,16 @@
  */
 
 import {
+    CancellationToken,
+    CodeAction,
+    CodeLens,
     commands,
     ExtensionContext,
     ExtensionMode,
     EventEmitter,
     languages,
+    Location,
+    Selection,
     TextDocument,
     Uri,
     window,
@@ -32,6 +37,7 @@ import {
 } from 'vscode-languageclient/node';
 
 import { DOCUMENT_SELECTOR, LIBRARY_SCHEME, SendRequest, libraryText } from './library';
+import { OVERRIDES_REQUEST, OverrideLens, announcesOverrides, bundled, overrideLenses } from './overrides';
 import {
     LANGUAGE_ID,
     configurationString,
@@ -40,6 +46,19 @@ import {
     realEnvironment,
     ServerSettings
 } from './server';
+import { selectedPart } from './selection';
+
+/** Milliseconds without a change after which the overrides of a document are asked for. */
+const OVERRIDES_PAUSE = 1_000;
+
+/**
+ * Milliseconds without a change after which the overrides of every document are asked for again. It is shorter than the
+ * pause before a request, so that the refresh replaces a waiting request instead of ending one that is already sent.
+ */
+const REFRESH_PAUSE = 500;
+
+/** Command behind a quick fix whose made-up value is selected; it is not offered to the user. */
+const SELECT_COMMAND = `${LANGUAGE_ID}.selectValue`;
 
 /** Active language client, retained so extension deactivation can stop it cleanly. */
 let client: LanguageClient | undefined;
@@ -53,9 +72,101 @@ let client: LanguageClient | undefined;
  * @param context extension installation path and disposal registrations
  */
 export async function activate(context: ExtensionContext): Promise<void> {
+    context.subscriptions.push(commands.registerCommand(SELECT_COMMAND, selectValue));
     const starting = startServer(context);
     registerLibraryTexts(context, starting);
     await starting;
+    registerOverrides(context);
+}
+
+/** Lets a quick fix whose kind names a made-up value select that value once its edit is applied. */
+function selectAfter(uri: Uri, action: object): void {
+    if (!(action instanceof CodeAction)) {
+        return;
+    }
+    const part = selectedPart(action.kind?.value);
+    if (part !== undefined && action.edit !== undefined) {
+        action.command = { title: action.title, command: SELECT_COMMAND, arguments: [uri, part.start, part.length] };
+    }
+}
+
+/** Selects a part of a document. */
+function selectValue(uri: Uri, start: number, length: number): void {
+    const editor = window.activeTextEditor;
+    if (editor?.document.uri.toString() !== uri.toString()) {
+        return;
+    }
+    const from = editor.document.positionAt(start);
+    editor.selection = new Selection(from, editor.document.positionAt(start + length));
+}
+
+/**
+ * Shows above a key how many occurrences it overrides and how many override it, when the running server can tell.
+ *
+ * VS Code asks again after every change and cancels the earlier call, so a request is only sent after a pause. A change
+ * of any XINI document or file of the workspace asks for the others again, because they may include it.
+ *
+ * @param context disposal registrations
+ */
+function registerOverrides(context: ExtensionContext): void {
+    const activeClient = client;
+    if (activeClient === undefined || !announcesOverrides(activeClient.initializeResult?.capabilities)) {
+        return;
+    }
+    const changed = new EventEmitter<void>();
+    const shown = new Map<string, readonly OverrideLens[]>();
+    const refresh = bundled(() => changed.fire(), (run) => setTimeout(run, REFRESH_PAUSE), clearTimeout);
+    const files = workspace.createFileSystemWatcher('**/*.{xini,ini}');
+    const provideCodeLenses = async (document: TextDocument, token: CancellationToken): Promise<CodeLens[]> => {
+        const parameters = {
+            textDocument: { uri: activeClient.code2ProtocolConverter.asUri(document.uri) }
+        };
+        const lenses = await overrideLenses(
+            () => new Promise((resolve) => setTimeout(resolve, OVERRIDES_PAUSE)),
+            () => token.isCancellationRequested || !activeClient.isRunning(),
+            () => activeClient.sendRequest<unknown>(OVERRIDES_REQUEST, parameters, token),
+            shown.get(document.uri.toString())
+        );
+        if (lenses !== undefined) {
+            shown.set(document.uri.toString(), lenses);
+        }
+        const convert = activeClient.protocol2CodeConverter;
+        return (lenses ?? []).map((lens) => {
+            const range = convert.asRange(lens.range);
+            const targets = lens.targets.map(
+                (target) => new Location(convert.asUri(target.uri), convert.asRange(target.range)));
+            return new CodeLens(range, {
+                title: lens.title,
+                // Jumps to a single place and lists several.
+                command: 'editor.action.goToLocations',
+                arguments: [document.uri, range.start, targets, 'peek']
+            });
+        });
+    };
+    context.subscriptions.push(
+        changed,
+        languages.registerCodeLensProvider({ scheme: 'file', language: LANGUAGE_ID }, {
+            onDidChangeCodeLenses: changed.event,
+            provideCodeLenses
+        }),
+        files,
+        files.onDidCreate(refresh.touch),
+        files.onDidChange(refresh.touch),
+        files.onDidDelete(refresh.touch),
+        workspace.onDidChangeTextDocument((event) => {
+            if (event.document.languageId === LANGUAGE_ID && event.contentChanges.length > 0) {
+                refresh.touch();
+            }
+        }),
+        // A closed document may have held text that was never saved.
+        workspace.onDidCloseTextDocument((document) => {
+            if (document.languageId === LANGUAGE_ID) {
+                shown.delete(document.uri.toString());
+                refresh.touch();
+            }
+        }),
+        refresh
+    );
 }
 
 /**
@@ -145,7 +256,16 @@ async function startServer(context: ExtensionContext): Promise<void> {
         args: ['-jar', jar.path, '--stdio']
     };
     const clientOptions: LanguageClientOptions = {
-        documentSelector: DOCUMENT_SELECTOR
+        documentSelector: DOCUMENT_SELECTOR,
+        // The server reads its settings, such as those of the inlay hints, from this section alone.
+        synchronize: { configurationSection: LANGUAGE_ID },
+        middleware: {
+            provideCodeActions: async (document, range, actionContext, token, next) => {
+                const actions = await next(document, range, actionContext, token);
+                actions?.forEach((action) => selectAfter(document.uri, action));
+                return actions;
+            }
+        }
     };
     const startedClient = new LanguageClient(
         LANGUAGE_ID,

@@ -48,7 +48,7 @@ final class LibraryMarkdownTest {
     private static final ResourceId SOURCE = ResourceId.parse("xini:prelude/collections/list");
 
     @Test
-    @DisplayName("a hover shows declaration, description, tags, version and source in this order")
+    @DisplayName("a hover shows source, declaration, description, tags and version in this order")
     void fullHover() {
         final LibraryDoc doc = doc("""
                 /// Returns the element at `i`, see [List::len].
@@ -67,10 +67,14 @@ final class LibraryMarkdownTest {
                 /// @see the list of [methods]
                 """);
 
-        assertThat(LibraryMarkdown.hover("fn get(self, i: int) -> T", doc, 1, SOURCE)).isEqualTo("""
+        assertThat(markdown("fn get(self, i: int) -> T", doc, 1, SOURCE)).isEqualTo("""
+                xini:prelude › collections › list
+
                 ```xini
                 fn get(self, i: int) -> T
                 ```
+
+                ---
 
                 Returns the element at `i`, see `List::len`.
 
@@ -80,20 +84,18 @@ final class LibraryMarkdownTest {
                 first = ${ xs[List] } # [List]
                 ```
 
-                **Parameters**
+                **Params:**
 
                 - `i`: the position, not `[List]`
                 - `fallback`: the value of `Option::None`
 
-                **Returns** the element
+                **Returns:** the element
 
-                **Traps**
+                **Traps:** `XINI3004` when there is no such position
 
-                - `XINI3004` when there is no such position
+                **See also:** `List::len`, `the list of [methods]`
 
-                **See also** `List::len`, `the list of [methods]`
-
-                Since XINI 1.1, declared in `xini:prelude/collections/list`""");
+                *Since XINI 1.1*""");
     }
 
     @Test
@@ -120,34 +122,42 @@ final class LibraryMarkdownTest {
     @Test
     @DisplayName("authors stand before the version, linked when they have an address, and their names are no Markdown")
     void authorsAreShown() {
-        assertThat(LibraryMarkdown.hover("x", doc("/// A.\n/// @author Ada *L* [List]\n"), 0, SOURCE)).isEqualTo("""
+        assertThat(markdown("x", doc("/// A.\n/// @author Ada *L* [List]\n"), 0, SOURCE)).isEqualTo("""
+                xini:prelude › collections › list
+
                 ```xini
                 x
                 ```
+
+                ---
 
                 A.
 
-                **Author** Ada \\*L\\* \\[List\\]
+                **Author:** Ada \\*L\\* \\[List\\]
 
-                Since XINI 1.0, declared in `xini:prelude/collections/list`""");
-        assertThat(LibraryMarkdown.hover("x", doc("/// @author Ada\n/// @author 山田 <https://example.org/(a)>\n"), 1,
+                *Since XINI 1.0*""");
+        assertThat(markdown("x", doc("/// @author Ada\n/// @author 山田 <https://example.org/(a)>\n"), 1,
                 SOURCE)).isEqualTo("""
+                xini:prelude › collections › list
+
                 ```xini
                 x
                 ```
 
-                **Authors** Ada, [山田](<https://example.org/(a)>)
+                ---
 
-                Since XINI 1.1, declared in `xini:prelude/collections/list`""");
+                **Authors:** Ada, [山田](<https://example.org/(a)>)
+
+                *Since XINI 1.1*""");
     }
 
     @Test
     @DisplayName("a web address or www in a name is not made a link by the viewer")
     void addressInNameIsNotLinked() {
-        final String hover = LibraryMarkdown.hover("x", doc("/// @author see https://a.example or www.a.example\n"), 0,
+        final String hover = markdown("x", doc("/// @author see https://a.example or www.a.example\n"), 0,
                 SOURCE);
 
-        assertThat(hover).contains("**Author** see https\\://a.example or www\\.a.example");
+        assertThat(hover).contains("**Author:** see https\\://a.example or www\\.a.example");
         assertThat(hover).doesNotContain("https://").doesNotContain("www.");
     }
 
@@ -165,12 +175,14 @@ final class LibraryMarkdownTest {
     @Test
     @DisplayName("a declaration without a doc comment shows its head, version and source")
     void hoverWithoutDocumentation() {
-        assertThat(LibraryMarkdown.hover("pub type Any;", doc(""), 0, SOURCE)).isEqualTo("""
+        assertThat(markdown("pub type Any;", doc(""), 0, SOURCE)).isEqualTo("""
+                xini:prelude › collections › list
+
                 ```xini
                 pub type Any;
                 ```
 
-                Since XINI 1.0, declared in `xini:prelude/collections/list`""");
+                *Since XINI 1.0*""");
     }
 
     @Test
@@ -184,10 +196,14 @@ final class LibraryMarkdownTest {
                 /// [List] and [link](target) and [List][0] and [two words]
                 """);
 
-        assertThat(LibraryMarkdown.hover("x", doc, 0, SOURCE)).isEqualTo("""
+        assertThat(markdown("x", doc, 0, SOURCE)).isEqualTo("""
+                xini:prelude › collections › list
+
                 ```xini
                 x
                 ```
+
+                ---
 
                 ````text
                 ```
@@ -195,7 +211,7 @@ final class LibraryMarkdownTest {
                 ````
                 `List` and [link](target) and [List][0] and [two words]
 
-                Since XINI 1.0, declared in `xini:prelude/collections/list`""");
+                *Since XINI 1.0*""");
     }
 
     @Test
@@ -213,10 +229,14 @@ final class LibraryMarkdownTest {
                 /// @see a `b` [c]
                 """);
 
-        assertThat(LibraryMarkdown.hover("x", doc, 0, SOURCE)).isEqualTo("""
+        assertThat(markdown("x", doc, 0, SOURCE)).isEqualTo("""
+                xini:prelude › collections › list
+
                 ```xini
                 x
                 ```
+
+                ---
 
                 See `min()`, `fail()` and `List<T>`.
                 A ``[List] ` [List]`` and `a
@@ -225,9 +245,9 @@ final class LibraryMarkdownTest {
                     [List] indented
                     [List]
 
-                **See also** `List<T>`, ``a `b` [c]``
+                **See also:** `List<T>`, ``a `b` [c]``
 
-                Since XINI 1.0, declared in `xini:prelude/collections/list`""");
+                *Since XINI 1.0*""");
     }
 
     @Test
@@ -248,7 +268,7 @@ final class LibraryMarkdownTest {
                 }
                 if (!comment.isEmpty()) {
                     final String text = String.join("\n", comment) + "\nfn x();\n";
-                    final String markdown = LibraryMarkdown.hover("x", LibraryDoc.of(text,
+                    final String markdown = markdown("x", LibraryDoc.of(text,
                             TextRange.of(text.length() - "fn x();\n".length(), text.length() - 1)), 0, SOURCE);
                     final String outside = code.matcher(markdown).replaceAll("");
                     assertThat(raw.matcher(outside).results().map(MatchResult::group))
@@ -264,9 +284,9 @@ final class LibraryMarkdownTest {
     @Test
     @DisplayName("a summary is the first paragraph with its names as code")
     void summaryOfADeclaration() {
-        assertThat(LibraryMarkdown.summary(doc("/// Adds to a\n/// [List].\n///\n/// More.\n")))
+        assertThat(LibraryMarkdown.summary(doc("/// Adds to a\n/// [List].\n///\n/// More.\n"), DocLinks.NONE))
                 .isEqualTo("Adds to a `List`.");
-        assertThat(LibraryMarkdown.summary(doc(""))).isEmpty();
+        assertThat(LibraryMarkdown.summary(doc(""), DocLinks.NONE)).isEmpty();
     }
 
     @Test
@@ -274,13 +294,31 @@ final class LibraryMarkdownTest {
     void nullArgumentsAreRejected() {
         final LibraryDoc doc = doc("");
 
-        assertThatNullPointerException().isThrownBy(() -> LibraryMarkdown.hover(null, doc, 0, SOURCE))
+        assertThatNullPointerException().isThrownBy(() -> markdown(null, doc, 0, SOURCE))
                 .withMessage("head");
-        assertThatNullPointerException().isThrownBy(() -> LibraryMarkdown.hover("x", null, 0, SOURCE))
+        assertThatNullPointerException().isThrownBy(() -> markdown("x", null, 0, SOURCE))
                 .withMessage("doc");
-        assertThatNullPointerException().isThrownBy(() -> LibraryMarkdown.hover("x", doc, 0, null))
+        assertThatNullPointerException().isThrownBy(() -> markdown("x", doc, 0, null))
                 .withMessage("source");
-        assertThatNullPointerException().isThrownBy(() -> LibraryMarkdown.summary(null)).withMessage("doc");
+        assertThatNullPointerException().isThrownBy(() -> LibraryMarkdown.summary(null, DocLinks.NONE))
+                .withMessage("doc");
+    }
+
+    /**
+     * Writes the page of a function of the fixture source.
+     *
+     * @param head the declaration
+     * @param doc its documentation
+     * @param minor the minor version that added it
+     * @param source the address of the text
+     * @return the page as Markdown
+     */
+    @NotNull
+    private static String markdown(@NotNull final String head, @NotNull final LibraryDoc doc, final int minor,
+                                   @NotNull final ResourceId source) {
+        return LibraryMarkdown.page(DocPage.Kind.FUNCTION, head, doc, minor, source, null, DocSignature.NO_PLACES,
+                DocLinks.NONE)
+                .markdown();
     }
 
     /**

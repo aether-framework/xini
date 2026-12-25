@@ -132,6 +132,20 @@ public final class XiniLexer implements EnumLexer<XiniKind> {
     public static final int REGION_END = TokenFlags.USER_1;
 
     /**
+     * Marks the token at which a form without its closing bracket ends.
+     *
+     * <p>The next line can only be a line of the file, for example a section header or a key, so the open list, map,
+     * unit list or script region ends before it. The form counts as unterminated: {@link #REGION_END} is not set. A
+     * form that has its closing bracket further down is never cut. For such a form the token is the line terminator.
+     * An expression in a text also ends where the next expression of that text begins and at a quote that nothing
+     * closes; the flag then stands on that token. INI-level lexing never sets it.
+     *
+     * <p>A block inside a region can lack its opening brace instead. The region then goes on behind closing braces that
+     * would end it, and the flag stands on each of them, the last one included.
+     */
+    public static final int REGION_CUT = TokenFlags.USER_2;
+
+    /**
      * Shared whole-file base stack for both language levels.
      */
     @NotNull
@@ -165,19 +179,19 @@ public final class XiniLexer implements EnumLexer<XiniKind> {
      * Identity-stable XINI-level lexer.
      */
     @NotNull
-    private static final XiniLexer XINI_LEXER = new XiniLexer(false, false);
+    private static final XiniLexer XINI_LEXER = new XiniLexer(false, false, new XiniLexer(false, false, null));
 
     /**
      * Identity-stable XINI-level lexer that also recognizes documentation comments.
      */
     @NotNull
-    private static final XiniLexer DOCS_LEXER = new XiniLexer(false, true);
+    private static final XiniLexer DOCS_LEXER = new XiniLexer(false, true, new XiniLexer(false, true, null));
 
     /**
      * Identity-stable XINI-level lexer that also accepts the forms of library files.
      */
     @NotNull
-    private static final XiniLexer LIBRARY_LEXER = new XiniLexer(true, false);
+    private static final XiniLexer LIBRARY_LEXER = new XiniLexer(true, false, null);
 
     /**
      * Loader profile represented by an INI-level instance, or {@code null} at XINI level.
@@ -225,12 +239,14 @@ public final class XiniLexer implements EnumLexer<XiniKind> {
      *
      * @param library whether the forms of library files are accepted
      * @param docs whether documentation comments are recognized at the data level
+     * @param unrecovered same lexer without recovery, which tells whether an open form closes, or {@code null} when
+     *         no form without its closing bracket ends early
      */
-    private XiniLexer(final boolean library, final boolean docs) {
+    private XiniLexer(final boolean library, final boolean docs, @Nullable final XiniLexer unrecovered) {
         this.profile = null;
         this.library = library;
         this.docs = docs;
-        this.rules = new XiniRules(library, docs);
+        this.rules = new XiniRules(library, docs, unrecovered == null ? null : unrecovered.lexer);
         this.lexer = Lexer.of(XiniKind.KINDS, this);
     }
 

@@ -100,8 +100,8 @@ class StructuralTextTest {
             Some([1].get(5))                   ~ Some(None)
             "1".parse<int>()                   ~ Ok(1)
             "x".parse<boolean>().map_err(|e| "no") ~ Err("no")
-            check                              ~ fn(int) -> boolean
-            [check]                            ~ [fn(int) -> boolean]
+            check                              ~ fn(int) -> bool
+            [check]                            ~ [fn(int) -> bool]
             [|n: int| ()]                      ~ [fn(int)]
             [2499cent]                         ~ [2499cent]
             [1s, 90s]                          ~ [1s, 90s]
@@ -135,7 +135,7 @@ class StructuralTextTest {
             "1".parse<int>()           ~ Result<int, string>
             ()                         ~ ()
             (1, "a")                   ~ (int, string)
-            check                      ~ fn(int) -> boolean
+            check                      ~ fn(int) -> bool
             2499cent                   ~ shop::Cents
             [2499cent]                 ~ List<shop::Cents>
             Point { x: 1, y: 2 }       ~ shop::Point
@@ -152,12 +152,12 @@ class StructuralTextTest {
     @DisplayName("a call charges one step, one per value walked and the length of its text")
     @CsvSource(delimiter = '~', quoteCharacter = '`', textBlock = """
             ().to_string()             ~ ()                  ~ 2 ~ 2
-            check.to_string()          ~ fn(int) -> boolean  ~ 2 ~ 18
+            check.to_string()          ~ fn(int) -> bool  ~ 2 ~ 15
             Point { x: 1, y: 2 }.to_string() ~ Point { x: 1, y: 2 } ~ 4 ~ 23
             (1, 2).to_string()         ~ (1, 2)              ~ 4 ~ 9
             (1, (2, 3)).to_string()    ~ (1, (2, 3))         ~ 6 ~ 17
             ().type_name()             ~ ()                  ~ 1 ~ 2
-            check.type_name()          ~ fn(int) -> boolean  ~ 1 ~ 18
+            check.type_name()          ~ fn(int) -> bool  ~ 1 ~ 15
             """)
     void chargesWhatItWalks(@NotNull final String call, @NotNull final String text, final long steps,
                             final long units) {

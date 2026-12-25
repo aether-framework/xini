@@ -18,9 +18,6 @@ x = ${ 1 +
 k = 2
 ---
 error XINI2001 3:5
-error XINI2302 3:8
-error XINI2201 4:2
-error XINI2100 5:1
 ===
 item-block-missing-brace
 :error

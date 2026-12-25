@@ -74,7 +74,7 @@ final class XiniDirectiveCodesTest {
                         .toPlainString()).isEqualTo("`#module` is given twice in this file"),
                 () -> assertThat(XiniDirectiveCodes.MALFORMED_DIRECTIVE.message(
                         Arg.code("name", "#include"), Arg.text("reason", "expected a quoted path")).toPlainString())
-                        .isEqualTo("malformed `#include` directive: expected a quoted path"),
+                        .isEqualTo("`#include` is not written correctly: expected a quoted path"),
                 () -> assertThat(XiniDirectiveCodes.RESERVED_DIRECTIVE.message(Arg.code("name", "#pragma"))
                         .toPlainString()).isEqualTo("`#pragma` is reserved and has no function in language version 1"),
                 () -> assertThat(XiniDirectiveCodes.DIRECTIVE_NEAR_MISS.message(

@@ -364,7 +364,7 @@ final class XiniLanguageParseTest {
 
         assertThat(parse.diagnostics()).singleElement()
                 .satisfies(diagnostic -> assertThat(diagnostic.message().toPlainString())
-                        .isEqualTo("expected `=` or `:` after key `flag`"));
+                        .isEqualTo("`=` or `:` is missing after `flag`"));
     }
 
     @Test

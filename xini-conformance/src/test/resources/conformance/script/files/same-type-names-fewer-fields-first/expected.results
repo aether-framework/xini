@@ -1,0 +1,10 @@
+t.p1 = P P(1)
+t.p2 = P P(1, 2)
+t.p3 = P P(P(1, 2), "own")
+t.q1 = Q Q(P(1))
+t.q2 = Q Q(P(1, 2), "n")
+t.b1 = E B(3)
+t.b2 = E B("b")
+t.list = List<P> [P(1, 2)]
+t.map = Map<string, P> {k = P(1)}
+t.y = int 8

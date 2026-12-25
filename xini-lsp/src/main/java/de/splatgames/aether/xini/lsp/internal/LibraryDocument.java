@@ -28,19 +28,17 @@ import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.SourceUnit;
 import de.splatgames.aether.nodes.source.load.LoadResult;
 import de.splatgames.aether.nodes.source.text.SourceText;
-import de.splatgames.aether.nodes.syntax.SyntaxElement;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
-import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.model.library.LibraryPart;
 import de.splatgames.aether.xini.model.library.LibraryTexts;
 import de.splatgames.aether.xini.syntax.XiniLanguage;
 import de.splatgames.aether.xini.syntax.XiniParse;
+import de.splatgames.aether.xini.syntax.diagnostic.MissingPieces;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -59,10 +57,8 @@ import java.util.Set;
  * an ordinary file with its errors, because loading it fails.
  *
  * <p>A file below the marker is a source file of the library only when its header names a module of the namespace
- * {@code xini} and its text has the word {@code secret} nowhere outside of comments and strings (see
- * {@link #isSource(String)}). The library has no secrets, so every other file below the marker, a file that has one
- * included, is an ordinary file in every respect: its diagnostics, hovers, outline, tokens, definitions and folds
- * are those of any file, and every one of them keeps the protection of secret values.
+ * {@code xini} (see {@link #isSource(String)}). Every other file below the marker is an ordinary file in every respect:
+ * its diagnostics, hovers, outline, tokens, definitions and folds are those of any file.
  *
  * <p>The marker means something to the editor only. It is looked up through the file loader of the host, so its answer
  * belongs to the revision of the request and is kept by the host.
@@ -83,12 +79,6 @@ public final class LibraryDocument {
     public static final String MARKER = ".xini-library";
 
     /**
-     * Folder below the root that holds the modules of a single file. It is no part of their addresses.
-     */
-    @NotNull
-    public static final String SINGLE_FILE_MODULES = "capability/";
-
-    /**
      * Ending of a source file.
      */
     @NotNull
@@ -98,11 +88,6 @@ public final class LibraryDocument {
      * Largest number of folders above a file that are searched for the marker.
      */
     private static final int MAX_FOLDERS = 64;
-
-    /**
-     * Diagnostics between two cancellation polls.
-     */
-    private static final int POLL_INTERVAL = 256;
 
     /**
      * The trees of one host. The query reads nothing, so its result lives as long as the host's engine.
@@ -202,16 +187,9 @@ public final class LibraryDocument {
         if (folder == null) {
             return null;
         }
-        final Cancellation cancellation = context.cancellation();
         final XiniParse parse = parse(context);
-        final List<Diagnostic> found = new ArrayList<>();
-        int count = 0;
-        for (final Diagnostic diagnostic : parse.diagnostics()) {
-            if (++count % POLL_INTERVAL == 0) {
-                cancellation.checkCancelled();
-            }
-            found.add(diagnostic);
-        }
+        final List<Diagnostic> found = new ArrayList<>(
+                parse.diagnostics().all().stream().map(MissingPieces::atLineEnd).toList());
         found.addAll(LibrarySourceCheck.check(context, new LibraryDocument(context.unit(), folder,
                 address(context.path().value(), folder), parse.tree().root())));
         return found;
@@ -220,10 +198,7 @@ public final class LibraryDocument {
     /**
      * Returns whether a text is a source file of the standard library.
      *
-     * <p>The header of the file names a module of the namespace {@code xini} with {@code #module}, and the word
-     * {@code secret}, in any case, occurs in no token outside comments and strings. The test reads the tokens of the
-     * lexer, so that it agrees with the lexer on where a comment ends, whatever the line end is; a doubt makes the
-     * file an ordinary one.
+     * <p>The header of the file names a module of the namespace {@code xini} with {@code #module}.
      *
      * @param text the text of the file
      * @return whether the file is read by the rules of library files
@@ -233,43 +208,14 @@ public final class LibraryDocument {
         Objects.requireNonNull(text, "text");
         final SyntaxNode root = XiniLanguage.library()
                 .parse(SourceUnit.standalone(SourceText.of("library source", text)), Cancellation.NONE).tree().root();
-        boolean module = false;
-        final ArrayDeque<SyntaxNode> pending = new ArrayDeque<>();
-        pending.push(root);
-        while (!pending.isEmpty()) {
-            final SyntaxNode node = pending.pop();
-            final XiniKind kind = XiniKind.of(node.kind());
-            if (kind == XiniKind.MODULE_DIRECTIVE && node.parent() != null
+        for (final SyntaxNode node : root.descendants()) {
+            if (XiniKind.of(node.kind()) == XiniKind.MODULE_DIRECTIVE && node.parent() != null
                     && XiniKind.of(node.parent().kind()) == XiniKind.HEADER
                     && moduleName(node.text().strip()) != null) {
-                module = true;
-            }
-            for (int index = node.elementCount() - 1; index >= 0; index--) {
-                final SyntaxElement element = node.element(index);
-                if (element instanceof SyntaxNode child) {
-                    pending.push(child);
-                } else if (element instanceof SyntaxToken token && !isQuiet(token)
-                        && token.text().toLowerCase(Locale.ROOT).contains("secret")) {
-                    return false;
-                }
+                return true;
             }
         }
-        return module;
-    }
-
-    /**
-     * Returns whether a token is a comment or a string, which the word {@code secret} may appear in.
-     *
-     * @param token the token
-     * @return whether the token is trivia, a comment or a string literal
-     */
-    private static boolean isQuiet(@NotNull final SyntaxToken token) {
-        if (token.kind().isTrivia()) {
-            return true;
-        }
-        final XiniKind kind = XiniKind.of(token.kind());
-        return kind == XiniKind.DOC_COMMENT || kind == XiniKind.STRING || kind == XiniKind.RAW_STRING
-                || kind == XiniKind.TEXT_BLOCK || kind == XiniKind.RAW_TEXT_BLOCK;
+        return false;
     }
 
     /**
@@ -313,8 +259,7 @@ public final class LibraryDocument {
         for (final LibraryPart part : LibraryTexts.parts()) {
             final String address = part.resource().canonical();
             final String name = address.substring(address.indexOf(':') + 1);
-            final ResourceId file = ResourceId.parse(folder + (name.indexOf('/') < 0 ? SINGLE_FILE_MODULES : "")
-                    + name + EXTENSION);
+            final ResourceId file = ResourceId.parse(folder + name + EXTENSION);
             if (context.resolver().load(file, cancellation) instanceof final LoadResult.Loaded loaded
                     && isSource(loaded.text().asString()) && seen.add(file)) {
                 files.add(new TreeFile(file, part.resource(), loaded.text()));
@@ -441,8 +386,7 @@ public final class LibraryDocument {
     static ResourceId address(@NotNull final String value, @NotNull final String folder) {
         final String name = value.substring(folder.length(), value.length() - EXTENSION.length());
         try {
-            return ResourceId.parse(LibraryDocuments.PREFIX + (name.startsWith(SINGLE_FILE_MODULES)
-                    ? name.substring(SINGLE_FILE_MODULES.length()) : name));
+            return ResourceId.parse(LibraryDocuments.PREFIX + name);
         } catch (final IllegalArgumentException malformed) {
             return ResourceId.parse(value);
         }

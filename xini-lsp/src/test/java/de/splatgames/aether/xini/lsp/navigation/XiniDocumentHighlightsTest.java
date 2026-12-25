@@ -311,10 +311,10 @@ final class XiniDocumentHighlightsTest {
     }
 
     /**
-     * Verifies that a secret key is marked by name and that neither its value nor an equal text is.
+     * Verifies that a secret key is marked by name like any other key, and that no text value is.
      */
     @Test
-    @DisplayName("a secret key is marked by its name, never by its value")
+    @DisplayName("a secret key is marked by its name")
     void secretKey() {
         final String text = HEAD + "secret <w:token>: string = token\nplain = token\n";
         verify(text);
@@ -565,16 +565,16 @@ final class XiniDocumentHighlightsTest {
     }
 
     /**
-     * Verifies a key whose list has units, and that a secret one gives no unit away.
+     * Verifies keys whose list or map has units, secret ones included.
      */
     @Test
-    @DisplayName("a key with a list of units is marked, the units of a secret list are not")
+    @DisplayName("a key with a list of units is marked, and so are the units of a secret list")
     void listWithUnits() {
         verify("#xini 1\n#scripts allow\nunit Ticks { t = 1 }\n<w:a>: List<Ticks> = [5t]\n"
                 + "b: int = ${ self.<r:a>.len() }\n");
-        final String head = "#xini 1\nunit Ticks { t = 1, sec = 20t }\n";
-        silent(head + "secret a: List<Ticks> ", "= [5sec, 1t]", "\nc: Ticks = 1sec\n");
-        silent(head + "secret a: Map<string, Ticks> ", "= {x = 5sec}", "\nc: Ticks = 1sec\n");
+        final String head = "#xini 1\nunit Ticks { t = 1, <w:sec> = 20t }\n";
+        verify(head + "secret a: List<Ticks> = [5<r:sec>, 1t]\nc: Ticks = 1<r:sec>\n");
+        verify(head + "secret a: Map<string, Ticks> = {x = 5<r:sec>}\nc: Ticks = 1<r:sec>\n");
     }
 
     /**

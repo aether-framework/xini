@@ -35,11 +35,12 @@ import org.jetbrains.annotations.NotNull;
 public final class ModelQueries {
 
     /**
-     * Quantity types one file can name: its own and the public ones of the uniquely named files it includes.
+     * Quantity types one file can name: its own, those of the other files of its module, and the public ones of the
+     * modules it includes.
      *
-     * <p>The provider demands {@link XiniModelQueries#QUANTITY_TYPES} for the file and for every uniquely named file
-     * of its visible set, and the source graph and the module table for the visible set. It never demands the script
-     * mode and reports nothing itself.
+     * <p>The provider demands {@link XiniModelQueries#QUANTITY_TYPES} for the file, for the files of its module and
+     * for the files of every module of its visible set, and the source graph and the module table. It never demands the
+     * script mode. It reports a type name that an earlier file of the file's module already declares.
      */
     @NotNull
     public static final QueryDef<FileKey, NameableQuantities> NAMEABLE_QUANTITIES =

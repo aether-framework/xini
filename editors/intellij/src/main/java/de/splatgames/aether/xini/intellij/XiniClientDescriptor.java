@@ -20,6 +20,8 @@ import com.intellij.execution.ExecutionException;
 import com.intellij.execution.configurations.GeneralCommandLine;
 import com.intellij.openapi.fileTypes.FileTypeRegistry;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.roots.ProjectFileIndex;
+import com.intellij.openapi.util.io.OSAgnosticPathUtil;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.platform.eel.EelDescriptor;
 import com.intellij.platform.eel.provider.EelProviderUtil;
@@ -27,6 +29,8 @@ import com.intellij.platform.eel.provider.LocalEelDescriptor;
 import com.intellij.platform.lsp.api.ProjectWideLspClientDescriptor;
 import com.intellij.platform.lsp.api.customization.LspCustomization;
 import com.intellij.util.EnvironmentUtil;
+import com.intellij.util.io.URLUtil;
+import de.splatgames.aether.xini.intellij.overrides.XiniOverridesServer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -35,6 +39,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
 
@@ -44,11 +49,11 @@ import java.util.function.Function;
  * <p>A file is served when its extension is {@code xini} or when the user mapped its name to the XINI file type. The
  * association is looked up by file name: {@code VirtualFile.getFileType()} may read file content to detect a type,
  * which the platform's support query must not do. The default descriptor supplies standard-I/O communication, the
- * language identifier {@code xini}, standard initialization and the platform's normal feature
+ * language identifier {@code xini} and the platform's normal feature
  * handling; the one customization colours the server's {@code unit} token type like an enum constant.
  *
  * <p>Instances carry the immutable project roots held by the platform descriptor, the extension-provided plugin
- * directory and one stateless customization. They are safe for the platform's concurrent client queries.
+ * directory and one customization. They are safe for the platform's concurrent client queries.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -56,6 +61,12 @@ import java.util.function.Function;
  * @see ProjectWideLspClientDescriptor
  */
 final class XiniClientDescriptor extends ProjectWideLspClientDescriptor {
+
+    /**
+     * Beginning of the address of a text that is no file on the disk.
+     */
+    @NotNull
+    private static final String VIEW = "untitled:view/";
 
     /**
      * Directory holding the installed plugin, provided by the extension framework when available.
@@ -103,15 +114,64 @@ final class XiniClientDescriptor extends ProjectWideLspClientDescriptor {
     }
 
     /**
+     * Tests whether a file is one on the disk that the project does not exclude.
+     *
+     * <p>Until version 2026.2 the platform tests this itself. Later it also asks about texts that only have a view,
+     * such as an old revision, and about files in archives, whose addresses would name no file.
+     *
+     * @param project project that shows the file
+     * @param file the file
+     * @return {@code true} when the server can know it by its address
+     */
+    static boolean isReal(@NotNull final Project project, @NotNull final VirtualFile file) {
+        return file.isInLocalFileSystem() && !ProjectFileIndex.getInstance(project).isExcluded(file);
+    }
+
+    /**
      * Tests whether the XINI language server handles a file.
      *
+     * <p>The platform remembers the path of a file that is refused, and an old revision has the path of the file
+     * itself. So such a view is served too, under the address that {@link #getFileUri} gives it, or the file would get
+     * no help from the server any more.
+     *
      * @param file file considered by the LSP client manager
-     * @return {@code true} when the file has the {@code xini} extension or a name mapped to the XINI file type
+     * @return {@code true} when the file has the {@code xini} extension or a name mapped to the XINI file type, and
+     *         when it is on the disk or has the full path of a file
      * @throws NullPointerException if {@code file} is {@code null}
      */
     @Override
     public boolean isSupportedFile(@NotNull final VirtualFile file) {
-        return supports(file);
+        return supports(file) && (isReal(this.getProject(), file) || isView(file));
+    }
+
+    /**
+     * Returns the address under which the server knows a file.
+     *
+     * @param file the file
+     * @return the address of the file on the disk, or one of its own for a view with the path of such a file
+     * @throws NullPointerException if {@code file} is {@code null}
+     */
+    @Override
+    @NotNull
+    public String getFileUri(@NotNull final VirtualFile file) {
+        return isView(file) ? VIEW + System.identityHashCode(file) + "/" + URLUtil.encodePath(file.getName())
+                : super.getFileUri(file);
+    }
+
+    /**
+     * Reports whether a file only shows a text under the path of another file, such as an old revision.
+     *
+     * <p>The path alone decides. The platform asks on the dispatch thread, where the disk is not read, and it remembers
+     * the path of a file that is refused for good, so a file that the IDE does not know yet would get no help later.
+     *
+     * @param file the file
+     * @return {@code true} for a text with the full path of a file; a text without a file has only its name as a path,
+     *         and a file in an archive has the path of the archive
+     */
+    private static boolean isView(@NotNull final VirtualFile file) {
+        final String path = file.getPath();
+        return !file.isInLocalFileSystem() && !path.contains(URLUtil.JAR_SEPARATOR)
+                && OSAgnosticPathUtil.isAbsolute(path) && !path.equals("/" + file.getName());
     }
 
     /**
@@ -127,7 +187,7 @@ final class XiniClientDescriptor extends ProjectWideLspClientDescriptor {
     @Override
     @Nullable
     public VirtualFile findFileByUri(@NotNull final String fileUri) {
-        return find(fileUri, super::findFileByUri);
+        return fileUri.startsWith(VIEW) ? null : find(fileUri, super::findFileByUri);
     }
 
     /**
@@ -155,6 +215,31 @@ final class XiniClientDescriptor extends ProjectWideLspClientDescriptor {
     @NotNull
     public LspCustomization getLspCustomization() {
         return this.customization;
+    }
+
+    /**
+     * Names the interface the platform reaches the server through, which adds the request for overridden keys.
+     *
+     * @return the interface with the requests of the protocol and the one of XINI
+     */
+    @Override
+    @NotNull
+    public Class<XiniOverridesServer> getLsp4jServerClass() {
+        return XiniOverridesServer.class;
+    }
+
+    /**
+     * Asks the server for marks in its messages, by which a name or a value may hold a backquote.
+     *
+     * <p>The marks are invisible characters. {@link XiniOverridesServer.Problems} takes them out of every text that the
+     * IDE shows.
+     *
+     * @return the initialization options of the server
+     */
+    @Override
+    @NotNull
+    public Object createInitializationOptions() {
+        return Map.of("markInnerBackquotes", true);
     }
 
     /**

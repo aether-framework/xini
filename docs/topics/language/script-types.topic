@@ -24,7 +24,7 @@
         <table>
             <tr><td>You wrote</td><td>Code</td><td>Case in <code>type-names</code></td></tr>
             <tr id="non-names"><td><code>a: byte = ${ 1 }</code>, also <code>short</code>, <code>String</code>, <code>str</code>, <code>Integer</code>, <code>Boolean</code>, <code>uint</code>, <code>usize</code></td><td><a href="value-and-type-diagnostics.topic" anchor="XINI1100"><code>XINI1100</code></a></td><td><code>non-names.diagnostics#java-byte</code> to <code>#usize</code></td></tr>
-            <tr><td><code>let x: short = 1;</code></td><td><a href="syntax-diagnostics.topic" anchor="XINI2106"><code>XINI2106</code></a> and <code>XINI2202</code></td><td><code>non-names.diagnostics#non-name-let</code></td></tr>
+            <tr><td><code>let x: short = 1;</code></td><td><a href="syntax-diagnostics.topic" anchor="XINI2106"><code>XINI2106</code></a></td><td><code>non-names.diagnostics#non-name-let</code></td></tr>
             <tr><td><code>1.to&lt;usize&gt;()</code></td><td><a href="script-diagnostics.topic" anchor="XINI2202"><code>XINI2202</code></a></td><td><code>non-names.diagnostics#non-name-conversion</code></td></tr>
         </table>
         <p>The following case uses the second spellings inside containers:</p>

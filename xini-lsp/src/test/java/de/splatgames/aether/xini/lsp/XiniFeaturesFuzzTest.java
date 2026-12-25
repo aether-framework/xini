@@ -21,9 +21,17 @@ import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.diagnostic.code.DiagnosticCode;
 import de.splatgames.aether.nodes.ide.Analysis;
 import de.splatgames.aether.nodes.ide.FilePosition;
+import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
+import de.splatgames.aether.nodes.ide.assist.CodeActionRequest;
+import de.splatgames.aether.nodes.ide.completion.CompletionItem;
+import de.splatgames.aether.nodes.ide.completion.CompletionList;
+import de.splatgames.aether.nodes.ide.completion.CompletionTrigger;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
 import de.splatgames.aether.nodes.ide.navigation.Hover;
+import de.splatgames.aether.nodes.ide.rename.RenameResult;
 import org.jetbrains.annotations.NotNull;
+import de.splatgames.aether.nodes.ide.signature.SignatureHelp;
+import de.splatgames.aether.nodes.ide.signature.SignatureHelpTrigger;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -32,8 +40,11 @@ import org.junit.jupiter.api.Timeout;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.fail;
@@ -81,6 +92,12 @@ final class XiniFeaturesFuzzTest {
      * The included file of every navigation input.
      */
     private static final String INCLUDED = "#xini 1\n#module base\npub unit Ticks { t = 1 }\ny = 2\n";
+
+    /**
+     * Start of the hover of a unit: the type that holds it, then its worth.
+     */
+    @NotNull
+    private static final Pattern UNIT_HOVER = Pattern.compile("[^\\n]+\\n\\n```xini\\n[\\w#]+ = ");
 
     /**
      * The head of every generated postfix input: a quantity type with three units and the include of a named file.
@@ -164,7 +181,7 @@ final class XiniFeaturesFuzzTest {
     @Timeout(value = 120, unit = TimeUnit.SECONDS)
     @DisplayName("the navigation templates exercise every navigation feature")
     void theNavigationTemplatesExerciseEveryNavigationFeature() {
-        final int[] totals = new int[6];
+        final int[] totals = new int[8];
         for (final String template : TEMPLATES) {
             final int[] offsets = new int[template.length() + 1];
             for (int offset = 0; offset <= template.length(); offset++) {
@@ -175,7 +192,8 @@ final class XiniFeaturesFuzzTest {
                 totals[index] += counts[index];
             }
         }
-        assertThat(totals).as("hover, definition, references, links, highlights, marks").doesNotContain(0);
+        assertThat(totals).as("hover, definition, references, links, highlights, marks, renames, hints")
+                .doesNotContain(0);
     }
 
     /**
@@ -221,7 +239,7 @@ final class XiniFeaturesFuzzTest {
                     written++;
                     final Hover hover = fixture.analysis().hover(new FilePosition(fixture.file(), offset),
                             Cancellation.NONE);
-                    if (hover != null && hover.contents().value().startsWith("unit ")
+                    if (hover != null && UNIT_HOVER.matcher(hover.contents().value()).lookingAt()
                             && hover.range().start() == offset) {
                         reached++;
                     }
@@ -289,17 +307,20 @@ final class XiniFeaturesFuzzTest {
     }
 
     /**
-     * Runs every navigation feature over one text with its included file and applies the host-code oracle.
+     * Runs every navigation feature and completion over one text with its included file and applies the host-code
+     * oracle.
      *
      * @param text the root document's text
      * @param offsets caret offsets within the text
-     * @return the numbers of non-empty hover, definition, references, links, semantic-token and highlight results
+     * @return the numbers of non-empty hover, definition, references, links, semantic-token, highlight, rename
+     *         and inlay-hint results
      */
     @NotNull
     private static int[] navigate(@NotNull final String text, @NotNull final int[] offsets) {
-        final int[] counts = new int[6];
+        final int[] counts = new int[8];
         final MapFileLoader disk = new MapFileLoader().put("file:///w/b.xini", INCLUDED);
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text, XiniLanguageFeatures.create(), disk)) {
+            fixture.settings(Map.of("xini.inlayHints.parameterNames", "all", "xini.inlayHints.units", "true"));
             final Analysis analysis = fixture.analysis();
             for (final int offset : offsets) {
                 final FilePosition position = new FilePosition(fixture.file(), offset);
@@ -307,11 +328,19 @@ final class XiniFeaturesFuzzTest {
                 counts[1] += analysis.definition(position, Cancellation.NONE).isEmpty() ? 0 : 1;
                 counts[2] += analysis.references(position, true, Cancellation.NONE).isEmpty() ? 0 : 1;
                 counts[5] += analysis.documentHighlights(position, Cancellation.NONE).isEmpty() ? 0 : 1;
+                counts[6] += analysis.rename(position, "other", Cancellation.NONE) instanceof RenameResult.Edits
+                        ? 1 : 0;
+                // whatever stands behind the caret is a new name too, most often one that is taken or no name at all
+                analysis.rename(position, text.substring(offset, Math.min(text.length(), offset + 3)),
+                        Cancellation.NONE);
+                assertCompletes(fixture, text, offset);
                 final int end = Math.min(text.length(), offset + 16);
                 if (offset < end) {
                     analysis.highlights(fixture.file(), TextRange.of(offset, end), Cancellation.NONE);
                 }
             }
+            counts[7] += analysis.inlayHints(fixture.file(), TextRange.of(0, text.length()), Cancellation.NONE)
+                    .isEmpty() ? 0 : 1;
             counts[3] += analysis.links(fixture.file(), Cancellation.NONE).isEmpty() ? 0 : 1;
             final boolean semantic = analysis.highlights(fixture.file(), null, Cancellation.NONE).stream()
                     .anyMatch(token -> "unit".equals(token.kind().name()));
@@ -337,8 +366,38 @@ final class XiniFeaturesFuzzTest {
             analysis.folding(fixture.file(), Cancellation.NONE);
             analysis.symbols(fixture.file(), Cancellation.NONE);
             analysis.selectionRanges(fixture.file(), new int[]{offset}, Cancellation.NONE);
+            assertCompletes(fixture, text, offset);
+            analysis.codeActions(CodeActionRequest.of(fixture.file(), TextRange.of(offset, offset)), Cancellation.NONE);
+            analysis.codeActions(CodeActionRequest.of(fixture.file(), TextRange.of(0, text.length()))
+                    .withOnly(Set.of(CodeActionKind.SOURCE_FIX_ALL)), Cancellation.NONE);
             assertNoFrameworkCodes(analysis.diagnostics(fixture.file(), Cancellation.NONE));
         }
+    }
+
+    /**
+     * Requires that completion answers, with a range on the caret's line that touches the caret, and that every item
+     * can be resolved. Signature help has to answer with one signature or none.
+     *
+     * @param fixture the open document
+     * @param text its text
+     * @param offset the caret
+     */
+    private static void assertCompletes(@NotNull final XiniAnalysis fixture, @NotNull final String text,
+                                       final int offset) {
+        final CompletionList list = fixture.analysis().completion(new FilePosition(fixture.file(), offset),
+                CompletionTrigger.invoked(), Cancellation.NONE);
+        assertThat(list.range().start()).isLessThanOrEqualTo(offset);
+        assertThat(list.range().end()).isBetween(offset, text.length());
+        assertThat(text.substring(list.range().start(), list.range().end())).doesNotContain("\n", "\r");
+        for (final CompletionItem item : list.items()) {
+            if (item.data() != null) {
+                fixture.analysis().resolveCompletion(fixture.file(), item.data(), Cancellation.NONE);
+                break;
+            }
+        }
+        final SignatureHelp help = fixture.analysis().signatureHelp(new FilePosition(fixture.file(), offset),
+                SignatureHelpTrigger.invoked(), Cancellation.NONE);
+        assertThat(help == null ? 1 : help.signatures().size()).isEqualTo(1);
     }
 
     /**

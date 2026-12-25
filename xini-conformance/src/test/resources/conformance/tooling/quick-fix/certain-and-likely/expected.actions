@@ -1,0 +1,5 @@
+Remove repeated modifier	quickfix	preferred
+  3:11-3:21 ""
+Apply all safe fixes	source.fixAll
+  3:11-3:21 ""
+  4:11-4:21 ""

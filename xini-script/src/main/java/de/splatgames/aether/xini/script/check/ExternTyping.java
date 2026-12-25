@@ -20,6 +20,7 @@ import de.splatgames.aether.nodes.analysis.Resolution;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.model.value.XiniValue;
+import de.splatgames.aether.xini.script.name.NearNames;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.ScriptModuleNames;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
@@ -33,6 +34,7 @@ import de.splatgames.aether.xini.syntax.view.script.expression.LiteralExprView;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 
@@ -119,20 +121,25 @@ final class ExternTyping {
         final String name = ScriptIdentifiers.normalize(names.getFirst().text());
         final Draft node = names.size() > 1 ? this.tooLong(module, name, names.get(1))
                 : module.equals(HOST) ? this.hostCall(name, calleeSpan, span)
-                : this.capabilityCall(module, name, names.getFirst().span(), calleeSpan, span);
+                : this.capabilityCall(module, name, names.getFirst().span(), qualifier.span(), span);
         if (node == null) {
             this.checker.inferAll(arguments, 0);
             return Draft.error(span);
         }
-        if (node.capability == CapabilityFunction.ENV_GET && arguments.size() == 1) {
-            return this.variable(node, arguments.getFirst());
-        }
+        final String path = CheckReports.bounded(module + "::" + name);
         final List<CheckType> parameters = node.capability != null
                 ? node.capability.parameterTypes()
                 : Objects.requireNonNull(this.signature(Objects.requireNonNull(node.item, "item")), "signature")
                         .parameterTypes();
-        return this.checker.arguments(node, CheckReports.bounded(module + "::" + name), parameters, arguments) ? node
-                : Draft.error(span);
+        final CaretRecorder caret = this.checker.caret();
+        if (caret != null) {
+            caret.callee(span, node.capability != null ? new CaretTypes.Callee.Capability(node.capability)
+                    : new CaretTypes.Callee.Item(node.item));
+        }
+        if (node.capability == CapabilityFunction.ENV_GET && arguments.size() == 1) {
+            return this.variable(node, arguments.getFirst());
+        }
+        return this.checker.arguments(node, path, parameters, arguments) ? node : Draft.error(span);
     }
 
     /**
@@ -181,7 +188,10 @@ final class ExternTyping {
      * @param span the span of the function name
      */
     private void unknownFunction(@NotNull final String module, @NotNull final String name, @NotNull final Span span) {
-        this.reports.nameNotFound(span, CheckReports.bounded(name), "module `" + module + "`", null);
+        this.reports.notInModule(span, CheckReports.bounded(name), "function", module,
+                this.reports.showsHelp() ? NearNames.closest(span, name, Arrays.stream(CapabilityFunction.values())
+                        .filter(function -> function.module().equals(module))
+                        .map(CapabilityFunction::functionName).toList()) : null, null);
     }
 
     /**
@@ -198,11 +208,18 @@ final class ExternTyping {
     @Nullable
     private Draft hostCall(@NotNull final String name, @NotNull final Span calleeSpan, @NotNull final Span span) {
         final ExternDeclarations declared = this.environment.externs();
-        if (!(this.environment.scopes().resolve(this.environment.file(), name, XiniNamespace.EXTERN).resolution()
-                instanceof final Resolution.Found<XiniSymbol> found)
+        final Resolution<XiniSymbol> resolution = this.environment.scopes()
+                .resolve(this.environment.file(), name, XiniNamespace.EXTERN).resolution();
+        if (!(resolution instanceof final Resolution.Found<XiniSymbol> found)
                 || !(found.symbol() instanceof final XiniSymbol.Item item)) {
             if (!declared.isRejected(name)) {
-                this.reports.hostFunctionNotDeclared(calleeSpan, name);
+                final String near = this.reports.showsHelp()
+                        && resolution instanceof Resolution.NotFound<XiniSymbol>
+                        ? NearNames.closest(name, this.environment.scopes()
+                        .spelledLike(this.environment.file(), XiniNamespace.EXTERN, name).stream()
+                        .map(symbol -> symbol.name().text()).toList()) : null;
+                this.reports.hostFunctionNotDeclared(calleeSpan, name,
+                        near == null ? null : NearNames.question(HOST + "::" + near));
             }
             return null;
         }
@@ -237,13 +254,13 @@ final class ExternTyping {
      * @param module the name of the capability
      * @param name the function name
      * @param nameSpan the span of the function name
-     * @param calleeSpan the span of the path
+     * @param moduleSpan the span of the capability's name in the path
      * @param span the span of the call
      * @return the node without arguments, or {@code null} after a report
      */
     @Nullable
     private Draft capabilityCall(@NotNull final String module, @NotNull final String name,
-                                 @NotNull final Span nameSpan, @NotNull final Span calleeSpan,
+                                 @NotNull final Span nameSpan, @NotNull final Span moduleSpan,
                                  @NotNull final Span span) {
         final CapabilityFunction function = CapabilityFunction.find(module, name);
         if (function == null) {
@@ -257,7 +274,7 @@ final class ExternTyping {
             case ENV_GET -> false;
         };
         if (missing) {
-            this.reports.capabilityNotDeclared(calleeSpan, module);
+            this.reports.capabilityNotDeclared(moduleSpan, module);
             return null;
         }
         final Draft node = Draft.of(Draft.Kind.CALL_CAPABILITY, span, function.result());
@@ -277,6 +294,9 @@ final class ExternTyping {
      */
     @NotNull
     private Draft variable(@NotNull final Draft node, @NotNull final ExprView argument) {
+        if (TypeChecker.spansLines(argument.syntax())) {
+            this.reports.narrow(argument.syntax().span(), TypeChecker.mark(argument.syntax()));
+        }
         if (!(argument instanceof final LiteralExprView literal) || literal.form() != LiteralExprView.Form.STRING) {
             this.reports.variableNotDeclared(argument.syntax().span());
             this.checker.inferAll(List.of(argument), 0);

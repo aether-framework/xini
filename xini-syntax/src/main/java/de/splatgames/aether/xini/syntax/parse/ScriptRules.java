@@ -25,12 +25,14 @@ import de.splatgames.aether.nodes.parse.CompletedMarker;
 import de.splatgames.aether.nodes.parse.Marker;
 import de.splatgames.aether.nodes.parse.Parser;
 import de.splatgames.aether.nodes.parse.grammar.ParserBase;
+import de.splatgames.aether.xini.syntax.diagnostic.ExpectedTexts;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.kind.XiniKindSets;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -50,6 +52,22 @@ final class ScriptRules extends ParserBase<XiniKind> {
      * Maximum number of significant tokens consumed as one reserved generic-parameter list.
      */
     private static final int GENERIC_SCAN_LIMIT = 64;
+
+    /**
+     * Words of other languages that begin a declaration XINI writes in another way.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    private static final List<String> BORROWED_ITEMS = List.of("class", "interface", "unsafe");
+
+    /**
+     * Words of other languages that stand in front of a parameter.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    private static final List<String> BORROWED_PARAMETERS = List.of("ref", "move");
 
     /**
      * Shared bounded script-region state.
@@ -101,21 +119,26 @@ final class ScriptRules extends ParserBase<XiniKind> {
      * Parses a section-level function body beginning at its parameter list.
      *
      * @param regionEnd exclusive lexer-provided body bound
+     * @return whether the closing brace of the region was found behind a block that has none
      * @throws IllegalStateException if the cursor does not lie before {@code regionEnd}
      */
-    void functionBody(final int regionEnd) {
+    boolean functionBody(final int regionEnd) {
         this.enterBody(regionEnd);
+        boolean closed = false;
         try {
             if (this.context.kind() != XiniKind.L_PAREN
                     && this.context.kindAt(this.context.next(this.parser().currentIndex())) == XiniKind.L_PAREN) {
                 this.consumeErrorToken();
             }
+            final int parameters = this.parser().currentIndex();
             this.parameterList(false);
-            if (this.context.kind() == XiniKind.ARROW) {
+            final boolean result = this.context.kind() == XiniKind.ARROW;
+            if (result) {
                 this.bump();
                 this.types.type();
             }
             this.reservedWhere();
+            closed = this.context.closedBehindParameters(parameters, this.parser().currentIndex());
             if (this.context.kind() == XiniKind.EQUALS) {
                 this.bump();
                 final int saved = this.blocks.enterBody(true);
@@ -124,23 +147,25 @@ final class ScriptRules extends ParserBase<XiniKind> {
                 } finally {
                     this.blocks.restoreContext(saved);
                 }
-            } else if (this.context.kind() == XiniKind.L_BRACE
-                    && this.context.closer(this.parser().currentIndex()) >= 0) {
+            } else if (this.context.braceAt() != -1) {
+                closed |= this.context.closedAfterRepair(this.context.braceAt());
                 final int saved = this.blocks.enterBody(true);
                 try {
-                    this.blocks.scopedBlockLike();
+                    this.blocks.body(ScriptContext.FUNCTION_HEADER);
                 } finally {
                     this.blocks.restoreContext(saved);
                 }
             } else if (this.context.kind() == XiniKind.L_BRACE) {
                 this.context.skipTo(Integer.MAX_VALUE);
             } else {
-                this.context.expected("`=`, `->` or a block", null);
+                this.context.expectedBody("`=`, `->` or a block", ScriptContext.FUNCTION_HEADER, null,
+                        this.context.atBound() ? result ? "{ todo() }" : "{ }" : null);
             }
             this.trailing("the end of the function");
         } finally {
             this.context.leave();
         }
+        return closed;
     }
 
     /**
@@ -177,25 +202,32 @@ final class ScriptRules extends ParserBase<XiniKind> {
      * Parses every declaration in a top-level script item block.
      *
      * @param regionEnd exclusive raw bound before the block's lexer-marked closer
+     * @return whether the closing brace of the region was found behind a block that has none
      * @throws IllegalStateException if the cursor does not lie before {@code regionEnd}
      */
-    void itemBlock(final int regionEnd) {
+    boolean itemBlock(final int regionEnd) {
         this.enterBody(regionEnd);
+        boolean closed = false;
         try {
             this.blocks.bodyContext(false);
             final int start = this.parser().currentIndex();
             while (!this.context.atBound()) {
                 this.context.poll(this.parser().currentIndex() - start);
+                if (this.context.closesRegion()) {
+                    closed = true;
+                    continue;
+                }
                 final int before = this.parser().position();
                 this.item();
                 if (this.parser().position() == before && !this.context.atBound()) {
-                    this.context.expected("an item", null);
+                    this.context.unexpected("an item", null, null);
                     this.consumeErrorToken();
                 }
             }
         } finally {
             this.context.leave();
         }
+        return closed;
     }
 
     /**
@@ -346,7 +378,8 @@ final class ScriptRules extends ParserBase<XiniKind> {
         this.bump();
         if (this.context.kind() == XiniKind.L_PAREN
                 && this.context.closer(this.parser().currentIndex()) >= 0) {
-            final int closer = this.context.closer(this.parser().currentIndex());
+            final int opener = this.parser().currentIndex();
+            final int closer = this.context.closer(opener);
             this.bump();
             final int previous = this.context.narrow(closer);
             final int start = this.parser().currentIndex();
@@ -365,8 +398,7 @@ final class ScriptRules extends ParserBase<XiniKind> {
                     this.skipToComma(closer);
                 }
             }
-            this.context.widen(previous);
-            this.bump();
+            this.context.close(previous, opener);
         } else if (this.context.kind() == XiniKind.L_PAREN) {
             this.context.expected("`)`", null);
             this.consumeErrorToken();
@@ -382,7 +414,8 @@ final class ScriptRules extends ParserBase<XiniKind> {
     private void libraryAttribute() {
         final Marker attribute = this.open();
         this.bump();
-        final int closer = this.context.closer(this.parser().currentIndex());
+        final int opener = this.parser().currentIndex();
+        final int closer = this.context.closer(opener);
         if (this.context.kind() != XiniKind.L_BRACKET || closer < 0) {
             this.context.expected("an attribute that ends with `]`", null);
             this.complete(attribute, XiniKind.LIBRARY_ATTRIBUTE);
@@ -407,8 +440,7 @@ final class ScriptRules extends ParserBase<XiniKind> {
             this.context.expected("an attribute name", null);
             this.context.skipTo(closer);
         }
-        this.context.widen(previous);
-        this.bump();
+        this.context.close(previous, opener);
         this.complete(attribute, XiniKind.LIBRARY_ATTRIBUTE);
     }
 
@@ -416,7 +448,8 @@ final class ScriptRules extends ParserBase<XiniKind> {
      * Parses the matched argument list of one library attribute.
      */
     private void libraryArguments() {
-        final int closer = this.context.closer(this.parser().currentIndex());
+        final int opener = this.parser().currentIndex();
+        final int closer = this.context.closer(opener);
         this.bump();
         final int previous = this.context.narrow(closer);
         final int start = this.parser().currentIndex();
@@ -427,11 +460,10 @@ final class ScriptRules extends ParserBase<XiniKind> {
                 this.bump();
             } else if (!this.context.atBound()) {
                 this.context.expected("`,` or `)`", null);
-                this.skipToComma(closer);
+                this.skipOnLine(closer);
             }
         }
-        this.context.widen(previous);
-        this.bump();
+        this.context.close(previous, opener);
     }
 
     /**
@@ -469,13 +501,20 @@ final class ScriptRules extends ParserBase<XiniKind> {
      */
     @NotNull
     private CompletedMarker functionDeclaration(@NotNull final Marker declaration, final boolean method) {
-        this.bump();
+        final String borrowed = this.borrowedFunction();
+        if (borrowed != null) {
+            this.context.borrowedWord(borrowed, XiniKind.FN);
+        } else {
+            this.bump();
+        }
+        final int name = this.parser().currentIndex();
         this.requiredName();
         if (this.context.kind() == XiniKind.LT && this.jointFromPrevious()) {
             this.typeParameters();
         }
         this.parameterList(method);
-        if (this.context.kind() == XiniKind.ARROW) {
+        final boolean result = this.context.kind() == XiniKind.ARROW;
+        if (result) {
             this.bump();
             this.types.type();
         }
@@ -490,15 +529,16 @@ final class ScriptRules extends ParserBase<XiniKind> {
         }
         final int saved = this.blocks.enterBody(true);
         try {
-            if (this.context.kind() == XiniKind.L_BRACE
-                    && this.context.closer(this.parser().currentIndex()) >= 0) {
-                this.blocks.scopedBlockLike();
+            if (this.context.braceAt() != -1) {
+                this.blocks.body(ScriptContext.FUNCTION_HEADER);
             } else if (this.context.kind() == XiniKind.EQUALS) {
                 this.bump();
                 this.expressions.expression();
                 this.itemSemicolon();
             } else {
-                this.context.expected(this.context.library() ? "a block, `=` or `;`" : "a block or `=`", null);
+                this.context.expectedBody(this.context.library() ? "a block, `=` or `;`" : "a block or `=`",
+                        ScriptContext.FUNCTION_HEADER, this.noBody(name, null),
+                        this.smallestBody(false, result ? "{ todo() }" : "{ }"));
             }
         } finally {
             this.blocks.restoreContext(saved);
@@ -515,17 +555,20 @@ final class ScriptRules extends ParserBase<XiniKind> {
     @NotNull
     private CompletedMarker structDeclaration(@NotNull final Marker declaration) {
         this.bump();
+        final int name = this.parser().currentIndex();
         this.requiredName();
         if (this.context.kind() == XiniKind.LT && this.jointFromPrevious()) {
             this.genericParameters();
         }
-        if (this.context.kind() != XiniKind.L_BRACE
-                || this.context.closer(this.parser().currentIndex()) < 0) {
-            this.context.expected("`{`", "tuple structs are not supported; declare named fields");
+        final int opener = this.context.braceAt();
+        if (opener == -1) {
+            this.context.expectedBody("`{`", ScriptContext.LINE_END,
+                    this.noBody(name, "tuple structs are not supported; declare named fields"),
+                    this.smallestBody(false, "{ }"));
             this.skipItem();
             return this.complete(declaration, XiniKind.STRUCT_DECL);
         }
-        this.fieldList();
+        this.fieldList(opener);
         return this.complete(declaration, XiniKind.STRUCT_DECL);
     }
 
@@ -538,18 +581,20 @@ final class ScriptRules extends ParserBase<XiniKind> {
     @NotNull
     private CompletedMarker enumDeclaration(@NotNull final Marker declaration) {
         this.bump();
+        final int name = this.parser().currentIndex();
         this.requiredName();
         if (this.context.kind() == XiniKind.LT && this.jointFromPrevious()) {
             this.typeParameters();
         }
-        if (this.context.kind() != XiniKind.L_BRACE
-                || this.context.closer(this.parser().currentIndex()) < 0) {
-            this.context.expected("`{`", null);
+        final int opener = this.context.braceAt();
+        if (opener == -1) {
+            this.context.expectedBody("`{`", ScriptContext.LINE_END, this.noBody(name, null),
+                    this.smallestBody(false, "{ }"));
             this.skipItem();
             return this.complete(declaration, XiniKind.ENUM_DECL);
         }
-        final int closer = this.context.closer(this.parser().currentIndex());
-        this.bump();
+        final int closer = this.context.closer(opener);
+        this.context.openBrace(opener, ScriptContext.LINE_END);
         final int previous = this.context.narrow(closer);
         final int start = this.parser().currentIndex();
         while (!this.context.atBound()) {
@@ -560,14 +605,13 @@ final class ScriptRules extends ParserBase<XiniKind> {
                 this.bump();
             } else if (!this.context.atBound()) {
                 this.context.expected("`,` or `}`", null);
-                this.skipToComma(closer);
+                this.skipOnLine(closer);
             }
             if (this.parser().position() == before && !this.context.atBound()) {
                 this.consumeErrorToken();
             }
         }
-        this.context.widen(previous);
-        this.bump();
+        this.context.close(previous, opener);
         return this.complete(declaration, XiniKind.ENUM_DECL);
     }
 
@@ -663,15 +707,14 @@ final class ScriptRules extends ParserBase<XiniKind> {
             this.consumeUntil(brace);
             this.complete(error, XiniKind.ERROR);
         }
-        if (this.context.kind() != XiniKind.L_BRACE
-                || this.context.closer(this.parser().currentIndex()) < 0) {
-            this.context.expected("`{`", null);
+        final int opener = this.context.braceAt();
+        if (opener == -1) {
+            this.context.expectedBody("`{`", ScriptContext.LINE_END, null, this.smallestBody(true, "{ }"));
             this.skipItem();
             return this.complete(declaration, XiniKind.IMPL_DECL);
         }
-        final int closer = this.context.closer(this.parser().currentIndex());
-        this.bump();
-        final int previous = this.context.narrow(closer);
+        this.context.openBrace(opener, ScriptContext.LINE_END);
+        final int previous = this.context.narrow(this.context.closer(opener));
         final int start = this.parser().currentIndex();
         while (!this.context.atBound()) {
             this.context.poll(this.parser().currentIndex() - start);
@@ -681,8 +724,7 @@ final class ScriptRules extends ParserBase<XiniKind> {
                 this.consumeErrorToken();
             }
         }
-        this.context.widen(previous);
-        this.bump();
+        this.context.close(previous, opener);
         return this.complete(declaration, XiniKind.IMPL_DECL);
     }
 
@@ -698,12 +740,12 @@ final class ScriptRules extends ParserBase<XiniKind> {
             this.bump();
             this.complete(error, XiniKind.ERROR);
         }
-        if (this.context.kind() == XiniKind.FN) {
+        if (this.context.kind() == XiniKind.FN || this.borrowedFunction() != null) {
             this.functionDeclaration(method, true);
         } else if (this.context.library() && this.context.kind() == XiniKind.CONST) {
             this.constDeclaration(method);
         } else {
-            this.context.expected(this.context.library() ? "`fn` or `const`" : "`fn`", null);
+            this.context.unexpected(this.context.library() ? "`fn` or `const`" : "`fn`", null, null);
             this.skipItem();
             this.complete(method, XiniKind.ERROR);
         }
@@ -821,6 +863,20 @@ final class ScriptRules extends ParserBase<XiniKind> {
     }
 
     /**
+     * Finds the word that other languages have for {@code fn} at the cursor.
+     *
+     * @return the word in front of a name with parameters, or {@code null}
+     * @since 0.2.0
+     */
+    @Nullable
+    private String borrowedFunction() {
+        final int index = this.parser().currentIndex();
+        final String word = this.context.wordAt(index, ReservedWords.BORROWED_FUNCTION);
+        return word != null && this.context.beforeName()
+                && this.context.kindAt(this.context.next(this.context.next(index))) == XiniKind.L_PAREN ? word : null;
+    }
+
+    /**
      * Classifies a declaration-shaped identifier at item start.
      *
      * @param declaration open declaration marker
@@ -839,12 +895,17 @@ final class ScriptRules extends ParserBase<XiniKind> {
             this.skipUnit();
             return this.complete(declaration, XiniKind.ERROR);
         }
-        if (ReservedWords.classify(this.parser().tokens(), unit) == ReservedWords.LATER) {
+        final String function = this.borrowedFunction();
+        if (function != null) {
+            return this.functionDeclaration(declaration, false);
+        }
+        if (ReservedWords.classify(this.parser().tokens(), unit) == ReservedWords.LATER
+                || this.context.wordAt(unit, BORROWED_ITEMS) != null) {
             this.context.reportReserved(unit);
             this.skipItem();
             return this.complete(declaration, XiniKind.ERROR);
         }
-        this.context.expected("an item", pub ? null : "declarations start with an item keyword");
+        this.context.unexpected("an item", pub ? null : "declarations start with an item keyword", null);
         this.skipItem();
         return this.complete(declaration, XiniKind.ERROR);
     }
@@ -861,7 +922,7 @@ final class ScriptRules extends ParserBase<XiniKind> {
     private CompletedMarker invalidItem(@NotNull final Marker declaration,
                                         @NotNull final String expected,
                                         @Nullable final String help) {
-        this.context.expected(expected, help);
+        this.context.unexpected(expected, help, null);
         this.skipItem();
         return this.complete(declaration, XiniKind.ERROR);
     }
@@ -874,7 +935,7 @@ final class ScriptRules extends ParserBase<XiniKind> {
      */
     @NotNull
     private CompletedMarker semicolonItem(@NotNull final Marker declaration) {
-        this.context.expected("an item", "an item that ends with `}` needs no `;`");
+        this.context.unexpected("an item", "an item that ends with `}` needs no `;`", null);
         this.bump();
         return this.complete(declaration, XiniKind.ERROR);
     }
@@ -885,14 +946,21 @@ final class ScriptRules extends ParserBase<XiniKind> {
      * @param method whether a leading {@code self} is accepted
      */
     private void parameterList(final boolean method) {
-        if (this.context.kind() != XiniKind.L_PAREN
-                || this.context.closer(this.parser().currentIndex()) < 0) {
+        final boolean opened = this.context.kind() == XiniKind.L_PAREN
+                && this.context.closer(this.parser().currentIndex()) >= 0;
+        final int unopened = opened ? -1 : this.context.unopenedParameters();
+        if (!opened && unopened < 0) {
             this.context.expected("`(`", null);
             return;
         }
         final Marker parameters = this.open();
-        final int closer = this.context.closer(this.parser().currentIndex());
-        this.bump();
+        final int opener = this.parser().currentIndex();
+        final int closer = opened ? this.context.closer(opener) : unopened;
+        if (opened) {
+            this.bump();
+        } else {
+            this.context.missingParameterOpener();
+        }
         final int previous = this.context.narrow(closer);
         final int start = this.parser().currentIndex();
         boolean first = true;
@@ -920,6 +988,10 @@ final class ScriptRules extends ParserBase<XiniKind> {
                         "`self` is the first parameter of a method in an `impl` block");
                 this.consumeErrorToken();
             } else if (this.context.kind() == XiniKind.IDENT) {
+                if (this.context.wordAt(this.parser().currentIndex(), BORROWED_PARAMETERS) != null
+                        && this.context.beforeName()) {
+                    this.context.usedName();
+                }
                 final Marker parameter = this.open();
                 this.context.name();
                 if (this.context.kind() == XiniKind.COLON) {
@@ -938,23 +1010,29 @@ final class ScriptRules extends ParserBase<XiniKind> {
                 this.bump();
             } else if (!this.context.atBound()) {
                 this.context.expected("`,` or `)`", null);
-                this.skipToComma(closer);
+                this.skipOnLine(closer);
             }
             if (this.parser().position() == before && !this.context.atBound()) {
                 this.consumeErrorToken();
             }
         }
-        this.context.widen(previous);
-        this.bump();
+        if (opened) {
+            this.context.close(previous, opener);
+        } else {
+            this.context.widen(previous);
+            this.bump();
+        }
         this.complete(parameters, XiniKind.PARAM_LIST);
     }
 
     /**
      * Parses one matched named-field list.
+     *
+     * @param opener opening brace, or the number of the list without one
      */
-    private void fieldList() {
-        final int closer = this.context.closer(this.parser().currentIndex());
-        this.bump();
+    private void fieldList(final int opener) {
+        final int closer = this.context.closer(opener);
+        this.context.openBrace(opener, ScriptContext.LINE_END);
         final int previous = this.context.narrow(closer);
         final int start = this.parser().currentIndex();
         while (!this.context.atBound()) {
@@ -965,14 +1043,13 @@ final class ScriptRules extends ParserBase<XiniKind> {
                 this.bump();
             } else if (!this.context.atBound()) {
                 this.context.expected("`,` or `}`", null);
-                this.skipToComma(closer);
+                this.skipOnLine(closer);
             }
             if (this.parser().position() == before && !this.context.atBound()) {
                 this.consumeErrorToken();
             }
         }
-        this.context.widen(previous);
-        this.bump();
+        this.context.close(previous, opener);
     }
 
     /**
@@ -1007,9 +1084,8 @@ final class ScriptRules extends ParserBase<XiniKind> {
         if (this.context.kind() == XiniKind.L_PAREN
                 && this.context.closer(this.parser().currentIndex()) >= 0) {
             this.typeList(XiniKind.R_PAREN);
-        } else if (this.context.kind() == XiniKind.L_BRACE
-                && this.context.closer(this.parser().currentIndex()) >= 0) {
-            this.fieldList();
+        } else if (this.context.braceAt() != -1) {
+            this.fieldList(this.context.braceAt());
         }
         if (this.context.kind() == XiniKind.EQUALS) {
             this.context.expected("`,` or `}`", "explicit discriminants are not supported");
@@ -1024,7 +1100,8 @@ final class ScriptRules extends ParserBase<XiniKind> {
      * @param closerKind expected closer token kind
      */
     private void typeList(@NotNull final XiniKind closerKind) {
-        final int closer = this.context.closer(this.parser().currentIndex());
+        final int opener = this.parser().currentIndex();
+        final int closer = this.context.closer(opener);
         this.bump();
         final int previous = this.context.narrow(closer);
         final int start = this.parser().currentIndex();
@@ -1036,14 +1113,13 @@ final class ScriptRules extends ParserBase<XiniKind> {
                 this.bump();
             } else if (!this.context.atBound()) {
                 this.context.expected("`,` or " + closerKind.kind().display(), null);
-                this.skipToComma(closer);
+                this.skipOnLine(closer);
             }
             if (this.parser().position() == before && !this.context.atBound()) {
                 this.consumeErrorToken();
             }
         }
-        this.context.widen(previous);
-        this.bump();
+        this.context.close(previous, opener);
     }
 
     /**
@@ -1058,7 +1134,8 @@ final class ScriptRules extends ParserBase<XiniKind> {
             this.complete(this.open(), XiniKind.ERROR);
             return;
         }
-        final int closer = this.context.closer(this.parser().currentIndex());
+        final int opener = this.parser().currentIndex();
+        final int closer = this.context.closer(opener);
         this.bump();
         final int previous = this.context.narrow(closer);
         final int start = this.parser().currentIndex();
@@ -1076,15 +1153,14 @@ final class ScriptRules extends ParserBase<XiniKind> {
                 this.bump();
             } else if (!this.context.atBound()) {
                 this.context.expected("`,` or `)`", null);
-                this.skipToComma(closer);
+                this.skipOnLine(closer);
             }
         }
         if (requireOne && count == 0) {
             this.context.expected("a variable name string", null);
             this.complete(this.open(), XiniKind.ERROR);
         }
-        this.context.widen(previous);
-        this.bump();
+        this.context.close(previous, opener);
     }
 
     /**
@@ -1275,8 +1351,7 @@ final class ScriptRules extends ParserBase<XiniKind> {
             if (kind == XiniKind.EQUALS || kind == XiniKind.L_BRACE || kind == XiniKind.SEMI || startsItemKind(kind)) {
                 return cursor;
             }
-            final int closer = this.context.closer(cursor);
-            cursor = closer > cursor ? this.context.next(closer) : this.context.next(cursor);
+            cursor = this.context.after(cursor);
         }
         return cursor;
     }
@@ -1330,7 +1405,9 @@ final class ScriptRules extends ParserBase<XiniKind> {
         if (this.context.kind() == XiniKind.SEMI) {
             this.bump();
         } else {
-            this.context.expected("`;`", "inside `script { }` a line terminator is whitespace; end the item with `;`");
+            this.context.expectedSemicolon("`;`",
+                    "inside `script { }` a line terminator is whitespace; end the item with `;`",
+                    this.context.atBound() || startsItemKind(this.context.kind()));
             this.complete(this.open(), XiniKind.ERROR);
         }
     }
@@ -1364,8 +1441,7 @@ final class ScriptRules extends ParserBase<XiniKind> {
                                   @NotNull final String help) {
         final String found = XiniKind.of(this.parser().tokens().kind(index)).kind().display();
         this.context.report(Diagnostic.builder(XiniScriptSyntaxCodes.EXPECTED_SYNTAX,
-                        XiniScriptSyntaxCodes.EXPECTED_SYNTAX.message(
-                                Arg.text("expected", expected), Arg.text("found", found)))
+                        ExpectedTexts.expected(XiniScriptSyntaxCodes.EXPECTED_SYNTAX, expected, found))
                 .label(Label.primary(this.context.span(index)))
                 .help(help)
                 .build());
@@ -1380,7 +1456,7 @@ final class ScriptRules extends ParserBase<XiniKind> {
         if (this.context.atBound()) {
             return;
         }
-        this.context.expected(expected, null);
+        this.context.unexpected(expected, null, null);
         int cursor = this.parser().currentIndex();
         final int start = cursor;
         while (this.context.kindAt(cursor) != XiniKind.EOF) {
@@ -1388,6 +1464,36 @@ final class ScriptRules extends ParserBase<XiniKind> {
             cursor = this.context.next(cursor);
         }
         this.context.skipTo(cursor);
+    }
+
+    /**
+     * Says that the declaration on the line before has no body.
+     *
+     * @param name raw index of what stands in the place of the declared name
+     * @param otherwise help for a declaration that goes on in its line, or {@code null}
+     * @return the help for the missing body
+     * @since 0.2.0
+     */
+    @Nullable
+    private String noBody(final int name, @Nullable final String otherwise) {
+        if (!this.context.startsLine() || XiniKind.of(this.parser().tokens().kind(name)) != XiniKind.IDENT) {
+            return otherwise;
+        }
+        return "`" + this.parser().tokens().text(name) + "` has no body";
+    }
+
+    /**
+     * Decides whether a declaration without an opening brace lacks its whole body.
+     *
+     * @param methods whether the body holds methods, so that a function belongs to it
+     * @param body smallest body of the declaration
+     * @return the body when the next declaration or the end follows, {@code null} when the inside of the body follows
+     * @since 0.2.0
+     */
+    @Nullable
+    private String smallestBody(final boolean methods, @NotNull final String body) {
+        final XiniKind kind = this.context.kind();
+        return this.context.atBound() || startsItemKind(kind) && !(methods && kind == XiniKind.FN) ? body : null;
     }
 
     /**
@@ -1402,20 +1508,15 @@ final class ScriptRules extends ParserBase<XiniKind> {
         boolean consumed = false;
         while (this.context.kindAt(cursor) != XiniKind.EOF) {
             this.context.poll(cursor - start);
-            if (consumed && startsItemKind(this.context.kindAt(cursor))) {
-                break;
-            }
             final XiniKind kind = this.context.kindAt(cursor);
-            final int closer = this.context.closer(cursor);
-            if (kind == XiniKind.SEMI) {
-                cursor = this.context.next(cursor);
+            if ((consumed || this.context.startsLine(cursor)) && startsItemKind(kind)) {
                 break;
             }
-            if (kind == XiniKind.L_BRACE && closer > cursor) {
-                cursor = this.context.next(closer);
+            final boolean block = kind == XiniKind.L_BRACE && this.context.closer(cursor) > cursor;
+            cursor = this.context.after(cursor);
+            if (kind == XiniKind.SEMI || block) {
                 break;
             }
-            cursor = closer > cursor ? this.context.next(closer) : this.context.next(cursor);
             consumed = true;
         }
         this.consumeUntil(cursor);
@@ -1430,20 +1531,30 @@ final class ScriptRules extends ParserBase<XiniKind> {
         while (this.context.kindAt(cursor) != XiniKind.EOF) {
             this.context.poll(cursor - start);
             final XiniKind kind = this.context.kindAt(cursor);
-            final int closer = this.context.closer(cursor);
-            if (kind == XiniKind.L_BRACE && closer > cursor) {
-                cursor = this.context.next(closer);
+            if (cursor != this.parser().currentIndex() && startsItemKind(kind)) {
                 break;
             }
-            if (kind == XiniKind.SEMI || (cursor != this.parser().currentIndex() && startsItemKind(kind))) {
-                if (kind == XiniKind.SEMI) {
-                    cursor = this.context.next(cursor);
-                }
+            final boolean block = kind == XiniKind.L_BRACE && this.context.closer(cursor) > cursor;
+            cursor = this.context.after(cursor);
+            if (kind == XiniKind.SEMI || block) {
                 break;
             }
-            cursor = closer > cursor ? this.context.next(closer) : this.context.next(cursor);
         }
         this.consumeUntil(cursor);
+    }
+
+    /**
+     * Skips what stands behind an element on the same line, up to the next comma.
+     *
+     * <p>On a later line the next element begins, and only the comma before it is missing.
+     *
+     * @param closer raw index of the closer of the list
+     * @since 0.2.0
+     */
+    private void skipOnLine(final int closer) {
+        if (!this.context.startsLine()) {
+            this.skipToComma(closer);
+        }
     }
 
     /**
@@ -1456,8 +1567,7 @@ final class ScriptRules extends ParserBase<XiniKind> {
         final int start = cursor;
         while (cursor < closer && this.context.kindAt(cursor) != XiniKind.COMMA) {
             this.context.poll(cursor - start);
-            final int nested = this.context.closer(cursor);
-            cursor = nested > cursor && nested < closer ? this.context.next(nested) : this.context.next(cursor);
+            cursor = this.context.after(cursor);
         }
         this.context.skipTo(cursor);
     }
@@ -1466,12 +1576,7 @@ final class ScriptRules extends ParserBase<XiniKind> {
      * Consumes the matched group at the cursor without recursively parsing it.
      */
     private void consumeMatchedGroup() {
-        final int closer = this.context.closer(this.parser().currentIndex());
-        final int start = this.parser().currentIndex();
-        do {
-            this.context.poll(this.parser().currentIndex() - start);
-            this.bump();
-        } while (!this.context.atBound() && this.parser().currentIndex() <= closer);
+        this.consumeUntil(this.context.after(this.parser().currentIndex()));
     }
 
     /**
@@ -1510,8 +1615,7 @@ final class ScriptRules extends ParserBase<XiniKind> {
             if (kind == first || kind == second) {
                 return cursor;
             }
-            final int closer = this.context.closer(cursor);
-            cursor = closer > cursor ? this.context.next(closer) : this.context.next(cursor);
+            cursor = this.context.after(cursor);
         }
         return cursor;
     }

@@ -22,21 +22,26 @@ import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.KeyRef;
 import de.splatgames.aether.xini.model.query.LoadKey;
 import de.splatgames.aether.xini.script.audit.XiniAuditReport;
+import de.splatgames.aether.xini.script.check.CaretTypes;
 import de.splatgames.aether.xini.script.check.CheckedBody;
 import de.splatgames.aether.xini.script.hir.HirFunction;
 import de.splatgames.aether.xini.script.hir.HirMethod;
 import de.splatgames.aether.xini.script.internal.audit.AuditBuilder;
 import de.splatgames.aether.xini.script.internal.graph.DependencyGraph;
+import de.splatgames.aether.xini.script.internal.item.CaretChecks;
 import de.splatgames.aether.xini.script.internal.item.ItemChecks;
 import de.splatgames.aether.xini.script.internal.key.KeyChecks;
+import de.splatgames.aether.xini.script.internal.key.KeyChoices;
 import de.splatgames.aether.xini.script.internal.key.KeyFactsBuilder;
 import de.splatgames.aether.xini.script.internal.key.ScriptFormsBuilder;
 import de.splatgames.aether.xini.script.internal.ScriptProviders;
 import de.splatgames.aether.xini.script.internal.effect.SecretChecker;
+import de.splatgames.aether.xini.script.internal.item.UseSites;
 import de.splatgames.aether.xini.script.name.KeyDefinition;
 import de.splatgames.aether.xini.script.name.ReadSet;
 import de.splatgames.aether.xini.script.name.ScriptItems;
 import de.splatgames.aether.xini.script.name.ScriptScopes;
+import de.splatgames.aether.xini.script.name.UseSite;
 import de.splatgames.aether.xini.script.type.ExternBindings;
 import de.splatgames.aether.xini.script.type.ExternDeclarations;
 import de.splatgames.aether.xini.script.type.HostGrants;
@@ -44,6 +49,9 @@ import de.splatgames.aether.xini.script.type.KeyFacts;
 import de.splatgames.aether.xini.script.type.TypeTable;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
+
+import java.util.List;
 
 /**
  * Defines the incremental queries that discover script declarations, names, and types, and that check the
@@ -102,6 +110,18 @@ public final class XiniScriptQueries {
     @NotNull
     public static final QueryDef<LoadKey, TypeTable> TYPE_TABLE =
             QueryDef.of("xini.script.typeTable", ScriptProviders::typeTable);
+
+    /**
+     * The one place where a file takes another {@code use} line, empty for a file that runs no script or has a mistake
+     * in its header.
+     *
+     * <p>Only a report about a name that an import would bring asks for it, so a file without one never computes it.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    public static final QueryDef<FileKey, List<UseSite>> USE_SITE =
+            QueryDef.of("xini.script.useSite", UseSites::find);
 
     /**
      * Immutable file, import, and module name-resolution data for one load.
@@ -202,6 +222,32 @@ public final class XiniScriptQueries {
     @NotNull
     public static final QueryDef<ItemRef, ReadSet> ITEM_READS =
             QueryDef.of("xini.script.itemReads", ItemChecks::reads);
+
+    /**
+     * What the type checker knows at a caret: the type before the dot, the expected type, the locals and the call.
+     *
+     * <p>The one body around the caret is completed where the expression is unfinished and checked again. The query
+     * runs no script and reports nothing. It answers {@link CaretTypes#NONE} outside a body, for a file whose script is
+     * not analysed and for a declaration that is not the accepted one of its name. Like every query, it keeps the
+     * answer for each asked offset as long as its evaluator lives.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    @ApiStatus.Internal
+    public static final QueryDef<CaretKey, CaretTypes> CARET_TYPES =
+            QueryDef.<CaretKey, CaretTypes>builder("xini.script.caretTypes", CaretChecks::types).noBackdate().build();
+
+    /**
+     * What a script can write behind a section: the keys and sections that a path resolves to there, without those
+     * whose use would be an error. The query reports nothing.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    @ApiStatus.Internal
+    public static final QueryDef<KeyPlace, @Unmodifiable List<KeyChoice>> KEY_CHOICES =
+            QueryDef.of("xini.script.keyChoices", KeyChoices::list);
 
     /**
      * What each computed value of a load needs, directly and through functions.

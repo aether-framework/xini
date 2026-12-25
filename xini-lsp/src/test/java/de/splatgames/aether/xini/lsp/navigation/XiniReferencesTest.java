@@ -65,6 +65,13 @@ final class XiniReferencesTest {
     private static final String UNRELATED = "file:///w/c.xini";
 
     @Test
+    @DisplayName("a reason with the name of a file that holds a line break is one line")
+    void oneLine() {
+        assertThat(XiniReferences.oneLine("`a\nb\u2028c\u2029d\u0085e\tf.xini` cannot be read."))
+                .isEqualTo("`a b c d e f.xini` cannot be read.");
+    }
+
+    @Test
     @DisplayName("declarations in an open document that includes the file are found, not in one that does not")
     void openIncludersAreSearched() {
         try (XiniAnalysis fixture = XiniAnalysis.open(
@@ -145,8 +152,8 @@ final class XiniReferencesTest {
     }
 
     @Test
-    @DisplayName("at most eight other open documents are searched")
-    void atMostEightRoots() {
+    @DisplayName("every one of ten open documents that include the file is searched")
+    void everyOpenIncluder() {
         try (XiniAnalysis fixture = XiniAnalysis.open(
                 INCLUDED, "#xini 1\nx = 1\n", XiniLanguageFeatures.create(), new MapFileLoader())) {
             for (int index = 0; index < 10; index++) {
@@ -155,7 +162,7 @@ final class XiniReferencesTest {
             final Set<FileId> files = references(fixture, 8, true).stream()
                     .map(FileRange::file)
                     .collect(Collectors.toSet());
-            assertThat(files).hasSize(9).contains(fixture.file());
+            assertThat(files).hasSize(11).contains(fixture.file());
         }
     }
 
@@ -234,6 +241,60 @@ final class XiniReferencesTest {
             fixture.overlay(INCLUDER, "#xini 1\n#include 'b.xini'\nx = 2\n");
             assertThat(references(fixture, 14, true)).containsExactly(
                     new FileRange(fixture.file(), TextRange.of(14, 15)));
+        }
+    }
+
+    @Test
+    @DisplayName("a symbol is read in conditions, values and scripts of its own file, in every branch")
+    void readsOfASymbolAreFound() {
+        try (XiniAnalysis fixture = XiniAnalysis.open(INCLUDED, "#xini 1\n#scripts allow\n#define S 3\n#undef S\n"
+                + "#define S 4\n#ifdef S\na = ${S}\n#endif\n#ifdef P\nb = ${S}\n#endif\nc = ${ S + 1 }\nd = S\n",
+                XiniLanguageFeatures.create(), new MapFileLoader())) {
+            fixture.overlay(INCLUDER, "#xini 1\n#include 'b.xini'\n#define S 5\ne = ${S}\n");
+
+            for (final int offset : new int[] {31, 42, 52, 63, 71, 96, 113}) {
+                assertThat(references(fixture, offset, false)).as("asked at %d", offset).containsExactly(
+                    new FileRange(fixture.file(), TextRange.of(42, 43)),
+                    new FileRange(fixture.file(), TextRange.of(63, 64)),
+                    new FileRange(fixture.file(), TextRange.of(71, 72)),
+                    new FileRange(fixture.file(), TextRange.of(96, 97)),
+                    new FileRange(fixture.file(), TextRange.of(113, 114)));
+            }
+            assertThat(references(fixture, 31, true)).containsExactly(
+                    new FileRange(fixture.file(), TextRange.of(31, 32)),
+                    new FileRange(fixture.file(), TextRange.of(42, 43)),
+                    new FileRange(fixture.file(), TextRange.of(52, 53)),
+                    new FileRange(fixture.file(), TextRange.of(63, 64)),
+                    new FileRange(fixture.file(), TextRange.of(71, 72)),
+                    new FileRange(fixture.file(), TextRange.of(96, 97)),
+                    new FileRange(fixture.file(), TextRange.of(113, 114)));
+        }
+    }
+
+    @Test
+    @DisplayName("a value that may read the symbol is listed, and a name that no symbol can have is none")
+    void readsThatAreNotSureAreFound() {
+        try (XiniAnalysis fixture = XiniAnalysis.open(INCLUDED, "#xini 1\n#scripts allow\n#define S 1\n#undef S\n"
+                + "script { const S: int = 5; }\n#ifdef P\nb = ${S}\n#endif\n#define T(x) x\n#ifdef T(x)\n#endif\n",
+                XiniLanguageFeatures.create(), new MapFileLoader())) {
+            assertThat(references(fixture, 31, false)).containsExactly(
+                    new FileRange(fixture.file(), TextRange.of(42, 43)),
+                    new FileRange(fixture.file(), TextRange.of(88, 89)));
+            assertThat(references(fixture, 106, true)).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("a symbol that the application or XINI sets has its reads in the file")
+    void readsOfASymbolOfTheApplicationAreFound() {
+        try (XiniAnalysis fixture = XiniAnalysis.open(
+                INCLUDED, "#xini 1\n#ifdef P\n#endif\n#if os.name == \"x\" || defined(P)\n#endif\n",
+                XiniLanguageFeatures.create(), new MapFileLoader())) {
+            assertThat(references(fixture, 15, true)).containsExactly(
+                    new FileRange(fixture.file(), TextRange.of(15, 16)),
+                    new FileRange(fixture.file(), TextRange.of(54, 55)));
+            assertThat(references(fixture, 31, true)).containsExactly(
+                    new FileRange(fixture.file(), TextRange.of(28, 35)));
         }
     }
 

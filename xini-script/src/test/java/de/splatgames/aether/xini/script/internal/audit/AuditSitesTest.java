@@ -88,7 +88,7 @@ class AuditSitesTest {
     /**
      * Pulls the number of forms out of the scripts-will-not-run warning.
      */
-    private static final Pattern FORMS = Pattern.compile("contains (\\d+) script forms");
+    private static final Pattern FORMS = Pattern.compile("^(\\d+) scripts? in this file");
 
     /**
      * Loads UTF-8 files with host symbols and every mode granted.

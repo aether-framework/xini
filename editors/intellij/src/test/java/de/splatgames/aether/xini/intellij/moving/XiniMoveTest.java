@@ -172,7 +172,7 @@ class XiniMoveTest {
     @DisplayName("a blank line stays where a move would join a comment, leave its unit or enter a value")
     @ValueSource(strings = {"; note\n|\na = 1\n", "a = [\n  1,\n|\n  2\n]\n", "a = 1\n|", "a = 1\n\n|\n",
             "#xini 1.1\n\nscript {\n    fn f() -> int {\n        1\n|\n    }\n}\n", "", "|\n",
-            "a = [1,\n|\nb = 2\n"})
+            "a = [1,\n|\nb = 2\n", "a = {\n  x = [1]\n|\nb = 2\n", "#xini 1.1\na = ${ f(1\n|\nb = 2\n"})
     void blankStays(final String text) {
         final String marked = text.contains("|") ? text : "|" + text;
 
@@ -184,6 +184,51 @@ class XiniMoveTest {
     void blankStaysUp() {
         assertEquals("STAY", up("#xini 1\n|\na = 1\n"));
         assertEquals("STAY", up("; note\n|\na = 1\n"));
+    }
+
+    @Test
+    @DisplayName("behind a list without its closing bracket whole keys move, and no blank line comes below the list")
+    void behindAnUnclosedList() {
+        assertEquals("STAY", up("a = [1,\nb = 2\n|\nc = 3\n"));
+        assertEquals("a = [1,\nc = 3\nb = [\n  2\n]\n", down("a = [1,\n|b = [\n  2\n]\nc = 3\n"));
+        assertEquals("a = [1,\nb = 2\nc = 3\n\n", down("a = [1,\nb = 2\n|\nc = 3\n"));
+    }
+
+    @Test
+    @DisplayName("nothing that a list without its closing bracket would take in comes below it")
+    void unclosedListTakesNothingIn() {
+        final String group = "#if DEV\nc = 3\n#endif\n";
+        assertEquals("STAY", up("#xini 1.1\na = [1,\nb = 2\n|" + group));
+        assertEquals("STAY", down("#xini 1.1\na = [1,\n|b = 2\n" + group));
+        assertEquals("STAY", up("a = [1,\nb = 2\n  |c = 3\n"));
+        assertEquals("STAY", down("a = [1,\n|b = 2\n  c = 3\n"));
+        assertEquals("a = [1,\nc = 3\nb = [\n  2\n]\n", down("a = [1,\n|b = [\n  2\n]\nc = 3\n"));
+    }
+
+    @Test
+    @DisplayName("a comment behind a list without its closing bracket changes nothing about it")
+    void unclosedListWithComment() {
+        assertEquals("STAY", up("a = [1, ; note\nb = 2\n|\nc = 3\n"));
+        assertEquals("STAY", down("a = [1, ; note\n|\nb = 2\n"));
+        assertEquals("STAY", up("a = [1, ; note\nb = 2\n  |c = 3\n"));
+    }
+
+    @Test
+    @DisplayName("a section header without its closing bracket takes nothing in, as it ends with its line")
+    void unclosedSectionHeader() {
+        final String group = "#if DEV\nc = 3\n#endif\n";
+        assertEquals("#xini 1\n[s\n" + group + "k = 1\n", up("#xini 1\n[s\nk = 1\n|" + group));
+        assertEquals("#xini 1\n[s\n" + group + "k = 1\n", down("#xini 1\n[s\n|k = 1\n" + group));
+    }
+
+    @Test
+    @DisplayName("no key is taken into a value without its closing bracket by a change of the lines that follow it")
+    void unclosedValueKeepsItsEnd() {
+        // The value ends before the key only while another key follows that key.
+        final String head = "#xini 1\ns = ${ L\nt = 2\n";
+        final String function = "fn f() -> int = 1\n";
+        assertEquals("STAY", down(head + "|v = 3\n" + function));
+        assertEquals("STAY", up(head + "v = 3\n|" + function));
     }
 
     @Test
@@ -309,6 +354,10 @@ class XiniMoveTest {
     void joinsHeader() {
         assertEquals("STAY", down("#xini 1\n\n|a = 1\n#error \"x\"\n"));
         assertEquals("STAY", up("#xini 1\n\na = 1\n|#warning \"x\"\n"));
+        assertEquals("STAY", down("#xini 1\n\n|a = 1\n#if DEV\n#error \"x\"\n#endif\n"));
+        assertEquals("STAY", up("#xini 1\n\na = 1\n|#if DEV\n#endif\n"));
+        assertEquals("#xini 1\n\n#if DEV\nb = 2\n#endif\na = 1\n",
+                down("#xini 1\n\n|a = 1\n#if DEV\nb = 2\n#endif\n"));
         assertEquals("#xini 1\n\na = 1\n#error \"x\"\nb = 2\n",
                 down("#xini 1\n\na = 1\n|b = 2\n#error \"x\"\n"));
     }

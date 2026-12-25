@@ -786,4 +786,4 @@ FILE@0..57
             WHITESPACE@55..56 " "
         SCRIPT_CLOSE@56..57 "}"
   EOF@57..57 ""
-error[XINI2100]@47..47: expected `,` after a single tuple pattern, found the end of the script
+error[XINI2100]@47..47: expected `,` after a single tuple pattern, found `)`

@@ -43,11 +43,11 @@ class SectionReadTest {
             root.server.keys()                      ~ List<string>
             root.server.sections()                  ~ List<string>
             root.keys().len()                       ~ int
-            self.has("a")                           ~ boolean
-            super.has("a")                          ~ boolean
-            let s = root.server; s.has("port")      ~ boolean
+            self.has("a")                           ~ bool
+            super.has("a")                          ~ bool
+            let s = root.server; s.has("port")      ~ bool
             let s = self; s.keys()                  ~ List<string>
-            root.get("a") == None                   ~ boolean
+            root.get("a") == None                   ~ bool
             """)
     void methods(@NotNull final String body, @NotNull final String expected) {
         assertThat(KeyLoads.script(KEYS + "v = ${ " + body + " }\n").verdict("use.v")).startsWith(expected);
@@ -88,7 +88,7 @@ class SectionReadTest {
     @ParameterizedTest(name = "{0}")
     @DisplayName("a variant of `Value` gives its value the type that it holds")
     @CsvSource(delimiter = '~', quoteCharacter = '^', textBlock = """
-            Value::Bool(v)          ~ boolean
+            Value::Bool(v)          ~ bool
             Value::Int(v)           ~ long
             Value::UInt(v)          ~ u64
             Value::Float(v)         ~ double
@@ -124,14 +124,14 @@ class SectionReadTest {
     @CsvSource(delimiter = '~', quoteCharacter = '^', textBlock = """
             Value::Int(_) => 1, _ => 2 ~ int
             Value::Int(_) => 1 \
-            ~ XINI2401 non-exhaustive `match`: `Value::Bool(_)`, `Value::UInt(_)`, `Value::Float(_)` and more
+            ~ XINI2401 this `match` has no arm for `Value::Bool(_)`, `Value::UInt(_)`, `Value::Float(_)` and more
             Value::Bool(_) => 1, Value::Int(_) => 2, Value::UInt(_) => 3, Value::Float(_) => 4, Value::Char(_) => 5, \
             Value::Text(_) => 6, Value::Duration(_) => 7, Value::Size(_) => 8, Value::List(_) => 9, \
             Value::Map(_) => 10, Value::Other(_) => 11 ~ int
             Value::Bool(true) => 1, Value::Bool(false) => 2, _ => 3 ~ int
             Value::Gone(_) => 1, _ => 2 ~ XINI2209
             Value::Int => 1, _ => 2 ~ XINI2208
-            Value::Int(_, _) => 1, _ => 2 ~ XINI2305 `Value::Int` takes 1 arguments, found 2
+            Value::Int(_, _) => 1, _ => 2 ~ XINI2305 `Value::Int` takes 1 argument, but gets 2
             Value::Int("x") => 1, _ => 2 ~ XINI2405
             1 => 1, _ => 2 ~ XINI2405
             """)

@@ -1,0 +1,22 @@
+#xini 1
+#scripts allow
+
+script {
+    enum Level { Low, High }
+
+    impl Level {
+        fn cost(self) -> int { 3 }
+
+        fn later(delay: time) { }
+
+        // more to come
+        fn twice(self) -> int { self.cost() * 2 }
+    }
+
+    struct Rest { }
+
+    fn unused() -> int { todo() }
+}
+
+[shop]
+price = ${ Level::High.twice() }
