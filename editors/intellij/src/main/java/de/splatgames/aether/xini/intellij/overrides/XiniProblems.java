@@ -117,10 +117,10 @@ final class XiniProblems {
     private static final Pattern NAME = Pattern.compile("`(" + QUOTED + ")`");
 
     /**
-     * A blank of a name that a page would leave out: one beside another blank or at an end of the name.
+     * The blanks of a name that a page would leave out: a row of them, or one at an end of the name.
      */
     @NotNull
-    private static final Pattern BLANK = Pattern.compile("^ | (?= |$)");
+    private static final Pattern BLANK = Pattern.compile(" {2,}+|^ | $");
 
     /**
      * The invisible mark that has the direction of the sentence, for the ends of a name with another direction.
@@ -310,7 +310,27 @@ final class XiniProblems {
     @NotNull
     private static String names(@NotNull final String text) {
         return NAME.matcher(StringUtil.escapeXmlEntities(text)).replaceAll(name -> Matcher.quoteReplacement(
-                "<tt>" + apart(BLANK.matcher(name.group(1)).replaceAll("&nbsp;")) + "</tt>")).replace(INNER, "`");
+                "<tt>" + apart(blanks(name.group(1))) + "</tt>")).replace(INNER, "`");
+    }
+
+    /**
+     * Keeps every blank of a name. A row of blanks alternates fixed and ordinary ones, so that the page shows each of
+     * them and can still break the line inside the row; a blank at an end of the name is a fixed one.
+     *
+     * @param name the name, with its marks already escaped
+     * @return the name with fixed blanks where a page would leave blanks out
+     */
+    @NotNull
+    private static String blanks(@NotNull final String name) {
+        return BLANK.matcher(name).replaceAll(row -> {
+            final StringBuilder blanks = new StringBuilder();
+            final int length = row.end() - row.start();
+            for (int index = 0; index < length; index++) {
+                final boolean isFixed = index % 2 == 0 || index == length - 1 && row.end() == name.length();
+                blanks.append(isFixed ? "&nbsp;" : " ");
+            }
+            return blanks.toString();
+        });
     }
 
     /**

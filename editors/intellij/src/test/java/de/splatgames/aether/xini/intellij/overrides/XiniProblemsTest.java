@@ -146,12 +146,24 @@ class XiniProblemsTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"a  b", "a   b", " a", "a ", "  a  ", " ", "a b"})
+    @ValueSource(strings = {"a  b", "a   b", "a    b", " a", "a ", "a   ", "  a  ", "   a    ", " ", "  ", "a b"})
     @DisplayName("shows every blank of a value")
     void blanks(@NotNull final String value) throws Exception {
         final JEditorPane pane = pane(tooltip(null, "`" + value + "` is a string"));
         final String shown = pane.getDocument().getText(0, pane.getDocument().getLength());
         assertEquals(value + " is a string", shown.substring(shown.indexOf('\n') + 1).replace('\u00A0', ' '));
+    }
+
+    @Test
+    @DisplayName("breaks the line inside a long row of blanks")
+    void longRowOfBlanks() throws Exception {
+        final JEditorPane pane = pane(tooltip(null, "`a" + " ".repeat(200) + "b` is a string"));
+        pane.setSize(500, 10_000);
+        final int length = pane.getDocument().getLength();
+        for (int index = 0; index < length; index++) {
+            final Rectangle2D place = pane.modelToView2D(index);
+            assertTrue(place.getMaxX() <= 500, () -> "outside: " + place);
+        }
     }
 
     @Test
