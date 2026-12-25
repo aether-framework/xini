@@ -221,7 +221,7 @@ final class ScriptItemsParseTest {
                 .containsExactly(
                         "expected a module path, found a name",
                         "expected a name, found `*`",
-                        "missing `;` before `::`",
+                        "expected `;`, found `::`",
                         "expected a name, found `;`");
         assertThat(rejectedParse.reported().get(1).notes()).extracting(note -> note.message().toPlainString())
                 .containsExactly("there are no glob imports");
