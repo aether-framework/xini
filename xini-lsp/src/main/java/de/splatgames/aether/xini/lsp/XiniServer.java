@@ -153,9 +153,9 @@ public final class XiniServer {
      * the new diagnostics. No editor has to wait for the answer.
      *
      * <p>{@code xini/keyOverrides}, {@code xini/uses} and {@code xini/renameFiles} end with the error
-     * {@code ContentModified} when a closed file of the answer has another text on the disk than the server read, which
-     * an editor that watches no files does not report. For {@code xini/renameFiles} that holds for every closed file
-     * that the server has read, as for a rename. The same request succeeds when it is sent again.
+     * {@code ContentModified} when a closed file has another text on the disk than the server read, which an editor
+     * that watches no files does not report. That holds for every closed file that the server has read, also for one
+     * without a place in the answer, because it can have one by now. The same request succeeds when it is sent again.
      *
      * @param features immutable language registration
      * @return a new server builder
@@ -188,11 +188,13 @@ public final class XiniServer {
                         (@NotNull final LspTextDocumentIdentifier document,
                          @NotNull final LspRequestContext context) -> libraryText(document.uri()))
                 .request(KeyOverridesRequest.METHOD, KeyOverridesCodec.PARAMS, KeyOverridesCodec.ANSWER,
-                        overrides::answer)
+                        (@NotNull final LspTextDocumentIdentifier document,
+                         @NotNull final LspRequestContext context) -> overrides.answer(document, context, read))
                 .request(DocumentationRequest.METHOD, LspTextDocumentPositionParams.CODEC, DocPageJson.CODEC,
                         DocumentationRequest::answer)
                 .request(NameRequests.USES, LspTextDocumentPositionParams.CODEC,
-                        NameUsesCodec.ANSWER, NameRequests::uses)
+                        NameUsesCodec.ANSWER, (@NotNull final LspTextDocumentPositionParams params,
+                         @NotNull final LspRequestContext context) -> NameRequests.uses(params, context, read))
                 .request(NameRequests.RENAME_FILES, LspRenameParams.CODEC, JsonCodecs.listOf(JsonCodecs.STRING),
                         (@NotNull final LspRenameParams params, @NotNull final LspRequestContext context) ->
                                 NameRequests.renameFiles(params, context, read))

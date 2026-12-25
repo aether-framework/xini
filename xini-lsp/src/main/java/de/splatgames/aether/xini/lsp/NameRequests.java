@@ -84,17 +84,20 @@ final class NameRequests {
      * <p>A limit and a file that cannot be read are no failure: the answer then holds what was found and tells the
      * user why something may be missing.
      *
+     * <p>Every closed file that the server has read is compared with the disk. A file without a place in the answer
+     * can have one by now, and the answer would call itself complete.
+     *
      * @param params the place of the name
      * @param context the context of the request
+     * @param read the files that the server has read
      * @return the places by address and position, none when no name is there, or {@code null} for a document that is
      *         unknown
-     * @throws RpcException if a closed file of the answer has another text on the disk by now; the next request reads
-     *                      it again
+     * @throws RpcException if a closed file has another text on the disk by now; the next request reads it again
      */
     @Blocking
     @Nullable
     static NameUsesCodec.Answer uses(@NotNull final LspTextDocumentPositionParams params,
-                                     @NotNull final LspRequestContext context) {
+                                     @NotNull final LspRequestContext context, @NotNull final ReadFiles read) {
         final FilePosition caret = caret(params.textDocument(), params.position(), context);
         final NameUses uses = caret == null ? null
                 : context.inFile(caret.file(), features -> XiniReferences.uses(features, caret.offset()));
@@ -115,7 +118,7 @@ final class NameRequests {
             places.add(new NameUsesCodec.Place(context.uriOf(range.file()), positions.toRange(range.range()),
                     place.inactive()));
         }
-        requireCurrent(converters.keySet(), context);
+        requireCurrent(converters.keySet(), read, context);
         return new NameUsesCodec.Answer(places, uses.reason());
     }
 
@@ -143,12 +146,8 @@ final class NameRequests {
         }
         final RenameResult result =
                 context.analysis().rename(caret, params.newName(), context.cancellation());
-        // the edit counts on its own, because an embedding program can replace the loader that remembers the files
-        final Set<FileId> files = new LinkedHashSet<>(read.in(context.analysis()));
-        if (result instanceof final RenameResult.Edits edits) {
-            files.addAll(edits.edit().files());
-        }
-        requireCurrent(files, context);
+        requireCurrent(result instanceof final RenameResult.Edits edits ? edits.edit().files() : Set.of(), read,
+                context);
         return !(result instanceof final RenameResult.Edits edits) ? null
                 : edits.edit().files().stream().map(context::uriOf).toList();
     }
@@ -159,13 +158,18 @@ final class NameRequests {
      * <p>An editor that does not watch files never reports such a change, and the places of the answer would point at
      * other characters. The server forgets the old texts here, so the same request succeeds when it is sent again.
      *
-     * @param files the files of the answer
+     * @param files the files of the answer; they count on their own, because an embedding program can replace the
+     *              loader that remembers the files
+     * @param read the files that the server has read
      * @param context the context of the request, outside the action of {@link LspRequestContext#inFile}
      * @throws RpcException if a closed file has another text on the disk
      */
     @Blocking
-    static void requireCurrent(@NotNull final Collection<FileId> files, @NotNull final LspRequestContext context) {
-        if (!context.changedOnDisk(files).isEmpty()) {
+    static void requireCurrent(@NotNull final Collection<FileId> files, @NotNull final ReadFiles read,
+                               @NotNull final LspRequestContext context) {
+        final Set<FileId> compared = new LinkedHashSet<>(read.in(context.analysis()));
+        compared.addAll(files);
+        if (!context.changedOnDisk(compared).isEmpty()) {
             throw new RpcException(RpcErrorCodes.CONTENT_MODIFIED, "content modified");
         }
     }

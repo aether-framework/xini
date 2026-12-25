@@ -18,11 +18,13 @@ package de.splatgames.aether.xini.intellij.overrides;
 
 import com.intellij.codeInspection.ProblemHighlightType;
 import com.intellij.openapi.editor.colors.EditorColorsManager;
+import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.platform.lsp.api.LspClient;
 import com.intellij.platform.lsp.api.customization.LspCodeActionsSupport;
 import com.intellij.platform.lsp.api.customization.LspDiagnosticsSupport;
 import com.intellij.ui.ColorUtil;
+import com.intellij.util.TimeoutUtil;
 import com.intellij.util.ui.UIUtil;
 import kotlin.Unit;
 import org.eclipse.lsp4j.Diagnostic;
@@ -66,6 +68,16 @@ public interface XiniOverridesServer extends LanguageServer {
      * Longest time to wait for a search in the whole workspace in milliseconds.
      */
     int SEARCH_MILLIS = 15_000;
+
+    /**
+     * How often the server is asked which files a rename would change. Its errors are for a moment only.
+     */
+    int RENAME_ATTEMPTS = 3;
+
+    /**
+     * Time before the last of these attempts in milliseconds.
+     */
+    int RENAME_PAUSE_MILLIS = 200;
 
     /**
      * Asks which keys of a document override another one and which are overridden.
@@ -199,8 +211,9 @@ public interface XiniOverridesServer extends LanguageServer {
      * Asks which files a rename would change and waits for the answer. Nothing is changed. Needs a background thread
      * without read access.
      *
-     * <p>An error is asked about once more: the server answers with one when a closed file changed on the disk, and has
-     * read that file again by the next question.
+     * <p>After an error the server is asked again: it answers with one when a closed file changed on the disk, and has
+     * read that file again by the next question. Right after the IDE has read many files again, that question can meet
+     * a further change, so the last one comes after a short pause.
      *
      * @param client client of the server
      * @param file the document
@@ -216,7 +229,12 @@ public interface XiniOverridesServer extends LanguageServer {
                                 final int character, @NotNull final String name) {
         final NameParams params = new NameParams(client.getDocumentIdentifier(file), line, character, name);
         final AtomicReference<CompletableFuture<?>> sent = new AtomicReference<>();
-        for (int attempt = 0; attempt < 2; attempt++) {
+        for (int attempt = 1; attempt <= RENAME_ATTEMPTS; attempt++) {
+            if (attempt == RENAME_ATTEMPTS) {
+                ProgressManager.checkCanceled();
+                TimeoutUtil.sleep(RENAME_PAUSE_MILLIS);
+                ProgressManager.checkCanceled();
+            }
             sent.set(null);
             final List<String> addresses = client.sendRequestSync(SEARCH_MILLIS, server -> {
                 final CompletableFuture<@Nullable List<String>> answer =

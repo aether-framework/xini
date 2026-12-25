@@ -77,6 +77,25 @@ public final class XiniUsageSearcher implements UsageSearcher {
     }
 
     /**
+     * Says why uses may be missing. It is one message, because only one can take the place of the platform's hint.
+     *
+     * @param missing names of the files with uses that cannot be shown
+     * @param reason reason of the server, or {@code null} when its answer is complete
+     * @return the message, or {@code null} when no use is missing
+     */
+    @Nullable
+    static String reason(@NotNull final Set<String> missing, @Nullable final String reason) {
+        final List<String> reasons = new ArrayList<>();
+        if (!missing.isEmpty()) {
+            reasons.add("There are more uses in files that cannot be shown: " + String.join(", ", missing));
+        }
+        if (reason != null) {
+            reasons.add(reason);
+        }
+        return reasons.isEmpty() ? null : String.join(". ", reasons);
+    }
+
+    /**
      * The search for the uses of one name.
      *
      * @author Erik Pförtner
@@ -131,12 +150,12 @@ public final class XiniUsageSearcher implements UsageSearcher {
                 return true;
             }
             final Project project = this.parameters.getProject();
-            XiniNoUsesHint.forget(project);
+            final XiniNoUsesHint hint = XiniNoUsesHint.begin(project);
             final XiniServerFiles files = XiniServerFiles.of(project);
             final VirtualFile file = this.name.file().getViewProvider().getVirtualFile();
             final LspClient client = files.await(file);
             if (client == null) {
-                this.tell(files.reason(file, "Search again"), true);
+                this.tell(files.reason(file, "Search again"), hint);
                 return true;
             }
             final int offset = ReadAction.compute(() -> this.name.range().getStartOffset() + this.name.caret());
@@ -146,13 +165,13 @@ public final class XiniUsageSearcher implements UsageSearcher {
                         : XiniOverridesServer.uses(client, file, place[0], place[1]);
                 // A complete answer has at least the declaration. Without it the server found no name at this place.
                 if (uses != null && (!uses.places().isEmpty() || uses.reason() != null)) {
-                    return this.show(client, uses, consumer);
+                    return this.show(client, uses, hint, consumer);
                 }
                 ProgressManager.checkCanceled();
                 TimeoutUtil.sleep(PAUSE);
             }
             this.tell("The XINI language server gave no answer for this name, so uses may be missing. "
-                    + "Search again in a moment.", true);
+                    + "Search again in a moment.", hint);
             return true;
         }
 
@@ -161,10 +180,12 @@ public final class XiniUsageSearcher implements UsageSearcher {
          *
          * @param client client of the server
          * @param uses answer of the server
+         * @param hint hint of this search
          * @param consumer takes the uses until it has enough
          * @return whether the consumer took all of them
          */
         private boolean show(@NotNull final LspClient client, @NotNull final XiniOverridesServer.Uses uses,
+                             @NotNull final XiniNoUsesHint hint,
                              @NotNull final Processor<? super Usage> consumer) {
             final Set<String> missing = new TreeSet<>();
             boolean none = true;
@@ -183,16 +204,9 @@ public final class XiniUsageSearcher implements UsageSearcher {
                     }
                 }
             }
-            final List<String> reasons = new ArrayList<>();
-            if (!missing.isEmpty()) {
-                reasons.add("There are more uses in files that cannot be shown: " + String.join(", ", missing));
-            }
-            if (uses.reason() != null) {
-                reasons.add(uses.reason());
-            }
-            if (!reasons.isEmpty()) {
-                // one message, because one hint can take the place of the platform's
-                this.tell(String.join(". ", reasons), none);
+            final String reason = reason(missing, uses.reason());
+            if (reason != null) {
+                this.tell(reason, none ? hint : null);
             }
             return more;
         }
@@ -240,15 +254,16 @@ public final class XiniUsageSearcher implements UsageSearcher {
          * Shows why uses may be missing.
          *
          * @param message the message
-         * @param none whether the search found no use, which the platform would report as a name without uses
+         * @param hint takes the place of the platform's hint that the name has no uses, or {@code null} when the
+         *             search found one
          */
-        private void tell(@NotNull final String message, final boolean none) {
+        private void tell(@NotNull final String message, @Nullable final XiniNoUsesHint hint) {
             final Project project = this.parameters.getProject();
             NotificationGroupManager.getInstance().getNotificationGroup("XINI")
                     .createNotification(StringUtil.escapeXmlEntities(message), NotificationType.WARNING)
                     .notify(project);
-            if (none) {
-                XiniNoUsesHint.replace(this.name.file().getViewProvider().getVirtualFile(), message, project);
+            if (hint != null) {
+                hint.replace(this.name.file().getViewProvider().getVirtualFile(), message);
             }
         }
 
