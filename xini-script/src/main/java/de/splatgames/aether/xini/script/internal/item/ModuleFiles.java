@@ -32,7 +32,7 @@ import java.util.Map;
  * Finds the files that make up each module of one load.
  *
  * <p>A module is a single file, or a {@link ModuleTable#MODULE_FILE} together with the files that it unites. The
- * module table decides which files belong to a module; this class keeps the modules of several files, which the
+ * module table decides which files belong to a module; the value keeps the modules of several files, which the
  * script layer treats as one namespace, and is the one place in it that asks for them.
  *
  * <h2>Thread safety</h2>

@@ -68,7 +68,7 @@ import java.util.Set;
 /**
  * Builds per-file script scopes and resolves imports through visible unique modules.
  *
- * <p>Module identity always passes through {@link ModuleFiles}, which answers which files make up a module. The files
+ * <p>Module identity always passes through {@code ModuleFiles}, which answers which files make up a module. The files
  * of one module share their items: each sees the items of the others below its own imports, and a name that two of
  * them declare is a duplicate. Symbols are represented by type and origin only; neither diagnostics nor result objects
  * inspect or retain a symbol value.
