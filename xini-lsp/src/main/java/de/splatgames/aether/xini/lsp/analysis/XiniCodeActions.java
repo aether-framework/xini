@@ -162,6 +162,7 @@ public final class XiniCodeActions implements CodeActionProvider {
                 // with its enum the variant is what was meant, and without a use its name only looks like a variable
                 actions.addAll(0, repairs.stream().filter(MistakeActions::isVariant).toList());
                 actions.addAll(repairs.stream().filter(repair -> !MistakeActions.isVariant(repair)).toList());
+                actions.addAll(guard.all(() -> PrivateActions.actions(current, proof, shown)));
                 // last, so that they take no time from the others, but in front of them
                 actions.addAll(0, guard.all(() -> ProvenActions.similar(current, proof, shown, actions)));
             }

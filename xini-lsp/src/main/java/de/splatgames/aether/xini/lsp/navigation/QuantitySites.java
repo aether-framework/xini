@@ -252,9 +252,9 @@ final class QuantitySites {
             final ScriptItems.Declaration item = load.evaluator()
                     .get(XiniScriptQueries.SCRIPT_ITEMS, new FileKey(load.key(), declaring))
                     .find(name, XiniNamespace.TYPE);
+            // a private item of another module is an error of the file, and the name still leads to it
             if (item != null) {
-                return !item.isPublic() && !declaring.equals(file) ? null
-                        : new Site.ItemUse(item.symbol(), alias, token.span(), file);
+                return new Site.ItemUse(item.symbol(), alias, token.span(), file);
             }
         }
         return null;
@@ -301,7 +301,10 @@ final class QuantitySites {
 
     /**
      * Resolves a quantity-type name the way a key annotation does: a bare name to a type of the file itself, a
-     * qualified name to a public type of the uniquely named file it names, when the viewer includes that file.
+     * qualified name to a type of the uniquely named file it names, when the viewer includes that file.
+     *
+     * <p>A type without {@code pub} is found as well. Naming it from another module is an error that the checker
+     * reports, and the name still leads to the type, as a private method of another class does in Java.
      *
      * @param load the load of the provider call
      * @param viewer the file that writes the name
@@ -323,7 +326,7 @@ final class QuantitySites {
             final QuantityDeclaration found = load.evaluator()
                     .get(XiniModelQueries.QUANTITY_TYPES, new FileKey(load.key(), target)).find(name);
             if (found != null) {
-                return found.isPublic() || target.equals(viewer) ? found : null;
+                return found;
             }
         }
         return null;

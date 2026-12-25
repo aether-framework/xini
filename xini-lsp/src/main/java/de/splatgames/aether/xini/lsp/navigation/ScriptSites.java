@@ -593,7 +593,7 @@ final class ScriptSites {
         for (final ScriptItems.UseItem use : this.items.uses()) {
             this.poll();
             final String name = use.name().text();
-            final XiniSymbol.Item target = this.exported(use.module(), name, null);
+            final XiniSymbol.Item target = this.exported(use.module(), name, null, true);
             if (target != null) {
                 this.add(new Site.ItemUse(target, null, use.nameSpan(), this.file));
                 if (use.aliasSpan() != null) {
@@ -728,7 +728,7 @@ final class ScriptSites {
             return false;
         }
         final XiniSymbol.Item item = qualifier.isEmpty() ? this.localType(name, rebound)
-                : this.exported(ModuleName.of(module), name, XiniNamespace.TYPE);
+                : this.exported(ModuleName.of(module), name, XiniNamespace.TYPE, true);
         final Span alias = qualifier.isEmpty() ? this.alias(name, XiniNamespace.TYPE) : null;
         if (item != null) {
             this.add(new Site.ItemUse(item, alias, token.span(), this.file));
@@ -751,8 +751,10 @@ final class ScriptSites {
      *
      * @param qualifier the parts before the first {@code ::}
      * @param names the names after it
+     * @param namespace the namespace that the first name needs at its place, for a private item of another module
      */
-    private void owner(@NotNull final List<SyntaxToken> qualifier, @NotNull final List<SyntaxToken> names) {
+    private void owner(@NotNull final List<SyntaxToken> qualifier, @NotNull final List<SyntaxToken> names,
+                       @NotNull final XiniNamespace namespace) {
         if (qualifier.isEmpty() || qualifier.size() == 1 && names.size() == 1
                 && this.typeName(List.of(), qualifier.getFirst(), true)) {
             return;
@@ -760,6 +762,37 @@ final class ScriptSites {
         this.moduleParts(qualifier, false);
         if (names.size() > 1) {
             this.typeName(qualifier, names.getFirst(), false);
+        }
+        this.denied(qualifier, names, namespace);
+    }
+
+    /**
+     * Adds the use of a private item of another module that a path names, and of the variant behind a private enum.
+     *
+     * <p>The checker refuses such a path, so the typed body has no node for it. The name still means the item, as a
+     * private method of another class still means that method in Java: it keeps its colour, its page and its place.
+     *
+     * @param qualifier the parts before the first {@code ::}, not empty
+     * @param names the names after it
+     * @param namespace the namespace of the first name at its place
+     */
+    private void denied(@NotNull final List<SyntaxToken> qualifier, @NotNull final List<SyntaxToken> names,
+                        @NotNull final XiniNamespace namespace) {
+        final String module = moduleName(qualifier);
+        final SyntaxToken first = names.isEmpty() ? null : names.getFirst();
+        if (first == null || !first.kind().equals(XiniKind.IDENT.kind()) || ModuleName.check(module) != null) {
+            return;
+        }
+        final XiniSymbol.Item item = this.hidden(ModuleName.of(module), ScriptIdentifiers.normalize(first.text()),
+                namespace);
+        if (item == null) {
+            return;
+        }
+        if (names.size() == 1) {
+            this.add(new Site.ItemUse(item, null, first.span(), this.file));
+        } else if (item.kind() == ItemKind.ENUM && names.get(1).kind().equals(XiniKind.IDENT.kind())) {
+            this.add(new Site.VariantName(item, ScriptIdentifiers.normalize(names.get(1).text()), false,
+                    names.get(1).span(), this.file));
         }
     }
 
@@ -788,10 +821,10 @@ final class ScriptSites {
             }
         } else if (kind.equals(XiniKind.NAME_EXPR.kind())) {
             final NameExprView path = new NameExprView(node);
-            this.owner(path.qualifier(), path.names());
+            this.owner(path.qualifier(), path.names(), namespace(node, path.names().size()));
         } else if (kind.equals(XiniKind.NAME_PATTERN.kind())) {
             final NamePatternView path = new NamePatternView(node);
-            this.owner(path.qualifier(), path.names());
+            this.owner(path.qualifier(), path.names(), namespace(node, path.names().size()));
         } else if (kind.equals(XiniKind.USE_DECL.kind())) {
             this.moduleParts(new UseDeclView(node).module(), true);
         }
@@ -1296,7 +1329,7 @@ final class ScriptSites {
         for (final UseBinding use : this.bindings()) {
             if (use.matches(name)) {
                 final XiniSymbol.Item item = this.exported(use.module(), use.star() ? name : use.target(),
-                        XiniNamespace.TYPE);
+                        XiniNamespace.TYPE, !use.star());
                 if (item != null) {
                     found = item;
                     break;
@@ -1408,16 +1441,19 @@ final class ScriptSites {
     }
 
     /**
-     * Finds a public accepted item of a module the file can see.
+     * Finds a public accepted item of a module the file can see, or else a private one.
+     *
+     * <p>A private item of another module is an error that the checker reports; the name still leads to the item.
      *
      * @param module the module name
      * @param name the item's spelling
      * @param namespace the namespace, or {@code null} for the first one that has the name
+     * @param denied whether a private item that is no host function counts when no public one has the name
      * @return the item, or {@code null}
      */
     @Nullable
     private XiniSymbol.Item exported(@NotNull final ModuleName module, @NotNull final String name,
-                                     @Nullable final XiniNamespace namespace) {
+                                     @Nullable final XiniNamespace namespace, final boolean denied) {
         final ResourceId target = this.scopes.module(this.file, module);
         if (target == null) {
             return null;
@@ -1425,6 +1461,7 @@ final class ScriptSites {
         final List<ResourceId> files = new ArrayList<>();
         files.add(target);
         files.addAll(ModuleDoors.siblings(this.load, target));
+        XiniSymbol.Item hidden = null;
         for (final ResourceId file : files) {
             final ScriptItems declared = this.evaluator.get(XiniScriptQueries.SCRIPT_ITEMS,
                     new FileKey(this.load.key(), file));
@@ -1434,9 +1471,52 @@ final class ScriptSites {
                 if (found != null && found.isPublic()) {
                     return found.symbol();
                 }
+                // a host function is never pub, so naming it from another module names nothing
+                if (found != null && hidden == null && denied && candidate != XiniNamespace.EXTERN) {
+                    hidden = found.symbol();
+                }
             }
         }
-        return null;
+        return hidden;
+    }
+
+    /**
+     * Returns the namespace that the first name of a path needs at its place.
+     *
+     * <p>The owner of a variant and the name of a struct literal or a struct pattern are types; every other path is a
+     * value. A host function is never meant: it cannot be {@code pub}.
+     *
+     * @param path the path, a name expression or a name pattern
+     * @param names the number of names after the first {@code ::}
+     * @return the namespace
+     */
+    @NotNull
+    private static XiniNamespace namespace(@NotNull final SyntaxNode path, final int names) {
+        final SyntaxNode parent = path.parent();
+        final boolean struct = parent != null && path.equals(parent.firstChild())
+                && (parent.kind().equals(XiniKind.STRUCT_EXPR.kind())
+                || parent.kind().equals(XiniKind.STRUCT_PATTERN.kind()));
+        return names > 1 || struct ? XiniNamespace.TYPE : XiniNamespace.VALUE;
+    }
+
+    /**
+     * Finds a private accepted item of another module that the file can see.
+     *
+     * @param module the module name
+     * @param name the item's spelling
+     * @param namespace the namespace
+     * @return the item, or {@code null} when the module has a public item of that name, has none, or is the module of
+     *         this file, which sees its private items
+     */
+    @Nullable
+    private XiniSymbol.Item hidden(@NotNull final ModuleName module, @NotNull final String name,
+                                   @NotNull final XiniNamespace namespace) {
+        final ResourceId target = this.scopes.module(this.file, module);
+        if (target == null || target.equals(this.file) || ModuleDoors.siblings(this.load, target).contains(this.file)) {
+            return null;
+        }
+        final XiniSymbol.Item item = this.exported(module, name, namespace, true);
+        return item == null || this.exported(module, name, namespace, false) != null ? null : item;
     }
 
     /**
@@ -1898,7 +1978,7 @@ final class ScriptSites {
             if (!written.qualified()) {
                 named = this.localType(name, false);
             } else if (!written.module().isEmpty() && ModuleName.check(module) == null) {
-                named = this.exported(ModuleName.of(module), name, XiniNamespace.TYPE);
+                named = this.exported(ModuleName.of(module), name, XiniNamespace.TYPE, true);
             }
         }
         this.use(named != null && named.kind() == ItemKind.TYPE_ALIAS ? named : item, span);

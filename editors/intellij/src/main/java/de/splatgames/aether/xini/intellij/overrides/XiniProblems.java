@@ -62,17 +62,20 @@ final class XiniProblems {
 
     /**
      * Codes of the errors about a name that leads nowhere, may not be seen from there or leads to several places.
+     *
+     * <p>A private item or quantity type of another module is not among them. As a private method of another class in
+     * Java it still leads to its declaration, keeps its colour and gets the usual mark of an error.
      */
     @NotNull
     private static final Set<String> UNKNOWN_NAMES = Set.of(
             // words of the language: a script mode, a modifier, an attribute
             "XINI0240", "XINI1300", "XINI2116",
             // types, units and variants in the data
-            "XINI1100", "XINI1112", "XINI1129", "XINI1132", "XINI1133",
+            "XINI1100", "XINI1112", "XINI1129", "XINI1133",
             // included files and symbols of the preprocessor
             "XINI1403", "XINI1721",
-            // names in scripts: anything, types, private items, members, variants, units, units of several types
-            "XINI2201", "XINI2202", "XINI2204", "XINI2209", "XINI2210", "XINI2211", "XINI2212",
+            // names in scripts: anything, types, members, variants, units, units of several types
+            "XINI2201", "XINI2202", "XINI2209", "XINI2210", "XINI2211", "XINI2212",
             // keys and modules that scripts read
             "XINI2501", "XINI2513",
             // host functions, environment variables and capabilities
