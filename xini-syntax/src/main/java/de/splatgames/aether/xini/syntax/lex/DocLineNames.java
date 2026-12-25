@@ -127,10 +127,13 @@ public final class DocLineNames {
     /**
      * Finds the names in one documentation line.
      *
-     * {@snippet lang=java :
+     * <!-- @formatter:off -->
+     * {@snippet lang=java id=docLineNames :
      * final List<DocLineNames.Name> names = DocLineNames.of("/// Joins [a] and `[b]`.");
      * // one name, "a", from offset 11 to 12
+     * return names;
      * }
+     * <!-- @formatter:on -->
      *
      * @param line the line from its mark {@code ///} or {@code //!} up to its end, without the line break
      * @return the names in written order, with offsets in {@code line}
