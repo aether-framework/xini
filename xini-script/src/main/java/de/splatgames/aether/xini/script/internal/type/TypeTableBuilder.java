@@ -575,6 +575,9 @@ public final class TypeTableBuilder {
     @Nullable
     private XiniSymbol.Item implTarget(@NotNull final ResourceId file, @NotNull final Span span,
                                        @NotNull final String name) {
+        final boolean inModule = this.context.get(XiniModelQueries.HEADER, new FileKey(this.key, file))
+                .moduleName() != null;
+        final String expected = inModule ? "struct or enum of this module" : "struct or enum of this file";
         final ScriptScopes.Lookup lookup = this.scopes.resolve(file, name, XiniNamespace.TYPE);
         if (lookup.resolution() instanceof final Resolution.Found<XiniSymbol> found) {
             final XiniSymbol.Item target = this.scopes.implTarget(file, name);
@@ -583,7 +586,7 @@ public final class TypeTableBuilder {
             }
             final String kind = found.symbol() instanceof final XiniSymbol.Item item
                     ? item.kind().phrase() : found.symbol() instanceof XiniSymbol.Import ? "imported type" : "symbol";
-            this.wrongKind(span, "struct or enum of this module", kind, name);
+            this.wrongKind(span, expected, kind, name);
             return null;
         }
         for (final XiniNamespace namespace : List.of(XiniNamespace.VALUE, XiniNamespace.EXTERN)) {
@@ -593,12 +596,12 @@ public final class TypeTableBuilder {
                         ? item.kind().phrase()
                         : found.symbol() instanceof final XiniSymbol.Import binding
                         ? binding.target().kind().phrase() : "constant";
-                this.wrongKind(span, "struct or enum of this module", kind, name);
+                this.wrongKind(span, expected, kind, name);
                 return null;
             }
         }
         if (isBuiltInType(name) || this.quantitiesByFile.get(file).find(name) != null) {
-            this.wrongKind(span, "struct or enum of this module", "type", name);
+            this.wrongKind(span, expected, "type", name);
         } else {
             this.unknown(span, name);
         }

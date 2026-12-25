@@ -333,9 +333,10 @@ public final class ItemChecks {
      * Finds the accepted declaration of an item and its syntax.
      *
      * <p>The declaration is found again in the structured tree by its span. No other item can have the same
-     * extent. A method may be declared in another file of the module of its type: the key names the file of the
-     * type, or for an edited copy the file of the method, and the other files of the module are searched in module
-     * order after it.
+     * extent. A method may be declared in another file of the module of its type: the files of the module are
+     * searched in module order, which is the order in which the type table accepts the first of two equal method
+     * names, so the body checked is that of the accepted declaration. A key that names a file outside the module, an
+     * edited copy, is searched first.
      *
      * @param context active query context
      * @param key the item
@@ -360,13 +361,23 @@ public final class ItemChecks {
         if (type == null || type.kind() != ItemKind.STRUCT && type.kind() != ItemKind.ENUM) {
             return null;
         }
-        final ScriptItems.Method own = items.findMethod(key.owner(), key.name());
-        if (own != null) {
-            return found(context, key.file(), type, own.span(), own.hasSelf(), key);
+        final List<ResourceId> files = scopes.moduleFiles(type.file());
+        if (!files.contains(key.file().resource())) {
+            final ScriptItems.Method own = items.findMethod(key.owner(), key.name());
+            if (own != null) {
+                return found(context, key.file(), type, own.span(), own.hasSelf(), key);
+            }
         }
-        for (final ResourceId file : scopes.moduleFiles(type.file())) {
+        for (final ResourceId file : files) {
             context.checkCancelled();
-            if (file.equals(key.file().resource()) || !type.equals(scopes.implTarget(file, key.owner()))) {
+            if (file.equals(key.file().resource())) {
+                final ScriptItems.Method own = items.findMethod(key.owner(), key.name());
+                if (own != null) {
+                    return found(context, key.file(), type, own.span(), own.hasSelf(), key);
+                }
+                continue;
+            }
+            if (!type.equals(scopes.implTarget(file, key.owner()))) {
                 continue;
             }
             final FileKey other = new FileKey(key.file().load(), file);

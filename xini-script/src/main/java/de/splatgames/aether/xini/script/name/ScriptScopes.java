@@ -563,7 +563,7 @@ public final class ScriptScopes {
      * Finds the struct or enum that an {@code impl} block of a file names.
      *
      * <p>Public only for the query implementation. The block may name a type of its own file or of another file of its
-     * module; a type of another module, reached through an import, is no target.
+     * module, directly or through an import of its own module; a type of another module is no target.
      *
      * @param file the file of the block
      * @param name the name that the block writes
@@ -575,9 +575,15 @@ public final class ScriptScopes {
     @Nullable
     public XiniSymbol.Item implTarget(@NotNull final ResourceId file, @NotNull final String name) {
         final Resolution<XiniSymbol> resolution = this.resolve(file, name, XiniNamespace.TYPE).resolution();
-        if (resolution instanceof final Resolution.Found<XiniSymbol> found
-                && found.symbol() instanceof final XiniSymbol.Item item
-                && (item.kind() == ItemKind.STRUCT || item.kind() == ItemKind.ENUM)
+        if (!(resolution instanceof final Resolution.Found<XiniSymbol> found)) {
+            return null;
+        }
+        final XiniSymbol.Item item = switch (found.symbol()) {
+            case final XiniSymbol.Item declared -> declared;
+            case final XiniSymbol.Import binding -> binding.target();
+            case final XiniSymbol.Constant ignored -> null;
+        };
+        if (item != null && (item.kind() == ItemKind.STRUCT || item.kind() == ItemKind.ENUM)
                 && this.moduleFiles(file).contains(item.file())) {
             return item;
         }
