@@ -56,7 +56,7 @@ class CapabilityFunctionTest {
                 .containsExactlyInAnyOrder("clock::now", "clock::unix_millis", "random::next_long",
                         "random::next_int", "random::next_double", "env::get");
         for (final CapabilityFunction function : CapabilityFunction.values()) {
-            assertThat(function.declaration().source().canonical()).isEqualTo("xini:" + function.module());
+            assertThat(function.declaration().source().canonical()).startsWith("xini:" + function.module() + "/");
             assertThat(function.declaration().name().length()).isEqualTo(function.functionName().length());
         }
     }

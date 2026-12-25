@@ -192,6 +192,15 @@ final class ScriptCompletionTest {
     }
 
     @Test
+    @DisplayName("a name in front of parentheses offers no type, which cannot be called")
+    void calledTypes() {
+        assertThat(body("enum Mode { On } fn f() { let v = <|>(1); }")).contains("half")
+                .doesNotContain("Mode", "Color", "Point");
+        assertThat(XiniCompletionTest.labels(UNIT.replace("<|>", "let v = <|>(1);")))
+                .doesNotContain("Ticks");
+    }
+
+    @Test
     @DisplayName("a function shows the signature that signature help shows")
     void signatures() {
         assertThat(detail("fn f() { let v = <|>; }", "half")).isEqualTo("fn half(n: int) -> int");
