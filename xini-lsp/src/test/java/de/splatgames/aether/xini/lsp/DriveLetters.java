@@ -26,6 +26,10 @@ import java.util.regex.Pattern;
  * that the client has not opened with a lower-case drive letter, and a test builds the same address from a path, which
  * writes it in upper case.
  *
+ * <p>{@code UsesSearch.upperDrive} does the same for a path in a message, and {@code EditorServer.upperDrive} of
+ * {@code xini-conformance} for the addresses of its cases. A change of one of the three is checked against the other
+ * two.
+ *
  * @author Erik Pförtner
  * @since 0.2.0
  */

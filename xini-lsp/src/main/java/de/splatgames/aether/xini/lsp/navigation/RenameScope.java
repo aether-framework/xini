@@ -374,7 +374,7 @@ final class RenameScope {
                     this.roots.remove(root);
                     return;
                 }
-                this.refusal = unread(root.value());
+                this.refusal = unread(UsesSearch.shown(root));
                 return;
             }
             this.visit(load);
@@ -469,7 +469,7 @@ final class RenameScope {
                     continue;
                 }
                 this.refusal = new NameObstacle(site.file(), site.nameSpan().range(),
-                        load.load().locate(site.nameSpan()), "A place in `" + VfsPath.of(site.file()).value()
+                        load.load().locate(site.nameSpan()), "A place in `" + UsesSearch.shown(VfsPath.of(site.file()))
                         + "` uses `" + this.oldName + "` and cannot be changed, so nothing was renamed.", true)
                         .refusal();
                 return;

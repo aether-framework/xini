@@ -140,6 +140,10 @@ final class UsesSearch {
      * Writes the drive letter of a Windows path in upper case. The canonical address of a file holds it in lower case,
      * and Windows shows it in upper case.
      *
+     * <p>The same rule stands in two places of the tests, which compare addresses and not paths:
+     * {@code DriveLetters.upper} of this module and {@code EditorServer.upperDrive} of {@code xini-conformance}. A
+     * change of one of the three is checked against the other two.
+     *
      * @param path the text of a path
      * @return the text, unchanged unless it starts with a drive letter and a colon
      */

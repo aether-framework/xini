@@ -419,9 +419,10 @@ final class HelpAppliesTest {
             """)
     void manyHelpsStayCheap(@NotNull final String line, @NotNull final String code) {
         assertThat(loadOver(repeated(line, 4), repeated("final c@ = 1", 4)).codes()).contains(code);
-        processorTime(line, 4_000);
+        processorTime(line, 8_000);
 
-        assertThat(processorTime(line, 8_000)).isLessThanOrEqualTo(12L * processorTime(line, 1_000));
+        // Windows counts processor time in steps of 15.6 milliseconds, so the smaller load has to take several of them
+        assertThat(processorTime(line, 16_000)).isLessThanOrEqualTo(12L * processorTime(line, 2_000));
     }
 
     /**

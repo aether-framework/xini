@@ -281,6 +281,24 @@ final class RenameScopeTest {
     }
 
     @Test
+    @DisplayName("an open file that is too long to be read is named by its path")
+    void namesAnOpenFileByItsPath() throws IOException {
+        final String huge = HEAD + "; " + "x".repeat(17_000_000);
+        this.write("base.xini", BASE);
+        try (LspTestClient client = this.start()) {
+            client.open(this.uri("base.xini"), "xini", BASE);
+            client.open(this.uri("huge.xini"), "xini", huge);
+
+            assertThat(this.refused(client, "base.xini", BASE, "spawn", "born")).startsWith("`"
+                    + this.folder.resolve("huge.xini") + "` may use this name and cannot be read");
+            assertThat(JsonFields.require(JsonFields.requireObject(client.request("xini/uses",
+                    this.caret("base.xini", BASE, BASE.indexOf("spawn")).build())), "reason", JsonCodecs.STRING))
+                    .startsWith("`" + this.folder.resolve("huge.xini") + "` may use this name and cannot be read");
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
     @DisplayName("a file in another encoding cannot be loaded, so it is in nobody's way")
     void ignoresAFileThatIsNoText() throws IOException {
         this.write("base.xini", BASE);

@@ -244,6 +244,26 @@ final class KeyOverridesRequestTest {
     }
 
     @Test
+    @DisplayName("an open file is answered in the address of the client, as it was spelled")
+    void clientSpelling() throws IOException {
+        this.write("base.xini", HEAD + "x = 1\n");
+        this.write("top.xini", HEAD + "#include 'base.xini'\nx = 2\n");
+        // %74 is the letter t, which the canonical address writes as it is
+        final String spelled = this.uri("%74op.xini");
+        try (LspTestClient client = this.start(new KeyOverridesRequest(() -> () -> false))) {
+            client.open(this.uri("base.xini"), "xini", HEAD + "x = 1\n");
+            client.open(spelled, "xini", HEAD + "#include 'base.xini'\nx = 2\n");
+
+            final KeyOverridesCodec.Answer answer = KeyOverridesCodec.ANSWER.decode(
+                    client.request(METHOD, this.params("base.xini")));
+
+            assertThat(answer.keys()).singleElement().satisfies(key -> assertThat(key.overriddenBy())
+                    .singleElement().satisfies(place -> assertThat(place.uri()).isEqualTo(spelled)));
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
     @DisplayName("an unsaved text wins over the file on disk, in the document and in an including file")
     void unsaved() throws IOException {
         this.write("base.xini", HEAD + "old = 1\n");
@@ -276,7 +296,8 @@ final class KeyOverridesRequestTest {
             client.open(this.uri("top.xini"), "xini", Files.readString(this.folder.resolve("top.xini")));
             client.open(this.uri("broken.xini"), "xini", Files.readString(this.folder.resolve("broken.xini")));
             final String open = Json.write(client.request(METHOD, this.params("base.xini")));
-            assertThat(open).isEqualTo(closed);
+            // a closed file is named in the canonical address, an open one in the address of the client
+            assertThat(DriveLetters.upper(open)).isEqualTo(DriveLetters.upper(closed));
             assertThat(this.ask(client, "broken.xini")).containsExactly("complete",
                     "x 2:0-1 | base.xini 2:0-1 | ");
         }

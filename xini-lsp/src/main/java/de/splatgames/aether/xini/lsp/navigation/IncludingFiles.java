@@ -209,7 +209,7 @@ public final class IncludingFiles {
             context.cancellation().checkCancelled();
             final ParsedFile parsed = context.syntax(file);
             if (parsed == null) {
-                unread.accept(analysis.path(file).value());
+                unread.accept(UsesSearch.shown(analysis.path(file)));
                 return null;
             }
             open.add(new Open(analysis.path(file), parsed.text()));
@@ -417,8 +417,9 @@ public final class IncludingFiles {
         if (request == null || !"file".equals(includer.scheme())) {
             return null;
         }
-        // resolved on the address itself, as a load does: a detour over a local path gives an address such as
-        // file:///w/a.xini a drive on Windows, and then no open document or loaded file has that address
+        // resolved on the address itself, as the resolver of the editor's host does when it loads a file: a detour over
+        // a local path gives an address such as file:///w/a.xini a drive on Windows, and then no open document or
+        // loaded file has that address
         final ResourceId target = includer.resolve(request);
         try {
             return target == null ? null : VfsPath.of(target);

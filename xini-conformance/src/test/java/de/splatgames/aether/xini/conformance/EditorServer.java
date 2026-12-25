@@ -250,6 +250,9 @@ final class EditorServer implements AutoCloseable {
     /**
      * Writes the drive letter of every file address in a text in upper case.
      *
+     * <p>{@code DriveLetters.upper} of the tests of {@code xini-lsp} does the same, and {@code UsesSearch.upperDrive}
+     * of its main sources for a path in a message. A change of one of the three is checked against the other two.
+     *
      * @param text the text
      * @return the text with upper-case drive letters
      */
