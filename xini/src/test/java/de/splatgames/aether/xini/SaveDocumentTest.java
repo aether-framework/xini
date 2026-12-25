@@ -19,6 +19,7 @@ import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.xini.event.XiniChange;
 import de.splatgames.aether.xini.exception.XiniSaveConflictException;
 import de.splatgames.aether.xini.exception.XiniSaveException;
+import de.splatgames.aether.xini.exception.XiniTypeException;
 import de.splatgames.aether.xini.exception.XiniWriteException;
 import de.splatgames.aether.xini.internal.live.SaveOutcomeTest;
 import de.splatgames.aether.xini.live.XiniSnapshot;
@@ -48,6 +49,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * Verifies what saving a whole document writes, keeps and refuses.
