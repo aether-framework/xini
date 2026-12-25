@@ -50,6 +50,12 @@ change what is marked experimental; each such change is listed here with the ste
   without the name and offers the removal only when that changes no type and brings no new message, except that another
   name is unused then, in files of up to 4,000 lines. A parameter and a `pub` item are never removed, and *Apply all
   safe fixes* leaves all of these to you.
+- A local variable whose value only goes back in the next statement, as in `let coins = kills * 25; return coins;`, gets
+  a weak hint, and *Inline variable* turns that into `return kills * 25;`. There is no hint where a comment would be
+  lost or where the written type of the variable decides the type of its value.
+- *Inline variable* also stands at the name of any other local variable, behind `let`. It writes the value at every use,
+  with brackets where it needs them, and is offered only when the script still gives the same. In IntelliJ IDEA it also
+  stands under *Refactor | Inline* (`Ctrl+Alt+N`).
 - A name that a script uses and nobody declares always gets fixes: create the local variable, parameter, constant, key
   or function, for a type the struct, enum, type alias or quantity type, and the missing variant, field or method of a
   type in the same file. The spelling decides the order, so `MAX_SPEED` begins with the constant. A similar name that

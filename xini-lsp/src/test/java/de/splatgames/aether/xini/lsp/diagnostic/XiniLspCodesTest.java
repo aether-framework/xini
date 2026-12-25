@@ -42,7 +42,7 @@ final class XiniLspCodesTest {
     void matchesLockFile() {
         CodeSpaceVerifier.assertValid(XiniLspCodes.class,
                 Path.of("src/test/resources/aether-codes/XINI/XiniLspCodes.codes"),
-                new CodeRange(7200, 7205, "language server"));
+                new CodeRange(7200, 7206, "language server"));
     }
 
     @Test
@@ -51,15 +51,15 @@ final class XiniLspCodesTest {
         assertAll(
                 () -> assertThat(XiniLspCodes.values()).extracting(XiniLspCodes::id)
                         .containsExactly("XINI7200", "XINI7201", "XINI7202", "XINI7203", "XINI7204",
-                                "XINI7205"),
+                                "XINI7205", "XINI7206"),
                 () -> assertThat(XiniLspCodes.values()).extracting(XiniLspCodes::defaultSeverity)
                         .containsExactly(Severity.HINT, Severity.INFO, Severity.HINT, Severity.ERROR,
-                                Severity.WARNING, Severity.HINT),
+                                Severity.WARNING, Severity.HINT, Severity.HINT),
                 () -> assertThat(XiniLspCodes.values()).extracting(XiniLspCodes::summary)
                         .containsExactly("inactive conditional branch", "diagnostics omitted", "unused name",
                                 "problem in a source file of the standard library",
                                 "documentation link without a declaration",
-                                "name that the standard library has too"),
+                                "name that the standard library has too", "redundant local variable"),
                 () -> assertThat(XiniLspCodes.values()).allSatisfy(code -> {
                     assertThat(code.space()).isSameAs(XiniCodeSpace.SPACE);
                     assertThat(code.lint()).isNull();
@@ -85,7 +85,9 @@ final class XiniLspCodesTest {
                         Arg.code("prelude", "xini.prelude"), Arg.text("version", "1.0"),
                         Arg.code("path", "xini.prelude::List")).toPlainString())
                         .isEqualTo("`List` is also in `xini.prelude` since XINI 1.0; `xini.prelude::List` is the one "
-                                + "of the library"));
+                                + "of the library"),
+                () -> assertThat(XiniLspCodes.REDUNDANT_VARIABLE.message(Arg.code("name", "coins")).toPlainString())
+                        .isEqualTo("local variable `coins` is redundant"));
     }
 
     @Test
@@ -103,6 +105,8 @@ final class XiniLspCodesTest {
                 () -> assertThat(XiniCodeSpace.SPACE.explanation(XiniLspCodes.LIBRARY_LINK_UNRESOLVED))
                         .startsWith("# XINI7204"),
                 () -> assertThat(XiniCodeSpace.SPACE.explanation(XiniLspCodes.ALSO_IN_PRELUDE))
-                        .startsWith("# XINI7205"));
+                        .startsWith("# XINI7205"),
+                () -> assertThat(XiniCodeSpace.SPACE.explanation(XiniLspCodes.REDUNDANT_VARIABLE))
+                        .startsWith("# XINI7206"));
     }
 }

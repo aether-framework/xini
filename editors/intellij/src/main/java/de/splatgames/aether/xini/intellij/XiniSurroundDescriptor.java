@@ -101,6 +101,22 @@ public final class XiniSurroundDescriptor implements SurroundDescriptor {
     }
 
     /**
+     * Looks through the list of Alt+Enter. Needs read access in the background.
+     *
+     * @param editor the editor
+     * @param file its file
+     * @param title how the title of the entry begins
+     * @return the first such entry, or {@code null}
+     */
+    @Nullable
+    static IntentionAction offeredFor(@NotNull final Editor editor, @NotNull final PsiFile file,
+                                      @NotNull final String title) {
+        return ShowIntentionsPass.getActionsToShow(editor, file).intentionsToShow.stream()
+                .map(HighlightInfo.IntentionActionDescriptor::getAction)
+                .filter(action -> action.getText().startsWith(title)).findFirst().orElse(null);
+    }
+
+    /**
      * The change that the server offers for one selection.
      *
      * @author Erik Pförtner
@@ -178,7 +194,7 @@ public final class XiniSurroundDescriptor implements SurroundDescriptor {
                     .filter(editor -> isSelected(editor, elements)).findFirst().orElse(null);
             this.selection = selected == null ? null : selectionOf(selected);
             final IntentionAction offered = selected == null ? null
-                    : ProgressIndicatorUtils.withTimeout(WAIT, () -> offeredFor(selected, file));
+                    : ProgressIndicatorUtils.withTimeout(WAIT, () -> offeredFor(selected, file, TITLE));
             this.change = offered;
             this.title = offered == null ? TITLE : offered.getText();
             return offered != null;
@@ -215,20 +231,6 @@ public final class XiniSurroundDescriptor implements SurroundDescriptor {
                 }, project.getDisposed());
             }
             return condition;
-        }
-
-        /**
-         * Looks through the list of Alt+Enter.
-         *
-         * @param editor the editor with the selection
-         * @param file its file
-         * @return the change that puts something around the selection, or {@code null}
-         */
-        @Nullable
-        private static IntentionAction offeredFor(@NotNull final Editor editor, @NotNull final PsiFile file) {
-            return ShowIntentionsPass.getActionsToShow(editor, file).intentionsToShow.stream()
-                    .map(HighlightInfo.IntentionActionDescriptor::getAction)
-                    .filter(action -> action.getText().startsWith(TITLE)).findFirst().orElse(null);
         }
 
         /**

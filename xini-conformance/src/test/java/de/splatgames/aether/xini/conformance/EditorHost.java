@@ -105,7 +105,7 @@ final class EditorHost implements AutoCloseable {
         return XiniLanguageFeatures.builder(XiniParseOptions.defaults())
                 .codeActions(new XiniCodeActions(new ClosedIncludingTexts(Runnable::run, () -> 0L), () -> 0L, line -> {
                     throw new AssertionError(line);
-                }), Set.of(CodeActionKind.QUICK_FIX, CodeActionKind.REFACTOR_REWRITE))
+                }), Set.of(CodeActionKind.QUICK_FIX, CodeActionKind.REFACTOR_REWRITE, CodeActionKind.REFACTOR_INLINE))
                 .build();
     }
 

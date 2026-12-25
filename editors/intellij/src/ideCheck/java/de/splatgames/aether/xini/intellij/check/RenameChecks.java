@@ -352,7 +352,7 @@ final class RenameChecks {
     private void rename(@NotNull final Editor editor, final int at, @NotNull final Runnable before)
             throws Exception {
         ApplicationManager.getApplication().invokeAndWait(() -> editor.getCaretModel().moveToOffset(at));
-        this.run(editor, IdeActions.ACTION_RENAME, before);
+        run(this.check, this.project, editor, IdeActions.ACTION_RENAME, before);
     }
 
     /**
@@ -364,29 +364,32 @@ final class RenameChecks {
      * @throws Exception if the IDE cannot answer
      */
     private void run(@NotNull final Editor editor, @NotNull final String id) throws Exception {
-        this.run(editor, id, () -> { });
+        run(this.check, this.project, editor, id, () -> { });
     }
 
     /**
      * Runs an action directly after something else.
      *
+     * @param check where the outcome goes
+     * @param project project of the file
      * @param editor the editor
      * @param id name of the action
      * @param before runs before the action without a pause
      * @throws Exception if the IDE cannot answer
      */
-    private void run(@NotNull final Editor editor, @NotNull final String id, @NotNull final Runnable before)
+    static void run(@NotNull final LibraryIdeCheck check, @NotNull final Project project,
+                    @NotNull final Editor editor, @NotNull final String id, @NotNull final Runnable before)
             throws Exception {
         final AnAction action = ActionManager.getInstance().getAction(id);
         final AnActionEvent[] event = new AnActionEvent[1];
         ApplicationManager.getApplication().invokeAndWait(() -> event[0] = AnActionEvent.createEvent(action,
                 Utils.createAsyncDataContext(SimpleDataContext.builder()
                         .setParent(DataManager.getInstance().getDataContext(editor.getContentComponent()))
-                        .add(CommonDataKeys.PROJECT, this.project).build()),
+                        .add(CommonDataKeys.PROJECT, project).build()),
                 null, ActionPlaces.KEYBOARD_SHORTCUT, ActionUiKind.NONE, null));
         // The IDE asks in the background whether an action is enabled, where it may read the file.
         LibraryIdeCheck.read(() -> ActionUtil.updateAction(action, event[0]));
-        this.check.expect(id + " is enabled", event[0].getPresentation().isEnabled(), text(editor));
+        check.expect(id + " is enabled", event[0].getPresentation().isEnabled(), text(editor));
         ApplicationManager.getApplication().invokeAndWait(() -> {
             before.run();
             ActionUtil.performAction(action, event[0]);

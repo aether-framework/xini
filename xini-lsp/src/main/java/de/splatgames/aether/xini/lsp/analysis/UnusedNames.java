@@ -399,8 +399,8 @@ final class UnusedNames {
      * @param syntax whether only an error counts that leaves open where an item ends
      * @return whether one is an error in the document or an error without a place
      */
-    private static boolean hasError(@NotNull final SourceId unit, @NotNull final List<Diagnostic> reported,
-                                    final boolean syntax) {
+    static boolean hasError(@NotNull final SourceId unit, @NotNull final List<Diagnostic> reported,
+                            final boolean syntax) {
         for (final Diagnostic diagnostic : reported) {
             if (diagnostic.severity().compareTo(Severity.ERROR) < 0
                     || syntax && (!(diagnostic.code() instanceof final XiniScriptSyntaxCodes code)

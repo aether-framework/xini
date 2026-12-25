@@ -69,7 +69,7 @@ final class EditorServer implements AutoCloseable {
     private static final JsonObject CLIENT = JsonFields.requireObject(Json.parse("""
             {"workspace": {"workspaceEdit": {"documentChanges": true}}, "textDocument": {"codeAction": {
              "isPreferredSupport": true, "codeActionLiteralSupport": {"codeActionKind": {
-             "valueSet": ["quickfix", "refactor.rewrite"]}}}}}
+             "valueSet": ["quickfix", "refactor.rewrite", "refactor.inline"]}}}}}
             """));
 
     /**
@@ -364,6 +364,23 @@ final class EditorServer implements AutoCloseable {
     }
 
     /**
+     * Counts the messages of a file with one code, also those that {@link Message} leaves out.
+     *
+     * @param file file name inside the workspace
+     * @param code the code
+     * @return how many the server sent last
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    long count(@NotNull final String file, @NotNull final String code) {
+        Objects.requireNonNull(code, "code");
+        synchronized (this.messages) {
+            return Objects.requireNonNull(this.messages.get(this.folder + Objects.requireNonNull(file, "file")),
+                    "the messages of the file").elements().stream().map(JsonFields::requireObject)
+                    .filter(one -> JsonFields.require(one, "code", JsonCodecs.STRING).equals(code)).count();
+        }
+    }
+
+    /**
      * Asks for the quick fixes of a whole file.
      *
      * @param file file name inside the workspace
@@ -417,7 +434,8 @@ final class EditorServer implements AutoCloseable {
                         .put("uri", this.folder + Objects.requireNonNull(file, "file")).build())
                 .put("range", JsonObject.builder().put("start", position(text, start)).put("end", position(text, end))
                         .build())
-                .put("context", Json.parse("{\"diagnostics\": [], \"only\": [\"refactor.rewrite\"]}"))
+                .put("context", Json.parse(
+                        "{\"diagnostics\": [], \"only\": [\"refactor.rewrite\", \"refactor.inline\"]}"))
                 .build());
         return answer instanceof final JsonArray sent ? sent.elements().stream().map(JsonFields::requireObject)
                 .map(action -> Action.of(action, text)).toList() : List.of();
@@ -494,9 +512,9 @@ final class EditorServer implements AutoCloseable {
 
         /**
          * Reads messages, without those that repeat a message as an including file sees it, and without the hints at
-         * names that nothing uses or the library has too. Either file may be checked first, and only its own check
-         * knows them. The folder of a file that
-         * a message names is left out, so that the messages of two folders can be compared.
+         * names that nothing uses, that the library has too or that are redundant. Either file may be checked first,
+         * and only its own check knows them. The folder of a file that a message names is left out, so that the
+         * messages of two folders can be compared.
          *
          * @param sent the messages as the server sent them
          * @return the messages
@@ -507,7 +525,7 @@ final class EditorServer implements AutoCloseable {
             return sent.elements().stream().map(JsonFields::requireObject)
                     .filter(one -> !JsonFields.require(one, "message", JsonCodecs.STRING)
                             .contains(" is included from here")
-                            && !Set.of("XINI7202", "XINI7205")
+                            && !Set.of("XINI7202", "XINI7205", "XINI7206")
                             .contains(JsonFields.require(one, "code", JsonCodecs.STRING)))
                     .map(one -> new Message(JsonFields.require(one, "code", JsonCodecs.STRING),
                             JsonFields.require(one, "message", JsonCodecs.STRING).lines().findFirst().orElse("")
