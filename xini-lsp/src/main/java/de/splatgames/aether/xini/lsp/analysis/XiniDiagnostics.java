@@ -146,6 +146,16 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
     }
 
     /**
+     * Reports whether the messages of this provider have the marks.
+     *
+     * @return whether the client asks for them
+     * @since 0.2.0
+     */
+    boolean isMarking() {
+        return this.marks.getAsBoolean();
+    }
+
+    /**
      * Checks the context's document with the XINI model and emits its translated diagnostics.
      *
      * @param context active tracked feature context
@@ -172,7 +182,7 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
         }
         final List<Diagnostic> shown = new ArrayList<>();
         final Set<String> greyed = new HashSet<>();
-        final boolean isMarked = this.marks.getAsBoolean();
+        final boolean isMarked = this.isMarking();
         final boolean isUnread;
         // the requests at the document go on with this load
         try (XiniEditorLoad load = XiniEditorLoad.openShared(context, context.path())) {

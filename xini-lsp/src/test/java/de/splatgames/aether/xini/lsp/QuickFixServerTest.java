@@ -1398,6 +1398,9 @@ final class QuickFixServerTest {
                 Arguments.of(HEAD + "a = ${ let n: int = <|>\"x\"; n + 1 }\n", "Change type"),
                 Arguments.of(HEAD + "a: int = <|>[1, 2]\n", "Change type"),
                 Arguments.of(HEAD + "a: int = <|>1.5\nscript { fn q() -> int = root.a; }\n", "Change type"),
+                // the invisible character is one of the text and not a mark of the server
+                Arguments.of(HEAD + "port = 1\ndeprecated(\"use `\u2060port`\") old = 2\na = ${ self.<|>old }\n",
+                        "Change to"),
                 Arguments.of(HEAD + "deprecated(\"use `gone`\") old = 2\na = ${ self.<|>old }\n", "Change to"),
                 Arguments.of(HEAD + "p = 1\nq = 1\ndeprecated(\"use `p` or `q`\") old = 2\na = ${ self.<|>old }\n",
                         "Change to"),
@@ -2487,7 +2490,7 @@ final class QuickFixServerTest {
         final LanguageFeatures features = XiniLanguageFeatures.builder(XiniParseOptions.defaults()).codeActions(
                 new XiniCodeActions((_, word, _) -> {
                     throw new IllegalStateException(word.pattern());
-                }, () -> 0L), Set.of(CodeActionKind.QUICK_FIX)).build();
+                }, () -> 0L, XiniDiagnostics.INSTANCE), Set.of(CodeActionKind.QUICK_FIX)).build();
         try (LspTestClient client = LspTestClient.start(XiniServer.builder(features), Duration.ofSeconds(20))) {
             client.initialize(ClientCapabilityPresets.vscodeLike());
             client.open(URI, "xini", text);
@@ -2725,7 +2728,8 @@ final class QuickFixServerTest {
     private static LanguageServer.Builder server(@NotNull final ClosedIncludingTexts including,
                                                  @NotNull final LongSupplier clock) {
         return XiniServer.builder(XiniLanguageFeatures.builder(XiniParseOptions.defaults()).codeActions(
-                new XiniCodeActions(including, clock, QuickFixServerTest::unexpected),
+                new XiniCodeActions(including, clock, XiniDiagnostics.INSTANCE,
+                        QuickFixServerTest::unexpected),
                 Set.of(CodeActionKind.QUICK_FIX, CodeActionKind.REFACTOR_REWRITE)).build());
     }
 
@@ -2742,7 +2746,8 @@ final class QuickFixServerTest {
                     including.observe(context);
                     XiniDiagnostics.INSTANCE.diagnostics(context, diagnostics);
                 })
-                .codeActions(new XiniCodeActions(including, () -> 0L, QuickFixServerTest::unexpected),
+                .codeActions(new XiniCodeActions(including, () -> 0L, XiniDiagnostics.INSTANCE,
+                        QuickFixServerTest::unexpected),
                         Set.of(CodeActionKind.QUICK_FIX, CodeActionKind.REFACTOR_REWRITE)).build());
     }
 

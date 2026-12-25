@@ -213,15 +213,16 @@ final class HostDiagnostics {
     }
 
     /**
-     * Returns the value of a part of a message as the load wrote it.
+     * Returns the value of a part of a translated message as the load wrote it.
      *
-     * @param argument the part, from a message of the load or from a translated one
+     * @param argument the part
+     * @param marks whether the message was translated with the marks; without them the character is one of the value
      * @return its value without the marks of the translation
      * @since 0.2.0
      */
     @NotNull
-    static String written(@NotNull final Arg argument) {
-        return argument.value().replace("`" + JOINER, "`");
+    static String written(@NotNull final Arg argument, final boolean marks) {
+        return marks && holdsBackquote(argument) ? argument.value().replace("`" + JOINER, "`") : argument.value();
     }
 
     /**
