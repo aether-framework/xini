@@ -639,18 +639,21 @@ final class ScriptSites {
             return;
         }
         final String owner = ScriptIdentifiers.normalize(typeName);
-        final ScriptItems.Declaration type = this.items.find(owner, XiniNamespace.TYPE);
-        if (type == null || (type.symbol().kind() != ItemKind.STRUCT && type.symbol().kind() != ItemKind.ENUM)) {
+        final ScriptItems.Declaration local = this.items.find(owner, XiniNamespace.TYPE);
+        // the type may be declared by another file of the module
+        final XiniSymbol.Item type = local != null ? local.symbol() : this.load.evaluator()
+                .get(XiniScriptQueries.SCOPES, this.load.key()).implTarget(this.file, owner);
+        if (type == null || (type.kind() != ItemKind.STRUCT && type.kind() != ItemKind.ENUM)) {
             return;
         }
-        this.add(new Site.ItemUse(type.symbol(), null, block.typeNameSpan(), this.file));
+        this.add(new Site.ItemUse(type, null, block.typeNameSpan(), this.file));
         for (final ScriptItems.Method method : block.methods()) {
             this.poll();
             final String name = this.place.covers(method.span()) ? textOf(this.document, method.nameSpan()) : null;
             if (name == null || this.items.findMethod(owner, ScriptIdentifiers.normalize(name)) == null) {
                 continue;
             }
-            this.add(new Site.MethodName(type.symbol(), ScriptIdentifiers.normalize(name), method.hasSelf(), true,
+            this.add(new Site.MethodName(type, ScriptIdentifiers.normalize(name), method.hasSelf(), true,
                     method.nameSpan(), this.file));
             final ItemRef ref = new ItemRef(this.key, owner, ScriptIdentifiers.normalize(name));
             final HirMethod checked = this.guarded(() -> this.evaluator.get(XiniScriptQueries.METHOD_BODY, ref));

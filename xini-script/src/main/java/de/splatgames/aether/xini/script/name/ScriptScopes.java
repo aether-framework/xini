@@ -543,6 +543,48 @@ public final class ScriptScopes {
     }
 
     /**
+     * Returns the files of the module that one file belongs to.
+     *
+     * <p>Public only for the query implementation, which looks for the methods of a type in every file of its module.
+     *
+     * @param file a file of the load
+     * @return the files of its module of several files, the file that stands for it first; the file alone otherwise
+     * @throws NullPointerException if {@code file} is {@code null}
+     * @since 0.2.0
+     */
+    @ApiStatus.Internal
+    @NotNull
+    public @Unmodifiable List<ResourceId> moduleFiles(@NotNull final ResourceId file) {
+        final ResourceId door = this.doors.get(Objects.requireNonNull(file, "file"));
+        return door == null ? List.of(file) : this.moduleFiles.getOrDefault(door, List.of(file));
+    }
+
+    /**
+     * Finds the struct or enum that an {@code impl} block of a file names.
+     *
+     * <p>Public only for the query implementation. The block may name a type of its own file or of another file of its
+     * module; a type of another module, reached through an import, is no target.
+     *
+     * @param file the file of the block
+     * @param name the name that the block writes
+     * @return the type, or {@code null} when the name finds no struct or enum of the module
+     * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
+     */
+    @ApiStatus.Internal
+    @Nullable
+    public XiniSymbol.Item implTarget(@NotNull final ResourceId file, @NotNull final String name) {
+        final Resolution<XiniSymbol> resolution = this.resolve(file, name, XiniNamespace.TYPE).resolution();
+        if (resolution instanceof final Resolution.Found<XiniSymbol> found
+                && found.symbol() instanceof final XiniSymbol.Item item
+                && (item.kind() == ItemKind.STRUCT || item.kind() == ItemKind.ENUM)
+                && this.moduleFiles(file).contains(item.file())) {
+            return item;
+        }
+        return null;
+    }
+
+    /**
      * Lists the unique modules visible from one file.
      *
      * <p>Public only for the type checker, which suggests an import from these modules.

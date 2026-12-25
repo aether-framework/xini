@@ -460,7 +460,7 @@ public final class TypeChecker {
      * @param declaration the method's syntax
      * @return the checked method, with poison where a diagnostic was reported
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code owner} is neither a struct nor an enum, or belongs to another file
+     * @throws IllegalArgumentException if {@code owner} is neither a struct nor an enum, or belongs to another module
      * @throws IllegalStateException if this checker has checked a body already
      * @throws de.splatgames.aether.nodes.control.BudgetExceededException if the budget is exhausted
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
@@ -481,7 +481,7 @@ public final class TypeChecker {
      * @param declaration the method's syntax, the first one of its name in the active blocks of the file
      * @return the checked method, with poison where a diagnostic was reported
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code owner} is neither a struct nor an enum, or belongs to another file
+     * @throws IllegalArgumentException if {@code owner} is neither a struct nor an enum, or belongs to another module
      * @throws IllegalStateException if this checker has checked a body already
      * @throws de.splatgames.aether.nodes.control.BudgetExceededException if the budget is exhausted
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
@@ -500,7 +500,7 @@ public final class TypeChecker {
      * @param first whether the declaration is known to be the first one of its name
      * @return the checked method
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code owner} is neither a struct nor an enum, or belongs to another file
+     * @throws IllegalArgumentException if {@code owner} is neither a struct nor an enum, or belongs to another module
      */
     @NotNull
     private HirMethod method(@NotNull final XiniSymbol.Item owner, @NotNull final FnDeclView declaration,
@@ -510,8 +510,8 @@ public final class TypeChecker {
         if (owner.kind() != ItemKind.STRUCT && owner.kind() != ItemKind.ENUM) {
             throw new IllegalArgumentException("not a struct or an enum: " + owner.kind());
         }
-        if (!owner.file().equals(this.environment.file())) {
-            throw new IllegalArgumentException("the type belongs to another file");
+        if (!this.environment.scopes().moduleFiles(this.environment.file()).contains(owner.file())) {
+            throw new IllegalArgumentException("the type belongs to another module");
         }
         this.begin();
         this.effects.begin(EffectChecker.Place.METHOD);
