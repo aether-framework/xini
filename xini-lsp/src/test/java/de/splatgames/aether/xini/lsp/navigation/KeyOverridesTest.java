@@ -29,7 +29,6 @@ import de.splatgames.aether.xini.lsp.XiniLanguageFeatures;
 import de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad;
 import de.splatgames.aether.xini.syntax.XiniParseOptions;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -191,6 +190,7 @@ final class KeyOverridesTest {
                 polls.incrementAndGet();
                 return false;
             };
+            fixture.keeps = true;
             fixture.compute(true, Cancellation.none(), roots);
             fixture.compute(true, counting);
             final int alone = polls.getAndSet(0);
@@ -386,6 +386,7 @@ final class KeyOverridesTest {
                 .put(FOLDER + "a.xini", HEAD + "#include 'base.xini'\n" + keys(1_500))
                 .put(FOLDER + "b.xini", HEAD + "#include 'base.xini'\nk10000 = 3\n");
         try (Fixture fixture = new Fixture("base.xini", HEAD + keys(1_500), disk)) {
+            fixture.keeps = true;
             final KeyOverrides expected = fixture.compute(true, Cancellation.none(), "a.xini", "b.xini");
             final AtomicInteger polls = new AtomicInteger();
             assertThat(fixture.compute(true, () -> {
@@ -436,7 +437,7 @@ final class KeyOverridesTest {
         try (Fixture fixture = new Fixture("a.ini", text, new MapFileLoader())) {
             fixture.keeps = true;
             fixture.compute(true, Cancellation.none());
-            assertThat(fixture.held).isNotNull();
+            assertThat(fixture.held).hasSize(1);
             final AtomicInteger polls = new AtomicInteger();
             fixture.compute(true, () -> {
                 polls.incrementAndGet();
@@ -516,16 +517,17 @@ final class KeyOverridesTest {
         private final List<KeyOverrides> answers = new ArrayList<>();
 
         /**
-         * Whether the next call keeps the load of the open document.
+         * Whether the next call keeps the loads of the open document and of its candidates.
          */
         private boolean keeps;
 
         /**
-         * The kept load. The server holds it softly, so a full heap could take it between two calls, and the second one
-         * would load everything again.
+         * The kept loads. The server holds their states softly, so a full heap could take one at any moment, and the
+         * next call would load everything again. A state is kept here before the call that fills it: afterwards would
+         * be too late, because the heap could take it in between.
          */
-        @Nullable
-        private XiniEditorLoad held;
+        @NotNull
+        private final List<XiniEditorLoad> held = new ArrayList<>();
 
         /**
          * Opens a document.
@@ -538,15 +540,25 @@ final class KeyOverridesTest {
                         @NotNull final MapFileLoader disk) {
             this.analysis = XiniAnalysis.open(FOLDER + document, text,
                     XiniLanguageFeatures.builder(XiniParseOptions.defaults()).documentHighlights((context, _) -> {
-                        this.answers.add(KeyOverrides.of(context, this.roots, this.searched, () -> false));
                         if (this.keeps) {
                             this.keeps = false;
-                            try (XiniEditorLoad load = XiniEditorLoad.openShared(context, context.path())) {
-                                this.held = load;
-                            }
+                            this.keep(XiniEditorLoad.openForHelp(context));
+                            this.roots.forEach(root -> this.keep(XiniEditorLoad.openForHelp(context, root)));
                         }
+                        this.answers.add(KeyOverrides.of(context, this.roots, this.searched, () -> false));
                         return List.of();
                     }).build(), disk);
+        }
+
+        /**
+         * Holds the state of a load and hands it back, so that the next request for the same file takes it.
+         *
+         * @param load an open load
+         */
+        private void keep(@NotNull final XiniEditorLoad load) {
+            try (load) {
+                this.held.add(load);
+            }
         }
 
         /**
