@@ -17,11 +17,13 @@
 package de.splatgames.aether.xini.model.internal.header;
 
 import de.splatgames.aether.nodes.pipeline.query.QueryContext;
+import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.xini.model.header.ModuleName;
 import de.splatgames.aether.xini.model.header.ModuleTable;
 import de.splatgames.aether.xini.model.header.ScriptCeiling;
 import de.splatgames.aether.xini.model.header.ScriptMode;
 import de.splatgames.aether.xini.model.header.XiniHeader;
+import de.splatgames.aether.xini.model.load.IncludeEdgeInfo;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.load.XiniSourceGraph;
 import de.splatgames.aether.xini.model.query.FileKey;
@@ -30,13 +32,15 @@ import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
- * Provides the load-wide module table and applies module script ceilings through its unique-name resolution.
+ * Provides the load-wide module table and applies module script ceilings to the files of a module.
  *
- * <p>The provider retains no state. A table emits at most one conflict diagnostic per later file, so a graph bounded at
+ * <p>The provider retains no state. A table emits at most one conflict diagnostic per file, so a graph bounded at
  * 65,536 documents remains below the query engine's accumulated-value ceiling without another forwarding cap.
  *
  * @author Erik Pförtner
@@ -81,7 +85,7 @@ public final class ModuleTables {
             entries.add(new ModuleTable.Entry(document.image().resource(),
                     header.moduleName(), header.moduleNameSpan()));
         }
-        final ModuleTable result = ModuleTable.of(entries);
+        final ModuleTable result = ModuleTable.of(entries, includes(context, graph));
         for (int index = 0; index < result.conflicts().size(); index++) {
             if ((index & 1_023) == 0) {
                 context.checkCancelled();
@@ -92,16 +96,43 @@ public final class ModuleTables {
     }
 
     /**
-     * Selects one file's resource ceiling and conditionally lowers it through a uniquely resolved module grant.
+     * Collects the files that each file includes directly, in written order.
+     *
+     * <p>An include that closes a cycle counts as well: its line stands in the file, and the cycle has a report of its
+     * own. Every other failed include leads to no file.
+     *
+     * @param context active query context
+     * @param graph completed source graph
+     * @return included resources by including resource
+     */
+    @NotNull
+    private static Map<ResourceId, List<ResourceId>> includes(@NotNull final QueryContext context,
+                                                              @NotNull final XiniSourceGraph graph) {
+        final Map<ResourceId, List<ResourceId>> result = new HashMap<>();
+        int visited = 0;
+        for (final IncludeEdgeInfo edge : graph.edges()) {
+            if ((visited++ & 1_023) == 0) {
+                context.checkCancelled();
+            }
+            if (edge.target() != null
+                    && (edge.failure() == null || edge.failure() == IncludeEdgeInfo.Failure.CYCLE)) {
+                result.computeIfAbsent(edge.includer(), _ -> new ArrayList<>()).add(edge.target());
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Selects one file's resource ceiling and conditionally lowers it through the grant of its module.
      *
      * <p>The load-wide table is not demanded when the file has no valid module name or the host has no grant for that
-     * exact name. A granted duplicate claim is denied rather than attributed to either claimant.
+     * exact name. The grant reaches every file of the module. A granted duplicate claim is denied to all claimants.
      *
      * @param context active query context
      * @param key file key
      * @param header interpreted header facts
      * @param ceiling host script ceiling
-     * @return resource answer, a stricter uniquely resolved module answer, or safe denial
+     * @return resource answer, a stricter answer for the module of the file, or safe denial
      * @throws NullPointerException if an argument is {@code null}
      */
     @NotNull
@@ -115,8 +146,7 @@ public final class ModuleTables {
         if (name == null || !ceiling.hasModuleGrant(name)) {
             return ceiling.grantFor(key.resource());
         }
-        final de.splatgames.aether.nodes.source.ResourceId owner =
-                context.get(XiniModelQueries.MODULE_TABLE, key.load()).find(name);
-        return key.resource().equals(owner) ? ceiling.grantFor(key.resource(), name) : ScriptMode.DENY;
+        final ModuleTable modules = context.get(XiniModelQueries.MODULE_TABLE, key.load());
+        return modules.isMember(name, key.resource()) ? ceiling.grantFor(key.resource(), name) : ScriptMode.DENY;
     }
 }

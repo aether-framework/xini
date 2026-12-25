@@ -1193,7 +1193,7 @@ public final class EditPlanner {
     /**
      * Reports whether an effective {@code open} modifier permits an overriding target.
      *
-     * <p>A bare {@code open} permits every target. Restricted module targets compare through the loaded module table;
+     * <p>A bare {@code open} permits every target. A restricted module target permits every file of the module;
      * restricted file targets are resolved by the same memoizing resource snapshot and lower-file base that loaded the
      * source graph.
      *
@@ -1217,7 +1217,7 @@ public final class EditPlanner {
         for (final OpenTarget restriction : restrictions) {
             if (restriction.isModule()) {
                 if (ModuleName.check(restriction.text()) == null
-                        && target.equals(modules.find(ModuleName.of(restriction.text())))) {
+                        && modules.isMember(ModuleName.of(restriction.text()), target)) {
                     return true;
                 }
             } else {

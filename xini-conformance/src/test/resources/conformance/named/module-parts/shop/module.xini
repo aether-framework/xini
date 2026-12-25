@@ -1,0 +1,5 @@
+#xini 1
+#module shop
+#include 'prices.xini'
+#include 'stock/limits.xini'
+name = "corner shop"

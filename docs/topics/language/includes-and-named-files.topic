@@ -146,7 +146,8 @@
             <tr><td>A leading underscore, as in <code>_a.b</code></td><td>Accepted (<code>named/leading-underscore</code>).</td></tr>
             <tr><td>Many parts or a long name</td><td>Up to 16 parts and 255 characters (<code>named/parts-16</code>, <code>named/parts-17</code>, <code>named/length-255</code>, <code>named/length-256</code>).</td></tr>
             <tr><td>First part <code>xini</code> in any case</td><td>Error <a href="header-and-include-diagnostics.topic" anchor="XINI1501"><code>XINI1501</code></a>; <code>xinix</code> and <code>xini_core</code> are accepted (<code>named/reserved-namespace</code>, <code>named/reserved-namespace-upper</code>, <code>named/not-reserved-prefix</code>).</td></tr>
-            <tr><td>Two files with one name in a load</td><td>Error <a href="header-and-include-diagnostics.topic" anchor="XINI1502"><code>XINI1502</code></a> (<code>named/duplicate</code>, <code>named/duplicate-root</code>, <code>named/duplicate-three</code>).</td></tr>
+            <tr><td>One name in a <code>module.xini</code> and in files that it includes from its folder or below</td><td>One module (<code>named/module-parts</code>).</td></tr>
+            <tr><td>One name in any other two files of a load</td><td>Error <a href="header-and-include-diagnostics.topic" anchor="XINI1502"><code>XINI1502</code></a> (<code>named/duplicate</code>, <code>named/duplicate-root</code>, <code>named/duplicate-three</code>, <code>named/module-part-not-listed</code>, <code>named/module-part-outside</code>, <code>named/module-two-doors</code>).</td></tr>
             <tr><td>Two names that differ only in case</td><td>Error <a href="header-and-include-diagnostics.topic" anchor="XINI1503"><code>XINI1503</code></a> (<code>named/case-only</code>).</td></tr>
             <tr><td>One named file reached on two paths</td><td>Not a duplicate (<code>named/diamond-named</code>).</td></tr>
         </table>

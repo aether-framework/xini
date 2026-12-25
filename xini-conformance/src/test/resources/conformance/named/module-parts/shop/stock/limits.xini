@@ -1,0 +1,6 @@
+#xini 1
+#module shop
+[stock]
+shelves = 4
+[prices]
+most = 20

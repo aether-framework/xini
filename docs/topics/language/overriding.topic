@@ -204,7 +204,7 @@
                 <td>No diagnostic</td>
             </tr>
             <tr>
-                <td>Module name that two files declare</td>
+                <td>Module name that two files declare without being one module</td>
                 <td><a href="header-and-include-diagnostics.topic" anchor="XINI1502"><code>XINI1502</code></a>; an override reports <code>XINI1603</code></td>
             </tr>
         </table>

@@ -1,0 +1,24 @@
+error[XINI1502]: two files are named shop
+ --> mem:/copy/module.xini:2:9
+  |
+2 | #module shop
+  |         ^^^^ second file with this name
+ ::: mem:/shop/module.xini:2:9
+  |
+2 | #module shop
+  |         ---- first file with this name
+  |
+  | = note: mem:/copy/module.xini is included from here
+ ::: mem:/input.xini:3:10
+  |
+3 | #include 'copy/module.xini'
+  |          ------------------
+  | = note: mem:/shop/module.xini is included from here
+ ::: mem:/input.xini:2:10
+  |
+2 | #include 'shop/module.xini'
+  |          ------------------
+  | = help: a module has one `module.xini`; remove one include or give one of the two another module name
+  | = note: in file included from mem:/input.xini:3:10
+
+error: aborting due to 1 previous error

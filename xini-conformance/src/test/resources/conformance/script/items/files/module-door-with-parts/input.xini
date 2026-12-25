@@ -1,0 +1,5 @@
+#xini 1
+#include 'math/module.xini'
+#scripts allow
+script { use math::one; }
+v = ${ one() + math::one() }

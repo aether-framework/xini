@@ -1,0 +1,4 @@
+#xini 1
+#module bank
+#scripts allow
+script { fn combination() -> int = 1234; }
