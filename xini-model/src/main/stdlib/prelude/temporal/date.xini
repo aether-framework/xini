@@ -2,26 +2,50 @@
 #module xini.prelude
 //! Days of the calendar.
 //!
-//! A date has no time and no time zone. Scripts read it from a key, compare it and read its parts; there is no literal
-//! for it in a script and no arithmetic.
+//! Begin with [date], which has a year, a month and a day and nothing else. Scripts read it from a key, compare it and
+//! read its parts; there is no literal for it in a script and no arithmetic.
 //!
 //! @author Erik Pförtner
 
 script {
-    /// A day of the calendar, without a time or a zone. It is written without quotes as year, month and day, from
-    /// `0000-01-01` to `9999-12-31`.
+    /// A day of the calendar, without a time or a zone, such as `2026-12-19`.
     ///
-    /// A script has no form of its own for a date; it reads one from a key.
+    /// A file writes it without quotes, with four digits for the year and two each for the month and the day, from
+    /// `0000-01-01` to `9999-12-31`. The day must exist: `2028-02-29` is a date, because 2028 is a leap year, and
+    /// `2027-02-29` is an error.
+    ///
+    /// A script has no form of its own for a date; it reads one from a key. Beware of `${ 2026-12-19 }`: this is a
+    /// subtraction and gives `1995`.
+    ///
+    /// A script can do the following with a date:
+    ///
+    /// - Compare two of them. The earlier day is the smaller one, also for [min], [max] and [List::sorted].
+    /// - Read [date::year], [date::month] and [date::day] as numbers.
+    /// - Turn it into text, which has the form of the file.
+    ///
+    /// There is no arithmetic with dates, not even the number of days between two of them, and no reading of a date
+    /// from text. Do that in the host.
+    ///
+    /// Take a [datetime] when the time of the day matters, an [offsetdatetime] for one exact moment, and a [period] for
+    /// a number of days or months. Two of these types are never compared with each other.
     ///
     /// ```xini
     /// #xini 1
     /// #scripts allow
     ///
-    /// [demo]
+    /// [sale]
     /// start: date = 2026-12-19
     /// end: date = 2027-01-06
-    /// valid = ${ self.start < self.end } # true
+    /// valid = ${ self.start <= self.end } # true
+    /// title = ${ "Sale until \{self.end}" } # "Sale until 2027-01-06"
+    /// over_new_year = ${ self.end.year() > self.start.year() } # true
     /// ```
+    ///
+    /// A Java host reads a `java.time.LocalDate`, for example with `getDate`.
+    ///
+    /// @see datetime
+    /// @see offsetdatetime
+    /// @see period
     #[intrinsic]
     pub type date;
 
@@ -61,6 +85,8 @@ script {
         fn month(self) -> int;
 
         /// Returns the day of the month, from `1` to `31`.
+        ///
+        /// The last one depends on the month, and in February on the year.
         ///
         /// Cost: steps 1; allocation 0.
         ///

@@ -134,6 +134,21 @@ final class KeyOverridesRequestTest {
         }
     }
 
+    @Test
+    @DisplayName("the request ends when a closed file without a place in the answer changed, and the next one has it")
+    void newPlaceOnDisk() throws IOException {
+        this.write("top.xini", HEAD + "#include 'base.xini'\nb = 1\n");
+        try (LspTestClient client = this.start(new KeyOverridesRequest(() -> () -> false))) {
+            client.open(this.uri("base.xini"), "xini", HEAD + "a = 1\n");
+            assertThat(this.ask(client, "base.xini")).containsExactly("complete");
+
+            this.write("top.xini", HEAD + "#include 'base.xini'\nb = 1\na = 33\n");
+            assertThat(code(client.requestRaw(METHOD, this.params("base.xini")))).isEqualTo(-32801);
+            assertThat(this.ask(client, "base.xini")).containsExactly("complete", "a 1:0-1 |  | top.xini 3:0-1");
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
     @ParameterizedTest
     @EnumSource
     @DisplayName("the second request has an answer when a closed file cannot be read any more")

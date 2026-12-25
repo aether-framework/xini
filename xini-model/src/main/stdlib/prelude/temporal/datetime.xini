@@ -2,26 +2,44 @@
 #module xini.prelude
 //! A day with a time.
 //!
-//! It has no time zone, so it does not say which moment it is; an `offsetdatetime` does. Scripts read it from a key,
-//! compare it and read its parts.
+//! Begin with [datetime]. It has no time zone, so it does not say which moment it is; an [offsetdatetime] does. Scripts
+//! read it from a key, compare it and read its parts.
 //!
 //! @author Erik Pförtner
 
 script {
-    /// A day with a time, without a zone. It is written without quotes and with a `T` between the two, such as
-    /// `2026-12-19T08:30` or `2026-12-19T08:30:15.5`.
+    /// A day with a time, without a zone, such as `2026-12-19T08:30`.
     ///
-    /// A script has no form of its own for it; it reads one from a key.
+    /// A file writes a [date], a `T` and a [time], without quotes and without blanks: `2026-12-19T08:30` or
+    /// `2026-12-19T08:30:15.5`. Both parts must be there, and each follows the rules of its type. A value with `Z` or
+    /// an offset at its end is an [offsetdatetime] and does not load as this type.
+    ///
+    /// It is what a calendar and a clock on the wall show, and it leaves open in which place. XINI never adds the zone
+    /// of the machine: whoever uses the value decides which zone is meant. Take it for something that happens at the
+    /// same wall time everywhere, such as an event of each server at its own midnight. For one moment for all, such as
+    /// the end of a sale, take an [offsetdatetime]. This is also the type to compare with `clock::now()`; a `datetime`
+    /// cannot be compared with it.
+    ///
+    /// A script has no form of its own for it; it reads one from a key, compares it and reads its parts. The earlier
+    /// day and time is the smaller value. There is no arithmetic. As text, seconds that are zero are left out, and a
+    /// fraction has three, six or nine digits: `08:30:15.5` becomes `08:30:15.500`.
     ///
     /// ```xini
     /// #xini 1
     /// #scripts allow
     ///
-    /// [demo]
+    /// [release]
     /// freeze: datetime = 2026-12-18T18:00:00
-    /// release: datetime = 2026-12-19T08:30:00
-    /// late = ${ self.release > self.freeze } # true
+    /// start: datetime = 2026-12-19T08:30:00
+    /// in_order = ${ self.freeze < self.start } # true
+    /// text = ${ "frozen from \{self.freeze}" } # "frozen from 2026-12-18T18:00"
     /// ```
+    ///
+    /// A Java host reads a `java.time.LocalDateTime`, for example with `getDateTime`.
+    ///
+    /// @see offsetdatetime
+    /// @see date
+    /// @see time
     #[intrinsic]
     pub type datetime;
 
@@ -129,6 +147,8 @@ script {
         fn second(self) -> int;
 
         /// Returns the part of the second in nanoseconds, from `0` to `999999999`.
+        ///
+        /// It is `0` when the value has no fraction.
         ///
         /// Cost: steps 1; allocation 0.
         ///

@@ -53,23 +53,69 @@ final class PreludeOutcomeTexts {
 //! Values that may be missing.
 //!
 //! `T?` is the type of such a value: `Some` holds one, `None` does not. [Option::unwrap] and [Option::expect] trap
-//! with `XINI3007` when the value is missing. [Option::unwrap_or] and `match` handle both cases.
+//! with `XINI3007` when the value is missing. [Option::unwrap_or], `??` and `match` handle both cases.
+//!
+//! [Option::map] and [Option::and_then] go on with a value that is there and pass `None` through. [Option::ok_or]
+//! turns the optional into a [Result] with a reason.
 //!
 //! @author Erik Pförtner
 
 script {
     /// A value that may be missing, written `T?`: `Some(x)` holds one, `None` does not.
     ///
-    /// There is no type name `Option` in a file; this declaration exists so that `Some` and `None` have a place.
+    /// XINI has no `null`. A value that may be missing says so in its type, and `int?` does not fit where an `int` is
+    /// expected. So the check of a script finds the place where a missing value was forgotten, before anything runs.
+    ///
+    /// `T?` is the only way to write the type; `Option<T>` is not accepted in a file or in a script.
+    ///
+    /// In a file `port: int? = 80` has a value. `port: int?` has none. Leave out the `=` as well: `port: int? =` is
+    /// an error, and for a `string?` it is the empty text. The word `None` belongs to scripts: in a file it is an
+    /// error for an `int?` and an ordinary text for a `string?`.
+    ///
+    /// A script does not wrap a value by itself: write `Some(5)`. Methods such as [List::first], [Map::get] and
+    /// [string::find] return an optional.
+    ///
+    /// There are several ways to get at the value:
+    ///
+    /// - `o ?? 10` gives a default, which is computed only when the value is missing.
+    /// - `o.unwrap_or(10)` does the same, but always computes the default.
+    /// - `if let Some(p) = o { }` runs its block only for a value.
+    /// - `match o { Some(p) => p, None => 0 }` handles both cases, and forgetting `None` is an error.
+    /// - `o?` takes the value, or ends the function with `None`. The function must return an optional itself.
+    /// - `o.unwrap()` traps with `XINI3007` when the value is missing.
+    ///
+    /// `==` compares two optionals: `None` equals `None`, and `Some(1)` equals `Some(1)`. There is no `<`. An
+    /// optional of an optional is written `(int?)?`, in scripts only.
+    ///
+    /// Take a [Result] when the reader must learn why there is no value.
     ///
     /// ```xini
     /// #xini 1
     /// #scripts allow
     ///
-    /// [demo]
-    /// ports: List<int> = [80]
-    /// port = ${ match self.ports.first() { Some(p) => p, None => 0 } } # 80
+    /// [server]
+    /// ports: List<int> = []
+    /// port = ${ self.ports.first() ?? 8080 } # 8080
+    /// text = ${ match self.ports.first() { Some(p) => p.to_string(), None => "default" } } # "default"
     /// ```
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [shop]
+    /// prices: Map<string, int> = { tea = 4, cup = 9 }
+    /// fn total(a: string, b: string) -> int? { Some(self.prices.get(a)? + self.prices.get(b)?) }
+    /// gift = ${ self.total("tea", "cup") ?? 0 } # 13
+    /// lost = ${ self.total("tea", "pot") ?? 0 } # 0
+    /// ```
+    ///
+    /// The host reads the value as its own type. When it is missing, `getInt("server.port")` throws a
+    /// `XiniMissingKeyException`, `getInt("server.port", 8080)` returns the default and `findInt("server.port")`
+    /// returns `null`. A component of a record may be a `java.util.Optional`.
+    ///
+    /// @see Result
+    /// @see Map::get
     #[intrinsic]
     pub enum Option<T> { Some(T), None }
 
@@ -148,7 +194,7 @@ script {
 
         /// Returns the value, or `d` when it is missing.
         ///
-        /// `d` is computed in every case.
+        /// `d` is computed in every case. Write `o ?? d` to compute it only when it is needed.
         ///
         /// Cost: steps 1; allocation 0.
         ///
@@ -244,20 +290,61 @@ script {
 //! The outcome of an operation that can fail.
 //!
 //! `Ok` holds the value, `Err` says what went wrong; [string::parse] returns one. [Result::unwrap] and
-//! [Result::expect] trap with `XINI3007` on an `Err`. [Result::unwrap_or] and `match` handle both cases.
+//! [Result::expect] trap with `XINI3007` on an `Err`. [Result::unwrap_or], `??` and `match` handle both cases.
+//!
+//! [Result::map] and [Result::and_then] go on after a success, [Result::map_err] rewrites the error, and [Result::ok]
+//! drops it.
 //!
 //! @author Erik Pförtner
 
 script {
     /// The outcome of an operation that can fail: `Ok(x)` holds the result, `Err(e)` says what went wrong.
     ///
+    /// `T` is the type of the result and `E` the type of the error. The error is often a text for the reader. An enum
+    /// of your own suits better when the caller treats each error in its own way.
+    ///
+    /// A result exists only inside a script. A key cannot have this type, so a script takes the value out before it
+    /// gives it to a key.
+    ///
+    /// `Ok(1)` alone does not say what an error would be. Write the type once, as the return type of a function or in
+    /// `let r: Result<int, string> = Ok(1)`.
+    ///
+    /// There are several ways to go on with a result:
+    ///
+    /// - `r?` takes the value, or ends the function with the error. The function must return a `Result` itself.
+    /// - `match r { Ok(n) => n, Err(_) => 0 }` handles both cases, and forgetting one is an error.
+    /// - `if let Ok(n) = r { }` runs its block only after a success.
+    /// - `r ?? 0` gives a default and drops the error.
+    /// - `r.unwrap()` traps with `XINI3007` after a failure.
+    ///
+    /// Choose between a result and [fail()] by asking who can deal with the problem. [fail()] stops the evaluation,
+    /// and nothing in the file can catch it. That is right when the configuration makes no sense without the value. A
+    /// result leaves the decision to the caller, who may take a default. When the reason does not matter, an optional
+    /// is enough; see [Option].
+    ///
+    /// Two results are equal when both are `Ok` or both are `Err` and their contents are equal.
+    ///
     /// ```xini
     /// #xini 1
     /// #scripts allow
     ///
-    /// [demo]
-    /// port = ${ let r: Result<int, string> = Ok(80); match r { Ok(p) => p, Err(_) => 0 } } # 80
+    /// [server]
+    /// raw: string = "80a"
+    /// fn check(s: string) -> Result<int, string> {
+    ///     let n = s.parse<int>()?;
+    ///     if n > 0 { Ok(n) } else { Err("the port must be above 0") }
+    /// }
+    /// port = ${ self.check(self.raw) ?? 8080 } # 8080
+    /// note = ${ match self.check(self.raw) { Ok(_) => "fine", Err(e) => e } } # "'80a' is not an int"
+    /// low = ${ match self.check("0") { Ok(_) => "fine", Err(e) => e } } # "the port must be above 0"
     /// ```
+    ///
+    /// The host never sees a result. It reads the value of the key, or gets a `XiniScriptFailedException` when the
+    /// script stopped.
+    ///
+    /// @see Option
+    /// @see fail
+    /// @see string::parse
     #[intrinsic]
     pub enum Result<T, E> { Ok(T), Err(E) }
 
@@ -352,7 +439,7 @@ script {
 
         /// Returns the result, or `d` when the operation failed.
         ///
-        /// `d` is computed in every case.
+        /// `d` is computed in every case. Write `r ?? d` to compute it only when it is needed.
         ///
         /// Cost: steps 1; allocation 0.
         ///

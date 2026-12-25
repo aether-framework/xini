@@ -2,25 +2,69 @@
 #module xini.prelude
 //! Methods of `List<T>`.
 //!
-//! A list keeps its order and counts positions from `0`. [List::push], [List::insert] and [List::remove] change the
-//! list itself, and the variable must be declared `let mut`; a copy taken before stays as it was. Every other method
-//! leaves the list as it is and returns a new value.
+//! [List::push], [List::insert] and [List::remove] change the list that a `let mut` variable holds. A copy taken
+//! before stays as it was. Every other method leaves the list as it is and returns a new value.
+//!
+//! Three groups cover most work: [List::filter], [List::map] and [List::sorted] make a new list, [List::fold],
+//! [List::sum] and [List::join] make one value of it, and [List::find], [List::any] and [List::contains] ask a
+//! question about it.
 //!
 //! Some methods take a function. They call it in the order of the elements, and a trap in it stops the script.
+//!
+//! [List::get], [List::first] and [List::last] return `None` when there is no element. `xs[i]` traps instead.
 //!
 //! @author Erik Pförtner
 
 script {
     /// Values of one type in a fixed order, counted from `0`.
     ///
+    /// A file writes a list in brackets, with commas between the elements: `[80, 443]`. It may span several lines,
+    /// hold comments and end with a comma. Texts need quotes, and every element has the same type; whole and decimal
+    /// numbers together become `double`. Write the type of an empty list, `ports: List<int> = []`: without it a file
+    /// takes `[]` for a list of texts, and a script reports an error.
+    ///
+    /// The order is the one you write, and a value may occur more than once. [List::sorted] gives a sorted copy. No
+    /// method removes duplicates.
+    ///
+    /// `xs[0]` reads an element and traps with `XINI3004` when there is none at that position. [List::get] gives
+    /// `None` instead. Negative positions do not count from the end; use [List::last].
+    ///
+    /// `for x in xs { }` walks the elements, and `for (i, x) in xs.enumerate() { }` their positions as well. The loop
+    /// walks the list as it was at the start, even when its body changes the variable.
+    ///
+    /// A list is a value of its own. `let mut b = a` gives a second list, and `b.push(1)` or `b[0] = 1` leaves `a` as
+    /// it was. Only a `let mut` variable can change; the value of a key cannot.
+    ///
+    /// Two lists are equal when they have the same length and equal elements at every position. There is no `<` for
+    /// lists.
+    ///
+    /// Take a [Map] to find values by a name.
+    ///
     /// ```xini
     /// #xini 1
     /// #scripts allow
     ///
-    /// [demo]
-    /// ports: List<int> = [80, 443]
-    /// second = ${ self.ports[1] } # 443
+    /// [server]
+    /// ports: List<int> = [8080, 443, 8443]
+    /// first = ${ self.ports[0] } # 8080
+    /// secure = ${ self.ports.filter(|p| p != 8080).sorted() } # [443, 8443]
+    /// text = ${ self.ports.map(|p| p.to_string()).join(", ") } # "8080, 443, 8443"
     /// ```
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [game]
+    /// maps: List<string> = ["harbour", "castle"]
+    /// rotation = ${ let mut all = self.maps; all.push("desert"); all } # ["harbour", "castle", "desert"]
+    /// count = ${ self.maps.len() } # 2
+    /// ```
+    ///
+    /// The host reads it as a `java.util.List` that cannot be changed, with `getList("server.ports", Integer.class)`.
+    ///
+    /// @see Map
+    /// @see string::split
     #[intrinsic]
     pub type List<T>;
 
@@ -61,7 +105,8 @@ script {
 
         /// Returns the element at position `i`, or `None` when the list has no such position.
         ///
-        /// Use `xs[i]` when a missing position is a mistake: it traps where `get` gives `None`.
+        /// Use `xs[i]` when a missing position is a mistake: it traps where `get` gives `None`. A negative position
+        /// gives `None` too.
         ///
         /// Cost: steps 1; allocation 1 + fields.
         ///
@@ -217,6 +262,8 @@ script {
         fn all(self, p: fn(T) -> bool) -> bool;
 
         /// Returns the elements for which `p` is `true`, in their order.
+        ///
+        /// Calls `p` once for each element. When none matches, the result is an empty list.
         ///
         /// Cost: steps 1 + elements walked + function calls; allocation 1 + elements of the result.
         ///
@@ -413,6 +460,8 @@ script {
 
         /// Returns the results of calling `f` for every element, in order.
         ///
+        /// The result is as long as this list, and its elements may have another type.
+        ///
         /// Cost: steps 1 + elements walked + function calls; allocation 1 + elements of the result.
         ///
         /// ```xini
@@ -430,6 +479,8 @@ script {
         fn map<U>(self, f: fn(T) -> U) -> List<U>;
 
         /// Calls `f` for every element and returns the elements of all the lists it gives, in order.
+        ///
+        /// An empty list from `f` leaves the element out, so one call can both change elements and drop some.
         ///
         /// Cost: steps 1 + elements walked + function calls + elements of the returned lists; allocation 1 + elements
         /// of the result.
@@ -546,6 +597,8 @@ script {
         fn max(self) -> T? where T: ord;
 
         /// Returns the strings in order as one string, with `sep` between them. An empty list gives `""`.
+        ///
+        /// It works on a `List<string>` only. Turn other elements into texts first: `xs.map(|x| x.to_string())`.
         ///
         /// Cost: steps 1 + elements or UTF-16 units walked; allocation UTF-16 length of the result.
         ///
