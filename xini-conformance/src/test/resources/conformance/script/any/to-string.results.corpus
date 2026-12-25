@@ -53,10 +53,10 @@ t.struct_empty = string Empty {}
 t.variant = string Mode::Fast
 t.variant_tuple = string Danger::Deadly("lava")
 t.variant_struct = string Shape::Rect { w: 1 }
-t.function = string fn(int) -> boolean
+t.function = string fn(int) -> bool
 t.function_without_result = string fn(int)
-t.function_in_list = string [fn(int) -> boolean]
-t.closure = string fn(int) -> boolean
+t.function_in_list = string [fn(int) -> bool]
+t.closure = string fn(int) -> bool
 ===
 options-and-results
 :ok

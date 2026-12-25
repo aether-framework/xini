@@ -737,7 +737,8 @@ public final class CheckType {
     /**
      * Returns the canonical, bounded diagnostic spelling.
      *
-     * <p>At most {@value #MAX_NAME_NODES} term nodes are expanded. A larger shape ends in an ellipsis.
+     * <p>At most {@value #MAX_NAME_NODES} term nodes are expanded. A larger shape ends in an ellipsis. The truth type
+     * is written {@code bool}, the name that scripts write.
      *
      * @return canonical type name
      */
@@ -932,8 +933,9 @@ public final class CheckType {
                                        @NotNull final Function<? super CheckType, String> names,
                                        @NotNull final Predicate<? super String> hidden) {
         switch (type.form) {
-            case ATOM -> result.append(type.declaration == null && type.origin == null ? type.atom.name()
-                    : Objects.requireNonNull(names.apply(type), "name"));
+            case ATOM -> result.append(type.declaration != null || type.origin != null
+                    ? Objects.requireNonNull(names.apply(type), "name")
+                    : type.atom == XiniType.BOOLEAN ? "bool" : type.atom.name());
             case UNIT -> result.append("()");
             case NEVER -> result.append("never");
             case SECTION -> result.append(path("Section", hidden));

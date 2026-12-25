@@ -103,8 +103,8 @@ class TypeCheckerLiteralTest {
                 of("42l", "", "long", "long:42", "XINI1022"),
                 of("5L", "", "long", "long:5"),
                 of("2F", "", "float", "float:2.0"),
-                of("true", "", "boolean", "boolean:true"),
-                of("false", "boolean", "boolean", "boolean:false"),
+                of("true", "", "bool", "bool:true"),
+                of("false", "boolean", "bool", "bool:false"),
                 of("1h30min", "", "duration", "duration:PT1H30M"),
                 of("512MiB", "", "size", "size:536870912"),
                 of("30min1h", "", "duration", "Error", "XINI2324"),
@@ -131,7 +131,7 @@ class TypeCheckerLiteralTest {
                 of("\"x\"", "int", "int", "Error", "XINI2301"),
                 of("5", "string", "string", "Error", "XINI2301"),
                 of("5", "char", "char", "Error", "XINI2301"),
-                of("1.5", "boolean", "boolean", "Error", "XINI2301"),
+                of("1.5", "boolean", "bool", "Error", "XINI2301"),
                 of("5", "duration", "duration", "Error", "XINI2301"),
                 of("\"a\\tb\"", "", "string", "string:a\tb"),
                 of("\"\\q\"", "", "string", "Error", "XINI1001"),
@@ -230,7 +230,7 @@ class TypeCheckerLiteralTest {
         assertThat(u8.first("XINI2303").message()).isEqualTo("`PORT` does not fit `u8`")
                 .doesNotContain("8080");
         assertThat(CheckSupport.show(CheckSupport.letValue(plain, 0))).isEqualTo("symbol int:8080");
-        assertThat(CheckSupport.show(CheckSupport.tail(flag))).isEqualTo("symbol boolean:true");
+        assertThat(CheckSupport.show(CheckSupport.tail(flag))).isEqualTo("symbol bool:true");
         assertThat(CheckSupport.show(CheckSupport.tail(text))).isEqualTo("symbol string:example.org");
         assertThat(flag.codes()).isEmpty();
         assertThat(text.codes()).isEmpty();

@@ -1,4 +1,4 @@
-error[XINI2313]: expected `boolean`, but this is int
+error[XINI2313]: expected `bool`, but this is int
  --> mem:/input.xini:4:11
   |
 4 | a = ${ if self.slots { 1 } else { 2 } }

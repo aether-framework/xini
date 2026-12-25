@@ -1,4 +1,4 @@
-error[XINI2405]: expected `int`, but this pattern is `boolean`
+error[XINI2405]: expected `int`, but this pattern is `bool`
  --> mem:/input.xini:3:12
   |
 3 | x = ${ let true = 1; 0 }

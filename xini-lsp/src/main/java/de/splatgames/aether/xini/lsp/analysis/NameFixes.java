@@ -1039,7 +1039,7 @@ final class NameFixes {
     @Nullable
     private String needed(@NotNull final SyntaxNode use, @NotNull final SyntaxNode parent) {
         if (parent.kind().equals(XiniKind.PREFIX_EXPR.kind())) {
-            return parent.text().startsWith("!") ? "boolean" : null;
+            return parent.text().startsWith("!") ? "bool" : null;
         }
         if (parent.kind().equals(XiniKind.FOR_EXPR.kind())) {
             return LIST;
@@ -1085,7 +1085,7 @@ final class NameFixes {
             return type;
         }
         final String text = expression.text().strip();
-        return text.startsWith("\"") ? "string" : text.equals("true") || text.equals("false") ? "boolean"
+        return text.startsWith("\"") ? "string" : text.equals("true") || text.equals("false") ? "bool"
                 : text.matches("\\d[\\d_]*") ? "int" : text.matches("\\d[\\d_]*\\.\\d+") ? "double" : null;
     }
 

@@ -44,7 +44,7 @@ class TypeCheckerOperatorTest {
     /**
      * Types the table covers.
      */
-    private static final List<String> TYPES = List.of("int", "u8", "long", "double", "float", "boolean", "char",
+    private static final List<String> TYPES = List.of("int", "u8", "long", "double", "float", "bool", "char",
             "string", "duration", "size", "()");
 
     /**
@@ -67,9 +67,9 @@ class TypeCheckerOperatorTest {
             Map.entry(BinaryOperator.BIT_XOR, Set.of("int", "u8", "long")),
             Map.entry(BinaryOperator.SHIFT_LEFT, Set.of("int", "u8", "long")),
             Map.entry(BinaryOperator.SHIFT_RIGHT, Set.of("int", "u8", "long")),
-            Map.entry(BinaryOperator.EQUAL, Set.of("int", "u8", "long", "double", "float", "boolean", "char",
+            Map.entry(BinaryOperator.EQUAL, Set.of("int", "u8", "long", "double", "float", "bool", "char",
                     "string", "duration", "size", "()")),
-            Map.entry(BinaryOperator.NOT_EQUAL, Set.of("int", "u8", "long", "double", "float", "boolean", "char",
+            Map.entry(BinaryOperator.NOT_EQUAL, Set.of("int", "u8", "long", "double", "float", "bool", "char",
                     "string", "duration", "size", "()")),
             Map.entry(BinaryOperator.LESS, Set.of("int", "u8", "long", "double", "float", "char", "string",
                     "duration", "size")),
@@ -110,7 +110,7 @@ class TypeCheckerOperatorTest {
     void followsTheTable(@NotNull final Cell cell) {
         final boolean quotient = cell.operator() == BinaryOperator.DIVIDE
                 && (cell.type().equals("duration") || cell.type().equals("size"));
-        final String result = cell.operator().isComparison() ? "boolean" : quotient ? "long" : cell.type();
+        final String result = cell.operator().isComparison() ? "bool" : quotient ? "long" : cell.type();
         final CheckSupport.Outcome outcome = CheckSupport.body("a: " + cell.type() + ", b: " + cell.type(), result,
                 "a " + cell.operator().symbol() + " b");
         final boolean defined = DEFINED.get(cell.operator()).contains(cell.type());
@@ -139,7 +139,7 @@ class TypeCheckerOperatorTest {
         final CheckSupport.Outcome real = CheckSupport.body("x: double", "double", "x * 2");
         final CheckSupport.Outcome mixed = CheckSupport.body("n: int, m: long", "long", "n * m");
         final CheckSupport.Outcome fixed = CheckSupport.body("n: int", "int", "500L * n");
-        final CheckSupport.Outcome order = CheckSupport.body("n: int, m: long", "boolean", "n < m");
+        final CheckSupport.Outcome order = CheckSupport.body("n: int, m: long", "bool", "n < m");
 
         assertThat(long64.codes()).isEmpty();
         assertThat(CheckSupport.show(((HirExpr.Binary) CheckSupport.tail(long64)).right())).isEqualTo("long:2");
@@ -228,9 +228,9 @@ class TypeCheckerOperatorTest {
     @Test
     @DisplayName("a floating-point equality is linted, also between literals")
     void lintsFloatEquality() {
-        final CheckSupport.Outcome variable = CheckSupport.body("x: double", "boolean", "x == 1.0");
-        final CheckSupport.Outcome literals = CheckSupport.body("", "boolean", "1.5 != 2.5");
-        final CheckSupport.Outcome ordering = CheckSupport.body("x: double", "boolean", "x < 1.0");
+        final CheckSupport.Outcome variable = CheckSupport.body("x: double", "bool", "x == 1.0");
+        final CheckSupport.Outcome literals = CheckSupport.body("", "bool", "1.5 != 2.5");
+        final CheckSupport.Outcome ordering = CheckSupport.body("x: double", "bool", "x < 1.0");
 
         assertThat(variable.codes()).containsExactly("XINI2806");
         assertThat(variable.first("XINI2806").severity()).isEqualTo("WARNING");
@@ -242,16 +242,16 @@ class TypeCheckerOperatorTest {
     @Test
     @DisplayName("&& and || need booleans and report XINI2313 with the found type")
     void typesLogicalOperators() {
-        final CheckSupport.Outcome valid = CheckSupport.body("a: boolean, b: boolean", "boolean", "a && b || !a");
-        final CheckSupport.Outcome invalid = CheckSupport.body("n: int, b: boolean", "boolean", "n || b");
-        final CheckSupport.Outcome literal = CheckSupport.body("b: boolean", "boolean", "b && 1");
+        final CheckSupport.Outcome valid = CheckSupport.body("a: bool, b: bool", "bool", "a && b || !a");
+        final CheckSupport.Outcome invalid = CheckSupport.body("n: int, b: bool", "bool", "n || b");
+        final CheckSupport.Outcome literal = CheckSupport.body("b: bool", "bool", "b && 1");
 
         assertThat(valid.codes()).isEmpty();
-        assertThat(CheckSupport.tail(valid).type().name()).isEqualTo("boolean");
+        assertThat(CheckSupport.tail(valid).type().name()).isEqualTo("bool");
         assertThat(invalid.codes()).containsExactly("XINI2313");
-        assertThat(invalid.first("XINI2313").message()).isEqualTo("expected `boolean`, but this is `int`");
+        assertThat(invalid.first("XINI2313").message()).isEqualTo("expected `bool`, but this is `int`");
         assertThat(literal.codes()).containsExactly("XINI2313");
-        assertThat(literal.first("XINI2313").message()).isEqualTo("expected `boolean`, but this is `int`");
+        assertThat(literal.first("XINI2313").message()).isEqualTo("expected `bool`, but this is `int`");
     }
 
     @Test
@@ -277,7 +277,7 @@ class TypeCheckerOperatorTest {
     @Test
     @DisplayName("not is logical on booleans and bitwise on integers and nothing else")
     void typesNot() {
-        final CheckSupport.Outcome logical = CheckSupport.body("b: boolean", "boolean", "!b");
+        final CheckSupport.Outcome logical = CheckSupport.body("b: bool", "bool", "!b");
         final CheckSupport.Outcome bitwise = CheckSupport.body("", "long", "!5");
         final CheckSupport.Outcome real = CheckSupport.body("", "double", "!1.5");
         final CheckSupport.Outcome text = CheckSupport.body("s: string", "string", "!s");
@@ -293,7 +293,7 @@ class TypeCheckerOperatorTest {
     @Test
     @DisplayName("a comparison of different types is XINI2302 and a chained comparison is the parser's finding")
     void reportsComparisonMixes() {
-        final CheckSupport.Outcome outcome = CheckSupport.body("n: int, x: double", "boolean", "n == x");
+        final CheckSupport.Outcome outcome = CheckSupport.body("n: int, x: double", "bool", "n == x");
 
         assertThat(outcome.codes()).containsExactly("XINI2302");
         assertThat(outcome.first("XINI2302").message())

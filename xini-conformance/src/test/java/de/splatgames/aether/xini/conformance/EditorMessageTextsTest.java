@@ -131,7 +131,7 @@ class EditorMessageTextsTest {
             `==` on `double` values is rarely exact
             ${ let d: float = 1.5; if d != 0.5 { 1 } else { 2 } } ~ XINI2806 ~ `!=` on `float` values is rarely exact
             ${ let n: int = { }; n } ~ XINI2301 ~ expected `int`, but this has no value
-            ${ if { } { 1 } else { 2 } } ~ XINI2313 ~ expected `boolean`, but this has no value
+            ${ if { } { 1 } else { 2 } } ~ XINI2313 ~ expected `bool`, but this has no value
             ${ let u = { }; u(1) } ~ XINI2306 ~ this has no value and is not a function
             ${ let u = { }; match u { 1 => 1, _ => 2 } } ~ XINI2405 ~ expected no value, but this pattern is `int`
             ${ match 1.5 { 1.0 ..= 2.0 => 1, _ => 2 } } ~ XINI2405 ~ expected `double`, but this pattern is a range

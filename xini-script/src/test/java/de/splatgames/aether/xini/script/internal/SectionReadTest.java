@@ -43,11 +43,11 @@ class SectionReadTest {
             root.server.keys()                      ~ List<string>
             root.server.sections()                  ~ List<string>
             root.keys().len()                       ~ int
-            self.has("a")                           ~ boolean
-            super.has("a")                          ~ boolean
-            let s = root.server; s.has("port")      ~ boolean
+            self.has("a")                           ~ bool
+            super.has("a")                          ~ bool
+            let s = root.server; s.has("port")      ~ bool
             let s = self; s.keys()                  ~ List<string>
-            root.get("a") == None                   ~ boolean
+            root.get("a") == None                   ~ bool
             """)
     void methods(@NotNull final String body, @NotNull final String expected) {
         assertThat(KeyLoads.script(KEYS + "v = ${ " + body + " }\n").verdict("use.v")).startsWith(expected);
@@ -88,7 +88,7 @@ class SectionReadTest {
     @ParameterizedTest(name = "{0}")
     @DisplayName("a variant of `Value` gives its value the type that it holds")
     @CsvSource(delimiter = '~', quoteCharacter = '^', textBlock = """
-            Value::Bool(v)          ~ boolean
+            Value::Bool(v)          ~ bool
             Value::Int(v)           ~ long
             Value::UInt(v)          ~ u64
             Value::Float(v)         ~ double

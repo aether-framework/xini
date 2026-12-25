@@ -50,7 +50,7 @@ class TypeCheckerDataTest {
             @@ ~ Map<string, int> ~ ["a": 1, "b": 2] ~ {string:a = int:1, string:b = int:2}
             @@ ~ Map<int, List<double>> ~ [1: [1.5]] ~ {int:1 = [double:1.5]}
             n: int ~ (int, string) ~ (n, "a") ~ (n, string:a)
-            @@ ~ (int, (int, boolean)) ~ (1, (2, true)) ~ (int:1, (int:2, boolean:true))
+            @@ ~ (int, (int, bool)) ~ (1, (2, true)) ~ (int:1, (int:2, bool:true))
             @@ ~ int? ~ Some(5) ~ Some(int:5)
             @@ ~ (int?)? ~ Some(Some(5)) ~ Some(Some(int:5))
             xs: List<int> ~ int ~ xs[0] ~ xs[int:0]

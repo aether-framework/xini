@@ -37,7 +37,7 @@ class TypeNamesTest {
         assertThat(TypeNames.hint("String")).isEqualTo("the text type is `string`");
         assertThat(TypeNames.hint("str")).isEqualTo("the text type is `string`");
         assertThat(TypeNames.hint("Integer")).isEqualTo("`int` is the signed 32-bit type");
-        assertThat(TypeNames.hint("Boolean")).isEqualTo("the truth type is `boolean`");
+        assertThat(TypeNames.hint("Boolean")).isEqualTo("the truth type is `bool`");
         assertThat(TypeNames.hint("uint")).isEqualTo("`u32` is the unsigned 32-bit type");
         assertThat(TypeNames.hint("usize"))
                 .isEqualTo("`u64` is the unsigned 64-bit type; a list index is an `int`");

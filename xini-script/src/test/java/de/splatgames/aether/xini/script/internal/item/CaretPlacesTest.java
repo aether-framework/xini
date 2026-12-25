@@ -89,7 +89,7 @@ class CaretPlacesTest {
             'const C: int = "ab".l¦;'~~'string / int /  / null / false'
             'struct S { x: int }^impl S { fn m(self) -> int { self.¦ } }'~~'S / int / self!:S / null / false'
             'struct S { x: int }^impl S { fn m(self) -> int { self.x¦ } }'~~'S / int / self!:S / null / false'
-            'extern fn h(a:int, b: bool) -> int;^fn f() -> int { host::h(1, ¦ }'~~'null / boolean /  / Item#1 / false'
+            'extern fn h(a:int, b: bool) -> int;^fn f() -> int { host::h(1, ¦ }'~~'null / bool /  / Item#1 / false'
             'extern clock;^fn f() -> int { max(clock::now(), ¦ }'~~'null / offsetdatetime /  / Builtin#1 / false'
             'fn f(n: int) -> int { let caret__ = n; caret__.¦ }'~~'int / int / caret__:int n!:int / null / false'
             """)

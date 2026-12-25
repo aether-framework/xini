@@ -63,7 +63,7 @@ final class TypeCheckerBuiltinTest {
             "min(s, \"a\") ~ string", "min(\"a\", s) ~ string", "min(min(1, 2), b) ~ u8", "min(b, min(1, 2)) ~ u8",
             "[1, 2].sum() ~ int", "[1, 2L].sum() ~ long", "[1.5].sum() ~ double", "1.abs() ~ int",
             "(-30s).as_nanos() ~ long", "-30s.as_nanos() ~ long", "-1.abs() ~ int",
-            "xs.map(|n| n * 2) ~ List<int>", "xs.map(|n| n > 2).map(|b| [b]) ~ List<List<boolean>>",
+            "xs.map(|n| n * 2) ~ List<int>", "xs.map(|n| n > 2).map(|b| [b]) ~ List<List<bool>>",
             "xs.flat_map(|n| [n, n]).flat_map(|n| [n.to_string()]) ~ List<string>",
             "xs.fold(0, |a, n| a + n) ~ int", "xs.fold(0L, |a, n| a + n.to<long>()) ~ long",
             "xs.fold(\"\", |a, n| a + n.to_string()) ~ string",

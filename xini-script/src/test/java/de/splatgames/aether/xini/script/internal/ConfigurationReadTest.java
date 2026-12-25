@@ -52,7 +52,7 @@ class ConfigurationReadTest {
             port = 8080                       | int
             port = 3000000000                 | long
             port = 0.75                       | double
-            port = true                       | boolean
+            port = true                       | bool
             port = 30s                        | duration
             port = 16MiB                      | size
             port = "x"                        | string

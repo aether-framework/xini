@@ -91,7 +91,7 @@ class KeyWriteTest {
     @DisplayName("a value of another type gives one report at the value")
     @CsvSource(delimiter = '|', quoteCharacter = '^', textBlock = """
             self.port = "x";              | XINI2606 cannot write `string` to `port` of type `u16`
-            self.port = true;             | XINI2606 cannot write `boolean` to `port` of type `u16`
+            self.port = true;             | XINI2606 cannot write `bool` to `port` of type `u16`
             self.name = 1;                | XINI2606 cannot write `int` to `name` of type `string`
             self.port = self.name;        | XINI2606 cannot write `string` to `port` of type `u16`
             let a: long = 1; self.plain = a; | XINI2606 cannot write `long` to `plain` of type `int`

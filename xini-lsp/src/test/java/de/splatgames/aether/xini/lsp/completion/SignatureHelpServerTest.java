@@ -90,7 +90,7 @@ final class SignatureHelpServerTest {
             assertThat(ask(client, 13, 25)).isEqualTo("null");
             assertThat(ask(client, 14, 20)).contains("\"label\":\"fn fee(amount: int) -> int\"",
                     "\"activeParameter\":0");
-            assertThat(ask(client, 15, 20)).contains("\"label\":\"fn contains(self, x: int) -> boolean\"",
+            assertThat(ask(client, 15, 20)).contains("\"label\":\"fn contains(self, x: int) -> bool\"",
                     "\"activeParameter\":0");
             assertThat(ask(client, 16, 15)).contains("\"label\":\"fn add(a: int, b: int) -> int\"",
                     "\"activeParameter\":0");
