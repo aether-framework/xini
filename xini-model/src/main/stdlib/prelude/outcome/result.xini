@@ -3,20 +3,61 @@
 //! The outcome of an operation that can fail.
 //!
 //! `Ok` holds the value, `Err` says what went wrong; [string::parse] returns one. [Result::unwrap] and
-//! [Result::expect] trap with `XINI3007` on an `Err`. [Result::unwrap_or] and `match` handle both cases.
+//! [Result::expect] trap with `XINI3007` on an `Err`. [Result::unwrap_or], `??` and `match` handle both cases.
+//!
+//! [Result::map] and [Result::and_then] go on after a success, [Result::map_err] rewrites the error, and [Result::ok]
+//! drops it.
 //!
 //! @author Erik Pförtner
 
 script {
     /// The outcome of an operation that can fail: `Ok(x)` holds the result, `Err(e)` says what went wrong.
     ///
+    /// `T` is the type of the result and `E` the type of the error. The error is often a text for the reader. An enum
+    /// of your own suits better when the caller treats each error in its own way.
+    ///
+    /// A result exists only inside a script. A key cannot have this type, so a script takes the value out before it
+    /// gives it to a key.
+    ///
+    /// `Ok(1)` alone does not say what an error would be. Write the type once, as the return type of a function or in
+    /// `let r: Result<int, string> = Ok(1)`.
+    ///
+    /// There are several ways to go on with a result:
+    ///
+    /// - `r?` takes the value, or ends the function with the error. The function must return a `Result` itself.
+    /// - `match r { Ok(n) => n, Err(_) => 0 }` handles both cases, and forgetting one is an error.
+    /// - `if let Ok(n) = r { }` runs its block only after a success.
+    /// - `r ?? 0` gives a default and drops the error.
+    /// - `r.unwrap()` traps with `XINI3007` after a failure.
+    ///
+    /// Choose between a result and [fail()] by asking who can deal with the problem. [fail()] stops the evaluation,
+    /// and nothing in the file can catch it. That is right when the configuration makes no sense without the value. A
+    /// result leaves the decision to the caller, who may take a default. When the reason does not matter, an optional
+    /// is enough; see [Option].
+    ///
+    /// Two results are equal when both are `Ok` or both are `Err` and their contents are equal.
+    ///
     /// ```xini
     /// #xini 1
     /// #scripts allow
     ///
-    /// [demo]
-    /// port = ${ let r: Result<int, string> = Ok(80); match r { Ok(p) => p, Err(_) => 0 } } # 80
+    /// [server]
+    /// raw: string = "80a"
+    /// fn check(s: string) -> Result<int, string> {
+    ///     let n = s.parse<int>()?;
+    ///     if n > 0 { Ok(n) } else { Err("the port must be above 0") }
+    /// }
+    /// port = ${ self.check(self.raw) ?? 8080 } # 8080
+    /// note = ${ match self.check(self.raw) { Ok(_) => "fine", Err(e) => e } } # "'80a' is not an int"
+    /// low = ${ match self.check("0") { Ok(_) => "fine", Err(e) => e } } # "the port must be above 0"
     /// ```
+    ///
+    /// The host never sees a result. It reads the value of the key, or gets a `XiniScriptFailedException` when the
+    /// script stopped.
+    ///
+    /// @see Option
+    /// @see fail
+    /// @see string::parse
     #[intrinsic]
     pub enum Result<T, E> { Ok(T), Err(E) }
 
@@ -111,7 +152,7 @@ script {
 
         /// Returns the result, or `d` when the operation failed.
         ///
-        /// `d` is computed in every case.
+        /// `d` is computed in every case. Write `r ?? d` to compute it only when it is needed.
         ///
         /// Cost: steps 1; allocation 0.
         ///

@@ -107,8 +107,8 @@ final class LibraryExportTest {
         final int see = text.indexOf("@see now") + 5;
         assertThat(lines).contains("t\t" + now + '\t' + (now + 3) + "\tfunction\tdeclaration,defaultLibrary",
                 "l\t" + see + '\t' + (see + 3) + "\txini:clock\t" + now + '\t' + (now + 3));
-        assertThat(lines).contains("h\t" + now + '\t' + (now + 3) + "\t1").anyMatch(line -> line.startsWith(
-                "d\t1\t{\"kind\":\"function\",\"place\":{\"text\":\"xini:clock\",")
+        assertThat(lines).contains("h\t" + now + '\t' + (now + 3) + "\t0").anyMatch(line -> line.startsWith(
+                "d\t0\t{\"kind\":\"function\",\"place\":{\"text\":\"xini:clock\",")
                 && line.contains("\"signature\":{\"text\":\"pub fn now() -> offsetdatetime\",")
                 && line.contains("\"text\":\"Returns the current date"));
     }

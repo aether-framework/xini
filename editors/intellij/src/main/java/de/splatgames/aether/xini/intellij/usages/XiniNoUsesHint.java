@@ -20,6 +20,7 @@ import com.intellij.codeInsight.hint.EditorHintListener;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.util.Key;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.ui.HintHint;
 import com.intellij.ui.LightweightHint;
@@ -29,17 +30,22 @@ import com.intellij.util.messages.MessageBusConnection;
 import com.intellij.util.ui.UIUtil;
 import de.splatgames.aether.xini.intellij.XiniServerFiles;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import javax.swing.JLabel;
 import javax.swing.text.JTextComponent;
 import java.awt.Component;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BiConsumer;
 
 /**
  * Puts the reason of an incomplete search in the place of the platform's hint that a name has no uses.
  *
  * <p>The platform counts what a search found and has no way to hear that something may be missing. Its hint comes a
- * moment after the search.
+ * moment after the search. It does not say which name it is about, so only the search that began last in a project may
+ * wait for it.
+ *
+ * <p>Instances are thread-safe.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -52,12 +58,55 @@ final class XiniNoUsesHint {
     private static final long LONGEST = 10;
 
     /**
-     * Prevents construction of the namespace.
-     *
-     * @throws AssertionError always
+     * The search that began last in a project.
      */
-    private XiniNoUsesHint() {
-        throw new AssertionError("no instances");
+    @NotNull
+    private static final Key<XiniNoUsesHint> LAST = Key.create("xini.usages.hint");
+
+    /**
+     * Project of the search.
+     */
+    @NotNull
+    private final Project project;
+
+    /**
+     * Waits for the hint, {@code null} while the search has no reason.
+     */
+    @Nullable
+    private MessageBusConnection waiting;
+
+    /**
+     * Whether a later search has begun.
+     */
+    private boolean over;
+
+    /**
+     * Creates the hint of one search.
+     *
+     * @param project project of the search
+     */
+    private XiniNoUsesHint(@NotNull final Project project) {
+        this.project = project;
+    }
+
+    /**
+     * Begins a search. The search before no longer waits for a hint, also when it ends after this one.
+     *
+     * @param project project of the search
+     * @return the hint of the new search
+     */
+    @NotNull
+    static XiniNoUsesHint begin(@NotNull final Project project) {
+        final XiniNoUsesHint next = new XiniNoUsesHint(project);
+        final XiniNoUsesHint before;
+        synchronized (LAST) {
+            before = project.getUserData(LAST);
+            project.putUserData(LAST, next);
+        }
+        if (before != null) {
+            before.end();
+        }
+        return next;
     }
 
     /**
@@ -65,12 +114,30 @@ final class XiniNoUsesHint {
      *
      * @param file file with the name
      * @param message why uses may be missing
-     * @param project project of the search
      */
-    static void replace(@NotNull final VirtualFile file, @NotNull final String message,
-                        @NotNull final Project project) {
+    void replace(@NotNull final VirtualFile file, @NotNull final String message) {
+        this.replace(file, message, XiniServerFiles::show);
+    }
+
+    /**
+     * Waits for the hint of the platform in the editor of a file and replaces it by a message shown in another way.
+     *
+     * @param file file with the name
+     * @param message why uses may be missing
+     * @param shown shows the message in the editor
+     */
+    synchronized void replace(@NotNull final VirtualFile file, @NotNull final String message,
+                              @NotNull final BiConsumer<Editor, String> shown) {
+        if (this.over) {
+            return;
+        }
+        if (this.waiting != null) {
+            this.waiting.disconnect();
+        }
+        final Project own = this.project;
         final MessageBusConnection connection =
-                ApplicationManager.getApplication().getMessageBus().connect(XiniServerFiles.of(project));
+                ApplicationManager.getApplication().getMessageBus().connect(XiniServerFiles.of(own));
+        this.waiting = connection;
         connection.subscribe(EditorHintListener.TOPIC, new EditorHintListener() {
 
             /**
@@ -84,7 +151,9 @@ final class XiniNoUsesHint {
             @Override
             public void hintShown(@NotNull final Editor editor, @NotNull final LightweightHint hint, final int flags,
                                   @NotNull final HintHint place) {
-                if (!file.equals(editor.getVirtualFile()) || !saysNone(hint.getComponent())) {
+                // The bus belongs to all projects, and two of them can show the same file.
+                if (!own.equals(editor.getProject()) || !file.equals(editor.getVirtualFile())
+                        || !saysNone(hint.getComponent())) {
                     return;
                 }
                 connection.disconnect();
@@ -92,12 +161,22 @@ final class XiniNoUsesHint {
                 ApplicationManager.getApplication().invokeLater(() -> {
                     hint.hide();
                     if (!editor.isDisposed()) {
-                        XiniServerFiles.show(editor, message);
+                        shown.accept(editor, message);
                     }
-                }, project.getDisposed());
+                }, own.getDisposed());
             }
         });
         AppExecutorUtil.getAppScheduledExecutorService().schedule(connection::disconnect, LONGEST, TimeUnit.SECONDS);
+    }
+
+    /**
+     * Ends the wait, also one that has not begun.
+     */
+    private synchronized void end() {
+        this.over = true;
+        if (this.waiting != null) {
+            this.waiting.disconnect();
+        }
     }
 
     /**

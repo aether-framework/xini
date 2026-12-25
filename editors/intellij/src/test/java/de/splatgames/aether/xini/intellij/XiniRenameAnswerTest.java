@@ -106,6 +106,21 @@ class XiniRenameAnswerTest {
         assertEquals(0, answers.size());
     }
 
+    @Test
+    @DisplayName("asks a third time after two errors, and then no more")
+    void asksThreeTimes() {
+        final CompletableFuture<List<String>> error =
+                CompletableFuture.failedFuture(new IllegalStateException("content modified"));
+        final Deque<CompletableFuture<List<String>>> answers = new ArrayDeque<>(List.of(error, error,
+                CompletableFuture.completedFuture(List.of("file:///b.xini")), error, error, error, error));
+        final LspClient client = client(answers::removeFirst);
+
+        assertEquals(List.of("file:///b.xini"),
+                XiniOverridesServer.renamed(client, new LightVirtualFile("a.xini"), 0, 0, "other"));
+        assertNull(XiniOverridesServer.renamed(client, new LightVirtualFile("a.xini"), 0, 0, "other"));
+        assertEquals(1, answers.size());
+    }
+
     /**
      * Asks a server and returns what the handler makes of its answer.
      *

@@ -18,11 +18,13 @@ package de.splatgames.aether.xini.intellij.overrides;
 
 import com.intellij.codeInspection.ProblemHighlightType;
 import com.intellij.openapi.editor.colors.EditorColorsManager;
+import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.platform.lsp.api.LspClient;
 import com.intellij.platform.lsp.api.customization.LspCodeActionsSupport;
 import com.intellij.platform.lsp.api.customization.LspDiagnosticsSupport;
 import com.intellij.ui.ColorUtil;
+import com.intellij.util.TimeoutUtil;
 import com.intellij.util.ui.UIUtil;
 import kotlin.Unit;
 import org.eclipse.lsp4j.Diagnostic;
@@ -66,6 +68,16 @@ public interface XiniOverridesServer extends LanguageServer {
      * Longest time to wait for a search in the whole workspace in milliseconds.
      */
     int SEARCH_MILLIS = 15_000;
+
+    /**
+     * How often the server is asked which files a rename would change. Its errors are for a moment only.
+     */
+    int RENAME_ATTEMPTS = 3;
+
+    /**
+     * Time before the last of these attempts in milliseconds.
+     */
+    int RENAME_PAUSE_MILLIS = 200;
 
     /**
      * Asks which keys of a document override another one and which are overridden.
@@ -148,6 +160,17 @@ public interface XiniOverridesServer extends LanguageServer {
     CompletableFuture<@Nullable Object> messagesAgain(@NotNull Params params);
 
     /**
+     * Has the closed files that a document includes compared with the disk. The server reads a changed one again and
+     * sends the new messages.
+     *
+     * @param params the document
+     * @return an answer without a content
+     */
+    @JsonRequest("xini/readAgain")
+    @NotNull
+    CompletableFuture<@Nullable Object> filesAgain(@NotNull Params params);
+
+    /**
      * Asks a running server once and waits for its answer. Needs a background thread without read access.
      *
      * @param client client of the server
@@ -188,8 +211,9 @@ public interface XiniOverridesServer extends LanguageServer {
      * Asks which files a rename would change and waits for the answer. Nothing is changed. Needs a background thread
      * without read access.
      *
-     * <p>An error is asked about once more: the server answers with one when a closed file changed on the disk, and has
-     * read that file again by the next question.
+     * <p>After an error the server is asked again: it answers with one when a closed file changed on the disk, and has
+     * read that file again by the next question. Right after the IDE has read many files again, that question can meet
+     * a further change, so the last one comes after a short pause.
      *
      * @param client client of the server
      * @param file the document
@@ -205,7 +229,12 @@ public interface XiniOverridesServer extends LanguageServer {
                                 final int character, @NotNull final String name) {
         final NameParams params = new NameParams(client.getDocumentIdentifier(file), line, character, name);
         final AtomicReference<CompletableFuture<?>> sent = new AtomicReference<>();
-        for (int attempt = 0; attempt < 2; attempt++) {
+        for (int attempt = 1; attempt <= RENAME_ATTEMPTS; attempt++) {
+            if (attempt == RENAME_ATTEMPTS) {
+                ProgressManager.checkCanceled();
+                TimeoutUtil.sleep(RENAME_PAUSE_MILLIS);
+                ProgressManager.checkCanceled();
+            }
             sent.set(null);
             final List<String> addresses = client.sendRequestSync(SEARCH_MILLIS, server -> {
                 final CompletableFuture<@Nullable List<String>> answer =
@@ -254,6 +283,9 @@ public interface XiniOverridesServer extends LanguageServer {
      * Asks for the messages of a document again and waits for nothing. The server gets the question between the changes
      * of the document that came before and after it. The {@link Fixes} of the client wait for the answer.
      *
+     * <p>After the answer the server compares the files that the document includes with the disk. Nothing waits for
+     * that, because it takes longer on a slow disk.
+     *
      * @param client client of a server that knows the document
      * @param file the document
      */
@@ -262,8 +294,10 @@ public interface XiniOverridesServer extends LanguageServer {
         final CompletableFuture<Void> pending = client.getDescriptor().getLspCustomization().getCodeActionsCustomizer()
                 instanceof final Fixes fixes ? fixes.answers.ask() : new CompletableFuture<>();
         client.sendNotification(server -> {
-            ((XiniOverridesServer) server).messagesAgain(params)
-                    .whenComplete((nothing, failure) -> pending.complete(null));
+            final XiniOverridesServer own = (XiniOverridesServer) server;
+            final CompletableFuture<@Nullable Object> answer = own.messagesAgain(params);
+            answer.whenComplete((nothing, failure) -> pending.complete(null));
+            answer.thenCompose(nothing -> own.filesAgain(params));
             return Unit.INSTANCE;
         });
     }
@@ -271,9 +305,12 @@ public interface XiniOverridesServer extends LanguageServer {
     /**
      * The quick fixes and intentions of the language server.
      *
-     * <p>After {@link #publishAgain} they wait a short time for the server. A fix that the server makes before it has
-     * read that question names a version of the document that the IDE no longer has, and the IDE would refuse it. The
-     * platform reads both properties in the background, right before it asks the server.
+     * <p>After {@link #publishAgain} the quick fixes wait a short time for the server. A fix that the server makes
+     * before it has read that question names a version of the document that the IDE no longer has, and the IDE would
+     * refuse it.
+     *
+     * <p>The intentions at the caret do not wait. IntelliJ IDEA 2026.2 reads their property while it holds a lock that
+     * the thread that draws the IDE takes as well, so a wait there could stop the whole IDE.
      *
      * @author Erik Pförtner
      * @since 0.2.0
@@ -315,14 +352,12 @@ public interface XiniOverridesServer extends LanguageServer {
         }
 
         /**
-         * Tells that the server is asked for the intentions at the caret, after a wait for a pending answer.
+         * Tells that the server is asked for the intentions at the caret, without any wait.
          *
          * @return always {@code true}
-         * @throws com.intellij.openapi.progress.ProcessCanceledException if the caller is cancelled while it waits
          */
         @Override
         public boolean getIntentionActionsSupport() {
-            this.answers.await();
             return true;
         }
     }
