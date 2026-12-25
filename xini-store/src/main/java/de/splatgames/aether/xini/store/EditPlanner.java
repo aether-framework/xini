@@ -515,15 +515,20 @@ public final class EditPlanner {
         final XiniValue rendered;
         if (expected != null) {
             if (!hasCompatibleKind(revealed, expected)) {
-                return this.typeRefusal(path, expected, revealed, declaration.valueSpan(), declaration.keySpan());
+                return this.typeRefusal(path, expected, revealed, entry.declaredType() != null,
+                        declaration.valueSpan(), declaration.keySpan());
             }
             final XiniConversion.Outcome conversion = SecretPayloads.convert(revealed, expected);
             if (!(conversion instanceof final XiniConversion.Converted converted)) {
-                return this.typeRefusal(path, expected, revealed, declaration.valueSpan(), declaration.keySpan());
+                return this.typeRefusal(path, expected, revealed, entry.declaredType() != null,
+                        declaration.valueSpan(), declaration.keySpan());
             }
-            rendered = convertedValue(converted.value(), expected, cancellation);
+            rendered = convertedValue(converted.value(), expected, false, cancellation);
         } else {
-            rendered = revealed;
+            if (!UntypedDecimals.fit(revealed)) {
+                return undeclaredNumberRefusal(path, revealed.type(), declaration.keySpan());
+            }
+            rendered = undeclaredValue(revealed, cancellation);
         }
         if (modifiers.contains(XiniModifier.VOLATILE)) {
             return PlanResult.withoutChange(PlanResult.Outcome.VOLATILE, path,
@@ -735,15 +740,24 @@ public final class EditPlanner {
         final XiniValue rendered;
         if (expected != null) {
             if (!hasCompatibleKind(revealed, expected)) {
-                return this.typeRefusal(path, expected, revealed, declaration.valueSpan(), declaration.keySpan());
+                return this.typeRefusal(path, expected, revealed, entry.declaredType() != null,
+                        declaration.valueSpan(), declaration.keySpan());
             }
             final XiniConversion.Outcome conversion = SecretPayloads.convert(revealed, expected);
-            if (!(conversion instanceof final XiniConversion.Converted converted)) {
-                return this.typeRefusal(path, expected, revealed, declaration.valueSpan(), declaration.keySpan());
+            if (!(conversion instanceof final XiniConversion.Converted converted)
+                    || (entry.declaredType() == null && !UntypedDecimals.fit(revealed))) {
+                return this.typeRefusal(path, expected, revealed, entry.declaredType() != null,
+                        declaration.valueSpan(), declaration.keySpan());
             }
-            rendered = convertedValue(converted.value(), expected, cancellation);
-        } else {
+            rendered = convertedValue(converted.value(), expected,
+                    entry.declaredType() == null && UntypedDecimals.isDecimal(revealed.type()), cancellation);
+        } else if (document.level() == XiniLevel.INI) {
             rendered = revealed;
+        } else {
+            if (!UntypedDecimals.fit(revealed)) {
+                return undeclaredNumberRefusal(path, revealed.type(), declaration.keySpan());
+            }
+            rendered = undeclaredValue(revealed, cancellation);
         }
         if (modifiers.contains(XiniModifier.VOLATILE)) {
             return PlanResult.withoutChange(PlanResult.Outcome.VOLATILE, path,
@@ -845,11 +859,14 @@ public final class EditPlanner {
         }
         final XiniValue revealed = ValueAgreement.reveal(value);
         final PendingChange pending = log.find(path);
-        if (pending != null && pending.kind() == XiniWriteRequest.Kind.INSERT && pending.value() != null
-                && ValueAgreement.same(revealed, pending.value(), null,
-                this.document(pending.targets().getFirst().file()).level())) {
-            return PlanResult.withoutChange(PlanResult.Outcome.UNCHANGED, path,
-                    XiniWritability.WRITABLE, List.of());
+        if (pending != null && pending.kind() == XiniWriteRequest.Kind.INSERT && pending.value() != null) {
+            final XiniLevel level = this.document(pending.targets().getFirst().file()).level();
+            final XiniValue again = level == XiniLevel.INI || !UntypedDecimals.fit(revealed)
+                    ? revealed : undeclaredValue(revealed, cancellation);
+            if (ValueAgreement.same(again, pending.value(), null, level)) {
+                return PlanResult.withoutChange(PlanResult.Outcome.UNCHANGED, path,
+                        XiniWritability.WRITABLE, List.of());
+            }
         }
         if (into != null && this.graph.rank(into.resource()) < 0) {
             return this.outsideGraph(path, into.resource());
@@ -928,7 +945,12 @@ public final class EditPlanner {
         final int offset = placement.offset(document.syntax());
         final LineStyle style = StyleInference.forInsertion(placement.container(), offset,
                 target.lineEnding(), this.styleFallback(document, cancellation), cancellation);
-        final XiniValue revealed = ValueAgreement.reveal(renderedValue);
+        final XiniValue requested = ValueAgreement.reveal(renderedValue);
+        final boolean undeclared = document.level() != XiniLevel.INI && pathType == null;
+        if (undeclared && !UntypedDecimals.fit(requested)) {
+            return undeclaredNumberRefusal(path, requested.type(), null);
+        }
+        final XiniValue revealed = undeclared ? undeclaredValue(requested, cancellation) : requested;
         final XiniType quantityType = quantityLeaf(revealed.type());
         if (document.level() == XiniLevel.INI && quantityType != null && pathType == null) {
             return this.iniTextRefusal(path, target.resource(), "quantities require XINI type annotations");
@@ -940,7 +962,7 @@ public final class EditPlanner {
         final XiniType spellingType;
         if (quantityType == null) {
             quantityAnnotation = null;
-            spellingType = null;
+            spellingType = document.level() == XiniLevel.INI ? null : pathType;
         } else if (pathType != null) {
             quantityAnnotation = null;
             spellingType = pathType;
@@ -1035,7 +1057,7 @@ public final class EditPlanner {
         final List<Diagnostic> notes = new ArrayList<>();
         this.addCommonNotes(notes, path, modifiers, null, placement.conditional());
         final boolean secret = inheritedSecret || value instanceof XiniValue.Secret;
-        final PendingChange change = new PendingChange(kind, path, secretValue(renderedValue, secret),
+        final PendingChange change = new PendingChange(kind, path, secretValue(revealed, secret),
                 List.of(WriteTarget.insertion(point)), line, null, notes, secret);
         return PlanResult.planned(change, notes);
     }
@@ -1587,12 +1609,8 @@ public final class EditPlanner {
      */
     @Nullable
     private static XiniType quantityLeaf(@NotNull final XiniType type) {
-        XiniType current = type.nonOptional();
-        while (current.kind() == XiniValueKind.LIST || current.kind() == XiniValueKind.MAP) {
-            final XiniType inner = current.kind() == XiniValueKind.LIST ? current.elementType() : current.valueType();
-            current = Objects.requireNonNull(inner, "inner type").nonOptional();
-        }
-        return current.kind() == XiniValueKind.QUANTITY ? current : null;
+        final XiniType innermost = UntypedDecimals.innermost(type);
+        return innermost.kind() == XiniValueKind.QUANTITY ? innermost : null;
     }
 
     /**
@@ -1713,13 +1731,14 @@ public final class EditPlanner {
      *
      * @param carrier successful conversion carrier
      * @param type requested type
+     * @param adaptable whether a floating-point number stands for the text of its literal, as a loaded one does
      * @param cancellation cooperative token
      * @return source-free value with the requested concrete type
      * @throws IllegalStateException if a successful conversion carries an incompatible value
      */
     @NotNull
     private static XiniValue convertedValue(@NotNull final Object carrier, @NotNull final XiniType type,
-                                            @NotNull final Cancellation cancellation) {
+                                            final boolean adaptable, @NotNull final Cancellation cancellation) {
         final Deque<Object> carriers = new ArrayDeque<>();
         final Deque<XiniType> types = new ArrayDeque<>();
         final Deque<Boolean> expanded = new ArrayDeque<>();
@@ -1790,7 +1809,7 @@ public final class EditPlanner {
                     values.push(new XiniValue.MapValue(output, currentType, null));
                 }
             } else {
-                values.push(convertedScalar(currentCarrier, currentType));
+                values.push(convertedScalar(currentCarrier, currentType, adaptable));
             }
         }
         if (values.size() != 1) {
@@ -1800,21 +1819,46 @@ public final class EditPlanner {
     }
 
     /**
+     * Returns the value a XINI key without a declared type reads back for a requested value.
+     *
+     * <p>A decimal is a {@code double} there. Without a declared type nothing else changes.
+     *
+     * @param value revealed value whose decimals {@linkplain UntypedDecimals#fit(XiniValue) fit}
+     * @param cancellation cooperative token
+     * @return the value with {@code double} numbers for its decimals, or {@code value} itself without decimals
+     * @throws IllegalStateException if the decimals do not fit
+     */
+    @NotNull
+    private static XiniValue undeclaredValue(@NotNull final XiniValue value,
+                                             @NotNull final Cancellation cancellation) {
+        if (!UntypedDecimals.isDecimal(value.type())) {
+            return value;
+        }
+        final XiniType read = UntypedDecimals.asDouble(value.type());
+        if (!(SecretPayloads.convert(value, read) instanceof final XiniConversion.Converted converted)) {
+            throw new IllegalStateException("a decimal that fits a double was not converted");
+        }
+        return convertedValue(converted.value(), read, true, cancellation);
+    }
+
+    /**
      * Rebuilds one non-composite successful conversion carrier.
      *
      * @param carrier successful scalar carrier
      * @param type requested non-optional type
+     * @param adaptable whether a floating-point number stands for the text of its literal
      * @return source-free scalar model value
      * @throws IllegalStateException if the carrier does not match the type category
      */
     @NotNull
-    private static XiniValue convertedScalar(@NotNull final Object carrier, @NotNull final XiniType type) {
+    private static XiniValue convertedScalar(@NotNull final Object carrier, @NotNull final XiniType type,
+                                             final boolean adaptable) {
         try {
             return switch (type.kind()) {
                 case BOOLEAN -> XiniValue.of((Boolean) carrier);
                 case INTEGER -> new XiniValue.Int(carrier instanceof final BigInteger integer
                         ? integer : BigInteger.valueOf(((Number) carrier).longValue()), type, false, null);
-                case FLOAT -> new XiniValue.Real(((Number) carrier).doubleValue(), type, false, null);
+                case FLOAT -> new XiniValue.Real(((Number) carrier).doubleValue(), type, adaptable, null);
                 case DECIMAL -> XiniValue.of((BigDecimal) carrier);
                 case TEXT -> new XiniValue.Text((String) carrier, type, null);
                 case DURATION -> XiniValue.of((Duration) carrier);
@@ -2184,19 +2228,21 @@ public final class EditPlanner {
      * Creates a type-mismatch refusal without value text.
      *
      * <p>For a quantity key the help shows how to build a value of the right type. It is also the explanation when both
-     * types have one name and different units, where the message alone names the same type twice.
+     * types have one name and different units, where the message alone names the same type twice. For a decimal that a
+     * key without a declared type cannot hold, the help shows the type to declare.
      *
      * @param path changed path
      * @param expected expected key type
      * @param found supplied revealed value
+     * @param declared whether the key declares {@code expected}, rather than its current value having that type
      * @param valueSpan current value span, or {@code null}
      * @param keySpan key span
      * @return refused result
      */
     @NotNull
     private PlanResult typeRefusal(@NotNull final XiniPath path, @NotNull final XiniType expected,
-                                   @NotNull final XiniValue found, @Nullable final Span valueSpan,
-                                   @NotNull final Span keySpan) {
+                                   @NotNull final XiniValue found, final boolean declared,
+                                   @Nullable final Span valueSpan, @NotNull final Span keySpan) {
         final Arg[] arguments = {
                 Arg.code("path", Bounded.path(path.toString())),
                 Arg.code("expected", bounded(expected.name(), MAX_FILE_DISPLAY)),
@@ -2206,9 +2252,15 @@ public final class EditPlanner {
                         XiniWriteCodes.TYPE_MISMATCH.message(arguments))
                 .primary(valueSpan == null ? keySpan : valueSpan, "value of this key");
         final XiniType wanted = expected.nonOptional();
-        final Diagnostic.Builder explained = wanted.kind() == XiniValueKind.QUANTITY
-                ? problem.help("pass a `XiniQuantity` of `" + bounded(wanted.name(), MAX_FILE_DISPLAY)
-                + "`, for example `getQuantity(path).withCount(n)`") : problem;
+        final Diagnostic.Builder explained;
+        if (wanted.kind() == XiniValueKind.QUANTITY) {
+            explained = problem.help("pass a `XiniQuantity` of `" + bounded(wanted.name(), MAX_FILE_DISPLAY)
+                    + "`, for example `getQuantity(path).withCount(n)`");
+        } else if (!declared && UntypedDecimals.isDecimal(found.type()) && hasCompatibleKind(found, expected)) {
+            explained = problem.help(declarationAdvice(path, TypeSpelling.spell(found.type(), XiniType::name)));
+        } else {
+            explained = problem;
+        }
         return refused(path, XiniWritability.WRITABLE, explained.build());
     }
 
@@ -2297,6 +2349,9 @@ public final class EditPlanner {
         if (quantity != null) {
             return this.untypedQuantityRefusal(path, resource, type, quantity, cancellation);
         }
+        if (UntypedDecimals.innermost(type).kind() == XiniValueKind.INTEGER) {
+            return undeclaredNumberRefusal(path, type, null);
+        }
         final Arg[] arguments = {
                 Arg.code("path", Bounded.path(path.toString())),
                 Arg.code("expected", "a representable XINI literal"),
@@ -2330,14 +2385,50 @@ public final class EditPlanner {
                         : TypeSpelling.spell(type, XiniType::name), MAX_FILE_DISPLAY))
         };
         final String name = this.quantityAnnotation(resource, quantity, cancellation);
-        final String advice = "declare the type of the key in the file first";
         return refused(path, XiniWritability.WRITABLE,
                 Diagnostic.builder(XiniWriteCodes.TYPE_MISMATCH, XiniWriteCodes.TYPE_MISMATCH.message(arguments))
-                        .help(name == null ? advice : advice + ": `"
-                                + bounded(ItemNames.key(path.last(), XiniLevel.XINI), MAX_FILE_DISPLAY) + ": "
-                                + bounded(TypeSpelling.spell(type, ignored -> name, this.hiddenTypes(resource)),
-                                        MAX_HOST_TEXT) + " = ...`")
+                        .help(declarationAdvice(path, name == null ? null
+                                : TypeSpelling.spell(type, ignored -> name, this.hiddenTypes(resource))))
                         .build());
+    }
+
+    /**
+     * Creates a refusal of a number that a key without a declared type would read back as another number or type.
+     *
+     * @param path changed path
+     * @param type type of the requested value
+     * @param keySpan key span, or {@code null} for a new key
+     * @return refused result
+     */
+    @NotNull
+    private static PlanResult undeclaredNumberRefusal(@NotNull final XiniPath path, @NotNull final XiniType type,
+                                                      @Nullable final Span keySpan) {
+        final String name = TypeSpelling.spell(type, XiniType::name);
+        final Arg[] arguments = {
+                Arg.code("path", Bounded.path(path.toString())),
+                Arg.code("expected", "no declared type"),
+                Arg.code("found", bounded(name, MAX_FILE_DISPLAY))
+        };
+        final Diagnostic.Builder problem = Diagnostic.builder(XiniWriteCodes.TYPE_MISMATCH,
+                XiniWriteCodes.TYPE_MISMATCH.message(arguments));
+        return refused(path, XiniWritability.WRITABLE,
+                (keySpan == null ? problem : problem.primary(keySpan, "this key"))
+                        .help(declarationAdvice(path, name)).build());
+    }
+
+    /**
+     * Advises to declare the type of a key, and shows how when the type can be named.
+     *
+     * @param path changed path
+     * @param type spelled type, or {@code null} when the file cannot name it
+     * @return help text
+     */
+    @NotNull
+    private static String declarationAdvice(@NotNull final XiniPath path, @Nullable final String type) {
+        final String advice = "declare the type of the key in the file first";
+        return type == null ? advice : advice + ": `"
+                + bounded(ItemNames.key(path.last(), XiniLevel.XINI), MAX_FILE_DISPLAY) + ": "
+                + bounded(type, MAX_HOST_TEXT) + " = ...`";
     }
 
     /**

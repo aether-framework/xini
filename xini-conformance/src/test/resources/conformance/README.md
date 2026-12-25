@@ -124,7 +124,7 @@ difference is reported too. Diagnostics are XINI's own and are not compared.
 - `edits` is an optional array of at most 64 edits applied in order before a save. An edit is `{"remove": "<path>"}`,
   or names its key by `set` (dotted path) or `segments` (array of names) and carries exactly one value: `string`,
   `int` (a signed 64-bit integer, written as a Java `Long`), `int32` (a signed 32-bit integer, written as a Java
-  `Integer`), `bool`, or `quantity` with a `type` name the file declares
+  `Integer`), `decimal` (the number as a string, written as a Java `BigDecimal`), `bool`, or `quantity` with a `type` name the file declares
   and an integer `count` in the base unit.
 - `export` is an optional object of export options for `export/` cases: `computed` (`evaluate`, `omit`, `source`),
   `indent` (`0`, `2`), `order` (`source`, `sorted`), `origins` (`false`, `true`), `secrets` (`redact`, `omit`,
@@ -394,6 +394,9 @@ never shows in the preview or in the result's text.
 A save case that sets a key with `int` writes a `Long`, so the saved literal carries the `L` suffix (`y = 2L` in
 `section-only-in-inactive-group`); the case `set-int32` sets the same kind of key with the ordinary `Integer` and
 writes `y = 2`.
+
+`untyped-decimal` sets keys without a declared type with a `BigDecimal`. Such a key holds a `double`, so a decimal that is
+no `double` is refused with `XINI4001` and the file keeps its text; the same decimal is written at a `decimal` key.
 
 Cases below `core/modifiers/runtime/<case>/` run the same edits and save, then load the saved files again. Kind
 `runtime` lists `set <path> ok` or `set <path> <code>` per edit, the save line, and per `access` path either

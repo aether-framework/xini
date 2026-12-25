@@ -170,6 +170,14 @@ public interface XiniLiveSection extends XiniSection {
      * homogeneous lists, and string-keyed homogeneous maps.
      * Conversion is iterative, rejects cycles, and applies the configured bounds before publication.
      *
+     * <p>A {@code BigDecimal} keeps every digit and its scale at a key that declares {@code decimal}. A key of a XINI
+     * file without a declared type holds a {@code double}: there {@code 1.50} is written as {@code 1.5} and {@code 5}
+     * as {@code 5.0}, alone and inside a list or map, unless its current value is an integer, which takes no decimal. A
+     * number that would read back as another one, because it has more digits than a {@code double} or lies outside its
+     * range, is refused with {@code XINI4001}, whose help shows the declaration to write, such as
+     * {@code price: decimal = ...}. A {@code BigInteger} at a new key is refused the same way, because the file has no
+     * literal for one without the type {@code bigint}. No annotation is ever added to the file.
+     *
      * <p>A record registered with {@link XiniLoader.Builder#quantity(String, Class)} is also supported, alone or inside
      * a list or map. It is written as a quantity whose type is, in this order: the type the key declares at that
      * position, without its optional flag, if it is a quantity type of the registered name; else the type of the key's

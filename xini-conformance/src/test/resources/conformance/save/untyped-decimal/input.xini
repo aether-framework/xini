@@ -1,0 +1,6 @@
+#xini 1
+a = 1.5  ; stays
+b = 1.5
+c = 1.5
+d: decimal = 1.5
+n = 1

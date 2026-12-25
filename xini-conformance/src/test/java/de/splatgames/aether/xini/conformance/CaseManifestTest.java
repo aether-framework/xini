@@ -25,6 +25,7 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
@@ -159,6 +160,16 @@ final class CaseManifestTest {
     }
 
     @Test
+    @DisplayName("a decimal edit is a BigDecimal with its scale, and a text that is no number is rejected")
+    void decimalEditIsABigDecimal() {
+        assertThat(CaseManifest.parse(manifestWithEditsJson("[{\"set\":\"a\",\"decimal\":\"1.50\"}]"),
+                "case").edits()).containsExactly(new CaseManifest.Edit(false, "a", List.of(), new BigDecimal("1.50")));
+        assertInvalid(manifestWithEditsJson("[{\"set\":\"a\",\"decimal\":\"x\"}]"),
+                "member 'decimal' must be the text of a decimal number");
+        assertInvalid(manifestWithEditsJson("[{\"set\":\"a\",\"decimal\":1.5}]"), "member 'decimal'");
+    }
+
+    @Test
     @DisplayName("sixty-four edits are accepted")
     void acceptsSixtyFourEdits() {
         assertThat(CaseManifest.parse(manifestWithEdits(64), "case").edits()).hasSize(64);
@@ -187,7 +198,8 @@ final class CaseManifestTest {
     @DisplayName("an unknown edit member is rejected with the case name and the edit index")
     void rejectsUnknownEditMember() {
         assertInvalid(manifestWithEditsJson("[{\"set\":\"a\",\"string\":\"x\",\"other\":1}]"),
-                "edit 0 has unknown member 'other' (known: bool, int, int32, quantity, remove, segments, set, string)");
+                "edit 0 has unknown member 'other' (known: bool, decimal, int, int32, quantity, remove, segments, set, "
+                        + "string)");
     }
 
     @Test
@@ -215,9 +227,9 @@ final class CaseManifestTest {
     @DisplayName("a set without a value or with two values is rejected with the case name")
     void rejectsSetWithoutExactlyOneValue() {
         assertInvalid(manifestWithEditsJson("[{\"set\":\"a\"}]"),
-                "edit 0 must give exactly one value of 'string', 'int', 'bool' and 'quantity'");
+                "edit 0 must give exactly one value of 'string', 'int', 'int32', 'decimal', 'bool' and 'quantity'");
         assertInvalid(manifestWithEditsJson("[{\"segments\":[\"a\"],\"string\":\"x\",\"int\":1}]"),
-                "edit 0 must give exactly one value of 'string', 'int', 'bool' and 'quantity'");
+                "edit 0 must give exactly one value of 'string', 'int', 'int32', 'decimal', 'bool' and 'quantity'");
     }
 
     @Test

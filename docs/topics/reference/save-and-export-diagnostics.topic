@@ -16,7 +16,7 @@
     <chapter title="XINI4001: value does not fit the type of the key" id="XINI4001">
         <secondary-label ref="error"/>
         <p>The supplied value cannot be converted exactly to the key's declared or inferred type. The diagnostic names only types and kinds so that secret values remain undisclosed.</p>
-        <p>Supply a value of the expected type or change the declaration's annotation before retrying. Numeric conversions are accepted only when the destination can represent the number without loss.</p>
+        <p>Supply a value of the expected type or change the declaration's annotation before retrying. Numeric conversions are accepted only when the destination can represent the number without loss. A key without a declared type holds a <code>double</code> for a decimal, so a decimal with more digits needs a key declared as <code>decimal</code>, such as <code>price: decimal = 1.5</code>.</p>
     </chapter>
     <chapter title="XINI4002: computed key, function or check cannot be set" id="XINI4002">
         <secondary-label ref="error"/>

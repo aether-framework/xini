@@ -19,6 +19,7 @@ import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.xini.event.XiniChange;
 import de.splatgames.aether.xini.exception.XiniSaveConflictException;
 import de.splatgames.aether.xini.exception.XiniSaveException;
+import de.splatgames.aether.xini.exception.XiniTypeException;
 import de.splatgames.aether.xini.exception.XiniWriteException;
 import de.splatgames.aether.xini.internal.live.SaveOutcomeTest;
 import de.splatgames.aether.xini.live.XiniSnapshot;
@@ -36,17 +37,20 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * Verifies what saving a whole document writes, keeps and refuses.
@@ -140,6 +144,81 @@ class SaveDocumentTest {
                 () -> assertThat(files.text("app.xini")).isEqualTo("#xini 1\na: decimal = " + typed + "\n"),
                 () -> assertThat(Xini.load(files.source("app.xini")).getDecimal("a")).isEqualTo(value),
                 () -> assertThat(files.text("app.ini")).isEqualTo("[s]\na = " + plain + "\n"));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({
+            "1.5,     1.5,     1.5",
+            "1.50,    1.5,     1.5",
+            "0.1,     0.1,     0.1",
+            "-0.1,    -0.1,    -0.1",
+            "5,       5.0,     5.0",
+            "1E+3,    1000.0,  1000.0",
+            "0.00,    0.0,     0.0",
+            "1E+25,   1.0E25,  10000000000000000000000000.0"
+    })
+    @DisplayName("a decimal that a double holds is saved at a key without a declared type, new or present")
+    void savesDecimalsWithoutType(@NotNull final BigDecimal value, @NotNull final String text,
+                                  @NotNull final String inOldNotation) throws IOException {
+        final PlacedFiles files = this.memory().put("app.xini", "#xini 1\nold = 7.5\nlist = [7.5]\n");
+        final XiniConfig config = Xini.load(files.source("app.xini"));
+
+        config.set("old", value);
+        config.set("list", List.of(value));
+        config.set("new", value);
+        config.set("map", Map.of("x", List.of(value)));
+        config.set("new", value);
+        final BigDecimal live = config.getDecimal("new");
+        final BigDecimal changed = config.getDecimal("old");
+        config.save();
+
+        final XiniConfig again = Xini.load(files.source("app.xini"));
+        assertAll(
+                () -> assertThat(live).isEqualByComparingTo(value),
+                () -> assertThat(changed).isEqualByComparingTo(value),
+                () -> assertThat(files.text("app.xini")).isEqualTo("#xini 1\nold = " + inOldNotation
+                        + "\nlist = [" + text + "]\nnew = " + text + "\nmap = {x = [" + text + "]}\n"),
+                () -> assertThat(again.getDecimal("new")).isEqualByComparingTo(value),
+                () -> assertThat(again.getDecimal("old")).isEqualByComparingTo(value));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"0.12345678901234567890123", "123456789012345678901234", "9007199254740993", "1E+400",
+            "1E-400", "1E+999999999", "0.1000000000000000055511151231257827021181583404541015625"})
+    @DisplayName("a decimal that a double does not hold is refused at a key without a declared type, with the way out")
+    void refusesDecimalsWithoutType(@NotNull final BigDecimal value) throws IOException {
+        final String source = "#xini 1\nold = 7.5\nlist = [7.5]\nwhole = 1\ndeclared: decimal = 7.5\n";
+        final PlacedFiles files = this.memory().put("app.xini", source);
+        final XiniConfig config = Xini.load(files.source("app.xini"));
+
+        assertAll(
+                () -> assertRefused(config, "old", value, "old: decimal = ..."),
+                () -> assertRefused(config, "whole", value, "whole: decimal = ..."),
+                () -> assertRefused(config, "new", value, "new: decimal = ..."),
+                () -> assertRefused(config, "list", List.of(value), "list: List<decimal> = ..."),
+                () -> assertRefused(config, "map", Map.of("x", value), "map: Map<string, decimal> = ..."),
+                () -> assertThat(config.hasUnsavedChanges()).isFalse(),
+                () -> assertThat(config.getDecimal("old")).isEqualByComparingTo("7.5"));
+
+        config.set("declared", value);
+        config.save();
+        assertThat(Xini.load(files.source("app.xini")).getDecimal("declared")).isEqualTo(value);
+    }
+
+    /**
+     * Expects that a value is refused as {@code XINI4001} with the declaration to write.
+     *
+     * @param config loaded configuration
+     * @param key changed key
+     * @param value refused value
+     * @param declaration declaration in the help
+     */
+    private static void assertRefused(@NotNull final XiniConfig config, @NotNull final String key,
+                                      @NotNull final Object value, @NotNull final String declaration) {
+        final XiniTypeException failure = assertThrows(XiniTypeException.class, () -> config.set(key, value));
+        assertThat(failure.code()).isEqualTo("XINI4001");
+        assertThat(failure.toString() + failure.render())
+                .contains("declare the type of the key in the file first: `" + declaration + "`");
     }
 
     @Test
