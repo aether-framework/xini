@@ -33,6 +33,9 @@ import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.model.XiniResolvedSnapshot;
 import de.splatgames.aether.xini.model.entry.ResolvedEntry;
+import de.splatgames.aether.xini.model.modifier.Declaration;
+import de.splatgames.aether.xini.model.modifier.XiniModifier;
+import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
@@ -76,10 +79,10 @@ import java.util.regex.Pattern;
  * call that could do something is never moved, and neither is one that gets a function to call. A value that could
  * fail, or that reads a key, only moves when its first use runs in any case and nothing happens before it. The script
  * then still fails when it did and reads the same, but of two expressions that both fail another one can be the first,
- * so that the script stops with the message of that one. A key with a script can give another value at each read, so a
- * value that reads one only moves to a single use, with no other read of a key before it. Nothing is offered in a
- * script that was not read to its end. Brackets are added where an operator beside the use would otherwise take a part
- * of the value.
+ * so that the script stops with the message of that one. A key with a script can give another value at each read, and
+ * another file can give an open key a script, so a value that reads one of them only moves to a single use, with no
+ * other read of a key before it. Nothing is offered in a script that was not read to its end. Brackets are added where
+ * an operator beside the use would otherwise take a part of the value.
  *
  * <p>The change is loaded in memory first and offered only when it brings no new message and changes no type. Where the
  * value only goes back in the next statement, {@link RedundantVariables} has the smaller change.
@@ -526,10 +529,23 @@ final class InlineActions {
      * Reports whether an expression that reads keys gives the same at each read, unless a script writes to them.
      *
      * @param node an expression that {@link #isRead} accepts
-     * @return whether every key that it can read is known and has a value without a script in every file
+     * @return whether every key that it can read is known and has a value without a script in every file, also in a
+     *         branch of this file that is not taken, and no file can give it one
      */
     private boolean isPlain(@NotNull final HirExpr node) {
         final XiniResolvedSnapshot keys = this.load.evaluator().get(XiniModelQueries.SNAPSHOT, this.load.key());
+        final XiniPath path = switch (node) {
+            case final HirExpr.KeyRead read -> read.target().path();
+            case final HirExpr.SectionRead read -> read.target().path();
+            default -> null;
+        };
+        for (final Declaration other : path == null ? List.<Declaration>of() : this.load.evaluator()
+                .get(XiniModelQueries.FILE_ENTRIES, this.load.rootFile()).inactive()) {
+            this.poll();
+            if (other.path().startsWith(path) && !isPlain(other)) {
+                return false;
+            }
+        }
         return switch (node) {
             case final HirExpr.KeyRead read -> {
                 final ResolvedEntry entry = keys.find(read.target().path());
@@ -552,11 +568,22 @@ final class InlineActions {
      * Reports whether a key has a value without a script wherever it is given one.
      *
      * @param entry the key
-     * @return whether it has
+     * @return whether it has, and is not open
      */
     private static boolean isPlain(@NotNull final ResolvedEntry entry) {
-        return entry.provenance().stream().noneMatch(place -> place.value() == null
-                || place.value() instanceof XiniValue.Script);
+        return !entry.modifiers().contains(XiniModifier.OPEN)
+                && entry.provenance().stream().allMatch(place -> isPlain(place.declaration()));
+    }
+
+    /**
+     * Reports whether one line gives a key a value without a script, and lets no file that includes it give one.
+     *
+     * @param line the line of the key
+     * @return whether it does
+     */
+    private static boolean isPlain(@NotNull final Declaration line) {
+        return line.value() != null && !(line.value() instanceof XiniValue.Script)
+                && !line.effectiveModifiers().contains(XiniModifier.OPEN);
     }
 
     /**

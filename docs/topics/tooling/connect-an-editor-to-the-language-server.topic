@@ -140,7 +140,7 @@
                 has the kind <code>refactor.inline</code>. It is not offered when the value calls a function of your
                 own or gives one to another function, or when something it reads changes before the last use. A value
                 that reads a key with a script moves only to a single use, because the next read can give another
-                result. When two expressions of the script fail, another one can be the first afterwards.</li>
+                result. The same holds for an <code>open</code> key, because another file can give it a script. When two expressions of the script fail, another one can be the first afterwards.</li>
         </list>
     </chapter>
     <chapter title="Find every use of a name" id="find-usages">
