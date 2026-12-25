@@ -164,7 +164,7 @@
     </chapter>
     <chapter title="XINI7206: redundant local variable" id="XINI7206">
         <secondary-label ref="hint"/>
-        <p>A <code>let</code> gives a name to a value, and the only thing the script does with it is to hand it back in the next statement: <code>let coins = kills * 25;</code> followed by <code>return coins;</code> or by <code>coins</code> at the end of the block. The value can stand there itself, as <code>return kills * 25;</code>.</p>
+        <p>A local variable is redundant here: its <code>let</code> gives a name to a value, and the only thing the script does with it is to hand it back in the next statement: <code>let coins = kills * 25;</code> followed by <code>return coins;</code> or by <code>coins</code> at the end of the block. The value can stand there itself, as <code>return kills * 25;</code>.</p>
         <p>This hint is not a problem in the file and never appears outside the editor. Nothing has to be changed, and a name that explains the value is a good reason to keep the variable. There is no hint where the variable does more: where its written type decides the type of the value, where it is <code>let mut</code> and changes, or where a comment stands beside it.</p>
     </chapter>
     <seealso>
