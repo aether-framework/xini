@@ -12,6 +12,15 @@ change what is marked experimental; each such change is listed here with the ste
 
 🖊️ **Editors**
 
+- Names in documentation comments, such as `[List::push]`, `[port]` or the name behind `@see`, link to what they
+  name, like `{@link}` in Java: in the documentation popup, with Ctrl+click, in find usages and in rename. IntelliJ
+  IDEA gives them their own colour, which falls back to the colour of `{@link}`.
+- A private item of another module looks like a private method in Java: it keeps its colour, the error is underlined,
+  the hover shows its documentation, Ctrl+click goes to it, and the quick fix "Make 'name' pub" adds `pub` to its
+  declaration. A name that a module lacks reads "cannot resolve function `name` in module `m`", with a similar name
+  or the note that there is none, and the quick fix "Create function 'name' in module 'm'" adds it to the module.
+- A module can be renamed from its `#module` line and from the module name in front of `::`; all files of the module
+  and all paths to it change. Ctrl+click on the value of a key whose type is an enum goes to its variant.
 - Completion suggests what may stand at the caret while you type: directives and the words after `#xini` and
   `#scripts`, the symbols of a condition with their origin, modifiers, `true` and `false` for a `bool`, and types,
   those of the file and its modules included. A header offers the sections, and a key line the keys that the included
@@ -253,6 +262,13 @@ change what is marked experimental; each such change is listed here with the ste
 
 📝 **Language**
 
+- A module can have several files. Its `module.xini` names the module with `#module` and lists its other files
+  with `#include`; each of them says the same `#module` line. The files of a module see each other's names without
+  `pub`, and every file of it offers its `pub` items to other files as `m::name`: functions, constants, types, enums,
+  quantity types and their units, at keys, in scripts, when saving and in exports. An `impl` block may stand in any
+  file of the module of its type, also behind a `use` of that type. A name declared in two files of one module is an
+  error with both places (`XINI1133` for quantity types, `XINI2203` in scripts). A file that says `#module m` but is
+  not listed by the module gets nothing of it.
 - Files with `#xini 1.1` can document themselves: `///` lines describe the key, section, unit, unit member, script
   function or `#define` below them, and `//!` lines in the header describe the file. They change no value. Files with
   `#xini 1` or `#xini 1.0` and plain INI files are read as before; the error `XINI0029` at such a line now also says
