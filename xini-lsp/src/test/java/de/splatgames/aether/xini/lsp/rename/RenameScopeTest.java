@@ -97,6 +97,40 @@ final class RenameScopeTest {
     }
 
     @Test
+    @DisplayName("the module name of a path renames the same places as the `#module` line of the module")
+    void modulePathRenamesLikeTheModuleLine() throws IOException {
+        final String door = "#xini 1.1\n#module geo\n#include 'shapes.xini'\n#include 'sizes.xini'\n";
+        final String shapes = "#xini 1.1\n#module geo\n#scripts allow\nscript { pub fn helper() -> int = 1; }\n"
+                + "pub unit Ticks { t = 1, sec = 20t }\n";
+        final String sizes = "#xini 1.1\n#module geo\n[area]\nsize = 4\n";
+        final String app = "#xini 1.1\n#scripts allow\n#include 'geo/module.xini'\n"
+                + "script { use geo::helper; fn g() -> int = helper(); }\n[a]\nd = ${ geo::helper() }\n"
+                + "t: geo::Ticks = 3t\nr = ${ geo::area.size }\n";
+        final String stranger = "#xini 1.1\n#module geo\n";
+        this.write("geo/module.xini", door);
+        this.write("geo/shapes.xini", shapes);
+        this.write("geo/sizes.xini", sizes);
+        this.write("app.xini", app);
+        this.write("geo/stranger.xini", stranger);
+        final Map<String, String> expected = Map.of(
+                "geo/module.xini", "#xini 1.1\n#module map\n#include 'shapes.xini'\n#include 'sizes.xini'\n",
+                "geo/shapes.xini", "#xini 1.1\n#module map\n#scripts allow\nscript { pub fn helper() -> int = 1; }\n"
+                        + "pub unit Ticks { t = 1, sec = 20t }\n",
+                "geo/sizes.xini", "#xini 1.1\n#module map\n[area]\nsize = 4\n",
+                "app.xini", "#xini 1.1\n#scripts allow\n#include 'geo/module.xini'\n"
+                        + "script { use map::helper; fn g() -> int = helper(); }\n[a]\nd = ${ map::helper() }\n"
+                        + "t: map::Ticks = 3t\nr = ${ map::area.size }\n");
+        try (LspTestClient client = this.start()) {
+            client.open(this.uri("app.xini"), "xini", app);
+            client.open(this.uri("geo/shapes.xini"), "xini", shapes);
+
+            assertThat(this.renamed(client, "app.xini", app, "geo::area", "map")).isEqualTo(expected);
+            assertThat(this.renamed(client, "geo/shapes.xini", shapes, "geo", "map")).isEqualTo(expected);
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
     @DisplayName("a closed file that includes the open one changes with it")
     void changesClosedFiles() throws IOException {
         this.write("base.xini", BASE);

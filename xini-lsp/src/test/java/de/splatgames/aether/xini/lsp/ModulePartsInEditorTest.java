@@ -27,11 +27,15 @@ import de.splatgames.aether.nodes.ide.completion.CompletionTrigger;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
 import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
 import de.splatgames.aether.nodes.ide.rename.RenameResult;
+import de.splatgames.aether.nodes.ide.rename.RenameTarget;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -309,6 +313,138 @@ final class ModulePartsInEditorTest {
                     fixture.file(ANGLE));
             assertThat(((RenameResult.Edits) result).edit().edits(fixture.file(ANGLE))).hasSize(2);
         }
+    }
+
+    /**
+     * The door of the module {@code geo} that a file outside the module uses.
+     */
+    static final String USED_DOOR = "file:///w/lib/geo/module.xini";
+
+    /**
+     * The text of the used door.
+     */
+    static final String USED_DOOR_TEXT = "#xini 1.1\n#module geo\n#include 'shapes.xini'\n#include 'sizes.xini'\n";
+
+    /**
+     * The part with a public function and a public unit.
+     */
+    static final String USED_SHAPES = "file:///w/lib/geo/shapes.xini";
+
+    /**
+     * The text of the part with the function and the unit.
+     */
+    static final String USED_SHAPES_TEXT = "#xini 1.1\n#module geo\n#scripts allow\n"
+            + "script { pub fn helper() -> int = 1; }\npub unit Ticks { t = 1, sec = 20t }\n";
+
+    /**
+     * The part with a section that other files read.
+     */
+    static final String USED_SIZES = "file:///w/lib/geo/sizes.xini";
+
+    /**
+     * The text of the part with the section.
+     */
+    static final String USED_SIZES_TEXT = "#xini 1.1\n#module geo\n[area]\nsize = 4\n";
+
+    /**
+     * The file outside the module that names it in a {@code use}, a script path, an annotation and a read.
+     */
+    static final String USER = "file:///w/app.xini";
+
+    /**
+     * The text of the file outside the module.
+     */
+    static final String USER_TEXT = "#xini 1.1\n#scripts allow\n#include 'lib/geo/module.xini'\n"
+            + "script { use geo::helper; fn g() -> int = helper(); }\n[a]\nd = ${ geo::helper() }\n"
+            + "t: geo::Ticks = 3t\nr = ${ geo::area.size }\n";
+
+    /**
+     * Verifies that the module name in front of a {@code ::} renames the module as its {@code #module} line does.
+     *
+     * @param marker the text whose {@code geo} holds the caret
+     */
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("the module name of a path renames the module like its `#module` line")
+    @ValueSource(strings = {"use geo::", "${ geo::helper", "t: geo::", "${ geo::area"})
+    void modulePathRenamesTheModule(@NotNull final String marker) {
+        try (XiniAnalysis fixture = XiniAnalysis.open(USER, USER_TEXT, XiniLanguageFeatures.create(), used())) {
+            final int caret = USER_TEXT.indexOf(marker) + marker.indexOf("geo") + 1;
+            assertThat(fixture.analysis().prepareRename(new FilePosition(fixture.file(), caret), Cancellation.none()))
+                    .isInstanceOfSatisfying(RenameTarget.class, target -> assertThat(target.range())
+                            .isEqualTo(TextRange.of(caret - 1, caret + 2)));
+            final RenameResult result = fixture.analysis().rename(new FilePosition(fixture.file(), caret), "shapes",
+                    Cancellation.none());
+            assertThat(changes(fixture, result)).containsExactlyInAnyOrder(
+                    "module.xini 18 geo -> shapes", "shapes.xini 18 geo -> shapes", "sizes.xini 18 geo -> shapes",
+                    "app.xini 69 geo -> shapes", "app.xini 121 geo -> shapes", "app.xini 140 geo -> shapes",
+                    "app.xini 163 geo -> shapes");
+        }
+    }
+
+    /**
+     * Verifies that the module name of a library or an unknown module is not offered for a rename.
+     *
+     * @param text the text of the open file
+     * @param marker the module name that holds the caret
+     */
+    @ParameterizedTest(name = "{1}")
+    @DisplayName("the module name of a library or an unknown module cannot be renamed")
+    @CsvSource(delimiter = '~', value = {
+            "#xini 1.1\\n#scripts allow\\nscript { extern clock; fn f() -> int = clock::now().year(); }\\n~clock::now",
+            "#xini 1.1\\n#scripts allow\\n[a]\\nd = ${ nope::helper() }\\n~nope::",
+            "#xini 1.1\\n#scripts allow\\n#include 'lib/geo/module.xini'\\nt: nope::Ticks = 3t\\n~nope::"})
+    void foreignModuleIsNotRenamed(@NotNull final String text, @NotNull final String marker) {
+        final String unescaped = text.replace("\\n", "\n");
+        try (XiniAnalysis fixture = XiniAnalysis.open(USER, unescaped, XiniLanguageFeatures.create(), used())) {
+            final FilePosition caret = new FilePosition(fixture.file(), unescaped.indexOf(marker) + 1);
+            assertThat(fixture.analysis().prepareRename(caret, Cancellation.none()))
+                    .isNotInstanceOf(RenameTarget.class);
+            assertThat(fixture.analysis().rename(caret, "other", Cancellation.none()))
+                    .isNotInstanceOf(RenameResult.Edits.class);
+        }
+    }
+
+    /**
+     * Returns the files of the module {@code geo} that a file outside it uses.
+     *
+     * @return a loader with the door, both parts and the file outside
+     */
+    @NotNull
+    private static MapFileLoader used() {
+        return new MapFileLoader().put(USED_DOOR, USED_DOOR_TEXT).put(USED_SHAPES, USED_SHAPES_TEXT)
+                .put(USED_SIZES, USED_SIZES_TEXT).put(USER, USER_TEXT);
+    }
+
+    /**
+     * Describes the changes of a rename as file name, offset, replaced text and new text.
+     *
+     * @param fixture the open document
+     * @param result the result of the rename
+     * @return one line per change
+     */
+    @NotNull
+    private static List<String> changes(@NotNull final XiniAnalysis fixture, @NotNull final RenameResult result) {
+        assertThat(result).isInstanceOf(RenameResult.Edits.class);
+        final List<String> changes = new ArrayList<>();
+        for (final String uri : List.of(USED_DOOR, USED_SHAPES, USED_SIZES, USER)) {
+            final String written = switch (uri) {
+                case USED_DOOR -> USED_DOOR_TEXT;
+                case USED_SHAPES -> USED_SHAPES_TEXT;
+                case USED_SIZES -> USED_SIZES_TEXT;
+                default -> USER_TEXT;
+            };
+            final FileId file = fixture.file(uri);
+            if (file == null) {
+                // a file that the host never saw has no change
+                continue;
+            }
+            for (final TextReplacement change : ((RenameResult.Edits) result).edit().edits(file)) {
+                changes.add(uri.substring(uri.lastIndexOf('/') + 1) + " " + change.range().start() + " "
+                        + written.substring(change.range().start(), change.range().end()) + " -> "
+                        + change.newText());
+            }
+        }
+        return changes;
     }
 
     /**
