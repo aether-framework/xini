@@ -23,6 +23,7 @@ import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.source.text.TextRange;
+import de.splatgames.aether.xini.lsp.analysis.WrittenTypes;
 import de.splatgames.aether.xini.lsp.internal.DocPage;
 import de.splatgames.aether.xini.lsp.internal.DocSignature;
 import de.splatgames.aether.xini.lsp.internal.LibraryMarkdown;
@@ -469,10 +470,13 @@ final class HoverPages {
      */
     @NotNull
     DocPage local(@NotNull final Site.LocalName local) {
+        final String name = this.load.written(local);
+        final String type = local.type() == null ? "" : WrittenTypes.at(": " + local.type(),
+                this.load.text(local.file()), local.binding() + name.length());
         return DocPage.of(local.parameter() ? DocPage.Kind.PARAMETER : DocPage.Kind.VARIABLE, null,
-                DocSignature.of("", this.load.written(local),
+                DocSignature.of("", name,
                         local.parameter() ? HighlightKind.PARAMETER : HighlightKind.VARIABLE,
-                        local.type() == null ? "" : ": " + local.type(), this.types(local.file())), List.of(), null);
+                        type, this.types(local.file())), List.of(), null);
     }
 
     /**

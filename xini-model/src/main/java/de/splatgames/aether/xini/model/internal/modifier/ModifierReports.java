@@ -17,6 +17,7 @@
 package de.splatgames.aether.xini.model.internal.modifier;
 
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.NoteKind;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
 import de.splatgames.aether.nodes.source.Span;
@@ -125,7 +126,8 @@ public final class ModifierReports {
                 .primary(Objects.requireNonNull(primary, "primary"), null)
                 .secondary(Objects.requireNonNull(secondary, "secondary"),
                         atSecret ? "not secret" : "only this key is secret")
-                .help("write `secret [" + name + "]` to make every key below it secret")
+                .child(ModelReports.note(NoteKind.HELP, "write {section} to make every key below it secret",
+                        Arg.code("section", "secret [" + name + "]")))
                 .build());
     }
 

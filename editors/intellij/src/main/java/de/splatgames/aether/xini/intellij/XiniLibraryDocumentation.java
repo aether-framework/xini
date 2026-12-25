@@ -56,8 +56,7 @@ public final class XiniLibraryDocumentation implements DocumentationTargetProvid
     public @Unmodifiable List<? extends DocumentationTarget> documentationTargets(@NotNull final PsiFile file,
                                                                                  final int offset) {
         final VirtualFile opened = file.getOriginalFile().getVirtualFile();
-        final XiniDocTarget target = opened == null || XiniLibraryIndex.of(file) == null ? null
-                : XiniDocumentation.at(file.getProject(), opened, offset, false);
-        return target == null ? List.of() : List.of(target);
+        return opened == null || XiniLibraryIndex.of(file) == null ? List.of()
+                : XiniDocumentation.only(file, opened, offset);
     }
 }

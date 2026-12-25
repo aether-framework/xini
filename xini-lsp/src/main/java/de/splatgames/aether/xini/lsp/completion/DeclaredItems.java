@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.lsp.completion;
 import de.splatgames.aether.nodes.ide.TextReplacement;
 import de.splatgames.aether.nodes.ide.completion.CompletionItem;
 import de.splatgames.aether.nodes.ide.completion.CompletionKind;
+import de.splatgames.aether.xini.lsp.analysis.WrittenTypes;
 import de.splatgames.aether.xini.lsp.navigation.ItemTexts;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
 import de.splatgames.aether.xini.script.name.ItemKind;
@@ -220,7 +221,9 @@ final class DeclaredItems {
             final String name = prefix + variant.name();
             final CompletionItem item = new ItemData(ItemData.Kind.MEMBER, type.symbol().file(),
                     type.symbol().name().text() + SEPARATOR + variant.name()).addTo(
-                    CompletionItem.of(name, CompletionKind.ENUM_MEMBER).withDetail(ItemTexts.variant(variant)));
+                    CompletionItem.of(name, CompletionKind.ENUM_MEMBER).withDetail(variant.name()
+                            + WrittenTypes.ofMember(caret.at().load(), type.symbol(), variant.name(),
+                                    ItemTexts.variant(variant).substring(variant.name().length()))));
             if (variant.form() == TypeTable.Form.STRUCT && caret.place().isHead()
                     && caret.place().kind() != ScriptPlace.Kind.PATTERN) {
                 continue;

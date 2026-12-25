@@ -20,7 +20,6 @@ import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.Label;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.diagnostic.message.Message;
-import de.splatgames.aether.nodes.diagnostic.message.MessageTemplate;
 import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.kind.KindSet;
@@ -29,6 +28,7 @@ import de.splatgames.aether.nodes.lex.TokenInput;
 import de.splatgames.aether.nodes.parse.Marker;
 import de.splatgames.aether.nodes.parse.Parser;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.xini.syntax.diagnostic.ExpectedTexts;
 import de.splatgames.aether.xini.syntax.diagnostic.MissingPieces;
 import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
@@ -74,12 +74,6 @@ final class ScriptContext {
      * Help for a block without its opening brace.
      */
     private static final String UNOPENED = "a `}` further down ends this block";
-
-    /**
-     * Message of something that is missing at the end of a line.
-     */
-    @NotNull
-    private static final MessageTemplate MISSING = MessageTemplate.of("missing {expected} {place}");
 
     /**
      * Maximum number of expression or pattern levels without a matched bracket between returns.
@@ -411,7 +405,7 @@ final class ScriptContext {
      */
     private void missingBefore(@NotNull final String bracket, final int index, @Nullable final String help,
                                @Nullable final Suggestion fix, @Nullable final String payload) {
-        this.report(MISSING.bind(Arg.text("expected", bracket), Arg.text("place", "before this")),
+        this.report(ExpectedTexts.missing(bracket, "before this"),
                 this.line.span(index), help, fix, payload);
     }
 
@@ -811,7 +805,7 @@ final class ScriptContext {
         Objects.requireNonNull(expected, "expected");
         this.requireActive();
         final int before = this.startsLine() ? this.before() : -1;
-        if (before >= 0 && !BEFORE_ELEMENTS.contains(this.parser.tokens().kind(before))) {
+        if (before >= 0 && !BEFORE_ELEMENTS.contains(this.parser.tokens().kind(before)) && !this.wrongMark(expected)) {
             this.missing(before, this.parser.currentIndex(), expected, LINE_END, help, fix);
         } else {
             this.unexpected(expected, help, fix);
@@ -832,7 +826,7 @@ final class ScriptContext {
     void expectedBody(@NotNull final String expected, @NotNull final String place, @Nullable final String help,
                       @Nullable final String body) {
         final int before = this.startsLine() ? this.before() : -1;
-        if (before < 0 || BEFORE_ELEMENTS.contains(this.parser.tokens().kind(before))) {
+        if (before < 0 || BEFORE_ELEMENTS.contains(this.parser.tokens().kind(before)) || this.wrongMark("`{`")) {
             this.unexpected(expected, help, null);
             return;
         }
@@ -854,7 +848,7 @@ final class ScriptContext {
      */
     void expectedSemicolon(@NotNull final String expected, @Nullable final String help, final boolean begins) {
         final int before = this.startsLine() ? this.before() : -1;
-        if (before < 0) {
+        if (before < 0 || this.wrongMark(expected)) {
             this.expected(expected, help, null);
             return;
         }
@@ -882,8 +876,29 @@ final class ScriptContext {
      */
     void unexpected(@NotNull final String expected, @Nullable final String help, @Nullable final Suggestion fix) {
         final boolean ended = this.atBound();
-        this.reportExpected(expected, ended ? "the end of the script" : this.kind().kind().display(),
+        this.reportExpected(expected, this.found(),
                 ended ? this.parser.insertionSpan() : this.line.span(this.parser.currentIndex()), help, fix);
+    }
+
+    /**
+     * Names what stands at the cursor.
+     *
+     * @return display name of the token, also of a bracket that closes the current group, or the end of the script
+     */
+    @NotNull
+    private String found() {
+        return this.parser.atEof() || this.parser.currentIndex() >= this.regionEnd ? "the end of the script"
+                : this.line.kindAt(this.parser.currentIndex()).kind().display();
+    }
+
+    /**
+     * Reports whether a wrong mark stands at the cursor in place of an expected one.
+     *
+     * @param expected fixed grammar phrase
+     * @return whether adding the expected mark before it would repair nothing
+     */
+    private boolean wrongMark(@NotNull final String expected) {
+        return ExpectedTexts.wrongMark(expected, this.found());
     }
 
     /**
@@ -907,7 +922,7 @@ final class ScriptContext {
         final CharSequence text = tokens.text(before);
         // an empty place would show nothing in an editor, so the last character stands for it
         final int width = text.length() > 1 && Character.isLowSurrogate(text.charAt(text.length() - 1)) ? 2 : 1;
-        this.report(MISSING.bind(Arg.text("expected", expected), Arg.text("place", place)),
+        this.report(ExpectedTexts.missing(expected, place),
                 Span.of(tokens.unitId(before), end - width, end), help, fix,
                 MissingPieces.noticedBehind((index >= this.bound ? end : tokens.start(index)) - end + width));
     }
@@ -1082,8 +1097,8 @@ final class ScriptContext {
                                 @NotNull final Span place,
                                 @Nullable final String help,
                                 @Nullable final Suggestion fix) {
-        this.report(XiniScriptSyntaxCodes.EXPECTED_SYNTAX.message(
-                Arg.text("expected", expected), Arg.text("found", found)), place, help, fix, null);
+        this.report(ExpectedTexts.expected(XiniScriptSyntaxCodes.EXPECTED_SYNTAX, expected, found), place, help, fix,
+                null);
     }
 
     /**

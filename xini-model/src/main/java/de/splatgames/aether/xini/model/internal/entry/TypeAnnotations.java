@@ -56,6 +56,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.BiPredicate;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -116,6 +117,8 @@ public final class TypeAnnotations {
      * @param minor minor version of the language that the file uses
      * @param names names of the file, asked only from minor version {@value #RANKED_SINCE} on or for a name with type
      *         arguments, and only for a name that is no primitive type
+     * @param exported tells for a module and a normalized name whether a file that this one sees exports the type;
+     *         asked only for a path with type arguments
      * @param diagnostics active collector
      * @param sourceName display name of the document containing the annotation
      * @return span, usable reference and report count
@@ -123,10 +126,12 @@ public final class TypeAnnotations {
      */
     @NotNull
     static Reading read(@NotNull final EntryView entry, final int minor,
-                        @NotNull final Supplier<AnnotationNames> names, @NotNull final Diagnostics diagnostics,
+                        @NotNull final Supplier<AnnotationNames> names,
+                        @NotNull final BiPredicate<String, String> exported, @NotNull final Diagnostics diagnostics,
                         @NotNull final String sourceName) {
         Objects.requireNonNull(entry, "entry");
         Objects.requireNonNull(names, "names");
+        Objects.requireNonNull(exported, "exported");
         Objects.requireNonNull(diagnostics, "diagnostics");
         Objects.requireNonNull(sourceName, "sourceName");
         final TypeAnnotationView annotation = entry.type();
@@ -156,7 +161,9 @@ public final class TypeAnnotations {
                     reportUnknown(view, minor, names, diagnostics);
                     return new Reading(typeSpan, null, 1);
                 }
-                final String expected = arityExpectation(view, meaning);
+                // resolving the path says what is wrong with it, and its arguments do not matter then
+                final String expected = isUnknownPathWithArguments(view, meaning, exported) ? null
+                        : arityExpectation(view, meaning);
                 if (expected != null) {
                     reportArity(root, view, meaning, expected, minor, names, diagnostics);
                     return new Reading(typeSpan, null, 1);
@@ -377,6 +384,24 @@ public final class TypeAnnotations {
         return view.hasArguments() && meaning.module() == null && XiniType.builtIn(meaning.name()) == null
                 && collectionName(meaning.name()) == null
                 && names.get().find(Normalizer.normalize(meaning.name(), Normalizer.Form.NFC)) == null;
+    }
+
+    /**
+     * Tells whether a written path with type arguments leads to no type.
+     *
+     * @param view syntactic reference
+     * @param meaning meaning of its name
+     * @param exported tells for a module and a normalized name whether a file that this one sees exports the type
+     * @return whether the file sees no module of this name, or the module has no public type of the name
+     * @since 0.2.0
+     */
+    private static boolean isUnknownPathWithArguments(@NotNull final TypeReferenceView view,
+                                                      @NotNull final AnnotationNames.Meaning meaning,
+                                                      @NotNull final BiPredicate<String, String> exported) {
+        final String module = meaning.module();
+        return view.hasArguments() && !view.qualifier().isEmpty() && module != null
+                && !AnnotationNames.PRELUDE.equals(module)
+                && !exported.test(module, Normalizer.normalize(meaning.name(), Normalizer.Form.NFC));
     }
 
     /**

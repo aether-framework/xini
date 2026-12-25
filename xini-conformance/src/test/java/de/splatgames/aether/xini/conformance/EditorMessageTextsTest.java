@@ -157,8 +157,11 @@ class EditorMessageTextsTest {
         final String behind = "`;` is not needed here; remove it";
         assertThat(messages("fn f() -> int = 5;\n", "XINI2005")).containsExactly(behind);
         assertThat(messages("fn f() -> int = 5; // five\n", "XINI2005")).containsExactly(behind);
-        assertThat(messages("fn f() -> int = 5; 6\n", "XINI2005"))
-                .containsExactly("`;` is not allowed here; put several statements in `{ }`");
+        assertThat(messages("fn f() -> int = 5; /* c /* d */ */ // five\n", "XINI2005")).containsExactly(behind);
+        assertThat(messages("fn f() -> int = 5;;\n", "XINI2005")).containsExactly(behind, behind);
+        final String between = "`;` is not allowed here; put several statements in `{ }`";
+        assertThat(messages("fn f() -> int = 5; 6\n", "XINI2005")).containsExactly(between);
+        assertThat(messages("fn f() -> int = 5; /* c */ 6\n", "XINI2005")).containsExactly(between);
     }
 
     @ParameterizedTest(name = "{0}")
@@ -169,6 +172,8 @@ class EditorMessageTextsTest {
             Wrong<int>        | XINI1100 | unknown type `Wrong`           |
             int<int>          | XINI1101 | `int` takes no types in `<` `>` |
             Own<int>          | XINI1101 | `Own` takes no types in `<` `>` |
+            x::Foo<int>       | XINI1100 | unknown type `x::Foo`          | no file named `x` is included by this file
+            List<x::Foo<int>> | XINI1100 | unknown type `x::Foo`          | no file named `x` is included by this file
             """)
     @DisplayName("tell an unknown type with types in brackets from a known one")
     void typesInBrackets(@NotNull final String type, @NotNull final String code, @NotNull final String message,

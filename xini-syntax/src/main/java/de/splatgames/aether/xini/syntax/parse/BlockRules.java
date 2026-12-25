@@ -283,7 +283,7 @@ final class BlockRules extends ParserBase<XiniKind> {
         this.expressions.assignmentPlace(rightShiftEquals);
         if (this.beginsStatement()) {
             this.context.widen(previous);
-            this.missingSemicolon("`;` or the end of the block");
+            this.missingSemicolon("`;`");
             this.complete(assignment, XiniKind.EXPR_STMT);
             return true;
         }
@@ -337,7 +337,8 @@ final class BlockRules extends ParserBase<XiniKind> {
             }
             return;
         }
-        if (this.parser().position() != before && this.missingSemicolon("`;` or the end of the block")) {
+        if (this.parser().position() != before && this.missingSemicolon(
+                this.context.startsLine() ? "`;`" : "`;` or the end of the block")) {
             return;
         }
         this.skipStatement();

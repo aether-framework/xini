@@ -199,7 +199,7 @@ final class ScriptItemsParseTest {
 
         assertThat(parsed.diagnostics()).containsExactly("XINI2100@16..19");
         assertThat(parsed.reported()).singleElement().satisfies(diagnostic -> assertThat(diagnostic.message()
-                .toPlainString()).isEqualTo("expected `fn`, `clock`, `random` or `env`, found identifier"));
+                .toPlainString()).isEqualTo("expected `fn`, `clock`, `random` or `env`, found a name"));
     }
 
     /**
@@ -219,7 +219,7 @@ final class ScriptItemsParseTest {
                 "XINI2100", "XINI2100", "XINI2100", "XINI2100");
         assertThat(rejectedParse.reported()).extracting(diagnostic -> diagnostic.message().toPlainString())
                 .containsExactly(
-                        "expected a module path, found identifier",
+                        "expected a module path, found a name",
                         "expected a name, found `*`",
                         "expected `;`, found `::`",
                         "expected a name, found `;`");

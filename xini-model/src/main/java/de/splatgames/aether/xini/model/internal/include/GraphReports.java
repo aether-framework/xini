@@ -18,6 +18,7 @@ package de.splatgames.aether.xini.model.internal.include;
 
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.NoteKind;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.source.ResourceId;
@@ -218,7 +219,8 @@ final class GraphReports {
                                     Arg.path("request", ModelReports.bounded(edge.request())),
                                     Arg.path("actual", actual)))
                     .primary(edge.directive(), null)
-                    .help("write the path as the file is named: `" + actual + "`")
+                    .child(ModelReports.note(NoteKind.HELP, "write the path as the file is named: {name}",
+                            Arg.code("name", actual)))
                     .build());
         }
         return List.copyOf(result);

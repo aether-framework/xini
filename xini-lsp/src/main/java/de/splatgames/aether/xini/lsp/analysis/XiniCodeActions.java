@@ -68,6 +68,12 @@ public final class XiniCodeActions implements CodeActionProvider {
     private final CheckedChanges checked = new CheckedChanges();
 
     /**
+     * Finds the mistakes that the changes repair.
+     */
+    @NotNull
+    private final XiniDiagnostics check;
+
+    /**
      * Receives a line for each place in the code where a change failed.
      */
     @NotNull
@@ -84,10 +90,12 @@ public final class XiniCodeActions implements CodeActionProvider {
      *
      * @param including looks into the closed files that can include the document
      * @param clock the clock that limits the checks of a request, in nanoseconds
+     * @param check finds the mistakes of the documents, for which the changes are
      * @throws NullPointerException if an argument is {@code null}
      */
-    public XiniCodeActions(@NotNull final IncludingTexts including, @NotNull final LongSupplier clock) {
-        this(including, clock, line -> System.err.println(line));
+    public XiniCodeActions(@NotNull final IncludingTexts including, @NotNull final LongSupplier clock,
+                           @NotNull final XiniDiagnostics check) {
+        this(including, clock, check, line -> System.err.println(line));
     }
 
     /**
@@ -95,13 +103,15 @@ public final class XiniCodeActions implements CodeActionProvider {
      *
      * @param including looks into the closed files that can include the document
      * @param clock the clock that limits the checks of a request, in nanoseconds
+     * @param check finds the mistakes of the documents, for which the changes are
      * @param log receives a line for each place in the code where a change failed; what it throws ends the request
      * @throws NullPointerException if an argument is {@code null}
      */
     public XiniCodeActions(@NotNull final IncludingTexts including, @NotNull final LongSupplier clock,
-                           @NotNull final Consumer<String> log) {
+                           @NotNull final XiniDiagnostics check, @NotNull final Consumer<String> log) {
         this.including = Objects.requireNonNull(including, "including");
         this.clock = Objects.requireNonNull(clock, "clock");
+        this.check = Objects.requireNonNull(check, "check");
         this.log = Objects.requireNonNull(log, "log");
     }
 
@@ -147,7 +157,8 @@ public final class XiniCodeActions implements CodeActionProvider {
                 });
                 actions.addAll(guard.all(() -> ProvenActions.actions(current, proof, shown)));
                 final List<CodeAction> repairs = guard.all(
-                        () -> MistakeActions.actions(current, proof, this.including, shown));
+                        () -> MistakeActions.actions(current, proof, this.including, shown,
+                                this.check.isMarking()));
                 // with its enum the variant is what was meant, and without a use its name only looks like a variable
                 actions.addAll(0, repairs.stream().filter(MistakeActions::isVariant).toList());
                 actions.addAll(repairs.stream().filter(repair -> !MistakeActions.isVariant(repair)).toList());

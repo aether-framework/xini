@@ -28,6 +28,7 @@ import de.splatgames.aether.nodes.lex.TokenFlags;
 import de.splatgames.aether.nodes.lex.TokenInput;
 import de.splatgames.aether.nodes.parse.Parser;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.xini.syntax.diagnostic.ExpectedTexts;
 import de.splatgames.aether.xini.syntax.diagnostic.MissingPieces;
 import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniPathSyntaxCodes;
@@ -428,12 +429,11 @@ final class LineContext {
             }
             final String found = this.kindAt(this.index()).kind().display();
             this.report(XiniSyntaxCodes.EXPECTED_TOKEN,
-                    XiniSyntaxCodes.EXPECTED_TOKEN.message(
-                            Arg.text("expected", expected), Arg.text("found", found)), this.span(this.index()));
+                    ExpectedTexts.expected(XiniSyntaxCodes.EXPECTED_TOKEN, expected, found),
+                    this.span(this.index()));
         } else {
             this.report(XiniSyntaxCodes.EXPECTED_TOKEN,
-                    XiniSyntaxCodes.EXPECTED_TOKEN.message(
-                            Arg.text("expected", expected), Arg.text("found", "the end of the line")),
+                    ExpectedTexts.expected(XiniSyntaxCodes.EXPECTED_TOKEN, expected, "the end of the line"),
                     this.parser.insertionSpan());
         }
     }

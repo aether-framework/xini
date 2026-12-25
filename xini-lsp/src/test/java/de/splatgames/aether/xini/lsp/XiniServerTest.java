@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.xini.lsp;
 
+import de.splatgames.aether.nodes.json.Json;
 import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionParams;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspContentChange;
 import de.splatgames.aether.nodes.lsp.protocol.symbol.LspDocumentSymbolParams;
@@ -25,15 +26,19 @@ import de.splatgames.aether.nodes.lsp.protocol.LspPosition;
 import de.splatgames.aether.nodes.lsp.protocol.diagnostic.LspPublishDiagnosticsParams;
 import de.splatgames.aether.nodes.lsp.protocol.structure.LspSelectionRangeParams;
 import de.splatgames.aether.nodes.lsp.protocol.semantic.LspSemanticTokensParams;
+import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspInitializeParams;
 import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspServerInfo;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentIdentifier;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentItem;
 import de.splatgames.aether.nodes.lsp.testing.ClientCapabilityPresets;
 import de.splatgames.aether.nodes.lsp.testing.LspTestClient;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -47,7 +52,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
 /**
- * Verifies server identity, lifecycle, synchronization and syntax protocol responses without naming JSON types.
+ * Verifies server identity, lifecycle, synchronization and syntax protocol responses.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -118,6 +123,31 @@ final class XiniServerTest {
             client.open(iniUri, "ini", "[plain]\nkey = value\n");
             assertThat(folding(client, iniUri)).isEqualTo("[{\"startLine\":0,\"endLine\":1}]");
             assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    /**
+     * Shows a value with a backquote to clients with different initialization options.
+     *
+     * @param options initialization options as JSON, or {@code null} for none
+     * @param message expected start of the message
+     */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', nullValues = "none", value = {
+            "none                           | `a`b` is a string",
+            "{\"markInnerBackquotes\":false}  | `a`b` is a string",
+            "{\"markInnerBackquotes\":\"yes\"} | `a`b` is a string",
+            "[true]                         | `a`b` is a string",
+            "{\"markInnerBackquotes\":true}   | `a`\u2060b` is a string"})
+    @DisplayName("server marks a backquote inside a value only for a client that asks for it")
+    void serverMarksBackquotesOnRequest(@Nullable final String options, @NotNull final String message) {
+        try (LspTestClient client = LspTestClient.start(XiniServer.builder(), Duration.ofSeconds(30))) {
+            client.initialize(new LspInitializeParams(null, null, null, null, ClientCapabilityPresets.vscodeLike(),
+                    options == null ? null : Json.parse(options), null, null));
+            client.open(URI, "xini", "#xini 1\nport: int = \"a`b\"\n");
+
+            assertThat(client.awaitDiagnostics(URI).diagnostics()).singleElement()
+                    .satisfies(diagnostic -> assertThat(diagnostic.message()).startsWith(message));
         }
     }
 

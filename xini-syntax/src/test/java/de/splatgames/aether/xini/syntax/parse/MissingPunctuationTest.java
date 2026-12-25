@@ -111,7 +111,77 @@ final class MissingPunctuationTest {
                 ScriptParseSupport.parse("script { const S: int = 1 const T: int = 2; }\n");
 
         assertThat(parsed.diagnostics()).containsExactly("XINI2100@26..31");
-        assertThat(parsed.reported().getFirst().message().toPlainString()).isEqualTo("expected `;`, found `const`");
+        assertThat(parsed.reported().getFirst().message().toPlainString()).isEqualTo("missing `;` before `const`");
+    }
+
+    /**
+     * Checks that a mark is only called missing where adding it helps, and not where a wrong mark stands instead.
+     *
+     * @param source source with the error
+     * @param message message of the first error
+     */
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '~', textBlock = """
+            fn f(x: int) -> int { match x { 1 -> 2 } }  ~ expected `=>`, found `->`
+            fn f(x: int) -> int { match x { 1: 2 } }    ~ expected `=>`, found `:`
+            fn f(x: int) -> int { match x { 1 2 } }     ~ missing `=>` before the integer
+            use a.b.C;                                  ~ expected a module path, found a name
+            use a::b::C;                                ~ expected `;`, found `::`
+            enum D (A, B)                               ~ expected `{`, found `(`
+            struct P (a: int)                           ~ expected `{`, found `(`
+            struct P { a = int }                        ~ expected `:`, found `=`
+            struct P { a int }                          ~ missing `:` before the name
+            const M: int == 5;                          ~ expected `=`, found `==`
+            const M: int 5;                             ~ missing `=` before the integer
+            const M: int = 5,                           ~ expected `;`, found `,`
+            const M:: int = 5;                          ~ expected `:`, found `::`
+            fn f() { let x == 5; }                      ~ expected `=`, found `==`
+            fn f() { let x: int += 5; }                 ~ expected `=`, found `+=`
+            fn f() { let x 5; }                         ~ missing `=` before the integer
+            type Z == string;                           ~ expected `=`, found `==`
+            type Z: string;                             ~ expected `=`, found `:`
+            type Z string;                              ~ missing `=` before the name
+            extern fn f() -> int = 1;                   ~ expected `;`, found `=`
+            fn f[int](x: int) -> int = 1;               ~ expected `(`, found `[`
+            const M: int (5);                           ~ missing `=` before `(`
+            fn f() { let x -5; }                        ~ missing `=` before `-`
+            enum D|(A, B)                               ~ expected `{`, found `(`
+            fn f() -> int { g()|5 }                     ~ missing `;` at the end of the line
+            use a::b|::C;                               ~ expected `;`, found `::`
+            const M: int|== 5;                          ~ expected `=`, found `==`
+            fn f(x: int) -> int { match x { 1|-> 2 } }  ~ expected `=>`, found `->`
+            fn f(x: (int,)) { }                         ~ expected a second element type, found `)`
+            fn f(x: fn(int) -> ) { }                    ~ expected a type, found `)`
+            const M: int = 1 +                          ~ expected an expression, found the end of the script
+            """)
+    @DisplayName("a wrong mark is named and not taken for a missing one")
+    void namesTheWrongMark(@NotNull final String source, @NotNull final String message) {
+        final ScriptParseSupport.Parsed parsed = ScriptParseSupport.parse(
+                "script { " + source.replace('|', '\n') + " }\n");
+
+        assertThat(parsed.reported()).isNotEmpty();
+        assertThat(parsed.reported()).extracting(found -> found.message().toPlainString())
+                .noneMatch(text -> text.startsWith("missing") && !text.equals(message));
+        assertThat(parsed.reported().getFirst().message().toPlainString()).isEqualTo(message);
+    }
+
+    /**
+     * Checks the same for the mark between a key and its value.
+     *
+     * @param source line with the error
+     * @param message message of the first error
+     */
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '~', textBlock = """
+            a,b: int = 5 ~ expected `:` or `=`, found `,`
+            a.b c = 1    ~ missing `:` or `=` before the key
+            """)
+    @DisplayName("a wrong mark behind a key is named")
+    void namesTheWrongMarkBehindAKey(@NotNull final String source, @NotNull final String message) {
+        final ScriptParseSupport.Parsed parsed = ScriptParseSupport.parse("#xini 1\n" + source + "\n");
+
+        assertThat(parsed.reported()).isNotEmpty();
+        assertThat(parsed.reported().getFirst().message().toPlainString()).isEqualTo(message);
     }
 
     /**

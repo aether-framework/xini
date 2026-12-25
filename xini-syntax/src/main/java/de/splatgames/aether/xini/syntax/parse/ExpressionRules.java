@@ -30,6 +30,7 @@ import de.splatgames.aether.nodes.parse.grammar.OperatorTable;
 import de.splatgames.aether.nodes.parse.grammar.ParserBase;
 import de.splatgames.aether.nodes.parse.grammar.Pratt;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.xini.syntax.diagnostic.ExpectedTexts;
 import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniPreprocessSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
@@ -431,7 +432,8 @@ final class ExpressionRules extends ParserBase<XiniKind> {
                         kind == XiniKind.EQUALS ? "equality is written `==`" : null);
             } else {
                 this.invalid(this.line.span(this.line.index()),
-                        "expected an operator or the end of the line, found " + kind.kind().display(),
+                        "expected an operator or the end of the line, found "
+                                + ExpectedTexts.phrase(kind.kind().display()),
                         "to keep this line as a comment, write `# ...` or `; ...`");
             }
             do {
@@ -2258,7 +2260,8 @@ final class ExpressionRules extends ParserBase<XiniKind> {
      */
     @NotNull
     private CompletedMarker unexpectedOperand(final int index, @NotNull final XiniKind kind) {
-        this.invalid(this.line.span(index), "expected an operand, found " + kind.kind().display(), null);
+        this.invalid(this.line.span(index), "expected an operand, found " + ExpectedTexts.phrase(kind.kind().display()),
+                null);
         return this.complete(this.open(), XiniKind.ERROR);
     }
 

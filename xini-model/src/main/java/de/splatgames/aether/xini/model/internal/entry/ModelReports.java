@@ -17,7 +17,10 @@
 package de.splatgames.aether.xini.model.internal.entry;
 
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.Note;
+import de.splatgames.aether.nodes.diagnostic.NoteKind;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.diagnostic.message.MessageTemplate;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
 import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.source.ResourceId;
@@ -43,6 +46,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.nio.charset.Charset;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -404,6 +408,26 @@ public final class ModelReports {
             }
         }
         return -1;
+    }
+
+    /**
+     * Builds a note whose names and values can hold a backquote, as a quoted key or a file name can.
+     *
+     * <p>A name written into the text of a note cannot be told from the text; an argument stays apart from it.
+     *
+     * @param kind kind of the note
+     * @param template text with a placeholder for each argument
+     * @param arguments the names and values
+     * @return the note
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if the arguments do not fit the template
+     * @since 0.2.0
+     */
+    @NotNull
+    public static Note note(@NotNull final NoteKind kind, @NotNull final String template,
+                            @NotNull final Arg... arguments) {
+        return Note.of(Objects.requireNonNull(kind, "kind"),
+                MessageTemplate.of(Objects.requireNonNull(template, "template")).bind(arguments), List.of());
     }
 
     /**

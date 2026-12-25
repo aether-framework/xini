@@ -1,4 +1,4 @@
-error[XINI0031]: expected `:` or `=`, found key
+error[XINI0031]: missing `:` or `=` before the key
  --> mem:/input.xini:2:5
   |
 2 | a.b c = 1

@@ -46,6 +46,8 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.time.Duration;
 import java.util.List;
@@ -124,6 +126,44 @@ final class XiniDiagnosticsTest {
                     XiniLanguageFeatures.create(), each)) {
                 assertThat(diagnostics(fixture)).extracting(XiniDiagnosticsTest::code).containsExactly("XINI1417");
             }
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '#', ignoreLeadingAndTrailingWhitespace = false, value = {
+            "8080 |`8080 ` is a string, but `sp` needs `int`",
+            "a`b|`a`\u2060b` is a string, but `sp` needs `int`",
+            "a ` b|`a `\u2060 b` is a string, but `sp` needs `int`",
+            "`|``\u2060` is a string, but `sp` needs `int`",
+            "0123456789012345678901234567890123456789012345678901234567`8`0|"
+                    + "`0123456789012345678901234567890123456789012345678901234567`\u20608...` is a string, "
+                    + "but `sp` needs `int`"})
+    @DisplayName("a backquote inside a value is told from one that ends it for a client that asks for it only")
+    void backquotesInValues(@NotNull final String value, @NotNull final String message) {
+        final String text = "#xini 1\nsp: int = \"" + value + "\"\n";
+        final LanguageFeatures asking = XiniLanguageFeatures.builder(XiniParseOptions.defaults())
+                .diagnostics(XiniDiagnostics.marking(() -> true))
+                .build();
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text, asking, new MapFileLoader())) {
+            assertThat(only(diagnostics(fixture)).diagnostic().message().toPlainString()).isEqualTo(message);
+        }
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text, XiniLanguageFeatures.create(),
+                new MapFileLoader())) {
+            assertThat(only(diagnostics(fixture)).diagnostic().message().toPlainString())
+                    .isEqualTo(message.replace("\u2060", ""));
+        }
+    }
+
+    @Test
+    @DisplayName("a backquote inside a key is marked in a note as well")
+    void backquotesInNotes() {
+        final String text = "#xini 1\nunit Ticks { t = 1 }\n\"a`b\" = 40t\n";
+        final LanguageFeatures asking = XiniLanguageFeatures.builder(XiniParseOptions.defaults())
+                .diagnostics(XiniDiagnostics.marking(() -> true))
+                .build();
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text, asking, new MapFileLoader())) {
+            assertThat(only(diagnostics(fixture)).diagnostic().notes()).extracting(note -> note.message()
+                    .toPlainString()).containsExactly("declare `a`\u2060b: Ticks`");
         }
     }
 

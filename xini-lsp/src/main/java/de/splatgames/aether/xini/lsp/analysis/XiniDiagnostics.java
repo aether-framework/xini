@@ -37,6 +37,7 @@ import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes;
 import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -47,6 +48,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 
 /**
  * Publishes the diagnostics of the XINI model for an open editor document.
@@ -82,7 +84,7 @@ import java.util.Set;
  * the context's cancellation every 1,024 diagnostics.
  *
  * <h2>Thread safety</h2>
- * Stateless and thread-safe; all state of a call lives in its load.
+ * Thread-safe, and without a state of its own; all state of a call lives in its load.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -91,10 +93,10 @@ import java.util.Set;
 public final class XiniDiagnostics implements DiagnosticsProvider {
 
     /**
-     * The shared stateless provider.
+     * The shared stateless provider, whose messages hold nothing but what they say.
      */
     @NotNull
-    public static final XiniDiagnostics INSTANCE = new XiniDiagnostics();
+    public static final XiniDiagnostics INSTANCE = new XiniDiagnostics(() -> false);
 
     /**
      * Largest number of diagnostics one check publishes, inactive hints included, before the {@code XINI7201} that
@@ -111,9 +113,47 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
     private static final int POLL_INTERVAL = 1_024;
 
     /**
-     * Prevents construction outside the shared instance.
+     * Tells whether the client asks for a mark behind a backquote inside a name or a value.
+     *
+     * @since 0.2.0
      */
-    private XiniDiagnostics() {
+    @NotNull
+    private final BooleanSupplier marks;
+
+    /**
+     * Creates a provider.
+     *
+     * @param marks tells whether the client asks for the marks
+     */
+    private XiniDiagnostics(@NotNull final BooleanSupplier marks) {
+        this.marks = marks;
+    }
+
+    /**
+     * Creates the provider of a server whose client may ask for marks in the messages.
+     *
+     * <p>A name or a value stands between backquotes in a message. A marked message has the invisible character
+     * U+2060 behind each backquote that is part of the name or the value.
+     *
+     * @param marks tells whether the client asks for them; the answer must not change after the first check
+     * @return the provider
+     * @throws NullPointerException if {@code marks} is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    @Contract("_ -> new")
+    public static XiniDiagnostics marking(@NotNull final BooleanSupplier marks) {
+        return new XiniDiagnostics(Objects.requireNonNull(marks, "marks"));
+    }
+
+    /**
+     * Reports whether the messages of this provider have the marks.
+     *
+     * @return whether the client asks for them
+     * @since 0.2.0
+     */
+    boolean isMarking() {
+        return this.marks.getAsBoolean();
     }
 
     /**
@@ -143,6 +183,7 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
         }
         final List<Diagnostic> shown = new ArrayList<>();
         final Set<String> greyed = new HashSet<>();
+        final boolean isMarked = this.isMarking();
         final boolean isUnread;
         // the requests at the document go on with this load
         try (XiniEditorLoad load = XiniEditorLoad.openShared(context, context.path())) {
@@ -155,7 +196,7 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
                     // a script that is not read may hold the use, or an error that leaves the use open
                     continue;
                 }
-                final Diagnostic translated = HostDiagnostics.translate(diagnostic, load);
+                final Diagnostic translated = HostDiagnostics.translate(diagnostic, load, isMarked);
                 shown.add(translated);
                 greyed.add(place(translated));
             }
@@ -167,7 +208,7 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
                     if (diagnostic.code() != XiniLspCodes.INACTIVE_BRANCH
                             && (isUnused(diagnostic) || diagnostic.code() == XiniLspCodes.REDUNDANT_VARIABLE
                             || diagnostic.tags().contains(DiagnosticTag.UNNECESSARY))) {
-                        final Diagnostic translated = HostDiagnostics.translate(diagnostic, help);
+                        final Diagnostic translated = HostDiagnostics.translate(diagnostic, help, isMarked);
                         if (greyed.add(place(translated))) {
                             shown.add(translated);
                         }

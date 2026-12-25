@@ -469,7 +469,8 @@ public final class ModelProviders {
         final FileEntries entries = EntryReader.read(key, document, options, protection, context.diagnostics(),
                 context.cancellation(), scripts.retainsScriptText(), scripts.runsScripts(),
                 MessageMasking.masks(context, key.load()), active, steps, header.versionMinor(),
-                () -> context.get(XiniModelQueries.ANNOTATION_NAMES, key));
+                () -> context.get(XiniModelQueries.ANNOTATION_NAMES, key),
+                (module, name) -> exportsType(context, key, module, name));
         if (document.level() == XiniLevel.XINI && !scripts.runsScripts()) {
             // the entries say which values are secret, and the warning does not point into one
             final ScriptForms.Count forms = ScriptForms.count(

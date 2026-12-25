@@ -31,6 +31,7 @@ import com.intellij.platform.backend.navigation.NavigationRequest;
 import com.intellij.platform.backend.navigation.NavigationTarget;
 import com.intellij.platform.backend.presentation.TargetPresentation;
 import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiFile;
 import de.splatgames.aether.xini.intellij.lang.XiniPsiFile;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -70,9 +71,29 @@ public final class XiniUses implements ImplicitReferenceProvider {
     @Override
     @Nullable
     public PsiSymbolReference getImplicitReference(@NotNull final PsiElement element, final int offset) {
-        if (!(element instanceof final XiniPsiFile file)) {
-            return null;
-        }
+        return element instanceof final XiniPsiFile file ? use(file, offset) : null;
+    }
+
+    /**
+     * Returns whether the platform finds the use of a name at an offset, whose documentation it then shows by itself.
+     *
+     * @param file file of the editor
+     * @param offset offset in the file
+     * @return whether the name leads to a declaration elsewhere
+     */
+    static boolean isUse(@NotNull final PsiFile file, final int offset) {
+        return file instanceof final XiniPsiFile own && use(own, offset) != null;
+    }
+
+    /**
+     * Finds the use of a name.
+     *
+     * @param file the file
+     * @param offset offset in the file
+     * @return the use, or {@code null} for the declaration of a name and for everything without one
+     */
+    @Nullable
+    private static Use use(@NotNull final XiniPsiFile file, final int offset) {
         final PsiElement word = file.findElementAt(offset);
         final VirtualFile shown = file.getOriginalFile().getVirtualFile();
         if (shown == null || word == null || !isWord(word.getText())) {

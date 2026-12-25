@@ -25,6 +25,7 @@ import de.splatgames.aether.nodes.parse.Marker;
 import de.splatgames.aether.nodes.parse.NestingScope;
 import de.splatgames.aether.nodes.parse.Parser;
 import de.splatgames.aether.nodes.parse.grammar.ParserBase;
+import de.splatgames.aether.xini.syntax.diagnostic.ExpectedTexts;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniValueSyntaxCodes;
@@ -296,8 +297,7 @@ final class ValueRules extends ParserBase<XiniKind> {
                 final Marker error = this.open();
                 if (!this.line.flagged()) {
                     this.line.report(XiniSyntaxCodes.EXPECTED_TOKEN,
-                            XiniSyntaxCodes.EXPECTED_TOKEN.message(
-                                    Arg.text("expected", expected), Arg.text("found", kind.kind().display())),
+                            ExpectedTexts.expected(XiniSyntaxCodes.EXPECTED_TOKEN, expected, kind.kind().display()),
                             this.line.span(this.line.index()));
                 }
                 this.bump();
@@ -317,8 +317,7 @@ final class ValueRules extends ParserBase<XiniKind> {
         final XiniKind kind = this.current();
         if (!this.line.flagged()) {
             this.line.report(XiniSyntaxCodes.EXPECTED_TOKEN,
-                    XiniSyntaxCodes.EXPECTED_TOKEN.message(
-                            Arg.text("expected", "a key"), Arg.text("found", kind.kind().display())),
+                    ExpectedTexts.expected(XiniSyntaxCodes.EXPECTED_TOKEN, "a key", kind.kind().display()),
                     this.line.span(this.line.index()));
         }
         if (kind == XiniKind.L_BRACKET || kind == XiniKind.L_BRACE) {
@@ -345,8 +344,7 @@ final class ValueRules extends ParserBase<XiniKind> {
         if (kind == XiniKind.BARE_VALUE && delimiterFollows) {
             if (!this.line.flagged() && !NameShape.isBareName(this.line.text(this.line.index()))) {
                 this.line.report(XiniSyntaxCodes.EXPECTED_TOKEN,
-                        XiniSyntaxCodes.EXPECTED_TOKEN.message(
-                                Arg.text("expected", "a name or a quoted key"), Arg.text("found", "text")),
+                        ExpectedTexts.expected(XiniSyntaxCodes.EXPECTED_TOKEN, "a name or a quoted key", "text"),
                         this.line.span(this.line.index()));
                 final Marker error = this.open();
                 this.parser().bumpRemap(XiniKind.KEY_TEXT.kind());
@@ -375,8 +373,7 @@ final class ValueRules extends ParserBase<XiniKind> {
         if (value == XiniKind.COMMA || value == XiniKind.R_BRACKET || value == XiniKind.R_BRACE) {
             if (!this.line.flagged()) {
                 this.line.report(XiniSyntaxCodes.EXPECTED_TOKEN,
-                        XiniSyntaxCodes.EXPECTED_TOKEN.message(
-                                Arg.text("expected", "a value"), Arg.text("found", value.kind().display())),
+                        ExpectedTexts.expected(XiniSyntaxCodes.EXPECTED_TOKEN, "a value", value.kind().display()),
                         this.line.span(this.line.index()));
             }
         } else {

@@ -137,9 +137,9 @@
     </chapter>
     <chapter title="XINI0031: unexpected token" id="XINI0031">
         <secondary-label ref="error"/>
-        <p>The parser found a token other than the token required by the configuration grammar. The location marks the first token that cannot belong to the expected form. Recovery retains the text so that later entries remain available.</p>
+        <p>Something unexpected stands at a place where the file format does not allow it, or a punctuation mark is missing before it. A message with "missing" names the mark that belongs before the marked place. Otherwise the message names what is expected there and what was found. Recovery retains the text so that later entries remain available.</p>
         <code-block lang="plain text"><![CDATA[a.b c = 1]]></code-block>
-        <p>Insert the expected token or remove the unexpected token. Check separators between path segments, keys, type annotations, and collection elements before changing a valid neighbouring token. A quoted path segment is required when a name contains punctuation that is not part of an identifier.</p>
+        <p>Add what is missing, or remove what does not belong there. Check separators between path segments, keys, type annotations, and collection elements before changing text beside them that is right. A quoted path segment is required when a name contains punctuation that is not part of an identifier.</p>
     </chapter>
     <chapter title="XINI0040: frontend limit exceeded" id="XINI0040">
         <secondary-label ref="error"/>

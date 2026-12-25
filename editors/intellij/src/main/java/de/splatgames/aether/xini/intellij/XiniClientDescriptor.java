@@ -39,6 +39,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
 
@@ -48,7 +49,7 @@ import java.util.function.Function;
  * <p>A file is served when its extension is {@code xini} or when the user mapped its name to the XINI file type. The
  * association is looked up by file name: {@code VirtualFile.getFileType()} may read file content to detect a type,
  * which the platform's support query must not do. The default descriptor supplies standard-I/O communication, the
- * language identifier {@code xini}, standard initialization and the platform's normal feature
+ * language identifier {@code xini} and the platform's normal feature
  * handling; the one customization colours the server's {@code unit} token type like an enum constant.
  *
  * <p>Instances carry the immutable project roots held by the platform descriptor, the extension-provided plugin
@@ -225,6 +226,20 @@ final class XiniClientDescriptor extends ProjectWideLspClientDescriptor {
     @NotNull
     public Class<XiniOverridesServer> getLsp4jServerClass() {
         return XiniOverridesServer.class;
+    }
+
+    /**
+     * Asks the server for marks in its messages, by which a name or a value may hold a backquote.
+     *
+     * <p>The marks are invisible characters. {@link XiniOverridesServer.Problems} takes them out of every text that the
+     * IDE shows.
+     *
+     * @return the initialization options of the server
+     */
+    @Override
+    @NotNull
+    public Object createInitializationOptions() {
+        return Map.of("markInnerBackquotes", true);
     }
 
     /**

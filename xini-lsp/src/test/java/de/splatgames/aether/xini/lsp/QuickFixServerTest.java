@@ -1165,6 +1165,10 @@ final class QuickFixServerTest {
                 new Fix("Change type to 'string'", false, "port: int = <|>many\n", "port: string = many\n"),
                 new Fix("Change type to 'double'", false, "size: int = <|>1.5\n", "size: double = 1.5\n"),
                 new Fix("Change type to 'boolean'", false, "loud: int = <|>true\n", "loud: boolean = true\n"),
+                new Fix("Change type to 'string'", false, "loud: bool = <|>\"ja\"\n", "loud: string = \"ja\"\n"),
+                new Fix("Change type to 'long'", false, "size: i32 = <|>3000000000\n", "size: long = 3000000000\n"),
+                new Fix("Change to 'true'", false, "loud: bool = <|>\"true\"\n", "loud: bool = true\n"),
+                new Fix("Change to '80'", false, "port: i32 = <|>\"80\"\n", "port: i32 = 80\n"),
                 new Fix("Remove arm that never runs", false,
                         "a = ${ match 1 { 1 => 2, _ => 3, <|>4 => 5 } }\n", "a = ${ match 1 { 1 => 2, _ => 3 } }\n"),
                 new Fix("Remove second 'port'", false, "port = 1\n<|>port = 2\nb = 3\n", "port = 1\nb = 3\n"),
@@ -1450,6 +1454,9 @@ final class QuickFixServerTest {
                 Arguments.of(HEAD + "a = ${ let n: int = <|>\"x\"; n + 1 }\n", "Change type"),
                 Arguments.of(HEAD + "a: int = <|>[1, 2]\n", "Change type"),
                 Arguments.of(HEAD + "a: int = <|>1.5\nscript { fn q() -> int = root.a; }\n", "Change type"),
+                // the invisible character is one of the text and not a mark of the server
+                Arguments.of(HEAD + "port = 1\ndeprecated(\"use `\u2060port`\") old = 2\na = ${ self.<|>old }\n",
+                        "Change to"),
                 Arguments.of(HEAD + "deprecated(\"use `gone`\") old = 2\na = ${ self.<|>old }\n", "Change to"),
                 Arguments.of(HEAD + "p = 1\nq = 1\ndeprecated(\"use `p` or `q`\") old = 2\na = ${ self.<|>old }\n",
                         "Change to"),
@@ -2742,7 +2749,7 @@ final class QuickFixServerTest {
         final LanguageFeatures features = XiniLanguageFeatures.builder(XiniParseOptions.defaults()).codeActions(
                 new XiniCodeActions((_, word, _) -> {
                     throw new IllegalStateException(word.pattern());
-                }, () -> 0L), Set.of(CodeActionKind.QUICK_FIX)).build();
+                }, () -> 0L, XiniDiagnostics.INSTANCE), Set.of(CodeActionKind.QUICK_FIX)).build();
         try (LspTestClient client = LspTestClient.start(XiniServer.builder(features), Duration.ofSeconds(20))) {
             client.initialize(ClientCapabilityPresets.vscodeLike());
             client.open(URI, "xini", text);
@@ -2980,7 +2987,8 @@ final class QuickFixServerTest {
     private static LanguageServer.Builder server(@NotNull final ClosedIncludingTexts including,
                                                  @NotNull final LongSupplier clock) {
         return XiniServer.builder(XiniLanguageFeatures.builder(XiniParseOptions.defaults()).codeActions(
-                new XiniCodeActions(including, clock, QuickFixServerTest::unexpected),
+                new XiniCodeActions(including, clock, XiniDiagnostics.INSTANCE,
+                        QuickFixServerTest::unexpected),
                 Set.of(CodeActionKind.QUICK_FIX, CodeActionKind.REFACTOR_REWRITE,
                         CodeActionKind.REFACTOR_INLINE)).build());
     }
@@ -2998,7 +3006,8 @@ final class QuickFixServerTest {
                     including.observe(context);
                     XiniDiagnostics.INSTANCE.diagnostics(context, diagnostics);
                 })
-                .codeActions(new XiniCodeActions(including, () -> 0L, QuickFixServerTest::unexpected),
+                .codeActions(new XiniCodeActions(including, () -> 0L, XiniDiagnostics.INSTANCE,
+                        QuickFixServerTest::unexpected),
                         Set.of(CodeActionKind.QUICK_FIX, CodeActionKind.REFACTOR_REWRITE,
                         CodeActionKind.REFACTOR_INLINE)).build());
     }

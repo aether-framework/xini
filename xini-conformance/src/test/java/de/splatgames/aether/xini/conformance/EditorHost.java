@@ -44,6 +44,7 @@ import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.xini.lsp.XiniLanguageFeatures;
 import de.splatgames.aether.xini.lsp.analysis.XiniCodeActions;
+import de.splatgames.aether.xini.lsp.analysis.XiniDiagnostics;
 import de.splatgames.aether.xini.lsp.navigation.ClosedIncludingTexts;
 import de.splatgames.aether.xini.syntax.XiniParseOptions;
 import org.jetbrains.annotations.NotNull;
@@ -103,7 +104,8 @@ final class EditorHost implements AutoCloseable {
     @NotNull
     static LanguageFeatures features() {
         return XiniLanguageFeatures.builder(XiniParseOptions.defaults())
-                .codeActions(new XiniCodeActions(new ClosedIncludingTexts(Runnable::run, () -> 0L), () -> 0L, line -> {
+                .codeActions(new XiniCodeActions(new ClosedIncludingTexts(Runnable::run, () -> 0L), () -> 0L,
+                        XiniDiagnostics.INSTANCE, line -> {
                     throw new AssertionError(line);
                 }), Set.of(CodeActionKind.QUICK_FIX, CodeActionKind.REFACTOR_REWRITE, CodeActionKind.REFACTOR_INLINE))
                 .build();

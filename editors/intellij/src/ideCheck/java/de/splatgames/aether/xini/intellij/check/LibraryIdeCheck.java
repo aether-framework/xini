@@ -752,8 +752,9 @@ public final class LibraryIdeCheck implements ApplicationStarter {
                 target.getContainingFile().getVirtualFile()) && target.getTextOffset() == name), target);
         this.expect("white space leads nowhere", read(() -> file.findReferenceAt(use - 1)) == null, use - 1);
 
-        final String documentation = documentation(file, use + 1);
-        this.expect("int has documentation", documentation.contains("int"), documentation);
+        final List<String> documentation = pages(file, use + 1);
+        this.expect("int has one page of documentation", documentation.size() == 1
+                && documentation.getFirst().contains("int"), documentation);
         final int folds = folds(file, editor.getDocument());
         this.expect("the text can be folded", folds > 0, folds);
         final List<String> outline = StructureChecks.outlineOf(file, editor);
@@ -1553,6 +1554,28 @@ public final class LibraryIdeCheck implements ApplicationStarter {
                 }
             }
             return colours;
+        });
+    }
+
+    /**
+     * Returns all pages of documentation the IDE shows for an offset.
+     *
+     * @param file file of the editor
+     * @param offset offset in the file
+     * @return the pages of all providers
+     * @throws Exception if the IDE cannot answer
+     */
+    @NotNull
+    static List<String> pages(@NotNull final PsiFile file, final int offset) throws Exception {
+        return read(() -> {
+            final List<String> pages = new ArrayList<>();
+            for (final DocumentationTargetProvider provider : DocumentationTargetProvider.EP_NAME.getExtensionList()) {
+                for (final DocumentationTarget target : provider.documentationTargets(file, offset)) {
+                    pages.add(target.getClass().getSimpleName() + " of " + provider.getClass().getSimpleName() + ": "
+                            + target.computeDocumentation());
+                }
+            }
+            return pages;
         });
     }
 
