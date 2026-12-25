@@ -56,12 +56,6 @@ public final class XiniInlineDocumentation implements InlineDocumentationProvide
     private static final String MARKER = ".xini-library";
 
     /**
-     * Directory of the module whose files all share the version in its {@code module.xini}.
-     */
-    @NotNull
-    private static final String PRELUDE = "prelude";
-
-    /**
      * Greatest number of directories above a file that are searched for the mark.
      */
     private static final int MAX_PARENTS = 64;
@@ -138,13 +132,12 @@ public final class XiniInlineDocumentation implements InlineDocumentationProvide
         dependencies.add(file);
         dependencies.add(VirtualFileManager.VFS_STRUCTURE_MODIFICATIONS);
         String inherited = null;
-        if (address != null && address.startsWith("xini:" + PRELUDE + "/")) {
-            final String module = XiniLibrary.text("xini:" + PRELUDE + "/module");
+        if (address != null && address.indexOf('/') >= 0) {
+            final String module = XiniLibrary.text(address.substring(0, address.indexOf('/')) + "/module");
             inherited = module == null ? null : XiniDocComments.version(module);
         } else if (root != null) {
-            final VirtualFile prelude = root.findChild(PRELUDE);
-            final VirtualFile module = prelude == null || !isBelow(opened, prelude) ? null
-                    : prelude.findChild("module.xini");
+            final VirtualFile folder = moduleFolder(opened, root);
+            final VirtualFile module = folder == null ? null : folder.findChild("module.xini");
             final PsiFile source = module == null ? null : PsiManager.getInstance(file.getProject()).findFile(module);
             if (source != null) {
                 inherited = XiniDocComments.version(source.getViewProvider().getContents());
@@ -183,21 +176,24 @@ public final class XiniInlineDocumentation implements InlineDocumentationProvide
     }
 
     /**
-     * Tests whether a file lies below a directory.
+     * Finds the folder of the module that a source file of the library belongs to. All files of the folder share the
+     * version in its {@code module.xini}.
      *
-     * @param file file to test
-     * @param directory directory
-     * @return whether one of the nearest parents of the file is the directory
+     * @param file source file
+     * @param root root of the sources
+     * @return the folder directly below the root that holds the file, or {@code null} when there is none
      */
-    private static boolean isBelow(@NotNull final VirtualFile file, @NotNull final VirtualFile directory) {
-        VirtualFile parent = file.getParent();
-        for (int step = 0; step < MAX_PARENTS && parent != null; step++) {
-            if (parent.equals(directory)) {
-                return true;
+    @Nullable
+    private static VirtualFile moduleFolder(@NotNull final VirtualFile file, @NotNull final VirtualFile root) {
+        VirtualFile folder = file.getParent();
+        for (int step = 0; step < MAX_PARENTS && folder != null; step++) {
+            final VirtualFile parent = folder.getParent();
+            if (root.equals(parent)) {
+                return folder;
             }
-            parent = parent.getParent();
+            folder = parent;
         }
-        return false;
+        return null;
     }
 
     /**

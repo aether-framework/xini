@@ -23,13 +23,13 @@ script {
     /// - `-30s`, with one sign in front that holds for all parts. `+30s` is the same as `30s`.
     /// - `n.s`, only in a script: the whole number `n`, of any integer type but `u64`, counted in a unit.
     ///
-    /// A script calculates with durations `a` and `b` and a `long` `n`:
+    /// A script calculates with durations `a` and `b` and a [long] `n`:
     ///
     /// - `a + b`, `a - b`, `-a` and the remainder `a % b` are durations.
     /// - `a * n`, `n * a` and `a / n` are durations. A division drops what is smaller than a nanosecond.
-    /// - `a / b` is a `long`: how many times `b` fits into `a`.
+    /// - `a / b` is a [long] that says how many times `b` fits into `a`.
     ///
-    /// An `int` from a key is first converted with `n.to<long>()`. There is no `a * 1.5`; write `a * 3 / 2`.
+    /// An [int] from a key is first converted with `n.to<long>()`. There is no `a * 1.5`; write `a * 3 / 2`.
     ///
     /// Durations are compared by their length, so `90min` equals `1h30min`. The range is about 292 years in each
     /// direction. A value beyond it does not load, and a calculation that leaves it traps with `XINI3001`. Dividing by
@@ -128,6 +128,7 @@ script {
         ///
         /// @return the number of nanoseconds, negative for a negative duration
         /// @see duration::as_millis
+        /// @see duration::as_seconds
         #[intrinsic]
         fn as_nanos(self) -> long;
 

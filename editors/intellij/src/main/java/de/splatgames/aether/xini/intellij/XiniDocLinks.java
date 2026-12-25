@@ -67,6 +67,14 @@ public final class XiniDocLinks implements DocumentationLinkHandler {
             Pattern.quote(SCHEME) + "([^#]{1,8192})#([0-9]{1,9}):([0-9]{1,9})");
 
     /**
+     * Link in a text whose address the server wrote: the file, the line and the column, both counted from 1. An address
+     * of the web is one that the text wrote itself.
+     */
+    @NotNull
+    private static final Pattern WRITTEN = Pattern.compile("<a href=\"(?!(?i:https?|mailto):)([^\"#]{1,8192})"
+            + "#L([1-9][0-9]{0,8}),([1-9][0-9]{0,8})\"");
+
+    /**
      * Creates the extension-point implementation.
      */
     public XiniDocLinks() {
@@ -107,6 +115,20 @@ public final class XiniDocLinks implements DocumentationLinkHandler {
     @NotNull
     static String address(@NotNull final XiniPage.Target target) {
         return SCHEME + target.uri() + "#" + target.line() + ":" + target.character();
+    }
+
+    /**
+     * Lets the links of a converted text that lead to a place in a file open its documentation.
+     *
+     * @param html the converted text
+     * @return the text, whose links to the web are unchanged
+     * @throws NullPointerException if {@code html} is {@code null}
+     */
+    @NotNull
+    static String inText(@NotNull final String html) {
+        return WRITTEN.matcher(Objects.requireNonNull(html, "html")).replaceAll(link -> Matcher.quoteReplacement(
+                "<a href=\"" + SCHEME + link.group(1) + "#" + (Integer.parseInt(link.group(2)) - 1) + ":"
+                        + (Integer.parseInt(link.group(3)) - 1) + "\""));
     }
 
     /**

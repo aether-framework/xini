@@ -26,10 +26,13 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Reads the documentation comments of a file from its syntax tree.
@@ -114,10 +117,38 @@ public final class FileDocs {
     @Contract(pure = true)
     public static LibraryDoc file(@NotNull final SyntaxTree tree) {
         final List<LibraryDocReader.Line> lines = new ArrayList<>();
+        read(Objects.requireNonNull(tree, "tree"), lines, new HashSet<>());
+        return lines.isEmpty() ? null : LibraryDocReader.read(lines);
+    }
+
+    /**
+     * Tells where the lines of the doc comment of a file begin.
+     *
+     * @param tree tree of the file
+     * @return the offsets of the {@code //!} marks of the lines that {@link #file(SyntaxTree)} reads
+     * @throws NullPointerException if {@code tree} is {@code null}
+     */
+    @NotNull
+    @Contract(pure = true)
+    public static @Unmodifiable Set<Integer> fileLines(@NotNull final SyntaxTree tree) {
+        final Set<Integer> starts = new HashSet<>();
+        read(Objects.requireNonNull(tree, "tree"), new ArrayList<>(), starts);
+        return Set.copyOf(starts);
+    }
+
+    /**
+     * Collects the lines of the doc comment of a file.
+     *
+     * @param tree tree of the file
+     * @param lines receives the lines for the reader
+     * @param starts receives the offsets of their marks
+     */
+    private static void read(@NotNull final SyntaxTree tree, @NotNull final List<LibraryDocReader.Line> lines,
+                             @NotNull final Set<Integer> starts) {
         boolean lineStart = true;
         boolean documented = false;
         int conditions = 0;
-        for (final SyntaxToken token : Objects.requireNonNull(tree, "tree").root().descendantTokens()) {
+        for (final SyntaxToken token : tree.root().descendantTokens()) {
             int offset = token.fullRange().start();
             for (final SyntaxTrivia trivia : token.leadingTrivia()) {
                 final int start = offset;
@@ -127,6 +158,7 @@ public final class FileDocs {
                 documented |= kind == XiniKind.DOC_LINE;
                 if (kind == XiniKind.INNER_DOC_LINE && !documented && conditions == 0) {
                     lines.add(line(trivia, start));
+                    starts.add(start);
                 }
             }
             if (lineStart && !XiniKindSets.DIRECTIVE_KEYWORDS.contains(token.kind())) {
@@ -143,7 +175,6 @@ public final class FileDocs {
                 lineStart |= XiniKind.of(trivia.kind()) == XiniKind.NEWLINE;
             }
         }
-        return lines.isEmpty() ? null : LibraryDocReader.read(lines);
     }
 
     /**

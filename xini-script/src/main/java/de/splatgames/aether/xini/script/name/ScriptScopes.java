@@ -942,6 +942,25 @@ public final class ScriptScopes {
         }
 
         /**
+         * Returns the item that the name stands for, directly or through an import.
+         *
+         * @return the item, or {@code null} when the lookup found none
+         * @since 0.2.0
+         */
+        @ApiStatus.Internal
+        @Nullable
+        public XiniSymbol.Item item() {
+            if (!(this.resolution instanceof final Resolution.Found<XiniSymbol> found)) {
+                return null;
+            }
+            return switch (found.symbol()) {
+                case final XiniSymbol.Item item -> item;
+                case final XiniSymbol.Import imported -> imported.target();
+                default -> null;
+            };
+        }
+
+        /**
          * Compares the resolution and route tier structurally.
          *
          * @param other candidate value

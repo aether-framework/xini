@@ -36,6 +36,7 @@ import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
+import de.splatgames.aether.xini.syntax.diagnostic.MissingPieces;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniDirectiveCodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.SectionView;
@@ -207,7 +208,8 @@ final class DirectiveSites {
         final DirectiveSites sites = new DirectiveSites(file, document.unit().id(), active, host, cancellation);
         for (final Diagnostic diagnostic : load.evaluator().accumulated(XiniModelQueries.ACTIVE_ITEMS,
                 new FileKey(load.key(), file), Accumulator.DIAGNOSTICS)) {
-            final Span anchor = diagnostic.anchorSpan();
+            // the editor places a forgotten sign at the end of its line
+            final Span anchor = MissingPieces.atLineEnd(diagnostic).anchorSpan();
             if (diagnostic.severity() == Severity.ERROR && anchor != null && anchor.unit().equals(sites.unit)) {
                 sites.refused.add(anchor.start());
             }

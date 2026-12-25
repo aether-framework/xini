@@ -921,6 +921,17 @@ final class RenamePaths {
                     this.place(site.nameSpan(), true);
                 }
             }
+            for (final Site site : RenamePaths.this.load.mentions(this.file)) {
+                this.poll();
+                final XiniPath named = switch (site) {
+                    case final Site.KeyRead read -> read.target().path();
+                    case final Site.SectionRead read -> read.target().path();
+                    default -> null;
+                };
+                if (RenamePaths.this.path.equals(named) && this.isMeant(site)) {
+                    this.place(site.nameSpan(), true);
+                }
+            }
             this.scripts(known, sections);
             this.broken(known);
         }

@@ -25,8 +25,8 @@ import java.util.Objects;
 /**
  * One text of a library module.
  *
- * <p>A module of one topic is a single part, and the identity of that part is the identity of the module, such as
- * {@code xini:clock}. A module of several parts adds the path of the part, such as
+ * <p>A module is a folder of parts. The part {@code module} describes the module, the others hold its declarations. The
+ * identity of a part is the id of the module and the path of the part, such as {@code xini:clock/time} and
  * {@code xini:prelude/collections/list}. Immutable and thread-safe.
  *
  * @param resource identity of the part, with the scheme {@code xini}

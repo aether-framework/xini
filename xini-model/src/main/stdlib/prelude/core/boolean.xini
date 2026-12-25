@@ -10,7 +10,7 @@
 script {
     /// A truth value, `true` or `false`.
     ///
-    /// Most files write its short name [bool]; messages and `type_name` say `boolean`.
+    /// Most files write its short name [bool]; messages and [Any::type_name] say `boolean`.
     ///
     /// Only `true` and `false` in lower case are truth values. `yes`, `no`, `on`, `off`, `1` and `True` are not, and at
     /// a key that is declared `bool` they are the error `XINI1102`. Without a declared type `yes` is a text, which no
@@ -27,8 +27,8 @@ script {
     /// `&&` binds tighter than `||`. `&`, `|` and `^` are for the bits of integers and not defined here.
     ///
     /// A `bool` has no order, so [min()] and a sorted list refuse it, and [numeric::to] does not make a number of it:
-    /// write `if on { 1 } else { 0 }`. [string::parse] reads `true` and `false` from a text, and `to_string` writes
-    /// them.
+    /// write `if on { 1 } else { 0 }`. [string::parse] reads `true` and `false` from a text, and [Any::to_string]
+    /// writes them.
     ///
     /// ```xini
     /// #xini 1
@@ -51,7 +51,7 @@ script {
     #[intrinsic]
     pub type boolean;
 
-    /// The short name of `boolean`; both names mean the same type.
+    /// The short name of [boolean]; both names mean the same type.
     ///
     /// It is the usual spelling: `tls: bool = true`. The page of [boolean] says what is true, how `&&`, `||` and `!`
     /// work and what is no truth value.

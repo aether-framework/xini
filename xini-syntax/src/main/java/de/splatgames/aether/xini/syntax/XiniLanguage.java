@@ -32,6 +32,7 @@ import de.splatgames.aether.nodes.source.SourceUnit;
 import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.nodes.syntax.SyntaxTree;
 import de.splatgames.aether.nodes.syntax.TriviaPolicy;
+import de.splatgames.aether.xini.syntax.diagnostic.MissingPieces;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniDirectiveCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniDocSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniModifierSyntaxCodes;
@@ -520,7 +521,8 @@ public final class XiniLanguage {
                 this.language.parseOptions().maxEvents(), rewritten, cancellation);
         final DiagnosticList diagnostics = RecoveryReports.settle(
                 rewritten.finish().sortedByLocation(), unit, tokens, cancellation);
-        return new XiniParse(this, unit, tree, diagnostics, status);
+        return new XiniParse(this, unit, tree,
+                MissingPieces.placed(diagnostics, unit.text().asString(), cancellation), status);
     }
 
     /**

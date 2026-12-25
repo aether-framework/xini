@@ -20,18 +20,28 @@ import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.highlight.HighlightKind;
 import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
 import de.splatgames.aether.nodes.source.ResourceId;
+import de.splatgames.aether.nodes.source.SourceUnit;
+import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.nodes.source.text.TextRange;
+import de.splatgames.aether.nodes.syntax.SyntaxNode;
+import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.lsp.internal.DocPage;
 import de.splatgames.aether.xini.model.library.LibraryPart;
 import de.splatgames.aether.xini.model.library.LibraryTexts;
 import de.splatgames.aether.xini.script.type.BuiltinDeclaration;
 import de.splatgames.aether.xini.script.type.BuiltinSignature;
 import de.splatgames.aether.xini.script.type.BuiltinSignatures;
+import de.splatgames.aether.xini.script.type.CapabilityFunction;
+import de.splatgames.aether.xini.syntax.XiniLanguage;
+import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import de.splatgames.aether.xini.syntax.view.script.declaration.FnDeclView;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
+import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -62,6 +72,12 @@ final class ShippedLibrary implements LibraryNames {
     private static final @Unmodifiable Map<Place, BuiltinSignature> SIGNATURES = BuiltinSignatures.standard()
             .all().stream().collect(Collectors.toUnmodifiableMap(
                     signature -> Place.of(signature.declaration()), Function.identity()));
+
+    /**
+     * The functions outside every type by the address of their text and their name, for each text that was asked for.
+     */
+    @NotNull
+    private static final Map<ResourceId, Map<String, BuiltinDeclaration>> FUNCTIONS = new ConcurrentHashMap<>();
 
     /**
      * Whether the document has the text that the library has under its address.
@@ -104,9 +120,9 @@ final class ShippedLibrary implements LibraryNames {
     }
 
     /**
-     * Finds a function, a method or a constant in the table.
+     * Finds a function, a method or a constant in the table, or a function of a capability module.
      *
-     * @param owner the type or group
+     * @param owner the type, the group, or the module of a free function
      * @param name the name of the member
      * @return the member, or {@code null}
      */
@@ -121,10 +137,55 @@ final class ShippedLibrary implements LibraryNames {
                 case CONSTANT -> HighlightKind.VARIABLE;
             }, signature.declaration());
         }
+        final CapabilityFunction capability = CapabilityFunction.find(owner, name);
+        if (capability != null) {
+            return new Member(HighlightKind.FUNCTION, capability.declaration());
+        }
         final BuiltinDeclaration quantity = owner.equals("quantity")
                 ? BuiltinSignatures.standard().quantityMember(name) : null;
         return quantity == null ? null
                 : new Member(name.equals("count") ? HighlightKind.METHOD : HighlightKind.VARIABLE, quantity);
+    }
+
+    /**
+     * Finds a function of a shipped text.
+     *
+     * @param source address of the text
+     * @param name the name of the function
+     * @return its declaration, or {@code null}
+     */
+    @Nullable
+    @Override
+    public BuiltinDeclaration function(@NotNull final ResourceId source, @NotNull final String name) {
+        final LibraryPart part = LibraryTexts.find(source);
+        return part == null ? null : FUNCTIONS.computeIfAbsent(source, _ -> functions(part)).get(name);
+    }
+
+    /**
+     * Reads the functions that a text declares outside every type.
+     *
+     * @param part the text
+     * @return the functions by name
+     */
+    @NotNull
+    private static @Unmodifiable Map<String, BuiltinDeclaration> functions(@NotNull final LibraryPart part) {
+        final Map<String, BuiltinDeclaration> found = new HashMap<>();
+        for (final SyntaxNode node : XiniLanguage.library().parse(SourceUnit.standalone(
+                SourceText.of(part.resource().canonical(), part.text()))).tree().root().descendants()) {
+            final SyntaxToken name = node.kind().equals(XiniKind.FN_DECL.kind()) ? new FnDeclView(node).nameToken()
+                    : null;
+            if (name == null) {
+                continue;
+            }
+            boolean member = false;
+            for (final SyntaxNode around : node.ancestors()) {
+                member |= around.kind().equals(XiniKind.IMPL_DECL.kind());
+            }
+            if (!member) {
+                found.putIfAbsent(name.text(), new BuiltinDeclaration(part.resource(), node.range(), name.range()));
+            }
+        }
+        return Map.copyOf(found);
     }
 
     /**

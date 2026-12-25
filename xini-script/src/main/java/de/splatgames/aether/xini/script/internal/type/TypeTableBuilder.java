@@ -937,6 +937,8 @@ public final class TypeTableBuilder {
                             XiniScriptCodes.PRIVATE_ITEM.message(Arg.code("name", declaration.name().text()),
                                     Arg.code("module", moduleText)))
                     .primary(span, "used in a `pub` signature")
+                    .help("a `pub` signature needs `pub` types; add `pub` to `"
+                            + declaration.name().text() + "`")
                     .build());
         }
     }

@@ -162,7 +162,7 @@ final class ReportMarksSweepTest {
             "n: int = 0\\ncheck z = (1\\n / self.n) > 0@ 5:2-5:3",
             "n: int = 0\\na: int = ${ 1\\n / self.n }@ 5:2-5:3",
             "n: int = 0\\na: int = ${ let xs = [1];\\n xs\\n [self.n + 5] }@ 5:2-5:4",
-            "secret s: string = \"x\"\\nn: int = 0\\ncheck z = (1\\n / self.n) > 0@ 5:12-5:12",
+            "secret s: string = \"x\"\\nn: int = 0\\ncheck z = (1\\n / self.n) > 0@ 5:11-5:11",
             "a: int = ${ \"\"\"\\n x\\n \"\"\" }@ 3:13-3:16",
             "a: int = ${ let y: int = \"\"\"\\n x\\n \"\"\";\\n y }@ 3:26-3:29",
             "a: int = ${ max(1, \"\"\"\\n x\\n \"\"\") }@ 3:20-3:23",

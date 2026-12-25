@@ -43,10 +43,10 @@ final class LibraryDocumentsTest {
     @DisplayName("a library address loads the text of its part without diagnostics")
     void libraryAddressLoadsItsPart() {
         final LoadedFile loaded = LibraryDocuments.over(FileLoader.none())
-                .load(VfsPath.of("xini:clock"), Cancellation.NONE);
+                .load(VfsPath.of("xini:clock/time"), Cancellation.NONE);
 
         assertThat(loaded).isNotNull();
-        assertThat(Objects.requireNonNull(loaded).text().name()).isEqualTo("xini:clock");
+        assertThat(Objects.requireNonNull(loaded).text().name()).isEqualTo("xini:clock/time");
         assertThat(loaded.text().asString()).startsWith("#xini 1.1\n#module xini.clock\n");
         assertThat(loaded.loadDiagnostics()).isEmpty();
     }
@@ -61,8 +61,9 @@ final class LibraryDocumentsTest {
         };
         final FileLoader loader = LibraryDocuments.over(next);
 
-        for (final String address : List.of("xini:", "xini:nothing", "xini:prelude", "xini:clock.xini",
-                "xini:/clock", "xini:../clock", "xini:prelude/../clock", "xini:%63lock")) {
+        for (final String address : List.of("xini:", "xini:nothing", "xini:prelude", "xini:clock",
+                "xini:capability/clock", "xini:clock/time.xini", "xini:/clock", "xini:../clock",
+                "xini:prelude/../clock/time", "xini:%63lock/time")) {
             assertThat(loader.load(VfsPath.of(address), Cancellation.NONE)).as(address).isNull();
         }
         assertThat(asked).isEmpty();
@@ -81,7 +82,7 @@ final class LibraryDocumentsTest {
     @Test
     @DisplayName("only the scheme decides what a library address is")
     void schemeDecides() {
-        assertThat(LibraryDocuments.isLibrary(VfsPath.of("xini:clock"))).isTrue();
+        assertThat(LibraryDocuments.isLibrary(VfsPath.of("xini:clock/time"))).isTrue();
         assertThat(LibraryDocuments.isLibrary(VfsPath.of("xini:no/such/part"))).isTrue();
         assertThat(LibraryDocuments.isLibrary(VfsPath.of("file:///w/xini:clock"))).isFalse();
         assertThat(LibraryDocuments.isLibrary(VfsPath.of("xinix:clock"))).isFalse();
@@ -95,7 +96,7 @@ final class LibraryDocumentsTest {
         assertThatNullPointerException().isThrownBy(() -> LibraryDocuments.over(null)).withMessage("next");
         assertThatNullPointerException().isThrownBy(() -> LibraryDocuments.isLibrary(null)).withMessage("path");
         assertThatNullPointerException().isThrownBy(() -> loader.load(null, Cancellation.NONE)).withMessage("path");
-        assertThatNullPointerException().isThrownBy(() -> loader.load(VfsPath.of("xini:clock"), null))
+        assertThatNullPointerException().isThrownBy(() -> loader.load(VfsPath.of("xini:clock/time"), null))
                 .withMessage("cancellation");
     }
 }

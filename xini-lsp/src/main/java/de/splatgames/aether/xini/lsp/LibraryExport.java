@@ -46,9 +46,11 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -59,8 +61,8 @@ import java.util.stream.Stream;
  *
  * <ul>
  *   <li>{@code xini-library/<path>.xini}: the text with the address {@code xini:<path>};
- *   <li>{@code xini-library/modules.txt}: one line for every module with its name, its version, and its file or
- *       directory below {@code xini-library}, separated by tabs;
+ *   <li>{@code xini-library/modules.txt}: one line for every module with its name, its version, and its directory
+ *       below {@code xini-library}, separated by tabs;
  *   <li>{@code xini-library-index/<path>.txt}: the tokens, links, descriptions and folding ranges of the text.
  * </ul>
  *
@@ -140,7 +142,7 @@ public final class LibraryExport {
      * @throws IOException if a file cannot be written
      */
     static void write(@NotNull final Path directory, @NotNull final List<LibraryPart> parts) throws IOException {
-        final Map<String, String> modules = new HashMap<>();
+        final Set<String> modules = new HashSet<>();
         try (AnalysisHost host = AnalysisHost.builder(XiniLanguageFeatures.create())
                 .fileLoader(LibraryDocuments.over((@NotNull final VfsPath _, @NotNull final Cancellation _) -> null))
                 .build()) {
@@ -159,17 +161,13 @@ public final class LibraryExport {
                 final String path = part.resource().canonical().substring(SCHEME);
                 save(directory.resolve(TEXTS).resolve(path + ".xini"), part.text());
                 save(directory.resolve(INDEX).resolve(path + ".txt"), index(analysis, part));
-                final int folder = path.indexOf('/');
-                modules.put(folder < 0 ? path : path.substring(0, folder), folder < 0 ? path + ".xini"
-                        : path.substring(0, folder));
+                modules.add(path.substring(0, path.indexOf('/')));
             }
         }
-        save(directory.resolve(TEXTS).resolve("modules.txt"), modules.entrySet().stream()
-                .sorted(Map.Entry.<String, String>comparingByKey(
-                        Comparator.comparing((@NotNull final String name) -> !name.equals("prelude"))
-                                .thenComparing(Comparator.naturalOrder())))
-                .map(module -> "xini:" + module.getKey() + '\t' + XiniServer.SERVER_VERSION + '\t'
-                        + module.getValue() + '\n')
+        save(directory.resolve(TEXTS).resolve("modules.txt"), modules.stream()
+                .sorted(Comparator.comparing((@NotNull final String name) -> !name.equals("prelude"))
+                        .thenComparing(Comparator.naturalOrder()))
+                .map(module -> "xini:" + module + '\t' + XiniServer.SERVER_VERSION + '\t' + module + '\n')
                 .collect(Collectors.joining()));
     }
 

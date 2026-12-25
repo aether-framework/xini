@@ -136,7 +136,7 @@ public enum XiniScriptSyntaxCodes implements CodeDeclaration {
      * Reports a guiding spelling that is not part of the script language.
      */
     NOT_PART_OF_XINI(CodeSpec.of("XINI2106", Severity.ERROR, "word that XINI does not use",
-            "{word} is not part of XINI script ({help})")),
+            "{word} is not part of XINI script")),
     /**
      * Reports the reserved {@code as} cast syntax.
      */

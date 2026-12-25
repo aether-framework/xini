@@ -37,6 +37,7 @@ import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.lsp.analysis.WrittenTypes;
 import de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad;
+import de.splatgames.aether.xini.lsp.internal.DocLinks;
 import de.splatgames.aether.xini.lsp.internal.DocPage;
 import de.splatgames.aether.xini.lsp.internal.DocSignature;
 import de.splatgames.aether.xini.lsp.internal.LibraryMarkdown;
@@ -62,11 +63,13 @@ import de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes;
 import de.splatgames.aether.xini.script.name.ConfigurationTarget;
 import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.ScriptItems;
+import de.splatgames.aether.xini.script.name.ScriptModuleNames;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.BuiltinDeclaration;
 import de.splatgames.aether.xini.script.type.BuiltinSignatures;
 import de.splatgames.aether.xini.script.type.FunctionSignature;
 import de.splatgames.aether.xini.script.type.TypeTable;
+import de.splatgames.aether.xini.syntax.diagnostic.MissingPieces;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.item.FunctionItemView;
 import org.jetbrains.annotations.NotNull;
@@ -332,7 +335,43 @@ final class NavigationLoad implements AutoCloseable {
     @Nullable
     Site siteAt(final int offset) {
         final SiteIndex index = this.indexes.sites.get(this.document);
-        return index != null ? index.at(offset) : SiteIndex.at(this.load, this.document, offset);
+        final Site site = index != null ? index.at(offset) : SiteIndex.at(this.load, this.document, offset);
+        return site != null ? site : DocReferences.at(this, this.document, offset);
+    }
+
+    /**
+     * Finds the site at an offset of a file, without the names in its comments.
+     *
+     * @param file a file of the load
+     * @param offset UTF-16 offset in the file
+     * @return the site, or {@code null} when none is there
+     * @since 0.2.0
+     */
+    @Nullable
+    Site siteIn(@NotNull final ResourceId file, final int offset) {
+        final SiteIndex index = this.indexes.sites.get(file);
+        return index != null ? index.at(offset) : SiteIndex.at(this.load, file, offset);
+    }
+
+    /**
+     * Returns what the documentation comments of a file refer to, reading them on first use.
+     *
+     * <p>They are no sites of the index, as they do nothing in the file: a name that only a comment mentions is unused.
+     *
+     * @param file a file of the load
+     * @return the sites in written order, empty when the load did not read the file
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    List<Site> mentions(@NotNull final ResourceId file) {
+        List<Site> mentions = this.indexes.mentions.get(file);
+        if (mentions == null) {
+            mentions = DocReferences.of(this, file).stream().flatMap(mention -> mention.sites().stream()).toList();
+            this.indexes.mentions.put(file, mentions);
+        }
+        return mentions;
     }
 
     /**
@@ -721,7 +760,7 @@ final class NavigationLoad implements AutoCloseable {
                     .accumulated(XiniModelQueries.MODEL_CHECK, this.load.key(), Accumulator.DIAGNOSTICS));
             collected.addAll(this.load.evaluator()
                     .accumulated(XiniScriptQueries.SCRIPT_CHECK, this.load.key(), Accumulator.DIAGNOSTICS));
-            diagnostics = DiagnosticList.of(new ArrayList<>(collected));
+            diagnostics = DiagnosticList.of(collected.stream().map(MissingPieces::atLineEnd).toList());
             this.indexes.diagnostics = diagnostics;
         }
         return diagnostics;
@@ -914,11 +953,11 @@ final class NavigationLoad implements AutoCloseable {
         }
         for (final TypeTable.Field candidate : fields) {
             if (candidate.name().equals(field.name())) {
-                return noted(new HoverPages(this).member(DocPage.Kind.FIELD, field.name(), XiniSemanticTokens.FIELD,
-                        WrittenTypes.at(": " + candidate.type().name(), this.text(declaration.file()),
-                                declaration.span().end()),
-                        field.variant() == null ? owner : owner + "::" + field.variant(), declaration.file(),
-                        declaration.span()), ((Site.FieldName) declaration).documentation());
+                return this.noted(new HoverPages(this).member(DocPage.Kind.FIELD, field.name(),
+                                XiniSemanticTokens.FIELD, WrittenTypes.at(": " + candidate.type().name(),
+                                        this.text(declaration.file()), declaration.span().end()),
+                                field.variant() == null ? owner : owner + "::" + field.variant(), declaration.file(),
+                                declaration.span()), ((Site.FieldName) declaration).documentation(), declaration);
             }
         }
         return null;
@@ -942,10 +981,10 @@ final class NavigationLoad implements AutoCloseable {
         }
         for (final TypeTable.Variant candidate : type.variants()) {
             if (candidate.name().equals(variant.name())) {
-                return noted(new HoverPages(this).member(DocPage.Kind.VARIANT, candidate.name(),
+                return this.noted(new HoverPages(this).member(DocPage.Kind.VARIANT, candidate.name(),
                         HighlightKind.ENUM_MEMBER, WrittenTypes.at(payload(candidate),
                         this.text(declaration.file()), declaration.span().end()), owner, declaration.file(),
-                        declaration.span()), this.variantDocumentation(declaration));
+                        declaration.span()), this.variantDocumentation(declaration), declaration);
             }
         }
         return this.itemHover(variant.item());
@@ -956,12 +995,18 @@ final class NavigationLoad implements AutoCloseable {
      *
      * @param page the page
      * @param documentation the text of the comment, or {@code null} without one
+     * @param declaration the site that declares the member
      * @return the page, with the text if there is one
      */
     @NotNull
-    private static DocPage noted(@NotNull final DocPage page, @Nullable final String documentation) {
-        return documentation == null ? page
-                : page.withText(StrangerMarkdown.description(documentation), StrangerMarkdown.line(documentation));
+    private DocPage noted(@NotNull final DocPage page, @Nullable final String documentation,
+                          @NotNull final Site declaration) {
+        if (documentation == null) {
+            return page;
+        }
+        final DocLinks links = DocReferences.links(this, declaration.file(), declaration.span());
+        return page.withText(StrangerMarkdown.description(documentation, links),
+                StrangerMarkdown.line(documentation, links));
     }
 
     /**
@@ -1129,7 +1174,7 @@ final class NavigationLoad implements AutoCloseable {
                 declaration.source(), HoverPages.place(context, declaration), name -> {
                     final BuiltinDeclaration type = BuiltinSignatures.standard().typeDeclaration(name);
                     return type == null ? null : HoverPages.place(context, type);
-                });
+                }, DeclarationLinks.shipped(context, declaration.source()));
     }
 
     /**
@@ -1150,23 +1195,31 @@ final class NavigationLoad implements AutoCloseable {
     }
 
     /**
-     * Describes a module of the standard library: its header line, the documentation of its file and the version that
-     * added it.
+     * Describes a module of the standard library: its header line, the documentation of its {@code module.xini} and the
+     * version that added it.
      *
+     * <p>The prelude is named {@value ScriptModuleNames#PRELUDE} everywhere, a capability module by its bare name such
+     * as {@code clock}. The page has the name of the module as its place and not the address of the file.
+     *
+     * @param context context of the request
      * @param part the module name under the caret
-     * @return the page, or {@code null} when the name is no library module of a single file, or stands in a
-     *         {@code use} declaration, which never names one
+     * @return the page, or {@code null} when the name is no library module, or is a bare name in a {@code use}
+     *         declaration, which names a file that is loaded
      */
     @Nullable
-    static DocPage libraryModuleHover(@NotNull final Site.ModulePart part) {
-        if (part.target() != null || part.imported() || ModuleName.check(part.module()) != null) {
+    static DocPage libraryModuleHover(@NotNull final FeatureContext context,
+                                      @NotNull final Site.ModulePart part) {
+        final boolean prelude = ScriptModuleNames.isPrelude(part.module());
+        if (part.target() != null || !prelude && (part.imported() || part.module().equals("prelude")
+                || ModuleName.check(part.module()) != null)) {
             return null;
         }
+        final String module = "xini:" + (prelude ? "prelude" : part.module());
         for (final LibraryPart text : LibraryTexts.parts()) {
-            if (text.resource().canonical().equals("xini:" + part.module())) {
+            if (text.resource().canonical().equals(module + "/module")) {
                 return LibraryMarkdown.page(DocPage.Kind.MODULE, "#module xini." + text.module(),
-                        LibraryDoc.file(text.text()), LibraryTexts.moduleMinor(text), text.resource(), null,
-                        DocSignature.NO_PLACES);
+                        LibraryDoc.file(text.text()), LibraryTexts.moduleMinor(text), ResourceId.parse(module), null,
+                        DocSignature.NO_PLACES, DeclarationLinks.shipped(context, text.resource()));
             }
         }
         return null;
@@ -1234,6 +1287,11 @@ final class NavigationLoad implements AutoCloseable {
          * The elements with a syntax error by file.
          */
         private final Map<ResourceId, BrokenElements> broken = new HashMap<>();
+
+        /**
+         * What the documentation comments refer to, by file.
+         */
+        private final Map<ResourceId, List<Site>> mentions = new HashMap<>();
 
         /**
          * What the load reports.

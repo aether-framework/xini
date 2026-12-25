@@ -83,6 +83,24 @@ class XiniPageHtmlTest {
     }
 
     @Test
+    @DisplayName("a link that the server wrote shows the documentation in the page, a link to the web stays one")
+    void linksInText() {
+        final String html = render(new XiniPage("key", null, "a", List.of(), null,
+                "<a href=\"file:///p/a%20b.xini#L8,4\">x</a> <a href=\"xini:types/list#L1,1\">y</a>"
+                        + " <a href=\"https://x.org/a#L8,4\">z</a> <a href=\"HTTPS://x.org/a#L8,4\">z</a>"
+                        + " href=\"file:///p/c.xini#L8,4\"",
+                List.of(new XiniPage.Row("See also", List.of(new XiniPage.Entry("",
+                        "<a href=\"file:///p/d.xini#L2,1\">d</a>", null, false)))), null, null));
+
+        assertTrue(html.contains("<a href=\"psi_element://file:///p/a%20b.xini#7:3\">x</a>"), html);
+        assertTrue(html.contains("<a href=\"psi_element://xini:types/list#0:0\">y</a>"), html);
+        assertTrue(html.contains("<a href=\"https://x.org/a#L8,4\">z</a>"), html);
+        assertTrue(html.contains("<a href=\"HTTPS://x.org/a#L8,4\">z</a>"), html);
+        assertTrue(html.contains(" href=\"file:///p/c.xini#L8,4\""), html);
+        assertTrue(html.contains("<a href=\"psi_element://file:///p/d.xini#1:0\">d</a>"), html);
+    }
+
+    @Test
     @DisplayName("leaves out what a name does not have")
     void nothingEmpty() {
         final String html = render(page("a = 1", List.of()));

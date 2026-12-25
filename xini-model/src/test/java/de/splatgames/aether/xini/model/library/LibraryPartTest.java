@@ -34,7 +34,7 @@ class LibraryPartTest {
     @Test
     @DisplayName("every component is required")
     void rejectsNull() {
-        final ResourceId resource = ResourceId.parse("xini:clock");
+        final ResourceId resource = ResourceId.parse("xini:clock/time");
 
         assertThatThrownBy(() -> new LibraryPart(null, "clock", "")).isInstanceOf(NullPointerException.class)
                 .hasMessage("resource");
@@ -47,14 +47,14 @@ class LibraryPartTest {
     @Test
     @DisplayName("the description names the part and never shows its text")
     void describesItselfWithoutTheText() {
-        assertThat(new LibraryPart(ResourceId.parse("xini:clock"), "clock", "#xini 1.1\n"))
-                .hasToString("LibraryPart[xini:clock, 10 characters]");
+        assertThat(new LibraryPart(ResourceId.parse("xini:clock/time"), "clock", "#xini 1.1\n"))
+                .hasToString("LibraryPart[xini:clock/time, 10 characters]");
     }
 
     @Test
     @DisplayName("parts that differ only in their text hash apart")
     void hashesTheText() {
-        final ResourceId resource = ResourceId.parse("xini:clock");
+        final ResourceId resource = ResourceId.parse("xini:clock/time");
 
         assertThat(new LibraryPart(resource, "clock", "a").hashCode())
                 .isNotEqualTo(new LibraryPart(resource, "clock", "b").hashCode());

@@ -231,7 +231,8 @@ public final class ClosureBackend implements ScriptBackend {
                 linker.link();
                 linker.publish();
                 // constructed last: its final fields make the linked code visible to every thread that gets the script
-                return new Body(unit, type, this.source.variants(), body.body().span(), secret, volatileResult, null);
+                return new Body(unit, type, this.source.variants(unit.result()), body.body().span(), secret,
+                        volatileResult, null);
             } finally {
                 this.compiling = false;
             }
@@ -277,7 +278,7 @@ public final class ClosureBackend implements ScriptBackend {
                 linker.link();
                 linker.publish();
                 // constructed last: its final fields make the linked code visible to every thread that gets the script
-                return new Body(unit, XiniType.BOOLEAN, this.source.variants(), body.body().span(), secret, false,
+                return new Body(unit, XiniType.BOOLEAN, VariantTypes.NONE, body.body().span(), secret, false,
                         subject);
             } finally {
                 this.compiling = false;
@@ -321,11 +322,11 @@ public final class ClosureBackend implements ScriptBackend {
             final Linker linker = this.begin();
             try {
                 final Target target = linker.target(function);
-                final Border border = new Border(target.signature());
+                final Border border = new Border(target.signature(), this.source);
                 linker.link();
                 linker.publish();
                 // constructed last, for the same reason as a body
-                return new Function(target, border, this.source.variants());
+                return new Function(target, border);
             } finally {
                 this.compiling = false;
             }
@@ -359,11 +360,11 @@ public final class ClosureBackend implements ScriptBackend {
             try {
                 final Target target = linker.target(function);
                 final FunctionSignature signature = target.signature();
-                final Border border = new Border(signature);
+                final Border border = new Border(signature, this.source);
                 linker.link();
                 linker.publish();
                 // constructed last, for the same reason as a body
-                final Function compiled = new Function(target, border, this.source.variants());
+                final Function compiled = new Function(target, border);
                 return mutating ? new Mutating(compiled, signature.withMutating(true)) : compiled;
             } finally {
                 this.compiling = false;
@@ -690,18 +691,35 @@ public final class ClosureBackend implements ScriptBackend {
         private final XiniType error;
 
         /**
+         * Layouts for the conversion of each argument.
+         */
+        @NotNull
+        private final VariantTypes[] parameterVariants;
+
+        /**
+         * Layouts for the conversion of the value and the error.
+         */
+        @NotNull
+        private final HostOutcomes.Layouts resultVariants;
+
+        /**
          * Converts a signature.
          *
          * @param signature signature of the function
+         * @param source source of the layouts of declared types
          * @throws IllegalArgumentException if a parameter or the result has a type no configuration key can have, or
          *         the error of a {@code Result} can be absent
          */
-        private Border(@NotNull final FunctionSignature signature) {
+        private Border(@NotNull final FunctionSignature signature, @NotNull final CompileSource source) {
             this.parameters = new XiniType[signature.parameterTypes().size()];
+            this.parameterVariants = new VariantTypes[this.parameters.length];
             for (int index = 0; index < this.parameters.length; index++) {
-                this.parameters[index] = keyType(signature.parameterTypes().get(index));
+                final CheckType parameter = signature.parameterTypes().get(index);
+                this.parameters[index] = keyType(parameter);
+                this.parameterVariants[index] = source.variants(parameter);
             }
             final CheckType declared = signature.result();
+            this.resultVariants = HostOutcomes.Layouts.of(source, declared);
             final boolean fallible = declared.form() == CheckType.Form.RESULT;
             final CheckType value = fallible ? declared.arguments().get(0) : declared;
             this.result = value.form() == CheckType.Form.UNIT || value.form() == CheckType.Form.NEVER ? null
@@ -739,12 +757,6 @@ public final class ClosureBackend implements ScriptBackend {
         private final Border border;
 
         /**
-         * Layouts for the conversion of arguments and result.
-         */
-        @NotNull
-        private final VariantTypes variants;
-
-        /**
          * Call site of every call from the host.
          */
         @NotNull
@@ -755,13 +767,10 @@ public final class ClosureBackend implements ScriptBackend {
          *
          * @param target linked function
          * @param border types of arguments, value and error
-         * @param variants layouts for the conversion of arguments and result
          */
-        private Function(@NotNull final Target target, @NotNull final Border border,
-                         @NotNull final VariantTypes variants) {
+        private Function(@NotNull final Target target, @NotNull final Border border) {
             this.target = target;
             this.border = border;
-            this.variants = variants;
             this.site = new GuestCallSite(target.signature().name(), null);
         }
 
@@ -781,7 +790,8 @@ public final class ClosureBackend implements ScriptBackend {
                         + " arguments, not " + arguments.size());
             }
             for (int index = 0; index < this.border.parameters.length; index++) {
-                Values.fromModel(this.argument(arguments, index), this.border.parameters[index], this.variants);
+                Values.fromModel(this.argument(arguments, index), this.border.parameters[index],
+                        this.border.parameterVariants[index]);
             }
         }
 
@@ -817,7 +827,8 @@ public final class ClosureBackend implements ScriptBackend {
             final Frame frame = unit.open(run);
             for (int index = 0; index < this.border.parameters.length; index++) {
                 final XiniValue argument = this.argument(arguments, index);
-                final Object value = Values.fromModel(argument, this.border.parameters[index], this.variants);
+                final Object value = Values.fromModel(argument, this.border.parameters[index],
+                        this.border.parameterVariants[index]);
                 Carrier.of(this.target.signature().parameterTypes().get(index))
                         .store(frame, unit.parameter(index), value);
             }
@@ -834,7 +845,8 @@ public final class ClosureBackend implements ScriptBackend {
                 final XiniVariant variant = (XiniVariant) Objects.requireNonNull(returned, "result");
                 if (variant.isErr()) {
                     return CallOutcome.error(Objects.requireNonNull(
-                            Values.toModel(context, variant.field(0), error, this.variants), "error"));
+                            Values.toModel(context, variant.field(0), error, this.border.resultVariants.error()),
+                            "error"));
                 }
                 return this.border.result == null ? CallOutcome.nothing() : this.outcome(context, variant.field(0));
             } catch (final XiniTrap trap) {
@@ -868,7 +880,7 @@ public final class ClosureBackend implements ScriptBackend {
         @NotNull
         private CallOutcome outcome(@NotNull final ExecutionContext context, @Nullable final Object value) {
             final XiniValue converted = Values.toModel(context, value,
-                    Objects.requireNonNull(this.border.result, "result"), this.variants);
+                    Objects.requireNonNull(this.border.result, "result"), this.border.resultVariants.value());
             return converted == null ? CallOutcome.nothing() : CallOutcome.value(converted);
         }
 

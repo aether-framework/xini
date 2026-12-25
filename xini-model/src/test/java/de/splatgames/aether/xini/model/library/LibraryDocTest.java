@@ -472,7 +472,7 @@ class LibraryDocTest {
     @Test
     @DisplayName("a declaration without a stated cost has none")
     void costIsOptional() {
-        final LibraryPart clock = LibraryTexts.find(ResourceId.parse("xini:clock"));
+        final LibraryPart clock = LibraryTexts.find(ResourceId.parse("xini:clock/time"));
 
         assertThat(clock).isNotNull();
         final LibraryDoc doc = LibraryDoc.of(clock.text(), TextRange.empty(clock.text().indexOf("pub fn now")));

@@ -680,8 +680,8 @@ sealed interface Site permits Site.KeyName, Site.KeyValue, Site.SectionName, Sit
      * @param target the file that the module names, or {@code null} when none is loaded for it
      * @param span the span of the name token
      * @param file the file that holds the name
-     * @param imported whether the name stands in a {@code use} declaration, which names a file that is loaded and
-     *                 never a module of the standard library
+     * @param imported whether the name stands in a {@code use} declaration, which names a file that is loaded or the
+     *                 prelude, and never a capability module
      * @param annotation whether the name stands in the annotation of a key instead of a script
      * @author Erik Pförtner
      * @since 0.1.0

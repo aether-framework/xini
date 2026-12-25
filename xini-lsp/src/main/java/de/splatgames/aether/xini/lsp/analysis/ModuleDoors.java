@@ -57,7 +57,9 @@ import java.util.regex.Pattern;
  * see the items of its siblings, so the editor reads it through its door. The door is searched beside the part and in
  * the folders above it, at most {@value #MAX_FOLDERS} of them, by trying the paths; the host lists no folder. The
  * nearest door with the part's module name decides: when it lists the part, it is the root; when it does not, the part
- * is read alone, as a stranger that merely uses the name gains nothing from it.
+ * is read alone, as a stranger that merely uses the name gains nothing from it. A door lists a file with an include
+ * line of its header, also one in a conditional; when the load of the door does not read the file after all, the file
+ * is read alone ({@link XiniEditorLoad}).
  *
  * <p>Every file is read through the request's resolver, so the host runs the request again when the door changes.
  *
@@ -245,7 +247,7 @@ public final class ModuleDoors {
     private static List<String> requests(@NotNull final List<SyntaxNode> nodes) {
         final List<String> requests = new ArrayList<>();
         for (final SyntaxNode node : nodes) {
-            if (!node.kind().equals(XiniKind.INCLUDE_DIRECTIVE.kind())) {
+            if (!node.kind().equals(XiniKind.INCLUDE_DIRECTIVE.kind()) || !isOfHeader(node)) {
                 continue;
             }
             final SyntaxToken path = new IncludeDirectiveView(node).path();
@@ -260,6 +262,24 @@ public final class ModuleDoors {
             }
         }
         return requests;
+    }
+
+    /**
+     * Tells whether a line stands in the header, directly or in a branch of a conditional of the header. A line after
+     * a section is misplaced and includes nothing. Whether a branch is active is the business of the load.
+     *
+     * @param node the node of a line
+     * @return whether only conditionals stand between the line and the header
+     */
+    private static boolean isOfHeader(@NotNull final SyntaxNode node) {
+        SyntaxNode parent = node.parent();
+        while (parent != null && (parent.kind().equals(XiniKind.CONDITIONAL_GROUP.kind())
+                || parent.kind().equals(XiniKind.IF_BRANCH.kind())
+                || parent.kind().equals(XiniKind.ELIF_BRANCH.kind())
+                || parent.kind().equals(XiniKind.ELSE_BRANCH.kind()))) {
+            parent = parent.parent();
+        }
+        return parent != null && parent.kind().equals(XiniKind.HEADER.kind());
     }
 
     /**

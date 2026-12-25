@@ -33,6 +33,7 @@ import de.splatgames.aether.xini.model.library.LibraryPart;
 import de.splatgames.aether.xini.model.library.LibraryTexts;
 import de.splatgames.aether.xini.syntax.XiniLanguage;
 import de.splatgames.aether.xini.syntax.XiniParse;
+import de.splatgames.aether.xini.syntax.diagnostic.MissingPieces;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -76,12 +77,6 @@ public final class LibraryDocument {
      * Name of the file that marks the root folder of the library's sources.
      */
     public static final String MARKER = ".xini-library";
-
-    /**
-     * Folder below the root that holds the modules of a single file. It is no part of their addresses.
-     */
-    @NotNull
-    public static final String SINGLE_FILE_MODULES = "capability/";
 
     /**
      * Ending of a source file.
@@ -193,7 +188,8 @@ public final class LibraryDocument {
             return null;
         }
         final XiniParse parse = parse(context);
-        final List<Diagnostic> found = new ArrayList<>(parse.diagnostics().all());
+        final List<Diagnostic> found = new ArrayList<>(
+                parse.diagnostics().all().stream().map(MissingPieces::atLineEnd).toList());
         found.addAll(LibrarySourceCheck.check(context, new LibraryDocument(context.unit(), folder,
                 address(context.path().value(), folder), parse.tree().root())));
         return found;
@@ -263,8 +259,7 @@ public final class LibraryDocument {
         for (final LibraryPart part : LibraryTexts.parts()) {
             final String address = part.resource().canonical();
             final String name = address.substring(address.indexOf(':') + 1);
-            final ResourceId file = ResourceId.parse(folder + (name.indexOf('/') < 0 ? SINGLE_FILE_MODULES : "")
-                    + name + EXTENSION);
+            final ResourceId file = ResourceId.parse(folder + name + EXTENSION);
             if (context.resolver().load(file, cancellation) instanceof final LoadResult.Loaded loaded
                     && isSource(loaded.text().asString()) && seen.add(file)) {
                 files.add(new TreeFile(file, part.resource(), loaded.text()));
@@ -391,8 +386,7 @@ public final class LibraryDocument {
     static ResourceId address(@NotNull final String value, @NotNull final String folder) {
         final String name = value.substring(folder.length(), value.length() - EXTENSION.length());
         try {
-            return ResourceId.parse(LibraryDocuments.PREFIX + (name.startsWith(SINGLE_FILE_MODULES)
-                    ? name.substring(SINGLE_FILE_MODULES.length()) : name));
+            return ResourceId.parse(LibraryDocuments.PREFIX + name);
         } catch (final IllegalArgumentException malformed) {
             return ResourceId.parse(value);
         }

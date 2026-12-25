@@ -235,6 +235,57 @@ final class ModulePartsInEditorTest {
     }
 
     /**
+     * Verifies that a part whose door does not include it in this reading keeps its own messages and hover: the line
+     * of the door stands in an inactive branch or after a section.
+     */
+    @Test
+    @DisplayName("a part that its door does not include keeps its messages and hover")
+    void partNotIncludedIsReadAlone() {
+        final String part = "#xini 1.1\n#module geo\n#scripts allow\nscript {\nfn helper() -> int = \"x\";\n}\n";
+        final String angle = "#include 'angle.xini'\n";
+        final String vector = "#include 'vector.xini'\n";
+        final List<String> doors = List.of(
+                "#xini 1.1\n#module geo\n#if false\n" + vector + "#endif\n" + angle,
+                "#xini 1.1\n#module geo\n#if defined(WIN)\n" + vector + "#endif\n" + angle,
+                "#xini 1.1\n#module geo\n" + angle + "[s]\nk = 1\n" + vector);
+        for (final String door : doors) {
+            assertHelperIsChecked(part, door);
+        }
+    }
+
+    /**
+     * Verifies that a line of an active branch of the door still lists its part.
+     */
+    @Test
+    @DisplayName("a part that an active branch of its door includes is read through the door")
+    void partOfAnActiveBranchSeesItsSiblings() {
+        final String door = "#xini 1.1\n#module geo\n#if true\n#include 'vector.xini'\n#include 'angle.xini'\n"
+                + "#endif\n";
+        try (XiniAnalysis fixture = XiniAnalysis.open(VECTOR, VECTOR_TEXT, XiniLanguageFeatures.create(),
+                new MapFileLoader().put(DOOR, door).put(ANGLE, ANGLE_TEXT))) {
+            assertThat(unused(fixture)).containsExactly("function `idle` is never used");
+        }
+    }
+
+    /**
+     * Asserts that the wrong result of {@code helper} is reported and that its name has a hover.
+     *
+     * @param part the text of the part with the functions
+     * @param door the text of the door
+     */
+    private static void assertHelperIsChecked(@NotNull final String part, @NotNull final String door) {
+        try (XiniAnalysis fixture = XiniAnalysis.open(VECTOR, part, XiniLanguageFeatures.create(),
+                new MapFileLoader().put(DOOR, door).put(ANGLE, ANGLE_TEXT))) {
+            assertThat(fixture.analysis().diagnostics(fixture.file(), Cancellation.NONE))
+                    .as(door)
+                    .extracting(item -> String.valueOf(item.diagnostic().code()))
+                    .contains("XINI2301");
+            assertThat(fixture.analysis().hover(new FilePosition(fixture.file(), part.indexOf("helper") + 1),
+                    Cancellation.none())).as(door).isNotNull();
+        }
+    }
+
+    /**
      * Returns the disk with the door and the part that calls {@code helper}.
      *
      * @return the disk

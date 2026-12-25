@@ -34,6 +34,7 @@ import de.splatgames.aether.xini.syntax.kind.XiniKindSets;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -71,6 +72,25 @@ final class BlockRules extends ParserBase<XiniKind> {
     private static final KindSet STATEMENT_STARTS = XiniKind.KINDS.setOf(XiniKind.LET, XiniKind.RETURN, XiniKind.BREAK,
             XiniKind.CONTINUE, XiniKind.IF, XiniKind.MATCH, XiniKind.FOR, XiniKind.WHILE, XiniKind.LOOP,
             XiniKind.IDENT);
+
+    /**
+     * Words of other languages that declare a variable.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    private static final List<String> BORROWED_LET = List.of("var", "val");
+
+    /**
+     * Types in lower case that other languages write in front of a variable.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    private static final List<String> SMALL_TYPES = List.of("short", "byte", "bigint", "bool", "boolean", "char",
+            "date", "datetime", "decimal", "double", "duration", "f32", "f64", "float", "i8", "i16", "i32", "i64",
+            "int", "long", "offsetdatetime", "path", "period", "size", "string", "time", "u8", "u16", "u32", "u64",
+            "uri");
 
     /**
      * Expressions that give a value other than {@code ()}, which their shape alone proves.
@@ -205,15 +225,20 @@ final class BlockRules extends ParserBase<XiniKind> {
             this.context.poll(this.parser().currentIndex() - start);
             final int before = this.parser().position();
             final ScriptRules itemRules = this.requireItems();
-            if (this.context.kind() == XiniKind.LET) {
+            if (this.context.kind() == XiniKind.LET || this.startsBorrowedLet()) {
                 this.letStatement();
+                continue;
+            }
+            if (this.startsTypedVariable()) {
+                this.typedVariable();
                 continue;
             }
             if (itemRules.startsItem()) {
                 itemRules.misplacedItem();
                 continue;
             }
-            if (!isBlockLikeStart(this.context.kind()) && this.assignmentStatement()) {
+            if (!isBlockLikeStart(this.context.kind()) && !this.startsBorrowedMatch(false)
+                    && this.assignmentStatement()) {
                 continue;
             }
             if (this.context.kind() == XiniKind.SEMI) {
@@ -224,7 +249,7 @@ final class BlockRules extends ParserBase<XiniKind> {
                 continue;
             }
 
-            final boolean blockLike = isBlockLikeStart(this.context.kind());
+            final boolean blockLike = isBlockLikeStart(this.context.kind()) || this.startsBorrowedMatch(false);
             final CompletedMarker expression = blockLike ? this.scopedBlockLike() : this.expressions.expression();
             if (this.context.atBound()) {
                 this.tail = true;
@@ -235,16 +260,89 @@ final class BlockRules extends ParserBase<XiniKind> {
     }
 
     /**
-     * Parses one {@code let} statement.
+     * Reports whether a variable is declared with the word of another language.
+     *
+     * @return {@code true} for {@code var} or {@code val} in front of a name, of {@code mut} or of a tuple of names
+     * @since 0.2.0
+     */
+    private boolean startsBorrowedLet() {
+        final int word = this.parser().currentIndex();
+        final int next = this.context.next(word);
+        if (this.context.wordAt(word, BORROWED_LET) == null || this.context.startsLine(next)) {
+            return false;
+        }
+        return switch (this.context.kindAt(next)) {
+            case IDENT, MUT, UNDERSCORE -> true;
+            case L_PAREN -> {
+                if (this.context.closer(next) < 0) {
+                    yield false;
+                }
+                final XiniKind behind = this.context.kindAt(this.context.after(next));
+                yield behind == XiniKind.EQUALS || behind == XiniKind.COLON;
+            }
+            default -> false;
+        };
+    }
+
+    /**
+     * Reports whether a variable is declared with its type in front of its name.
+     *
+     * @return {@code true} for a type, a name and an {@code =} on one line
+     * @since 0.2.0
+     */
+    private boolean startsTypedVariable() {
+        final int type = this.parser().currentIndex();
+        if (this.context.kind() != XiniKind.IDENT || !this.context.beforeName()) {
+            return false;
+        }
+        final int equals = this.context.next(this.context.next(type));
+        return this.context.kindAt(equals) == XiniKind.EQUALS && !this.context.startsLine(equals)
+                && (this.context.wordAt(type, SMALL_TYPES) != null
+                || Character.isUpperCase(this.parser().tokens().text(type).charAt(0)));
+    }
+
+    /**
+     * Parses a variable whose type stands in front of its name as the {@code let} that is meant.
+     *
+     * <p>A type that XINI does not have is reported as such and not a second time for its place.
+     *
+     * @since 0.2.0
+     */
+    private void typedVariable() {
+        final Marker binding = this.open();
+        if (ReservedWords.classify(this.parser().tokens(), this.parser().currentIndex()) == ReservedWords.NONE) {
+            this.context.unexpected("`let`", "a variable is declared as `let name: type = value;`", null);
+        }
+        this.types.type();
+        this.patterns.pattern();
+        this.bump();
+        this.expressions.expression();
+        this.statementSemicolon();
+        this.complete(binding, XiniKind.LET_STMT);
+    }
+
+    /**
+     * Parses one {@code let} statement, also one that begins with {@code var} or {@code val}.
+     *
+     * <p>{@code var} and {@code val} in front of a name are read as {@code let mut}, so that a later assignment is no
+     * second error. In front of anything else they are read as {@code let}, because {@code mut} stands before a single
+     * name only.
      */
     private void letStatement() {
         final Marker binding = this.open();
-        this.bump();
+        final int word = this.parser().currentIndex();
+        final String borrowed = this.context.wordAt(word, BORROWED_LET);
+        if (borrowed != null) {
+            final boolean named = this.context.kindAt(this.context.next(word)) == XiniKind.IDENT;
+            this.context.borrowedWord(borrowed, named ? XiniKind.MUT : XiniKind.LET);
+        } else {
+            this.bump();
+        }
         if (this.context.kind() == XiniKind.MUT) {
             this.bump();
             if (this.context.kind() == XiniKind.IDENT) {
                 final Marker pattern = this.open();
-                this.context.name();
+                this.context.usedName();
                 this.complete(pattern, XiniKind.BINDING_PATTERN);
             } else {
                 this.context.expected("a name", "`mut` stands directly before a single name");
@@ -370,6 +468,18 @@ final class BlockRules extends ParserBase<XiniKind> {
             this.expectedBody("a block");
             return this.complete(this.open(), XiniKind.ERROR);
         }
+        return this.block(opener, place);
+    }
+
+    /**
+     * Parses the rest of a block whose start is known.
+     *
+     * @param opener opening brace at the cursor, or number of a block without one that begins at or before the cursor
+     * @param place where a missing brace belongs
+     * @return completed block
+     */
+    @NotNull
+    private CompletedMarker block(final int opener, @NotNull final String place) {
         final Marker block = this.open();
         this.context.openBrace(opener, place);
         final int previousBound = this.context.narrow(this.context.closer(opener));
@@ -404,7 +514,7 @@ final class BlockRules extends ParserBase<XiniKind> {
         return switch (this.context.kind()) {
             case L_BRACE -> this.block();
             case IF -> this.ifExpression();
-            case MATCH -> this.matchExpression();
+            case MATCH, IDENT -> this.matchExpression();
             case LOOP -> this.loopExpression();
             case WHILE -> this.whileExpression();
             case FOR -> this.forExpression();
@@ -664,17 +774,24 @@ final class BlockRules extends ParserBase<XiniKind> {
         final Marker expression = this.open();
         final int start = this.parser().currentIndex();
         boolean first = true;
-        while (first || (this.context.kind() == XiniKind.ELSE
+        String borrowed = null;
+        while (first || borrowed != null || (this.context.kind() == XiniKind.ELSE
                 && this.elseIf(this.context.next(this.parser().currentIndex())))) {
             this.context.poll(this.parser().currentIndex() - start);
             final Marker arm = this.open();
-            if (!first) {
+            if (borrowed != null) {
+                this.context.borrowedWord(borrowed, XiniKind.IF);
+            } else {
+                if (!first) {
+                    this.bump();
+                }
                 this.bump();
             }
             first = false;
-            this.bump();
             this.requiredBlock(this.condition());
             this.complete(arm, XiniKind.IF_ARM);
+            borrowed = this.context.beforeValue()
+                    ? this.context.wordAt(this.parser().currentIndex(), ReservedWords.BORROWED_ELSE_IF) : null;
         }
         if (this.context.kind() == XiniKind.ELSE) {
             final Marker arm = this.open();
@@ -726,6 +843,33 @@ final class BlockRules extends ParserBase<XiniKind> {
     }
 
     /**
+     * Reports whether the cursor is at the word that other languages have for {@code match}.
+     *
+     * @param head whether the head of a block is read, where the brace behind {@code switch(a)} begins that block and
+     *        the word is the name of a function
+     * @return {@code true} for {@code switch} in front of a value
+     * @since 0.2.0
+     */
+    boolean startsBorrowedMatch(final boolean head) {
+        final int word = this.parser().currentIndex();
+        return this.context.wordAt(word, ReservedWords.BORROWED_MATCH) != null && this.context.beforeValue()
+                && !(head && this.context.kindAt(this.context.next(word)) == XiniKind.L_PAREN);
+    }
+
+    /**
+     * Reports whether a body begins with a case of another language.
+     *
+     * @param opener raw index of the opening brace
+     * @return {@code true} for {@code case} or {@code default} without the arrow of an arm behind it
+     * @since 0.2.0
+     */
+    private boolean startsCase(final int opener) {
+        final int word = this.context.next(opener);
+        return this.context.wordAt(word, List.of("case", "default")) != null
+                && this.context.kindAt(this.context.next(word)) != XiniKind.FAT_ARROW;
+    }
+
+    /**
      * Parses a match expression and every arm inside its matched brace.
      *
      * @return completed match expression
@@ -733,9 +877,19 @@ final class BlockRules extends ParserBase<XiniKind> {
     @NotNull
     private CompletedMarker matchExpression() {
         final Marker match = this.open();
-        this.bump();
+        final String borrowed = this.context.wordAt(this.parser().currentIndex(), ReservedWords.BORROWED_MATCH);
+        if (borrowed != null) {
+            this.context.borrowedWord(borrowed, XiniKind.MATCH);
+        } else {
+            this.bump();
+        }
         this.expressions.expressionNoStruct();
         final int opener = this.context.braceAt();
+        if (borrowed != null && opener == this.parser().currentIndex() && this.startsCase(opener)) {
+            // the cases have another form than arms, and the word says already what to write
+            this.context.skipTo(this.context.after(opener));
+            return this.complete(match, XiniKind.ERROR);
+        }
         if (opener == -1) {
             this.expectedBody("`{`");
             this.complete(this.open(), XiniKind.ERROR);
@@ -880,6 +1034,12 @@ final class BlockRules extends ParserBase<XiniKind> {
     private void requiredBlock(final int condition) {
         if (this.context.braceAt() != -1) {
             this.block();
+            return;
+        }
+        // a sign at the start of a block without its brace reads as an operator of the condition
+        final int begun = condition < 0 ? -1 : this.context.blockInCondition(condition);
+        if (begun != -1) {
+            this.block(begun, ScriptContext.LINE_END);
             return;
         }
         if (this.assignsInCondition(condition)) {

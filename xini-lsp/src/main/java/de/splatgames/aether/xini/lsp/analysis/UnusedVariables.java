@@ -249,7 +249,7 @@ final class UnusedVariables {
             }
         }
         final SyntaxToken mutable = let.isMutable() ? wordBefore(name) : null;
-        if (mutable == null) {
+        if (mutable == null || !mutable.text().equals("mut")) {
             return List.of(TextEdit.replace(name.span(), "_"));
         }
         int end = mutable.span().end();

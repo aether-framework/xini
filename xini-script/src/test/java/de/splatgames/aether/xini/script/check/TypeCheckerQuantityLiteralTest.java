@@ -322,9 +322,11 @@ class TypeCheckerQuantityLiteralTest {
             literal-not-whole         ~ let h: Health = 0.5hp;   ~ XINI2324 `0.5hp` is not a valid \
             `Health`: a fraction that is no whole number of `hp` @ 0.5hp
             literal-order             ~ let t: Ticks = 30sec1minute; ~ XINI2324 \
-            `30sec1minute` is not a valid `Ticks`: units not in descending order @ 30sec1minute
+            `30sec1minute` is not a valid `Ticks`: units not in descending order @ 30sec1minute \
+            | write the amounts from the largest unit to the smallest, each unit at most once
             literal-fraction-not-last ~ let t = 1.5minute30sec;  ~ XINI2324 `1.5minute30sec` \
-            is not a valid `Ticks`: a fraction before the last amount @ 1.5minute30sec
+            is not a valid `Ticks`: a fraction before the last amount @ 1.5minute30sec \
+            | write a fraction in only the last amount
             literal-range             ~ let h: Health = 2_000_000_000heart; ~ XINI2303 \
             `2_000_000_000heart` does not fit `Health` @ 2_000_000_000heart
             literal-range             ~ let h = 99999999999999999999999hp; ~ XINI2303 \

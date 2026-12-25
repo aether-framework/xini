@@ -191,7 +191,7 @@ final class BuiltInDefinitionTest {
         final String text = "#xini 1\n#scripts allow\nscript { extern clock; fn f() -> offsetdatetime = clock::now();\n"
                 + "fn g(v: Value) -> long { match v { Value::Int(n) => n, _ => 0L } } }\n";
         try (XiniAnalysis fixture = withLibrary(text)) {
-            assertTarget(fixture, definition(fixture, text.indexOf("now()")), "xini:clock",
+            assertTarget(fixture, definition(fixture, text.indexOf("now()")), "xini:clock/time",
                     "pub fn now() -> offsetdatetime;", "now");
             assertThat(definition(fixture, text.indexOf("Int(n)"))).singleElement().satisfies(target -> {
                 final String library = library("xini:prelude/config/value");

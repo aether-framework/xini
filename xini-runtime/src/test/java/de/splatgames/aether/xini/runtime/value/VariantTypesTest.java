@@ -16,7 +16,10 @@
 
 package de.splatgames.aether.xini.runtime.value;
 
+import de.splatgames.aether.nodes.runtime.ExecutionContext;
 import de.splatgames.aether.xini.model.type.XiniType;
+import de.splatgames.aether.xini.model.value.XiniValue;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -46,6 +49,38 @@ class VariantTypesTest {
                 () -> assertThat(VariantTypes.NONE.layout(type, "Node")).isNull(),
                 () -> assertThatNullPointerException().isThrownBy(() -> VariantTypes.NONE.layout(null, "Node")),
                 () -> assertThatNullPointerException().isThrownBy(() -> VariantTypes.NONE.layout(type, null)));
+    }
+
+    @Test
+    @DisplayName("the fields of a type are resolved by the resolver of their own declaration")
+    void resolvesFieldsApart() {
+        final XiniType outer = XiniType.named("Outer");
+        final XiniType node = XiniType.named("Node");
+        final VariantTypes byName = (_, _) -> new VariantTypes.Layout(true, 0, List.of(XiniType.INT));
+        final VariantTypes text = (_, _) -> new VariantTypes.Layout(true, 0, List.of(XiniType.STRING));
+        final VariantTypes byDeclaration = new VariantTypes() {
+            @Override
+            @NotNull
+            public Layout layout(@NotNull final XiniType declared, @NotNull final String variant) {
+                return new Layout(true, 0, List.of(node, node));
+            }
+
+            @Override
+            @NotNull
+            public VariantTypes field(@NotNull final XiniType declared, @NotNull final String variant,
+                                      final int index) {
+                return index == 0 ? byName : text;
+            }
+        };
+        final XiniValue value = new XiniValue.Struct(outer, "Outer", List.of(
+                new XiniValue.Struct(node, "Node", List.of(XiniValue.of(1))),
+                new XiniValue.Struct(node, "Node", List.of(XiniValue.of("a")))));
+
+        assertAll(
+                () -> assertThat(byName.field(outer, "Outer", 1)).isSameAs(byName),
+                () -> assertThat(Values.toModel(ExecutionContext.builder().build(),
+                        Values.fromModel(value, outer, byDeclaration), outer, byDeclaration))
+                        .isEqualTo(value));
     }
 
     @Test

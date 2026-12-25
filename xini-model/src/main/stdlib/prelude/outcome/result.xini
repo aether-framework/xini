@@ -2,7 +2,7 @@
 #module xini.prelude
 //! The outcome of an operation that can fail.
 //!
-//! `Ok` holds the value, `Err` says what went wrong; [string::parse] returns one. [Result::unwrap] and
+//! [Result::Ok] holds the value, [Result::Err] says what went wrong; [string::parse] returns one. [Result::unwrap] and
 //! [Result::expect] trap with `XINI3007` on an `Err`. [Result::unwrap_or], `??` and `match` handle both cases.
 //!
 //! [Result::map] and [Result::and_then] go on after a success, [Result::map_err] rewrites the error, and [Result::ok]
@@ -35,7 +35,7 @@ script {
     /// result leaves the decision to the caller, who may take a default. When the reason does not matter, an optional
     /// is enough; see [Option].
     ///
-    /// Two results are equal when both are `Ok` or both are `Err` and their contents are equal.
+    /// Two results are equal when both are [Result::Ok] or both are [Result::Err] and their contents are equal.
     ///
     /// ```xini
     /// #xini 1
@@ -75,7 +75,8 @@ script {
         /// result = ${ self.s.parse<int>().is_ok() } # true
         /// ```
         ///
-        /// @return `true` for `Ok`
+        /// @return `true` for [Result::Ok]
+        /// @see Result::is_err
         #[intrinsic]
         fn is_ok(self) -> bool;
 
@@ -92,11 +93,13 @@ script {
         /// result = ${ self.s.parse<int>().is_err() } # true
         /// ```
         ///
-        /// @return `true` for `Err`
+        /// @return `true` for [Result::Err]
+        /// @see Result::is_ok
         #[intrinsic]
         fn is_err(self) -> bool;
 
-        /// Calls `f` with the result and returns the new one as `Ok`. An `Err` stays as it is, and `f` is not called.
+        /// Calls `f` with the result and returns the new one as [Result::Ok]. An [Result::Err] stays as it is, and `f`
+        /// is not called.
         ///
         /// Cost: steps 1 + function call; allocation 1 + fields.
         ///
@@ -110,11 +113,14 @@ script {
         /// ```
         ///
         /// @param f gives the new result for the old one
-        /// @return `Ok` with the new result, or the error
+        /// @return [Result::Ok] with the new result, or the error
+        /// @see Result::map_err
+        /// @see Result::and_then
         #[intrinsic]
         fn map<U>(self, f: fn(T) -> U) -> Result<U, E>;
 
-        /// Calls `f` with the error and returns the new one as `Err`. An `Ok` stays as it is, and `f` is not called.
+        /// Calls `f` with the error and returns the new one as [Result::Err]. An [Result::Ok] stays as it is, and `f`
+        /// is not called.
         ///
         /// Cost: steps 1 + function call; allocation 1 + fields.
         ///
@@ -128,11 +134,13 @@ script {
         /// ```
         ///
         /// @param f gives the new error for the old one
-        /// @return the result, or `Err` with the new error
+        /// @return the result, or [Result::Err] with the new error
+        /// @see Result::map
         #[intrinsic]
         fn map_err<U>(self, f: fn(E) -> U) -> Result<T, U>;
 
-        /// Calls `f` with the result, where `f` may fail itself. An `Err` stays as it is, and `f` is not called.
+        /// Calls `f` with the result, where `f` may fail itself. An [Result::Err] stays as it is, and `f` is not
+        /// called.
         ///
         /// Cost: steps 1 + function call; allocation 0.
         ///
@@ -147,6 +155,7 @@ script {
         ///
         /// @param f continues with the result
         /// @return the outcome of `f`, or the first error
+        /// @see Result::map
         #[intrinsic]
         fn and_then<U>(self, f: fn(T) -> Result<U, E>) -> Result<U, E>;
 
@@ -183,7 +192,8 @@ script {
         /// result = ${ self.s.parse<int>().ok().is_some() } # true
         /// ```
         ///
-        /// @return `Some` with the result, or `None`
+        /// @return [Option::Some] with the result, or [Option::None]
+        /// @see Option
         #[intrinsic]
         fn ok(self) -> T?;
 
@@ -205,6 +215,8 @@ script {
         ///
         /// @return the result
         /// @trap XINI3007 when the operation failed
+        /// @see Result::unwrap_or
+        /// @see Result::expect
         #[intrinsic]
         fn unwrap(self) -> T;
 
@@ -226,6 +238,7 @@ script {
         /// @param msg says what was expected
         /// @return the result
         /// @trap XINI3007 with `msg` in the message, when the operation failed
+        /// @see Result::unwrap
         #[intrinsic]
         fn expect(self, msg: string) -> T;
     }

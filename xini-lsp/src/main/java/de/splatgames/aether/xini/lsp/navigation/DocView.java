@@ -22,6 +22,7 @@ import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.nodes.syntax.SyntaxTree;
 import de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad;
+import de.splatgames.aether.xini.lsp.internal.DocLinks;
 import de.splatgames.aether.xini.lsp.internal.DocPage;
 import de.splatgames.aether.xini.lsp.internal.LibraryMarkdown;
 import de.splatgames.aether.xini.lsp.internal.StrangerMarkdown;
@@ -115,7 +116,8 @@ final class DocView {
                 @Nullable final String deprecated) {
         final List<Declaration> chain = new ArrayList<>(this.load.lower(declaration).reversed());
         chain.add(declaration);
-        DocPage result = deprecated == null ? page : page.withDeprecated(StrangerMarkdown.line(deprecated));
+        DocPage result = deprecated == null ? page : page.withDeprecated(
+                StrangerMarkdown.line(deprecated, DocLinks.NONE));
         boolean first = true;
         int more = 0;
         for (final Declaration definition : chain) {
@@ -124,12 +126,15 @@ final class DocView {
                 continue;
             }
             if (first) {
-                result = LibraryMarkdown.documented(result, doc);
+                result = LibraryMarkdown.documented(result, doc,
+                        DocReferences.links(this.load, definition.resource(), definition.keySpan()));
                 first = false;
             } else if (more++ < HoverText.MAX_OVERRIDES) {
                 result = result.withText(result.text() + "\n\nOverride in "
                         + LibraryMarkdown.code(HoverText.shown(definition.resource())) + ": "
-                        + StrangerMarkdown.line(DocPage.cut(doc.summary(), MAX_OVERRIDE)), result.summary());
+                        + StrangerMarkdown.line(DocPage.cut(doc.summary(), MAX_OVERRIDE),
+                                DocReferences.links(this.load, definition.resource(), definition.keySpan())),
+                        result.summary());
             }
         }
         return result;
@@ -145,7 +150,7 @@ final class DocView {
      */
     @Nullable
     DocPage declaration(@Nullable final DocPage page, @NotNull final ResourceId file, @NotNull final Span name) {
-        return page == null ? null : documented(page, this.entry(file, name));
+        return page == null ? null : this.documented(page, this.entry(file, name), file, name);
     }
 
     /**
@@ -164,7 +169,7 @@ final class DocView {
         final SyntaxTree tree = name == null || this.document(file) == null ? null
                 : this.load.load().evaluator().get(XiniScriptQueries.SCRIPT_SYNTAX,
                         new FileKey(this.load.load().key(), file)).tree();
-        return documented(page, tree == null ? null : read(tree, name, ITEMS));
+        return this.documented(page, tree == null ? null : read(tree, name, ITEMS), file, name);
     }
 
     /**
@@ -177,7 +182,7 @@ final class DocView {
     @NotNull
     DocPage module(@NotNull final DocPage page, @Nullable final ResourceId file) {
         final XiniDocument document = file == null ? null : this.document(file);
-        return documented(page, document == null ? null : FileDocs.file(document.syntax()));
+        return document == null ? page : this.documented(page, FileDocs.file(document.syntax()), file, null);
     }
 
     /**
@@ -185,11 +190,15 @@ final class DocView {
      *
      * @param page the page
      * @param doc the documentation, or {@code null}
+     * @param file the file that holds the documentation
+     * @param name the span of the documented name, or {@code null} for the documentation of the file
      * @return the page, with the documentation if there is one
      */
     @NotNull
-    private static DocPage documented(@NotNull final DocPage page, @Nullable final LibraryDoc doc) {
-        return doc == null ? page : LibraryMarkdown.documented(page, doc);
+    private DocPage documented(@NotNull final DocPage page, @Nullable final LibraryDoc doc,
+                               @NotNull final ResourceId file, @Nullable final Span name) {
+        return doc == null ? page
+                : LibraryMarkdown.documented(page, doc, DocReferences.links(this.load, file, name));
     }
 
     /**

@@ -207,8 +207,10 @@ public final class XiniEditorLoad implements AutoCloseable {
         Objects.requireNonNull(context, "context");
         Objects.requireNonNull(root, "root");
         final VfsPath door = door(context, root);
-        return new XiniEditorLoad(context, new LoadState(context, door == null ? root : door, false), null,
-                door != null);
+        final XiniEditorLoad load = new XiniEditorLoad(context,
+                new LoadState(context, door == null ? root : door, false), null, door != null);
+        return load.missesDocument()
+                ? new XiniEditorLoad(context, new LoadState(context, root, false), null, false) : load;
     }
 
     /**
@@ -229,8 +231,13 @@ public final class XiniEditorLoad implements AutoCloseable {
     public static XiniEditorLoad openShared(@NotNull final FeatureContext context, @NotNull final VfsPath root) {
         final LoadCache cache = LoadCache.of(context);
         final VfsPath door = door(context, root);
-        return new XiniEditorLoad(context, cache.take(context, door == null ? root : door, false), cache,
-                door != null);
+        final XiniEditorLoad load = new XiniEditorLoad(context,
+                cache.take(context, door == null ? root : door, false), cache, door != null);
+        if (!load.missesDocument()) {
+            return load;
+        }
+        load.close();
+        return new XiniEditorLoad(context, cache.take(context, root, false), cache, false);
     }
 
     /**
@@ -282,11 +289,16 @@ public final class XiniEditorLoad implements AutoCloseable {
     public static XiniEditorLoad openEdited(@NotNull final FeatureContext context, @NotNull final VfsPath root,
                                             @NotNull final Map<ResourceId, String> texts) {
         final VfsPath door = door(context, root);
-        final VfsPath read = door == null ? root : door;
-        final LoadState state = new LoadState(context, read, false, texts);
-        final XiniEditorLoad written = new XiniEditorLoad(context, state, null, door != null);
+        VfsPath read = door == null ? root : door;
+        XiniEditorLoad written = new XiniEditorLoad(context, new LoadState(context, read, false, texts), null,
+                door != null);
+        if (written.missesDocument()) {
+            read = root;
+            written = new XiniEditorLoad(context, new LoadState(context, read, false, texts), null, false);
+        }
         return written.leavesScriptsUnread()
-                ? new XiniEditorLoad(context, new LoadState(context, read, true, texts), null, door != null) : written;
+                ? new XiniEditorLoad(context, new LoadState(context, read, true, texts), null, written.throughDoor)
+                : written;
     }
 
     /**
@@ -348,8 +360,23 @@ public final class XiniEditorLoad implements AutoCloseable {
     static XiniEditorLoad openAssumed(@NotNull final FeatureContext context, @NotNull final VfsPath root) {
         final LoadCache cache = LoadCache.of(context);
         final VfsPath door = door(context, root);
-        return new XiniEditorLoad(context, cache.take(context, door == null ? root : door, true), cache,
-                door != null);
+        final XiniEditorLoad load = new XiniEditorLoad(context,
+                cache.take(context, door == null ? root : door, true), cache, door != null);
+        if (!load.missesDocument()) {
+            return load;
+        }
+        load.close();
+        return new XiniEditorLoad(context, cache.take(context, root, true), cache, false);
+    }
+
+    /**
+     * Tells whether a load through a door did not read the context's document after all, so that the document is read
+     * alone: its line stands in a branch that is not active, or the load ended at a limit before it.
+     *
+     * @return {@code true} if the root is a door and the document is no file of the load
+     */
+    private boolean missesDocument() {
+        return this.throughDoor && isLoaded() && own() == null;
     }
 
     /**

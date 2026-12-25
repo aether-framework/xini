@@ -26,6 +26,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import java.util.Random;
+import java.util.StringJoiner;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -57,7 +58,7 @@ final class StrangerMarkdownTest {
                 /// @see the `docs`
                 /// @since 2.3
                 /// @author Ada *L* <https://example.org/ada>
-                """))).isEqualTo("""
+                """), DocLinks.NONE)).isEqualTo("""
                 The **port** of the `List::len` server.
 
                 - one `a b`
@@ -109,28 +110,75 @@ final class StrangerMarkdownTest {
             "[x] no box;`x` no box",
             "- [x] done;- [x] done"})
     void nothingActs(@NotNull final String written, @NotNull final String shown) {
-        assertThat(StrangerMarkdown.line(written)).isEqualTo(shown);
+        assertThat(StrangerMarkdown.line(written, DocLinks.NONE)).isEqualTo(shown);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a name in brackets is a link only to the address that the server gives")
+    @CsvSource(quoteCharacter = '~', delimiter = ';', value = {
+            "see [port] now;see [`port`](<file:///a.xini#L2,1>) now",
+            "[other];`other`",
+            "[bad];`bad`",
+            "[port](command:run);\\[port](command\\:run)",
+            "[port][port];\\[port][`port`](<file:///a.xini#L2,1>)",
+            "`[port]`;`[port]`",
+            "\\[port];\\[port]",
+            "![port];\\![`port`](<file:///a.xini#L2,1>)"})
+    void namesAreLinks(@NotNull final String written, @NotNull final String shown) {
+        final DocLinks links = name -> switch (name) {
+            case "port" -> "file:///a.xini#L2,1";
+            case "bad" -> "file:///a> <img src=x";
+            default -> null;
+        };
+        assertThat(StrangerMarkdown.line(written, links)).isEqualTo(shown);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("the names of a comment are those in brackets and behind a tag, and nothing in code or in a link")
+    @CsvSource(quoteCharacter = '~', delimiter = ';', value = {
+            "[a] and [List::push];BRACKETS a, BRACKETS List::push",
+            "@see Weight;SEE Weight",
+            "@param count how many [a];PARAMETER count, BRACKETS a",
+            "`[int]` [a](https://x.org) \\[b];~~",
+            "<https://x.org/[port]> and <mailto:a[port]@x.org>;~~",
+            "- [x] done [a];BRACKETS a",
+            "@return the [a];BRACKETS a"})
+    void mentions(@NotNull final String written, @NotNull final String expected) {
+        final StringJoiner found = new StringJoiner(", ");
+        for (final StrangerMarkdown.Mention mention : StrangerMarkdown.mentions(written)) {
+            found.add(mention.form() + " " + written.substring(mention.range().start(), mention.range().end()));
+        }
+        assertThat(found).hasToString(expected);
+    }
+
+    @Test
+    @DisplayName("a fenced block names nothing")
+    void noNamesInFences() {
+        assertThat(StrangerMarkdown.mentions("```\n[a]\n@see b\n```\n")).isEmpty();
     }
 
     @Test
     @DisplayName("an address hidden behind a character reference is no link")
     void characterReferences() {
-        assertThat(StrangerMarkdown.line("[a](&#106;avascript:x)")).isEqualTo("\\[a](&#106;avascript\\:x)");
+        assertThat(StrangerMarkdown.line("[a](&#106;avascript:x)", DocLinks.NONE))
+                .isEqualTo("\\[a](&#106;avascript\\:x)");
     }
 
     @Test
     @DisplayName("a code block ends where its fence says, whatever its text holds and whether it is closed")
     void codeBlocksAreContained() {
-        assertThat(StrangerMarkdown.description("~~~ sh onload=x\n```\n<img>\n~~~\n<b>\n\n    <i>\n```\n<u>"))
+        assertThat(StrangerMarkdown.description("~~~ sh onload=x\n```\n<img>\n~~~\n<b>\n\n    <i>\n```\n<u>",
+                DocLinks.NONE))
                 .isEqualTo("````sh\n```\n<img>\n````\n\\<b>\n\n```\n<i>\n```\n```xini\n<u>\n```");
-        assertThat(StrangerMarkdown.description("- a ` b\n\n- <img> `")).doesNotContain("\n- <img>");
-        assertThat(StrangerMarkdown.description("``` a`b\n<img>")).isEqualTo("\\`\\`\\` a\\`b\n\\<img>");
+        assertThat(StrangerMarkdown.description("- a ` b\n\n- <img> `", DocLinks.NONE)).doesNotContain("\n- <img>");
+        assertThat(StrangerMarkdown.description("``` a`b\n<img>", DocLinks.NONE)).isEqualTo("\\`\\`\\` a\\`b\n\\<img>");
     }
 
     @Test
     @DisplayName("no combination of exclamation marks, brackets and addresses makes an image")
     void noImages() {
-        assertThat(StrangerMarkdown.line("!![p](https://x.org/p.png)")).isEqualTo("\\![p](<https://x.org/p.png>)");
+        assertThat(StrangerMarkdown.line("!![p](https://x.org/p.png)", DocLinks.NONE))
+                .isEqualTo("\\![p](<https://x.org/p.png>)");
         final String[] pieces = {"!", "!", "[", "]", "(", ")", "<", ">", "a", " ", "https://x.org/p.png", "\\", "|"};
         final Random random = new Random(7);
         for (int round = 0; round < 20_000; round++) {
@@ -139,7 +187,7 @@ final class StrangerMarkdownTest {
                 written.append(pieces[random.nextInt(pieces.length)]);
             }
             // what stands inside an address in angle brackets is no mark of an image
-            final String shown = StrangerMarkdown.line(written.toString())
+            final String shown = StrangerMarkdown.line(written.toString(), DocLinks.NONE)
                     .replaceAll("<(?i:https?://|mailto:)[^<>\\s]*>", "<>");
             for (int at = shown.indexOf("!["); at >= 0; at = shown.indexOf("![", at + 1)) {
                 int backslashes = 0;
@@ -157,14 +205,18 @@ final class StrangerMarkdownTest {
         for (final String piece : new String[] {"`", "[", "![", "<", "a::", "[a](https://x/()", "\\", "` `` ", "(",
                 "a:"}) {
             final String text = piece.repeat(50_000);
-            assertThat(StrangerMarkdown.line(text)).as(piece).isNotEmpty();
-            assertThat(StrangerMarkdown.description("[" + text + "](https://x/" + text + ")\n" + text)).as(piece)
+            assertThat(StrangerMarkdown.line(text, DocLinks.NONE)).as(piece).isNotEmpty();
+            assertThat(StrangerMarkdown.description("[" + text + "](https://x/" + text + ")\n" + text, DocLinks.NONE))
+                .as(piece)
                     .isNotEmpty();
         }
-        assertThat(StrangerMarkdown.line("")).isEmpty();
-        assertThatNullPointerException().isThrownBy(() -> StrangerMarkdown.line(null)).withMessage("text");
-        assertThatNullPointerException().isThrownBy(() -> StrangerMarkdown.description(null)).withMessage("markdown");
-        assertThatNullPointerException().isThrownBy(() -> LibraryMarkdown.documentation(null)).withMessage("doc");
+        assertThat(StrangerMarkdown.line("", DocLinks.NONE)).isEmpty();
+        assertThatNullPointerException()
+                .isThrownBy(() -> StrangerMarkdown.line(null, DocLinks.NONE)).withMessage("text");
+        assertThatNullPointerException()
+                .isThrownBy(() -> StrangerMarkdown.description(null, DocLinks.NONE)).withMessage("markdown");
+        assertThatNullPointerException()
+                .isThrownBy(() -> LibraryMarkdown.documentation(null, DocLinks.NONE)).withMessage("doc");
     }
 
     /**

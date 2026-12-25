@@ -6,7 +6,7 @@
 //! ticks, money, pixels or health points. The line `unit Ticks { t = 1, sec = 20t }` declares the type `Ticks` with two
 //! units.
 //!
-//! The unit with the factor `1` is the base unit, and every value is a whole number of it. The base type is `long`
+//! The unit with the factor `1` is the base unit, and every value is a whole number of it. The base type is [long]
 //! unless the declaration names another integer type, as `unit Pixels: u16 { px = 1 }` does. It decides the range: with
 //! an unsigned base type no value is negative.
 //!

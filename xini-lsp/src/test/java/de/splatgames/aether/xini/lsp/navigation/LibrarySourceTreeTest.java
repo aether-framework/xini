@@ -26,6 +26,7 @@ import de.splatgames.aether.nodes.ide.highlight.HighlightKind;
 import de.splatgames.aether.nodes.ide.navigation.Hover;
 import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
 import de.splatgames.aether.nodes.lsp.convert.DiskFileLoader;
+import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.xini.lsp.MapFileLoader;
 import de.splatgames.aether.xini.lsp.XiniAnalysis;
 import de.splatgames.aether.xini.lsp.XiniLanguageFeatures;
@@ -87,7 +88,7 @@ final class LibrarySourceTreeTest {
      * Address of the source file about the clock.
      */
     @NotNull
-    private static final String CLOCK = ROOT + "capability/clock.xini";
+    private static final String CLOCK = ROOT + "clock/time.xini";
 
     /**
      * A declared name.
@@ -96,6 +97,12 @@ final class LibrarySourceTreeTest {
     private static final Pattern DECLARATION =
             Pattern.compile("(?m)^ +(?:pub )?(?:fn|type|enum|const) ([A-Za-z_][A-Za-z0-9_]*)");
 
+    /**
+     * The address of a link.
+     */
+    @NotNull
+    private static final Pattern ADDRESS = Pattern.compile("]\\(<[^>\n]*+>\\)");
+
     @Test
     @DisplayName("every file of the real tree looks like the shipped text and has no diagnostic")
     void realTreeIsClean() throws IOException {
@@ -103,10 +110,10 @@ final class LibrarySourceTreeTest {
         try (Stream<Path> walk = Files.walk(TREE.toRealPath())) {
             files = walk.filter(path -> path.toString().endsWith(".xini")).sorted().toList();
         }
-        assertThat(files).hasSize(32);
+        assertThat(files).hasSize(35);
         for (final Path file : files) {
             final String relative = TREE.toRealPath().relativize(file).toString().replace('\\', '/');
-            final String name = "xini:" + relative.replace("capability/", "").replace(".xini", "");
+            final String name = "xini:" + relative.replace(".xini", "");
             final String text = text(name);
             assertThat(Files.readString(file)).as(relative).isEqualTo(text);
             try (XiniAnalysis source = XiniAnalysis.open(file.toUri().toString(), text,
@@ -124,8 +131,10 @@ final class LibrarySourceTreeTest {
                         .isEqualTo(right.folding(shipped.file(), Cancellation.NONE));
                 final Matcher names = DECLARATION.matcher(text);
                 while (names.find()) {
-                    assertThat(hover(source, names.start(1))).as(relative + ' ' + names.group(1)).isNotNull()
-                            .isEqualTo(hover(shipped, names.start(1)));
+                    assertThat(hover(source, names.start(1))).as(relative + ' ' + names.group(1)).isNotNull();
+                    // a link leads into the tree here and into the shipped text there
+                    assertThat(ADDRESS.matcher(hover(source, names.start(1))).replaceAll("]()")).as(relative)
+                            .isEqualTo(ADDRESS.matcher(hover(shipped, names.start(1))).replaceAll("]()"));
                 }
             }
         }
@@ -134,7 +143,7 @@ final class LibrarySourceTreeTest {
     @Test
     @DisplayName("a mistake in a source file is an error")
     void mistakesAreErrors() {
-        final String clock = text("xini:clock");
+        final String clock = text("xini:clock/time");
         for (final String broken : List.of(clock.replace("pub fn now()", "pub fn now("),
                 clock.replace("#[intrinsic]\n    pub fn now", "#[intrinsic\n    pub fn now"),
                 clock.replace("#[intrinsic]\n    pub fn now", "#[stable(version = 1.1)]\n    pub fn now"))) {
@@ -190,6 +199,58 @@ final class LibrarySourceTreeTest {
     }
 
     @Test
+    @DisplayName("every name in brackets in a source file leads to a declaration of the tree")
+    void everyLinkHasATarget() {
+        final List<String> dead = new ArrayList<>();
+        int links = 0;
+        for (final LibraryPart part : LibraryTexts.parts()) {
+            final String file = ROOT + part.resource().canonical().substring("xini:".length()) + ".xini";
+            try (XiniAnalysis fixture = open(file, part.text(), tree())) {
+                for (final TextRange link : LibrarySitesTest.links(part.text())) {
+                    links++;
+                    final List<NavigationTarget> targets = fixture.analysis().definition(
+                            new FilePosition(fixture.file(), link.end()), Cancellation.NONE);
+                    if (targets.size() != 1 || !fixture.analysis().path(targets.getFirst().file()).value()
+                            .startsWith(ROOT)) {
+                        dead.add(file + ' ' + part.text().substring(link.start(), link.end()));
+                    }
+                }
+            }
+        }
+        assertThat(dead).isEmpty();
+        assertThat(links).isGreaterThan(150);
+    }
+
+    @Test
+    @DisplayName("a function without a path is found in the current text of another part of the module")
+    void functionsOfTheSameModule() {
+        final String time = text("xini:clock/time").replace("fn now(", "fn moment(");
+        final String module = text("xini:clock/module").replace("[unix_millis]", "[moment] and [next_int]");
+        try (XiniAnalysis fixture = open(ROOT + "clock/module.xini", module, tree())) {
+            fixture.overlay(CLOCK, time);
+            assertThat(target(fixture, module, "[moment]", 1, time)).isEqualTo(CLOCK + " pub fn moment");
+            assertThat(target(fixture, module, "[now]", 1, time)).isNull();
+            assertThat(target(fixture, module, "[next_int]", 1, time)).isNull();
+        }
+    }
+
+    @Test
+    @DisplayName("a call with brackets in a comment means the function of the same text")
+    void callsOfTheSameText() {
+        final String function = "\n    #[intrinsic]\n    pub fn helper() -> int;\n";
+        final String time = text("xini:clock/time")
+                .replace("/// @return the current date and time in UTC", "/// After [helper()].\n    ///\n"
+                        + "    /// @return the current date and time in UTC")
+                .replace("pub fn now() -> offsetdatetime;\n", "pub fn now() -> offsetdatetime;\n" + function);
+        final String module = text("xini:clock/module") + "\nscript {" + function + "}\n";
+        try (XiniAnalysis fixture = open(ROOT + "clock/module.xini", module, tree())) {
+            fixture.overlay(CLOCK, time);
+            assertThat(hover(fixture, module.indexOf("[now]") + 1))
+                    .containsPattern("\\[`helper\\(\\)`]\\(<" + ROOT + "clock/time\\.xini#");
+        }
+    }
+
+    @Test
     @DisplayName("a new declaration has a description with the version around it")
     void newDeclarations() {
         final String any = text("xini:prelude/core/any").replace("    impl Any {\n", "    impl Any {\n"
@@ -205,7 +266,7 @@ final class LibrarySourceTreeTest {
 
                     ---
 
-                    Says `Any::hello`.
+                    Says [`Any::hello`](<file:///w/lib/prelude/core/any.xini#L48,12>).
 
                     *Since XINI 1.1*""");
             assertThat(target(fixture, any, "[Any::hello", 7, any))
@@ -227,10 +288,10 @@ final class LibrarySourceTreeTest {
     @Test
     @DisplayName("the marker counts in a session that starts with it, and a session without it keeps the error")
     void markerCountsFromTheStartOfASession() {
-        try (XiniAnalysis fixture = open(CLOCK, text("xini:clock"), new MapFileLoader())) {
+        try (XiniAnalysis fixture = open(CLOCK, text("xini:clock/time"), new MapFileLoader())) {
             assertThat(codes(fixture)).contains("ERROR XINI1501");
         }
-        try (XiniAnalysis fixture = open(CLOCK, text("xini:clock"), tree())) {
+        try (XiniAnalysis fixture = open(CLOCK, text("xini:clock/time"), tree())) {
             assertThat(codes(fixture)).isEmpty();
         }
     }
@@ -301,7 +362,7 @@ final class LibrarySourceTreeTest {
         final MapFileLoader files = new MapFileLoader().put(ROOT + ".xini-library", "");
         for (final LibraryPart part : LibraryTexts.parts()) {
             final String name = part.resource().canonical().substring("xini:".length());
-            files.put(ROOT + (name.contains("/") ? "" : "capability/") + name + ".xini", part.text());
+            files.put(ROOT + name + ".xini", part.text());
         }
         return files;
     }

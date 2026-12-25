@@ -336,8 +336,10 @@ final class ScriptTypeRules extends ParserBase<XiniKind> {
                     .label(Label.primary(this.context.span(index)))
                     .help("write the type's name")
                     .build());
+            this.context.errorToken();
+            return;
         }
-        this.context.name();
+        this.context.usedName();
     }
 
     /**

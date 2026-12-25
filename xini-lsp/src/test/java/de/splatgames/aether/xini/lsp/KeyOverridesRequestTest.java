@@ -285,7 +285,7 @@ final class KeyOverridesRequestTest {
     @DisplayName("a document that is unknown, malformed or part of the library has no relations")
     void unknownDocuments() {
         try (LspTestClient client = this.start(new KeyOverridesRequest(() -> () -> false))) {
-            for (final String address : List.of(this.uri("never-seen.xini"), "xini:clock", "xini:nothing", "", "%",
+            for (final String address : List.of(this.uri("never-seen.xini"), "xini:clock/time", "xini:nothing", "", "%",
                     "no uri", "file://[", "untitled:Untitled-1")) {
                 assertThat(Json.write(client.request(METHOD, params(new LspTextDocumentIdentifier(address)))))
                         .as(address).isEqualTo("{\"complete\":true,\"keys\":[]}");

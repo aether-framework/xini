@@ -16,7 +16,14 @@
 
 package de.splatgames.aether.xini.syntax.parse;
 
+import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.Label;
+import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.lex.TokenInput;
+import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
+import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -63,6 +70,30 @@ final class ReservedWords {
     static final List<String> SPELLINGS_GUIDING = List.of(
             "null", "nil", "var", "val", "new", "class", "interface", "void", "ref", "move",
             "unsafe", "byte", "short");
+
+    /**
+     * Words of other languages that begin a function. They stay ordinary names everywhere else.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    static final List<String> BORROWED_FUNCTION = List.of("function", "def", "func");
+
+    /**
+     * Words of other languages that continue an {@code if}. They stay ordinary names everywhere else.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    static final List<String> BORROWED_ELSE_IF = List.of("elif", "elseif");
+
+    /**
+     * Words of other languages that choose between cases. They stay ordinary names everywhere else.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    static final List<String> BORROWED_MATCH = List.of("switch");
 
     /**
      * Prevents construction of the stateless namespace.
@@ -143,9 +174,47 @@ final class ReservedWords {
     }
 
     /**
+     * Creates the report of a word or sign that another language has and XINI does not.
+     *
+     * @param spelling canonical guiding spelling, a word of the {@code BORROWED} lists, {@code &}, or {@code *}
+     * @param span place of the word
+     * @return the report with its guidance
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if the spelling is not guiding syntax
+     * @since 0.2.0
+     */
+    @NotNull
+    static Diagnostic report(@NotNull final String spelling, @NotNull final Span span) {
+        return Diagnostic.builder(XiniScriptSyntaxCodes.NOT_PART_OF_XINI,
+                        XiniScriptSyntaxCodes.NOT_PART_OF_XINI.message(Arg.code("word", spelling)))
+                .label(Label.primary(Objects.requireNonNull(span, "span")))
+                .help(help(spelling))
+                .build();
+    }
+
+    /**
+     * Creates the report of a word that other languages have for the empty value, with the change to {@code None}.
+     *
+     * <p>The change is a likely one: {@code None} is only right where an optional value is expected, which the parser
+     * does not know.
+     *
+     * @param spelling {@code null} or {@code nil}
+     * @param span place of the word, where a value is expected
+     * @return the report with its guidance and the change
+     * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    static Diagnostic emptyValue(@NotNull final String spelling, @NotNull final Span span) {
+        return report(spelling, span).toBuilder()
+                .suggest(TextFixes.likely("Change to `None`", TextEdit.replace(span, "None")))
+                .build();
+    }
+
+    /**
      * Returns the repair guidance for one guiding spelling.
      *
-     * @param spelling canonical guiding spelling, {@code &}, or {@code *}
+     * @param spelling canonical guiding spelling, a word of the {@code BORROWED} lists, {@code &}, or {@code *}
      * @return fixed source-text-free repair guidance
      * @throws NullPointerException if {@code spelling} is {@code null}
      * @throws IllegalArgumentException if the spelling is not guiding syntax
@@ -162,6 +231,9 @@ final class ReservedWords {
             case "ref", "move", "unsafe", "&", "*" ->
                     "XINI has value semantics; no reference is needed here";
             case "byte", "short" -> "write `i8` / `i16` (or `u8` for raw bytes)";
+            case "function", "def", "func" -> "write `fn`";
+            case "elif", "elseif" -> "write `else if`";
+            case "switch" -> "write `match`, with arms like `1 => 2`";
             default -> throw new IllegalArgumentException("not a guiding spelling: " + spelling);
         };
     }

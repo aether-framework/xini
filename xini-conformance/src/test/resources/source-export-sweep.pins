@@ -53,6 +53,8 @@ refused script/evaluation/files/membership-read	XINI4106 read of a section
 refused script/files/crlf-bom	XINI4106 function _, which a flattened export does not carry
 refused script/files/mode-deny	XINI4102
 refused script/files/run-host	XINI4106 host function _, which a file declares with an _
+refused script/files/same-type-names-fewer-fields-first	XINI4106 function _, which a flattened export does not carry
+refused script/files/same-type-names-more-fields-first	XINI4106 function _, which a flattened export does not carry
 refused script/host/files/capabilities-denied	XINI4106 capability call _, which a file declares with _
 refused script/host/files/echo-values	XINI4106 host function _, which a file declares with an _
 refused script/host/files/extern-match	XINI4106 host function _, which a file declares with an _
@@ -63,6 +65,9 @@ refused script/items/files/module-behind-module	XINI4106 function _, which a fla
 refused script/items/files/module-door-with-parts	XINI4106 alias _ made by a use declaration
 refused script/items/files/module-own-name-wins	XINI4106 function _, which a flattened export does not carry
 refused script/items/files/module-part-import-wins	XINI4106 function _, which a flattened export does not carry
+refused script/items/files/module-part-script-type	XINI4103
+refused script/items/files/module-part-script-type-override	XINI4103
+refused script/items/files/module-part-struct-type	XINI4106 function _, which a flattened export does not carry
 refused script/items/files/module-parts-share	XINI4106 _ of a type of module shop, whose name the written file would not carry | XINI4106 alias _ made by a use declaration | XINI4106 function _, which a flattened export does not carry
 refused script/items/files/pub-use	XINI4106 alias _ made by a use declaration | XINI4106 function _, which a flattened export does not carry
 refused script/items/files/text-mode-items	XINI4106 its file shows scripts as text, while the document runs the scripts of other keys
@@ -154,10 +159,10 @@ refused tooling/rename/field-shorthand	XINI4102
 refused tooling/rename/inactive-branch	XINI4102
 renamed core/quantity/modes-and-files/qualified-two-modules
 renamed script/quantity/types/files/nominal-key
-skipped load-errors 766
+skipped load-errors 772
 skipped not-loadable-by-the-facade 3
 skipped platform-or-forced-level 9
 undecided limits/max-file-bytes/at-limit
 undecided limits/max-nesting/at-limit
 undecided limits/max-tokens/at-limit
-written 577
+written 578

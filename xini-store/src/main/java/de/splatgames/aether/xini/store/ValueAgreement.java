@@ -20,6 +20,7 @@ import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.value.SecretPayloads;
 import de.splatgames.aether.xini.model.value.XiniConversion;
 import de.splatgames.aether.xini.model.value.XiniValue;
+import de.splatgames.aether.xini.store.internal.DecimalText;
 import de.splatgames.aether.xini.syntax.XiniLevel;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -118,7 +119,7 @@ final class ValueAgreement {
             case XiniValue.Real real -> new XiniValue.Text(real.type().equals(XiniType.FLOAT)
                     ? Float.toString((float) real.value()) : Double.toString(real.value()), XiniType.STRING, null);
             case XiniValue.Decimal decimal -> new XiniValue.Text(
-                    decimal.value().toPlainString(), XiniType.STRING, null);
+                    DecimalText.readable(decimal.value()), XiniType.STRING, null);
             default -> value;
         };
     }
