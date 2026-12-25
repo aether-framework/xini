@@ -41,12 +41,12 @@ final class EnvTexts {
     // @formatter:off
 
     /**
-     * Returns the text of {@code xini:env}.
+     * Returns the text of {@code xini:env/module}.
      *
      * @return the text, with lines that end in U+000A
      */
     @NotNull
-    static String envText() {
+    static String moduleText() {
         return """
 #xini 1.1
 #module xini.env
@@ -61,6 +61,22 @@ final class EnvTexts {
 //! scripts of a file may run but a listed name is not granted, the file does not load and reports `XINI2613`.
 //!
 //! The values are read once, when the host creates the grant. A later change of the environment is not seen.
+//!
+//! @author Erik Pförtner
+""";
+    }
+
+    /**
+     * Returns the text of {@code xini:env/variables}.
+     *
+     * @return the text, with lines that end in U+000A
+     */
+    @NotNull
+    static String variablesText() {
+        return """
+#xini 1.1
+#module xini.env
+//! Reading an environment variable by its name.
 //!
 //! @author Erik Pförtner
 

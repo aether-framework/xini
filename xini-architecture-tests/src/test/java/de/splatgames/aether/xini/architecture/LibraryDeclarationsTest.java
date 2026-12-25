@@ -122,9 +122,9 @@ class LibraryDeclarationsTest {
      * Part of every receiver, type and free function. A capability stands for all its functions.
      */
     private static final Map<String, String> HOMES = homes("""
-            xini:clock = clock
-            xini:env = env
-            xini:random = random
+            xini:clock/time = clock
+            xini:env/variables = env
+            xini:random/numbers = random
             xini:prelude/collections/list = List
             xini:prelude/collections/map = Map
             xini:prelude/config/section = Section

@@ -27,6 +27,7 @@ import de.splatgames.aether.xini.model.library.LibraryTexts;
 import de.splatgames.aether.xini.script.type.BuiltinDeclaration;
 import de.splatgames.aether.xini.script.type.BuiltinSignature;
 import de.splatgames.aether.xini.script.type.BuiltinSignatures;
+import de.splatgames.aether.xini.script.type.CapabilityFunction;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -104,9 +105,9 @@ final class ShippedLibrary implements LibraryNames {
     }
 
     /**
-     * Finds a function, a method or a constant in the table.
+     * Finds a function, a method or a constant in the table, or a function of a capability module.
      *
-     * @param owner the type or group
+     * @param owner the type, the group, or the module of a free function
      * @param name the name of the member
      * @return the member, or {@code null}
      */
@@ -120,6 +121,10 @@ final class ShippedLibrary implements LibraryNames {
                 case METHOD -> HighlightKind.METHOD;
                 case CONSTANT -> HighlightKind.VARIABLE;
             }, signature.declaration());
+        }
+        final CapabilityFunction capability = CapabilityFunction.find(owner, name);
+        if (capability != null) {
+            return new Member(HighlightKind.FUNCTION, capability.declaration());
         }
         final BuiltinDeclaration quantity = owner.equals("quantity")
                 ? BuiltinSignatures.standard().quantityMember(name) : null;

@@ -62,6 +62,7 @@ import de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes;
 import de.splatgames.aether.xini.script.name.ConfigurationTarget;
 import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.ScriptItems;
+import de.splatgames.aether.xini.script.name.ScriptModuleNames;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.BuiltinDeclaration;
 import de.splatgames.aether.xini.script.type.BuiltinSignatures;
@@ -1150,22 +1151,28 @@ final class NavigationLoad implements AutoCloseable {
     }
 
     /**
-     * Describes a module of the standard library: its header line, the documentation of its file and the version that
-     * added it.
+     * Describes a module of the standard library: its header line, the documentation of its {@code module.xini} and the
+     * version that added it.
+     *
+     * <p>The prelude is named {@value ScriptModuleNames#PRELUDE} everywhere, a capability module by its bare name such
+     * as {@code clock}. The page has the name of the module as its place and not the address of the file.
      *
      * @param part the module name under the caret
-     * @return the page, or {@code null} when the name is no library module of a single file, or stands in a
-     *         {@code use} declaration, which never names one
+     * @return the page, or {@code null} when the name is no library module, or is a bare name in a {@code use}
+     *         declaration, which names a file that is loaded
      */
     @Nullable
     static DocPage libraryModuleHover(@NotNull final Site.ModulePart part) {
-        if (part.target() != null || part.imported() || ModuleName.check(part.module()) != null) {
+        final boolean prelude = ScriptModuleNames.isPrelude(part.module());
+        if (part.target() != null || !prelude && (part.imported() || part.module().equals("prelude")
+                || ModuleName.check(part.module()) != null)) {
             return null;
         }
+        final String module = "xini:" + (prelude ? "prelude" : part.module());
         for (final LibraryPart text : LibraryTexts.parts()) {
-            if (text.resource().canonical().equals("xini:" + part.module())) {
+            if (text.resource().canonical().equals(module + "/module")) {
                 return LibraryMarkdown.page(DocPage.Kind.MODULE, "#module xini." + text.module(),
-                        LibraryDoc.file(text.text()), LibraryTexts.moduleMinor(text), text.resource(), null,
+                        LibraryDoc.file(text.text()), LibraryTexts.moduleMinor(text), ResourceId.parse(module), null,
                         DocSignature.NO_PLACES);
             }
         }

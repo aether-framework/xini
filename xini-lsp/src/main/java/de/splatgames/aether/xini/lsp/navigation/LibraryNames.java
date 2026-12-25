@@ -37,7 +37,7 @@ import org.jetbrains.annotations.Nullable;
 interface LibraryNames {
 
     /**
-     * Owner of the free functions of the prelude.
+     * Module whose names every text sees, which is the owner of its free functions.
      */
     @NotNull
     String PRELUDE = "prelude";
@@ -63,7 +63,7 @@ interface LibraryNames {
     /**
      * Finds a function, a method or a constant.
      *
-     * @param owner the type, the group of types, or {@link #PRELUDE} for a free function
+     * @param owner the type, the group of types, or the module of a free function, such as {@link #PRELUDE}
      * @param name the name of the member
      * @return the member, or {@code null}
      */

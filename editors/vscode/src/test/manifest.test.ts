@@ -63,9 +63,11 @@ interface Manifest {
         readonly configuration: {
             readonly properties: Readonly<Record<string, {
                 readonly scope?: string;
+                readonly type?: string;
                 readonly enum?: readonly string[];
                 readonly default?: unknown;
                 readonly description?: string;
+                readonly markdownDescription?: string;
             }>>;
         };
     };

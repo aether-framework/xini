@@ -44,19 +44,20 @@ class LibrarySourcesTest {
     Path directory;
 
     @Test
-    @DisplayName("a folder with a module file is one module, any other folder groups modules of one file")
-    void readsModulesAndSingleFiles() {
+    @DisplayName("every folder is one module, its module file first and then its parts by path")
+    void readsModules() {
         final Repository repository = SyntheticRepository.in(this.directory)
                 .file(LibrarySources.DIRECTORY + "/zoo/b/a.xini", part("zoo"))
                 .file(LibrarySources.DIRECTORY + "/zoo/module.xini", part("zoo"))
                 .file(LibrarySources.DIRECTORY + "/zoo/a/log_level.xini", part("zoo"))
-                .file(LibrarySources.DIRECTORY + "/capability/clock.xini", part("clock"))
+                .file(LibrarySources.DIRECTORY + "/clock/hours.xini", part("clock"))
+                .file(LibrarySources.DIRECTORY + "/clock/module.xini", part("clock"))
                 .build();
 
         assertThat(LibrarySources.read(repository))
                 .extracting(part -> part.module() + " " + part.resource().canonical())
-                .containsExactly("clock xini:clock", "zoo xini:zoo/module", "zoo xini:zoo/a/log_level",
-                        "zoo xini:zoo/b/a");
+                .containsExactly("clock xini:clock/module", "clock xini:clock/hours", "zoo xini:zoo/module",
+                        "zoo xini:zoo/a/log_level", "zoo xini:zoo/b/a");
         assertThat(LibrarySources.violations(repository)).isEmpty();
         assertThat(LibrarySources.render(LibrarySources.read(repository)).keySet())
                 .containsExactly("ClockTexts.java", "ZooTexts.java", "ZooATexts.java", "ZooBTexts.java",
@@ -68,7 +69,7 @@ class LibrarySourcesTest {
     void reportsViolations() {
         final Repository repository = SyntheticRepository.in(this.directory)
                 .file(LibrarySources.DIRECTORY + "/zoo/module.xini", part("zoo") + "#scripts allow\n")
-                .file(LibrarySources.DIRECTORY + "/zoo/flat.xini", part("zoo"))
+                .file(LibrarySources.DIRECTORY + "/zoo/flat.xini", part("zoo") + "#include 'a/head.xini'\n")
                 .file(LibrarySources.DIRECTORY + "/zoo/a/Upper.xini", part("zoo"))
                 .file(LibrarySources.DIRECTORY + "/zoo/a/b/c/deep.xini", part("zoo"))
                 .file(LibrarySources.DIRECTORY + "/zoo/a/head.xini", part("other"))
@@ -78,20 +79,22 @@ class LibrarySourcesTest {
                 .file(LibrarySources.DIRECTORY + "/zoo/a/full.xini", part("zoo") + "x".repeat(65_495) + "\n")
                 .file(LibrarySources.DIRECTORY + "/zoo/a/large.xini", part("zoo") + "x".repeat(65_493) + "\u00E4\n")
                 .file(LibrarySources.DIRECTORY + "/zoo/a/larger.xini", part("zoo") + "x".repeat(65_496) + "\n")
-                .file(LibrarySources.DIRECTORY + "/capability/clock.xini", part("clock"))
-                .file(LibrarySources.DIRECTORY + "/other/clock.xini", part("clock"))
+                .file(LibrarySources.DIRECTORY + "/clock/time.xini", part("clock"))
+                .file(LibrarySources.DIRECTORY + "/lone.xini", part("lone"))
                 .build();
 
         assertThat(LibrarySources.violations(repository)).containsExactly(
-                "other/clock.xini has the same identity xini:clock as capability/clock.xini; rename one",
-                "zoo/a/Upper.xini needs lower-case names and at most two folders below its module",
-                "zoo/a/b/c/deep.xini needs lower-case names and at most two folders below its module",
+                "clock/time.xini has no clock/module.xini, which describes the module",
+                "lone.xini has no lone/module.xini, which describes the module",
+                "lone.xini needs a folder of its module, lower-case names and at most two folders below it",
+                "zoo/a/Upper.xini needs a folder of its module, lower-case names and at most two folders below it",
+                "zoo/a/b/c/deep.xini needs a folder of its module, lower-case names and at most two folders below it",
                 "zoo/a/head.xini must begin with `#xini 1.1` and `#module xini.zoo`",
                 "zoo/a/larger.xini has 65536 bytes, a class file holds at most 65535; split it",
                 "zoo/a/scripts.xini has a `#scripts` or `#include` line, which only module.xini may have",
                 "zoo/a/silent.xini has no file doc; describe it in `//!` lines in the header",
                 "zoo/a/windows.xini must end in a line feed and hold no other control character",
-                "zoo/flat.xini stands beside module.xini; move it into a folder named after its topic");
+                "zoo/flat.xini has a `#scripts` or `#include` line, which only module.xini may have");
     }
 
     @Test
