@@ -51,7 +51,13 @@ final class RenameDocumentationTest {
             "/// See [E::a] and [E].\\nx = 1\\nscript { enum E { ^a } }"
                     + "~ /// See [E::c] and [E].\\nx = 1\\nscript { enum E { c } }",
             "/// See [U::b] and [U].\\nx = 1\\nunit ^U: int { b = 1 }"
-                    + "~ /// See [c::b] and [c].\\nx = 1\\nunit c: int { b = 1 }"})
+                    + "~ /// See [c::b] and [c].\\nx = 1\\nunit c: int { b = 1 }",
+            "/// See <https://x.org/[b]>, <mailto:a[b]@x.org> and [b].\\na = 1\\n^b = 2"
+                    + "~ /// See <https://x.org/[b]>, <mailto:a[b]@x.org> and [c].\\na = 1\\nc = 2",
+            "/// Below [max] and [path].\\nmin = 1\\n^max = 10\\npath = x"
+                    + "~ /// Below [c] and [path].\\nmin = 1\\nc = 10\\npath = x",
+            "//! About [b].\\na = 1\\n//! Not about [b].\\n^b = 2"
+                    + "~ //! About [c].\\na = 1\\n//! Not about [b].\\nc = 2"})
     void renamed(@NotNull final String before, @NotNull final String after) {
         final String head = "#xini 1.1\n#scripts allow\n";
         try (RenameFixture files = RenameFixture.open("a.xini", head + before.replace("\\n", "\n") + "\n")) {

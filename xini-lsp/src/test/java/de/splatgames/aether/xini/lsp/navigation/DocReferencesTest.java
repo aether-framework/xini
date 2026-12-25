@@ -263,6 +263,20 @@ final class DocReferencesTest {
         }
     }
 
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a key of the file goes before a function of the library that has its name")
+    @CsvSource({"max, max = 10", "path, path = x"})
+    void keyBeforeLibrary(@NotNull final String name, @NotNull final String line) {
+        final String text = "#xini 1.1\n/// Below [max] and [path].\nmin = 1\nmax = 10\npath = x\n";
+        try (XiniAnalysis fixture = open(text)) {
+            assertThat(definition(fixture, text.indexOf(name + "]")))
+                    .extracting(target -> target.focusRange().start()).containsExactly(text.indexOf(line));
+            assertThat(fixture.analysis().references(new FilePosition(fixture.file(), text.indexOf(line)), false,
+                    Cancellation.none())).extracting(range -> range.range().start())
+                    .containsExactly(text.indexOf(name + "]"));
+        }
+    }
+
     @Test
     @DisplayName("the name in a comment is marked with the other places of the name")
     void marked() {

@@ -28,6 +28,7 @@ import de.splatgames.aether.nodes.syntax.SyntaxTree;
 import de.splatgames.aether.nodes.syntax.SyntaxTrivia;
 import de.splatgames.aether.xini.lsp.internal.DocLinks;
 import de.splatgames.aether.xini.lsp.internal.StrangerMarkdown;
+import de.splatgames.aether.xini.model.library.FileDocs;
 import de.splatgames.aether.xini.model.header.ModuleName;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.modifier.Declaration;
@@ -139,6 +140,12 @@ final class DocReferences {
     private final SyntaxTree tree;
 
     /**
+     * Offsets of the {@code //!} lines that document the file. Such a line further down refers to nothing.
+     */
+    @NotNull
+    private final Set<Integer> fileLines;
+
+    /**
      * The names of the scripts of the load.
      */
     @NotNull
@@ -183,6 +190,7 @@ final class DocReferences {
         this.document = document;
         final SyntaxTree scripts = load.load().evaluator().get(XiniScriptQueries.SCRIPT_SYNTAX, key).tree();
         this.tree = scripts == null ? document.syntax() : scripts;
+        this.fileLines = FileDocs.fileLines(document.syntax());
         this.scopes = load.load().evaluator().get(XiniScriptQueries.SCOPES, load.load().key());
         this.library = new ShippedLibrary(file, "");
         this.headers = XiniPaths.headers(load.load().evaluator().get(XiniModelQueries.FILE_ENTRIES, key));
@@ -359,7 +367,7 @@ final class DocReferences {
                 emptyLine = false;
                 if (kind == XiniKind.DOC_LINE || kind == XiniKind.DOC_COMMENT) {
                     outer.add(trivia.text(), offset);
-                } else if (kind == XiniKind.INNER_DOC_LINE) {
+                } else if (kind == XiniKind.INNER_DOC_LINE && this.fileLines.contains(offset)) {
                     inner.add(trivia.text(), offset);
                 }
             }
@@ -505,13 +513,17 @@ final class DocReferences {
                 return site == null ? List.of() : List.of(site);
             }
             final Site member = near.owner() == null ? null : this.member(near.owner(), name, span);
-            final Site found = member != null ? member : this.named(name, span);
+            final Site found = member != null ? member : this.declared(name, span);
             if (found != null) {
                 return List.of(found);
             }
         }
         final List<Site> path = this.path(near.section(), name, start);
-        return !path.isEmpty() ? path : this.module(name, start);
+        if (!path.isEmpty()) {
+            return path;
+        }
+        final Site shipped = name.indexOf('.') < 0 ? this.shipped(name, this.span(start, start + name.length())) : null;
+        return shipped != null ? List.of(shipped) : this.module(name, start);
     }
 
     /**
@@ -536,20 +548,21 @@ final class DocReferences {
     }
 
     /**
-     * Finds what a script of the file means by a name alone.
+     * Finds what a script of the file declares or imports under a name. Such a name goes before a key or a section of
+     * the file, and one that only the library has goes behind them.
      *
      * @param name the name
      * @param span its place in the comment
      * @return the site, or {@code null}
      */
     @Nullable
-    private Site named(@NotNull final String name, @NotNull final Span span) {
+    private Site declared(@NotNull final String name, @NotNull final Span span) {
         if (!ScriptIdentifiers.isIdentifier(name)) {
             return null;
         }
         final String normalized = ScriptIdentifiers.normalize(name);
         final Site type = this.type(normalized, span, false);
-        if (type != null) {
+        if (type != null && !(type instanceof Site.BuiltInType)) {
             return type;
         }
         final XiniSymbol.Item item = this.item(normalized, XiniNamespace.VALUE);
@@ -557,7 +570,27 @@ final class DocReferences {
             return this.use(item, this.alias(normalized), span);
         }
         final String imported = this.scopes.preludeImport(this.file, normalized);
-        return this.value(imported == null ? normalized : imported, span);
+        if (imported == null) {
+            return null;
+        }
+        return type != null ? type : this.value(imported, span);
+    }
+
+    /**
+     * Finds the type, function or constructor that the library has under a name alone.
+     *
+     * @param name the name
+     * @param span its place in the comment
+     * @return the site, or {@code null}
+     */
+    @Nullable
+    private Site shipped(@NotNull final String name, @NotNull final Span span) {
+        if (!ScriptIdentifiers.isIdentifier(name)) {
+            return null;
+        }
+        final String normalized = ScriptIdentifiers.normalize(name);
+        final Site type = this.type(normalized, span, false);
+        return type != null ? type : this.value(normalized, span);
     }
 
     /**

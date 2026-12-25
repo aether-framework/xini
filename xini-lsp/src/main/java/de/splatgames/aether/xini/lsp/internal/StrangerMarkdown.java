@@ -316,6 +316,9 @@ public final class StrangerMarkdown {
                 index += 2;
             } else if (unit == '`') {
                 index = spans.behind(index);
+            } else if (unit == '<') {
+                final Matcher address = BRACKETED.matcher(text).region(index, text.length());
+                index = address.lookingAt() ? address.end() : index + 1;
             } else if (unit == '[' || unit == '!' && text.startsWith("[", index + 1)) {
                 index = mention(text, index, from, found);
             } else {

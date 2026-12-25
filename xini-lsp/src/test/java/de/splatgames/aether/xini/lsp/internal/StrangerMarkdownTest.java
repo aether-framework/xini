@@ -140,6 +140,7 @@ final class StrangerMarkdownTest {
             "@see Weight;SEE Weight",
             "@param count how many [a];PARAMETER count, BRACKETS a",
             "`[int]` [a](https://x.org) \\[b];~~",
+            "<https://x.org/[port]> and <mailto:a[port]@x.org>;~~",
             "- [x] done [a];BRACKETS a",
             "@return the [a];BRACKETS a"})
     void mentions(@NotNull final String written, @NotNull final String expected) {

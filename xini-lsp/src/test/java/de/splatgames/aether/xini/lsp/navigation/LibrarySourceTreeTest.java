@@ -235,6 +235,22 @@ final class LibrarySourceTreeTest {
     }
 
     @Test
+    @DisplayName("a call with brackets in a comment means the function of the same text")
+    void callsOfTheSameText() {
+        final String function = "\n    #[intrinsic]\n    pub fn helper() -> int;\n";
+        final String time = text("xini:clock/time")
+                .replace("/// @return the current date and time in UTC", "/// After [helper()].\n    ///\n"
+                        + "    /// @return the current date and time in UTC")
+                .replace("pub fn now() -> offsetdatetime;\n", "pub fn now() -> offsetdatetime;\n" + function);
+        final String module = text("xini:clock/module") + "\nscript {" + function + "}\n";
+        try (XiniAnalysis fixture = open(ROOT + "clock/module.xini", module, tree())) {
+            fixture.overlay(CLOCK, time);
+            assertThat(hover(fixture, module.indexOf("[now]") + 1))
+                    .containsPattern("\\[`helper\\(\\)`]\\(<" + ROOT + "clock/time\\.xini#");
+        }
+    }
+
+    @Test
     @DisplayName("a new declaration has a description with the version around it")
     void newDeclarations() {
         final String any = text("xini:prelude/core/any").replace("    impl Any {\n", "    impl Any {\n"

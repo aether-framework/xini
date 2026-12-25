@@ -70,7 +70,7 @@ final class DeclarationLinks {
                             @NotNull final ResourceId source) {
         return name -> {
             final LibraryNames.Reference found = library.reference(name,
-                    LibraryDocuments.moduleOf(source), library.function(source, name));
+                    LibraryDocuments.moduleOf(source), library.function(source, name.replaceFirst("[<(].*", "")));
             final NavigationTarget target = found == null ? null : library.target(context, found.target());
             return target == null ? null : address(context, target.focus());
         };
