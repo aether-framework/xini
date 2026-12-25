@@ -399,7 +399,7 @@
     <chapter title="XINI2612: host function with another signature" id="XINI2612">
         <secondary-label ref="error"/>
         <p>A host function is registered under the declared name, but its signature is another one. The number of parameters, their types and order, and the result must be the same on both sides. No conversion takes place at the boundary: <code>int</code> is not <code>long</code>, and <code>int</code> is not <code>int?</code>.</p>
-        <p>The message shows both signatures. A type name that the host gives means the type of that name in the file which declares the function, so a struct or enum must be declared or imported there. Change the declaration or the registration until both agree.</p>
+        <p>The message shows both signatures. A type name that the host gives means the type of that name in the file which declares the function, so a struct or enum must be declared there or imported with <code>use</code>, also when the declaration writes it with its module. Change the declaration or the registration until both agree.</p>
         <p>For example, with a registered result of <code>long</code>: <code>script { extern fn port() -&gt; int; }</code>.</p>
     </chapter>
     <chapter title="XINI2613: capability that is not granted" id="XINI2613">

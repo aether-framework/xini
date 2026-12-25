@@ -377,6 +377,8 @@ change what is marked experimental; each such change is listed here with the ste
 - A script can write a key whose type is an `enum`, and Java can set one to a variant it has read:
   `mut fn w() { self.level = Level::HIGH; }` was refused with `XINI3021`. The file gets the bare name, `level: Level = HIGH`.
   A variant with values is still refused, since no file can state one outside a script, and the help says so now.
+- `XINI2612` for `extern fn g() -> lib::Only;`, where both signatures read the same, names the line that is missing:
+  ``import the type with `use lib::Only;` ``.
 
 ### 🔄 Changed
 
