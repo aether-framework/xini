@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.intellij.usages;
 import com.intellij.find.usages.api.Usage;
 import com.intellij.find.usages.api.UsageSearchParameters;
 import com.intellij.find.usages.api.UsageSearcher;
+import com.intellij.model.Pointer;
 import com.intellij.notification.NotificationGroupManager;
 import com.intellij.notification.NotificationType;
 import com.intellij.openapi.application.ApplicationManager;
@@ -45,6 +46,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Finds the uses of a declared name with the language server.
@@ -57,6 +59,16 @@ import java.util.TreeSet;
  * @since 0.2.0
  */
 public final class XiniUsageSearcher implements UsageSearcher {
+
+    /**
+     * How often the server is asked until it answers. A change of the text can interrupt a request.
+     */
+    private static final int ATTEMPTS = 3;
+
+    /**
+     * Time between two attempts in milliseconds.
+     */
+    private static final long PAUSE = 200;
 
     /**
      * Creates the extension-point implementation.
@@ -96,22 +108,92 @@ public final class XiniUsageSearcher implements UsageSearcher {
     }
 
     /**
+     * Asks the server until it answers. The user can type between two attempts, so each one asks about the place that
+     * the name has by then.
+     *
+     * @param name follows the name through changes of its file
+     * @param question asks the server about a place
+     * @return the answer, or {@code null} when the server gives none or the name is no longer in the file
+     */
+    @Nullable
+    static Answer ask(@NotNull final Pointer<XiniDeclaredName> name, @NotNull final Question question) {
+        for (int attempt = 0; attempt < ATTEMPTS; attempt++) {
+            final AtomicReference<XiniDeclaredName> asked = new AtomicReference<>();
+            // One read action, so that the user cannot type between the two steps.
+            final int[] place = ReadAction.compute(() -> {
+                final XiniDeclaredName now = name.dereference();
+                asked.set(now);
+                return now == null ? null : place(now.file(), now.range().getStartOffset() + now.caret());
+            });
+            if (asked.get() == null) {
+                return null;
+            }
+            final XiniOverridesServer.Uses uses = place == null ? null : question.at(place[0], place[1]);
+            // A complete answer has at least the declaration. Without it the server found no name at this place.
+            if (uses != null && (!uses.places().isEmpty() || uses.reason() != null)) {
+                return new Answer(asked.get(), uses);
+            }
+            ProgressManager.checkCanceled();
+            TimeoutUtil.sleep(PAUSE);
+        }
+        return null;
+    }
+
+    /**
+     * Returns a place in a file as the server counts it.
+     *
+     * @param file the file
+     * @param offset the place
+     * @return the line and the character in it, or {@code null} when the file has become shorter
+     */
+    private static int @Nullable [] place(@NotNull final PsiFile file, final int offset) {
+        final Document document = file.isValid() ? file.getFileDocument() : null;
+        if (document == null || offset > document.getTextLength()) {
+            return null;
+        }
+        final int line = document.getLineNumber(offset);
+        return new int[] {line, offset - document.getLineStartOffset(line)};
+    }
+
+    /**
+     * Asks the server for the uses of the name at a place.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    @FunctionalInterface
+    interface Question {
+
+        /**
+         * Asks once and waits for the answer.
+         *
+         * @param line line of the name, counted from 0
+         * @param character character in the line, counted from 0
+         * @return the places, or {@code null} when the server gives no answer
+         */
+        @Nullable
+        XiniOverridesServer.Uses at(int line, int character);
+    }
+
+    /**
+     * What the server answered.
+     *
+     * @param name the name at the place that the server was asked about
+     * @param uses the places that it found
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record Answer(@NotNull XiniDeclaredName name, @NotNull XiniOverridesServer.Uses uses) {
+    }
+
+    /**
      * The search for the uses of one name.
      *
      * @author Erik Pförtner
      * @since 0.2.0
      */
     private static final class Uses extends AbstractQuery<Usage> {
-
-        /**
-         * How often the server is asked until it answers. A change of the text can interrupt a request.
-         */
-        private static final int ATTEMPTS = 3;
-
-        /**
-         * Time between two attempts in milliseconds.
-         */
-        private static final long PAUSE = 200;
 
         /**
          * What the platform searches.
@@ -126,6 +208,12 @@ public final class XiniUsageSearcher implements UsageSearcher {
         private final XiniDeclaredName name;
 
         /**
+         * Follows the name when the user types during the search.
+         */
+        @NotNull
+        private final Pointer<XiniDeclaredName> pointer;
+
+        /**
          * Creates the search.
          *
          * @param parameters what the platform searches
@@ -134,6 +222,7 @@ public final class XiniUsageSearcher implements UsageSearcher {
         private Uses(@NotNull final UsageSearchParameters parameters, @NotNull final XiniDeclaredName name) {
             this.parameters = parameters;
             this.name = name;
+            this.pointer = name.createPointer();
         }
 
         /**
@@ -158,17 +247,14 @@ public final class XiniUsageSearcher implements UsageSearcher {
                 this.tell(files.reason(file, "Search again"), hint);
                 return true;
             }
-            final int offset = ReadAction.compute(() -> this.name.range().getStartOffset() + this.name.caret());
-            for (int attempt = 0; attempt < ATTEMPTS; attempt++) {
-                final int[] place = ReadAction.compute(() -> place(this.name.file(), offset));
-                final XiniOverridesServer.Uses uses = place == null ? null
-                        : XiniOverridesServer.uses(client, file, place[0], place[1]);
-                // A complete answer has at least the declaration. Without it the server found no name at this place.
-                if (uses != null && (!uses.places().isEmpty() || uses.reason() != null)) {
-                    return this.show(client, uses, hint, consumer);
-                }
-                ProgressManager.checkCanceled();
-                TimeoutUtil.sleep(PAUSE);
+            final Answer answer = ask(this.pointer, (line, character) ->
+                    XiniOverridesServer.uses(client, file, line, character));
+            if (answer != null) {
+                return this.show(client, answer, hint, consumer);
+            }
+            if (ReadAction.compute(this.pointer::dereference) == null) {
+                this.tell("The name is no longer in the file, so its uses were not searched.", hint);
+                return true;
             }
             this.tell("The XINI language server gave no answer for this name, so uses may be missing. "
                     + "Search again in a moment.", hint);
@@ -179,24 +265,24 @@ public final class XiniUsageSearcher implements UsageSearcher {
          * Passes on the uses without the declaration, and says which are missing.
          *
          * @param client client of the server
-         * @param uses answer of the server
+         * @param answer answer of the server
          * @param hint hint of this search
          * @param consumer takes the uses until it has enough
          * @return whether the consumer took all of them
          */
-        private boolean show(@NotNull final LspClient client, @NotNull final XiniOverridesServer.Uses uses,
+        private boolean show(@NotNull final LspClient client, @NotNull final Answer answer,
                              @NotNull final XiniNoUsesHint hint,
                              @NotNull final Processor<? super Usage> consumer) {
             final Set<String> missing = new TreeSet<>();
             boolean none = true;
             boolean more = true;
-            for (final XiniOverridesServer.Use use : uses.places()) {
+            for (final XiniOverridesServer.Use use : answer.uses().places()) {
                 ProgressManager.checkCanceled();
                 final VirtualFile file = XiniServerFiles.find(client, use.address());
                 final XiniUse shown = ReadAction.compute(() -> usage(this.parameters.getProject(), file, use));
                 if (shown == null) {
                     missing.add(use.address().substring(use.address().lastIndexOf('/') + 1));
-                } else if (!ReadAction.compute(() -> this.isDeclaration(shown))) {
+                } else if (!ReadAction.compute(() -> isDeclaration(answer.name(), shown))) {
                     none = false;
                     more = ReadAction.compute(() -> consumer.process(shown));
                     if (!more) {
@@ -204,27 +290,11 @@ public final class XiniUsageSearcher implements UsageSearcher {
                     }
                 }
             }
-            final String reason = reason(missing, uses.reason());
+            final String reason = reason(missing, answer.uses().reason());
             if (reason != null) {
                 this.tell(reason, none ? hint : null);
             }
             return more;
-        }
-
-        /**
-         * Returns a place in a file as the server counts it.
-         *
-         * @param file the file
-         * @param offset the place
-         * @return the line and the character in it, or {@code null} when the file has become shorter
-         */
-        private static int @Nullable [] place(@NotNull final PsiFile file, final int offset) {
-            final Document document = file.isValid() ? file.getFileDocument() : null;
-            if (document == null || offset > document.getTextLength()) {
-                return null;
-            }
-            final int line = document.getLineNumber(offset);
-            return new int[] {line, offset - document.getLineStartOffset(line)};
         }
 
         /**
@@ -270,11 +340,12 @@ public final class XiniUsageSearcher implements UsageSearcher {
         /**
          * Reports whether the server names the declaration itself. Needs read access.
          *
+         * @param name the declared name
          * @param use a place from the server
          * @return whether it is the declared name
          */
-        private boolean isDeclaration(@NotNull final XiniUse use) {
-            return this.name.file().equals(use.file()) && this.name.range().intersectsStrict(use.range());
+        private static boolean isDeclaration(@NotNull final XiniDeclaredName name, @NotNull final XiniUse use) {
+            return name.file().equals(use.file()) && name.range().intersectsStrict(use.range());
         }
     }
 }
