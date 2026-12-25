@@ -5,7 +5,7 @@
 //!
 //! These types, functions and methods are there in every file whose scripts run. By theme:
 //!
-//! - Yes and no: [boolean], also written `bool`.
+//! - Yes and no: [boolean], also written [bool].
 //! - Numbers: [int] and [long], [float] and [double], and the types of an exact width from [i8] to [u64].
 //! - Numbers of any size, only to compare and to print: [bigint] and [decimal].
 //! - Text: [string], [char], [path] and [uri].

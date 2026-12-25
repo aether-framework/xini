@@ -54,7 +54,7 @@ final class PreludeConfigTexts {
 //!
 //! A script has a section as `self`, the section it stands in, and as `root`, the whole file. Write `self.port` when
 //! the key is known: its name and its type are checked when the file loads. Use [Section::get] when the script computes
-//! the name; it returns a [Value] in a `Some`, or `None` for a key that is missing.
+//! the name; it returns a [Value] in a [Option::Some], or [Option::None] for a key that is missing.
 //!
 //! [Section::keys] and [Section::sections] list what a section holds, for a script that works on names it does not
 //! know.
@@ -70,10 +70,10 @@ script {
     /// There are two ways to read a key:
     ///
     /// - By its name in the script, as in `self.port`, which has the type of the key.
-    /// - By a computed name, as in `self.get(name)`, which gives a [Value] in a `Some`.
+    /// - By a computed name, as in `self.get(name)`, which gives a [Value] in a [Option::Some].
     ///
     /// Take the first way whenever the name is known: a missing key is then the error `XINI2501` when the file loads.
-    /// With `get` it is `None`, and the script finds out the type with `match`.
+    /// With `get` it is [Option::None], and the script finds out the type with `match`.
     ///
     /// A path in a text starts at the section it is given to and separates its steps with dots:
     /// `root.get("server.port")`. Upper and lower case count. A name that needs quotes in the file needs them in the
@@ -209,11 +209,12 @@ script {
         #[intrinsic]
         fn has(self, path: string) -> bool;
 
-        /// Returns the value of the key that `path` names, or `None` when there is none.
+        /// Returns the value of the key that `path` names, or [Option::None] when there is none.
         ///
         /// A key without a value, such as `note: string?` without a `=`, a section, a function and an empty or
-        /// malformed path give `None` as well. A key that is computed is computed now, and a trap in its script stops
-        /// this one too. A key with an empty value, as in `empty =`, is not missing: it gives an empty `Text`.
+        /// malformed path give [Option::None] as well. A key that is computed is computed now, and a trap in its
+        /// script stops this one too. A key with an empty value, as in `empty =`, is not missing: it gives an empty
+        /// `Text`.
         ///
         /// Use it only when the path is not known while writing. `self.port` is checked when the file loads and keeps
         /// its type; `get` gives a [Value], whose `match` needs an arm for the types that do not fit.
@@ -245,10 +246,11 @@ script {
         /// ```
         ///
         /// @param path the path of the key, seen from this section
-        /// @return the value, or `None`
+        /// @return the value, or [Option::None]
         /// @trap XINI3010 when the key needs the value that is being computed
         /// @trap XINI3019 when the key is computed by a script in a file whose scripts do not run
         /// @trap XINI3020 when the key is `secret` and the calling script is not
+        /// @see Section::has
         #[intrinsic]
         fn get(self, path: string) -> Value?;
     }
@@ -268,29 +270,30 @@ script {
 #module xini.prelude
 //! Values whose type is known only at run time.
 //!
-//! [Section::get] returns one in a `Some`, or `None` for a missing key, because the name of the key is not known when
-//! the file loads. A `match` finds out which type it holds. A key that the script names directly, as in `self.port`,
-//! has its own type and needs none of this.
+//! [Section::get] returns one in a [Option::Some], or [Option::None] for a missing key, because the name of the key is
+//! not known when the file loads. A `match` finds out which type it holds. A key that the script names directly, as in
+//! `self.port`, has its own type and needs none of this.
 //!
 //! @author Erik Pförtner
 
 script {
-    /// A value whose type is known only at run time, as [Section::get] returns it inside a `Some`.
+    /// A value whose type is known only at run time, as [Section::get] returns it inside a [Option::Some].
     ///
     /// Each variant holds a value of the type in its parentheses:
     ///
     /// - `Bool`, `Char`, `Duration` and `Size` hold a value of the type they are named after.
-    /// - `Text` holds a `string`.
-    /// - `Int` holds any integer type but `u64`, as a `long`. `UInt` holds a `u64`.
-    /// - `Float` holds a `float` or a `double`, as a `double`.
-    /// - `List` and `Map` hold values that are of type `Value` again.
-    /// - `Other` holds the text of a value of any other type, such as a `bigint`, a `path`, a `date`, a quantity or the
+    /// - `Text` holds a [string].
+    /// - `Int` holds any integer type but `u64`, as a [long]. `UInt` holds a `u64`.
+    /// - `Float` holds a [float] or a [double], as a `double`.
+    /// - [List] and [Map] hold values that are of type `Value` again.
+    /// - `Other` holds the text of a value of any other type, such as a [bigint], a [path], a [date], a quantity or the
     ///   value of an enum of the file.
     ///
-    /// Read it with `match`. The key can always be missing or have another type, so a `match` needs an arm for `None`
-    /// and one for the remaining variants; `_` covers both. When a single type is of interest, `if let` is shorter.
+    /// Read it with `match`. The key can always be missing or have another type, so a `match` needs an arm for
+    /// [Option::None] and one for the remaining variants; `_` covers both. When a single type is of interest, `if let`
+    /// is shorter.
     ///
-    /// The number in `Int` is a `long`, whatever the type of the key. For a key of type `int`, convert it with
+    /// The number in `Int` is a [long], whatever the type of the key. For a key of type [int], convert it with
     /// `n.to<int>()`.
     ///
     /// A script cannot make a `Value` itself, and no key can have this type: take out what it holds first.

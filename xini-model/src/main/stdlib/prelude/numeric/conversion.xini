@@ -5,8 +5,8 @@
 //! XINI never converts a number on its own. The target type is written at the call: `n.to<long>()`.
 //!
 //! Begin with [numeric::to], which gives the same number or stops the script. The others say what happens to a number
-//! that does not fit: [numeric::try_to] gives `None`, [numeric::saturating_to] the nearest limit of an integer type,
-//! [numeric::rounding_to] the nearest floating-point number, and [integer::wrapping_to] the low bits.
+//! that does not fit: [numeric::try_to] gives [Option::None], [numeric::saturating_to] the nearest limit of an integer
+//! type, [numeric::rounding_to] the nearest floating-point number, and [integer::wrapping_to] the low bits.
 //!
 //! They convert between the eight integer types, [float] and [double]. [bigint] and [decimal] take no part. A text
 //! becomes a number with [string::parse].
@@ -17,9 +17,9 @@ script {
     impl<T: numeric> T {
         /// Converts to another number type, and traps when the number would change.
         ///
-        /// A `u32` also converts to the `char` with that number in Unicode.
+        /// A `u32` also converts to the [char] with that number in Unicode.
         ///
-        /// A conversion to a type that holds every value of the old one, as from `int` to `long` or to `double`, never
+        /// A conversion to a type that holds every value of the old one, as from [int] to [long] or to [double], never
         /// traps. Between [float] and [double] infinite values and `NaN` stay what they are. `7.0` converts to an
         /// integer type; `7.9`, `NaN` and infinite values do not. For a fraction call [float::round] or [float::trunc]
         /// first.
@@ -42,9 +42,9 @@ script {
         #[intrinsic]
         fn to<R: cast>(self) -> R;
 
-        /// Converts to another number type, or returns `None` where [numeric::to] would trap.
+        /// Converts to another number type, or returns [Option::None] where [numeric::to] would trap.
         ///
-        /// Use it for a number that comes from outside and may be anything. `unwrap_or` gives the replacement.
+        /// Use it for a number that comes from outside and may be anything. [Option::unwrap_or] gives the replacement.
         ///
         /// Cost: steps 1; allocation 1 + fields.
         ///
@@ -57,7 +57,7 @@ script {
         /// result = ${ self.n.try_to<u16>().is_none() } # true
         /// ```
         ///
-        /// @return the same number as a value of `R`, or `None`
+        /// @return the same number as a value of `R`, or [Option::None]
         /// @see numeric::to
         #[intrinsic]
         fn try_to<R: cast>(self) -> R?;
@@ -91,7 +91,7 @@ script {
         /// Of two equally near values it takes the one whose last binary digit is `0`. A number that is too large for
         /// `R` becomes infinite.
         ///
-        /// It never traps. Use it from [double] to [float], and for a `long` that is too large to be exact as a
+        /// It never traps. Use it from [double] to [float], and for a [long] that is too large to be exact as a
         /// `double`. `NaN` stays `NaN`.
         ///
         /// Cost: steps 1; allocation 0.

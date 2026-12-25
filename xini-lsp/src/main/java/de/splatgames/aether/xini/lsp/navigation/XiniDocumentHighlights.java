@@ -32,6 +32,7 @@ import org.jetbrains.annotations.Range;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
@@ -110,13 +111,14 @@ public final class XiniDocumentHighlights implements DocumentHighlightProvider {
                 return List.of();
             }
             final BrokenElements broken = load.broken(document);
-            final Object target = targetAt(context, load, index, broken, offset);
+            final List<Site> sites = sites(load, index);
+            final Object target = targetAt(context, load, index, sites, broken, offset);
             if (target == null) {
                 return List.of();
             }
             final List<DocumentHighlight> result = new ArrayList<>();
             int steps = 0;
-            for (final Site site : index.all()) {
+            for (final Site site : sites) {
                 if (++steps % POLL_INTERVAL == 0) {
                     context.cancellation().checkCancelled();
                 }
@@ -137,22 +139,44 @@ public final class XiniDocumentHighlights implements DocumentHighlightProvider {
     }
 
     /**
+     * Collects the names of the document: those of the text and those that its documentation comments mention.
+     *
+     * @param load the load of the provider call
+     * @param index the sites of the document
+     * @return the sites in ascending order
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    private static List<Site> sites(@NotNull final NavigationLoad load, @NotNull final SiteIndex index) {
+        final List<Site> mentions = load.mentions(load.document());
+        if (mentions.isEmpty()) {
+            return index.all();
+        }
+        final List<Site> sites = new ArrayList<>(index.all());
+        sites.addAll(mentions);
+        sites.sort(Comparator.comparingInt(site -> site.span().start()));
+        return List.copyOf(sites);
+    }
+
+    /**
      * Finds what the name at a caret offset names: the name that contains the offset, else one that ends there.
      *
      * @param context active feature context
      * @param load the load of the provider call
      * @param index the sites of the document
+     * @param sites the same sites with those of the comments, in ascending order
      * @param broken the elements of the document with a syntax error
      * @param offset caret offset
      * @return the target, or {@code null} when no name is at the offset
      */
     @Nullable
     private static Object targetAt(@NotNull final FeatureContext context, @NotNull final NavigationLoad load,
-                                   @NotNull final SiteIndex index, @NotNull final BrokenElements broken,
-                                   final int offset) {
+                                   @NotNull final SiteIndex index, @NotNull final List<Site> sites,
+                                   @NotNull final BrokenElements broken, final int offset) {
         Object touching = null;
         int steps = 0;
-        for (final Site site : index.all()) {
+        for (final Site site : sites) {
             if (++steps % POLL_INTERVAL == 0) {
                 context.cancellation().checkCancelled();
             }

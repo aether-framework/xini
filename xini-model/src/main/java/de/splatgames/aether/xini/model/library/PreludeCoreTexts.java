@@ -61,9 +61,9 @@ final class PreludeCoreTexts {
 script {
     /// What every value has, whatever its type.
     ///
-    /// Its two methods, `to_string` and `type_name`, can be called on numbers and texts as well as on lists, maps,
-    /// structs and enums. They are meant for messages and for finding a mistake. They need a file that begins with
-    /// `#xini 1.1`.
+    /// Its two methods, [Any::to_string] and [Any::type_name], can be called on numbers and texts as well as on lists,
+    /// maps, structs and enums. They are meant for messages and for finding a mistake. They need a file that begins
+    /// with `#xini 1.1`.
     ///
     /// A method is looked up at the type of the value first and here last, so a type that has its own `to_string` keeps
     /// it.
@@ -103,7 +103,7 @@ script {
         /// A string template takes only values with a text form of their own. For a list or a map, call this method
         /// inside it: `"\\{hosts.to_string()}"`. A struct is refused there even when it declares a `to_string`; call \
 it.
-        /// An optional value shows whether it is there, as `Some(5)` or `None`.
+        /// An optional value shows whether it is there, as `Some(5)` or [Option::None].
         ///
         /// Cost: steps 1 + values walked; allocation UTF-16 length of the result.
         ///
@@ -120,13 +120,13 @@ it.
         #[intrinsic]
         fn to_string(self) -> string;
 
-        /// Returns the name of the type of the value, such as `int` or `List<string>`.
+        /// Returns the name of the type of the value, such as [int] or `List<string>`.
         ///
         /// A type that a file with `#module shop` declares is written with the module, such as `shop::Euro`.
         /// Diagnostics leave the module out.
         ///
-        /// It is the type that the script knows, so an empty list has a full name too. `bool` is written as `boolean`,
-        /// `f64` as `double` and an `Option<int>` as `int?`.
+        /// It is the type that the script knows, so an empty list has a full name too. [bool] is written as [boolean],
+        /// `f64` as [double] and an `Option<int>` as `int?`.
         ///
         /// Cost: steps 1; allocation UTF-16 length of the result.
         ///
@@ -305,7 +305,7 @@ script {
 script {
     /// A truth value, `true` or `false`.
     ///
-    /// Most files write its short name [bool]; messages and `type_name` say `boolean`.
+    /// Most files write its short name [bool]; messages and [Any::type_name] say `boolean`.
     ///
     /// Only `true` and `false` in lower case are truth values. `yes`, `no`, `on`, `off`, `1` and `True` are not, and at
     /// a key that is declared `bool` they are the error `XINI1102`. Without a declared type `yes` is a text, which no
@@ -322,8 +322,8 @@ script {
     /// `&&` binds tighter than `||`. `&`, `|` and `^` are for the bits of integers and not defined here.
     ///
     /// A `bool` has no order, so [min()] and a sorted list refuse it, and [numeric::to] does not make a number of it:
-    /// write `if on { 1 } else { 0 }`. [string::parse] reads `true` and `false` from a text, and `to_string` writes
-    /// them.
+    /// write `if on { 1 } else { 0 }`. [string::parse] reads `true` and `false` from a text, and [Any::to_string]
+    /// writes them.
     ///
     /// ```xini
     /// #xini 1
@@ -346,7 +346,7 @@ script {
     #[intrinsic]
     pub type boolean;
 
-    /// The short name of `boolean`; both names mean the same type.
+    /// The short name of [boolean]; both names mean the same type.
     ///
     /// It is the usual spelling: `tls: bool = true`. The page of [boolean] says what is true, how `&&`, `||` and `!`
     /// work and what is no truth value.
@@ -373,7 +373,7 @@ script {
 //! For the values of a list there are [List::min] and [List::max].
 //!
 //! The arguments of a call have one common type with an order: numbers, texts, characters, durations, sizes, quantity
-//! types, dates and times. `bool`, `path`, `uri`, `period`, lists, maps and optional values have no order, which is the
+//! types, dates and times. [bool], [path], [uri], [period], lists, maps and optional values have no order, which is the
 //! error `XINI2301`. An [int] beside a [long] is this error too; a literal takes the type of the other arguments.
 //!
 //! Texts are compared character by character by their Unicode numbers, not as in a dictionary. `"B"` is smaller than
@@ -479,8 +479,8 @@ script {
 #module xini.prelude
 //! The text form of values.
 //!
-//! It is the form that a string template writes for `\\{...}`, so `"port \\{self.port}"` needs no call of `to_string`.
-//! Call it where a text is expected and the value stands alone.
+//! It is the form that a string template writes for `\\{...}`, so `"port \\{self.port}"` needs no call of
+//! [Any::to_string]. Call it where a text is expected and the value stands alone.
 //!
 //! Lists, maps, structs and enums have no text form of their own. The methods of [Any] write every value, in a file
 //! that begins with `#xini 1.1`.
@@ -491,7 +491,7 @@ script {
     impl<T: displayable> T {
         /// Returns the value as text, in the form that a string template writes.
         ///
-        /// Every type with a text form has this method: numbers, `bool`, texts, characters, paths, addresses,
+        /// Every type with a text form has this method: numbers, [bool], texts, characters, paths, addresses,
         /// durations, sizes, quantity types, periods and the date and time types.
         ///
         /// The text can differ from the one in the file: `1h30min` gives `"90min"`.
@@ -542,7 +542,7 @@ script {
     ///
     /// [fail()], [todo()] and [unreachable()] return it, and `return`, `break` and `continue` have it too. Such code
     /// may stand where any other type is expected. In `if ok { 1 } else { fail("no") }` the second branch gives
-    /// nothing, so the whole expression is an `int`.
+    /// nothing, so the whole expression is an [int].
     ///
     /// The one useful place to write `never` is the return type of a function that always stops, such as one that
     /// builds the message for [fail()]. A key cannot have this type, so a key without a declared type whose whole

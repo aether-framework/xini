@@ -107,7 +107,7 @@ script {
     /// harm, read the text as a [double] with [string::parse].
     ///
     /// Comparisons look at the number alone, so `1.50` equals `1.5`. A literal beside a `decimal` becomes one too, as
-    /// in `self.price >= 5`. `to_string` keeps the zeros at the end and writes `1e3` as `1E+3`.
+    /// in `self.price >= 5`. [Any::to_string] keeps the zeros at the end and writes `1e3` as `1E+3`.
     ///
     /// ```xini
     /// #xini 1
@@ -150,8 +150,8 @@ script {
 //! XINI never converts a number on its own. The target type is written at the call: `n.to<long>()`.
 //!
 //! Begin with [numeric::to], which gives the same number or stops the script. The others say what happens to a number
-//! that does not fit: [numeric::try_to] gives `None`, [numeric::saturating_to] the nearest limit of an integer type,
-//! [numeric::rounding_to] the nearest floating-point number, and [integer::wrapping_to] the low bits.
+//! that does not fit: [numeric::try_to] gives [Option::None], [numeric::saturating_to] the nearest limit of an integer
+//! type, [numeric::rounding_to] the nearest floating-point number, and [integer::wrapping_to] the low bits.
 //!
 //! They convert between the eight integer types, [float] and [double]. [bigint] and [decimal] take no part. A text
 //! becomes a number with [string::parse].
@@ -162,9 +162,9 @@ script {
     impl<T: numeric> T {
         /// Converts to another number type, and traps when the number would change.
         ///
-        /// A `u32` also converts to the `char` with that number in Unicode.
+        /// A `u32` also converts to the [char] with that number in Unicode.
         ///
-        /// A conversion to a type that holds every value of the old one, as from `int` to `long` or to `double`, never
+        /// A conversion to a type that holds every value of the old one, as from [int] to [long] or to [double], never
         /// traps. Between [float] and [double] infinite values and `NaN` stay what they are. `7.0` converts to an
         /// integer type; `7.9`, `NaN` and infinite values do not. For a fraction call [float::round] or [float::trunc]
         /// first.
@@ -187,9 +187,9 @@ script {
         #[intrinsic]
         fn to<R: cast>(self) -> R;
 
-        /// Converts to another number type, or returns `None` where [numeric::to] would trap.
+        /// Converts to another number type, or returns [Option::None] where [numeric::to] would trap.
         ///
-        /// Use it for a number that comes from outside and may be anything. `unwrap_or` gives the replacement.
+        /// Use it for a number that comes from outside and may be anything. [Option::unwrap_or] gives the replacement.
         ///
         /// Cost: steps 1; allocation 1 + fields.
         ///
@@ -202,7 +202,7 @@ script {
         /// result = ${ self.n.try_to<u16>().is_none() } # true
         /// ```
         ///
-        /// @return the same number as a value of `R`, or `None`
+        /// @return the same number as a value of `R`, or [Option::None]
         /// @see numeric::to
         #[intrinsic]
         fn try_to<R: cast>(self) -> R?;
@@ -236,7 +236,7 @@ script {
         /// Of two equally near values it takes the one whose last binary digit is `0`. A number that is too large for
         /// `R` becomes infinite.
         ///
-        /// It never traps. Use it from [double] to [float], and for a `long` that is too large to be exact as a
+        /// It never traps. Use it from [double] to [float], and for a [long] that is too large to be exact as a
         /// `double`. `NaN` stays `NaN`.
         ///
         /// Cost: steps 1; allocation 0.
@@ -381,16 +381,16 @@ script {
     #[intrinsic]
     pub type double;
 
-    /// The width name of `float`; both names mean the same type.
+    /// The width name of [float]; both names mean the same type.
     ///
-    /// Messages and `type_name` write `float`.
+    /// Messages and [Any::type_name] write [float].
     ///
     /// @see float
     pub type f32 = float;
 
-    /// The width name of `double`; both names mean the same type.
+    /// The width name of [double]; both names mean the same type.
     ///
-    /// Messages and `type_name` write `double`.
+    /// Messages and [Any::type_name] write [double].
     ///
     /// @see double
     pub type f64 = double;
@@ -583,7 +583,7 @@ script {
 
         /// Returns `e`, the base of the natural logarithm, raised to the power of the value.
         ///
-        /// A `double` is infinite from about `709.8` on.
+        /// A [double] is infinite from about `709.8` on.
         ///
         /// Cost: steps 1; allocation 0.
         ///
@@ -867,7 +867,7 @@ script {
 //! Arithmetic never mixes two of them; [numeric::to] converts from one to another. `+`, `-`, `*`, the prefix `-` and
 //! the division of the smallest signed value by `-1` trap with `XINI3001` when the result does not fit the type. `/`
 //! and `%` by `0` trap with `XINI3002`. `+%`, `-%` and `*%` wrap around, `+|`, `-|` and `*|` stop at the nearest limit,
-//! and neither traps. The methods whose names begin with `checked_` return `None` where an operator would trap.
+//! and neither traps. The methods whose names begin with `checked_` return [Option::None] where an operator would trap.
 //!
 //! `&`, `|` and `^` work on the bits, and `!` turns every bit over. A shift by a negative number of places, or by at
 //! least as many places as the type has bits, traps with `XINI3003`. It never traps for lost bits: they are dropped.
@@ -938,17 +938,17 @@ script {
     /// `30_000`. A `-` may stand before it, and a `+` only in a value of the file, not in a script. A leading zero as
     /// in `007` makes the value a text.
     ///
-    /// A literal takes the type that its place needs: in `self.size * 2` the `2` is a `long` when `size` is one.
+    /// A literal takes the type that its place needs: in `self.size * 2` the `2` is a [long] when `size` is one.
     /// Without such a place it is an `int`, or a `long` when `int` is too small. One that does not fit is an error
     /// before anything runs, `XINI1104` at a declared key and `XINI2303` in a script.
     ///
-    /// Values are never widened: `int` and `long` in one operation are the error `XINI2302`, until [numeric::to]
+    /// Values are never widened: `int` and [long] in one operation are the error `XINI2302`, until [numeric::to]
     /// converts one. When a result does not fit, the operator decides what happens:
     ///
     /// - `+`, `-`, `*` and the sign `-` before a value stop the script with `XINI3001`.
-    /// - `+%`, `-%` and `*%` wrap around, so `int::MAX +% 1` is `int::MIN`.
-    /// - `+|`, `-|` and `*|` stay at the nearest limit, `int::MIN` or `int::MAX`.
-    /// - [integer::checked_add] and the other `checked_` methods return `None`.
+    /// - `+%`, `-%` and `*%` wrap around, so `int::MAX +% 1` is [integer::MIN].
+    /// - `+|`, `-|` and `*|` stay at the nearest limit, [integer::MIN] or [integer::MAX].
+    /// - [integer::checked_add] and the other `checked_` methods return [Option::None].
     ///
     /// `/` drops the fraction: `7 / 2` is `3` and `-7 / 2` is `-3`. `%` takes the sign of the left side, so `-7 % 3` is
     /// `-1`. [integer::div_floor] and [integer::rem_floor] round down. A division by `0` traps with `XINI3002`, and
@@ -965,7 +965,7 @@ script {
     /// left_over = ${ self.players % self.per_world } # 10
     /// ```
     ///
-    /// The product of two `int` values is an `int`, so convert before a multiplication that needs a `long`:
+    /// The product of two `int` values is an `int`, so convert before a multiplication that needs a [long].
     ///
     /// ```xini
     /// #xini 1
@@ -977,8 +977,8 @@ script {
     /// capped = ${ self.interval *| 100_000 } # 2147483647
     /// ```
     ///
-    /// [string::parse] reads a number from a text, and `to_string` or `"\\{n}"` writes one. A host reads the value as a
-    /// Java `int` with `getInt`.
+    /// [string::parse] reads a number from a text, and [Any::to_string] or `"\\{n}"` writes one. A host reads the value
+    /// as a Java `int` with `getInt`.
     ///
     /// @see long
     /// @see integer::MAX
@@ -993,10 +993,10 @@ script {
     /// name for it. For a time span or an amount of memory, [duration] and [size] keep the unit with the number.
     ///
     /// A whole number becomes a `long` in three ways: the key or variable is declared `long`, the literal ends in `L`
-    /// as in `30L`, or the literal is too large for `int`. A lower-case `l` works too, with the warning `XINI1022`.
+    /// as in `30L`, or the literal is too large for [int]. A lower-case `l` works too, with the warning `XINI1022`.
     /// With `L` the literal has a fixed type, so `n: int = 5L` is an error although `5` would fit.
     ///
-    /// An `int` value does not become a `long` on its own, neither in `a + b` nor when it is assigned. Write
+    /// An [int] value does not become a `long` on its own, neither in `a + b` nor when it is assigned. Write
     /// `a.to<long>() + b`. Only a literal without a suffix adapts.
     ///
     /// Overflow, division and the other rules are those of [int]; `+`, `-` and `*` trap with `XINI3001` when the result
@@ -1133,18 +1133,18 @@ script {
     #[intrinsic]
     pub type u64;
 
-    /// The width name of `int`; both names mean the same type.
+    /// The width name of [int]; both names mean the same type.
     ///
-    /// Messages and `type_name` write `int`. Take this name where the width matters to the reader, next to `u32` or
-    /// `i16`.
+    /// Messages and [Any::type_name] write [int]. Take this name where the width matters to the reader, next to `u32`
+    /// or `i16`.
     ///
     /// @see int
     pub type i32 = int;
 
-    /// The width name of `long`; both names mean the same type.
+    /// The width name of [long]; both names mean the same type.
     ///
-    /// Messages and `type_name` write `long`. Take this name where the width matters to the reader, next to `u64` or
-    /// `i32`.
+    /// Messages and [Any::type_name] write [long]. Take this name where the width matters to the reader, next to `u64`
+    /// or `i32`.
     ///
     /// @see long
     pub type i64 = long;
@@ -1314,7 +1314,7 @@ script {
         #[intrinsic]
         fn rem_floor(self, other: Self) -> Self;
 
-        /// Returns the sum, or `None` when it leaves the range of the type.
+        /// Returns the sum, or [Option::None] when it leaves the range of the type.
         ///
         /// Use `+|` to stay at the limit instead, and `+%` to wrap around.
         ///
@@ -1330,11 +1330,11 @@ script {
         /// ```
         ///
         /// @param other the number to add
-        /// @return the sum, or `None`
+        /// @return the sum, or [Option::None]
         #[intrinsic]
         fn checked_add(self, other: Self) -> Self?;
 
-        /// Returns the difference, or `None` when it leaves the range of the type.
+        /// Returns the difference, or [Option::None] when it leaves the range of the type.
         ///
         /// For an unsigned type this is the case whenever `other` is larger. Use `-|` to stop at `0` instead.
         ///
@@ -1350,11 +1350,11 @@ script {
         /// ```
         ///
         /// @param other the number to subtract
-        /// @return the difference, or `None`
+        /// @return the difference, or [Option::None]
         #[intrinsic]
         fn checked_sub(self, other: Self) -> Self?;
 
-        /// Returns the product, or `None` when it leaves the range of the type.
+        /// Returns the product, or [Option::None] when it leaves the range of the type.
         ///
         /// Use `*|` to stay at the limit instead, and `*%` to wrap around.
         ///
@@ -1370,12 +1370,12 @@ script {
         /// ```
         ///
         /// @param other the number to multiply by
-        /// @return the product, or `None`
+        /// @return the product, or [Option::None]
         #[intrinsic]
         fn checked_mul(self, other: Self) -> Self?;
 
-        /// Returns the quotient, rounded toward zero, or `None` when `other` is `0` or the quotient leaves the range
-        /// of the type.
+        /// Returns the quotient, rounded toward zero, or [Option::None] when `other` is `0` or the quotient leaves the
+        /// range of the type.
         ///
         /// The second case is only the smallest value of a signed type divided by `-1`.
         ///
@@ -1391,11 +1391,11 @@ script {
         /// ```
         ///
         /// @param other the divisor
-        /// @return the quotient, or `None`
+        /// @return the quotient, or [Option::None]
         #[intrinsic]
         fn checked_div(self, other: Self) -> Self?;
 
-        /// Returns the remainder, with the sign of the dividend, or `None` when `other` is `0`.
+        /// Returns the remainder, with the sign of the dividend, or [Option::None] when `other` is `0`.
         ///
         /// The smallest value of a signed type and `-1` give `0`, although their quotient does not fit.
         ///
@@ -1411,11 +1411,11 @@ script {
         /// ```
         ///
         /// @param other the divisor
-        /// @return the remainder, or `None`
+        /// @return the remainder, or [Option::None]
         #[intrinsic]
         fn checked_rem(self, other: Self) -> Self?;
 
-        /// Returns the number with the other sign, or `None` when the type cannot hold it.
+        /// Returns the number with the other sign, or [Option::None] when the type cannot hold it.
         ///
         /// For an unsigned type only `0` has a result.
         ///
@@ -1432,11 +1432,11 @@ script {
         /// result = ${ self.n.checked_neg().unwrap_or(0) } # -7
         /// ```
         ///
-        /// @return the negated number, or `None`
+        /// @return the negated number, or [Option::None]
         #[intrinsic]
         fn checked_neg(self) -> Self?;
 
-        /// Returns the value raised to the power `exp`, or `None` when the result leaves the range of the type.
+        /// Returns the value raised to the power `exp`, or [Option::None] when the result leaves the range of the type.
         ///
         /// The exponent `0` gives `1`, also for the value `0`.
         ///
@@ -1452,13 +1452,13 @@ script {
         /// ```
         ///
         /// @param exp the exponent
-        /// @return the power, or `None`
+        /// @return the power, or [Option::None]
         /// @see integer::pow
         #[intrinsic]
         fn checked_pow(self, exp: u32) -> Self?;
 
-        /// Returns the value with its bits moved `n` places to the left, or `None` when `n` is not smaller than the
-        /// number of bits.
+        /// Returns the value with its bits moved `n` places to the left, or [Option::None] when `n` is not smaller
+        /// than the number of bits.
         ///
         /// Bits that leave the type are lost.
         ///
@@ -1485,12 +1485,12 @@ script {
         /// ```
         ///
         /// @param n the number of places
-        /// @return the moved value, or `None`
+        /// @return the moved value, or [Option::None]
         #[intrinsic]
         fn checked_shl(self, n: u32) -> Self?;
 
-        /// Returns the value with its bits moved `n` places to the right, or `None` when `n` is not smaller than the
-        /// number of bits.
+        /// Returns the value with its bits moved `n` places to the right, or [Option::None] when `n` is not smaller
+        /// than the number of bits.
         ///
         /// A signed type keeps its sign.
         ///
@@ -1510,7 +1510,7 @@ script {
         /// ```
         ///
         /// @param n the number of places
-        /// @return the moved value, or `None`
+        /// @return the moved value, or [Option::None]
         #[intrinsic]
         fn checked_shr(self, n: u32) -> Self?;
 

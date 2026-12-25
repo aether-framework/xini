@@ -202,6 +202,28 @@ final class SourceLibrary implements LibraryNames {
     }
 
     /**
+     * Finds a function of a current text.
+     *
+     * @param source address of the file
+     * @param name the name of the function
+     * @return its declaration, or {@code null}
+     */
+    @Nullable
+    @Override
+    public BuiltinDeclaration function(@NotNull final ResourceId source, @NotNull final String name) {
+        final SourceFile file = this.files.get(source);
+        if (file != null) {
+            for (final Declared declared : file.declarations()) {
+                if (declared.owner().isEmpty() && declared.kind().equals(HighlightKind.FUNCTION)
+                        && declared.name().equals(name)) {
+                    return declared.declaration();
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
      * Returns the declaration itself, because the document is part of the tree.
      *
      * @param declaration the declaration
@@ -244,7 +266,7 @@ final class SourceLibrary implements LibraryNames {
                 this.minor(declaration), file.source(), this.place(context, declaration), name -> {
                     final BuiltinDeclaration type = this.type(name);
                     return type == null ? null : this.place(context, type);
-                });
+                }, DeclarationLinks.library(context, this, declaration.source()));
     }
 
     /**

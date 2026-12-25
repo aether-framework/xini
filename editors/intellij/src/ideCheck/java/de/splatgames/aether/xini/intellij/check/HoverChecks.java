@@ -75,6 +75,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -134,6 +135,13 @@ final class HoverChecks {
             [server]
             /// Port of the shop.
             override port: int = 8080
+            /// The sum of a small order with the costs of delivery.
+            ///
+            /// It comes from [withDelivery] and is below [prices.limit]. The type [int] has whole numbers, and
+            /// [List::push] adds one to a list. A word such as [nothing] stays as it is.
+            ///
+            /// @see port
+            /// @see Weight
             sum: int = ${ withDelivery(100, 5000) }
             """;
 
@@ -169,7 +177,8 @@ final class HoverChecks {
         HOVERS.put("hover-constant", "limit: int");
         HOVERS.put("hover-unit", "pound = 454");
         HOVERS.put("hover-library-type", "int = 250");
-        HOVERS.put("hover-section", "prices]");
+        HOVERS.put("hover-section", "[prices]\n");
+        HOVERS.put("hover-links", "sum: int");
     }
 
     /**
@@ -221,6 +230,7 @@ final class HoverChecks {
         }
         this.expectOnePage(file, call, "a call");
         this.checkBase(project, directory);
+        this.checkLinks(file, pages.get("hover-links"));
 
         final long start = System.nanoTime();
         for (int round = 0; round < 20; round++) {
@@ -307,6 +317,57 @@ final class HoverChecks {
         final int port = BASE.indexOf("port") + 1;
         this.check.expect("the documentation of an overridden key lists the place that overrides it",
                 LibraryIdeCheck.await(() -> html(file, port).contains("Overridden by:")), html(file, port));
+    }
+
+    /**
+     * Checks that the names in a comment are links and that a click on one shows the page of what it names.
+     *
+     * @param file file of the editor
+     * @param page the documentation with the links
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkLinks(@NotNull final PsiFile file, @NotNull final String page) throws Exception {
+        final Map<String, String> titles = Map.of("withDelivery", "Adds the costs of delivery", "prices.limit",
+                ">limit<", "int", "xini:prelude", "List::push", "xini:", "port", "Port of the shop.",
+                "Weight", "Weight");
+        for (final Map.Entry<String, String> title : titles.entrySet()) {
+            final Matcher link = Pattern.compile("<a href=\"(psi_element://[^\"]++)\"[^>]*>(?:<[^>]*>)*"
+                    + Pattern.quote(title.getKey()) + "<").matcher(page);
+            final boolean linked = link.find();
+            this.check.expect("[" + title.getKey() + "] is a link in the documentation", linked, page);
+            final String target = linked ? linked(file, SHOP.indexOf("sum: int") + 1, link.group(1)) : "";
+            this.check.expect("a click on [" + title.getKey() + "] shows its documentation",
+                    target.contains(title.getValue()), target);
+        }
+        this.check.expect("a name that nothing has is no link", page.contains("nothing")
+                && !Pattern.compile("<a [^>]*>(?:<[^>]*>)*nothing").matcher(page).find(), page);
+    }
+
+    /**
+     * Follows a link in the documentation at an offset.
+     *
+     * @param file file of the editor
+     * @param offset offset in the file
+     * @param url address of the link
+     * @return the documentation behind the link, or an empty text when it leads nowhere or to no place in a file
+     * @throws Exception if the IDE cannot answer
+     */
+    @NotNull
+    private static String linked(@NotNull final PsiFile file, final int offset, @NotNull final String url)
+            throws Exception {
+        return LibraryIdeCheck.read(() -> {
+            for (final DocumentationTargetProvider provider : DocumentationTargetProvider.EP_NAME.getExtensionList()) {
+                for (final DocumentationTarget source : provider.documentationTargets(file, offset)) {
+                    final DocumentationTarget target =
+                            LibraryIdeCheck.follow(source, StringUtil.unescapeXmlEntities(url));
+                    if (target != null && target.getNavigatable() != null
+                            && target.computeDocumentation() instanceof final DocumentationData data) {
+                        return data.getHtml();
+                    }
+                }
+            }
+            return "";
+        });
     }
 
     /**

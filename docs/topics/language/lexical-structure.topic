@@ -70,6 +70,24 @@
             it.</p>
         <p>When you edit a file through the Java API and remove a key, its <code>///</code> lines are removed
             together with it. The formatter indents them like the line they document and leaves their text alone.</p>
+        <chapter title="References in documentation comments" id="documentation-references">
+            <p>A name in brackets, such as <code>[Weight]</code>, and the name after <code>@see</code> refer to a
+                declaration. An editor with the language server shows them as links, follows them, finds them among the
+                uses of the declaration and renames them with it. They change no value, and a name that is only
+                mentioned in a comment still counts as unused.</p>
+            <table>
+                <tr><td>Form</td><td>Refers to</td></tr>
+                <tr><td><code>[name]</code></td><td>The first that exists: a parameter of the documented function, a member of the type that the comment stands in, a type, a function or constant of the file or brought by <code>use</code>, a function of the language, a key or section beside the declaration, a key or section at the root, a module</td></tr>
+                <tr><td><code>[name()]</code></td><td>The same; the parentheses only show the reader that it is a function</td></tr>
+                <tr><td><code>[Type::member]</code></td><td>A method, variant, field or constant of a type of the file or of the language, such as <code>[List::push]</code></td></tr>
+                <tr><td><code>[module::item]</code></td><td>A public name of an included module, also <code>[module::Type::member]</code></td></tr>
+                <tr><td><code>[server.port]</code></td><td>A key or section by its full path; <code>self.</code>, <code>super.</code> and <code>root.</code> work as in a script</td></tr>
+                <tr><td><code>@see name</code></td><td>Any of these forms without brackets, one for each line</td></tr>
+                <tr><td><code>@param name</code></td><td>The parameter of the documented function</td></tr>
+            </table>
+            <p>A name that refers to nothing stays plain text and is no error. Brackets inside code, <code>[text](address)</code>
+                and the boxes of a task list are never references.</p>
+        </chapter>
     </chapter>
     <chapter title="Lines that start with a number sign" id="number-sign-lines">
         <p>A line that starts with <code>#</code> is a directive, a comment or a reserved attribute line. Only the

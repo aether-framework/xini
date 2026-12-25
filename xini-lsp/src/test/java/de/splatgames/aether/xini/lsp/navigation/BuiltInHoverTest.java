@@ -83,7 +83,9 @@ final class BuiltInHoverTest {
             final Hover hover = hover(fixture, text.indexOf("clock;") + 1);
             assertThat(hover).isNotNull();
             assertThat(hover.contents().kind()).isEqualTo(MarkupKind.MARKDOWN);
-            assertThat(hover.contents().value()).isEqualTo("""
+            // the lines of the file may move, so only the file of a link is compared
+            final String page = hover.contents().value().replaceAll("#L[0-9]+,[0-9]+>", "#L>");
+            assertThat(page).isEqualTo("""
                     xini:clock
 
                     ```xini
@@ -94,7 +96,8 @@ final class BuiltInHoverTest {
 
                     The current time.
 
-                    Begin with `now`, which gives a moment with its parts, or with `unix_millis` for a plain number.
+                    Begin with [`now`](<xini:clock/time#L>), which gives a moment with its parts, or with \
+                    [`unix_millis`](<xini:clock/time#L>) for a plain number.
 
                     The clock is a capability: a script has it only when the file asks and the host agrees. The file \
                     writes

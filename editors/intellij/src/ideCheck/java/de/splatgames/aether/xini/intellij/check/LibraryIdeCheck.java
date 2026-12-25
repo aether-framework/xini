@@ -866,7 +866,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
      * @throws ReflectiveOperationException if the answer of the platform has another form
      */
     @Nullable
-    private static DocumentationTarget follow(@NotNull final DocumentationTarget source, @NotNull final String url)
+    static DocumentationTarget follow(@NotNull final DocumentationTarget source, @NotNull final String url)
             throws ReflectiveOperationException {
         for (final DocumentationLinkHandler handler : LINK_HANDLERS.getExtensionList()) {
             final LinkResolveResult result = handler.resolveLink(source, url);

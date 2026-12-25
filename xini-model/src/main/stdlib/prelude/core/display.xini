@@ -2,8 +2,8 @@
 #module xini.prelude
 //! The text form of values.
 //!
-//! It is the form that a string template writes for `\{...}`, so `"port \{self.port}"` needs no call of `to_string`.
-//! Call it where a text is expected and the value stands alone.
+//! It is the form that a string template writes for `\{...}`, so `"port \{self.port}"` needs no call of
+//! [Any::to_string]. Call it where a text is expected and the value stands alone.
 //!
 //! Lists, maps, structs and enums have no text form of their own. The methods of [Any] write every value, in a file
 //! that begins with `#xini 1.1`.
@@ -14,7 +14,7 @@ script {
     impl<T: displayable> T {
         /// Returns the value as text, in the form that a string template writes.
         ///
-        /// Every type with a text form has this method: numbers, `bool`, texts, characters, paths, addresses,
+        /// Every type with a text form has this method: numbers, [bool], texts, characters, paths, addresses,
         /// durations, sizes, quantity types, periods and the date and time types.
         ///
         /// The text can differ from the one in the file: `1h30min` gives `"90min"`.

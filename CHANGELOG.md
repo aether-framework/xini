@@ -138,6 +138,10 @@ change what is marked experimental; each such change is listed here with the ste
 - IntelliJ IDEA shows the `///` comments in scripts and all documentation comments of the XINI library as formatted text,
   with its own icon beside the comment, *Toggle Rendered View* and the setting *Render documentation comments*. Tags
   such as `@param`, `@author` and `@since` become sections, and names in the library lead to their declarations.
+- Names in documentation comments are references, as `{@link}` and `@see` are in Java: `[Weight]`, `[List::push]`,
+  `[server.port]` or `@see Weight`, in your own files and in the XINI library. They are links in the documentation that
+  an editor shows, *Go to declaration* follows them in the comment, *Find usages* lists them, and a rename changes
+  them. A name that refers to nothing stays plain text.
 - In files with `#xini 1.1`, hovering a documented key, section, unit, function or `#define` shows its `///` text with
   `@author` and `@since`, and hovering the name of a module, `xini.prelude` included, shows the `//!` text of
   its file. IntelliJ IDEA has the rendered view for both. Only web and mail addresses become links, and an image is

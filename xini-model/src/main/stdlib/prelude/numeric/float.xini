@@ -112,16 +112,16 @@ script {
     #[intrinsic]
     pub type double;
 
-    /// The width name of `float`; both names mean the same type.
+    /// The width name of [float]; both names mean the same type.
     ///
-    /// Messages and `type_name` write `float`.
+    /// Messages and [Any::type_name] write [float].
     ///
     /// @see float
     pub type f32 = float;
 
-    /// The width name of `double`; both names mean the same type.
+    /// The width name of [double]; both names mean the same type.
     ///
-    /// Messages and `type_name` write `double`.
+    /// Messages and [Any::type_name] write [double].
     ///
     /// @see double
     pub type f64 = double;
@@ -314,7 +314,7 @@ script {
 
         /// Returns `e`, the base of the natural logarithm, raised to the power of the value.
         ///
-        /// A `double` is infinite from about `709.8` on.
+        /// A [double] is infinite from about `709.8` on.
         ///
         /// Cost: steps 1; allocation 0.
         ///
