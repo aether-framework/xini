@@ -198,6 +198,7 @@ final class SiteIndex {
         final List<Site> scripts = ScriptSites.of(load, file, document, entries, symbolReads, place);
         merged.addAll(scripts);
         merged.addAll(QuantitySites.of(load, file, document, entries, place));
+        merged.addAll(EnumValueSites.of(load, file, document, entries, place));
         merged.addAll(annotations(load, file, document));
         merged.addAll(DirectiveSites.of(load, file, document, entries, scripts, symbolReads, cancellation));
         if (document.options().docComments()) {
@@ -431,14 +432,25 @@ final class SiteIndex {
             }
             if (offset < span.end()) {
                 if (inside == null || span.length() < inside.span().length() && !callsKey(site, inside)
-                        || callsKey(inside, site)) {
+                        || callsKey(inside, site) || namesVariant(site, inside)) {
                     inside = site;
                 }
-            } else if (offset == span.end() && touching == null) {
+            } else if (offset == span.end() && (touching == null || namesVariant(site, touching))) {
                 touching = site;
             }
         }
         return inside != null ? inside : touching;
+    }
+
+    /**
+     * Reports whether a site is the variant that the written value of a key names, which answers instead of the value.
+     *
+     * @param site a site
+     * @param value a site that stands before it
+     * @return whether the second site is a value and the first one the variant that is its whole text
+     */
+    private static boolean namesVariant(@NotNull final Site site, @NotNull final Site value) {
+        return site instanceof Site.VariantName && value instanceof Site.KeyValue && site.span().equals(value.span());
     }
 
     /**

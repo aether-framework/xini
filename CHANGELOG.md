@@ -349,6 +349,8 @@ change what is marked experimental; each such change is listed here with the ste
   
 ### 🐛 Fixed
 
+- The value of a key that names a variant, such as `High` in `level: Level = High`, was a plain value in the editors.
+  *Go to definition* opens the variant now, and *Find usages*, the highlights and a rename include the value.
 - In the library and on the command line, the line and column of a report about a file that writes a `secret` can
   point at the start of the statement or value instead of the exact character. The editor still marks the exact place.
 - A symbol in `#if` or `#elif` that is not a valid name, such as `#if DÉBUG`, is the error `XINI1700`, as it already was

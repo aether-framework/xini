@@ -143,6 +143,7 @@ public final class XiniSemanticTokens implements HighlightProvider {
                     document != null && document.options().docComments(), sink, cancellation);
             int steps = 0;
             Span read = null;
+            Span value = null;
             for (final Site site : index.all()) {
                 if (++steps % POLL_INTERVAL == 0) {
                     cancellation.checkCancelled();
@@ -150,6 +151,11 @@ public final class XiniSemanticTokens implements HighlightProvider {
                 if (site instanceof Site.KeyRead) {
                     read = site.span();
                 } else if (site instanceof Site.KeyWrite && site.span().equals(read)) {
+                    continue;
+                } else if (site instanceof Site.KeyValue) {
+                    value = site.span();
+                } else if (site instanceof Site.VariantName && site.span().equals(value)) {
+                    // a written value keeps the colour of a value, which the editor shows before the server answers
                     continue;
                 }
                 final HighlightKind kind = kind(site);
