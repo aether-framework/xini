@@ -1712,6 +1712,31 @@ final class QuickFixServerTest {
                 Arguments.of(dice + "a: int = ${ let <|>x = self.z.d; x - x }\n", ""),
                 Arguments.of("script { extern fn roll() -> int; }\nsecret d: int = ${ host::roll() }\n"
                         + "secret a: int = ${ let <|>x = self.d; x - x }\n", ""),
+                // a file that includes this one can give an open key a script
+                Arguments.of("open d: int = 5\n"
+                        + "a: int = ${ let <|>x = self.d; x - x }\n", ""),
+                Arguments.of("open d: int = 5\n"
+                        + "a: int = ${ let <|>x = self.d; x + 1 }\n",
+                        "open d: int = 5\n"
+                        + "a: int = ${ self.d + 1 }\n"),
+                Arguments.of("open [s]\nd: int = 5\n"
+                        + "a: int = ${ let <|>x = self.d; x - x }\n", ""),
+                Arguments.of("open [s]\nfinal d: int = 5\n"
+                        + "a: int = ${ let <|>x = self.d; x - x }\n",
+                        "open [s]\nfinal d: int = 5\n"
+                        + "a: int = ${ self.d - self.d }\n"),
+                Arguments.of("open d: int = 5\nk = 7\n"
+                        + "a: int = ${ let <|>x = self.k; self.d + x }\n", ""),
+                // so can a branch of this file that is not taken now
+                Arguments.of("script { extern fn roll() -> int; }\n"
+                        + "#if 1 == 2\nd: int = ${ host::roll() }\n#else\nd: int = 5\n#endif\n"
+                        + "a: int = ${ let <|>x = self.d; x - x }\n", ""),
+                Arguments.of("#if 1 == 2\nopen d: int = 6\n#else\nd: int = 5\n#endif\n"
+                        + "a: int = ${ let <|>x = self.d; x - x }\n", ""),
+                Arguments.of("#if 1 == 2\nd: int = 6\n#else\nd: int = 5\n#endif\n"
+                        + "a: int = ${ let <|>x = self.d; x - x }\n",
+                        "#if 1 == 2\nd: int = 6\n#else\nd: int = 5\n#endif\n"
+                        + "a: int = ${ self.d - self.d }\n"),
                 Arguments.of("secret d: int = 3\nsecret a: int = ${ let <|>x = self.d; x - x }\n",
                         "secret d: int = 3\nsecret a: int = ${ self.d - self.d }\n"),
                 // its script can change what a key without one gives
