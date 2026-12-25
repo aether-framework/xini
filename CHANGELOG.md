@@ -354,6 +354,11 @@ change what is marked experimental; each such change is listed here with the ste
   throws a `XiniTypeException` with `XINI5006` instead of an `IllegalArgumentException`.
 - The editors showed a mistake of an included file twice while the including file was open, once with a second
   "is included from here".
+- Two files of a load may each declare a `struct` or `enum` of one name. Reading a value of the type that came second
+  ended in the internal error `XINI3026` when their fields differed, and a host function that took or returned such a
+  type failed with `XINI3018`. Each value now has the fields of its own type, whatever the order of the includes.
+- `function(path).call(...)` accepts the name of an enum constant as text, also in a field of a record, when the enum
+  is declared in another file than the function.
 
 ### 🔄 Changed
 

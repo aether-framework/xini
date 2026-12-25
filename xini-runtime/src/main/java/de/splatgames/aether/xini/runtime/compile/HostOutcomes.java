@@ -29,6 +29,7 @@ import de.splatgames.aether.xini.runtime.value.VariantTypes;
 import de.splatgames.aether.xini.runtime.value.XiniList;
 import de.splatgames.aether.xini.runtime.value.XiniMap;
 import de.splatgames.aether.xini.runtime.value.XiniVariant;
+import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.FunctionResultType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -109,7 +110,7 @@ final class HostOutcomes {
      * @param context active execution context, inside the frame of the host function
      * @param label name of the function as the script calls it, such as {@code host::lookup}
      * @param result declared result type
-     * @param variants layouts of the declared structs and enums
+     * @param layouts layouts of the declared structs and enums of the result
      * @param maxLength length limit of the run
      * @param outcome what the function returned
      * @return the run-time value: a carrier of the declared type, {@code ()}, {@code Some}, {@code None}, {@code Ok}
@@ -121,7 +122,7 @@ final class HostOutcomes {
      */
     @NotNull
     static Object fit(@NotNull final ExecutionContext context, @NotNull final String label,
-                      @NotNull final FunctionResultType result, @NotNull final VariantTypes variants,
+                      @NotNull final FunctionResultType result, @NotNull final Layouts layouts,
                       final int maxLength, @Nullable final HostResult outcome) {
         if (outcome == null) {
             throw failed(context, label, "returned null");
@@ -131,7 +132,7 @@ final class HostOutcomes {
         return switch (result.kind()) {
             case VALUE -> switch (outcome.kind()) {
                 case VALUE -> admitted(context, label, required(valueType), required(outcome.valueOrNull()),
-                        variants, maxLength);
+                        layouts.value(), maxLength);
                 case NONE -> {
                     if (!required(valueType).isOptional()) {
                         throw failed(context, label, declared + ", returned no value");
@@ -151,7 +152,7 @@ final class HostOutcomes {
                         throw failed(context, label, declared + ", returned a value");
                     }
                     yield XiniVariant.ok(context, admitted(context, label, valueType,
-                            required(outcome.valueOrNull()), variants, maxLength));
+                            required(outcome.valueOrNull()), layouts.value(), maxLength));
                 }
                 case NONE -> {
                     if (valueType == null) {
@@ -163,7 +164,7 @@ final class HostOutcomes {
                     yield XiniVariant.ok(context, XiniVariant.none());
                 }
                 case ERROR -> XiniVariant.err(context, admitted(context, label, required(result.errorType()),
-                        required(outcome.errorOrNull()), variants, maxLength));
+                        required(outcome.errorOrNull()), layouts.error(), maxLength));
             };
         };
     }
@@ -191,7 +192,7 @@ final class HostOutcomes {
      * @param label name of the function as the script calls it
      * @param type declared key type; an optional one wraps the value in {@code Some}
      * @param value what the host returned
-     * @param variants layouts of the declared structs and enums
+     * @param variants layouts for the declared type
      * @param maxLength length limit of the run
      * @return the run-time value
      * @throws XiniTrap {@code XINI3018} for a value of another type or a too long number, {@code XINI3013} for a too
@@ -223,32 +224,36 @@ final class HostOutcomes {
      *
      * @param root value of the host
      * @param rootType declared type
-     * @param variants layouts of the declared structs and enums
+     * @param rootVariants layouts for the declared type
      * @return what differs, starting with {@code returned}, or {@code null} when nothing could be named
      */
     @Nullable
     private static String difference(@NotNull final XiniValue root, @NotNull final XiniType rootType,
-                                     @NotNull final VariantTypes variants) {
+                                     @NotNull final VariantTypes rootVariants) {
         final ArrayDeque<XiniValue> values = new ArrayDeque<>();
         final ArrayDeque<XiniType> types = new ArrayDeque<>();
+        final ArrayDeque<VariantTypes> scopes = new ArrayDeque<>();
         final Set<XiniValue> seen = Collections.newSetFromMap(new IdentityHashMap<>());
         values.push(root);
         types.push(rootType);
+        scopes.push(rootVariants);
         while (!values.isEmpty()) {
             final XiniValue value = values.pop();
             final XiniType type = types.pop().nonOptional();
+            final VariantTypes variants = scopes.pop();
             if (isComposite(value) && !seen.add(value)) {
                 continue;
             }
             final String reason = switch (value) {
-                case final XiniValue.Struct struct -> structDifference(struct, type, variants, values, types);
+                case final XiniValue.Struct struct -> structDifference(struct, type, variants, values, types,
+                        scopes);
                 case final XiniValue.ListValue list when type.kind() == XiniValueKind.LIST -> {
-                    descend(list.elements(), type.elementType(), variants, values, types);
+                    descend(list.elements(), type.elementType(), variants, values, types, scopes);
                     yield elementDifference(list.elements(), type.elementType(), variants, "an element");
                 }
                 case final XiniValue.MapValue map when type.kind() == XiniValueKind.MAP -> {
                     final List<XiniValue> entries = List.copyOf(map.entries().values());
-                    descend(entries, type.valueType(), variants, values, types);
+                    descend(entries, type.valueType(), variants, values, types, scopes);
                     yield elementDifference(entries, type.valueType(), variants, "an entry");
                 }
                 case final XiniValue.ListValue _, final XiniValue.MapValue _ ->
@@ -268,16 +273,18 @@ final class HostOutcomes {
      *
      * @param struct value of the host
      * @param type declared type
-     * @param variants layouts of the declared structs and enums
+     * @param variants layouts for the declared type
      * @param values work stack of values, receives the composite fields
      * @param types work stack of their types
+     * @param scopes work stack of the layouts for these types
      * @return what differs, or {@code null}
      */
     @Nullable
     private static String structDifference(@NotNull final XiniValue.Struct struct, @NotNull final XiniType type,
                                            @NotNull final VariantTypes variants,
                                            @NotNull final ArrayDeque<XiniValue> values,
-                                           @NotNull final ArrayDeque<XiniType> types) {
+                                           @NotNull final ArrayDeque<XiniType> types,
+                                           @NotNull final ArrayDeque<VariantTypes> scopes) {
         if (type.kind() != XiniValueKind.TYPED || !struct.type().equals(type)) {
             return "returned a value of another type";
         }
@@ -295,6 +302,7 @@ final class HostOutcomes {
             if (isComposite(field)) {
                 values.push(field);
                 types.push(declared);
+                scopes.push(variants.field(type, struct.variant(), index));
             } else if (!fits(field, declared, variants)) {
                 return "returned a field of type " + field.type().name() + " where " + declared.name()
                         + " is declared";
@@ -308,7 +316,7 @@ final class HostOutcomes {
      *
      * @param elements the elements
      * @param declared declared type of an element
-     * @param variants layouts of the declared structs and enums
+     * @param variants layouts for the declared type
      * @param noun how the elements are called in the reason
      * @return what differs, or {@code null}
      */
@@ -330,13 +338,15 @@ final class HostOutcomes {
      *
      * @param elements the elements
      * @param declared declared type of an element
-     * @param variants layouts of the declared structs and enums
+     * @param variants layouts for the declared type
      * @param values work stack of values
      * @param types work stack of their types
+     * @param scopes work stack of the layouts for these types
      */
     private static void descend(@NotNull final List<XiniValue> elements, @Nullable final XiniType declared,
                                 @NotNull final VariantTypes variants, @NotNull final ArrayDeque<XiniValue> values,
-                                @NotNull final ArrayDeque<XiniType> types) {
+                                @NotNull final ArrayDeque<XiniType> types,
+                                @NotNull final ArrayDeque<VariantTypes> scopes) {
         if (declared == null) {
             return;
         }
@@ -344,6 +354,7 @@ final class HostOutcomes {
             if (isComposite(element)) {
                 values.push(element);
                 types.push(declared);
+                scopes.push(variants);
             }
         }
     }
@@ -364,7 +375,7 @@ final class HostOutcomes {
      *
      * @param value the scalar
      * @param type declared type
-     * @param variants layouts of the declared structs and enums
+     * @param variants layouts for the declared type
      * @return whether the conversion succeeds
      */
     private static boolean fits(@NotNull final XiniValue value, @NotNull final XiniType type,
@@ -523,5 +534,33 @@ final class HostOutcomes {
             throw new IllegalStateException("an outcome or a result type lacks a part its kind guarantees");
         }
         return part;
+    }
+
+    /**
+     * Layouts of the declared types of a result, whose value and error may name different types.
+     *
+     * @param value layouts for the value, of a {@code Result} the one of {@code Ok}
+     * @param error layouts for the error of a {@code Result}; those of the value for any other result
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record Layouts(@NotNull VariantTypes value, @NotNull VariantTypes error) {
+
+        /**
+         * Reads the layouts of a result.
+         *
+         * @param source source of the layouts of declared types
+         * @param result declared result type
+         * @return its layouts
+         */
+        @NotNull
+        static Layouts of(@NotNull final CompileSource source, @NotNull final CheckType result) {
+            if (result.form() != CheckType.Form.RESULT) {
+                final VariantTypes only = source.variants(result);
+                return new Layouts(only, only);
+            }
+            return new Layouts(source.variants(result.arguments().get(0)),
+                    source.variants(result.arguments().get(1)));
+        }
     }
 }

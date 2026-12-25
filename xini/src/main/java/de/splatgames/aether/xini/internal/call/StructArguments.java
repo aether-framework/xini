@@ -76,6 +76,30 @@ final class StructArguments {
     }
 
     /**
+     * Returns the resolver that knows the names of a declared type.
+     *
+     * <p>A value type carries only the simple name, so an enum constant given as text has to be looked up in the file
+     * that declares the enum. Another file may declare a type of the same name.
+     *
+     * @param table type table of the load
+     * @param declared checker type of a parameter or field
+     * @param own resolver of the function's file, which serves types without a declaration
+     * @return the resolver
+     * @since 0.2.0
+     */
+    @NotNull
+    static TypeResolver resolverOf(@NotNull final TypeTable table, @NotNull final CheckType declared,
+                                   @NotNull final TypeResolver own) {
+        CheckType leaf = declared;
+        while (leaf.form() == CheckType.Form.LIST || leaf.form() == CheckType.Form.MAP
+                || leaf.form() == CheckType.Form.OPTIONAL) {
+            leaf = leaf.arguments().getLast();
+        }
+        final XiniSymbol.Item declaration = leaf.declaration();
+        return declaration == null ? own : table.resolver(declaration.file());
+    }
+
+    /**
      * Converts one record into a struct of a declared type.
      *
      * @param state state whose registrations decide the conversion of the fields
@@ -187,21 +211,23 @@ final class StructArguments {
                     && !(record instanceof XiniValue)) {
                 keys = encode(record);
             } else {
-                return conformed(state, resolver, ((Encoded.Value) value).value(), declared, maxNodes);
+                return conformed(state, resolverOf(table, declared, resolver), ((Encoded.Value) value).value(),
+                        declared, maxNodes);
             }
             return struct(state, table, resolver, keys, nested, maxNodes, depth + 1);
         }
         if (value instanceof Encoded.Keys) {
             throw new IllegalArgumentException("a field that is no struct holds keys");
         }
-        return conformed(state, resolver, ((Encoded.Value) value).value(), declared, maxNodes);
+        return conformed(state, resolverOf(table, declared, resolver), ((Encoded.Value) value).value(), declared,
+                maxNodes);
     }
 
     /**
      * Converts one plain field and conforms it to its type.
      *
      * @param state state whose registrations decide the conversion
-     * @param resolver type resolver of the function's file
+     * @param resolver type resolver of the file that declares the field's type
      * @param value the Java value of the field
      * @param declared checker type of the field
      * @param maxNodes node budget of the conversion

@@ -207,7 +207,7 @@ final class Expressions {
         this.patterns = new Patterns(this, this.slots);
         this.composites = new Composites(this, linker.source(), subject);
         this.updates = new Updates(this, this.slots, this.operators, this.composites);
-        this.writes = new Writes(this, this.slots, this.operators, linker.source().variants());
+        this.writes = new Writes(this, this.slots, this.operators, linker.source());
         this.depth = depth;
     }
 
@@ -1738,7 +1738,7 @@ final class Expressions {
         }
         final XiniPath path = read.target().path();
         final ResourceId file = read.target().definingFile();
-        final VariantTypes variants = this.linker.source().variants();
+        final VariantTypes variants = this.linker.source().variants(read.type());
         return (frame, context) -> {
             final XiniValue value = Run.of(frame).environment().read(context, path, file);
             if (value == null && !type.isOptional()) {
@@ -1788,7 +1788,7 @@ final class Expressions {
             case final HirExpr.Constant constant -> this.linker.source().constant(constant.item());
             default -> throw refuse(expression);
         };
-        return Values.fromModel(value, type, this.linker.source().variants());
+        return Values.fromModel(value, type, this.linker.source().variants(expression.type()));
     }
 
     /**
@@ -1804,7 +1804,7 @@ final class Expressions {
         if (type == null) {
             throw new IllegalArgumentException("no literal has the type " + literal.type().name());
         }
-        return Values.fromModel(literal.value(), type, this.linker.source().variants());
+        return Values.fromModel(literal.value(), type, this.linker.source().variants(literal.type()));
     }
 
     /**

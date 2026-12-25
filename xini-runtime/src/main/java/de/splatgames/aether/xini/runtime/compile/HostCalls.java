@@ -116,10 +116,16 @@ final class HostCalls {
     private final FunctionResultType result;
 
     /**
-     * Layouts of the declared structs and enums.
+     * Layouts of the declared structs and enums of each parameter.
      */
     @NotNull
-    private final VariantTypes variants;
+    private final VariantTypes[] parameterVariants;
+
+    /**
+     * Layouts of the declared structs and enums of the result.
+     */
+    @NotNull
+    private final HostOutcomes.Layouts resultVariants;
 
     /**
      * Creates a compiled call.
@@ -128,11 +134,13 @@ final class HostCalls {
      * @param span location of the call
      * @param carriers carriers of the arguments, not copied
      * @param arguments code of the arguments, not copied
-     * @param variants layouts of the declared structs and enums
+     * @param parameterVariants layouts of the declared structs and enums of each parameter, not copied
+     * @param resultVariants layouts of the declared structs and enums of the result
      */
     private HostCalls(@NotNull final HostSignature signature, @NotNull final Span span,
                       @NotNull final Carrier[] carriers, @NotNull final Object[] arguments,
-                      @NotNull final VariantTypes variants) {
+                      @NotNull final VariantTypes[] parameterVariants,
+                      @NotNull final HostOutcomes.Layouts resultVariants) {
         this.signature = signature;
         this.name = signature.name();
         this.label = "host::" + signature.name();
@@ -142,7 +150,8 @@ final class HostCalls {
         this.arguments = arguments;
         this.parameters = signature.parameters().toArray(XiniType[]::new);
         this.result = signature.result();
-        this.variants = variants;
+        this.parameterVariants = parameterVariants;
+        this.resultVariants = resultVariants;
     }
 
     /**
@@ -253,6 +262,7 @@ final class HostCalls {
         final int count = node.arguments().size();
         final Carrier[] carriers = new Carrier[count];
         final Object[] arguments = new Object[count];
+        final VariantTypes[] variants = new VariantTypes[count];
         for (int index = 0; index < count; index++) {
             final HirExpr argument = node.arguments().get(index);
             carriers[index] = expressions.carrier(argument);
@@ -260,11 +270,13 @@ final class HostCalls {
                 throw unfit(node);
             }
             arguments[index] = expressions.value(argument, carriers[index]);
+            variants[index] = expressions.source().variants(declared.parameterTypes().get(index));
         }
         // A script needs these first in the middle of a run, where the stack may end in their initialisers.
         Objects.requireNonNull(new BoundCall(signature, new XiniValue[0]).functionName(), "name");
         final boolean _ = HostOutcomes.warm();
-        return new HostCalls(signature, node.span(), carriers, arguments, expressions.source().variants());
+        return new HostCalls(signature, node.span(), carriers, arguments, variants,
+                HostOutcomes.Layouts.of(expressions.source(), declared.result()));
     }
 
     /**
@@ -301,13 +313,14 @@ final class HostCalls {
             context.step();
             final XiniValue[] models = new XiniValue[values.length];
             for (int index = 0; index < values.length; index++) {
-                models[index] = Values.toModel(context, values[index], this.parameters[index], this.variants);
+                models[index] = Values.toModel(context, values[index], this.parameters[index],
+                        this.parameterVariants[index]);
                 context.allocate(Values.weight(values[index]));
             }
             final HostBindings.Registration registration = this.registration(context);
             final HostResult outcome = this.invoke(context, registration, models);
             context.checkpoint();
-            return HostOutcomes.fit(context, this.label, this.result, this.variants, Composites.maxLength(frame),
+            return HostOutcomes.fit(context, this.label, this.result, this.resultVariants, Composites.maxLength(frame),
                     outcome);
         } catch (final XiniTrap trap) {
             throw trap.at(this.span);
