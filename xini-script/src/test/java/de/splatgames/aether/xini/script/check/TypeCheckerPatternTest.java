@@ -287,7 +287,8 @@ class TypeCheckerPatternTest {
             "if let = o { 1 } else { 2 }", "if let Some(a) { 1 } else { 2 }", "let (a, ) = ; 0",
             "match n { (a) => 1 }", "match t { (a, => 1 }", "match n { 1 ..= => 1, _ => 2 }",
             "match p { Point { x: } => 1 }", "match shape { Shape::Line( => 1 }", "match n { a @ => 1 }",
-            "match n { 1 | => 1 }", "match n", "while let { } 0", "for (a in list { } 0", "|(a| a; 0"})
+            "match n { 1 | => 1 }", "match n", "while let { } 0", "for (a in list { } 0", "|(a| a; 0",
+            "match t { (a, b => 1 }", "let (a, = t; 0"})
     void survivesMalformedSyntax(@NotNull final String body) {
         assertThat(check(body).codes()).doesNotContain("BUG", "XINI2304", "XINI2401", "XINI2402", "XINI2403",
                 "XINI2405");
