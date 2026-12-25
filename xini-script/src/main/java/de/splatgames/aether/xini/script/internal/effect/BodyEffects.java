@@ -29,6 +29,7 @@ import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.hir.HirExpr;
 import de.splatgames.aether.xini.script.hir.HirStmt;
 import de.splatgames.aether.xini.script.internal.graph.HirMentions;
+import de.splatgames.aether.xini.script.internal.item.ItemChecks;
 import de.splatgames.aether.xini.script.internal.key.KeyChecks;
 import de.splatgames.aether.xini.script.internal.key.KeyFactsBuilder;
 import de.splatgames.aether.xini.script.internal.key.KeyQueries;
@@ -146,9 +147,7 @@ public record BodyEffects(@NotNull List<Use> uses, @NotNull List<Call> calls, @N
             }
             body = context.get(XiniScriptQueries.FUNCTION_BODY, item).body();
         } else {
-            final ScriptItems.Declaration type = items.find(item.owner(), XiniNamespace.TYPE);
-            if (type == null || (type.symbol().kind() != ItemKind.STRUCT && type.symbol().kind() != ItemKind.ENUM)
-                    || items.findMethod(item.owner(), item.name()) == null) {
+            if (!ItemChecks.hasMethod(context, item)) {
                 return NONE;
             }
             body = context.get(XiniScriptQueries.METHOD_BODY, item).body();

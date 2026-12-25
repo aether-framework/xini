@@ -35,6 +35,7 @@ import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
+import de.splatgames.aether.xini.lsp.analysis.ModuleDoors;
 import de.splatgames.aether.xini.lsp.analysis.WrittenTypes;
 import de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad;
 import de.splatgames.aether.xini.lsp.internal.DocLinks;
@@ -920,7 +921,21 @@ final class NavigationLoad implements AutoCloseable {
             default -> null;
         };
         final Object target = owner == null ? null : NameTarget.nominal(site);
-        return target == null ? null : this.index(owner).declared(target);
+        if (target == null) {
+            return null;
+        }
+        final Site found = this.index(owner).declared(target);
+        if (found != null || !(site instanceof Site.MethodName)) {
+            return found;
+        }
+        // an impl block in another file of the module declares methods of the type too
+        for (final ResourceId sibling : ModuleDoors.siblings(this.load, owner)) {
+            final Site other = this.index(sibling).declared(target);
+            if (other != null) {
+                return other;
+            }
+        }
+        return null;
     }
 
     /**

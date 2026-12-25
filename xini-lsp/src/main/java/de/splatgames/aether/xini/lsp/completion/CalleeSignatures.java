@@ -21,6 +21,7 @@ import de.splatgames.aether.nodes.ide.signature.Signature;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
+import de.splatgames.aether.xini.lsp.analysis.ModuleDoors;
 import de.splatgames.aether.xini.lsp.internal.DocLinks;
 import de.splatgames.aether.xini.lsp.internal.LibraryMarkdown;
 import de.splatgames.aether.xini.lsp.internal.StrangerMarkdown;
@@ -196,10 +197,22 @@ final class CalleeSignatures {
             return null;
         }
         final String ownerName = ItemTexts.nameOf(this.at.load(), owner);
-        final ScriptItems.Method method = ownerName == null ? null
-                : this.at.of(XiniScriptQueries.SCRIPT_ITEMS, owner.file()).findMethod(ownerName, name);
-        return declared("", type.signature(), type.hasSelf(),
-                method == null ? null : ItemTexts.documentation(this.at.load(), owner.file(), method.nameSpan()));
+        if (ownerName == null) {
+            return declared("", type.signature(), type.hasSelf(), null);
+        }
+        // an impl block in another file of the module may declare the method
+        final List<ResourceId> files = new ArrayList<>();
+        files.add(owner.file());
+        files.addAll(ModuleDoors.siblings(this.at.load(), owner.file()));
+        for (final ResourceId file : files) {
+            final ScriptItems.Method method = this.at.of(XiniScriptQueries.SCRIPT_ITEMS, file)
+                    .findMethod(ownerName, name);
+            if (method != null) {
+                return declared("", type.signature(), type.hasSelf(),
+                        ItemTexts.documentation(this.at.load(), file, method.nameSpan()));
+            }
+        }
+        return declared("", type.signature(), type.hasSelf(), null);
     }
 
     /**

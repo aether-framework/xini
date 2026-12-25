@@ -36,6 +36,7 @@ import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.script.ItemRef;
 import de.splatgames.aether.xini.script.ScriptForms;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
+import de.splatgames.aether.xini.script.internal.item.ItemChecks;
 import de.splatgames.aether.xini.script.internal.item.OverrideKinds;
 import de.splatgames.aether.xini.script.internal.item.SectionItems;
 import de.splatgames.aether.xini.script.internal.syntax.ScriptNodes;
@@ -45,7 +46,6 @@ import de.splatgames.aether.xini.script.name.KeyDefinition;
 import de.splatgames.aether.xini.script.name.ReadSet;
 import de.splatgames.aether.xini.script.name.ReadSite;
 import de.splatgames.aether.xini.script.name.ScriptItems;
-import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -224,14 +224,13 @@ public final class ScriptFormsBuilder {
             }
             for (final ScriptItems.ImplBlock block : found.impls()) {
                 final String owner = block.typeName().text();
-                final ScriptItems.Declaration type = found.find(owner, XiniNamespace.TYPE);
-                if (type == null || (type.symbol().kind() != ItemKind.STRUCT
-                        && type.symbol().kind() != ItemKind.ENUM)) {
+                final FileKey home = ItemChecks.methodHome(this.context, key, owner);
+                if (home == null) {
                     continue;
                 }
                 for (final ScriptItems.Method method : block.methods()) {
                     this.context.checkCancelled();
-                    this.addItem(new ItemRef(key, owner, method.name().text()));
+                    this.addItem(new ItemRef(home, owner, method.name().text()));
                 }
             }
         }

@@ -20,6 +20,7 @@ import de.splatgames.aether.nodes.analysis.unify.Expectation;
 import de.splatgames.aether.nodes.control.Budget;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
 import de.splatgames.aether.nodes.pipeline.query.QueryContext;
+import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.xini.model.query.FileKey;
@@ -40,6 +41,7 @@ import de.splatgames.aether.xini.script.internal.syntax.ScriptNodes;
 import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.ReadSet;
 import de.splatgames.aether.xini.script.name.ScriptItems;
+import de.splatgames.aether.xini.script.name.ScriptScopes;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.CheckType;
@@ -86,8 +88,65 @@ public final class ItemChecks {
     @NotNull
     public static ReadSet reads(@NotNull final QueryContext context, @NotNull final ItemRef key) {
         final Found found = find(context, key, "item");
-        return collect(context, key.file(), found, found.view().syntax(), context.diagnostics(),
+        return collect(context, found.file(), found, found.view().syntax(), context.diagnostics(),
                 KeyChecks.budget(context));
+    }
+
+    /**
+     * Finds the file by which the rest of the load knows the methods of an {@code impl} block.
+     *
+     * <p>A method belongs to its type, so its key names the file of the type, which may be another file of the
+     * module than that of the block.
+     *
+     * @param context active query context
+     * @param file the file of the block
+     * @param owner the type name that the block writes
+     * @return the file of the type, or {@code null} when the block names no struct or enum of the module
+     * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
+     */
+    @Nullable
+    public static FileKey methodHome(@NotNull final QueryContext context, @NotNull final FileKey file,
+                                     @NotNull final String owner) {
+        final ScriptItems.Declaration local = context.get(XiniScriptQueries.SCRIPT_ITEMS, file)
+                .find(owner, XiniNamespace.TYPE);
+        final XiniSymbol.Item type = local != null ? local.symbol()
+                : context.get(XiniScriptQueries.SCOPES, file.load()).implTarget(file.resource(), owner);
+        if (type == null || type.kind() != ItemKind.STRUCT && type.kind() != ItemKind.ENUM) {
+            return null;
+        }
+        return type.file().equals(file.resource()) ? file : new FileKey(file.load(), type.file());
+    }
+
+    /**
+     * Returns the key by which the rest of the load knows an item.
+     *
+     * @param context active query context
+     * @param key the item, a method perhaps named by the file of its {@code impl} block
+     * @return the key of a method by the file of its type; {@code key} itself otherwise
+     * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    public static ItemRef home(@NotNull final QueryContext context, @NotNull final ItemRef key) {
+        if (key.owner() == null) {
+            return key;
+        }
+        final FileKey home = methodHome(context, key.file(), key.owner());
+        return home == null ? key : new ItemRef(home, key.owner(), key.name());
+    }
+
+    /**
+     * Reports whether a key names an accepted method, which may be declared in another file of the module of its
+     * type.
+     *
+     * @param context active query context
+     * @param key the item
+     * @return whether {@link XiniScriptQueries#METHOD_BODY} answers for the key
+     * @since 0.2.0
+     */
+    public static boolean hasMethod(@NotNull final QueryContext context, @NotNull final ItemRef key) {
+        return key.owner() != null && accepted(context, key) != null;
     }
 
     /**
@@ -114,10 +173,10 @@ public final class ItemChecks {
             return false;
         }
         if (before != null) {
-            recorder.before(collect(context, key.file(), found, before, diagnostics, budget).at(before.span()));
+            recorder.before(collect(context, found.file(), found, before, diagnostics, budget).at(before.span()));
         }
-        final ReadSet reads = collect(context, key.file(), found, copy, diagnostics, budget);
-        final CheckEnvironment environment = environment(context, key.file(), reads, diagnostics, budget)
+        final ReadSet reads = collect(context, found.file(), found, copy, diagnostics, budget);
+        final CheckEnvironment environment = environment(context, found.file(), reads, diagnostics, budget)
                 .withCaret(recorder);
         if (found.symbol().kind() == ItemKind.CONST) {
             constant(environment, found.symbol(), new ConstDeclView(copy));
@@ -164,7 +223,7 @@ public final class ItemChecks {
         if (key.owner() != null || !(found.view() instanceof final FnDeclView view)) {
             throw missing(key, "function");
         }
-        return TypeChecker.create(environment(context, key)).checkFunction(found.symbol(), view);
+        return TypeChecker.create(environment(context, key, found)).checkFunction(found.symbol(), view);
     }
 
     /**
@@ -181,7 +240,7 @@ public final class ItemChecks {
         if (key.owner() == null || !(found.view() instanceof final FnDeclView view)) {
             throw missing(key, "method");
         }
-        return TypeChecker.create(environment(context, key)).checkFirstMethod(found.symbol(), view);
+        return TypeChecker.create(environment(context, key, found)).checkFirstMethod(found.symbol(), view);
     }
 
     /**
@@ -198,7 +257,7 @@ public final class ItemChecks {
         if (!(found.view() instanceof final ConstDeclView view)) {
             throw missing(key, "constant");
         }
-        return constant(environment(context, key), found.symbol(), view);
+        return constant(environment(context, key, found), found.symbol(), view);
     }
 
     /**
@@ -223,11 +282,13 @@ public final class ItemChecks {
      *
      * @param context active query context
      * @param key the item
+     * @param found its declaration
      * @return the environment
      */
     @NotNull
-    private static CheckEnvironment environment(@NotNull final QueryContext context, @NotNull final ItemRef key) {
-        return environment(context, key.file(), context.get(XiniScriptQueries.ITEM_READS, key),
+    private static CheckEnvironment environment(@NotNull final QueryContext context, @NotNull final ItemRef key,
+                                                @NotNull final Found found) {
+        return environment(context, found.file(), context.get(XiniScriptQueries.ITEM_READS, key),
                 context.diagnostics(), KeyChecks.budget(context));
     }
 
@@ -272,7 +333,9 @@ public final class ItemChecks {
      * Finds the accepted declaration of an item and its syntax.
      *
      * <p>The declaration is found again in the structured tree by its span. No other item can have the same
-     * extent.
+     * extent. A method may be declared in another file of the module of its type: the key names the file of the
+     * type, or for an edited copy the file of the method, and the other files of the module are searched in module
+     * order after it.
      *
      * @param context active query context
      * @param key the item
@@ -282,25 +345,62 @@ public final class ItemChecks {
     @Nullable
     private static Found accepted(@NotNull final QueryContext context, @NotNull final ItemRef key) {
         final ScriptItems items = context.get(XiniScriptQueries.SCRIPT_ITEMS, key.file());
-        final ScriptItems.Declaration declaration = key.owner() == null ? items.find(key.name(), XiniNamespace.VALUE)
-                : items.find(key.owner(), XiniNamespace.TYPE);
-        if (declaration == null) {
+        if (key.owner() == null) {
+            final ScriptItems.Declaration declaration = items.find(key.name(), XiniNamespace.VALUE);
+            if (declaration == null || declaration.symbol().kind() != ItemKind.FN
+                    && declaration.symbol().kind() != ItemKind.CONST) {
+                return null;
+            }
+            return found(context, key.file(), declaration.symbol(), declaration.span(), false, key);
+        }
+        final ScriptScopes scopes = context.get(XiniScriptQueries.SCOPES, key.file().load());
+        final ScriptItems.Declaration declaration = items.find(key.owner(), XiniNamespace.TYPE);
+        final XiniSymbol.Item type = declaration != null ? declaration.symbol()
+                : scopes.implTarget(key.file().resource(), key.owner());
+        if (type == null || type.kind() != ItemKind.STRUCT && type.kind() != ItemKind.ENUM) {
             return null;
         }
-        final ScriptItems.Method method = key.owner() == null ? null
-                : items.findMethod(key.owner(), key.name());
-        final ItemKind kind = declaration.symbol().kind();
-        if (key.owner() == null ? kind != ItemKind.FN && kind != ItemKind.CONST
-                : method == null || (kind != ItemKind.STRUCT && kind != ItemKind.ENUM)) {
-            return null;
+        final ScriptItems.Method own = items.findMethod(key.owner(), key.name());
+        if (own != null) {
+            return found(context, key.file(), type, own.span(), own.hasSelf(), key);
         }
-        final Span span = method == null ? declaration.span() : method.span();
+        for (final ResourceId file : scopes.moduleFiles(type.file())) {
+            context.checkCancelled();
+            if (file.equals(key.file().resource()) || !type.equals(scopes.implTarget(file, key.owner()))) {
+                continue;
+            }
+            final FileKey other = new FileKey(key.file().load(), file);
+            final ScriptItems.Method method = context.get(XiniScriptQueries.SCRIPT_ITEMS, other)
+                    .findMethod(key.owner(), key.name());
+            if (method != null) {
+                return found(context, other, type, method.span(), method.hasSelf(), key);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Couples a declaration with the item that its span covers in the structured tree of its file.
+     *
+     * @param context active query context
+     * @param file file of the declaration
+     * @param symbol the function or constant, or the type that a method belongs to
+     * @param span span of the declaration
+     * @param receiver whether the item is a method with {@code self}
+     * @param key the item, for the message
+     * @return the declaration and its syntax
+     * @throws IllegalStateException if the span does not cover an item
+     */
+    @NotNull
+    private static Found found(@NotNull final QueryContext context, @NotNull final FileKey file,
+                               @NotNull final XiniSymbol.Item symbol, @NotNull final Span span, final boolean receiver,
+                               @NotNull final ItemRef key) {
         final ScriptItemView view = ScriptNodes.itemAt(Objects.requireNonNull(
-                context.get(XiniScriptQueries.SCRIPT_SYNTAX, key.file()).tree(), "tree").root(), span.range());
+                context.get(XiniScriptQueries.SCRIPT_SYNTAX, file).tree(), "tree").root(), span.range());
         if (view == null) {
             throw new IllegalStateException("the declaration span does not cover an item: " + key.name());
         }
-        return new Found(declaration.symbol(), view, method != null && method.hasSelf());
+        return new Found(file, symbol, view, receiver);
     }
 
     /**
@@ -320,12 +420,14 @@ public final class ItemChecks {
     /**
      * Couples an accepted item with its syntax.
      *
+     * @param file the file that declares the item, for a method the file of its {@code impl} block
      * @param symbol the function or constant, or the type that a method belongs to
      * @param view the declaration
      * @param receiver whether the item is a method with {@code self}
      * @author Erik Pförtner
      * @since 0.1.0
      */
-    private record Found(@NotNull XiniSymbol.Item symbol, @NotNull ScriptItemView view, boolean receiver) {
+    private record Found(@NotNull FileKey file, @NotNull XiniSymbol.Item symbol, @NotNull ScriptItemView view,
+                         boolean receiver) {
     }
 }

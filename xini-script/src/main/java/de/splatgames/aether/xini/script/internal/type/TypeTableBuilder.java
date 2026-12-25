@@ -463,7 +463,10 @@ public final class TypeTableBuilder {
     }
 
     /**
-     * Lowers all implementation methods and validates their local target.
+     * Lowers all implementation methods and validates their target, a type of any file of the same module.
+     *
+     * <p>The method names of one type are checked across all files of its module, so a name that two files declare
+     * for the same type is a duplicate.
      */
     private void lowerImpls() {
         for (final Map.Entry<ResourceId, List<ImplDeclView>> fileEntry : this.implViews.entrySet()) {
@@ -567,20 +570,20 @@ public final class TypeTableBuilder {
      * @param file implementation file
      * @param span target name span
      * @param name normalized target name
-     * @return same-file nominal declaration, or {@code null}
+     * @return struct or enum of a file of the same module, or {@code null}
      */
     @Nullable
     private XiniSymbol.Item implTarget(@NotNull final ResourceId file, @NotNull final Span span,
                                        @NotNull final String name) {
         final ScriptScopes.Lookup lookup = this.scopes.resolve(file, name, XiniNamespace.TYPE);
         if (lookup.resolution() instanceof final Resolution.Found<XiniSymbol> found) {
-            if (found.symbol() instanceof final XiniSymbol.Item item && item.file().equals(file)
-                    && (item.kind() == ItemKind.STRUCT || item.kind() == ItemKind.ENUM)) {
-                return item;
+            final XiniSymbol.Item target = this.scopes.implTarget(file, name);
+            if (target != null) {
+                return target;
             }
             final String kind = found.symbol() instanceof final XiniSymbol.Item item
                     ? item.kind().phrase() : found.symbol() instanceof XiniSymbol.Import ? "imported type" : "symbol";
-            this.wrongKind(span, "struct or enum of this file", kind, name);
+            this.wrongKind(span, "struct or enum of this module", kind, name);
             return null;
         }
         for (final XiniNamespace namespace : List.of(XiniNamespace.VALUE, XiniNamespace.EXTERN)) {
@@ -590,12 +593,12 @@ public final class TypeTableBuilder {
                         ? item.kind().phrase()
                         : found.symbol() instanceof final XiniSymbol.Import binding
                         ? binding.target().kind().phrase() : "constant";
-                this.wrongKind(span, "struct or enum of this file", kind, name);
+                this.wrongKind(span, "struct or enum of this module", kind, name);
                 return null;
             }
         }
         if (isBuiltInType(name) || this.quantitiesByFile.get(file).find(name) != null) {
-            this.wrongKind(span, "struct or enum of this file", "type", name);
+            this.wrongKind(span, "struct or enum of this module", "type", name);
         } else {
             this.unknown(span, name);
         }

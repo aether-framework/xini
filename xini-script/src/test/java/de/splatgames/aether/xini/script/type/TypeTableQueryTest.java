@@ -401,7 +401,7 @@ class TypeTableQueryTest {
 
         assertThat(diagnostics).filteredOn(diagnostic -> diagnostic.code().id().equals("XINI2208"))
                 .singleElement().satisfies(diagnostic -> assertThat(diagnostic.message().toPlainString())
-                        .isEqualTo("expected a struct or enum of this file, found imported type `E`"));
+                        .isEqualTo("expected a struct or enum of this module, found imported type `E`"));
     }
 
     @Test

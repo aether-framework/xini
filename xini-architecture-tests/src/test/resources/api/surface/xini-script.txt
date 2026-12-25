@@ -1801,10 +1801,12 @@ experimental public final class de.splatgames.aether.xini.script.name.ScriptScop
     public method exportsSpelledLike(de.splatgames.aether.nodes.source.ResourceId, XiniNamespace, java.lang.String): java.util.List<XiniSymbol> @ApiStatus.Internal
     public method fileScope(de.splatgames.aether.nodes.source.ResourceId): @Nullable de.splatgames.aether.nodes.analysis.scope.Scope<XiniSymbol>
     public method hashCode(): int
+    public method implTarget(de.splatgames.aether.nodes.source.ResourceId, java.lang.String): @Nullable XiniSymbol$Item @ApiStatus.Internal
     public method isRejectedImport(de.splatgames.aether.nodes.source.ResourceId, java.lang.String): boolean @ApiStatus.Internal
     public method minor(de.splatgames.aether.nodes.source.ResourceId): int @ApiStatus.Internal
     public method module(de.splatgames.aether.nodes.source.ResourceId, de.splatgames.aether.xini.model.header.ModuleName): @Nullable de.splatgames.aether.nodes.source.ResourceId
     public method moduleAnalysed(de.splatgames.aether.nodes.source.ResourceId, de.splatgames.aether.xini.model.header.ModuleName): boolean
+    public method moduleFiles(de.splatgames.aether.nodes.source.ResourceId): java.util.List<de.splatgames.aether.nodes.source.ResourceId> @ApiStatus.Internal
     public method preludeImport(de.splatgames.aether.nodes.source.ResourceId, java.lang.String): @Nullable java.lang.String
     public method resolve(de.splatgames.aether.nodes.source.ResourceId, java.lang.String, XiniNamespace): ScriptScopes$Lookup
     public method resolveQualified(de.splatgames.aether.nodes.source.ResourceId, de.splatgames.aether.xini.model.header.ModuleName, java.lang.String, XiniNamespace): ScriptScopes$Lookup

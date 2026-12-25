@@ -301,7 +301,7 @@ class TypeCheckerQuantityNamesTest {
     @DisplayName("impl-quantity: a quantity type has no impl block")
     void implQuantity() {
         assertThat(reported("unit Ticks { t = 1 }\nscript { impl Ticks { } }\n", XiniScriptQueries.TYPE_TABLE))
-                .containsExactly("XINI2208 expected a struct or enum of this file, found quantity type `Ticks`"
+                .containsExactly("XINI2208 expected a struct or enum of this module, found quantity type `Ticks`"
                         + " @ Ticks");
     }
 

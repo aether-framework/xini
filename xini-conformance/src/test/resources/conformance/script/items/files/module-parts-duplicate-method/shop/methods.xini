@@ -1,0 +1,4 @@
+#xini 1.1
+#module shop
+#scripts allow
+script { impl Price { fn twice(self) -> int { self.cents + self.cents } } }

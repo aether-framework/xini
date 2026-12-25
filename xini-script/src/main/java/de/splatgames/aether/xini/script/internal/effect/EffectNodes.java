@@ -25,6 +25,7 @@ import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.LoadKey;
 import de.splatgames.aether.xini.script.ItemRef;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
+import de.splatgames.aether.xini.script.internal.item.ItemChecks;
 import de.splatgames.aether.xini.script.internal.key.KeyQueries;
 import de.splatgames.aether.xini.script.internal.key.KeyTable;
 import de.splatgames.aether.xini.script.name.ItemKind;
@@ -111,14 +112,13 @@ public record EffectNodes(@NotNull List<Node> nodes) {
             }
             for (final ScriptItems.ImplBlock block : found.impls()) {
                 final String owner = block.typeName().text();
-                final ScriptItems.Declaration type = found.find(owner, XiniNamespace.TYPE);
-                if (type == null || (type.symbol().kind() != ItemKind.STRUCT
-                        && type.symbol().kind() != ItemKind.ENUM)) {
+                final FileKey home = ItemChecks.methodHome(context, key, owner);
+                if (home == null) {
                     continue;
                 }
                 for (final ScriptItems.Method method : block.methods()) {
                     context.checkCancelled();
-                    final ItemRef item = new ItemRef(key, owner, method.name().text());
+                    final ItemRef item = new ItemRef(home, owner, method.name().text());
                     if (items.add(item)) {
                         result.add(new Node(null, item, null, false));
                     }

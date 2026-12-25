@@ -312,6 +312,91 @@ final class ModulePartsInEditorTest {
     }
 
     /**
+     * The door of the module {@code shop}, whose parts declare a struct and its methods apart.
+     */
+    static final String SHOP_DOOR = "file:///w/shop/module.xini";
+
+    /**
+     * The part that declares the struct and calls a method of it.
+     */
+    static final String SHOP_TYPES = "file:///w/shop/types.xini";
+
+    /**
+     * The text of the part with the struct.
+     */
+    static final String SHOP_TYPES_TEXT = "#xini 1.1\n#module shop\n#scripts allow\nscript {\n"
+            + "struct Price { cents: int }\nfn doubled() -> int { Price { cents: 4 }.twice() }\n}\n";
+
+    /**
+     * The part whose {@code impl} block gives the struct its method.
+     */
+    static final String SHOP_METHODS = "file:///w/shop/methods.xini";
+
+    /**
+     * The text of the part with the method.
+     */
+    static final String SHOP_METHODS_TEXT = "#xini 1.1\n#module shop\n#scripts allow\nscript {\n"
+            + "impl Price { fn twice(self) -> int { self.cents * 2 } }\n}\n";
+
+    /**
+     * Verifies that an {@code impl} block for a struct of a sibling part has no error.
+     */
+    @Test
+    @DisplayName("an impl block for a sibling's struct has no error")
+    void siblingImplHasNoError() {
+        try (XiniAnalysis fixture = XiniAnalysis.open(SHOP_METHODS, SHOP_METHODS_TEXT,
+                XiniLanguageFeatures.create(), shop())) {
+            assertThat(errors(fixture)).isEmpty();
+        }
+    }
+
+    /**
+     * Verifies that the call of a method that a sibling part declares has no error and goes to the declaration.
+     */
+    @Test
+    @DisplayName("a call of a method from a sibling's impl block goes to its declaration")
+    void siblingMethodGoesToTheDeclaration() {
+        try (XiniAnalysis fixture = XiniAnalysis.open(SHOP_TYPES, SHOP_TYPES_TEXT,
+                XiniLanguageFeatures.create(), shop())) {
+            assertThat(errors(fixture)).isEmpty();
+            final List<NavigationTarget> targets = fixture.analysis().definition(
+                    new FilePosition(fixture.file(), SHOP_TYPES_TEXT.indexOf("twice") + 1), Cancellation.none());
+            assertThat(targets).hasSize(1);
+            assertThat(targets.getFirst().file()).isEqualTo(fixture.file(SHOP_METHODS));
+            final int name = SHOP_METHODS_TEXT.indexOf("twice");
+            assertThat(targets.getFirst().focusRange()).isEqualTo(TextRange.of(name, name + "twice".length()));
+        }
+    }
+
+    /**
+     * Returns the files of the module {@code shop}.
+     *
+     * @return a loader with the door and both parts
+     */
+    @NotNull
+    private static MapFileLoader shop() {
+        return new MapFileLoader().put(SHOP_DOOR, "#xini 1.1\n#module shop\n#include 'types.xini'\n"
+                + "#include 'methods.xini'\n").put(SHOP_TYPES, SHOP_TYPES_TEXT).put(SHOP_METHODS, SHOP_METHODS_TEXT);
+    }
+
+    /**
+     * Returns the errors of the open document.
+     *
+     * @param fixture the open document
+     * @return their codes and messages in the order of the file
+     */
+    @NotNull
+    private static List<String> errors(@NotNull final XiniAnalysis fixture) {
+        final List<String> errors = new ArrayList<>();
+        for (final FileDiagnostic item : fixture.analysis().diagnostics(fixture.file(), Cancellation.NONE)) {
+            if (item.diagnostic().severity() == Severity.ERROR) {
+                errors.add(item.diagnostic().code() + " " + item.diagnostic().message().toPlainString());
+            }
+        }
+        return errors;
+    }
+
+    /**
      * Returns the messages of the greyed names of the open document.
      *
      * @param fixture the open document

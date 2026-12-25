@@ -61,6 +61,7 @@ import de.splatgames.aether.xini.script.name.KeyDefinition;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.ScriptItems;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
+import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
@@ -875,8 +876,11 @@ final class UnusedNames {
         }
         for (final ScriptItems.ImplBlock block : this.items.impls()) {
             final String owner = block.typeName().text();
-            final ScriptItems.Declaration type = this.items.find(owner, XiniNamespace.TYPE);
-            if (type == null || type.symbol().kind() != ItemKind.STRUCT && type.symbol().kind() != ItemKind.ENUM) {
+            final ScriptItems.Declaration local = this.items.find(owner, XiniNamespace.TYPE);
+            // the type may be declared by another file of the module
+            final XiniSymbol.Item type = local != null ? local.symbol() : this.evaluator
+                    .get(XiniScriptQueries.SCOPES, this.file.load()).implTarget(this.file.resource(), owner);
+            if (type == null || type.kind() != ItemKind.STRUCT && type.kind() != ItemKind.ENUM) {
                 continue;
             }
             for (final ScriptItems.Method method : block.methods()) {
