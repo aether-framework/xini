@@ -1890,13 +1890,26 @@ public final class EditPlanner {
             return type.name();
         }
         final ModuleTable modules = this.evaluator.get(XiniModelQueries.MODULE_TABLE, this.load);
+        final ModuleName own = modules.nameOf(target);
+        if (local == null && own != null && modules.isMember(own, target)) {
+            // The files of a module share one namespace: a type of another file of it needs no qualifier.
+            for (final ResourceId file : modules.filesOf(own)) {
+                cancellation.checkCancelled();
+                final QuantityDeclaration sibling = this.evaluator.get(XiniModelQueries.QUANTITY_TYPES,
+                        new FileKey(this.load, file)).find(type.name());
+                if (sibling != null && type.equals(sibling.type())) {
+                    return type.name();
+                }
+            }
+        }
         for (final ResourceId visible : this.graph.visibleFrom(target)) {
             cancellation.checkCancelled();
             final QuantityTypes quantities = this.evaluator.get(XiniModelQueries.QUANTITY_TYPES,
                     new FileKey(this.load, visible));
             final QuantityDeclaration declaration = quantities.find(type.name());
             final ModuleName module = modules.nameOf(visible);
-            if (declaration != null && declaration.isPublic() && type.equals(declaration.type()) && module != null) {
+            if (declaration != null && declaration.isPublic() && type.equals(declaration.type()) && module != null
+                    && modules.isMember(module, visible)) {
                 return module.text() + "::" + type.name();
             }
         }

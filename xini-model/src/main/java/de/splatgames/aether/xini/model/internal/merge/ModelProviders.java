@@ -110,6 +110,11 @@ public final class ModelProviders {
     public static final int MAX_FORWARDED = 1_000_000;
 
     /**
+     * Maximum reports of type names declared twice in one module, per file.
+     */
+    private static final int MAX_MODULE_DUPLICATES = 64;
+
+    /**
      * Prevents instantiation of the static helper.
      */
     private ModelProviders() {
@@ -259,11 +264,15 @@ public final class ModelProviders {
     }
 
     /**
-     * Collects the quantity types one file can name: its own and the public ones of its visible named files.
+     * Collects the quantity types one file can name: its own, those of the other files of its module, and the public
+     * ones of the modules it sees.
      *
-     * <p>The visible set is the file and what it includes transitively. A file contributes when it stands
-     * for the module its header names: a module of one file does, and of a module of several files its
-     * {@code module.xini} does. The walk is linear in the visible set and checks cancellation every 256 files.
+     * <p>The visible set is the file and what it includes transitively. A module of the visible set contributes the
+     * tables of all its files, found through the file that stands for it: its only file, or its {@code module.xini}.
+     * The file's own module contributes too, so that a file of a module of several files can name the module even
+     * though it does not include the {@code module.xini}. A type name that a file before this one in the own module
+     * declares is reported here, in the later file. The walk is linear in the visible set and checks cancellation
+     * every 256 files.
      *
      * @param context active query context
      * @param key file key
@@ -279,7 +288,28 @@ public final class ModelProviders {
         final QuantityTypes own = context.get(XiniModelQueries.QUANTITY_TYPES, key);
         final XiniSourceGraph graph = context.get(XiniModelQueries.SOURCE_GRAPH, key.load());
         final List<NameableQuantities.Module> modules = new ArrayList<>();
-        ModuleTable table = null;
+        final List<QuantityTypes> siblings = new ArrayList<>();
+        final ModuleName ownName = context.get(XiniModelQueries.HEADER, key).moduleName();
+        // The module table depends on every header of the load; a file that neither has nor sees a name never asks.
+        ModuleTable table = ownName == null ? null : context.get(XiniModelQueries.MODULE_TABLE, key.load());
+        if (ownName != null && table.isMember(ownName, key.resource())) {
+            final List<QuantityTypes> files = moduleTables(context, key.load(), table.filesOf(ownName));
+            final List<QuantityTypes> earlier = new ArrayList<>();
+            boolean before = true;
+            for (final QuantityTypes file : files) {
+                if (file.resource().equals(key.resource())) {
+                    before = false;
+                } else {
+                    siblings.add(file);
+                    if (before) {
+                        earlier.add(file);
+                    }
+                }
+            }
+            NameableQuantities.reportDeclaredBefore(context.diagnostics(), own, earlier, ownName,
+                    MAX_MODULE_DUPLICATES);
+            modules.add(new NameableQuantities.Module(table.filesOf(ownName).getFirst(), ownName, files));
+        }
         int inspected = 0;
         for (final ResourceId target : graph.visibleFrom(key.resource())) {
             if ((inspected++ & 255) == 0) {
@@ -287,7 +317,7 @@ public final class ModelProviders {
             }
             final ModuleName name = context.get(XiniModelQueries.HEADER, new FileKey(key.load(), target))
                     .moduleName();
-            if (name == null) {
+            if (name == null || name.equals(ownName) && !modules.isEmpty()) {
                 continue;
             }
             if (table == null) {
@@ -296,10 +326,31 @@ public final class ModelProviders {
             if (!target.equals(table.find(name))) {
                 continue;
             }
-            final QuantityTypes types = context.get(XiniModelQueries.QUANTITY_TYPES, new FileKey(key.load(), target));
-            modules.add(new NameableQuantities.Module(target, name, types));
+            modules.add(new NameableQuantities.Module(target, name,
+                    moduleTables(context, key.load(), table.filesOf(name))));
         }
-        return NameableQuantities.of(own, modules);
+        return NameableQuantities.of(own, siblings, modules);
+    }
+
+    /**
+     * Reads the quantity tables of the files of one module.
+     *
+     * @param context active query context
+     * @param load load key
+     * @param files files of the module, the standing file first
+     * @return the tables in the order of the files
+     */
+    @NotNull
+    private static List<QuantityTypes> moduleTables(@NotNull final QueryContext context, @NotNull final LoadKey load,
+                                                    @NotNull final List<ResourceId> files) {
+        final List<QuantityTypes> tables = new ArrayList<>(files.size());
+        for (int index = 0; index < files.size(); index++) {
+            if ((index & 255) == 0) {
+                context.checkCancelled();
+            }
+            tables.add(context.get(XiniModelQueries.QUANTITY_TYPES, new FileKey(load, files.get(index))));
+        }
+        return tables;
     }
 
     /**
@@ -375,7 +426,7 @@ public final class ModelProviders {
         if (target == null) {
             return false;
         }
-        final QuantityDeclaration quantity = target.types().find(name);
+        final QuantityDeclaration quantity = target.find(name);
         return quantity != null && quantity.isPublic() || context.get(ModelQueries.SCRIPT_TYPE_NAMES,
                 new FileKey(key.load(), target.resource())).exported().contains(name);
     }
@@ -419,9 +470,9 @@ public final class ModelProviders {
         if (module != null) {
             final NameableQuantities.Module target = ModuleName.check(module) != null ? null
                     : quantities.module(ModuleName.of(module));
-            return target == null || target.types().find(leaf.name()) != null ? null : target.resource();
+            return target == null || target.find(leaf.name()) != null ? null : target.resource();
         }
-        return XiniType.builtIn(leaf.name()) != null || quantities.own().find(leaf.name()) != null
+        return XiniType.builtIn(leaf.name()) != null || quantities.local(leaf.name()) != null
                 ? null : annotation.resource();
     }
 

@@ -46,19 +46,19 @@ class XiniTypeCodesTest {
                 new CodeRange(1104, 1108, "conversion and declarations"),
                 new CodeRange(1112, 1117, "declared type details"),
                 new CodeRange(1121, 1130, "quantity declarations and unit literals"),
-                new CodeRange(1132, 1132, "quantity type visibility"),
+                new CodeRange(1132, 1133, "quantity type visibility and modules"),
                 new CodeRange(2812, 2812, "public visibility"),
                 new CodeRange(2813, 2813, "unit names that are script words"));
     }
 
     @Test
-    @DisplayName("the enum declares twenty-six codes in identifier order")
+    @DisplayName("the enum declares twenty-seven codes in identifier order")
     void declaresCodesInOrder() {
         assertThat(XiniTypeCodes.values()).extracting(XiniTypeCodes::id).containsExactly(
                 "XINI1100", "XINI1102", "XINI1104", "XINI1105", "XINI1106", "XINI1107", "XINI1108",
                 "XINI1112", "XINI1113", "XINI1114", "XINI1115", "XINI1116", "XINI1117", "XINI1121",
                 "XINI1122", "XINI1123", "XINI1124", "XINI1125", "XINI1126", "XINI1127", "XINI1128",
-                "XINI1129", "XINI1130", "XINI1132", "XINI2812", "XINI2813");
+                "XINI1129", "XINI1130", "XINI1132", "XINI1133", "XINI2812", "XINI2813");
     }
 
     @Test

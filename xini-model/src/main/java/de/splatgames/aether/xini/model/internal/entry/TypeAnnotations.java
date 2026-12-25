@@ -185,9 +185,10 @@ public final class TypeAnnotations {
     /**
      * Resolves one retained reference and reports semantic annotation errors.
      *
-     * <p>A bare name is looked up among the built-in types, then among the quantity types of the annotating file, then
-     * through the resolver. A qualified name {@code module::Name} is looked up among the {@code pub} quantity types of
-     * the uniquely named file in the annotating file's visible set, and then through the lookup of script types.
+     * <p>A bare name is looked up among the built-in types, then among the quantity types of the annotating file and of
+     * the other files of its module, then through the resolver. A qualified name {@code module::Name} is looked up
+     * among the {@code pub} quantity types of the files of that module in the annotating file's visible set, and then
+     * through the lookup of script types.
      *
      * @param reference retained annotation
      * @param quantities quantity types the annotating file can name
@@ -685,7 +686,7 @@ public final class TypeAnnotations {
         }
         XiniType result = XiniType.builtIn(reference.name());
         if (result == null) {
-            final QuantityDeclaration quantity = quantities.own().find(reference.name());
+            final QuantityDeclaration quantity = quantities.local(reference.name());
             if (quantity != null) {
                 named[0] = quantity;
                 return quantity.type();
@@ -905,7 +906,7 @@ public final class TypeAnnotations {
         final String name = Normalizer.normalize(written, Normalizer.Form.NFC);
         final Set<String> paths = new TreeSet<>();
         for (final NameableQuantities.Module module : quantities.modules()) {
-            if (module.resource().equals(quantities.own().resource())) {
+            if (module.contains(quantities.own().resource())) {
                 continue;
             }
             final XiniType type = exported.find(module.resource(), name);

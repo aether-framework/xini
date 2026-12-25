@@ -246,7 +246,7 @@ public final class CodeAllocations {
                         range(1_104, 1_108, "types and conversion, quantity types"),
                         range(1_112, 1_117, "types and conversion, quantity types"),
                         range(1_121, 1_130, "types and conversion, quantity types"),
-                        range(1_132, 1_132, "types and conversion, quantity types"),
+                        range(1_132, 1_133, "types and conversion, quantity types"),
                         range(2_812, 2_813, "script language: lexing, names, types, checks")),
                 allocation("model.diagnostic.XiniPathCodes", "model",
                         range(1_201, 1_206, "sections and paths"), range(1_214, 1_214, "sections and paths")),

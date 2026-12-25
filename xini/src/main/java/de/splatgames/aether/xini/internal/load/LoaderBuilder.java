@@ -465,7 +465,7 @@ public final class LoaderBuilder implements XiniLoader.Builder {
      * Adds or replaces one module script grant.
      *
      * @param module module name
-     * @param ceiling maximum mode for its unique claimant
+     * @param ceiling maximum mode for the files of the module
      * @return this builder
      * @throws NullPointerException if an argument is {@code null}
      * @throws IllegalArgumentException if the name or grant count is invalid
