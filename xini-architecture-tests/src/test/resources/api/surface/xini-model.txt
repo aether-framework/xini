@@ -299,6 +299,7 @@ stable public enum de.splatgames.aether.xini.model.diagnostic.XiniTypeCodes impl
     constant UNIT_NOT_OF_TYPE
     constant MALFORMED_UNIT_LITERAL
     constant QUANTITY_NOT_PUBLIC
+    constant QUANTITY_DECLARED_IN_MODULE
     constant PUB_WITHOUT_MODULE
     constant UNIT_NAME_SCRIPT_WORD
     public method lint(): @Nullable de.splatgames.aether.nodes.diagnostic.code.LintInfo

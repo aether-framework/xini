@@ -551,6 +551,32 @@ class EditPlannerTest {
         }
 
         @Test
+        @DisplayName("a type of a part of a module is qualified from outside and bare in another part")
+        void namesTypesOfModuleParts() {
+            final Map<String, String> files = new LinkedHashMap<>();
+            files.put("shop/money.xini", "#xini 1\n#module shop\npub unit Money { cent = 1, eur = 100cent }\n");
+            files.put("shop/stock.xini", "#xini 1\n#module shop\n[stock]\n");
+            files.put("shop/module.xini", "#xini 1\n#module shop\n#include 'money.xini'\n#include 'stock.xini'\n");
+            files.put("app.xini", "#xini 1\n#include 'shop/module.xini'\n");
+            final State state = load(files, "app.xini");
+            final de.splatgames.aether.xini.model.source.XiniFileImage money = state.planner().files().stream()
+                    .filter(file -> file.resource().displayName().equals("money.xini")).findFirst().orElseThrow();
+            final de.splatgames.aether.xini.model.source.XiniFileImage stock = state.planner().files().stream()
+                    .filter(file -> file.resource().displayName().equals("stock.xini")).findFirst().orElseThrow();
+            final XiniType type = state.evaluator().get(XiniModelQueries.QUANTITY_TYPES,
+                    new FileKey(state.load(), money.resource())).find("Money").type();
+            final XiniValue price = XiniValue.of(XiniQuantity.of(type, 3, "eur"));
+            final PlanResult outside = state.planner().planSet(XiniPath.of("price"), price, ChangeLog.empty(),
+                    state.planner().files().getFirst(), de.splatgames.aether.nodes.control.Cancellation.NONE);
+            final PlanResult inside = state.planner().planSet(XiniPath.of("stock", "price"), price,
+                    ChangeLog.empty(), stock, de.splatgames.aether.nodes.control.Cancellation.NONE);
+
+            assertAll(
+                    () -> assertThat(outside.change().spelling()).isEqualTo("price: shop::Money = 3eur"),
+                    () -> assertThat(inside.change().spelling()).isEqualTo("price: Money = 3eur"));
+        }
+
+        @Test
         @DisplayName("a section-header fallback uses the containing section anchor")
         void anchorsHeaderFallbackAtContainingSection() {
             final String text = "#xini 1\n[s]\n; note\n\n[t]\n";

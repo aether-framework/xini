@@ -72,7 +72,7 @@ class XiniProblemsTest {
             "<div style=\"margin-top: 6px; font-size: small; color: #808080\">%s</div></html>";
 
     @ParameterizedTest
-    @ValueSource(strings = {"XINI0240", "XINI1100", "XINI1112", "XINI1129", "XINI1132", "XINI1300", "XINI1403",
+    @ValueSource(strings = {"XINI0240", "XINI1100", "XINI1112", "XINI1129", "XINI1132", "XINI1133", "XINI1300", "XINI1403",
             "XINI1721", "XINI2116", "XINI2201", "XINI2202", "XINI2204", "XINI2209", "XINI2210", "XINI2211", "XINI2212",
             "XINI2501", "XINI2513", "XINI2611", "XINI2614", "XINI2616", "XINI2619"})
     @DisplayName("is that of an unknown symbol for a name that leads nowhere")

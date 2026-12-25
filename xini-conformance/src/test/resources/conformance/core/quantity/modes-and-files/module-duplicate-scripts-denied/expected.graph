@@ -1,0 +1,5 @@
+file mem:/shop/units.xini xini
+file mem:/shop/module.xini xini
+file mem:/input.xini xini root
+edge mem:/input.xini:3:10 include shop/module.xini entered -> mem:/shop/module.xini
+edge mem:/shop/module.xini:3:10 include units.xini entered -> mem:/shop/units.xini

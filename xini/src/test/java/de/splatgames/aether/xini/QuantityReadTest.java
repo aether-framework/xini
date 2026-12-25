@@ -321,6 +321,23 @@ class QuantityReadTest {
     }
 
     @Test
+    void typesOfAnyFileOfAModuleAreReadAsTheTypesOfThatModule() {
+        final XiniConfig config = Xini.load(XiniSource.memory(XiniMemoryFiles.of(Map.of(
+                "root.xini", "#xini 1\n#include 'shop/module.xini'\nspeed: shop::Velocity = 2kmh\n",
+                "shop/module.xini", "#xini 1\n#module shop\n#include 'units.xini'\n#include 'stock.xini'\n",
+                "shop/units.xini", "#xini 1\n#module shop\npub unit Velocity { mph = 1, kmh = 3mph }\n",
+                "shop/stock.xini", "#xini 1\n#module shop\n[stock]\nbelt: Velocity = 4mph\n")),
+                "root.xini"));
+        final XiniSnapshot snapshot = config.snapshot();
+        assertAll(
+                () -> assertThat(config.getQuantity("speed").count()).isEqualTo(6L),
+                () -> assertThat(config.getQuantity("speed").type().name()).isEqualTo("Velocity"),
+                () -> assertThat(config.section("stock").getQuantity("belt").count()).isEqualTo(4L),
+                () -> assertThat(snapshot.findQuantityType("shop", "Velocity").units()).hasSize(2),
+                () -> assertThat(snapshot.quantityTypes()).hasSize(1));
+    }
+
+    @Test
     void aFileWithoutAHeaderDeclaresNoTypes() {
         final XiniSnapshot snapshot = Xini.load(XiniSource.text("app.ini", "unit = 1\ndelay = 40t\n")).snapshot();
         assertThat(snapshot.quantityTypes()).isEmpty();

@@ -155,6 +155,23 @@ class QuantityWriteTest {
     }
 
     @Test
+    @DisplayName("a new key of a type that a part of a module exports is written so that the file loads again")
+    void aTypeOfAPartIsWrittenWithItsModule() {
+        final XiniMemoryFiles files = XiniMemoryFiles.of(Map.of(
+                "app.xini", "#xini 1\n#include 'shop/module.xini'\n",
+                "shop/module.xini", "#xini 1\n#module shop\n#include 'money.xini'\n",
+                "shop/money.xini", "#xini 1\n#module shop\npub unit Money { cent = 1, eur = 100cent }\n"));
+        final XiniConfig config = Xini.load(XiniSource.memory(files, "app.xini"));
+        config.set("price", XiniQuantity.of(config.snapshot().findQuantityType("shop", "Money"), 300L));
+        config.save();
+        final XiniConfig reloaded = Xini.load(XiniSource.memory(files, "app.xini"));
+        assertAll(
+                () -> assertThat(files.text("app.xini"))
+                        .isEqualTo("#xini 1\n#include 'shop/module.xini'\nprice: shop::Money = 3eur\n"),
+                () -> assertThat(reloaded.getQuantity("price").count()).isEqualTo(300L));
+    }
+
+    @Test
     @DisplayName("a narrow base type takes both bounds and zero, and refuses a count outside it")
     void aNarrowBaseTypeTakesItsBoundsAndRefusesMore() {
         final XiniMemoryFiles files = XiniMemoryFiles.of(Map.of("app.xini", UNITS + "small: Small = 1pip\n"));
