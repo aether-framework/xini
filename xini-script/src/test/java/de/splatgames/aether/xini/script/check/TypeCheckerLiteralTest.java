@@ -20,6 +20,7 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.List;
@@ -106,6 +107,21 @@ class TypeCheckerLiteralTest {
                 of("false", "boolean", "boolean", "boolean:false"),
                 of("1h30min", "", "duration", "duration:PT1H30M"),
                 of("512MiB", "", "size", "size:536870912"),
+                of("30min1h", "", "duration", "Error", "XINI2324"),
+                of("1h1h", "", "duration", "Error", "XINI2324"),
+                of("1.5h1min", "", "duration", "Error", "XINI2324"),
+                of("-30min1h", "", "duration", "Error", "XINI2324"),
+                of("0.5ns", "", "duration", "Error", "XINI2324"),
+                of("-0.5ns", "", "duration", "Error", "XINI2324"),
+                of("-1h30min", "", "duration", "duration:PT-1H-30M"),
+                of("999999999999h", "", "duration", "Error", "XINI2303"),
+                of("1KB1MB", "", "size", "Error", "XINI2324"),
+                of("1KB1000B", "", "size", "Error", "XINI2324"),
+                of("1000B1KB", "", "size", "Error", "XINI2324"),
+                of("1KB1KB", "", "size", "Error", "XINI2324"),
+                of("1.5MB1KB", "", "size", "Error", "XINI2324"),
+                of("-1KB", "", "size", "Error", "XINI2303"),
+                of("-1MB1KB", "", "size", "Error", "XINI2324"),
                 of("\"x\"", "", "string", "string:x"),
                 of("\"x\"", "char", "char", "char:x"),
                 of("\"\\u{1F600}\"", "char", "char", "char:\uD83D\uDE00"),
@@ -125,6 +141,23 @@ class TypeCheckerLiteralTest {
                 of("NaN", "int", "int", "Error", "XINI2301"),
                 of("Infinity", "", "double", "double:Infinity"),
                 of("Infinity", "double", "double", "double:Infinity"));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '~', textBlock = """
+            30min1h  ~ duration ~ units not in descending order      ~ from the largest unit to the smallest
+            1h1h     ~ duration ~ units not in descending order      ~ each unit at most once
+            1KB1MB   ~ size     ~ more than one amount               ~ write one amount with one unit
+            1.5h1min ~ duration ~ a fraction before the last amount  ~ only the last amount
+            1.5MB1KB ~ size     ~ more than one amount               ~ write one amount with one unit
+            """)
+    @DisplayName("a refused duration or size says what to write instead")
+    void unitOrderHelp(@NotNull final String literal, @NotNull final String type, @NotNull final String reason,
+                       @NotNull final String help) {
+        final CheckSupport.Reported report = CheckSupport.body("", type, literal).first("XINI2324");
+
+        assertThat(report.message()).isEqualTo("`" + literal + "` is not a valid `" + type + "`: " + reason);
+        assertThat(report.helps()).singleElement().asString().contains(help);
     }
 
     @ParameterizedTest(name = "{0}")

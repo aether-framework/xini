@@ -1911,17 +1911,19 @@ final class CheckReports {
      *
      * @param span span of the literal
      * @param text the literal text, a leading minus included
-     * @param type display name of the quantity type
+     * @param type display name of the quantity type, {@code duration} or {@code size}
      * @param reason the rule that the literal breaks
+     * @param help what to write instead, or {@code null} for no help
      */
     void malformedUnitLiteral(@NotNull final Span span, @NotNull final String text, @NotNull final String type,
-                              @NotNull final String reason) {
+                              @NotNull final String reason, @Nullable final String help) {
         if (this.reserve()) {
-            this.emit(Diagnostic.builder(XiniScriptCodes.MALFORMED_UNIT_LITERAL,
+            final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.MALFORMED_UNIT_LITERAL,
                             XiniScriptCodes.MALFORMED_UNIT_LITERAL.message(Arg.code("text", this.quoted(text)),
                                     Arg.type("type", type),
                                     Arg.text("reason", this.masked ? MALFORMED_UNIT_REASON : reason)))
-                    .primary(this.mark(span), null).build());
+                    .primary(this.mark(span), null);
+            this.emit((help == null || this.masked ? builder : builder.help(help)).build());
         }
     }
 }

@@ -359,6 +359,11 @@ change what is marked experimental; each such change is listed here with the ste
   type failed with `XINI3018`. Each value now has the fields of its own type, whatever the order of the includes.
 - `function(path).call(...)` accepts the name of an enum constant as text, also in a field of a record, when the enum
   is declared in another file than the function.
+- A duration in a script with its units in the wrong order, a unit twice or a fraction before the last amount, such as
+  `${ 30min1h }`, `${ 1h1h }` or `${ 1.5h1min }`, is the error `XINI2324` when the file loads, as it already was for a
+  quantity. It loaded before and ended in the internal error `XINI3026` when the key was read. The message says how to
+  write it, for quantities too. A size with two amounts, such as `${ 1MB1KB }`, is `XINI2324` instead of `XINI2211`,
+  which claimed that `MB` was no unit.
 
 ### 🔄 Changed
 
