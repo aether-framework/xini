@@ -918,6 +918,7 @@ final class ExpressionRules extends ParserBase<XiniKind> {
      *
      * @param prefix its kind
      * @param index raw index of its token, which the cursor is at
+     * @throws IllegalArgumentException if {@code prefix} is {@link Prefix#NONE}
      * @since 0.2.0
      */
     private void reportPrefix(@NotNull final Prefix prefix, final int index) {
