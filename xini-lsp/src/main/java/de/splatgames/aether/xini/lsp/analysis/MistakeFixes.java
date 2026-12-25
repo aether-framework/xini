@@ -489,19 +489,31 @@ final class MistakeFixes {
     /**
      * Declares a variable as XINI does where the word of another language stands.
      *
+     * <p>{@code var} and {@code val} also stand before {@code mut}, {@code _} or a tuple of names; there only
+     * {@code let} takes their place, because {@code mut} is already written or stands before a single name only.
+     *
      * @param word the word
-     * @return the change without and with {@code mut}, which is only right for a variable that is set later;
+     * @return the change without and with {@code mut} before a name, of which the second is only right for a
+     *         variable that is set later; the change to {@code let} before {@code mut}, {@code _} or a tuple;
      *         nothing for another word
      */
     @NotNull
     private List<Proposal> variable(@NotNull final SyntaxToken word) {
-        final SyntaxToken name = word.nextToken();
-        if (!Set.of("var", "val", "const").contains(word.text()) || name == null
-                || !name.kind().equals(XiniKind.IDENT.kind())) {
+        final SyntaxToken next = word.nextToken();
+        if (!Set.of("var", "val", "const").contains(word.text()) || next == null) {
             return List.of();
         }
-        return Stream.of("let", "let mut").map(written -> new Proposal("Declare variable with '" + written + "'",
-                List.of(this.replace(word.range(), written)))).toList();
+        final List<String> written;
+        if (next.kind().equals(XiniKind.IDENT.kind())) {
+            written = List.of("let", "let mut");
+        } else if (!word.text().equals("const") && (next.kind().equals(XiniKind.MUT.kind())
+                || next.kind().equals(XiniKind.UNDERSCORE.kind()) || next.kind().equals(XiniKind.L_PAREN.kind()))) {
+            written = List.of("let");
+        } else {
+            return List.of();
+        }
+        return written.stream().map(declared -> new Proposal("Declare variable with '" + declared + "'",
+                List.of(this.replace(word.range(), declared)))).toList();
     }
 
     /**
