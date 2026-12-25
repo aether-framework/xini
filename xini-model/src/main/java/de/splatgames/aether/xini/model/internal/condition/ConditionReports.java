@@ -334,6 +334,7 @@ public final class ConditionReports {
         for (final Suggestion suggestion : original.suggestions()) {
             builder.suggest(suggestion);
         }
+        builder.payload(original.payload());
         this.diagnostics.emit(builder.build());
     }
 

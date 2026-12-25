@@ -349,6 +349,8 @@ change what is marked experimental; each such change is listed here with the ste
   
 ### 🐛 Fixed
 
+- In the library and on the command line, the line and column of a report about a file that writes a `secret` can
+  point at the start of the statement or value instead of the exact character. The editor still marks the exact place.
 - A symbol in `#if` or `#elif` that is not a valid name, such as `#if DÉBUG`, is the error `XINI1700`, as it already was
   in `#ifdef`. Loading such a file ended in an internal error before.
 - A list in an inactive branch that mixes a value with a unit and one without, such as `[1, 5s]`, no longer ends the

@@ -36,6 +36,7 @@ import de.splatgames.aether.xini.model.diagnostic.XiniPreprocessCodes;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes;
+import de.splatgames.aether.xini.syntax.diagnostic.MissingPieces;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
@@ -247,7 +248,7 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
         final List<Diagnostic> filtered = new ArrayList<>(collected.size());
         final List<Span> allowed = hasUnused(collected) ? UnusedNames.allowedItems(load) : List.of();
         int count = 0;
-        for (final Diagnostic diagnostic : collected) {
+        for (final Diagnostic diagnostic : collected.stream().map(MissingPieces::atLineEnd).toList()) {
             if (count++ % POLL_INTERVAL == 0) {
                 cancellation.checkCancelled();
             }

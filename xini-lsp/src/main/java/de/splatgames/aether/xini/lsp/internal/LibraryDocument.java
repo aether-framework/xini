@@ -33,6 +33,7 @@ import de.splatgames.aether.xini.model.library.LibraryPart;
 import de.splatgames.aether.xini.model.library.LibraryTexts;
 import de.splatgames.aether.xini.syntax.XiniLanguage;
 import de.splatgames.aether.xini.syntax.XiniParse;
+import de.splatgames.aether.xini.syntax.diagnostic.MissingPieces;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -187,7 +188,8 @@ public final class LibraryDocument {
             return null;
         }
         final XiniParse parse = parse(context);
-        final List<Diagnostic> found = new ArrayList<>(parse.diagnostics().all());
+        final List<Diagnostic> found = new ArrayList<>(
+                parse.diagnostics().all().stream().map(MissingPieces::atLineEnd).toList());
         found.addAll(LibrarySourceCheck.check(context, new LibraryDocument(context.unit(), folder,
                 address(context.path().value(), folder), parse.tree().root())));
         return found;

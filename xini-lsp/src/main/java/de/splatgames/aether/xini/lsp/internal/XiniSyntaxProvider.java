@@ -29,6 +29,7 @@ import de.splatgames.aether.xini.syntax.XiniLanguage;
 import de.splatgames.aether.xini.syntax.XiniLevel;
 import de.splatgames.aether.xini.syntax.XiniParse;
 import de.splatgames.aether.xini.syntax.XiniParseOptions;
+import de.splatgames.aether.xini.syntax.diagnostic.MissingPieces;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
@@ -144,7 +145,7 @@ public final class XiniSyntaxProvider implements SyntaxProvider {
             if (diagnosticCount++ % POLL_INTERVAL == 0) {
                 cancellation.checkCancelled();
             }
-            diagnostics.emit(diagnostic);
+            diagnostics.emit(MissingPieces.atLineEnd(diagnostic));
         }
         for (final Diagnostic diagnostic : detection.diagnostics(unit.id())) {
             if (diagnosticCount++ % POLL_INTERVAL == 0) {
