@@ -557,7 +557,7 @@ final class ChangeProof implements AutoCloseable {
             return List.of();
         }
         final XiniEditorLoad current = change.load();
-        final Span whole = Span.of(Objects.requireNonNull(current.graph().root()).unit().id(), 0, 0);
+        final Span whole = Span.of(Objects.requireNonNull(current.own()).unit().id(), 0, 0);
         final Set<String> known = new HashSet<>();
         change.before().messages().forEach(
                 message -> known.add(change.places().after(message.start(), false) + message.text()));
@@ -691,7 +691,7 @@ final class ChangeProof implements AutoCloseable {
             this.shortBefore = known.said();
             return;
         }
-        final XiniDocument document = current.graph().root();
+        final XiniDocument document = current.own();
         if (document == null) {
             return;
         }
@@ -806,7 +806,7 @@ final class ChangeProof implements AutoCloseable {
     private Meaning meaning(@NotNull final XiniEditorLoad current) {
         final Meaning meaning = new Meaning(new ArrayList<>(), new ArrayList<>(), new ArrayList<>(),
                 new ArrayList<>());
-        final XiniDocument document = current.isLoaded() ? current.graph().root() : null;
+        final XiniDocument document = current.isLoaded() ? current.own() : null;
         if (document == null) {
             return meaning;
         }

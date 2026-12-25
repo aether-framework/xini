@@ -159,7 +159,7 @@ final class RedundantVariables {
      */
     @NotNull
     static List<Diagnostic> hints(@NotNull final XiniEditorLoad load, @NotNull final List<Diagnostic> reported) {
-        final XiniDocument document = Objects.requireNonNull(load, "load").graph().root();
+        final XiniDocument document = Objects.requireNonNull(load, "load").own();
         if (document == null || !document.text().contains("let")
                 || UnusedNames.hasError(document.unit().id(), Objects.requireNonNull(reported, "reported"), false)) {
             return List.of();

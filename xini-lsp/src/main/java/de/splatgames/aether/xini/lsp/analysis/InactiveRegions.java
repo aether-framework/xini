@@ -69,7 +69,7 @@ public final class InactiveRegions {
     @NotNull
     public static List<TextRange> of(@NotNull final XiniEditorLoad load) {
         Objects.requireNonNull(load, "load");
-        if (!load.isLoaded() || load.graph().root() == null) {
+        if (!load.isLoaded() || load.own() == null) {
             return List.of();
         }
         return of(load.evaluator().get(XiniModelQueries.ACTIVE_ITEMS, load.rootFile()), load.cancellation());

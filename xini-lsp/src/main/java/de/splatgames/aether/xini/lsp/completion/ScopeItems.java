@@ -20,6 +20,7 @@ import de.splatgames.aether.nodes.ide.completion.CompletionItem;
 import de.splatgames.aether.nodes.ide.completion.CompletionKind;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
+import de.splatgames.aether.xini.lsp.analysis.ModuleDoors;
 import de.splatgames.aether.xini.model.header.ModuleName;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
@@ -222,7 +223,8 @@ final class ScopeItems {
     @Nullable
     static String visible(@NotNull final ScriptCaret caret, @NotNull final XiniSymbol.Item item) {
         final String name = item.name().text();
-        if (item.file().equals(caret.file())) {
+        if (item.file().equals(caret.file())
+                || ModuleDoors.siblings(caret.at().load(), caret.file()).contains(item.file())) {
             return name;
         }
         for (final ScriptItems.UseItem use : caret.at().own(XiniScriptQueries.SCRIPT_ITEMS).uses()) {
@@ -291,6 +293,7 @@ final class ScopeItems {
                 DeclaredItems.quantity(caret, items, quantity);
             }
         }
+        siblings(caret, items, taken, locals);
         items.closeByName();
         for (final ScriptItems.UseItem use : own.uses()) {
             final String name = use.localName().text();
@@ -310,6 +313,36 @@ final class ScopeItems {
             }
         }
         items.closeByName();
+    }
+
+    /**
+     * Adds the items of the other files of the file's module, which the file sees without an import or a module name.
+     *
+     * @param caret the caret
+     * @param items receives the items
+     * @param taken names that the file declares; receives the names of the items
+     * @param locals names of the locals, which hide an item
+     */
+    private static void siblings(@NotNull final ScriptCaret caret, @NotNull final ItemList items,
+                                 @NotNull final Set<String> taken, @NotNull final Set<String> locals) {
+        for (final ResourceId sibling : ModuleDoors.siblings(caret.at().load(), caret.file())) {
+            for (final ScriptItems.Declaration declaration
+                    : caret.at().of(XiniScriptQueries.SCRIPT_ITEMS, sibling).declarations()) {
+                caret.at().context().cancellation().checkCancelled();
+                final XiniSymbol.Item item = declaration.symbol();
+                final String name = item.name().text();
+                if (item.kind() != ItemKind.EXTERN_FN && declaration.isAccepted() && !locals.contains(name)
+                        && taken.add(name)) {
+                    DeclaredItems.add(caret, items, item, name, List.of());
+                }
+            }
+            for (final QuantityDeclaration quantity
+                    : caret.at().of(XiniModelQueries.QUANTITY_TYPES, sibling).declarations()) {
+                if (!locals.contains(quantity.name()) && taken.add(quantity.name()) && !caret.place().isBraced()) {
+                    DeclaredItems.quantity(caret, items, quantity);
+                }
+            }
+        }
     }
 
     /**
@@ -484,9 +517,11 @@ final class ScopeItems {
         }
         taken.addAll(BuiltinSignatures.standard().preludeNames());
         ImportPlace place = null;
+        final List<ResourceId> siblings = ModuleDoors.siblings(caret.at().load(), caret.file());
         for (final Map.Entry<ModuleName, ResourceId> module
                 : caret.scopes().visibleModules(caret.file()).entrySet()) {
-            if (module.getValue().equals(caret.file())) {
+            // the file sees the items of its own module without an import
+            if (module.getValue().equals(caret.file()) || siblings.contains(module.getValue())) {
                 continue;
             }
             for (final XiniSymbol symbol : caret.scopes().exports(module.getValue())) {

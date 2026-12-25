@@ -183,7 +183,7 @@ public final class XiniSemanticTokens implements HighlightProvider {
     @NotNull
     private static List<TextRange> inactive(@NotNull final NavigationLoad load) {
         final XiniEditorLoad model = load.load();
-        final XiniDocument root = model.isLoaded() ? model.graph().root() : null;
+        final XiniDocument root = model.isLoaded() ? model.own() : null;
         if (root == null) {
             return List.of();
         }

@@ -18,6 +18,7 @@ package de.splatgames.aether.xini.lsp.navigation;
 
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.text.TextRange;
+import de.splatgames.aether.xini.lsp.analysis.ModuleDoors;
 import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
 import de.splatgames.aether.xini.model.modifier.XiniModifier;
@@ -220,6 +221,8 @@ sealed interface NameTarget {
      *
      * <p>Beside a target that never leaves its file this is the file of an item or quantity type without {@code pub}:
      * no other file can name it. Its fields, variants, methods and units can still be used elsewhere, through a key.
+     * The other files of a module see its items without {@code pub}, so a file whose load holds a sibling is left by
+     * them too.
      *
      * @param load a load that reads the declaring file
      * @param target the target
@@ -236,7 +239,8 @@ sealed interface NameTarget {
             }
             default -> false;
         };
-        return hidden ? home(target) : target.onlyFile();
+        return hidden && ModuleDoors.siblings(load.load(), Objects.requireNonNull(home(target), "home")).isEmpty()
+                ? home(target) : target.onlyFile();
     }
 
     /**

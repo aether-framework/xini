@@ -75,7 +75,7 @@ final class PreludeHints {
     @NotNull
     static List<Diagnostic> hints(@NotNull final XiniEditorLoad load) {
         Objects.requireNonNull(load, "load");
-        if (load.graph().root() == null) {
+        if (load.own() == null) {
             return List.of();
         }
         final QueryEngine evaluator = load.evaluator();

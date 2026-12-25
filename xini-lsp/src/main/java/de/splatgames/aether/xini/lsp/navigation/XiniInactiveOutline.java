@@ -76,7 +76,7 @@ public final class XiniInactiveOutline implements SymbolProvider {
         final XiniEditorLoad load = XiniEditorLoad.open(context);
         final List<TextRange> inactive = new ArrayList<>();
         if (load.isLoaded()) {
-            final XiniDocument root = load.graph().root();
+            final XiniDocument root = load.own();
             if (root != null) {
                 for (final TextRange range : InactiveRegions.of(load)) {
                     final Span host = load.hostSpan(new Span(root.unit().id(), range.start(), range.end()));

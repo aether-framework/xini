@@ -197,6 +197,10 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
                     continue;
                 }
                 final Diagnostic translated = HostDiagnostics.translate(diagnostic, load, isMarked);
+                if (load.isThroughDoor() && !isOwn(translated, context)) {
+                    // the door and the other parts of the module have messages of their own
+                    continue;
+                }
                 shown.add(translated);
                 greyed.add(place(translated));
             }
@@ -209,7 +213,7 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
                             && (isUnused(diagnostic) || diagnostic.code() == XiniLspCodes.REDUNDANT_VARIABLE
                             || diagnostic.tags().contains(DiagnosticTag.UNNECESSARY))) {
                         final Diagnostic translated = HostDiagnostics.translate(diagnostic, help, isMarked);
-                        if (greyed.add(place(translated))) {
+                        if ((!help.isThroughDoor() || isOwn(translated, context)) && greyed.add(place(translated))) {
                             shown.add(translated);
                         }
                     }
@@ -274,6 +278,18 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
     }
 
     /**
+     * Reports whether a diagnostic stands in the context's own document.
+     *
+     * @param diagnostic a diagnostic on the host's source map
+     * @param context the context of the request
+     * @return whether its anchor is in the document's unit
+     */
+    private static boolean isOwn(@NotNull final Diagnostic diagnostic, @NotNull final FeatureContext context) {
+        final Span anchor = diagnostic.anchorSpan();
+        return anchor != null && anchor.unit().equals(context.unit().id());
+    }
+
+    /**
      * Reports whether a diagnostic is the warning {@code XINI2801}.
      *
      * @param diagnostic the diagnostic
@@ -330,7 +346,7 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
      */
     @NotNull
     private static List<Diagnostic> inactiveHints(@NotNull final XiniEditorLoad load) {
-        final XiniDocument root = load.graph().root();
+        final XiniDocument root = load.own();
         if (root == null) {
             return List.of();
         }
