@@ -16,23 +16,39 @@
 
 package de.splatgames.aether.xini.lsp.analysis;
 
+import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.Label;
+import de.splatgames.aether.nodes.diagnostic.Severity;
+import de.splatgames.aether.nodes.diagnostic.code.DiagnosticCode;
 import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.WorkspaceEdit;
 import de.splatgames.aether.nodes.ide.assist.CodeAction;
 import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
 import de.splatgames.aether.nodes.kind.SyntaxKind;
+import de.splatgames.aether.nodes.pipeline.query.Accumulator;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
+import de.splatgames.aether.xini.model.XiniResolvedSnapshot;
+import de.splatgames.aether.xini.model.entry.ResolvedEntry;
+import de.splatgames.aether.xini.model.query.XiniModelQueries;
+import de.splatgames.aether.xini.model.value.XiniValue;
+import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.hir.BinaryOperator;
 import de.splatgames.aether.xini.script.hir.HirExpr;
 import de.splatgames.aether.xini.script.hir.HirStmt;
 import de.splatgames.aether.xini.script.hir.LocalId;
 import de.splatgames.aether.xini.script.hir.UnaryOperator;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
+import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.PreludeNames;
+import de.splatgames.aether.xini.syntax.diagnostic.XiniPathSyntaxCodes;
+import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
+import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
+import de.splatgames.aether.xini.syntax.diagnostic.XiniTypeSyntaxCodes;
+import de.splatgames.aether.xini.syntax.diagnostic.XiniValueSyntaxCodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.script.expression.BinaryExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.ExprView;
@@ -57,9 +73,13 @@ import java.util.regex.Pattern;
  * Offers to write the value of a local variable at every use of it, and to take the variable away.
  *
  * <p>The place is the name behind {@code let}. The value may read names, keys and constants and calculate with them; a
- * call that could do something is never moved. A value that could fail, or that reads a key, only moves when its first
- * use runs in any case and nothing happens before it, so that the script still fails where it did and reads the same.
- * Brackets are added where an operator beside the use would otherwise take a part of the value.
+ * call that could do something is never moved, and neither is one that gets a function to call. A value that could
+ * fail, or that reads a key, only moves when its first use runs in any case and nothing happens before it. The script
+ * then still fails when it did and reads the same, but of two expressions that both fail another one can be the first,
+ * so that the script stops with the message of that one. A key with a script can give another value at each read, so a
+ * value that reads one only moves to a single use, with no other read of a key before it. Nothing is offered in a
+ * script that was not read to its end. Brackets are added where an operator beside the use would otherwise take a part
+ * of the value.
  *
  * <p>The change is loaded in memory first and offered only when it brings no new message and changes no type. Where the
  * value only goes back in the next statement, {@link RedundantVariables} has the smaller change.
@@ -88,7 +108,12 @@ final class InlineActions {
         /**
          * It reads a key, which the script could change.
          */
-        READS_KEY
+        READS_KEY,
+
+        /**
+         * It reads a key that can give another value at each read.
+         */
+        READS_CHANGING
     }
 
     /**
@@ -146,6 +171,13 @@ final class InlineActions {
     @NotNull
     private static final Set<SyntaxKind> LOOPS = Set.of(XiniKind.LOOP_EXPR.kind(), XiniKind.WHILE_EXPR.kind(),
             XiniKind.FOR_EXPR.kind());
+
+    /**
+     * The parts of a file that the parser reads as a script.
+     */
+    @NotNull
+    private static final Set<SyntaxKind> SCRIPTS = Set.of(XiniKind.SCRIPT_BLOCK.kind(), XiniKind.SCRIPT_BODY.kind(),
+            XiniKind.FN_ITEM.kind());
 
     /**
      * The operators by how tightly they bind, the loosest first.
@@ -212,6 +244,12 @@ final class InlineActions {
      */
     @NotNull
     private final List<Span> effects = new ArrayList<>();
+
+    /**
+     * Where the body reads a key or a section.
+     */
+    @NotNull
+    private final List<Span> reads = new ArrayList<>();
 
     /**
      * Steps since the start, for the cancellation polls.
@@ -325,13 +363,60 @@ final class InlineActions {
             this.locals.clear();
             this.changes.clear();
             this.effects.clear();
+            this.reads.clear();
             final BodyUses uses = BodyUses.of(body, new HashSet<>(), new HashMap<>(), this::poll, this::see);
             final HirStmt.Let let = uses.lets().get(this.statement.span().start());
             if (let != null) {
-                return uses.hasError() ? null : let;
+                return uses.hasError() || this.isBroken() ? null : let;
             }
         }
         return null;
+    }
+
+    /**
+     * Reports whether the parser found a mistake in the script with the statement. What it left out is not checked.
+     *
+     * @return whether an error of the syntax stands in the script, or has no place
+     */
+    private boolean isBroken() {
+        Span script = this.statement.span();
+        for (SyntaxNode node = this.statement; node != null; node = node.parent()) {
+            if (SCRIPTS.contains(node.kind())) {
+                script = node.span();
+            }
+        }
+        final List<Diagnostic> messages = new ArrayList<>(this.load.evaluator().accumulated(
+                XiniModelQueries.MODEL_CHECK, this.load.key(), Accumulator.DIAGNOSTICS));
+        messages.addAll(this.load.evaluator().accumulated(
+                XiniScriptQueries.SCRIPT_CHECK, this.load.key(), Accumulator.DIAGNOSTICS));
+        for (final Diagnostic message : messages) {
+            this.poll();
+            if (message.severity().compareTo(Severity.ERROR) < 0 || !isSyntax(message.code())) {
+                continue;
+            }
+            if (message.labels().isEmpty()) {
+                return true;
+            }
+            for (final Label label : message.labels()) {
+                if (label.span().unit().equals(script.unit()) && label.span().start() <= script.end()
+                        && label.span().end() >= script.start()) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Reports whether a message is one of the parser.
+     *
+     * @param code the code of the message, or {@code null}
+     * @return whether it is about the syntax of a script or of what stands in it
+     */
+    private static boolean isSyntax(@Nullable final DiagnosticCode code) {
+        return code instanceof XiniScriptSyntaxCodes || code instanceof XiniSyntaxCodes
+                || code instanceof XiniTypeSyntaxCodes || code instanceof XiniPathSyntaxCodes
+                || code instanceof XiniValueSyntaxCodes;
     }
 
     /**
@@ -349,14 +434,27 @@ final class InlineActions {
      * @param node the expression
      */
     private void see(@NotNull final HirExpr node) {
+        if (isRead(node)) {
+            this.reads.add(node.span());
+            if (!this.isPlain(node)) {
+                // the script of the key can do something
+                this.effects.add(node.span());
+            }
+        }
         switch (node) {
             case final HirExpr.Local local -> this.locals.put(local.span().start(), local.local());
-            case final HirExpr.UpdateBuiltin update -> this.change(update.target(), update.span());
+            case final HirExpr.UpdateBuiltin update -> {
+                this.change(update.target(), update.span());
+                if (takesFunction(update.arguments())) {
+                    this.effects.add(update.span());
+                }
+            }
             case final HirExpr.Call _, final HirExpr.CallMethod _, final HirExpr.CallHost _,
                     final HirExpr.CallCapability _, final HirExpr.CallValue _, final HirExpr.Return _,
                     final HirExpr.Break _, final HirExpr.Continue _, final HirExpr.Try _ ->
                     this.effects.add(node.span());
-            case final HirExpr.CallBuiltin call when isCheck(call) -> this.effects.add(call.span());
+            case final HirExpr.CallBuiltin call when isCheck(call) || takesFunction(call.arguments()) ->
+                    this.effects.add(call.span());
             case final HirExpr.Block part -> {
                 for (final HirStmt one : part.statements()) {
                     switch (one) {
@@ -396,6 +494,72 @@ final class InlineActions {
     }
 
     /**
+     * Reports whether a call gets a function, which it then calls.
+     *
+     * @param arguments the arguments of the call
+     * @return whether one is a function or holds one, as a list of functions does
+     */
+    private static boolean takesFunction(@NotNull final List<HirExpr> arguments) {
+        final ArrayDeque<CheckType> open = new ArrayDeque<>();
+        arguments.forEach(argument -> open.push(argument.type()));
+        while (!open.isEmpty()) {
+            final CheckType type = open.pop();
+            if (type.form() == CheckType.Form.FUNCTION) {
+                return true;
+            }
+            type.arguments().forEach(open::push);
+        }
+        return false;
+    }
+
+    /**
+     * Reports whether an expression reads a key, or is a section, whose keys can be read by name.
+     *
+     * @param node the expression
+     * @return whether it is
+     */
+    private static boolean isRead(@NotNull final HirExpr node) {
+        return node instanceof HirExpr.KeyRead || node.type().form() == CheckType.Form.SECTION;
+    }
+
+    /**
+     * Reports whether an expression that reads keys gives the same at each read, unless a script writes to them.
+     *
+     * @param node an expression that {@link #isRead} accepts
+     * @return whether every key that it can read is known and has a value without a script in every file
+     */
+    private boolean isPlain(@NotNull final HirExpr node) {
+        final XiniResolvedSnapshot keys = this.load.evaluator().get(XiniModelQueries.SNAPSHOT, this.load.key());
+        return switch (node) {
+            case final HirExpr.KeyRead read -> {
+                final ResolvedEntry entry = keys.find(read.target().path());
+                yield entry != null && isPlain(entry);
+            }
+            case final HirExpr.SectionRead read -> {
+                for (final ResolvedEntry entry : keys.entries()) {
+                    this.poll();
+                    if (entry.path().startsWith(read.target().path()) && !isPlain(entry)) {
+                        yield false;
+                    }
+                }
+                yield true;
+            }
+            default -> false;
+        };
+    }
+
+    /**
+     * Reports whether a key has a value without a script wherever it is given one.
+     *
+     * @param entry the key
+     * @return whether it has
+     */
+    private static boolean isPlain(@NotNull final ResolvedEntry entry) {
+        return entry.provenance().stream().noneMatch(place -> place.value() == null
+                || place.value() instanceof XiniValue.Script);
+    }
+
+    /**
      * Makes the change.
      *
      * @param name the name in the declaration
@@ -405,7 +569,7 @@ final class InlineActions {
     @NotNull
     private List<TextEdit> edits(@NotNull final SyntaxToken name, @NotNull final HirStmt.Let let) {
         final int from = this.statement.span().end();
-        final Set<Moved> moved = moved(let.value());
+        final Set<Moved> moved = this.moved(let.value());
         final List<SyntaxToken> uses = moved == null || let.local() == null
                 || this.changes.containsKey(let.local()) ? null
                 : this.uses(name.text(), let.local(), this.block.span().end());
@@ -430,6 +594,8 @@ final class InlineActions {
                 || !moved.isEmpty() && (this.isConditional(uses.getFirst()) || this.acts(from, first))
                 || moved.contains(Moved.READS_KEY)
                 && this.acts(from, isRepeated ? limit : uses.getLast().span().start())
+                || moved.contains(Moved.READS_CHANGING)
+                && (uses.size() > 1 || isRepeated || isIn(this.reads, from, first))
                 || !this.keepsNames(limit, isLater || this.acts(from, limit))) {
             return List.of();
         }
@@ -454,20 +620,24 @@ final class InlineActions {
      * @return what it does, empty when nothing can happen, or {@code null} when it could do something
      */
     @Nullable
-    private static Set<Moved> moved(@NotNull final HirExpr value) {
+    private Set<Moved> moved(@NotNull final HirExpr value) {
         final Set<Moved> moved = new HashSet<>();
         final ArrayDeque<HirExpr> open = new ArrayDeque<>(List.of(value));
         while (!open.isEmpty()) {
-            switch (open.pop()) {
+            final HirExpr part = open.pop();
+            if (isRead(part)) {
+                moved.add(Moved.FAILS);
+                moved.add(Moved.READS_KEY);
+                if (!this.isPlain(part)) {
+                    moved.add(Moved.READS_CHANGING);
+                }
+            }
+            switch (part) {
                 case final HirExpr.Literal _, final HirExpr.Unit _, final HirExpr.Local _, final HirExpr.Symbol _,
-                        final HirExpr.FunctionValue _ -> {
-                    // is there already
+                        final HirExpr.FunctionValue _, final HirExpr.KeyRead _, final HirExpr.SectionRead _ -> {
+                    // is there already, or is a read
                 }
                 case final HirExpr.Constant _ -> moved.add(Moved.FAILS);
-                case final HirExpr.KeyRead _, final HirExpr.SectionRead _ -> {
-                    moved.add(Moved.FAILS);
-                    moved.add(Moved.READS_KEY);
-                }
                 case final HirExpr.Unary unary -> {
                     if (unary.operator() != UnaryOperator.NOT && !(unary.operand() instanceof HirExpr.Literal)) {
                         moved.add(Moved.FAILS);
@@ -496,7 +666,7 @@ final class InlineActions {
                     moved.add(Moved.FAILS);
                     parts.parts().forEach(open::push);
                 }
-                case final HirExpr.CallBuiltin call when !isCheck(call) -> {
+                case final HirExpr.CallBuiltin call when !isCheck(call) && !takesFunction(call.arguments()) -> {
                     moved.add(Moved.FAILS);
                     call.arguments().forEach(open::push);
                 }
@@ -617,10 +787,22 @@ final class InlineActions {
      *
      * @param from the start of the part
      * @param end its end
-     * @return whether a call, a change of a key or a way out ends in it
+     * @return whether a call, a read of a key with a script, a change of a key or a way out ends in it
      */
     private boolean acts(final int from, final int end) {
-        return this.effects.stream().anyMatch(effect -> effect.start() >= from && effect.end() <= end);
+        return isIn(this.effects, from, end);
+    }
+
+    /**
+     * Reports whether a part of the text has one of some places.
+     *
+     * @param places the places
+     * @param from the start of the part
+     * @param end its end
+     * @return whether one lies in it as a whole
+     */
+    private static boolean isIn(@NotNull final List<Span> places, final int from, final int end) {
+        return places.stream().anyMatch(place -> place.start() >= from && place.end() <= end);
     }
 
     /**

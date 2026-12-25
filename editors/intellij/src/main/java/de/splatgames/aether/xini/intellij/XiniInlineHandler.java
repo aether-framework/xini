@@ -135,6 +135,6 @@ public final class XiniInlineHandler extends InlineActionHandler {
         final VirtualFile place = file.getViewProvider().getVirtualFile();
         final XiniServerFiles files = XiniServerFiles.of(project);
         XiniServerFiles.show(editor, files.client(place) == null ? files.reason(place, "Inline the variable again")
-                : "The value cannot take the place of this variable without a change of what the script does.");
+                : "The value of this variable cannot be written at its uses here.");
     }
 }

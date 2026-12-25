@@ -138,7 +138,9 @@
                 <code>refactor.rewrite</code>. Its condition is <code>todo()</code> until you write one.</li>
             <li>At the name behind <code>let</code>, <control>Inline variable</control> writes the value at every use and
                 has the kind <code>refactor.inline</code>. It is not offered when the value calls a function of your
-                own, or when something it reads changes before the last use.</li>
+                own or gives one to another function, or when something it reads changes before the last use. A value
+                that reads a key with a script moves only to a single use, because the next read can give another
+                result. When two expressions of the script fail, another one can be the first afterwards.</li>
         </list>
     </chapter>
     <chapter title="Find every use of a name" id="find-usages">

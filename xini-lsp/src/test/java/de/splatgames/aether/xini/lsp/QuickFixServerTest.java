@@ -1684,9 +1684,71 @@ final class QuickFixServerTest {
                 Arguments.of("a = 1 # let <|>x = 2; x\n", ""));
     }
 
+    /**
+     * Lists variables whose value can be another one when it is computed again, and what stands beside them.
+     *
+     * @return the text behind the header, with {@code <|>} at the name in the declaration, and the text after the
+     *         change, or an empty text when there is none
+     */
+    @NotNull
+    static Stream<Arguments> changingValues() {
+        final String dice = "script { extern fn roll() -> int; }\nk = 7\ndice: int = ${ host::roll() }\n"
+                + "z.w = 1\nz.d: int = ${ host::roll() }\ny.w = 1\n";
+        final String rolls = "script { extern fn roll() -> int; fn rnd(n: int) -> int = host::roll() + n;\n"
+                + "fn t(n: int) -> int { self.k = n; n } }\nk: int = 7\n";
+        final String box = "script { struct Box { x: int } fn q(n: int) -> int { ";
+        return Stream.of(
+                // a key with a script can give another value at each read
+                Arguments.of(dice + "a: int = ${ let <|>x = self.dice; x - x }\n", ""),
+                Arguments.of(dice + "a: int = ${ let <|>x = self.dice; let y = self.dice; x * 10 + y }\n", ""),
+                Arguments.of(dice + "a: int = ${ let <|>x = self.dice; self.dice * 10 + x }\n", ""),
+                Arguments.of(dice + "a: int = ${ let <|>x = self.dice; self.k * 10 + x }\n", ""),
+                Arguments.of(dice + "a: string = ${ let <|>x = self.dice; \"\\{x} \\{x}\" }\n", ""),
+                Arguments.of(dice + "a: string = ${ let <|>x = self.dice; \"\\{self.dice} \\{x}\" }\n", ""),
+                Arguments.of(dice + "a: string = ${ let <|>x = \"\\{self.dice}\"; x + x }\n", ""),
+                Arguments.of(dice + "a: int = ${ let <|>x = max(self.dice, 1) + 1; x - x }\n", ""),
+                Arguments.of(dice + "a: int = ${ let <|>x = self.dice; while x > 9 { }; 1 }\n", ""),
+                Arguments.of(dice + "a: int = ${ let <|>x = self.dice; let f = |n: int| n + x; f(1) }\n", ""),
+                Arguments.of(dice + "a: int = ${ let <|>x = self.z.d; x - x }\n", ""),
+                Arguments.of("script { extern fn roll() -> int; }\nsecret d: int = ${ host::roll() }\n"
+                        + "secret a: int = ${ let <|>x = self.d; x - x }\n", ""),
+                Arguments.of("secret d: int = 3\nsecret a: int = ${ let <|>x = self.d; x - x }\n",
+                        "secret d: int = 3\nsecret a: int = ${ self.d - self.d }\n"),
+                // its script can change what a key without one gives
+                Arguments.of(dice + "a: int = ${ let <|>x = self.k; self.dice + x }\n", ""),
+                Arguments.of(dice + "a: int = ${ let <|>x = self.dice; x + 1 }\n",
+                        dice + "a: int = ${ self.dice + 1 }\n"),
+                Arguments.of(dice + "a: int = ${ let x = self.dice; let <|>y = self.dice; x * 10 + y }\n",
+                        dice + "a: int = ${ let x = self.dice; x * 10 + self.dice }\n"),
+                Arguments.of(dice + "a: int = ${ let <|>x = self.dice; x * 10 + self.k }\n",
+                        dice + "a: int = ${ self.dice * 10 + self.k }\n"),
+                // plain data stays the same
+                Arguments.of(dice + "a: int = ${ let <|>x = self.k; let y = self.k; x * 10 + y - x }\n",
+                        dice + "a: int = ${ let y = self.k; self.k * 10 + y - self.k }\n"),
+                Arguments.of(dice + "a: int = ${ let <|>x = self.y.w; x - x }\n",
+                        dice + "a: int = ${ self.y.w - self.y.w }\n"),
+                Arguments.of("xs: List<int> = [1, 2]\na: int = ${ let <|>x = self.xs; x[0] + x[1] }\n",
+                        "xs: List<int> = [1, 2]\na: int = ${ self.xs[0] + self.xs[1] }\n"),
+                // a function that is given to another one is called there
+                Arguments.of(rolls + "a: int = ${ let <|>x = [1].map(rnd); x[0] - x[0] }\n", ""),
+                Arguments.of(rolls + "a: int = ${ let <|>x = [1].map(rnd); x[0] }\n", ""),
+                Arguments.of(rolls + "a: int = ${ let <|>x = [1, 2].map(t); x[0] - x[1] }\n", ""),
+                Arguments.of(rolls + "a: int = ${ let g = |n: int| host::roll() + n; let <|>x = [1].map(g);"
+                        + " x[0] - x[0] }\n", ""),
+                Arguments.of(rolls + "a: int = ${ let <|>x = Some(1).map(rnd); (x ?? 0) - (x ?? 0) }\n", ""),
+                Arguments.of(rolls + "a: int = ${ let <|>x = self.k; let y = [1, 2].map(t); x + y[0] }\n", ""),
+                Arguments.of(rolls + "a: int = ${ let <|>x = self.k; let y = Some(1).map(t); x + (y ?? 0) }\n", ""),
+                Arguments.of(rolls + "a: int = ${ let <|>x = [3, 1].len(); x - x }\n",
+                        rolls + "a: int = ${ [3, 1].len() - [3, 1].len() }\n"),
+                // a script that is not read to its end
+                Arguments.of(box + "let <|>x = n + 1; if Box { x: 1 }.x > x { 1 } else { x } } }\n", ""),
+                Arguments.of(box + "let <|>x = n + 1; x * 2 } fn p() -> int = if Box { x: 1 }.x > 1 { 1 } else { 2 }; }"
+                        + "\n", ""));
+    }
+
     @ParameterizedTest(name = "[{index}]")
     @DisplayName("the value of a variable can take the place of its uses where the script means the same")
-    @MethodSource("inlines")
+    @MethodSource({"inlines", "changingValues"})
     void inline(@NotNull final String marked, @NotNull final String after) {
         for (final String end : List.of("\n", "\r\n")) {
             final String before = (HEAD + marked).replace("\n", end);
