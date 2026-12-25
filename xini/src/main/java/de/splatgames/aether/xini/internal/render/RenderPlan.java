@@ -52,11 +52,9 @@ import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.LoadKey;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
-import de.splatgames.aether.xini.model.secret.MessageMasking;
 import de.splatgames.aether.xini.model.secret.SecretSummaries;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.audit.XiniAuditReport;
-import de.splatgames.aether.xini.syntax.diagnostic.MissingPieces;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniCodeSpace;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
 import org.jetbrains.annotations.NotNull;
@@ -138,21 +136,21 @@ public final class RenderPlan {
      * Whether a plan that masks a written secret reports the end of a span at its start.
      *
      * <p>The length of a span next to a secret would tell how long the secret is, so such a plan states where a span
-     * begins and nothing about its extent. The human rendering with a replayed mask keeps the real end: it prints the
-     * masked line itself.
+     * begins and nothing about its extent. The human rendering with a replayed mask keeps the real end of the moved
+     * span: it prints the masked line itself.
      */
     private final boolean hidesEnd;
+
+    /**
+     * Where a masking plan shows the places of its reports.
+     */
+    @NotNull
+    private final HiddenPlaces places;
 
     /**
      * Whether a summary may name the modifier that a misspelled word means.
      */
     private final boolean namesModifiers;
-
-    /**
-     * Whether an error about something forgotten marks the place where it was noticed, as a load does that masks and
-     * whose files mention {@code secret}.
-     */
-    private boolean marksWhereNoticed;
 
     /**
      * Stores one validated rendering strategy.
@@ -162,11 +160,13 @@ public final class RenderPlan {
      * @param renderMap masked human-render lineage or {@code null}
      * @param hidesEnd whether the plan masks because a secret is written, and so reports no span length
      * @param namesModifiers whether a summary may name the modifier that a misspelled word means
+     * @param literals masked literals of each unit, or {@code null} when they are not known
      * @throws NullPointerException if {@code mode} or {@code real} is {@code null}
      */
     private RenderPlan(@NotNull final Mode mode, @NotNull final SourceMap real,
                        @Nullable final SourceMap renderMap, final boolean hidesEnd,
-                       final boolean namesModifiers) {
+                       final boolean namesModifiers, @Nullable final Map<SourceId, List<Span>> literals) {
+        this.places = new HiddenPlaces(real, literals);
         this.mode = Objects.requireNonNull(mode, "mode");
         this.real = Objects.requireNonNull(real, "real");
         this.renderMap = renderMap;
@@ -183,7 +183,8 @@ public final class RenderPlan {
      */
     @NotNull
     public static RenderPlan human(@NotNull final SourceMap sources) {
-        return new RenderPlan(Mode.HUMAN, Objects.requireNonNull(sources, "sources"), sources, false, false);
+        return new RenderPlan(Mode.HUMAN, Objects.requireNonNull(sources, "sources"), sources, false, false,
+                null);
     }
 
     /**
@@ -195,7 +196,8 @@ public final class RenderPlan {
      */
     @NotNull
     public static RenderPlan shortPlan(@NotNull final SourceMap sources) {
-        return new RenderPlan(Mode.SHORT, Objects.requireNonNull(sources, "sources"), null, false, false);
+        return new RenderPlan(Mode.SHORT, Objects.requireNonNull(sources, "sources"), null, false, false,
+                null);
     }
 
     /**
@@ -216,9 +218,7 @@ public final class RenderPlan {
                                 @NotNull final LoadKey key,
                                 @NotNull final DiagnosticList diagnostics,
                                 @NotNull final Cancellation cancellation) {
-        final RenderPlan plan = select(graph, evaluator, key, diagnostics, cancellation);
-        plan.marksWhereNoticed = evaluator.get(MessageMasking.MARKS_KEEP_STARTS, key);
-        return plan;
+        return select(graph, evaluator, key, diagnostics, cancellation);
     }
 
     /**
@@ -248,16 +248,16 @@ public final class RenderPlan {
         final List<XiniDocument> documents = graph.documents();
         if (SecretSummaries.summarise(graph, diagnostics, cancellation)) {
             return new RenderPlan(Mode.SUMMARY, real, null, true,
-                    SecretSummaries.namesModifiers(graph, diagnostics, cancellation));
+                    SecretSummaries.namesModifiers(graph, diagnostics, cancellation), null);
         }
         if (!SecretSummaries.writtenSecret(graph, diagnostics, cancellation)) {
-            return new RenderPlan(Mode.HUMAN, real, real, false, false);
+            return new RenderPlan(Mode.HUMAN, real, real, false, false, null);
         }
         if (SecretSummaries.matchesSecretModifier(diagnostics)) {
-            return new RenderPlan(Mode.SHORT, real, null, true, false);
+            return new RenderPlan(Mode.SHORT, real, null, true, false, null);
         }
         if (documents.size() > 1) {
-            return new RenderPlan(Mode.SHORT, real, null, true, false);
+            return new RenderPlan(Mode.SHORT, real, null, true, false, null);
         }
         final Map<SourceId, XiniDocument> byUnit = new HashMap<>(documents.size());
         for (final XiniDocument document : documents) {
@@ -269,12 +269,12 @@ public final class RenderPlan {
             cancellation.checkCancelled();
             final XiniDocument document = byUnit.get(unit.id());
             if (document == null || unit.resource() == null) {
-                return new RenderPlan(Mode.SHORT, real, null, true, false);
+                return new RenderPlan(Mode.SHORT, real, null, true, false, null);
             }
             final FileEntries entries = evaluator.get(XiniModelQueries.FILE_ENTRIES,
                     new FileKey(key, unit.resource()));
             if (!entries.maskedRangesComplete()) {
-                return new RenderPlan(Mode.SHORT, real, null, true, false);
+                return new RenderPlan(Mode.SHORT, real, null, true, false, null);
             }
             ranges.put(unit.id(), WrittenLiterals.merge(WrittenLiterals.merge(entries.maskedRanges(),
                     writtenLiterals(evaluator, key, document, unit, cancellation)),
@@ -282,7 +282,7 @@ public final class RenderPlan {
             seen.add(unit.id());
         }
         if (seen.size() != documents.size()) {
-            return new RenderPlan(Mode.SHORT, real, null, true, false);
+            return new RenderPlan(Mode.SHORT, real, null, true, false, null);
         }
         return maskedSecretPlan(real, ranges, cancellation);
     }
@@ -371,8 +371,8 @@ public final class RenderPlan {
         cancellation.checkCancelled();
         final SourceMap masked = RenderMaps.replay(real, ranges, cancellation);
         cancellation.checkCancelled();
-        return masked == null ? new RenderPlan(Mode.SHORT, real, null, true, false)
-                : new RenderPlan(Mode.HUMAN, real, masked, false, false);
+        return masked == null ? new RenderPlan(Mode.SHORT, real, null, true, false, null)
+                : new RenderPlan(Mode.HUMAN, real, masked, false, false, ranges);
     }
 
     /**
@@ -532,7 +532,6 @@ public final class RenderPlan {
      */
     @NotNull
     private ShownDiagnostic show(@NotNull final Diagnostic source) {
-        final Diagnostic placed = this.marksWhereNoticed ? MissingPieces.whereNoticed(source) : source;
         final DiagnosticCode sourceCode = source.code();
         if (sourceCode == null && source.severity() != de.splatgames.aether.nodes.diagnostic.Severity.BUG) {
             throw new IllegalStateException("a non-BUG diagnostic needs a XINI code");
@@ -540,8 +539,12 @@ public final class RenderPlan {
         final DiagnosticCode code = publicCode(sourceCode);
         final String frameworkCode = sourceCode != null && sourceCode.space() != XiniCodeSpace.SPACE
                 ? sourceCode.id() : null;
-        final Diagnostic shown = this.mode == Mode.SUMMARY ? SecretSummaries.summary(placed, code, this.namesModifiers)
-                : flatten(placed, code, frameworkCode);
+        final Diagnostic complete = this.mode == Mode.SUMMARY
+                ? SecretSummaries.summary(source, code, this.namesModifiers) : flatten(source, code, frameworkCode);
+        // the one decision for masking and for places: a plan that masks shows no place behind a literal
+        // Without known literals, every literal of a line can be a secret one
+        final boolean masked = this.hidesEnd || this.renderMap != null && this.renderMap != this.real;
+        final Diagnostic shown = masked ? this.places.of(complete) : complete;
         final Span anchor = shown.anchorSpan();
         final String file;
         final String resource;

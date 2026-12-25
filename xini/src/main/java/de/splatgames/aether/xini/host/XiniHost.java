@@ -18,9 +18,11 @@ package de.splatgames.aether.xini.host;
 
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.DiagnosticList;
+import de.splatgames.aether.nodes.diagnostic.Label;
 import de.splatgames.aether.nodes.diagnostic.Note;
 import de.splatgames.aether.nodes.diagnostic.render.DiagnosticRenderer;
 import de.splatgames.aether.nodes.source.SourceMap;
+import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.XiniDiagnostic;
 import de.splatgames.aether.xini.internal.bridge.ShownCarrier;
 import de.splatgames.aether.xini.internal.render.ShownDiagnostic;
@@ -118,12 +120,47 @@ public final class XiniHost {
         for (int index = 0; index < shown.size(); index++) {
             final ShownDiagnostic diagnostic = shown.get(index);
             final SourceMap sources = diagnostic.hostSources();
-            final Diagnostic rendered = note == null || index < shown.size() - 1 ? diagnostic.shown()
+            final Diagnostic complete = note == null || index < shown.size() - 1 ? diagnostic.shown()
                     : diagnostic.shown().withNote(Note.note(note));
+            // without sources an offset resolves to nothing and only tells how much text stands in front of it
+            final Diagnostic rendered = sources == null ? withoutOffsets(complete) : complete;
             result.append(renderer.renderToString(DiagnosticList.of(List.of(rendered)),
                     sources == null ? SourceMap.create() : sources));
         }
         return result.toString();
+    }
+
+    /**
+     * Returns a diagnostic whose labels all point at the start of their unit.
+     *
+     * @param diagnostic diagnostic that is rendered without sources
+     * @return the diagnostic without offsets
+     */
+    @NotNull
+    @SuppressWarnings("CheckReturnValue")
+    private static Diagnostic withoutOffsets(@NotNull final Diagnostic diagnostic) {
+        final Diagnostic.Builder builder = Diagnostic.builder(diagnostic.code(), diagnostic.message());
+        for (final Label label : diagnostic.labels()) {
+            builder.label(atStart(label));
+        }
+        for (final Note note : diagnostic.notes()) {
+            builder.child(Note.of(note.kind(), note.message(), note.labels().stream().map(XiniHost::atStart)
+                    .toList()));
+        }
+        diagnostic.tags().forEach(builder::tag);
+        builder.payload(diagnostic.payload());
+        return builder.build().withSeverity(diagnostic.severity());
+    }
+
+    /**
+     * Returns a label at the start of its unit.
+     *
+     * @param label label
+     * @return the moved label
+     */
+    @NotNull
+    private static Label atStart(@NotNull final Label label) {
+        return new Label(Span.of(label.span().unit(), 0, 0), label.message(), label.style());
     }
 
     /**
