@@ -122,7 +122,31 @@ final class UsesSearch {
     @NotNull
     static String shown(@NotNull final VfsPath file) {
         final Path path = file.resource().toPath();
-        return path == null ? file.value() : path.toString();
+        return path == null ? file.value() : shown(path);
+    }
+
+    /**
+     * Returns a path for a message.
+     *
+     * @param path the path
+     * @return the path, with the drive letter as Windows writes it
+     */
+    @NotNull
+    static String shown(@NotNull final Path path) {
+        return upperDrive(path.toString());
+    }
+
+    /**
+     * Writes the drive letter of a Windows path in upper case. The canonical address of a file holds it in lower case,
+     * and Windows shows it in upper case.
+     *
+     * @param path the text of a path
+     * @return the text, unchanged unless it starts with a drive letter and a colon
+     */
+    @NotNull
+    static String upperDrive(@NotNull final String path) {
+        return path.length() > 2 && path.charAt(0) >= 'a' && path.charAt(0) <= 'z' && path.charAt(1) == ':'
+                && path.charAt(2) == '\\' ? Character.toUpperCase(path.charAt(0)) + path.substring(1) : path;
     }
 
     /**
@@ -327,7 +351,7 @@ final class UsesSearch {
                     this.context.cancellation(), this.spent);
             roots.addAll(including.roots());
             if (including.unread() != null) {
-                this.miss(unread(including.unread().toString()));
+                this.miss(unread(shown(including.unread())));
             }
             if (!including.complete()) {
                 this.miss((this.spent.getAsBoolean() ? "The search for the files that include others took longer than "

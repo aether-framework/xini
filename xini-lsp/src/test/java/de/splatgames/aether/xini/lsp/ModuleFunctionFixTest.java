@@ -344,7 +344,8 @@ final class ModuleFunctionFixTest {
         final List<LspTextDocumentEdit> edits = Objects.requireNonNull(Objects.requireNonNull(action.edit(), "edit")
                 .documentChanges(), "documentChanges");
         assertThat(edits).hasSize(1);
-        assertThat(edits.getFirst().textDocument().uri()).isEqualTo(folder.resolve(file).toUri().toString());
+        assertThat(DriveLetters.upper(edits.getFirst().textDocument().uri()))
+                .isEqualTo(DriveLetters.upper(folder.resolve(file).toUri().toString()));
         final String before = Files.readString(folder.resolve(file));
         final List<LspTextEdit> changes = new ArrayList<>(edits.getFirst().edits());
         changes.sort(Comparator.comparingInt((LspTextEdit change) -> offset(before, change.range().start()))

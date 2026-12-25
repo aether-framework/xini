@@ -310,7 +310,7 @@ final class RenameScope {
                 this.refusal = spent.getAsBoolean() ? this.late() : RenameRefusal.of(IncludingFiles.TOO_MANY
                         + ", so nothing was renamed.");
             } else if (found.unread() != null) {
-                this.refusal = unread(found.unread().toString());
+                this.refusal = unread(UsesSearch.shown(found.unread()));
             } else if (this.roots.size() + more > MAX_ROOTS) {
                 this.refusal = tooMany(this.roots.size() + more);
             }

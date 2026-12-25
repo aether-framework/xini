@@ -178,7 +178,8 @@ final class KeyOverridesRequestTest {
         try (LspTestClient client = this.start(new KeyOverridesRequest(() -> () -> false))) {
             client.open(this.uri("base.xini"), "xini", HEAD + "world.respawn = 1\nalone = 1\n");
 
-            assertThat(Json.write(client.request(METHOD, this.params("base.xini"))).replace(this.uri(""), "W/"))
+            assertThat(DriveLetters.upper(Json.write(client.request(METHOD, this.params("base.xini"))))
+                    .replace(DriveLetters.upper(this.uri("")), "W/"))
                     .isEqualTo("{\"complete\":true,\"keys\":[{\"name\":\"world.respawn\",\"range\":{\"start\":"
                             + "{\"line\":1,\"character\":6},\"end\":{\"line\":1,\"character\":13}},\"overrides\":[],"
                             + "\"overriddenBy\":[{\"uri\":\"W/top.xini\",\"range\":{\"start\":{\"line\":3,"
@@ -510,7 +511,8 @@ final class KeyOverridesRequestTest {
      */
     @NotNull
     private String text(@NotNull final List<LspLocation> places) {
-        return places.stream().map(place -> place.uri().replace(this.uri(""), "") + ' ' + text(place.range()))
+        return places.stream().map(place -> DriveLetters.upper(place.uri())
+                        .replace(DriveLetters.upper(this.uri("")), "") + ' ' + text(place.range()))
                 .collect(Collectors.joining(" "));
     }
 
