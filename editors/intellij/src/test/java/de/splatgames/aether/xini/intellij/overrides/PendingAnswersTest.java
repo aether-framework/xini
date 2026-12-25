@@ -16,6 +16,9 @@
 
 package de.splatgames.aether.xini.intellij.overrides;
 
+import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.application.ModalityState;
+import com.intellij.testFramework.TestApplicationManager;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -98,6 +101,29 @@ class PendingAnswersTest {
     }
 
     @Test
+    @DisplayName("ask at once on the real thread that draws the IDE, and wait on another one")
+    void knowTheThreadOfTheIde() throws InterruptedException, ExecutionException, TimeoutException {
+        TestApplicationManager.getInstance();
+        final PendingAnswers answers = new PendingAnswers(Duration.ofSeconds(20));
+        final XiniOverridesServer.Fixes fixes = new XiniOverridesServer.Fixes(answers);
+        final CompletableFuture<Void> answer = answers.ask();
+
+        final CompletableFuture<Long> drawing = new CompletableFuture<>();
+        ApplicationManager.getApplication().invokeLater(() -> {
+            final long start = System.nanoTime();
+            fixes.getQuickFixesSupport();
+            fixes.getIntentionActionsSupport();
+            drawing.complete(System.nanoTime() - start);
+        }, ModalityState.any());
+        assertTrue(drawing.get(50, TimeUnit.SECONDS) < TimeUnit.SECONDS.toNanos(10));
+
+        final CompletableFuture<Boolean> background = CompletableFuture.supplyAsync(fixes::getQuickFixesSupport);
+        assertThrows(TimeoutException.class, () -> background.get(200, TimeUnit.MILLISECONDS));
+        answer.complete(null);
+        assertTrue(background.get(20, TimeUnit.SECONDS));
+    }
+
+    @Test
     @DisplayName("stop waiting when their thread is cancelled")
     void stopWhenCancelled() {
         final PendingAnswers answers = new PendingAnswers(LONG, () -> false, () -> {
@@ -105,6 +131,17 @@ class PendingAnswersTest {
         });
         answers.ask();
 
-        assertThrows(CancellationException.class, new XiniOverridesServer.Fixes(answers)::getIntentionActionsSupport);
+        assertThrows(CancellationException.class, new XiniOverridesServer.Fixes(answers)::getQuickFixesSupport);
+    }
+
+    @Test
+    @DisplayName("wait, but the intentions at the caret do not, because the platform holds a lock around them")
+    void intentionsNeverWait() {
+        final PendingAnswers answers = new PendingAnswers(LONG, () -> false, () -> {
+            throw new AssertionError("waited");
+        });
+        answers.ask();
+
+        assertTrue(new XiniOverridesServer.Fixes(answers).getIntentionActionsSupport());
     }
 }

@@ -55,22 +55,55 @@ final class PreludeTextTexts {
 //! A `char` is one Unicode character. A text literal of one character, such as `"a"`, becomes a `char` where one is
 //! expected.
 //!
+//! [char::is_digit], [char::is_alphabetic] and their relatives ask what kind of character it is. To check a whole
+//! text, ask them for each of [string::chars].
+//!
 //! @author Erik Pförtner
 
 script {
-    /// One Unicode character. An emoji that is made of several characters does not fit.
+    /// One Unicode character.
+    ///
+    /// An emoji that is made of several characters does not fit.
+    ///
+    /// In a file declare the type: `sep: char = ';'`. Quotes are needed for a blank and for `"`, `'`, `[` and `{`:
+    /// write `' '`, `'"'` or `"'"`. `"\\t"` is a tab. Without the type the value is a text. An empty value or one of
+    /// two characters is an error.
     ///
     /// A script has no form of its own for a character: a text of one character in double quotes, such as `"a"`,
-    /// becomes a `char` where one is expected.
+    /// becomes a `char` where one is expected, as in `let c: char = "a"` or in an arm of `match`. Next to `==` it
+    /// stays a text, so compare with a variable or write `c.to_string() == "a"`.
+    ///
+    /// `==` tells upper and lower case apart, and `<` goes by the Unicode numbers: `Z` stands before `a`.
+    ///
+    /// `+` does not join characters. Write `"\\{a}\\{b}"`, or `to_string()`. [string::char_at] and [string::chars] take
+    /// the characters out of a text, and [char::to] gives the number of one. No method turns a number into a
+    /// character.
+    ///
+    /// Take a [string] for anything that may be longer or empty.
     ///
     /// ```xini
     /// #xini 1
     /// #scripts allow
     ///
-    /// [demo]
-    /// sep: char = ';'
-    /// text = ${ self.sep.to_string() } # ";"
+    /// [import]
+    /// separator: char = ';'
+    /// row: string = "tea;4;12"
+    /// cells = ${ self.row.split(self.separator.to_string()) } # ["tea", "4", "12"]
     /// ```
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [shop]
+    /// code: string = "A7-20"
+    /// digits = ${ self.code.chars().filter(|c| c.is_digit()).len() } # 3
+    /// ```
+    ///
+    /// The host reads it as a `java.lang.Character`, with `get("import.separator", Character.class)`. A `Character`
+    /// holds one UTF-16 unit, so an emoji such as `👍` does not fit into it; read that as a `String`.
+    ///
+    /// @see string
     #[intrinsic]
     pub type char;
 
@@ -255,21 +288,41 @@ script {
 //! A path is kept as it was written. Nothing here looks at the disk, so a path in a file says nothing about whether
 //! the file exists.
 //!
+//! Scripts cannot open, read or list files. They can only turn a path into a text.
+//!
 //! @author Erik Pförtner
 
 script {
-    /// A path of the file system, kept as written. It is never empty. Nothing checks whether it exists.
+    /// A path of the file system, kept as written.
     ///
-    /// Two paths are equal when their texts are: `/srv/app` and `/srv/app/` differ.
+    /// It is never empty, and nothing checks whether it exists.
+    ///
+    /// Declare the type: `home: path = /srv/app`. Quotes are needed for blanks at the ends, for a `#` or `;` after a
+    /// blank, and when it begins with `[`, `{` or a quote. Write a Windows path in single quotes, `'C:\\srv\\new'`,
+    /// because double quotes read `\\n` as a line break.
+    ///
+    /// Nothing is made absolute or shortened, and `~` and `..` stay as they are. Two paths are equal when their texts
+    /// are: `/srv/app` and `/srv/app/` differ.
+    ///
+    /// A script can compare two paths with `==` and turn one into a text with `to_string()` or `"\\{self.home}/log"`.
+    /// It cannot make a path, so a computed path is a [string].
+    ///
+    /// Take [uri] for an address with a scheme, such as `https:`.
     ///
     /// ```xini
     /// #xini 1
     /// #scripts allow
     ///
-    /// [demo]
-    /// home: path = "/srv/app"
-    /// text = ${ self.home.to_string() } # "/srv/app"
+    /// [server]
+    /// home: path = /srv/app
+    /// log = ${ "\\{self.home}/log/web.log" } # "/srv/app/log/web.log"
     /// ```
+    ///
+    /// The host reads it as a `java.nio.file.Path`, with `get("server.home", Path.class)`. Whether a relative path
+    /// starts at the right folder is up to the host.
+    ///
+    /// @see uri
+    /// @see string
     #[intrinsic]
     pub type path;
 }
@@ -288,7 +341,13 @@ script {
 #module xini.prelude
 //! Text.
 //!
-//! A text never changes: every method returns a new value. Positions count Unicode characters from `0`.
+//! A text never changes: every method returns a new value and leaves the old one as it is. Positions count Unicode
+//! characters from `0`.
+//!
+//! To look into a text, begin with [string::contains], [string::starts_with] and [string::find]. [string::split] and
+//! [List::join] take a text apart and put it together again, [string::trim] removes blanks at its ends, and
+//! [string::parse] reads a number or another value out of it.
+//!
 //! [string::char_at] and [string::find] return `None` when there is nothing to return, and [string::substring] traps
 //! with `XINI3004` on a position outside the text.
 //!
@@ -297,14 +356,61 @@ script {
 script {
     /// A text: a sequence of Unicode characters that never changes.
     ///
+    /// A file writes it in one of these forms:
+    ///
+    /// - `Main server` is bare text. It ends with the line, or before a `#` or `;` after a word and a blank.
+    /// - `"a\\tb"` stands on one line and reads escapes: `\\n`, `\\t`, `\\"`, `\\\\`, `\\u{20AC}` and a few more.
+    /// - `'C:\\new'` stands on one line and keeps every backslash. It suits paths and patterns.
+    /// - `""\"` and `'''` hold several lines, the first form with escapes and the second without.
+    ///
+    /// Bare text loses the blanks at its ends. Quotes are needed to keep them, and for a text that begins with a
+    /// quote, `[` or `{`. Declare the type, as in `version: string = 1.10`: without it `1.10` is a number, `true` a
+    /// `bool` and `5s` a duration.
+    ///
+    /// The text of a block begins on the line after the opening mark, and the indentation that its lines share is
+    /// removed. With the closing mark on a line of its own the text ends with a line break; directly behind the last
+    /// word it does not.
+    ///
+    /// A script takes only the quoted forms. There `"port \\{self.port}"` and a `""\"` block insert a value, which
+    /// `'...'` does not. Inside a quoted text `${ }` is ordinary text, and in a file `\\{` is an error.
+    ///
+    /// [string::len] and every position count Unicode characters, not bytes and not what the eye takes for one sign:
+    /// `"👍🏽"` has the length 2. There is no `s[0]`; use [string::char_at] or [string::substring].
+    ///
+    /// `==` compares character by character, so `"Web"` and `"web"` differ, and so do two spellings of `é` in
+    /// Unicode. `<` and [List::sorted] go by the Unicode numbers: `"B"` stands before `"a"`, and `"10"` before `"9"`.
+    ///
+    /// `+` joins two texts. For any other value use `\\{ }` or its `to_string()`. Lists, maps and optionals have no
+    /// text of their own.
+    ///
     /// ```xini
     /// #xini 1
     /// #scripts allow
     ///
-    /// [demo]
-    /// host: string = "example.org"
-    /// url = ${ "https://\\{self.host}" } # "https://example.org"
+    /// [server]
+    /// host: string = example.org
+    /// port: int = 8080
+    /// log: string = 'C:\\logs\\new'
+    /// url = ${ "https://\\{self.host}:\\{self.port}" } # "https://example.org:8080"
+    /// file = ${ self.log + "\\\\web.log" } # "C:\\\\logs\\\\new\\\\web.log"
     /// ```
+    ///
+    /// ```xini
+    /// #xini 1
+    /// #scripts allow
+    ///
+    /// [shop]
+    /// tags: string = "sale, new,summer"
+    /// list = ${ self.tags.split(",").map(|t| t.trim()) } # ["sale", "new", "summer"]
+    /// line = ${ self.list.join(" | ") } # "sale | new | summer"
+    /// ```
+    ///
+    /// The host reads it as a `java.lang.String`, with `getString`. Java counts UTF-16 units, so its `length()` can
+    /// be larger.
+    ///
+    /// @see char
+    /// @see List::join
+    /// @see path
     #[intrinsic]
     pub type string;
 
@@ -312,7 +418,7 @@ script {
         /// Returns the number of characters.
         ///
         /// A character is a Unicode scalar value. Some emoji count as several: `"👍"` has the length 1, `"👍🏽"` the
-        /// length 2.
+        /// length 2. Blanks and line breaks count as well.
         ///
         /// Cost: steps 1 + elements or UTF-16 units walked; allocation 0.
         ///
@@ -331,6 +437,8 @@ script {
 
         /// Returns whether the text has no characters.
         ///
+        /// A text of blanks is not empty. Ask `s.trim().is_empty()` to count it as empty too.
+        ///
         /// Cost: steps 1; allocation 0.
         ///
         /// ```xini
@@ -347,6 +455,8 @@ script {
         fn is_empty(self) -> bool;
 
         /// Returns the character at position `i`, or `None` when the text has no such position.
+        ///
+        /// A negative position gives `None`; it does not count from the end.
         ///
         /// Cost: steps 1 + elements or UTF-16 units walked; allocation 1 + fields.
         ///
@@ -383,6 +493,8 @@ script {
 
         /// Returns the characters from position `start` up to, but not including, position `end`.
         ///
+        /// Equal positions give `""`. For the rest of a text, take [string::len] as `end`.
+        ///
         /// Cost: steps 1 + elements or UTF-16 units walked; allocation UTF-16 length of the result.
         ///
         /// ```xini
@@ -402,6 +514,8 @@ script {
         fn substring(self, start: int, end: int) -> string;
 
         /// Returns whether the text contains `s`. Every text contains `""`.
+        ///
+        /// Upper and lower case differ. Call [string::to_lower] on both texts to ignore the case.
         ///
         /// Cost: steps 1 + elements or UTF-16 units walked; allocation 0.
         ///
@@ -500,7 +614,8 @@ script {
 
         /// Returns the text with every occurrence of `from` replaced by `to`.
         ///
-        /// It searches from left to right and goes on behind each match, so `"aaa".replace("aa", "b")` gives `"ba"`.
+        /// It searches from left to right and goes on behind each match, so `"aaa".replace("aa", "b")` gives `"ba"`. An
+        /// empty `to` removes every occurrence, and a text without `from` stays as it is.
         ///
         /// Cost: steps 1 + elements or UTF-16 units walked; allocation UTF-16 length of the result.
         ///
@@ -633,7 +748,7 @@ script {
 
         /// Puts `fill` in front of the text until it has `n` characters.
         ///
-        /// A text that is long enough stays as it is.
+        /// A text that is long enough stays as it is, so it is never cut. That includes a negative `n`.
         ///
         /// Cost: steps 1 + result length; allocation UTF-16 length of the result.
         ///
@@ -654,7 +769,7 @@ script {
 
         /// Puts `fill` behind the text until it has `n` characters.
         ///
-        /// A text that is long enough stays as it is.
+        /// A text that is long enough stays as it is, so it is never cut. That includes a negative `n`.
         ///
         /// Cost: steps 1 + result length; allocation UTF-16 length of the result.
         ///
@@ -676,7 +791,7 @@ script {
         /// Cuts the text at every `sep` and returns the parts without it.
         ///
         /// Two separators in a row give an empty part between them, and one at the start or end an empty part there. An
-        /// empty text gives one empty part.
+        /// empty text gives one empty part. Blanks around a part stay; remove them with `.map(|p| p.trim())`.
         ///
         /// Cost: steps 1 + elements or UTF-16 units walked; allocation 1 + elements + UTF-16 length of the elements.
         ///
@@ -692,6 +807,8 @@ script {
         /// @param sep the text to cut at
         /// @return a new list with at least one part
         /// @trap XINI3009 when `sep` is empty
+        /// @see List::join
+        /// @see string::lines
         #[intrinsic]
         fn split(self, sep: string) -> List<string>;
 
@@ -755,23 +872,40 @@ script {
 //!
 //! The form is checked when the file loads, and the address is kept as it was written. Nothing connects to it.
 //!
+//! A script cannot take an address apart. The host can, with the methods of `java.net.URI`.
+//!
 //! @author Erik Pförtner
 
 script {
-    /// An address such as `https://example.org/a` or `mailto:admin@example.org`, kept as written. Nothing connects to
-    /// it.
+    /// An address such as `https://example.org/a` or `mailto:admin@example.org`, kept as written.
     ///
-    /// Its form is checked when the file loads. It follows RFC 3986, but letters such as `ä` are allowed too. A
-    /// relative address such as `img/logo.png` is valid, and so is an empty one.
+    /// Nothing connects to it.
+    ///
+    /// Declare the type: `site: uri = https://example.org/a`. Without it the value is a text and nothing checks it.
+    ///
+    /// Its form is checked when the file loads. It follows RFC 3986, but letters such as `ä` are allowed too. A blank
+    /// must be written as `%20`. A relative address such as `img/logo.png` is valid, and so is `""`.
+    ///
+    /// Two addresses are equal when their texts are, so `http://example.org` and `HTTP://example.org` differ.
+    ///
+    /// A script can compare two addresses with `==` and turn one into a text with `to_string()` or
+    /// `"\\{self.site}/b"`. It cannot make an address, so a computed one is a [string].
+    ///
+    /// Take [path] for a file on the machine.
     ///
     /// ```xini
     /// #xini 1
     /// #scripts allow
     ///
-    /// [demo]
-    /// site: uri = "https://example.org/a"
-    /// text = ${ self.site.to_string() } # "https://example.org/a"
+    /// [shop]
+    /// site: uri = https://example.org
+    /// cart = ${ "\\{self.site}/cart" } # "https://example.org/cart"
     /// ```
+    ///
+    /// The host reads it as a `java.net.URI`, with `get("shop.site", URI.class)`.
+    ///
+    /// @see path
+    /// @see string
     #[intrinsic]
     pub type uri;
 }

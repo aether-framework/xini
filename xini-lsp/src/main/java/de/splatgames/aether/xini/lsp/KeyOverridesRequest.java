@@ -116,15 +116,17 @@ final class KeyOverridesRequest {
      *
      * @param document the document asked about
      * @param context the context of the request
+     * @param read the files that the server has read
      * @return the relations; none for an address that is malformed or unknown, and for a text of the library
      * @throws de.splatgames.aether.nodes.control.CancelledException if the request is cancelled or a document changes
-     * @throws de.splatgames.aether.nodes.json.rpc.RpcException if a closed file of the answer has another text on the
-     *                                                          disk by now; the next request reads it again
+     * @throws de.splatgames.aether.nodes.json.rpc.RpcException if a closed file that the server has read has another
+     *                                                          text on the disk by now; the next request reads it
+     *                                                          again
      */
     @Blocking
     @NotNull
     KeyOverridesCodec.Answer answer(@NotNull final LspTextDocumentIdentifier document,
-                                    @NotNull final LspRequestContext context) {
+                                    @NotNull final LspRequestContext context, @NotNull final ReadFiles read) {
         final VfsPath path = path(document.uri());
         final FileId file = path == null || LibraryDocuments.isLibrary(path) ? null : context.fileOf(document.uri());
         if (file == null) {
@@ -135,7 +137,7 @@ final class KeyOverridesRequest {
                 context.cancellation(), spent);
         final KeyOverrides relations = context.inFile(file,
                 features -> KeyOverrides.of(features, found.roots(), found.complete(), spent));
-        return relations == null ? KeyOverridesCodec.Answer.EMPTY : answer(relations, context);
+        return relations == null ? KeyOverridesCodec.Answer.EMPTY : answer(relations, context, read);
     }
 
     /**
@@ -198,12 +200,14 @@ final class KeyOverridesRequest {
      *
      * @param relations the relations of the document
      * @param context the context of the request
+     * @param read the files that the server has read
      * @return their protocol form
      * @throws de.splatgames.aether.nodes.json.rpc.RpcException if a closed file has another text on the disk by now
      */
     @NotNull
     private static KeyOverridesCodec.Answer answer(@NotNull final KeyOverrides relations,
-                                                   @NotNull final LspRequestContext context) {
+                                                   @NotNull final LspRequestContext context,
+                                                   @NotNull final ReadFiles read) {
         final Places converter = new Places(context);
         final List<KeyOverridesCodec.Key> keys = new ArrayList<>();
         boolean complete = relations.complete();
@@ -219,7 +223,7 @@ final class KeyOverridesRequest {
                     key.overrides().stream().map(converter::location).toList(),
                     key.overriddenBy().stream().map(converter::location).toList()));
         }
-        NameRequests.requireCurrent(converter.files(), context);
+        NameRequests.requireCurrent(converter.files(), read, context);
         return new KeyOverridesCodec.Answer(complete, keys);
     }
 }

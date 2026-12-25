@@ -210,10 +210,11 @@ change what is marked experimental; each such change is listed here with the ste
   one search reads. The search itself still answers with what it found.
 - An editor that does not watch files no longer gets old places. When a closed file changed on the disk, *Find
   references*, rename, quick fixes and the requests `xini/uses`, `xini/renameFiles` and `xini/keyOverrides` end with the
-  error `ContentModified`, and the next request reads the file again.
+  error `ContentModified`, and the next request reads the file again. Rename and the three requests also notice a file
+  that had no place in the answer so far, such as one that has just gained its first use of the name.
 - Quick fixes follow a closed included file that changed on the disk without a notice to the server. They are checked
   against what the disk has now, also for a file outside of the workspace. A message that no longer holds has no fix.
-  The request `xini/publishAgain` reads such files again and sends the new messages.
+  The request `xini/readAgain` reads such files again and sends the new messages.
 - IntelliJ IDEA knows the structure of XINI files: the plugin reads them with XINI's own parser. Problems and navigation
   still come from the language server.
 - *Extend Selection* in IntelliJ IDEA grows from a name over the expression, the statement and the block to the whole

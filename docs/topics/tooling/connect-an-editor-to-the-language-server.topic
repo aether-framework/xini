@@ -167,6 +167,10 @@
 ]]></code-block>
         <p>The places include the declaration. <code>inactive</code> is <code>true</code> in a branch that is not active,
             and <code>reason</code> is <code>null</code> when the list is complete.</p>
+        <p>The request ends with the error <code>ContentModified</code> when a closed file that the server has read
+            changed on the disk without a notice. Send it again, and the server has read the file anew. The standard
+            <code>textDocument/references</code> looks only at the files of its answer. If your editor does not watch
+            files, it can miss a use that is new in another closed file.</p>
     </chapter>
     <chapter title="Rename a key or a section" id="rename">
         <p>Rename changes a name in every file of the workspace that uses it, closed files included. This works for the
@@ -279,10 +283,12 @@
             sends <code>xini/publishAgain</code> with a <code>textDocument</code>. The answer is <code>null</code>.</p>
         <p>The server sends the messages of the document again, without a version. All later ones have none either, until
             the editor changes, closes or opens the document.</p>
-        <p>The server also compares the closed files that the document includes with the disk. If one changed and the
-            editor did not report it, the server reads it again and sends the new messages.</p>
         <p>The edits of quick fixes and renames name no version either during that time. Wait for the answer before you
             ask for one: an edit from before still names the old version.</p>
+        <p>Included files can have changed as well. Send <code>xini/readAgain</code> with the same
+            <code>textDocument</code> after the first answer. The server compares the closed files that the document
+            includes with the disk, reads changed ones again and sends the new messages. The answer is
+            <code>null</code>, and you need not wait for it.</p>
     </chapter>
     <chapter title="What the server does not offer" id="not-in-this-version">
         <p>Version %version% lacks these features. The editor shows no menu entry for them.</p>
