@@ -1974,11 +1974,7 @@ public final class LiveConfig extends ReadView implements XiniConfig {
             final XiniValue foundValue = reveal(supplied);
             final String expectedName = expected == null ? "value" : expected.name();
             final String foundName = foundValue.type().name();
-            // The planner's own refusal of a decimal at a key without a declared type names the way out.
-            final boolean undeclaredDecimal = foundValue instanceof XiniValue.Decimal && entry != null
-                    && entry.declaredType() == null;
-            if (expected != null && !undeclaredDecimal
-                    && numeric(expected.kind()) && numeric(foundValue.type().kind())
+            if (expected != null && numeric(expected.kind()) && numeric(foundValue.type().kind())
                     && SecretPayloads.convert(foundValue, expected) instanceof XiniConversion.OutOfRange) {
                 final Failure failure = WriteFailures.numericTypeFailure(state, entry, path, expectedName, foundName);
                 return Exceptions.type(failure, path, expectedName, foundName);

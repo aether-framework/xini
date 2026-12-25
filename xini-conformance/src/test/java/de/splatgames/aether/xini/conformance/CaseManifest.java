@@ -30,7 +30,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -108,13 +107,13 @@ record CaseManifest(@NotNull XiniLevel level,
      * Members accepted in one edit object.
      */
     private static final @Unmodifiable List<String> EDIT_MEMBERS =
-            List.of("bool", "decimal", "int", "int32", "quantity", "remove", "segments", "set", "string");
+            List.of("bool", "int", "int32", "quantity", "remove", "segments", "set", "string");
 
     /**
      * Edit members that carry the new value of a set.
      */
     private static final @Unmodifiable List<String> VALUE_MEMBERS =
-            List.of("string", "int", "int32", "decimal", "bool", "quantity");
+            List.of("string", "int", "int32", "bool", "quantity");
 
     /**
      * Export options by name with their accepted canonical values, in name order.
@@ -766,8 +765,7 @@ record CaseManifest(@NotNull XiniLevel level,
             return new Edit(true, editString(remove, prefix, "remove", name), List.of(), null);
         }
         if (values != 1) {
-            throw failure(name, prefix + " must give exactly one value of 'string', 'int', 'int32',"
-                    + " 'decimal', 'bool' and 'quantity'");
+            throw failure(name, prefix + " must give exactly one value of 'string', 'int', 'bool' and 'quantity'");
         }
         final Object newValue = editValue(edit, prefix, name);
         final JsonValue set = edit.find("set");
@@ -784,9 +782,8 @@ record CaseManifest(@NotNull XiniLevel level,
      * @param edit edit object holding exactly one value member
      * @param prefix edit position used in failures
      * @param name case name
-     * @return a {@link String}, {@link Long}, {@link Integer}, {@link BigDecimal}, {@link Boolean} or
-     *         {@link Quantity}
-     * @throws IllegalArgumentException if the value has the wrong JSON type or a decimal is not a number
+     * @return a {@link String}, {@link Long}, {@link Integer}, {@link Boolean} or {@link Quantity}
+     * @throws IllegalArgumentException if the value has the wrong JSON type
      */
     @NotNull
     private static Object editValue(@NotNull final JsonObject edit,
@@ -811,14 +808,6 @@ record CaseManifest(@NotNull XiniLevel level,
                 throw failure(name, prefix + " member 'int32' must be an integer of 32 bits");
             }
             return Integer.valueOf(exact.intValue());
-        }
-        final JsonValue decimal = edit.find("decimal");
-        if (decimal != null) {
-            try {
-                return new BigDecimal(editString(decimal, prefix, "decimal", name));
-            } catch (final NumberFormatException exception) {
-                throw failure(name, prefix + " member 'decimal' must be the text of a decimal number");
-            }
         }
         final JsonValue bool = edit.find("bool");
         if (bool != null) {
@@ -945,7 +934,7 @@ record CaseManifest(@NotNull XiniLevel level,
      * @param remove whether the key is removed rather than set
      * @param path dotted key path, or {@code null} for a set by segments
      * @param segments key path one segment at a time, empty for a dotted path
-     * @param value new value of a set: a {@link String}, {@link Long}, {@link Integer}, {@link BigDecimal},
+     * @param value new value of a set: a {@link String}, {@link Long}, {@link Integer},
      *              {@link Boolean} or {@link Quantity};
      *              {@code null} for a remove
      * @author Erik Pförtner

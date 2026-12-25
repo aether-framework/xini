@@ -490,8 +490,7 @@ class ExternBindingsTest {
     /**
      * Gives declarations whose text equals the text of another type, and the note that tells them apart.
      *
-     * @return declarations of the root file, registered parameter types, the expected note and the expected help or an
-     *     empty text
+     * @return declarations of the root file, registered parameter types and the expected note
      */
     @NotNull
     private static Stream<Arguments> hiddenDifferences() {
@@ -499,46 +498,33 @@ class ExternBindingsTest {
         final XiniType name = XiniType.named("S");
         return Stream.of(
                 Arguments.of("struct S { z: int } extern fn f(x: b::S) -> int;", List.of(name),
-                        "the declaration uses `S` of module `b`" + end, ""),
+                        "the declaration uses `S` of module `b`" + end),
                 Arguments.of("extern fn f(x: b::S) -> int;", List.of(name),
-                        "the declaration uses `S` of module `b`" + end, "import the type with `use b::S;`"),
+                        "the declaration uses `S` of module `b`" + end),
                 Arguments.of("use b::S as T; extern fn f(x: T) -> int;", List.of(name),
-                        "the declaration uses `S` of module `b`" + end, "import the type with `use b::S;`"),
+                        "the declaration uses `S` of module `b`" + end),
                 Arguments.of("struct T { z: int } type S = T; extern fn f(x: b::S) -> int;", List.of(name),
-                        "the declaration uses `S` of module `b`" + end, ""),
+                        "the declaration uses `S` of module `b`" + end),
                 Arguments.of("struct S { z: int } extern fn f(x: b::S, y: List<b::S>, z: S) -> int;",
-                        List.of(name, XiniType.listOf(name), name),
-                        "the declaration uses `S` of module `b`" + end, ""),
+                        List.of(name, XiniType.listOf(name), name), "the declaration uses `S` of module `b`" + end),
                 Arguments.of("struct S { z: int } struct U { z: int } extern fn f(x: b::S, y: b::U) -> int;",
                         List.of(name, XiniType.named("U")),
-                        "the declaration uses `S` of module `b`, `U` of module `b`" + end, ""));
+                        "the declaration uses `S` of module `b`, `U` of module `b`" + end));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("hiddenDifferences")
     @DisplayName("two signatures with one text name the module of each type that differs")
     void namesTheModuleOfEqualTexts(@NotNull final String declarations, @NotNull final List<XiniType> registered,
-                                    @NotNull final String note, @NotNull final String help) {
+                                    @NotNull final String note) {
         final Outcome outcome = run(Map.of(ROOT, ALLOW + "#include 'b.xini'\nscript { " + declarations + " }\n",
                         "b.xini", ALLOW + "#module b\nscript { pub struct S { a: int } pub struct U { a: int } }\n"),
                 functions(HostSignature.of("f", FunctionResultType.of(XiniType.INT),
                         registered.toArray(XiniType[]::new))));
 
         assertThat(outcome.ids()).containsExactly("XINI2612");
-        assertThat(outcome.notes()).isEqualTo(help.isEmpty() ? List.of(note) : List.of(note, help));
+        assertThat(outcome.notes()).containsExactly(note);
         assertNothingBound(outcome);
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"extern fn f(x: b::S) -> int;", "use b::S as T; extern fn f(x: T) -> int;"})
-    @DisplayName("the import that the help names lets the host's name mean the type")
-    void bindsWithTheNamedImport(@NotNull final String declarations) {
-        final Outcome outcome = run(Map.of(ROOT, ALLOW + "#include 'b.xini'\nscript { use b::S; " + declarations
-                        + " }\n", "b.xini", ALLOW + "#module b\nscript { pub struct S { a: int } }\n"),
-                functions(HostSignature.of("f", FunctionResultType.of(XiniType.INT), XiniType.named("S"))));
-
-        assertThat(outcome.messages()).isEmpty();
-        assertThat(outcome.bindings().functions(outcome.root())).hasSize(1);
     }
 
     @Test

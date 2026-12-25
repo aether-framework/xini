@@ -48,8 +48,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
-import java.math.BigDecimal;
-import java.math.BigInteger;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -1450,56 +1448,6 @@ class EditPlannerTest {
                             ChangeLog.empty()))).isEqualTo("XINI4004"),
                     () -> assertThat(redirecting.writability(XiniPath.of("b")))
                             .isEqualTo(XiniWritability.REFUSED_BY_POLICY));
-        }
-
-        @Test
-        @DisplayName("a decimal without a declared type is planned as a double, and refused when digits would be lost")
-        void plansDecimalsWithoutType() {
-            final SaveCorpus.State state = saveState(Map.of("app.xini", "#xini 1\ns = ${ 1 }\nk = 1.5\n"));
-            final XiniValue fits = XiniValue.of(new BigDecimal("2.50"));
-            final XiniValue lossy = XiniValue.of(new BigDecimal("0.12345678901234567890123"));
-            final PlanResult first = set(state, "added", fits);
-            final PlanResult script = state.planner().planReplaceScript(XiniPath.of("s"), fits, ChangeLog.empty());
-
-            assertAll(
-                    () -> assertThat(first.change().spelling()).isEqualTo("added = 2.5"),
-                    () -> assertThat(first.change().value().type()).isEqualTo(XiniType.DOUBLE),
-                    () -> assertThat(state.planner().planSet(XiniPath.of("added"), fits,
-                            first.applyTo(ChangeLog.empty())).outcome()).isEqualTo(PlanResult.Outcome.UNCHANGED),
-                    () -> assertThat(script.change().spelling()).isEqualTo("2.5"),
-                    () -> assertThat(script.change().value().type()).isEqualTo(XiniType.DOUBLE));
-            final Map<String, PlanResult> refused = new LinkedHashMap<>();
-            refused.put("s: decimal = ...", state.planner().planReplaceScript(XiniPath.of("s"), lossy,
-                    ChangeLog.empty()));
-            refused.put("k: decimal = ...", set(state, "k", lossy));
-            refused.put("added: decimal = ...", set(state, "added", lossy));
-            refused.put("big: bigint = ...", set(state, "big", XiniValue.of(BigInteger.TWO.pow(70))));
-            refused.forEach((line, result) -> assertAll(line,
-                    () -> assertThat(code(result)).isEqualTo("XINI4001"),
-                    () -> assertThat(result.diagnostics().getFirst().notes())
-                            .extracting(note -> note.message().toPlainString())
-                            .containsExactly("declare the type of the key in the file first: `" + line + "`")));
-        }
-
-        @Test
-        @DisplayName("a declared decimal or bigint that is redirected to another file keeps every digit")
-        void redirectsDeclaredNumbers() {
-            final SaveCorpus.State layered = saveState(including("#xini 1\nd: decimal = 1.5\nb: bigint = 1\nu = 1.5\n",
-                    "x = 1\n"));
-            final EditPlanner redirecting = EditPlanner.builder(layered.evaluator(), layered.load())
-                    .policy(request -> XiniWriteDecision.writeTo(layered.planner().files().getFirst()))
-                    .fileStore(layered.store()).build();
-            final XiniValue digits = XiniValue.of(new BigDecimal("123456789012345678901234.5"));
-
-            assertAll(
-                    () -> assertThat(redirecting.planSet(XiniPath.of("d"), digits, ChangeLog.empty())
-                            .change().spelling()).isEqualTo("d = 123456789012345678901234.5"),
-                    () -> assertThat(redirecting.planSet(XiniPath.of("b"), XiniValue.of(BigInteger.TWO.pow(70)),
-                            ChangeLog.empty()).change().spelling()).isEqualTo("b = 1180591620717411303424"),
-                    () -> assertThat(redirecting.planSet(XiniPath.of("u"), XiniValue.of(new BigDecimal("2.5")),
-                            ChangeLog.empty()).change().spelling()).isEqualTo("u = 2.5"),
-                    () -> assertThat(code(redirecting.planSet(XiniPath.of("u"), digits, ChangeLog.empty())))
-                            .isEqualTo("XINI4001"));
         }
 
         @Test

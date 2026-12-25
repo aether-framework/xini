@@ -120,40 +120,6 @@ class LiteralRespellerTest {
     }
 
     /**
-     * Spells a variant without values as its name, and only where the declaring file knows it.
-     */
-    @Test
-    void variantsAreSpelledByName() {
-        final XiniType type = XiniType.named("Level");
-        final TypeResolver types = new TypeResolver() {
-            @Nullable
-            @Override
-            public XiniType resolve(@NotNull final String name) {
-                return "Level".equals(name) ? type : null;
-            }
-
-            @Nullable
-            @Override
-            public List<String> enumVariants(@NotNull final String name) {
-                return "Level".equals(name) ? List.of("LOW", "HIGH") : null;
-            }
-        };
-        final XiniValue high = new XiniValue.Struct(type, "HIGH", List.of());
-        assertAll(
-                () -> assertThat(LiteralRespeller.respell("LOW", high, XiniLanguage.xini(), type, types,
-                        Cancellation.NONE)).isEqualTo(new Spelling(SpellingStyle.KEPT, "HIGH")),
-                () -> assertThat(LiteralRespeller.respell(null, high, XiniLanguage.xini(), type, types,
-                        Cancellation.NONE)).isEqualTo(new Spelling(SpellingStyle.CANONICAL, "HIGH")),
-                () -> assertThat(LiteralRespeller.respell("LOW", high, XiniLanguage.xini(), type, TypeResolver.NONE,
-                        Cancellation.NONE).isRepresentable()).isFalse(),
-                () -> assertThat(LiteralRespeller.respell("LOW", new XiniValue.Struct(type, "NONE", List.of()),
-                        XiniLanguage.xini(), type, types, Cancellation.NONE).isRepresentable()).isFalse(),
-                () -> assertThat(LiteralRespeller.respell("LOW", new XiniValue.Struct(type, "HIGH",
-                        List.of(XiniValue.of(1))), XiniLanguage.xini(), type, types, Cancellation.NONE)
-                        .isRepresentable()).isFalse());
-    }
-
-    /**
      * Writes INI text that resembles another literal kind as exact text.
      */
     @Test

@@ -455,8 +455,7 @@ public final class ExternMatcher {
     /**
      * Reports a registration whose signature differs from the declaration.
      *
-     * <p>Two signatures can differ and read the same. A note then says where, and a help names the import that gives
-     * the host's name the declared type.
+     * <p>Two signatures can differ and read the same. A note then says where.
      *
      * @param declaration accepted declaration
      * @param quantities quantity types of the file
@@ -473,58 +472,25 @@ public final class ExternMatcher {
                         XiniScriptCodes.HOST_SIGNATURE_DIFFERS.message(Arg.code("name", name),
                                 Arg.code("declared", declaredText), Arg.code("registered", registeredText)))
                 .primary(declaration.nameSpan(), null);
-        if (!declaredText.equals(registeredText) || this.reportCount >= TypeChecker.MAX_DIAGNOSTICS) {
-            this.report(builder);
-            return;
-        }
-        final ResourceId file = declaration.symbol().file();
-        final Set<CheckType> places = this.hiddenPlaces(file, quantities, registered, declared);
-        final Diagnostic.Builder noted = builder.note(
-                this.hiddenDifference(file, quantities, places, registered, declared));
-        final String help = this.importHelp(file, quantities, places);
-        this.report(help == null ? noted : noted.help(help));
+        this.report(declaredText.equals(registeredText) && this.reportCount < TypeChecker.MAX_DIAGNOSTICS
+                ? builder.note(this.hiddenDifference(declaration.symbol().file(), quantities, registered, declared))
+                : builder);
     }
 
     /**
-     * Finds the import that lets a name of the host mean the declared type.
+     * Describes the difference of two signatures that have the same text.
      *
-     * @param file declaring file
-     * @param quantities quantity types of the file
-     * @param places types that differ from a registered type of the same name
-     * @return help for the first type of another module whose name the file does not know, or {@code null}
-     */
-    @Nullable
-    private String importHelp(@NotNull final ResourceId file, @NotNull final QuantityTypes quantities,
-                              @NotNull final Set<CheckType> places) {
-        for (final CheckType place : places) {
-            this.poll();
-            final XiniSymbol.Item declaration = place.declaration();
-            final ResourceId home = declaration == null ? place.origin() : declaration.file();
-            final String name = Objects.requireNonNull(place.atom(), "place.atom").name();
-            if (home == null || home.equals(file) || this.meaning(file, quantities, name) != null) {
-                continue;
-            }
-            final ModuleName module = this.context.get(XiniModelQueries.HEADER, new FileKey(this.key, home))
-                    .moduleName();
-            if (module != null) {
-                return "import the type with `use " + ExternCollector.bounded(module + "::" + name) + ";`";
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Collects the types that differ from a registered type of the same name.
+     * <p>Either a name stands for two types, or the text of a long signature was cut before the difference.
      *
      * @param file declaring file
      * @param quantities quantity types of the file
      * @param registered registered function type with unresolved names
      * @param declared declared function type that differs from it
-     * @return the types in the order of the signature, empty when no name stands for two types
+     * @return text of the note
      */
     @NotNull
-    private Set<CheckType> hiddenPlaces(@NotNull final ResourceId file, @NotNull final QuantityTypes quantities,
-                                        @NotNull final CheckType registered, @NotNull final CheckType declared) {
+    private String hiddenDifference(@NotNull final ResourceId file, @NotNull final QuantityTypes quantities,
+                                    @NotNull final CheckType registered, @NotNull final CheckType declared) {
         final Set<CheckType> places = new LinkedHashSet<>();
         final ArrayDeque<CheckType> pending = new ArrayDeque<>();
         pending.push(declared);
@@ -548,25 +514,6 @@ public final class ExternMatcher {
                 pending.push(left.arguments().get(index));
             }
         }
-        return places;
-    }
-
-    /**
-     * Describes the difference of two signatures that have the same text.
-     *
-     * <p>Either a name stands for two types, or the text of a long signature was cut before the difference.
-     *
-     * @param file declaring file
-     * @param quantities quantity types of the file
-     * @param places types that differ from a registered type of the same name
-     * @param registered registered function type with unresolved names
-     * @param declared declared function type that differs from it
-     * @return text of the note
-     */
-    @NotNull
-    private String hiddenDifference(@NotNull final ResourceId file, @NotNull final QuantityTypes quantities,
-                                    @NotNull final Set<CheckType> places, @NotNull final CheckType registered,
-                                    @NotNull final CheckType declared) {
         if (places.isEmpty()) {
             return this.cutDifference(file, quantities, registered.arguments(), declared.arguments());
         }

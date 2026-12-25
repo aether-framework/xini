@@ -83,7 +83,6 @@ refused script/traps/files/host-failed	XINI4106 host function _, which a file de
 refused script/traps/files/script-denied	XINI4102
 refused script/type-names/files/extern-alias	XINI4106 host function _, which a file declares with an _
 refused script/writes/files/rollback-trap-script-denied	XINI4102
-refused script/writes/files/target-enum	XINI4106 enum _, which a flattened export does not carry
 refused security/escape/capability-above-grant	XINI4106 capability call _, which a file declares with _
 refused security/escape/included-file-raises-mode	XINI4102
 refused security/escape/mode-in-comment	XINI4102
@@ -157,4 +156,4 @@ skipped platform-or-forced-level 9
 undecided limits/max-file-bytes/at-limit
 undecided limits/max-nesting/at-limit
 undecided limits/max-tokens/at-limit
-written 569
+written 568

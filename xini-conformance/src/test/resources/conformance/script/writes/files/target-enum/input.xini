@@ -1,8 +1,0 @@
-#xini 1
-#scripts allow
-script { enum Level { LOW, HIGH } }
-[a]
-k: Level = LOW
-mut fn w() {
-  self.k = Level::HIGH;
-}
