@@ -27,9 +27,13 @@ import de.splatgames.aether.nodes.ide.WorkspaceEdit;
 import de.splatgames.aether.nodes.ide.assist.CodeAction;
 import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
+import de.splatgames.aether.nodes.kind.SyntaxKind;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.source.text.TextRange;
+import de.splatgames.aether.nodes.syntax.SyntaxNode;
+import de.splatgames.aether.nodes.syntax.SyntaxToken;
+import de.splatgames.aether.nodes.syntax.SyntaxTree;
 import de.splatgames.aether.xini.lsp.internal.LibraryDocuments;
 import de.splatgames.aether.xini.model.header.ModuleName;
 import de.splatgames.aether.xini.model.load.XiniDocument;
@@ -39,6 +43,9 @@ import de.splatgames.aether.xini.model.type.QuantityDeclaration;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.name.ScriptItems;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
+import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import de.splatgames.aether.xini.syntax.view.script.expression.NameExprView;
+import de.splatgames.aether.xini.syntax.view.script.pattern.NamePatternView;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -97,6 +104,11 @@ final class PrivateActions {
     private static final int MAX_ACTIONS = 8;
 
     /**
+     * Largest number of nodes above the name that are asked for its place.
+     */
+    private static final int MAX_DEPTH = 8;
+
+    /**
      * Not instantiable.
      */
     private PrivateActions() {
@@ -129,7 +141,7 @@ final class PrivateActions {
             if (actions.size() >= MAX_ACTIONS) {
                 break;
             }
-            final Opening opening = opening(load, diagnostic.diagnostic());
+            final Opening opening = opening(context, load, diagnostic.diagnostic());
             if (opening == null) {
                 continue;
             }
@@ -173,6 +185,10 @@ final class PrivateActions {
     /**
      * Finds where {@code pub} goes for a diagnostic.
      *
+     * <p>An item of a script is looked for in the namespace that its place needs, and a type place also finds a
+     * quantity type. A host function is never looked for: it cannot be {@code pub}.
+     *
+     * @param context the context of the request
      * @param load the load of the request
      * @param diagnostic a diagnostic of the document
      * @return the place and the name, or {@code null} when the diagnostic is about no private declaration that a
@@ -180,7 +196,8 @@ final class PrivateActions {
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @Nullable
-    private static Opening opening(@NotNull final XiniEditorLoad load, @NotNull final Diagnostic diagnostic) {
+    private static Opening opening(@NotNull final FeatureContext context, @NotNull final XiniEditorLoad load,
+                                   @NotNull final Diagnostic diagnostic) {
         final String code = String.valueOf(diagnostic.code());
         final boolean item = code.equals(PRIVATE_ITEM);
         if (!item && !code.equals(PRIVATE_QUANTITY)
@@ -196,19 +213,77 @@ final class PrivateActions {
         if (name == null || module == null || ModuleName.check(module) != null) {
             return null;
         }
-        for (final ResourceId file : moduleFiles(load, ModuleName.of(module))) {
+        final List<XiniNamespace> namespaces = item ? namespaces(context, load, diagnostic) : List.of();
+        final List<ResourceId> files = moduleFiles(load, ModuleName.of(module));
+        for (final ResourceId file : files) {
             load.cancellation().checkCancelled();
             final XiniDocument document = load.graph().find(file);
-            if (document == null) {
-                continue;
+            final Span at = document == null || namespaces.isEmpty() ? null
+                    : itemWord(load, file, document.text(), name, namespaces);
+            if (at != null) {
+                return new Opening(name, at);
             }
-            final Span at = item ? itemWord(load, file, document.text(), name)
-                    : unitWord(load, file, document.text(), name);
+        }
+        if (item && !namespaces.contains(XiniNamespace.TYPE)) {
+            return null;
+        }
+        for (final ResourceId file : files) {
+            load.cancellation().checkCancelled();
+            final XiniDocument document = load.graph().find(file);
+            final Span at = document == null ? null : unitWord(load, file, document.text(), name);
             if (at != null) {
                 return new Opening(name, at);
             }
         }
         return null;
+    }
+
+    /**
+     * Returns the namespaces that the name of a diagnostic needs at its place.
+     *
+     * <p>A type annotation, the owner of a variant and the name of a struct literal or a struct pattern need a type, a
+     * {@code use} item takes both, every other path needs a value. The checker refuses the path, so its place comes
+     * from the syntax, as in {@code de.splatgames.aether.xini.lsp.navigation.ScriptSites}, which chooses the same way.
+     *
+     * @param context the context of the request
+     * @param load the load of the request
+     * @param diagnostic the diagnostic
+     * @return the namespaces, the likelier one first
+     */
+    @NotNull
+    private static List<XiniNamespace> namespaces(@NotNull final FeatureContext context,
+                                                  @NotNull final XiniEditorLoad load,
+                                                  @NotNull final Diagnostic diagnostic) {
+        final List<XiniNamespace> both = List.of(XiniNamespace.VALUE, XiniNamespace.TYPE);
+        final Span span = diagnostic.anchorSpan();
+        final XiniDocument own = load.own();
+        if (span == null || own == null || !span.unit().equals(context.unit().id())) {
+            return both;
+        }
+        final SyntaxTree scripts = load.evaluator().get(XiniScriptQueries.SCRIPT_SYNTAX, load.rootFile()).tree();
+        final SyntaxNode root = (scripts == null ? own.syntax() : scripts).root();
+        final SyntaxToken token = root.tokenAtOffset(span.start()).preferRight();
+        SyntaxNode node = token == null ? null : token.parent();
+        for (int depth = 0; node != null && depth < MAX_DEPTH; depth++) {
+            final SyntaxKind kind = node.kind();
+            if (kind.equals(XiniKind.TYPE_REFERENCE.kind())) {
+                return List.of(XiniNamespace.TYPE);
+            }
+            if (kind.equals(XiniKind.USE_DECL.kind())) {
+                return both;
+            }
+            final int names = kind.equals(XiniKind.NAME_EXPR.kind()) ? new NameExprView(node).names().size()
+                    : kind.equals(XiniKind.NAME_PATTERN.kind()) ? new NamePatternView(node).names().size() : -1;
+            if (names >= 0) {
+                final SyntaxNode parent = node.parent();
+                final boolean struct = parent != null && node.equals(parent.firstChild())
+                        && (parent.kind().equals(XiniKind.STRUCT_EXPR.kind())
+                        || parent.kind().equals(XiniKind.STRUCT_PATTERN.kind()));
+                return List.of(names > 1 || struct ? XiniNamespace.TYPE : XiniNamespace.VALUE);
+            }
+            node = node.parent();
+        }
+        return both;
     }
 
     /**
@@ -254,15 +329,17 @@ final class PrivateActions {
      * @param file the file
      * @param text the text of the file
      * @param name the name of the item
+     * @param namespaces the namespaces to look in, in their order
      * @return an empty span at the word that starts the declaration, or {@code null} when the file declares no such
      *         private item
      */
     @Nullable
     private static Span itemWord(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file,
-                                 @NotNull final String text, @NotNull final String name) {
+                                 @NotNull final String text, @NotNull final String name,
+                                 @NotNull final List<XiniNamespace> namespaces) {
         final ScriptItems items = load.evaluator().get(XiniScriptQueries.SCRIPT_ITEMS,
                 new FileKey(load.key(), file));
-        for (final XiniNamespace namespace : XiniNamespace.values()) {
+        for (final XiniNamespace namespace : namespaces) {
             final ScriptItems.Declaration declaration = items.find(name, namespace);
             if (declaration != null && !declaration.isPublic()) {
                 return word(ITEM_WORD, text, declaration.span(), declaration.nameSpan());

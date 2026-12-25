@@ -149,6 +149,36 @@ final class PrivateItemNavigationTest {
     }
 
     /**
+     * Verifies that a name of two private items takes the one its place needs, and that a host function, which can
+     * never be {@code pub}, is not reached.
+     */
+    @Test
+    @DisplayName("a struct literal goes to the struct of a twin name, and a host function leads nowhere")
+    void twinNamesAndHostFunctions() {
+        final String twins = "#xini 1.1\n#module shop\n#scripts allow\nscript {\n"
+                + "    extern fn now() -> int;\n"
+                + "    fn Thing() -> int = 1;\n"
+                + "    struct Thing { a: int }\n"
+                + "}\n";
+        final String text = "#xini 1\n#include 'shop.xini'\n#scripts allow\n"
+                + "s = ${ shop::Thing { a: 1 }.a }\nc = ${ shop::Thing() }\nn = ${ shop::now() }\n";
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text, XiniLanguageFeatures.create(),
+                new MapFileLoader().put(SHOP, twins))) {
+            assertThat(fixture.analysis().definition(new FilePosition(fixture.file(), text.indexOf("Thing {")),
+                    Cancellation.none())).extracting(NavigationTarget::focusRange)
+                    .containsExactly(TextRange.of(113, 118));
+            assertThat(fixture.analysis().definition(new FilePosition(fixture.file(), text.indexOf("Thing()")),
+                    Cancellation.none())).extracting(NavigationTarget::focusRange)
+                    .containsExactly(TextRange.of(82, 87));
+            assertThat(fixture.analysis().definition(new FilePosition(fixture.file(), text.indexOf("now()")),
+                    Cancellation.none())).isEmpty();
+            // the colour of a call stays, as for any name that is called; nothing leads anywhere
+            assertThat(fixture.analysis().hover(new FilePosition(fixture.file(), text.indexOf("now()")),
+                    Cancellation.none())).isNull();
+        }
+    }
+
+    /**
      * Verifies that completion after the module still offers only what the file may name.
      */
     @Test

@@ -70,6 +70,17 @@ final class PrivateActionsTest {
             + "unit Money: long { ct = 1, eur = 100ct }\n";
 
     /**
+     * A module with a host function, which is never {@code pub}, and a function and a struct of one name: host
+     * function at 51, {@code fn} at 79, {@code struct} at 106 and {@code unit} at 132.
+     */
+    private static final String TWINS_TEXT = "#xini 1.1\n#module shop\n#scripts allow\nscript {\n"
+            + "    extern fn now() -> int;\n"
+            + "    fn Thing() -> int = 1;\n"
+            + "    struct Thing { a: int }\n"
+            + "}\n"
+            + "unit Money: long { ct = 1 }\n";
+
+    /**
      * Verifies the change for a call of a private function.
      */
     @Test
@@ -112,6 +123,42 @@ final class PrivateActionsTest {
     }
 
     /**
+     * Verifies that a host function, which can never be {@code pub}, offers no change.
+     */
+    @Test
+    @DisplayName("a host function of another module offers no pub")
+    void hostFunction() {
+        assertThat(titles("#xini 1\n#include 'shop.xini'\n#scripts allow\nscript { use shop::now; }\n"))
+                .doesNotContain("Make 'now' pub");
+        assertThat(titles("#xini 1\n#include 'shop.xini'\n#scripts allow\nn = ${ shop::now() }\n"))
+                .doesNotContain("Make 'now' pub");
+    }
+
+    /**
+     * Verifies that a name of a function and a struct opens the one that its place needs.
+     */
+    @Test
+    @DisplayName("a type place opens the struct, a call the function of the same name")
+    void twinNames() {
+        assertThat(fix("#xini 1\n#include 'shop.xini'\n#scripts allow\nscript { fn f(t: shop::Thing) -> int = t.a; }\n",
+                "Make 'Thing' pub", TWINS_TEXT)).isEqualTo(TextRange.of(106, 106));
+        assertThat(fix("#xini 1\n#include 'shop.xini'\n#scripts allow\ns = ${ shop::Thing { a: 1 }.a }\n",
+                "Make 'Thing' pub", TWINS_TEXT)).isEqualTo(TextRange.of(106, 106));
+        assertThat(fix("#xini 1\n#include 'shop.xini'\n#scripts allow\nc = ${ shop::Thing() }\n",
+                "Make 'Thing' pub", TWINS_TEXT)).isEqualTo(TextRange.of(79, 79));
+    }
+
+    /**
+     * Verifies the change for a private quantity type in a script.
+     */
+    @Test
+    @DisplayName("a private quantity type in a script offers pub in front of unit")
+    void quantityTypeInScript() {
+        assertThat(fix("#xini 1\n#include 'shop.xini'\n#scripts allow\nscript { fn f(m: shop::Money) -> int = 1; }\n",
+                "Make 'Money' pub", TWINS_TEXT)).isEqualTo(TextRange.of(132, 132));
+    }
+
+    /**
      * Verifies that only files on the disk outside the library are changed.
      */
     @Test
@@ -131,8 +178,21 @@ final class PrivateActionsTest {
      */
     @NotNull
     private static TextRange fix(@NotNull final String text, @NotNull final String title) {
+        return fix(text, title, SHOP_TEXT);
+    }
+
+    /**
+     * Asks for the quick fixes of a file beside a module and returns the place of the one with a title.
+     *
+     * @param text the text of the open file
+     * @param title the title of the change
+     * @param shop the text of the module {@code shop}
+     * @return the range that the change replaces in the file of {@code shop} with {@code pub }
+     */
+    @NotNull
+    private static TextRange fix(@NotNull final String text, @NotNull final String title, @NotNull final String shop) {
         try (XiniAnalysis open = XiniAnalysis.open(ROOT, text, XiniLanguageFeatures.create(),
-                new MapFileLoader().put(SHOP, SHOP_TEXT))) {
+                new MapFileLoader().put(SHOP, shop))) {
             final List<CodeAction> actions = open.analysis().codeActions(CodeActionRequest.of(open.file(),
                     TextRange.of(0, text.length())).withOnly(Set.of(CodeActionKind.QUICK_FIX)), Cancellation.NONE);
             final List<CodeAction> named = actions.stream().filter(action -> action.title().equals(title)).toList();
@@ -142,6 +202,22 @@ final class PrivateActionsTest {
             assertThat(edits).hasSize(1);
             assertThat(edits.getFirst().newText()).isEqualTo("pub ");
             return edits.getFirst().range();
+        }
+    }
+
+    /**
+     * Asks for the quick fixes of a file beside the module with a host function and returns their titles.
+     *
+     * @param text the text of the open file
+     * @return the titles
+     */
+    @NotNull
+    private static List<String> titles(@NotNull final String text) {
+        try (XiniAnalysis open = XiniAnalysis.open(ROOT, text, XiniLanguageFeatures.create(),
+                new MapFileLoader().put(SHOP, TWINS_TEXT))) {
+            return open.analysis().codeActions(CodeActionRequest.of(open.file(), TextRange.of(0, text.length()))
+                    .withOnly(Set.of(CodeActionKind.QUICK_FIX)), Cancellation.NONE).stream()
+                    .map(CodeAction::title).toList();
         }
     }
 }
