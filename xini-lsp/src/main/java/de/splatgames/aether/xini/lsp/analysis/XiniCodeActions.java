@@ -36,9 +36,9 @@ import java.util.function.LongSupplier;
 
 /**
  * Offers the changes that need a look at the file: first those that a diagnostic carries and that are checked or laid
- * out, then the repairs of mistakes. Both share one load of the file, one limit of time and the results of the requests
- * before. A change that fails is left out, and the log names the exception and its place without its message, once for
- * each place, because an editor asks again at every move of the caret.
+ * out, then the repairs of mistakes, then what can be done without a mistake. All share one load of the file, one limit
+ * of time and the results of the requests before. A change that fails is left out, and the log names the exception and
+ * its place without its message, once for each place, because an editor asks again at every move of the caret.
  *
  * <h2>Thread safety</h2>
  * Safe for use by several threads.
@@ -124,7 +124,9 @@ public final class XiniCodeActions implements CodeActionProvider {
         final boolean isFix = Objects.requireNonNull(request, "request").wants(CodeActionKind.QUICK_FIX)
                 && !diagnostics.isEmpty();
         final boolean isSelection = !request.range().isEmpty() && request.wants(CodeActionKind.REFACTOR_REWRITE);
-        if (!isFix && !isSelection) {
+        final boolean isInline = request.wants(CodeActionKind.REFACTOR_INLINE)
+                && InlineActions.isDeclared(context.text().asString(), request.range());
+        if (!isFix && !isSelection && !isInline) {
             return List.of();
         }
         final FixGuard guard = new FixGuard(line -> {
@@ -154,6 +156,10 @@ public final class XiniCodeActions implements CodeActionProvider {
             }
             if (isSelection) {
                 actions.addAll(guard.all(() -> SurroundActions.actions(current, proof, request.range())));
+            }
+            // where the hint about the variable has the same change already, it is not listed twice
+            if (isInline && actions.stream().noneMatch(one -> one.title().equals(RedundantVariables.TITLE))) {
+                actions.addAll(guard.all(() -> InlineActions.actions(current, proof, request.range())));
             }
             return List.copyOf(actions);
         }

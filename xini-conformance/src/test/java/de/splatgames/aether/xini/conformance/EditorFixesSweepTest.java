@@ -24,8 +24,13 @@ import de.splatgames.aether.xini.load.XiniLoadResult;
 import de.splatgames.aether.xini.load.XiniMemoryFiles;
 import de.splatgames.aether.xini.load.XiniSource;
 import de.splatgames.aether.xini.model.entry.ResolvedEntry;
-import de.splatgames.aether.xini.model.header.ScriptMode;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
+import de.splatgames.aether.xini.model.type.XiniType;
+import de.splatgames.aether.xini.model.value.XiniValue;
+import de.splatgames.aether.xini.runtime.host.HostResult;
+import de.splatgames.aether.xini.runtime.host.ScriptPolicy;
+import de.splatgames.aether.xini.script.type.FunctionResultType;
+import de.splatgames.aether.xini.script.type.HostSignature;
 import de.splatgames.aether.xini.syntax.profile.XiniProfile;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -37,6 +42,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -49,6 +55,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.IntUnaryOperator;
 import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
@@ -62,6 +69,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>A fix is applied as the server sends it. The message it is offered for is gone, no error is new, the other values
  * and every comment stay, and a second file that includes the changed one and replaces values of it loads as before.
+ * A change that keeps the results also keeps the number and the order of the calls that the program sees.
  * Every name that was declared somewhere is declared there still, and whole statements are also put into an {@code if}.
  * The editor also shows no error that a load of the same file does not report.
  *
@@ -156,6 +164,15 @@ final class EditorFixesSweepTest {
             "script { unit Health { hp = 1 } }\n", "script { const N: string = 1; fn q() -> int = TOP; }\n",
             "script { fn q() { 1 } }\n", "script { fn q() -> { 1 } }\n", "script { pub fn q() -> int = 1; }\n",
             "script {\n#if DEBUG == 1\n    fn q() -> int = 1;\n#endif\n}\n", "script {\n# keep two\n}\n");
+
+    /**
+     * What stands in front of a line that calls the program: a key that gives the next number at each read, one that is
+     * plain data, and functions that the program sees.
+     */
+    private static final String DICE = "script { @volatile extern fn next(n: int) -> int;\n"
+            + "extern fn log(n: int) -> int;\n"
+            + "fn roll(n: int) -> int = host::next(n); fn note(n: int) -> int = host::log(n); }\n"
+            + "k = 7\ndice: int = ${ host::next(0) }\n";
 
     /**
      * Lines with a mistake.
@@ -253,7 +270,51 @@ final class EditorFixesSweepTest {
             "n: int = 3\na = ${ \"n: \" + self.n /* keep three */ + self.n }",
             "// keep three\n//define later = 2\n  //\na = 1",
             "script { enum Kind { Old } enum Other { Old, New } }\nk: Other = Old\n"
-                    + "a: int = ${ match self.k { Old => 1, _ => 2 } }\nb = ${ Kind::Old == Kind::Old }");
+                    + "a: int = ${ match self.k { Old => 1, _ => 2 } }\nb = ${ Kind::Old == Kind::Old }",
+            "a: int = ${ let n = self.port * 2; n }", "a: int = ${ let n: int = helper(3); return n; }",
+            "a: long = ${ let n: long = 5; n }", "a: int = ${ let n = 4; let m = n; m }",
+            "fn b(x: int) -> int {\n    // keep three\n    let n = max(\n        x * 2,\n        1\n    );\n"
+                    + "    return n;\n}\na: int = ${ root.b(2) }",
+            "a: int = ${ if self.port > 1 { let n = self.port; n } else { 2 } }",
+            "a: int = ${ match 1 { 1 => { let n = helper(1); n }, _ => 2 } }",
+            "a: int = ${ let n = if self.port > 1 { 3 } else { 4 }; n }",
+            "a: int = ${ if self.port < 1 { 1 }; let n = -self.port; n }",
+            "a = ${ let n: long = [1, 2][0]; n }",
+            "a = ${ let n: long = (1, 2).0; n }",
+            "a = ${ let n: long = [\"a\": 1][\"a\"]; n }",
+            "a = ${ let n: List<long> = [[1]][0]; n }",
+            "a = ${ let n: long = ([1, 2])[0]; n }",
+            "a = ${ let n: long = [max(1, 2)][0]; n }",
+            "a = ${ let n: float = [1.5][0]; n }",
+            "a = ${ let n: long = [1][0] + 1; n }",
+            "a = ${ let n: long = -[1][0]; n }",
+            "script { struct Pt { x: int } }\na = ${ let n: int = Pt { x: 1 }.x; n }",
+            // variables with a use in the middle of something
+            "a: int = ${ let n = self.port - 1; let m = 10 - n; m * n }",
+            "a: int = ${ let n = 7 - 2; let m = n - 1 - n; -n + m % n }",
+            "a: int = ${ let n = 2 > 1; let m = n && !n || n == true; if m { 1 } else { 2 } }",
+            "a: int = ${ let mut k = 1; let n = k + 1; k = 5; n * k }",
+            "a: int = ${ let mut k = 1; let n = 2; while k < 9 { k += n; }; let m = k; k = 0; m + k }",
+            "a: int = ${ let n = 10 / (self.port - 8080); if self.port > 1 { 3 } else { n } }",
+            "a: int = ${ let n = helper(2); let m = [n, 3]; m[0] + n }",
+            "a: int = ${ let n = 5; let f = |x: int| x * n; f(2) + { let n = 1; n } }",
+            "a: int = ${ let n: long = 5; let m: int? = 3; let k = n * 2; m ?? 1 }",
+            "script { struct Box { x: int } fn q(n: int) -> int { let x = n + 1; let b = Box { x }; b.x * x } }\n"
+                    + "a: int = ${ q(2) }",
+            "k = 1\na: int = ${ let n = self.k; let m = \"n is \\{n}\"; len(m) + n }",
+            // keys that give another number at each read, functions that are called by others, and what they do
+            DICE + "a: int = ${ let n = self.dice; n - n }",
+            DICE + "a: int = ${ let n = self.dice; let m = self.dice; n * 10 + m }",
+            DICE + "a: int = ${ let n = self.dice; self.k * 10 + n + 1 }",
+            DICE + "a: int = ${ let n = max(self.dice, 1); let m = self.k; m * 10 + n * 2 - self.dice }",
+            DICE + "a: int = ${ let n = self.dice; len(\"\\{n} \\{n}\") }",
+            DICE + "a: int = ${ let n = self.k; let m = self.dice; n + m + self.k }",
+            DICE + "a: int = ${ let n = [1].map(roll); n[0] - n[0] }",
+            DICE + "a: int = ${ let n = [1, 2].map(note); n[0] - n[1] }",
+            DICE + "a: int = ${ let g = |x: int| roll(x) + x; let n = [1].map(g); n[0] * 2 - n[0] }",
+            DICE + "a: int = ${ let n = Some(1).map(roll); (n ?? 0) * 10 - (n ?? 0) }",
+            DICE + "a: int = ${ let n = [1, 2].map(note); let m = note(3); m + n[0] }",
+            DICE + "a: int = ${ let n = note(1); let m = 2; let q = note(m); q + n + m }");
 
     /**
      * Where the line stands.
@@ -289,9 +350,19 @@ final class EditorFixesSweepTest {
     private static final String HINT_CODE = "XINI2801";
 
     /**
+     * The code of the hint at a redundant variable, which always has a change.
+     */
+    private static final String REDUNDANT_CODE = "XINI7206";
+
+    /**
      * A whole statement, behind the start of a block or another statement.
      */
     private static final Pattern STATEMENT = Pattern.compile("(?<=[{;]\\s{1,9})[^\\s;{}][^;{}]*;");
+
+    /**
+     * What stands in front of the name of a variable.
+     */
+    private static final Pattern VARIABLE = Pattern.compile("\\blet\\s+(?:mut\\s+)?(?=\\w)");
 
     /**
      * A name, but no word that is part of the language.
@@ -316,11 +387,16 @@ final class EditorFixesSweepTest {
         final List<Map<String, String>> alone = new ArrayList<>();
         for (int index = 0; index < FILES; index++) {
             // a key gets a value of its own only when no branch and none of a few open files can give it
-            final boolean isAlone = LINES.get(index % LINES.size()).contains(REQUIRED);
+            final String line = LINES.get(index % LINES.size());
+            final boolean isAlone = line.contains(REQUIRED);
+            final String header = pick(random, HEADERS);
+            final String block = pick(random, BLOCKS);
             final String text = "#xini 1.1\n#scripts allow\n#include 'lib.xini'\n#include 'base.xini'\n"
-                    + pick(random, HEADERS) + (isAlone ? "" : INACTIVE) + pick(random, BLOCKS)
+                    + header + (isAlone ? "" : INACTIVE)
+                    // what the program sees is only known of a file that loads
+                    + (line.startsWith(DICE) ? "" : block)
                     + "port = 8080\nid = " + index + "\n"
-                    + pick(random, PLACES).formatted(LINES.get(index % LINES.size()))
+                    + pick(random, PLACES).formatted(line)
                     + "[z]\n; keep last\nz = 1\n" + HINT;
             final String outer = "#xini 1.1\n#scripts allow\n" + (isAlone ? INACTIVE
                     : "#include 'a.xini'\n" + INACTIVE + pick(random, OUTER)) + "[last]\n" + HINT;
@@ -344,7 +420,7 @@ final class EditorFixesSweepTest {
                 "Move unit out of the script", "Add missing argument as ", "Remove last argument",
                 "Change type to ", "Remove arm that never runs", "Remove second ",
                 "Allow no value with ", "Declare variable with ", "Convert ", "Write value into the text",
-                "Write comment with ");
+                "Write comment with ", "Inline variable");
     }
 
     /**
@@ -449,7 +525,7 @@ final class EditorFixesSweepTest {
             assertThat(count(after.own(), repaired)).as("still there: %s", repaired)
                     .isLessThan(count(before.own(), repaired));
         }
-        if (action.title().startsWith("Remove ") && !action.title().startsWith("Remove '")) {
+        if (changesNoResult(action.title())) {
             // what only the removed text used is unused now
             assertThat(after.own().stream().filter(message -> !message.code().equals("XINI2801")
                     && count(after.own(), message) > count(before.own(), message))).as("new messages").isEmpty();
@@ -457,9 +533,15 @@ final class EditorFixesSweepTest {
                 // without the error in a removed function the file loads for the first time
                 assertThat(after.results()).as("what the scripts give").isEqualTo(before.results());
             }
-            assertThat(after.actions().stream().filter(one -> one.title().equals(action.title())).count())
-                    .as("the same fixes behind the change").isLessThan(before.actions().stream()
-                            .filter(one -> one.title().equals(action.title())).count());
+            if (action.title().equals("Inline variable")) {
+                // the value of the next variable can be redundant only now, but every change takes one away
+                assertThat(action.changed().split("\\blet\\b", -1)).as("the variables")
+                        .hasSize(before.text().split("\\blet\\b", -1).length - 1);
+            } else {
+                assertThat(after.actions().stream().filter(one -> one.title().equals(action.title())).count())
+                        .as("the same fixes behind the change").isLessThan(before.actions().stream()
+                                .filter(one -> one.title().equals(action.title())).count());
+            }
         }
         if (action.title().startsWith("Remove second ")) {
             assertThat(lost(before.text(), action.changed())).as("lost modifiers and types").isEmpty();
@@ -507,6 +589,16 @@ final class EditorFixesSweepTest {
             assertThat(action.changed().contains(note)).as("the comment `%s`", note).isEqualTo(
                     before.text().contains(note) && !isGone);
         }
+    }
+
+    /**
+     * Reports whether a change leaves what the scripts give as it is.
+     *
+     * @param title the title of the change
+     * @return whether it takes away what nothing uses, or puts a value in the place of its variable
+     */
+    private static boolean changesNoResult(@NotNull final String title) {
+        return title.startsWith("Remove ") && !title.startsWith("Remove '") || title.equals("Inline variable");
     }
 
     /**
@@ -614,8 +706,9 @@ final class EditorFixesSweepTest {
      * @param outer the messages of the including file
      * @param actions the quick fixes of the file; behind a change only where it removes something
      * @param values the values of the file, with those of the files it includes
-     * @param foreign the codes of the errors that only the editor shows
-     * @param results what the scripts give, or how they fail, by path; empty for a file that does not load
+     * @param foreign the codes of the errors that only the editor shows, and of a hint without its change
+     * @param results what the scripts give, or how they fail, and what they call in the program, by path; empty for a
+     *                file that does not load
      * @param names where the names of the file are declared, by where they stand
      * @author Erik Pförtner
      * @since 0.2.0
@@ -676,9 +769,16 @@ final class EditorFixesSweepTest {
             final List<EditorServer.Message> own = server.messages(folder + "/a.xini",
                     text.contains(INACTIVE) ? INACTIVE_CODE : HINT_CODE);
             // behind a change only the fixes of the same kind count, and only behind one that removes
-            final List<EditorServer.Action> actions = change != null && !change.getKey().title().startsWith("Remove ")
+            final List<EditorServer.Action> actions = change != null && !changesNoResult(change.getKey().title())
                     ? List.of() : new ArrayList<>(server.quickFixes(folder + "/a.xini", text));
+            final boolean isMissing = (change == null || changesNoResult(change.getKey().title()))
+                    && server.count(folder + "/a.xini", REDUNDANT_CODE) != actions.stream()
+                    .filter(action -> action.title().equals("Inline variable")).count();
             if (change == null) {
+                final Matcher variable = VARIABLE.matcher(text.substring(0, text.lastIndexOf("[z]")));
+                while (variable.find()) {
+                    actions.addAll(server.rewrites(folder + "/a.xini", text, variable.end(), variable.end()));
+                }
                 final Matcher statement = STATEMENT.matcher(text.substring(0, text.lastIndexOf("[z]")));
                 while (statement.find()) {
                     actions.addAll(server.rewrites(folder + "/a.xini", text, statement.start(), statement.end()));
@@ -697,14 +797,38 @@ final class EditorFixesSweepTest {
 
             final Set<String> foreign = own.stream().filter(EditorServer.Message::error).map(EditorServer.Message::code)
                     .collect(Collectors.toCollection(TreeSet::new));
-            final XiniLoadResult loaded = Xini.loader().scripts(ScriptMode.ALLOW).build()
+            final List<String> calls = Collections.synchronizedList(new ArrayList<>());
+            final XiniLoadResult loaded = Xini.loader().scripts(host(calls)).build()
                     .tryLoad(XiniSource.memory(XiniMemoryFiles.of(files), "a.xini"));
             for (final XiniDiagnostic known : loaded.diagnostics()) {
                 foreign.remove(known.code());
             }
+            if (isMissing) {
+                foreign.add(REDUNDANT_CODE + " without its change");
+            }
             final Map<String, String> values = values(files);
             return new Shown(text, own, above, actions, values, foreign, results(loaded.configOrNull(),
-                    values.keySet()), names);
+                    values.keySet(), calls), names);
+        }
+
+        /**
+         * Describes a program that writes down what the scripts call. Its function {@code next} gives another number at
+         * each call, {@code log} gives its argument back.
+         *
+         * @param calls receives the calls in their order
+         * @return the grants of the program
+         */
+        @NotNull
+        private static ScriptPolicy host(@NotNull final List<String> calls) {
+            final AtomicInteger next = new AtomicInteger();
+            final FunctionResultType number = FunctionResultType.of(XiniType.INT);
+            return ScriptPolicy.allow().function(HostSignature.of("next", number, XiniType.INT), call -> {
+                calls.add("next " + call.argument(0).text());
+                return HostResult.of(XiniValue.of(next.incrementAndGet()));
+            }).function(HostSignature.of("log", number, XiniType.INT), call -> {
+                calls.add("log " + call.argument(0).text());
+                return HostResult.of(call.argument(0));
+            }).build();
         }
 
         /**
@@ -723,18 +847,23 @@ final class EditorFixesSweepTest {
          *
          * @param config the loaded file, or {@code null}
          * @param paths the paths of its values
-         * @return the number or the kind of the failure by path
+         * @param calls the calls of the program, which grow while the scripts run
+         * @return the number or the kind of the failure by path, with the calls of its script in their order
          */
         @NotNull
         private static Map<String, String> results(@Nullable final XiniConfig config,
-                                                   @NotNull final Set<String> paths) {
+                                                   @NotNull final Set<String> paths,
+                                                   @NotNull final List<String> calls) {
             final Map<String, String> results = new TreeMap<>();
             for (final String path : config == null ? Set.<String>of() : paths) {
+                calls.clear();
+                String result;
                 try {
-                    results.put(path, String.valueOf(config.getInt(path)));
+                    result = String.valueOf(config.getInt(path));
                 } catch (final XiniException failure) {
-                    results.put(path, failure.getClass().getSimpleName() + ' ' + failure.code());
+                    result = failure.getClass().getSimpleName() + ' ' + failure.code();
                 }
+                results.put(path, result + ' ' + calls);
             }
             return results;
         }

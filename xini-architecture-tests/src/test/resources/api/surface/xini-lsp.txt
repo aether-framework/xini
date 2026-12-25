@@ -21,6 +21,7 @@ experimental public enum de.splatgames.aether.xini.lsp.diagnostic.XiniLspCodes i
     constant LIBRARY_SOURCE_PROBLEM
     constant LIBRARY_LINK_UNRESOLVED
     constant ALSO_IN_PRELUDE
+    constant REDUNDANT_VARIABLE
     public method lint(): @Nullable de.splatgames.aether.nodes.diagnostic.code.LintInfo
     public method space(): de.splatgames.aether.nodes.diagnostic.code.CodeSpace
     public method spec(): de.splatgames.aether.nodes.diagnostic.code.CodeSpec

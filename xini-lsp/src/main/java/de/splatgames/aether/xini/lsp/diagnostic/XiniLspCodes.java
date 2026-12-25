@@ -30,10 +30,10 @@ import java.util.Objects;
 /**
  * Declares the diagnostics the XINI language server adds to those of the model.
  *
- * <p>Identifiers, severities, summaries and message templates are stable API. The first three messages are editor
- * presentation, not findings about the file: a library load of the same file never reports them. The only source text
- * one quotes is the name that {@link #UNUSED_NAME} greys. The last two are reported for the source files of the
- * standard library only; their messages name a declaration or a link of such a file.
+ * <p>Identifiers, severities, summaries and message templates are stable API. Most are editor
+ * presentation, not findings about the file: a library load of the same file never reports them, and the only source
+ * text they quote is a name. {@link #LIBRARY_SOURCE_PROBLEM} and {@link #LIBRARY_LINK_UNRESOLVED} are reported for the
+ * source files of the standard library only; their messages name a declaration or a link of such a file.
  *
  * <h2>Thread safety</h2>
  * Enum constants and declaration metadata are immutable and thread-safe.
@@ -93,7 +93,16 @@ public enum XiniLspCodes implements CodeDeclaration {
      */
     ALSO_IN_PRELUDE(CodeSpec.of("XINI7205", Severity.HINT,
             "name that the standard library has too",
-            "{name} is also in {prelude} since XINI {version}; {path} is the one of the library"));
+            "{name} is also in {prelude} since XINI {version}; {path} is the one of the library")),
+
+    /**
+     * Tells at a local variable that the only thing done with it is to hand its value back in the next statement.
+     *
+     * @since 0.2.0
+     */
+    REDUNDANT_VARIABLE(CodeSpec.of("XINI7206", Severity.HINT,
+            "redundant local variable",
+            "local variable {name} is redundant"));
 
     /**
      * Immutable declaration metadata.

@@ -26,6 +26,7 @@ import com.intellij.codeInsight.intention.impl.ShowIntentionActionsHandler;
 import com.intellij.codeInsight.generation.surroundWith.SurroundWithHandler;
 import com.intellij.ide.DataManager;
 import com.intellij.lang.annotation.HighlightSeverity;
+import com.intellij.openapi.actionSystem.ActionManager;
 import com.intellij.openapi.actionSystem.ActionPlaces;
 import com.intellij.openapi.actionSystem.ActionUiKind;
 import com.intellij.openapi.actionSystem.AnAction;
@@ -148,6 +149,7 @@ final class QuickFixChecks {
         this.checkFixes();
         this.checkSelected();
         this.checkSurround();
+        this.checkInline();
         this.checkPlaces();
         this.checkLists();
         this.checkEditInBetween();
@@ -242,6 +244,35 @@ final class QuickFixChecks {
             this.expectText(editor, title + " adds its text", HEAD + written[1]);
             this.check.expect(title + " selects its value", LibraryIdeCheck.await(WAIT,
                     () -> written[2].equals(selected(editor))), selected(editor));
+        }
+    }
+
+    /**
+     * Checks that the value of a variable takes the place of its use, from the list and from Refactor | Inline.
+     *
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkInline() throws Exception {
+        final String title = "Inline variable";
+        final String before = HEAD + "script {\n    fn f(n: int) -> int {\n        let twice = n + n;\n"
+                + "        twice * 3\n    }\n}\n";
+        final String after = HEAD + "script {\n    fn f(n: int) -> int {\n        (n + n) * 3\n    }\n}\n";
+        final int name = before.indexOf("twice");
+        for (final String way : List.of("the list", "Refactor | Inline")) {
+            // A file of its own for each, for the same reason as in checkSurround().
+            final Editor editor = this.open(way.equals("the list") ? "inline.xini" : "inline-menu.xini", "|" + before);
+            this.select(editor, name, name);
+            this.check.expect("the list offers at a variable: " + title,
+                    LibraryIdeCheck.await(WAIT, () -> this.titles(editor).contains(title)), this.titles(editor));
+            if (way.equals("the list")) {
+                this.accept(editor, title);
+            } else {
+                RenameChecks.run(this.check, this.project, editor, "Inline", () -> { });
+            }
+            this.expectText(editor, way + " writes the value at the use", after);
+            ApplicationManager.getApplication().invokeAndWait(() -> UndoManager.getInstance(this.project)
+                    .undo(FileEditorManager.getInstance(this.project).getSelectedEditor()));
+            this.expectText(editor, "the change of " + way + " is taken back in one step", before);
         }
     }
 

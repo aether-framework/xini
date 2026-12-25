@@ -128,9 +128,10 @@ final class SurroundActions {
      *
      * @param proof the load of the request
      * @return the root, or {@code null} for a file that could not be loaded or runs no scripts
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @Nullable
-    private static SyntaxNode root(@NotNull final ChangeProof proof) {
+    static SyntaxNode root(@NotNull final ChangeProof proof) {
         final XiniEditorLoad load = proof.load();
         final XiniDocument document = load.isLoaded() ? load.graph().root() : null;
         final SyntaxTree tree = document == null ? null

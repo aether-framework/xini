@@ -106,7 +106,7 @@
             </tr>
         </table>
         <p>These features show the value of a <code>secret</code> key, because the open file shows it too.</p>
-        <p>The diagnostics differ from a library load in five ways:</p>
+        <p>The diagnostics differ from a library load in six ways:</p>
         <list>
             <li>Undefined symbols (<code>XINI1721</code>) and host-grant findings (<code>XINI2610</code> to
                 <code>XINI2613</code>) are not shown.</li>
@@ -114,6 +114,8 @@
                 <a href="mark-a-value-as-secret.topic">secret</a>.</li>
             <li>A branch not taken is greyed with <code>XINI7200</code>.</li>
             <li>A function, constant, type, import or parameter that nothing uses is greyed with <code>XINI7202</code>.</li>
+            <li>A local variable whose value only goes back in the next statement gets the hint <code>XINI7206</code>,
+                with the fix <control>Inline variable</control>.</li>
             <li>After 1000 diagnostics, <code>XINI7201</code> counts the rest.</li>
         </list>
         <p>A <path>.xini</path> file is read as XINI. A <path>.ini</path> file is read at the INI
@@ -134,6 +136,11 @@
             <li>A file at the INI level has no quick fixes.</li>
             <li>For selected statements of a script, <control>Surround with 'if'</control> has the kind
                 <code>refactor.rewrite</code>. Its condition is <code>todo()</code> until you write one.</li>
+            <li>At the name behind <code>let</code>, <control>Inline variable</control> writes the value at every use and
+                has the kind <code>refactor.inline</code>. It is not offered when the value calls a function of your
+                own or gives one to another function, or when something it reads changes before the last use. A value
+                that reads a key with a script moves only to a single use, because the next read can give another
+                result. When two expressions of the script fail, another one can be the first afterwards.</li>
         </list>
     </chapter>
     <chapter title="Find every use of a name" id="find-usages">
