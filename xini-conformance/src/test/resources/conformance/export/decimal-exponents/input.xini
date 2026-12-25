@@ -1,0 +1,7 @@
+#xini 1
+huge: decimal = 1e999999999
+tiny: decimal = -12.50e-999999998
+round: decimal = 1e3
+price: decimal = 2.50
+small: decimal = 0.001
+list: List<decimal> = [12.50e30, 1]

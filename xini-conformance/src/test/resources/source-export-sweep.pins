@@ -52,6 +52,8 @@ refused script/evaluation/files/membership-read	XINI4106 read of a section
 refused script/files/crlf-bom	XINI4106 function _, which a flattened export does not carry
 refused script/files/mode-deny	XINI4102
 refused script/files/run-host	XINI4106 host function _, which a file declares with an _
+refused script/files/same-type-names-fewer-fields-first	XINI4106 function _, which a flattened export does not carry
+refused script/files/same-type-names-more-fields-first	XINI4106 function _, which a flattened export does not carry
 refused script/host/files/capabilities-denied	XINI4106 capability call _, which a file declares with _
 refused script/host/files/echo-values	XINI4106 host function _, which a file declares with an _
 refused script/host/files/extern-match	XINI4106 host function _, which a file declares with an _
@@ -154,4 +156,4 @@ skipped platform-or-forced-level 9
 undecided limits/max-file-bytes/at-limit
 undecided limits/max-nesting/at-limit
 undecided limits/max-tokens/at-limit
-written 567
+written 568

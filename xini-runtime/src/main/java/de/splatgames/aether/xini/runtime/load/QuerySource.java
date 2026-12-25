@@ -50,7 +50,9 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -89,10 +91,10 @@ final class QuerySource implements CompileSource {
     private final Map<XiniSymbol.Item, Object> carriers = new HashMap<>();
 
     /**
-     * Layouts by declared name, set once before the first compilation.
+     * Layouts by declaration, in the order of the files, set once before the first compilation.
      */
     @NotNull
-    private Map<String, VariantTypes.Layout> layouts = Map.of();
+    private Map<XiniSymbol.Item, Declared> layouts = Map.of();
 
     /**
      * Where queries are read from, or {@code null} while no compilation runs.
@@ -163,39 +165,38 @@ final class QuerySource implements CompileSource {
     }
 
     /**
-     * Reads the layouts of every struct and enum of the analysed files of the load, the first declaration of a name
-     * in file order winning, as the lookup by name that compiled code keeps.
+     * Reads the layouts of every struct and enum of the analysed files of the load.
+     *
+     * <p>They are kept by declaration, because two files may declare different types of one name.
      *
      * @param queries evaluator, called outside every provider
      */
     void readLayouts(@NotNull final QueryEvaluator queries) {
         final TypeTable table = queries.get(XiniScriptQueries.TYPE_TABLE, this.load);
-        final Map<String, VariantTypes.Layout> found = new HashMap<>();
+        final Map<XiniSymbol.Item, Declared> found = new LinkedHashMap<>();
         for (final ResourceId file : queries.get(XiniScriptQueries.SCOPES, this.load).analysedFiles()) {
             final ScriptItems items = queries.get(XiniScriptQueries.SCRIPT_ITEMS, new FileKey(this.load, file));
             for (final ScriptItems.Declaration declaration : items.declarations()) {
                 final XiniSymbol.Item symbol = declaration.symbol();
-                if (!declaration.isAccepted() || found.containsKey(symbol.name().text())) {
-                    continue;
-                }
-                final TypeTable.StructType struct = table.struct(symbol);
-                final TypeTable.EnumType choice = struct == null ? table.enumType(symbol) : null;
-                if (struct != null) {
-                    final VariantTypes.Layout layout = layout(true, 0, struct.fields());
-                    if (layout != null) {
-                        found.put(symbol.name().text(), layout);
-                    }
-                } else if (choice != null) {
-                    for (int tag = 0; tag < choice.variants().size(); tag++) {
-                        final VariantTypes.Layout layout = layout(false, tag, choice.variants().get(tag).fields());
-                        if (layout != null) {
-                            found.put(symbol.name().text() + "::" + choice.variants().get(tag).name(), layout);
-                        }
-                    }
+                if (declaration.isAccepted() && (table.struct(symbol) != null || table.enumType(symbol) != null)) {
+                    found.put(symbol, new Declared(symbol.name().text()));
                 }
             }
         }
-        this.layouts = Map.copyOf(found);
+        // a field may name any type, its own included, so all of them exist before the first is filled
+        for (final Map.Entry<XiniSymbol.Item, Declared> entry : found.entrySet()) {
+            final TypeTable.StructType struct = table.struct(entry.getKey());
+            if (struct != null) {
+                entry.getValue().add(entry.getKey().name().text(), true, 0, struct.fields(), found);
+                continue;
+            }
+            final List<TypeTable.Variant> variants = Objects.requireNonNull(table.enumType(entry.getKey()),
+                    "enumType").variants();
+            for (int tag = 0; tag < variants.size(); tag++) {
+                entry.getValue().add(variants.get(tag).name(), false, tag, variants.get(tag).fields(), found);
+            }
+        }
+        this.layouts = Collections.unmodifiableMap(found);
     }
 
     /**
@@ -335,18 +336,38 @@ final class QuerySource implements CompileSource {
     }
 
     /**
-     * Returns the layouts read before the first compilation.
+     * Returns the layouts read before the first compilation, by the name of the type.
+     *
+     * <p>Where several files declare a type of one name, the first in the order of the files answers. The backend asks
+     * {@link #variants(CheckType)} instead, which knows the declaration.
      *
      * @return immutable lookup by declared name
      */
     @NotNull
     @Override
     public VariantTypes variants() {
-        final Map<String, VariantTypes.Layout> table = this.layouts;
+        final Map<XiniSymbol.Item, Declared> table = this.layouts;
         return (type, variant) -> {
-            final VariantTypes.Layout struct = table.get(type.name());
-            return struct != null && struct.isStruct() ? struct : table.get(type.name() + "::" + variant);
+            for (final Declared declared : table.values()) {
+                if (declared.name.equals(type.name())) {
+                    return declared.layout(type, variant);
+                }
+            }
+            return null;
         };
+    }
+
+    /**
+     * Returns the layouts of the declaration a type names, read before the first compilation.
+     *
+     * @param type type of a value
+     * @return immutable lookup for this type, which knows no layout if the type names no struct and no enum of the load
+     * @since 0.2.0
+     */
+    @NotNull
+    @Override
+    public VariantTypes variants(@NotNull final CheckType type) {
+        return resolver(type, this.layouts);
     }
 
     /**
@@ -376,25 +397,116 @@ final class QuerySource implements CompileSource {
     }
 
     /**
-     * Converts the fields of a declared type into a layout.
+     * Finds the layouts of the one declaration a type names.
      *
-     * @param struct whether the type is a struct
-     * @param tag number of the variant, zero for a struct
-     * @param fields the fields
-     * @return the layout, or {@code null} if a field has a type no configuration value has
+     * <p>A key type names at most one: an optional type and a list have one argument, and the keys of a map are
+     * strings.
+     *
+     * @param type type of a value
+     * @param table layouts by declaration
+     * @return the layouts, or {@link VariantTypes#NONE} if the type names no struct and no enum of the table
      */
-    @Nullable
-    private static VariantTypes.Layout layout(final boolean struct, final int tag,
-                                              @NotNull final List<TypeTable.Field> fields) {
-        final List<XiniType> types = new ArrayList<>(fields.size());
-        for (final TypeTable.Field field : fields) {
-            final XiniType type = field.type().toKeyType();
-            if (type == null || type.isOptional()) {
-                return null;
-            }
-            types.add(type);
+    @NotNull
+    private static VariantTypes resolver(@NotNull final CheckType type,
+                                         @NotNull final Map<XiniSymbol.Item, Declared> table) {
+        CheckType leaf = type;
+        while (leaf.form() == CheckType.Form.LIST || leaf.form() == CheckType.Form.MAP
+                || leaf.form() == CheckType.Form.OPTIONAL) {
+            leaf = leaf.arguments().getLast();
         }
-        return new VariantTypes.Layout(struct, tag, types);
+        final Declared declared = leaf.declaration() == null ? null : table.get(leaf.declaration());
+        return declared == null ? VariantTypes.NONE : declared;
+    }
+
+    /**
+     * Layouts of one struct or enum, with the ones of the types its fields name.
+     *
+     * <p>Filled while the layouts are read and never changed after that.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private static final class Declared implements VariantTypes {
+
+        /**
+         * Name of the type as declared.
+         */
+        @NotNull
+        private final String name;
+
+        /**
+         * Layouts by the name of the variant, of a struct by its own name.
+         */
+        @NotNull
+        private final Map<String, Layout> variants = new HashMap<>();
+
+        /**
+         * Layouts of the types of the fields, by the same names.
+         */
+        @NotNull
+        private final Map<String, List<VariantTypes>> fields = new HashMap<>();
+
+        /**
+         * Creates the layouts of a type without a variant.
+         *
+         * @param name name of the type as declared
+         */
+        private Declared(@NotNull final String name) {
+            this.name = name;
+        }
+
+        /**
+         * Adds a variant, unless one of its fields has a type no configuration value has.
+         *
+         * @param variant name of the variant, or of the struct
+         * @param struct whether the type is a struct
+         * @param tag number of the variant, zero for a struct
+         * @param declared the fields
+         * @param table layouts of all types, possibly not filled yet
+         */
+        private void add(@NotNull final String variant, final boolean struct, final int tag,
+                         @NotNull final List<TypeTable.Field> declared,
+                         @NotNull final Map<XiniSymbol.Item, Declared> table) {
+            final List<XiniType> types = new ArrayList<>(declared.size());
+            final List<VariantTypes> resolvers = new ArrayList<>(declared.size());
+            for (final TypeTable.Field field : declared) {
+                final XiniType type = field.type().toKeyType();
+                if (type == null || type.isOptional()) {
+                    return;
+                }
+                types.add(type);
+                resolvers.add(resolver(field.type(), table));
+            }
+            this.variants.put(variant, new Layout(struct, tag, types));
+            this.fields.put(variant, List.copyOf(resolvers));
+        }
+
+        /**
+         * Returns the layout of a variant of this type.
+         *
+         * @param declared declared type of the value
+         * @param variant name of the variant, or of the struct
+         * @return its layout, or {@code null} for another type or variant
+         */
+        @Nullable
+        @Override
+        public Layout layout(@NotNull final XiniType declared, @NotNull final String variant) {
+            return declared.name().equals(this.name) ? this.variants.get(variant) : null;
+        }
+
+        /**
+         * Returns the layouts of the type a field names.
+         *
+         * @param declared declared type of the value
+         * @param variant name of the variant, or of the struct
+         * @param index number of the field
+         * @return the layouts, the same object every time
+         */
+        @NotNull
+        @Override
+        public VariantTypes field(@NotNull final XiniType declared, @NotNull final String variant, final int index) {
+            return Objects.requireNonNull(this.fields.get(variant), "fields").get(index);
+        }
     }
 
     /**

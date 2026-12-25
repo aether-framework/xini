@@ -1,0 +1,19 @@
+#xini 1.1
+#include 'second.xini'
+#include 'first.xini'
+#scripts allow
+script {
+    struct P { p: second::P, x: string }
+    fn own() -> P = P { p: second::p(), x: "own" };
+}
+[t]
+p1 = ${ first::p() }
+p2 = ${ second::p() }
+p3 = ${ own() }
+q1 = ${ first::q() }
+q2 = ${ second::q() }
+b1 = ${ first::b() }
+b2 = ${ second::b() }
+list = ${ [second::p()] }
+map = ${ ["k": first::p()] }
+y = ${ self.p2.y + self.p3.p.y + self.q2.p.y + self.list[0].y }

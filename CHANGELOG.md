@@ -362,6 +362,21 @@ change what is marked experimental; each such change is listed here with the ste
   throws a `XiniTypeException` with `XINI5006` instead of an `IllegalArgumentException`.
 - The editors showed a mistake of an included file twice while the including file was open, once with a second
   "is included from here".
+- Two files of a load may each declare a `struct` or `enum` of one name. Reading a value of the type that came second
+  ended in the internal error `XINI3026` when their fields differed, and a host function that took or returned such a
+  type failed with `XINI3018`. Each value now has the fields of its own type, whatever the order of the includes.
+- `function(path).call(...)` accepts the name of an enum constant as text, also in a field of a record, when the enum
+  is declared in another file than the function.
+- A duration in a script with its units in the wrong order, a unit twice or a fraction before the last amount, such as
+  `${ 30min1h }`, `${ 1h1h }` or `${ 1.5h1min }`, is the error `XINI2324` when the file loads, as it already was for a
+  quantity. It loaded before and ended in the internal error `XINI3026` when the key was read. The message says how to
+  write it, for quantities too. A size with two amounts, such as `${ 1MB1KB }`, is `XINI2324` instead of `XINI2211`,
+  which claimed that `MB` was no unit.
+- A decimal with a large exponent, such as `a: decimal = 1e999999999`, is written with an exponent when it is exported
+  as flattened XINI or saved. It was written with all its zeros, which ended in an exception that was no
+  `XiniException` or used up the memory. Saving a decimal such as `1E+3` into a XINI file, which ended in the internal
+  error `XINI4038`, works as well, and an exported decimal keeps its scale: `1e3` is written as `1E+3`, not as `1000`.
+  A plain INI file still gets a whole decimal such as `1E+18` with all its digits, as long as it fits `u64`.
 
 ### 🔄 Changed
 
