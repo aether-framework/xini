@@ -470,15 +470,15 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         final Path shared = Files.writeString(xini.resolve("config/shared.xini"), SHARED);
         final Path reader = Files.writeString(xini.resolve("config/reader.xini"), READER);
         final Path typed = Files.writeString(xini.resolve("config/typed.xini"), TYPED);
-        final Path prelude = Files.createDirectories(xini.resolve("sources/prelude"));
+        final Path module = Files.createDirectories(xini.resolve("sources/clock"));
         Files.writeString(xini.resolve("sources/.xini-library"), "");
-        Files.writeString(prelude.resolve("module.xini"),
+        Files.writeString(module.resolve("module.xini"),
                 "#xini 1.1\n#![stable(version = \"1.0\")]\n//! The module.\n");
-        final Path part = Files.writeString(prelude.resolve("part.xini"),
+        final Path part = Files.writeString(module.resolve("part.xini"),
                 "#xini 1.1\n//! One part.\nscript {\n    /// A function.\n    pub fn f() -> int;\n}\n");
         // The project of XINI itself contains the sources of the library; they are files like any other.
-        final List<Path> sources = List.of(xini.resolve("xini-model/src/main/stdlib/capability/clock.xini"),
-                xini.resolve("xini-library/clock.xini"));
+        final List<Path> sources = List.of(xini.resolve("xini-model/src/main/stdlib/clock/time.xini"),
+                xini.resolve("xini-library/clock/time.xini"));
         for (final Path source : sources) {
             Files.createDirectories(source.getParent());
             Files.writeString(source, CLOCK);
@@ -713,8 +713,9 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         }
         say("looked at " + counts[0] + " texts with " + counts[1] + " references in " + root.getUrl());
         this.expect("every library text is found, read-only, coloured and linked",
-                counts[0] == 32 && counts[1] > 0 && problems.isEmpty(), problems);
-        for (final String unknown : List.of("xini:nothing", "xini:prelude", "xini:../modules", "xini:CLOCK")) {
+                counts[0] == 35 && counts[1] > 0 && problems.isEmpty(), problems);
+        for (final String unknown : List.of("xini:nothing", "xini:prelude", "xini:clock", "xini:../modules",
+                "xini:CLOCK/time")) {
             this.expect("an unknown address has no file", client.getDescriptor().findFileByUri(unknown) == null,
                     unknown);
         }
@@ -799,12 +800,15 @@ public final class LibraryIdeCheck implements ApplicationStarter {
             }
             final List<String> texts = rendered(project, openEditor(project, file), file);
             count += texts.size();
-            if (texts.isEmpty() || texts.stream().anyMatch(text -> text.contains("///") || text.contains("//!"))) {
+            // The comment of a file has the version that stands in the module.xini of its folder.
+            if (texts.isEmpty() || !texts.getFirst().contains("XINI 1.0")
+                    || texts.stream().anyMatch(text -> text.contains("///") || text.contains("//!"))) {
                 problems.add(file.getPath() + " " + texts);
             }
         }
         say("rendered " + count + " comments of the library");
-        this.expect("every library text has rendered comments", count > 200 && problems.isEmpty(), problems);
+        this.expect("every library text has rendered comments and its version",
+                count > 200 && problems.isEmpty(), problems);
 
         final Editor editor = openEditor(project, list);
         final List<String> texts = rendered(project, editor, list);
@@ -903,7 +907,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
 
         final VirtualFile source = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(part);
         final List<String> library = rendered(project, openEditor(project, source), source);
-        this.expect("a source of the prelude takes the version of its module for the file only",
+        this.expect("a source of the library takes the version of its module for the file only",
                 library.size() == 2 && library.getFirst().contains("XINI 1.0")
                         && !library.getLast().contains("Since:"), library);
     }

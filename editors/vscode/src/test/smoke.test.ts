@@ -467,7 +467,7 @@ test('initialize, diagnostics, semantic tokens, library texts, shutdown, and exi
             equal(reply.error, undefined);
             return reply.result;
         });
-        match(await libraryText('xini:clock', connect), /^#xini 1\.1\n#module xini\.clock\n/);
+        match(await libraryText('xini:clock/time', connect), /^#xini 1\.1\n#module xini\.clock\n/);
         match(await libraryText('xini:prelude/collections/list', connect), /\n#module xini\.prelude\n/);
         equal(await libraryText('xini:nothing', connect),
             '; xini:nothing\n; The library of the running XINI language server has no text with this address.\n');

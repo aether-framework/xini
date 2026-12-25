@@ -116,7 +116,8 @@ final class XiniDiagnosticsTest {
     @DisplayName("a library text has no findings and including one reports what a load would report")
     void libraryTextsHaveNoFindings() {
         final FileLoader loader = LibraryDocuments.over(new MapFileLoader());
-        try (XiniAnalysis fixture = XiniAnalysis.open("xini:clock", BROKEN, XiniLanguageFeatures.create(), loader)) {
+        try (XiniAnalysis fixture = XiniAnalysis.open("xini:clock/time", BROKEN,
+                XiniLanguageFeatures.create(), loader)) {
             assertThat(diagnostics(fixture)).isEmpty();
         }
         for (final FileLoader each : List.of(loader, new MapFileLoader())) {

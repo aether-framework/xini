@@ -133,9 +133,9 @@ change what is marked experimental; each such change is listed here with the ste
   with its own icon beside the comment, *Toggle Rendered View* and the setting *Render documentation comments*. Tags
   such as `@param`, `@author` and `@since` become sections, and names in the library lead to their declarations.
 - In files with `#xini 1.1`, hovering a documented key, section, unit, function or `#define` shows its `///` text with
-  `@author` and `@since`, and hovering the name of a module shows the `//!` text of the file. IntelliJ IDEA has the
-  rendered view for both. Only web and mail addresses become links, and an image is shown
-  as a link.
+  `@author` and `@since`, and hovering the name of a module, `xini.prelude` included, shows the `//!` text of
+  its file. IntelliJ IDEA has the rendered view for both. Only web and mail addresses become links, and an image is
+  shown as a link.
 - Documentation comments have the colour of documentation. IntelliJ IDEA has the entry *Documentation comment* for them
   under *Color Scheme | XINI*.
 - The documentation of a name begins with the module, section, type or script that holds it and its declaration in the

@@ -87,7 +87,7 @@ final class LibrarySourceTreeTest {
      * Address of the source file about the clock.
      */
     @NotNull
-    private static final String CLOCK = ROOT + "capability/clock.xini";
+    private static final String CLOCK = ROOT + "clock/time.xini";
 
     /**
      * A declared name.
@@ -103,10 +103,10 @@ final class LibrarySourceTreeTest {
         try (Stream<Path> walk = Files.walk(TREE.toRealPath())) {
             files = walk.filter(path -> path.toString().endsWith(".xini")).sorted().toList();
         }
-        assertThat(files).hasSize(32);
+        assertThat(files).hasSize(35);
         for (final Path file : files) {
             final String relative = TREE.toRealPath().relativize(file).toString().replace('\\', '/');
-            final String name = "xini:" + relative.replace("capability/", "").replace(".xini", "");
+            final String name = "xini:" + relative.replace(".xini", "");
             final String text = text(name);
             assertThat(Files.readString(file)).as(relative).isEqualTo(text);
             try (XiniAnalysis source = XiniAnalysis.open(file.toUri().toString(), text,
@@ -134,7 +134,7 @@ final class LibrarySourceTreeTest {
     @Test
     @DisplayName("a mistake in a source file is an error")
     void mistakesAreErrors() {
-        final String clock = text("xini:clock");
+        final String clock = text("xini:clock/time");
         for (final String broken : List.of(clock.replace("pub fn now()", "pub fn now("),
                 clock.replace("#[intrinsic]\n    pub fn now", "#[intrinsic\n    pub fn now"),
                 clock.replace("#[intrinsic]\n    pub fn now", "#[stable(version = 1.1)]\n    pub fn now"))) {
@@ -227,10 +227,10 @@ final class LibrarySourceTreeTest {
     @Test
     @DisplayName("the marker counts in a session that starts with it, and a session without it keeps the error")
     void markerCountsFromTheStartOfASession() {
-        try (XiniAnalysis fixture = open(CLOCK, text("xini:clock"), new MapFileLoader())) {
+        try (XiniAnalysis fixture = open(CLOCK, text("xini:clock/time"), new MapFileLoader())) {
             assertThat(codes(fixture)).contains("ERROR XINI1501");
         }
-        try (XiniAnalysis fixture = open(CLOCK, text("xini:clock"), tree())) {
+        try (XiniAnalysis fixture = open(CLOCK, text("xini:clock/time"), tree())) {
             assertThat(codes(fixture)).isEmpty();
         }
     }
@@ -301,7 +301,7 @@ final class LibrarySourceTreeTest {
         final MapFileLoader files = new MapFileLoader().put(ROOT + ".xini-library", "");
         for (final LibraryPart part : LibraryTexts.parts()) {
             final String name = part.resource().canonical().substring("xini:".length());
-            files.put(ROOT + (name.contains("/") ? "" : "capability/") + name + ".xini", part.text());
+            files.put(ROOT + name + ".xini", part.text());
         }
         return files;
     }

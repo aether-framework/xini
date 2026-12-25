@@ -155,15 +155,15 @@ final class XiniServerTest {
             client.initialize(ClientCapabilityPresets.vscodeLike());
 
             final LspTextDocumentItem item = LspTextDocumentItem.CODEC.decode(client.request("xini/libraryText",
-                    LspTextDocumentIdentifier.CODEC.encode(new LspTextDocumentIdentifier("xini:clock"))));
-            assertThat(item.uri()).isEqualTo("xini:clock");
+                    LspTextDocumentIdentifier.CODEC.encode(new LspTextDocumentIdentifier("xini:clock/time"))));
+            assertThat(item.uri()).isEqualTo("xini:clock/time");
             assertThat(item.languageId()).isEqualTo("xini");
             assertThat(item.version()).isZero();
             assertThat(item.text()).startsWith("#xini 1.1\n#module xini.clock\n").contains("pub fn now()");
-            assertThat(libraryText(client, "XINI:clock")).contains("#module xini.clock");
+            assertThat(libraryText(client, "XINI:clock/module")).contains("#module xini.clock");
 
-            for (final String address : List.of("xini:nothing", "xini:", "xini:prelude/../clock", URI, "", "no uri",
-                    "%", "file://[", "untitled:Untitled-1")) {
+            for (final String address : List.of("xini:nothing", "xini:", "xini:clock", "xini:prelude/../clock/time",
+                    URI, "", "no uri", "%", "file://[", "untitled:Untitled-1")) {
                 assertThat(libraryText(client, address)).as(address).isEqualTo("null");
             }
             assertThat(client.shutdownAndExit()).isZero();

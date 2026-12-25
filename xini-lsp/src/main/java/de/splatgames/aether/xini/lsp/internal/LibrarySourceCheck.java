@@ -202,7 +202,7 @@ final class LibrarySourceCheck {
      * Names the module that a text belongs to.
      *
      * @param source address of the text in the library, such as {@code xini:prelude/collections/list}
-     * @return {@code prelude}, or the name of a single-file module; empty for another address
+     * @return the folder of the module, such as {@code prelude}; empty for another address
      */
     @NotNull
     static String moduleOf(@NotNull final ResourceId source) {

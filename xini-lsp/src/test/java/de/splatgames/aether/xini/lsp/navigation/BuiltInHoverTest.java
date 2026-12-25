@@ -136,6 +136,36 @@ final class BuiltInHoverTest {
     }
 
     @Test
+    @DisplayName("the prelude shows the documentation of its first file in a path, a use declaration and a type")
+    void preludeShowsItsFile() {
+        final String page = "xini:prelude\n\n```xini\n#module xini.prelude\n```\n\n---\n\n"
+                + "Everything that a script has without a `use`.\n\n";
+        for (final String line : List.of("a = ${ xini.prelude::max(1, 2) }",
+                "script { use xini.prelude::max as larger; }",
+                "a: xini.prelude::List<int> = [1]")) {
+            final String text = "#xini 1.1\n#scripts allow\n" + line + "\n";
+            try (XiniAnalysis fixture = open(text)) {
+                final Hover hover = hover(fixture, text.indexOf("prelude") + 1);
+                assertThat(hover).as(line).isNotNull();
+                assertThat(slice(text, hover.range())).as(line).isEqualTo("prelude");
+                assertThat(hover.contents().value()).as(line).startsWith(page).endsWith("\n\n*Since XINI 1.0*");
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("a module of a file that is named like the prelude keeps its own page")
+    void ownPreludeStaysItsOwn() {
+        final String text = "#xini 1.1\n#module prelude\n#scripts allow\n"
+                + "script { pub fn f() -> int = 1; fn g() -> int = prelude::f(); }\n";
+        try (XiniAnalysis fixture = open(text)) {
+            final Hover hover = hover(fixture, text.indexOf("prelude::f") + 1);
+            assertThat(hover == null ? "" : hover.contents().value()).doesNotContain("xini.prelude")
+                    .doesNotContain("Everything that a script has");
+        }
+    }
+
+    @Test
     @DisplayName("a key whose value a script computes says so")
     void keyOfAScript() {
         final String text = "#xini 1\n#scripts allow\na = ${ max(1, 2) }\n";

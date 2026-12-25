@@ -302,7 +302,7 @@ final class XiniInlayHintsTest {
             assertThat(marked(analysis, ini, TextRange.of(0, ini.length()))).isEqualTo(ini);
         }
         final String library = HEAD + "script { fn f(a: int, b: int) -> int { let c = f(1, 2); c } }\n";
-        try (XiniAnalysis analysis = XiniAnalysis.open("xini:clock", library)) {
+        try (XiniAnalysis analysis = XiniAnalysis.open("xini:clock/time", library)) {
             assertThat(marked(analysis, library, TextRange.of(0, library.length()))).isEqualTo(library);
         }
     }

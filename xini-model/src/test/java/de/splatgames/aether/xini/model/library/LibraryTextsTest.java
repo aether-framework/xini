@@ -43,8 +43,10 @@ class LibraryTextsTest {
     void ordersTheParts() {
         assertThat(LibraryTexts.parts()).extracting(part -> part.module() + " " + part.resource().canonical())
                 .containsExactly(
-                        "clock xini:clock",
-                        "env xini:env",
+                        "clock xini:clock/module",
+                        "clock xini:clock/time",
+                        "env xini:env/module",
+                        "env xini:env/variables",
                         "prelude xini:prelude/module",
                         "prelude xini:prelude/collections/list",
                         "prelude xini:prelude/collections/map",
@@ -74,7 +76,8 @@ class LibraryTextsTest {
                         "prelude xini:prelude/text/path",
                         "prelude xini:prelude/text/string",
                         "prelude xini:prelude/text/uri",
-                        "random xini:random");
+                        "random xini:random/module",
+                        "random xini:random/numbers");
     }
 
     @Test

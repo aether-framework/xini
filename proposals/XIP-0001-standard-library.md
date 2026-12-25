@@ -224,10 +224,10 @@ and nobody has to know which file declares it.
 
 - **Parts.** The files of a module are its **parts**. A part is named by its path in the module's folder without the
   extension: `collections/list` is a part of `xini:prelude`. Folder and file names match `[a-z][a-z0-9_]*`.
-- **`module.xini`.** The root part stands directly in the module's folder and is the only file there. It holds what
+- **`module.xini`.** The root part stands directly in the module's folder. It holds what
   concerns the whole module: its file doc (XIP-0005), its inner stage attribute (XIP-0004), its `#scripts` request and
-  its includes. Every other part lies in a folder named after its topic, at most two folders deep. No folder of
-  the library is a flat list of files.
+  its includes. In a small module the other parts stand beside it. In a large one they lie in folders named after
+  their topics, at most two folders deep, so that no folder of the library is a long list of files.
 - **Header of a part.** Each part begins with the module's `#xini` line and its `#module` line, so that a part read on
   its own says where it belongs, as a `package` line does. A part other than `module.xini` has no `#scripts` line
   and no include. It has a file doc of its own, and a stage attribute only when its stage differs from the module's.
@@ -239,8 +239,9 @@ and nobody has to know which file declares it.
   the layout is free to grow and is no part of the compatibility promise.
 - **Identity of a part.** Diagnostics, the language server and the documentation name the part they mean by the
   opaque identity `xini:<module-id>/<part>`, for example `xini:prelude/collections/list`.
-- **Small modules.** A module of one topic is a single file: the three capability modules and each edition of a
-  preset. It stands in a folder of its kind, and its identity is the module's.
+- **Small modules.** The three capability modules are folders like every other module, with one part each: the
+  functions of `xini:clock` stand in `xini:clock/time`. Only an edition of a preset is a single file. It stands in a
+  folder of its kind, and its identity is the module's.
 - **Library only.** A user's module stays one file; two files with one `#module` name keep their 0.1.0 error.
 
 The sources lie in the XINI repository below `xini-model/src/main/stdlib`, which is no resource folder:
@@ -257,7 +258,9 @@ stdlib/
     quantity/      quantity.xini  duration.xini  size.xini
     temporal/      date.xini  time.xini  datetime.xini  offsetdatetime.xini  period.xini
     config/        section.xini  value.xini
-  capability/      clock.xini  random.xini  env.xini
+  clock/           module.xini  time.xini
+  env/             module.xini  variables.xini
+  random/          module.xini  numbers.xini
   types/
     module.xini
     logging/       log_level.xini
@@ -1401,7 +1404,7 @@ A library module is a file. Its scripts follow the rules of every file, and the 
 - **The intrinsic modules.** Every member of the prelude and of the capability modules, except `Any`, exists since 0.1.0
   and has the version `1.0`, so every file sees it. `Any` and its members have the version `1.1`: a call of
   `xs.to_string()` on a list in a 1.0 file is `XINI0008` with the help to raise the header. Their stage attributes
-  (XIP-0004) state it: `#![stable(version = "1.0")]` in the `module.xini` of the prelude and in each capability module.
+  (XIP-0004) state it: `#![stable(version = "1.0")]` in the `module.xini` of the prelude and of each capability module.
   A prelude member added later carries a later version, or enters as a member of an unfinished feature (XIP-0003); it
   follows the rules of every member: a file that uses it, as a function, a type, a method or a constant, at a lower
   version, and has no own name for it, gets `XINI0008` at the name, with the help to raise the header.
@@ -1646,7 +1649,7 @@ Built-in names first, because they are the reason for the core:
 - **Definition.** Go to definition on a built-in type (`List`, `string`, `u16`, also in the annotation of a key), a
   built-in function (`max`), a method (`.find`), an associated constant
   (`u16::MAX`), a constructor (`Some`) or a capability function (`clock::now`) opens the part that declares it as a
-  read-only document with its identity (`xini:prelude/collections/list`, `xini:clock`) at the declaration that the
+  read-only document with its identity (`xini:prelude/collections/list`, `xini:clock/time`) at the declaration that the
   checker resolved the name to. The reader sees the neighbours of `.find` in one file of moderate length, not the whole
   prelude. A method resolves by the static type of its receiver, so `.len()` on a list and on a string open two
   different declarations.
@@ -1926,7 +1929,7 @@ New groups under `xini-conformance`. Each case names its expectation.
 | `prelude/any/not-a-type` | `fn f(x: Any)` and `List<Any>` are `XINI2202` with the help naming `Value`; a user's `struct Any` loads; `[1, "a"]` is `XINI2301` |
 | `prelude/any/v10` | at `#xini 1`, `xs.to_string()` on a list is `XINI0008`; `"\{xs}"` is `XINI2316` at 1.0 and 1.1 |
 | `prelude/any/secret` | in a `secret` computed value the text of a list of secrets is masked in every view |
-| `prelude/resolve/capabilities` | with `extern clock;` granted, `clock::now()` resolves to `xini:clock`; without the declaration it keeps its 0.1.0 error |
+| `prelude/resolve/capabilities` | with `extern clock;` granted, `clock::now()` resolves to `xini:clock/time`; without the declaration it keeps its 0.1.0 error |
 | `prelude/resolve/math` | at `#xini 1`, without an include, `sqrt` and `sin` on a `double` and `abs` on an `int` give the 0.1.0 values; each resolves to `xini:prelude` |
 | `prelude/names/own-function` | at 1.1, `fn clamp`, `pub fn clamp`, `const max` and `use m::f as clamp` load, and the bare name is the file's; `[1, 5].max()` is still `5` |
 | `prelude/names/own-type` | at 1.1, `struct List`, `pub struct Map`, `enum Result` and `type Value = int;` load, and the bare name is the file's in script code |

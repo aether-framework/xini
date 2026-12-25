@@ -80,8 +80,8 @@ final class LibraryExportTest {
         }
         final String version = XiniServer.SERVER_VERSION;
         assertThat(files.get("xini-library/modules.txt")).isEqualTo("xini:prelude\t" + version + "\tprelude\n"
-                + "xini:clock\t" + version + "\tclock.xini\nxini:env\t" + version + "\tenv.xini\n"
-                + "xini:random\t" + version + "\trandom.xini\n");
+                + "xini:clock\t" + version + "\tclock\nxini:env\t" + version + "\tenv\n"
+                + "xini:random\t" + version + "\trandom\n");
     }
 
     @Test
@@ -101,14 +101,14 @@ final class LibraryExportTest {
     @DisplayName("the index of the clock names its functions, links and descriptions")
     void clockRecords(@NotNull @TempDir final Path temp) throws IOException {
         LibraryExport.main(new String[] {temp.toString()});
-        final String text = Files.readString(temp.resolve("xini-library/clock.xini"));
-        final List<String> lines = Files.readAllLines(temp.resolve("xini-library-index/clock.txt"));
+        final String text = Files.readString(temp.resolve("xini-library/clock/time.xini"));
+        final List<String> lines = Files.readAllLines(temp.resolve("xini-library-index/clock/time.txt"));
         final int now = text.indexOf("fn now(") + 3;
         final int see = text.indexOf("@see now") + 5;
         assertThat(lines).contains("t\t" + now + '\t' + (now + 3) + "\tfunction\tdeclaration,defaultLibrary",
-                "l\t" + see + '\t' + (see + 3) + "\txini:clock\t" + now + '\t' + (now + 3));
-        assertThat(lines).contains("h\t" + now + '\t' + (now + 3) + "\t0").anyMatch(line -> line.startsWith(
-                "d\t0\t{\"kind\":\"function\",\"place\":{\"text\":\"xini:clock\",")
+                "l\t" + see + '\t' + (see + 3) + "\txini:clock/time\t" + now + '\t' + (now + 3));
+        assertThat(lines).contains("h\t" + now + '\t' + (now + 3) + "\t1").anyMatch(line -> line.startsWith(
+                "d\t1\t{\"kind\":\"function\",\"place\":{\"text\":\"xini:clock › time\",")
                 && line.contains("\"signature\":{\"text\":\"pub fn now() -> offsetdatetime\",")
                 && line.contains("\"text\":\"Returns the current date"));
     }

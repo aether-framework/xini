@@ -119,8 +119,9 @@ final class LibrarySitesTest {
         assertThat(target(LIST, "[List::push]", 7)).isEqualTo(LIST + " push fn push(");
         assertThat(target(LIST, "[List::push]", 2)).isEqualTo(LIST + " List type List<");
         assertThat(target(LIST, "@see List::index_of", 12)).isEqualTo(LIST + " index_of fn index_of(");
-        assertThat(target("xini:clock", "@see unix_millis", 6)).isEqualTo("xini:clock unix_millis fn unix_millis(");
-        assertThat(target("xini:clock", "-> offsetdatetime", 4))
+        assertThat(target("xini:clock/time", "@see unix_millis", 6))
+                .isEqualTo("xini:clock/time unix_millis fn unix_millis(");
+        assertThat(target("xini:clock/time", "-> offsetdatetime", 4))
                 .isEqualTo("xini:prelude/temporal/offsetdatetime offsetdatetime type offsetdatetime;");
         assertThat(target("xini:prelude/outcome/option", "-> Result<T", 4))
                 .isEqualTo("xini:prelude/outcome/result Result enum Result<");
@@ -133,7 +134,7 @@ final class LibrarySitesTest {
     void otherPlacesLeadNowhere() {
         assertThat(target(LIST, "pub type List", 10)).isNull();
         assertThat(target(LIST, "impl<T> List", 5)).isNull();
-        assertThat(target("xini:clock", "The current time", 6)).isNull();
+        assertThat(target("xini:clock/module", "The current time", 6)).isNull();
     }
 
     /**
@@ -203,8 +204,8 @@ final class LibrarySitesTest {
     @Test
     @DisplayName("a changed text does not point its own declarations at the library")
     void changedTextHasNoOwnTargets() {
-        final String text = text("xini:clock").replace("//! The current time.", "//! Changed.");
-        try (XiniAnalysis fixture = open("xini:clock", text)) {
+        final String text = text("xini:clock/time").replace("//! The current time,", "//! Changed,");
+        try (XiniAnalysis fixture = open("xini:clock/time", text)) {
             assertThat(definition(fixture, text.indexOf("@see unix_millis") + 6)).isEmpty();
             assertThat(hover(fixture, text.indexOf("fn now") + 4)).isNull();
             assertThat(definition(fixture, text.indexOf("-> long") + 4)).hasSize(1);

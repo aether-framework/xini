@@ -41,12 +41,12 @@ final class RandomTexts {
     // @formatter:off
 
     /**
-     * Returns the text of {@code xini:random}.
+     * Returns the text of {@code xini:random/module}.
      *
      * @return the text, with lines that end in U+000A
      */
     @NotNull
-    static String randomText() {
+    static String moduleText() {
         return """
 #xini 1.1
 #module xini.random
@@ -65,6 +65,22 @@ final class RandomTexts {
 //! do not expect the same value from two reads of a computed key.
 //!
 //! The numbers can be predicted. Do not create passwords or keys with them.
+//!
+//! @author Erik Pförtner
+""";
+    }
+
+    /**
+     * Returns the text of {@code xini:random/numbers}.
+     *
+     * @return the text, with lines that end in U+000A
+     */
+    @NotNull
+    static String numbersText() {
+        return """
+#xini 1.1
+#module xini.random
+//! Random whole numbers, and random shares between 0 and 1.
 //!
 //! @author Erik Pförtner
 

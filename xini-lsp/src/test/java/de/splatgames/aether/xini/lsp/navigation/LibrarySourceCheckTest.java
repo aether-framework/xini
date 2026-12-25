@@ -62,7 +62,7 @@ final class LibrarySourceCheckTest {
      * Address of the source file about the clock.
      */
     @NotNull
-    private static final String CLOCK = ROOT + "capability/clock.xini";
+    private static final String CLOCK = ROOT + "clock/time.xini";
 
     /**
      * Address of the source file about options.
@@ -270,7 +270,7 @@ final class LibrarySourceCheckTest {
         try (XiniAnalysis marked = open(CLOCK, text);
              XiniAnalysis same = open(CLOCK, text.replace("secret k", "final k"))) {
             assertThat(messages(marked)).isNotEmpty().hasSameSizeAs(messages(same));
-            assertThat(hover(marked, text.indexOf("f(x"))).startsWith("xini:clock\n\n```xini\nfn f(");
+            assertThat(hover(marked, text.indexOf("f(x"))).startsWith("xini:clock › time\n\n```xini\nfn f(");
         }
     }
 
@@ -296,7 +296,7 @@ final class LibrarySourceCheckTest {
             final var targets = fixture.analysis().definition(new FilePosition(fixture.file(), use), Cancellation.NONE);
             assertThat(targets).hasSize(1);
             assertThat(targets.getFirst().focusRange().start()).isEqualTo(text.indexOf("struct Point") + 7);
-            assertThat(hover(fixture, text.indexOf("struct Point") + 7)).startsWith("xini:clock\n\n```xini\n"
+            assertThat(hover(fixture, text.indexOf("struct Point") + 7)).startsWith("xini:clock › time\n\n```xini\n"
                     + "pub struct Point");
         }
     }
@@ -322,10 +322,10 @@ final class LibrarySourceCheckTest {
                 + "    pub const LIMIT: int = 4242;\n\n");
         try (XiniAnalysis fixture = open(CLOCK, text)) {
             final String function = hover(fixture, text.indexOf("fn double") + 4);
-            assertThat(function).startsWith("xini:clock\n\n```xini\npub fn double(x: int) -> int\n```")
+            assertThat(function).startsWith("xini:clock › time\n\n```xini\npub fn double(x: int) -> int\n```")
                     .doesNotContain("x * 2");
             final String constant = hover(fixture, text.indexOf("const LIMIT") + 7);
-            assertThat(constant).startsWith("xini:clock\n\n```xini\npub const LIMIT: int")
+            assertThat(constant).startsWith("xini:clock › time\n\n```xini\npub const LIMIT: int")
                     .doesNotContain("4242");
         }
     }
@@ -402,7 +402,7 @@ final class LibrarySourceCheckTest {
      */
     @NotNull
     private static String clock() {
-        return LibraryTexts.parts().stream().filter(part -> part.resource().canonical().equals("xini:clock"))
+        return LibraryTexts.parts().stream().filter(part -> part.resource().canonical().equals("xini:clock/time"))
                 .findFirst().orElseThrow().text();
     }
 
@@ -427,7 +427,7 @@ final class LibrarySourceCheckTest {
     @NotNull
     private static String libraryText(@NotNull final LspTestClient client) {
         return client.request("xini/libraryText",
-                LspTextDocumentIdentifier.CODEC.encode(new LspTextDocumentIdentifier("xini:clock"))).toString();
+                LspTextDocumentIdentifier.CODEC.encode(new LspTextDocumentIdentifier("xini:clock/time"))).toString();
     }
 
     /**
@@ -442,7 +442,7 @@ final class LibrarySourceCheckTest {
         final MapFileLoader files = new MapFileLoader().put(ROOT + ".xini-library", "");
         for (final LibraryPart part : LibraryTexts.parts()) {
             final String name = part.resource().canonical().substring("xini:".length());
-            files.put(ROOT + (name.contains("/") ? "" : "capability/") + name + ".xini", part.text());
+            files.put(ROOT + name + ".xini", part.text());
         }
         return XiniAnalysis.open(address, text, XiniLanguageFeatures.create(), LibraryDocuments.over(files));
     }

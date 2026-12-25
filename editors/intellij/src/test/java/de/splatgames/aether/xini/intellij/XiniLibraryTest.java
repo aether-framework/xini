@@ -45,13 +45,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class XiniLibraryTest {
 
     @ParameterizedTest
-    @ValueSource(strings = {"xini:clock", "xini:env", "xini:random"})
-    @DisplayName("finds the text of a capability module below its module name")
+    @ValueSource(strings = {"xini:clock/module", "xini:clock/time", "xini:env/module", "xini:env/variables",
+            "xini:random/module", "xini:random/numbers"})
+    @DisplayName("finds the texts of the capability modules by their paths")
     void findsCapabilityModules(final String uri) {
         final String text = XiniLibrary.text(uri);
 
         assertNotNull(text);
-        assertTrue(text.contains("\n#module xini." + uri.substring("xini:".length()) + "\n"), text);
+        assertTrue(text.contains("\n#module xini." + uri.substring("xini:".length(), uri.indexOf('/')) + "\n"), text);
     }
 
     @ParameterizedTest
@@ -66,7 +67,7 @@ class XiniLibraryTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"xini:clock, clock.xini", "xini:prelude/module, prelude/module.xini",
+    @CsvSource({"xini:clock/time, clock/time.xini", "xini:prelude/module, prelude/module.xini",
             "xini:prelude/collections/list, prelude/collections/list.xini"})
     @DisplayName("an address and the path of its text lead to each other")
     void addressAndEntryAgree(final String uri, final String entry) {
@@ -75,9 +76,10 @@ class XiniLibraryTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"xini:", "xini:nothing", "xini:prelude", "xini:prelude/", "xini:/clock", "xini:clock.xini",
-            "xini:capability/clock", "xini:../META-INF/plugin", "xini:prelude/../clock", "xini:prelude//module",
-            "xini:%63lock", "xini:prelude/%2e%2e/clock", "xini:Clock", "xini:clock/", "xini:prelude\\module",
+    @ValueSource(strings = {"xini:", "xini:nothing", "xini:prelude", "xini:prelude/", "xini:clock",
+            "xini:/clock/time", "xini:clock/time.xini", "xini:capability/clock",
+            "xini:../META-INF/plugin", "xini:prelude/../clock/time", "xini:prelude//module", "xini:%63lock/time",
+            "xini:prelude/%2e%2e/clock/time", "xini:Clock/time", "xini:clock/", "xini:prelude\\module",
             "xini:modules", "file:///w/clock.xini", "clock", ""})
     @DisplayName("has no text and no file for an address that names none")
     void unknownAddressesHaveNoText(final String uri) {

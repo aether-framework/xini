@@ -129,7 +129,7 @@ public final class LibraryDocuments {
     /**
      * Returns whether the name of a source text is a library address, whether or not the library has a text for it.
      *
-     * @param name name of a source text, such as {@code xini:clock}
+     * @param name name of a source text, such as {@code xini:clock/time}
      * @return whether the name starts with the scheme {@code xini}
      * @throws NullPointerException if {@code name} is {@code null}
      */
