@@ -98,6 +98,12 @@ final class XiniLexerColors {
     private static final TextAttributesKey @NotNull [] BUILTIN_TYPE = {XiniColors.BUILTIN_TYPE};
 
     /**
+     * Colour of a name that a documentation comment refers to.
+     */
+    @NotNull
+    private static final TextAttributesKey @NotNull [] DOC_REFERENCE = {XiniColors.DOC_REFERENCE};
+
+    /**
      * Prevents instances of a class with static members only.
      */
     private XiniLexerColors() {
@@ -127,6 +133,9 @@ final class XiniLexerColors {
     static @NotNull TextAttributesKey @NotNull [] of(@NotNull final IElementType type) {
         if (Objects.requireNonNull(type, "type") == XiniElementTypes.BUILTIN_TYPE) {
             return BUILTIN_TYPE;
+        }
+        if (type == XiniElementTypes.DOC_LINE_NAME || type == XiniElementTypes.INNER_DOC_LINE_NAME) {
+            return DOC_REFERENCE;
         }
         final SyntaxKind kind = XiniElementTypes.kindOf(type);
         return kind == null ? TextAttributesKey.EMPTY_ARRAY : COLORS[XiniKind.KINDS.require(kind).ordinal()];

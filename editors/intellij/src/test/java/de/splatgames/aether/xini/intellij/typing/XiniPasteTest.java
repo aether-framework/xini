@@ -44,6 +44,7 @@ class XiniPasteTest extends EditorTest {
             `;|`#                   `a^b`#      `;a^;b|`
             `# |`#                  `a^b`#      `# a^# b|`
             `/// |`#                `a^b`#      `/// a^/// b|`
+            `//! See [k] |`#        `a^b`#      `//! See [k] a^//! b|`
             `; x |y`#               `a^b`#      `; x a^; b|y`
             `k = 1 ; |`#            `a^b`#      `k = 1 ; a^; b|`
             `k = [^  ; |^]`#        `a^b`#      `k = [^  ; a^  ; b|^]`

@@ -246,6 +246,14 @@ final class XiniColors {
     static final TextAttributesKey DOC_COMMENT = createTextAttributesKey("XINI_DOC_COMMENT", JAVA_DOC_COMMENT);
 
     /**
+     * Names that a documentation comment refers to, as {@code [port]} or the name behind {@code @see}; inherits the
+     * value of a tag in a documentation comment, as Java colours the target of {@code {@link}}.
+     */
+    @NotNull
+    static final TextAttributesKey DOC_REFERENCE = createTextAttributesKey("XINI_DOC_REFERENCE",
+            DefaultLanguageHighlighterColors.DOC_COMMENT_TAG_VALUE);
+
+    /**
      * Operators and the separators {@code :} and {@code =}; inherits the Java operator.
      */
     @NotNull
@@ -357,8 +365,8 @@ final class XiniColors {
     @NotNull
     static final @Unmodifiable List<TextAttributesKey> ALL = List.of(
             SECTION, KEY, DIRECTIVE, DECORATOR, MODIFIER, KEYWORD, STRING, NUMBER, UNIT, COMMENT, DOC_COMMENT,
-            OPERATOR, FUNCTION_DECLARATION, FUNCTION_CALL, METHOD_CALL, CONSTANT, PARAMETER, LOCAL_VARIABLE, WILDCARD,
-            FIELD, MODULE, BUILTIN_TYPE, TYPE, TYPE_PARAMETER, STRUCT, ENUM, ENUM_MEMBER);
+            DOC_REFERENCE, OPERATOR, FUNCTION_DECLARATION, FUNCTION_CALL, METHOD_CALL, CONSTANT, PARAMETER,
+            LOCAL_VARIABLE, WILDCARD, FIELD, MODULE, BUILTIN_TYPE, TYPE, TYPE_PARAMETER, STRUCT, ENUM, ENUM_MEMBER);
 
     /**
      * Standard token modifier of a declaration site.

@@ -115,6 +115,24 @@ final class XiniSemanticTokensTest {
     }
 
     /**
+     * The names that a documentation line refers to have no token, so that an editor keeps the colour it gives them;
+     * the rest of the line is a documentation comment.
+     */
+    @Test
+    @DisplayName("the names in a documentation line are left to the editor")
+    void namesInDocumentation() {
+        // "/// Joins [a] and `[b]`." is [10,34), the name a at [21,22); "//! See [k]." is [35,47), k at [44,45).
+        final String text = "#xini 1.1\n/// Joins [a] and `[b]`.\n//! See [k].\na = 1\n";
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
+            final List<HighlightToken> tokens = highlights(fixture, null);
+            assertThat(ranges(tokens, "comment")).containsExactly(TextRange.of(10, 21), TextRange.of(22, 34),
+                    TextRange.of(35, 44), TextRange.of(45, 47));
+            assertThat(tokens).filteredOn(token -> token.kind() == HighlightKind.COMMENT)
+                    .allSatisfy(token -> assertThat(token.has(HighlightModifier.DOCUMENTATION)).isTrue());
+        }
+    }
+
+    /**
      * A range request returns the tokens inside the range only.
      */
     @Test

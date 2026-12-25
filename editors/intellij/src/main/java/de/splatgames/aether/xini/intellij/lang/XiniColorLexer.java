@@ -23,11 +23,14 @@ import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.psi.tree.IElementType;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.kind.XiniKindSets;
+import de.splatgames.aether.xini.syntax.lex.DocLineNames;
 import de.splatgames.aether.xini.syntax.lex.UnitLiteralShape;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -51,6 +54,10 @@ import java.util.regex.Pattern;
  *
  * <p>The names and amounts get the kind of a name, {@link XiniKind#IDENT}. The lexer looks at the same line only, so
  * the platform may start at the same tokens as before.
+ *
+ * <p>A documentation line is split around the names it refers to, which {@link DocLineNames} finds. Each piece keeps
+ * the kind of the line; the names have the types {@link XiniElementTypes#DOC_LINE_NAME} and
+ * {@link XiniElementTypes#INNER_DOC_LINE_NAME}, and the platform never starts at a piece behind the first.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -94,10 +101,30 @@ public final class XiniColorLexer extends DelegateLexer implements RestartableLe
     private static final Pattern RADIX = Pattern.compile("[+-]?0[xob]");
 
     /**
+     * State of a token the platform must not start at, as the lexer below names it.
+     */
+    private static final int INSIDE = -1;
+
+    /**
      * Lexer that splits the text.
      */
     @NotNull
     private final XiniEditorLexer lexer;
+
+    /**
+     * Borders of the pieces of the current documentation line, ascending; {@code null} for a token that is not split.
+     */
+    private int @Nullable [] cuts;
+
+    /**
+     * Type of each piece of the current documentation line.
+     */
+    private @NotNull IElementType @Nullable [] pieces;
+
+    /**
+     * Index of the current piece.
+     */
+    private int piece;
 
     /**
      * Creates the lexer of one file.
@@ -144,6 +171,9 @@ public final class XiniColorLexer extends DelegateLexer implements RestartableLe
     @Override
     @Nullable
     public IElementType getTokenType() {
+        if (this.pieces != null) {
+            return this.pieces[this.piece];
+        }
         final IElementType type = super.getTokenType();
         if (type == XiniElementTypes.of(XiniKind.KEY_TEXT.kind())) {
             final String word = this.getTokenText();
@@ -165,6 +195,105 @@ public final class XiniColorLexer extends DelegateLexer implements RestartableLe
         }
         return type == XiniElementTypes.of(XiniKind.IDENT.kind()) && this.isBuiltInType()
                 ? XiniElementTypes.BUILTIN_TYPE : type;
+    }
+
+    /**
+     * Returns the start of the current token.
+     *
+     * @return its offset
+     */
+    @Override
+    public int getTokenStart() {
+        return this.cuts != null ? this.cuts[this.piece] : super.getTokenStart();
+    }
+
+    /**
+     * Returns the end of the current token.
+     *
+     * @return the offset behind it
+     */
+    @Override
+    public int getTokenEnd() {
+        return this.cuts != null ? this.cuts[this.piece + 1] : super.getTokenEnd();
+    }
+
+    /**
+     * Returns the state of the current token.
+     *
+     * @return the state of the lexer below, or one the platform does not start at for a piece behind the first of a
+     *         documentation line
+     */
+    @Override
+    public int getState() {
+        return this.cuts != null && this.piece > 0 ? INSIDE : super.getState();
+    }
+
+    /**
+     * Moves to the next piece of a documentation line or to the next token.
+     */
+    @Override
+    public void advance() {
+        if (this.cuts != null && this.piece + 2 < this.cuts.length) {
+            this.piece++;
+            return;
+        }
+        super.advance();
+        this.split();
+    }
+
+    /**
+     * Starts at an offset.
+     *
+     * @param buffer complete text
+     * @param startOffset offset of the first token
+     * @param endOffset offset after the last character to split
+     * @param initialState state of the first token
+     */
+    @Override
+    public void start(@NotNull final CharSequence buffer, final int startOffset, final int endOffset,
+                      final int initialState) {
+        super.start(buffer, startOffset, endOffset, initialState);
+        this.split();
+    }
+
+    /**
+     * Splits the current token of the lexer below when it is a documentation line that refers to a name.
+     */
+    private void split() {
+        this.cuts = null;
+        this.pieces = null;
+        this.piece = 0;
+        final IElementType type = super.getTokenType();
+        final IElementType name = type == XiniElementTypes.of(XiniKind.DOC_LINE.kind()) ? XiniElementTypes.DOC_LINE_NAME
+                : type == XiniElementTypes.of(XiniKind.INNER_DOC_LINE.kind()) ? XiniElementTypes.INNER_DOC_LINE_NAME
+                : null;
+        if (name == null) {
+            return;
+        }
+        final int start = super.getTokenStart();
+        final int end = super.getTokenEnd();
+        final List<DocLineNames.Name> names = DocLineNames.of(this.getBufferSequence().subSequence(start, end));
+        if (names.isEmpty()) {
+            return;
+        }
+        final int[] cuts = new int[names.size() * 2 + 2];
+        final IElementType[] pieces = new IElementType[cuts.length - 1];
+        int count = 0;
+        cuts[0] = start;
+        for (final DocLineNames.Name found : names) {
+            if (start + found.start() > cuts[count]) {
+                pieces[count] = type;
+                cuts[++count] = start + found.start();
+            }
+            pieces[count] = name;
+            cuts[++count] = start + found.end();
+        }
+        if (end > cuts[count]) {
+            pieces[count] = type;
+            cuts[++count] = end;
+        }
+        this.cuts = Arrays.copyOf(cuts, count + 1);
+        this.pieces = Arrays.copyOf(pieces, count);
     }
 
     /**
@@ -257,6 +386,7 @@ public final class XiniColorLexer extends DelegateLexer implements RestartableLe
     public void start(@NotNull final CharSequence newBuffer, final int startOffset, final int endOffset,
                       final int initialState, @NotNull final TokenIterator tokens) {
         this.lexer.start(newBuffer, startOffset, endOffset, initialState, tokens);
+        this.split();
     }
 
     /**

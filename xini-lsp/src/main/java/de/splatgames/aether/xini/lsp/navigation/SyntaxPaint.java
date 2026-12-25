@@ -33,6 +33,7 @@ import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.ScriptModuleNames;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import de.splatgames.aether.xini.syntax.lex.DocLineNames;
 import de.splatgames.aether.xini.syntax.view.entry.TypeReferenceView;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -103,7 +104,7 @@ final class SyntaxPaint {
                     cancellation.checkCancelled();
                 }
                 final int end = position + trivia.text().length();
-                piece(position, end, trivia.kind(), range, classifier, docs, sink);
+                piece(position, end, trivia.kind(), trivia.text(), range, classifier, docs, sink);
                 position = end;
             }
             final int tokenEnd = position + green.tokenText().length();
@@ -121,7 +122,7 @@ final class SyntaxPaint {
             } else if (token.kind().equals(XiniKind.AT.kind())) {
                 semantic(position, tokenEnd, HighlightKind.OPERATOR, 0, range, sink);
             } else {
-                piece(position, tokenEnd, token.kind(), range, classifier, docs, sink);
+                piece(position, tokenEnd, token.kind(), green.tokenText(), range, classifier, docs, sink);
             }
             position = tokenEnd;
             for (final GreenTrivia trivia : green.trailingTrivia()) {
@@ -129,7 +130,7 @@ final class SyntaxPaint {
                     cancellation.checkCancelled();
                 }
                 final int end = position + trivia.text().length();
-                piece(position, end, trivia.kind(), range, classifier, docs, sink);
+                piece(position, end, trivia.kind(), trivia.text(), range, classifier, docs, sink);
                 position = end;
             }
             token = token.nextToken();
@@ -302,19 +303,32 @@ final class SyntaxPaint {
      * @param start the piece start
      * @param end the piece end
      * @param kind the token or trivia kind
+     * @param text the text of the piece
      * @param range the request range, or {@code null}
      * @param classifier the syntax classifier
      * @param docs whether a documentation comment of a script is painted as one
      * @param sink the emission sink
      */
     private static void piece(final int start, final int end, @NotNull final SyntaxKind kind,
-                              @Nullable final TextRange range, @NotNull final TokenClassifier classifier,
-                              final boolean docs, @NotNull final HighlightSink sink) {
+                              @NotNull final CharSequence text, @Nullable final TextRange range,
+                              @NotNull final TokenClassifier classifier, final boolean docs,
+                              @NotNull final HighlightSink sink) {
         if (start == end || range != null && (start >= range.end() || end <= range.start())) {
             return;
         }
-        if (kind.equals(XiniKind.DOC_LINE.kind()) || kind.equals(XiniKind.INNER_DOC_LINE.kind())
-                || docs && kind.equals(XiniKind.DOC_COMMENT.kind())) {
+        if (kind.equals(XiniKind.DOC_LINE.kind()) || kind.equals(XiniKind.INNER_DOC_LINE.kind())) {
+            // The names that the line refers to stay without a token, so that the colour an editor gives them from the
+            // text alone stays when this answer arrives.
+            int from = start;
+            for (final DocLineNames.Name name : DocLineNames.of(text)) {
+                semantic(from, start + name.start(), HighlightKind.COMMENT, HighlightModifier.DOCUMENTATION.mask(),
+                        range, sink);
+                from = start + name.end();
+            }
+            semantic(from, end, HighlightKind.COMMENT, HighlightModifier.DOCUMENTATION.mask(), range, sink);
+            return;
+        }
+        if (docs && kind.equals(XiniKind.DOC_COMMENT.kind())) {
             semantic(start, end, HighlightKind.COMMENT, HighlightModifier.DOCUMENTATION.mask(), range, sink);
             return;
         }

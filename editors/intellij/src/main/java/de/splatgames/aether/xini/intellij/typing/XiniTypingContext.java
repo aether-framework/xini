@@ -155,13 +155,29 @@ final class XiniTypingContext {
     /**
      * Returns the tokens of an editor from an offset on.
      *
+     * <p>The highlighter splits a documentation line around the names it refers to; the iterator then stands at the
+     * first piece of the line, so that its start is that of the comment.
+     *
      * @param editor editor with XINI
      * @param offset offset of a character
-     * @return an iterator at the token with that character
+     * @return an iterator at the token with that character, or at the first piece of its documentation line
      */
     @NotNull
     static HighlighterIterator tokensAt(@NotNull final Editor editor, final int offset) {
-        return editor.getHighlighter().createIterator(offset);
+        final HighlighterIterator tokens = editor.getHighlighter().createIterator(offset);
+        final XiniKind kind = tokens.atEnd() ? null : kindOf(tokens.getTokenType());
+        if (kind != XiniKind.DOC_LINE && kind != XiniKind.INNER_DOC_LINE) {
+            return tokens;
+        }
+        // Two lines stand apart by a line end, so a piece of the same kind right before belongs to the same line.
+        while (tokens.getStart() > 0) {
+            tokens.retreat();
+            if (tokens.atEnd() || kindOf(tokens.getTokenType()) != kind) {
+                tokens.advance();
+                break;
+            }
+        }
+        return tokens;
     }
 
     /**

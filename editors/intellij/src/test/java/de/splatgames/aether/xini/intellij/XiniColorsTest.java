@@ -114,7 +114,15 @@ class XiniColorsTest {
             assertTrue(names.add(key.getExternalName()), "duplicate " + key.getExternalName());
             assertNotNull(key.getFallbackAttributeKey(), key.getExternalName());
         }
-        assertEquals(27, names.size());
+        assertEquals(28, names.size());
+    }
+
+    @Test
+    @DisplayName("colours a name in a documentation comment as Java colours the target of a link")
+    void docReferenceInheritsTheTagValue() {
+        final TextAttributesKey parent = XiniColors.DOC_REFERENCE.getFallbackAttributeKey();
+        assertNotNull(parent);
+        assertEquals("DEFAULT_DOC_COMMENT_TAG_VALUE", parent.getExternalName());
     }
 
     @ParameterizedTest(name = "{0} -> {1} -> {2}")
