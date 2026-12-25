@@ -494,7 +494,9 @@ test('initialize, diagnostics, semantic tokens, library texts, shutdown, and exi
             return token.line === push && token.start === column;
         }), [{ line: push, start: column, length: 4, type: 'method' }]);
         const hover = await ask('textDocument/hover', { line: push, character: column + 1 }) as JsonObject;
-        match(String((hover.contents as JsonObject).value), /^(```xini\n)?fn push\(/);
+        // The place of the declaration stands above its signature.
+        const [head] = String((hover.contents as JsonObject).value).split('\n\n---\n\n');
+        equal(head, 'xini:prelude › collections › list\n\n```xini\nfn push(mut self, x: T)\n```');
         const link = lines.findIndex((line) => line.includes('[List::push]'));
         const definition = JSON.stringify(await ask('textDocument/definition',
             { line: link, character: lines[link].indexOf('push]') + 1 }));
