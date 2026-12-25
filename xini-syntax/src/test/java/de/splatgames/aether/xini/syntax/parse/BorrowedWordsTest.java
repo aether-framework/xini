@@ -100,7 +100,7 @@ final class BorrowedWordsTest {
 
         assertThat(parsed.diagnostics()).containsExactly("XINI2100@25..28");
         assertThat(parsed.reported().getFirst().message().toPlainString())
-                .isEqualTo("expected `let`, found identifier");
+                .isEqualTo("expected `let`, found a name");
         assertThat(parsed.dump()).contains("LET_STMT@");
     }
 
