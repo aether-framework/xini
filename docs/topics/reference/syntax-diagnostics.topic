@@ -137,7 +137,7 @@
     </chapter>
     <chapter title="XINI0031: unexpected token" id="XINI0031">
         <secondary-label ref="error"/>
-        <p>Something stands at a place where the file format does not allow it, or a punctuation mark is missing before it. A message with "missing" names the mark that belongs before the marked place. Otherwise the message names what is expected there and what was found. Recovery retains the text so that later entries remain available.</p>
+        <p>Something unexpected stands at a place where the file format does not allow it, or a punctuation mark is missing before it. A message with "missing" names the mark that belongs before the marked place. Otherwise the message names what is expected there and what was found. Recovery retains the text so that later entries remain available.</p>
         <code-block lang="plain text"><![CDATA[a.b c = 1]]></code-block>
         <p>Add what is missing, or remove what does not belong there. Check separators between path segments, keys, type annotations, and collection elements before changing text beside them that is right. A quoted path segment is required when a name contains punctuation that is not part of an identifier.</p>
     </chapter>
