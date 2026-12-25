@@ -17,6 +17,7 @@
 package de.splatgames.aether.xini.lsp.navigation;
 
 import de.splatgames.aether.nodes.ide.FeatureContext;
+import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.ide.WorkspaceEdit;
 import de.splatgames.aether.nodes.ide.rename.RenamePreparation;
 import de.splatgames.aether.nodes.ide.rename.RenameRefusal;
@@ -322,17 +323,26 @@ public final class Renames {
     }
 
     /**
-     * Returns the target of a rename that starts at the name of a `#module` line.
+     * Returns the target of a rename that starts at the name of a `#module` line or at the module name in front of a
+     * {@code ::}.
      *
-     * <p>Only a name of one identifier can be renamed; the parts of a dotted name are refused.
+     * <p>Only a name of one identifier can be renamed; the parts of a dotted name are refused. A path renames the
+     * module of the file that it leads to, as the {@code #module} line of that file does; a path to a module that no
+     * loaded file declares, or to a text of the library, has nothing to rename.
      *
      * @param site the site at the caret
      * @return the module, or {@code null} for every other site
      */
     @Nullable
     private static NameTarget module(@NotNull final Site site) {
-        return site instanceof final Site.HeaderName header && header.module() && !header.name().contains(".")
-                ? new NameTarget.ModuleTarget(header.file(), header.name()) : null;
+        return switch (site) {
+            case final Site.HeaderName header when header.module() && !header.name().contains(".") ->
+                    new NameTarget.ModuleTarget(header.file(), header.name());
+            case final Site.ModulePart part when part.target() != null && !part.module().contains(".")
+                    && !LibraryDocuments.isLibrary(VfsPath.of(part.target())) ->
+                    new NameTarget.ModuleTarget(part.target(), part.module());
+            default -> null;
+        };
     }
 
     /**
