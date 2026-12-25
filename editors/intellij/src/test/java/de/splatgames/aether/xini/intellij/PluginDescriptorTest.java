@@ -155,6 +155,8 @@ class PluginDescriptorTest {
             "lang.quoteHandler, implementationClass, typing.XiniQuoteHandler",
             "lang.surroundDescriptor, implementationClass, XiniSurroundDescriptor",
             "lineIndentProvider, implementation, typing.XiniLineIndentProvider",
+            "inlineActionHandler, implementation, XiniInlineHandler",
+            "lang.refactoringSupport, implementationClass, XiniRefactoringSupport",
             "enterBetweenBracesDelegate, implementationClass, typing.XiniEnterBetweenBraces",
             "typingActionsExtension, implementation, typing.XiniTypingActions",
             "typedHandler, implementation, typing.XiniBracketHandler",
