@@ -21,6 +21,7 @@ import de.splatgames.aether.nodes.ide.FileLoader;
 import de.splatgames.aether.nodes.ide.LoadedFile;
 import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.VfsPath;
+import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.xini.model.library.LibraryPart;
 import de.splatgames.aether.xini.model.library.LibraryTexts;
@@ -136,5 +137,24 @@ public final class LibraryDocuments {
     @Contract(pure = true)
     public static boolean isLibraryName(@NotNull final String name) {
         return Objects.requireNonNull(name, "name").startsWith(PREFIX);
+    }
+
+    /**
+     * Names the module that a text belongs to.
+     *
+     * @param source address of the text in the library, such as {@code xini:prelude/collections/list}
+     * @return the folder of the module, such as {@code prelude}; empty for another address
+     * @throws NullPointerException if {@code source} is {@code null}
+     */
+    @NotNull
+    @Contract(pure = true)
+    public static String moduleOf(@NotNull final ResourceId source) {
+        final String address = Objects.requireNonNull(source, "source").canonical();
+        if (!isLibraryName(address)) {
+            return "";
+        }
+        final String name = address.substring(PREFIX.length());
+        final int slash = name.indexOf('/');
+        return slash < 0 ? name : name.substring(0, slash);
     }
 }

@@ -114,6 +114,21 @@ final class LibraryExportTest {
     }
 
     @Test
+    @DisplayName("the index of a module text links the functions in the other files of the module")
+    void moduleRecords(@NotNull @TempDir final Path temp) throws IOException {
+        LibraryExport.main(new String[] {temp.toString()});
+        final String module = Files.readString(temp.resolve("xini-library/clock/module.xini"));
+        final String time = Files.readString(temp.resolve("xini-library/clock/time.xini"));
+        final int now = module.indexOf("[now]") + 1;
+        final int millis = module.indexOf("[unix_millis]") + 1;
+        final int toNow = time.indexOf("fn now(") + 3;
+        final int toMillis = time.indexOf("fn unix_millis(") + 3;
+        assertThat(Files.readAllLines(temp.resolve("xini-library-index/clock/module.txt"))).contains(
+                "l\t" + now + '\t' + (now + 3) + "\txini:clock/time\t" + toNow + '\t' + (toNow + 3),
+                "l\t" + millis + '\t' + (millis + 11) + "\txini:clock/time\t" + toMillis + '\t' + (toMillis + 11));
+    }
+
+    @Test
     @DisplayName("a text with a carriage return is refused")
     void carriageReturnIsRefused(@NotNull @TempDir final Path temp) {
         final LibraryPart part = LibraryTexts.parts().getFirst();

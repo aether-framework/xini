@@ -26,6 +26,7 @@ import de.splatgames.aether.nodes.ide.highlight.HighlightKind;
 import de.splatgames.aether.nodes.ide.navigation.Hover;
 import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
 import de.splatgames.aether.nodes.lsp.convert.DiskFileLoader;
+import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.xini.lsp.MapFileLoader;
 import de.splatgames.aether.xini.lsp.XiniAnalysis;
 import de.splatgames.aether.xini.lsp.XiniLanguageFeatures;
@@ -186,6 +187,42 @@ final class LibrarySourceTreeTest {
             assertThat(hover(fixture, list.indexOf("[Option::or_error") + 10))
                     .startsWith("xini:prelude › outcome › option\n\n```xini\nfn or_error<U>(")
                     .endsWith("\n\n*Since XINI 1.0*");
+        }
+    }
+
+    @Test
+    @DisplayName("every name in brackets in a source file leads to a declaration of the tree")
+    void everyLinkHasATarget() {
+        final List<String> dead = new ArrayList<>();
+        int links = 0;
+        for (final LibraryPart part : LibraryTexts.parts()) {
+            final String file = ROOT + part.resource().canonical().substring("xini:".length()) + ".xini";
+            try (XiniAnalysis fixture = open(file, part.text(), tree())) {
+                for (final TextRange link : LibrarySitesTest.links(part.text())) {
+                    links++;
+                    final List<NavigationTarget> targets = fixture.analysis().definition(
+                            new FilePosition(fixture.file(), link.end()), Cancellation.NONE);
+                    if (targets.size() != 1 || !fixture.analysis().path(targets.getFirst().file()).value()
+                            .startsWith(ROOT)) {
+                        dead.add(file + ' ' + part.text().substring(link.start(), link.end()));
+                    }
+                }
+            }
+        }
+        assertThat(dead).isEmpty();
+        assertThat(links).isGreaterThan(150);
+    }
+
+    @Test
+    @DisplayName("a function without a path is found in the current text of another part of the module")
+    void functionsOfTheSameModule() {
+        final String time = text("xini:clock/time").replace("fn now(", "fn moment(");
+        final String module = text("xini:clock/module").replace("[unix_millis]", "[moment] and [next_int]");
+        try (XiniAnalysis fixture = open(ROOT + "clock/module.xini", module, tree())) {
+            fixture.overlay(CLOCK, time);
+            assertThat(target(fixture, module, "[moment]", 1, time)).isEqualTo(CLOCK + " pub fn moment");
+            assertThat(target(fixture, module, "[now]", 1, time)).isNull();
+            assertThat(target(fixture, module, "[next_int]", 1, time)).isNull();
         }
     }
 

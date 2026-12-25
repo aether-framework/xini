@@ -64,6 +64,12 @@ final class LibrarySitesTest {
     private static final Pattern DECLARATION =
             Pattern.compile("(?m)^ +(?:pub )?(fn|type|enum|const) ([A-Za-z_][A-Za-z0-9_]*)");
 
+    /**
+     * Code in a line, which has no group, or a name in brackets that is no link to a page.
+     */
+    private static final Pattern LINK =
+            Pattern.compile("`[^`]*`|\\[([A-Za-z_][A-Za-z0-9_]*(?:::[A-Za-z_][A-Za-z0-9_]*)*)(?:\\(\\))?](?!\\()");
+
     @Test
     @DisplayName("every text has no syntax error and every declared name has its color")
     void everyDeclaredNameHasItsColor() {
@@ -95,6 +101,38 @@ final class LibrarySitesTest {
         }
         assertThat(wrong).isEmpty();
         assertThat(declarations).isGreaterThan(150);
+    }
+
+    @Test
+    @DisplayName("every name in brackets in a documentation comment leads to a declaration")
+    void everyLinkHasATarget() {
+        final List<String> dead = new ArrayList<>();
+        int links = 0;
+        for (final LibraryPart part : LibraryTexts.parts()) {
+            final String address = part.resource().canonical();
+            try (XiniAnalysis fixture = open(address, part.text())) {
+                for (final TextRange link : links(part.text())) {
+                    links++;
+                    if (definition(fixture, link.end()).size() != 1) {
+                        dead.add(address + ' ' + part.text().substring(link.start(), link.end()));
+                    }
+                }
+            }
+        }
+        assertThat(dead).isEmpty();
+        assertThat(links).isGreaterThan(150);
+    }
+
+    @Test
+    @DisplayName("a function without a path is found in every part of the same module")
+    void functionsOfTheSameModule() {
+        assertThat(target("xini:clock/module", "[now]", 1)).isEqualTo("xini:clock/time now fn now(");
+        assertThat(target("xini:clock/module", "[unix_millis]", 1))
+                .isEqualTo("xini:clock/time unix_millis fn unix_millis(");
+        final String other = text("xini:clock/module").replace("[now]", "[next_int]");
+        try (XiniAnalysis fixture = open("xini:clock/module", other)) {
+            assertThat(definition(fixture, other.indexOf("[next_int]") + 2)).isEmpty();
+        }
     }
 
     @Test
@@ -222,6 +260,36 @@ final class LibrarySitesTest {
             assertThat(fixture.analysis().documentHighlights(
                     new FilePosition(fixture.file(), list.indexOf("fn push(") + 4), Cancellation.NONE)).isEmpty();
         }
+    }
+
+    /**
+     * Finds the names in brackets that the documentation comments of a text have outside code.
+     *
+     * @param text the text
+     * @return the ranges of the names without the brackets and without a call after the name
+     */
+    @NotNull
+    static List<TextRange> links(@NotNull final String text) {
+        final List<TextRange> result = new ArrayList<>();
+        boolean code = false;
+        int start = 0;
+        for (final String line : text.split("\n", -1)) {
+            final String comment = line.stripLeading();
+            if (!comment.startsWith("///") && !comment.startsWith("//!")) {
+                code = false;
+            } else if (comment.substring(3).stripLeading().startsWith("```")) {
+                code = !code;
+            } else if (!code) {
+                final Matcher matcher = LINK.matcher(line);
+                while (matcher.find()) {
+                    if (matcher.group(1) != null) {
+                        result.add(TextRange.of(start + matcher.start(1), start + matcher.end(1)));
+                    }
+                }
+            }
+            start += line.length() + 1;
+        }
+        return result;
     }
 
     /**
