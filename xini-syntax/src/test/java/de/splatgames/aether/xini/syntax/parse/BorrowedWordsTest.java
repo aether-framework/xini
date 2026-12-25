@@ -19,8 +19,11 @@ package de.splatgames.aether.xini.syntax.parse;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -95,6 +98,32 @@ final class BorrowedWordsTest {
         assertThat(parsed.reported().getFirst().message().toPlainString())
                 .isEqualTo("expected `let`, found identifier");
         assertThat(parsed.dump()).contains("LET_STMT@");
+    }
+
+    /**
+     * Checks that a long row of words or signs in front of a value is one error and takes no depth.
+     *
+     * @param unit the part that is repeated 20,000 times
+     * @param code the only reported code
+     */
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '~', textBlock = """
+            new                ~ XINI2106
+            move               ~ XINI2106
+            ref                ~ XINI2106
+            new ref move       ~ XINI2106
+            &                  ~ XINI2106
+            * &                ~ XINI2106
+            """)
+    @Timeout(value = 20, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    @DisplayName("a row of 20,000 words in front of a value is one error")
+    void readsLongRowsOfWords(@NotNull final String unit, @NotNull final String code) {
+        final String source = "a = ${ " + (unit + " ").repeat(20_000) + "1 }\n";
+        final ScriptParseSupport.Parsed parsed = ScriptParseSupport.parse(source);
+
+        assertThat(parsed.diagnostics().stream().map(found -> found.substring(0, 8)))
+                .containsExactly(code);
+        assertThat(parsed.tree().text()).isEqualTo(source);
     }
 
     /**

@@ -39,6 +39,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.BitSet;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -803,32 +804,8 @@ final class ExpressionRules extends ParserBase<XiniKind> {
             this.bump();
             return this.complete(error, XiniKind.ERROR);
         }
-        if (this.context.kind() == XiniKind.AMP || this.context.kind() == XiniKind.AMP_AMP
-                || this.context.kind() == XiniKind.STAR) {
-            return this.rejectedReferencePrefix(index);
-        }
-        if (this.startsBorrowedPrefix()) {
-            final Marker error = this.open();
-            this.context.usedName();
-            this.scriptAtom();
-            return this.complete(error, XiniKind.ERROR);
-        }
-        if (this.unmatchedOpener(this.context.kind(), index)) {
-            final Marker error = this.open();
-            boolean consumed = false;
-            while (this.unmatchedOpener(this.context.kind(), this.parser().currentIndex())) {
-                if (!consumed) {
-                    this.context.expected(this.expectedCloser(this.context.kind()), null);
-                }
-                this.bump();
-                consumed = true;
-            }
-            if (!this.context.atBound()) {
-                this.scriptAtom();
-            }
-            return this.complete(error, XiniKind.ERROR);
-        }
-        return null;
+        final Prefix prefix = this.prefix(index, false);
+        return prefix == Prefix.NONE ? null : this.rejectedPrefixes(prefix);
     }
 
     /**
@@ -852,24 +829,103 @@ final class ExpressionRules extends ParserBase<XiniKind> {
     }
 
     /**
-     * Reports and retains reference-shaped unary syntax from other languages.
+     * Something in front of a value that belongs to no expression of XINI.
      *
-     * @param index raw index of the first prefix token
-     * @return one error node containing the prefixes and following primary
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private enum Prefix {
+
+        /**
+         * No such thing.
+         */
+        NONE,
+
+        /**
+         * The sign of a reference, as in {@code &port}.
+         */
+        SIGN,
+
+        /**
+         * A word, as in {@code new Port(1)}.
+         */
+        WORD,
+
+        /**
+         * An opening bracket without its closing one.
+         */
+        OPENER
+    }
+
+    /**
+     * Finds out what stands in front of a value.
+     *
+     * @param index raw index of the token at the cursor
+     * @param row whether a word stands before the token already, so that the next word belongs to it in any case
+     * @return the kind of prefix, or {@link Prefix#NONE} where a value begins
+     * @since 0.2.0
      */
     @NotNull
-    private CompletedMarker rejectedReferencePrefix(final int index) {
-        final String spelling = this.context.kind() == XiniKind.STAR ? "*" : "&";
-        this.context.report(ReservedWords.report(spelling, this.rawSpan(index)));
+    private Prefix prefix(final int index, final boolean row) {
+        final XiniKind kind = this.context.kind();
+        if (kind == XiniKind.AMP || kind == XiniKind.AMP_AMP || kind == XiniKind.STAR) {
+            return Prefix.SIGN;
+        }
+        if (row ? this.context.wordAt(index, BORROWED_PREFIXES) != null : this.startsBorrowedPrefix()) {
+            return Prefix.WORD;
+        }
+        return this.unmatchedOpener(kind, index) ? Prefix.OPENER : Prefix.NONE;
+    }
+
+    /**
+     * Reports what stands in front of a value, each kind once, and retains it with the value.
+     *
+     * <p>A row of them is read in a loop, because a file can hold as many as it likes.
+     *
+     * @param first the prefix at the cursor
+     * @return one error node with the prefixes and the primary behind them
+     * @since 0.2.0
+     */
+    @NotNull
+    private CompletedMarker rejectedPrefixes(@NotNull final Prefix first) {
         final Marker error = this.open();
-        do {
-            this.bump();
-        } while (this.context.kind() == XiniKind.AMP || this.context.kind() == XiniKind.AMP_AMP
-                || this.context.kind() == XiniKind.STAR);
+        final int start = this.parser().currentIndex();
+        final Set<Prefix> reported = EnumSet.noneOf(Prefix.class);
+        Prefix prefix = first;
+        while (prefix != Prefix.NONE) {
+            final int index = this.parser().currentIndex();
+            this.context.poll(index - start);
+            if (reported.add(prefix)) {
+                this.reportPrefix(prefix, index);
+            }
+            if (prefix == Prefix.WORD) {
+                this.context.errorToken();
+            } else {
+                this.bump();
+            }
+            prefix = this.prefix(this.parser().currentIndex(), reported.contains(Prefix.WORD));
+        }
         if (!this.context.atBound()) {
             this.scriptAtom();
         }
         return this.complete(error, XiniKind.ERROR);
+    }
+
+    /**
+     * Reports one prefix.
+     *
+     * @param prefix its kind
+     * @param index raw index of its token, which the cursor is at
+     * @since 0.2.0
+     */
+    private void reportPrefix(@NotNull final Prefix prefix, final int index) {
+        switch (prefix) {
+            case SIGN -> this.context.report(ReservedWords.report(this.context.kind() == XiniKind.STAR ? "*" : "&",
+                    this.rawSpan(index)));
+            case WORD -> this.context.reportReserved(index);
+            case OPENER -> this.context.expected(this.expectedCloser(this.context.kind()), null);
+            case NONE -> throw new IllegalArgumentException("nothing to report");
+        }
     }
 
     /**
