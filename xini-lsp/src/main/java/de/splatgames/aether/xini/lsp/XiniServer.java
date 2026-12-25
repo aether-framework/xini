@@ -166,13 +166,17 @@ public final class XiniServer {
      * <p>{@code xini/publishAgain} with {@code {"textDocument": {"uri": string}}} is for an editor that counts a new
      * version of a document without a change of its text, and answers {@code null}. The server sends the diagnostics of
      * the document again. They and all later ones name no version until the editor changes, closes or opens it, and
-     * neither do the edits of quick fixes and renames. An editor waits for the answer before it asks for an edit. The
-     * server also compares the closed files that the document includes with the disk. It reads one again that changed
-     * without a notice and sends the new diagnostics.
+     * neither do the edits of quick fixes and renames. An editor waits for the answer before it asks for an edit. It
+     * comes at once, because no file is compared with the disk for it.
+     *
+     * <p>{@code xini/readAgain} takes the same parameters and answers {@code null} as well. The server compares the
+     * closed files that the document includes with the disk. It reads one again that changed without a notice and sends
+     * the new diagnostics. No editor has to wait for the answer.
      *
      * <p>{@code xini/keyOverrides}, {@code xini/uses} and {@code xini/renameFiles} end with the error
-     * {@code ContentModified} when a closed file of the answer has another text on the disk than the server read, which
-     * an editor that watches no files does not report. The same request succeeds when it is sent again.
+     * {@code ContentModified} when a closed file has another text on the disk than the server read, which an editor
+     * that watches no files does not report. That holds for every closed file that the server has read, also for one
+     * without a place in the answer, because it can have one by now. The same request succeeds when it is sent again.
      *
      * @param features immutable language registration
      * @return a new server builder
@@ -197,23 +201,29 @@ public final class XiniServer {
     static LanguageServer.Builder builder(@NotNull final LanguageFeatures features,
                                           @NotNull final KeyOverridesRequest overrides) {
         Objects.requireNonNull(overrides, "overrides");
+        final ReadFiles read = new ReadFiles(LibraryDocuments.over(DiskFileLoader.strict()));
         return LanguageServer.builder(Objects.requireNonNull(features, "features"))
                 .serverInfo(SERVER_NAME, SERVER_VERSION)
-                .fileLoader(LibraryDocuments.over(DiskFileLoader.strict()))
+                .fileLoader(read)
                 .request(LibraryDocuments.REQUEST, LspTextDocumentIdentifier.CODEC, LspTextDocumentItem.CODEC,
                         (@NotNull final LspTextDocumentIdentifier document,
                          @NotNull final LspRequestContext context) -> libraryText(document.uri()))
                 .request(KeyOverridesRequest.METHOD, KeyOverridesCodec.PARAMS, KeyOverridesCodec.ANSWER,
-                        overrides::answer)
+                        (@NotNull final LspTextDocumentIdentifier document,
+                         @NotNull final LspRequestContext context) -> overrides.answer(document, context, read))
                 .request(DocumentationRequest.METHOD, LspTextDocumentPositionParams.CODEC, DocPageJson.CODEC,
                         DocumentationRequest::answer)
                 .request(NameRequests.USES, LspTextDocumentPositionParams.CODEC,
-                        NameUsesCodec.ANSWER, NameRequests::uses)
+                        NameUsesCodec.ANSWER, (@NotNull final LspTextDocumentPositionParams params,
+                         @NotNull final LspRequestContext context) -> NameRequests.uses(params, context, read))
                 .request(NameRequests.RENAME_FILES, LspRenameParams.CODEC, JsonCodecs.listOf(JsonCodecs.STRING),
-                        NameRequests::renameFiles)
+                        (@NotNull final LspRenameParams params, @NotNull final LspRequestContext context) ->
+                                NameRequests.renameFiles(params, context, read))
                 .request(FormatRequest.METHOD, FormatRequest.PARAMS, FormatRequest.ANSWER, FormatRequest::format)
                 .request(PublishAgainRequest.METHOD, KeyOverridesCodec.PARAMS, JsonCodecs.RAW,
                         PublishAgainRequest::answer)
+                .request(PublishAgainRequest.READ, KeyOverridesCodec.PARAMS, JsonCodecs.RAW,
+                        PublishAgainRequest::readAgain)
                 .capabilities(XiniServer::announce);
     }
 

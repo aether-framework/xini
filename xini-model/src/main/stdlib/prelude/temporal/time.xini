@@ -2,26 +2,45 @@
 #module xini.prelude
 //! Times of the day.
 //!
-//! A time has no day and no time zone. Scripts read it from a key, compare it and read its parts; there is no literal
-//! for it in a script and no arithmetic.
+//! Begin with [time], which has an hour, a minute, a second and a fraction of a second. Scripts read it from a key,
+//! compare it and read its parts; there is no literal for it in a script and no arithmetic.
 //!
 //! @author Erik Pförtner
 
 script {
-    /// A time of the day, without a day or a zone. It is written without quotes, such as `08:30`, `08:30:15` or
-    /// `08:30:15.5`, with at most nine digits after the point.
+    /// A time of the day, without a day or a zone, such as `08:30`.
     ///
-    /// A script has no form of its own for a time; it reads one from a key.
+    /// A file writes it without quotes, in the 24-hour form and always with two digits: `08:30`, `08:30:15` or
+    /// `08:30:15.5`, with one to nine digits after the point. It goes from `00:00` to `23:59:59.999999999`. `8:30`,
+    /// `24:00` and `23:59:60` are errors.
+    ///
+    /// A script has no form of its own for a time; it reads one from a key, compares it and reads its parts. The
+    /// earlier time of the day is the smaller one. `08:30` and `08:30:00` are equal, and both become the text `08:30`.
+    /// A fraction has three, six or nine digits in the text, so `08:30:15.5` becomes `08:30:15.500`.
+    ///
+    /// A time belongs to no day, so a range over midnight needs care: `06:00` is less than `22:00`. The example shows
+    /// the test for it.
+    ///
+    /// There is no arithmetic with times. A [duration] since midnight is made from the parts, as `quiet_from` shows,
+    /// and can be calculated with. A time says when, a duration how long: a daily restart at `04:00` is a time, a
+    /// restart every `4h` is a duration.
     ///
     /// ```xini
     /// #xini 1
     /// #scripts allow
     ///
-    /// [demo]
-    /// open: time = 08:30
-    /// close: time = 17:00
-    /// valid = ${ self.open < self.close } # true
+    /// [server]
+    /// now: time = 23:15
+    /// night_start: time = 22:00
+    /// night_end: time = 06:00
+    /// quiet = ${ self.now >= self.night_start || self.now < self.night_end } # true
+    /// quiet_from = ${ self.night_start.hour().h + self.night_start.minute().min } # 22h
     /// ```
+    ///
+    /// A Java host reads a `java.time.LocalTime`, for example with `getTime`.
+    ///
+    /// @see datetime
+    /// @see duration
     #[intrinsic]
     pub type time;
 
@@ -62,6 +81,8 @@ script {
 
         /// Returns the second, from `0` to `59`.
         ///
+        /// It is `0` when the time is written without seconds.
+        ///
         /// Cost: steps 1; allocation 0.
         ///
         /// ```xini
@@ -74,10 +95,15 @@ script {
         /// ```
         ///
         /// @return the second
+        /// @see time::nanosecond
         #[intrinsic]
         fn second(self) -> int;
 
         /// Returns the part of the second in nanoseconds, from `0` to `999999999`.
+        ///
+        /// It is `0` when the time has no fraction.
+        ///
+        /// Divide it by `1_000_000` for milliseconds.
         ///
         /// Cost: steps 1; allocation 0.
         ///
@@ -88,9 +114,11 @@ script {
         /// [demo]
         /// x: time = 08:30:15.5
         /// result = ${ self.x.nanosecond() } # 500000000
+        /// millis = ${ self.x.nanosecond() / 1_000_000 } # 500
         /// ```
         ///
         /// @return the part of the second in nanoseconds
+        /// @see time::second
         #[intrinsic]
         fn nanosecond(self) -> int;
     }
