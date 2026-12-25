@@ -364,6 +364,10 @@ change what is marked experimental; each such change is listed here with the ste
   quantity. It loaded before and ended in the internal error `XINI3026` when the key was read. The message says how to
   write it, for quantities too. A size with two amounts, such as `${ 1MB1KB }`, is `XINI2324` instead of `XINI2211`,
   which claimed that `MB` was no unit.
+- A decimal with a large exponent, such as `a: decimal = 1e999999999`, is written with an exponent when it is exported
+  as flattened XINI or saved. It was written with all its zeros, which ended in an exception that was no
+  `XiniException` or used up the memory. Saving a decimal such as `1E+3` into a XINI file, which ended in the internal
+  error `XINI4038`, works as well, and an exported decimal keeps its scale: `1e3` is written as `1E+3`, not as `1000`.
 
 ### 🔄 Changed
 
