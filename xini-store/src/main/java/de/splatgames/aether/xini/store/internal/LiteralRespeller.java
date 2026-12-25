@@ -112,6 +112,9 @@ public final class LiteralRespeller {
     /**
      * Respells a value and verifies optional declared-type conformance.
      *
+     * <p>A value of a declared enumeration is spelled as the bare name of its variant. It needs the declared type and a
+     * resolver that knows the variant; a variant with values and a struct have no literal.
+     *
      * @param oldLiteral prior complete value-node text, or {@code null}
      * @param value requested typed value, possibly secret
      * @param language language level, INI profile and parser used by the self-check
@@ -133,13 +136,15 @@ public final class LiteralRespeller {
         cancellation.checkCancelled();
         final XiniValue revealed = SecretPayloads.unmask(value);
         if (revealed instanceof XiniValue.Script || revealed instanceof XiniValue.Typed
-                || revealed instanceof XiniValue.Struct) {
+                || (revealed instanceof final XiniValue.Struct struct && !struct.fields().isEmpty())) {
             return unrepresentable();
         }
         final String old = oldLiteral == null ? null : oldLiteral.toString();
         final WalkCounter counter = new WalkCounter(cancellation);
         final List<Candidate> candidates = language.level() == XiniLevel.INI
                 ? iniCandidates(old, revealed, language.options().profile().lexicalRules())
+                : revealed instanceof final XiniValue.Struct variant
+                ? List.of(new Candidate(variant.variant(), old == null ? SpellingStyle.CANONICAL : SpellingStyle.KEPT))
                 : xiniCandidates(old, revealed, counter);
         for (final Candidate candidate : candidates) {
             if (selfCheck(candidate.text(), revealed, language, declaredType, types, counter)) {
@@ -288,7 +293,7 @@ public final class LiteralRespeller {
                 // A non-map old form has no map-style candidate.
             }
             case XiniValue.Struct ignored -> {
-                // Rejected before candidate construction.
+                // A variant has one spelling, chosen before candidate construction.
             }
             case XiniValue.Typed ignored -> {
                 // Rejected before candidate construction.
@@ -1080,8 +1085,10 @@ public final class LiteralRespeller {
                         pending.push(new MapComparison(first.entrySet().iterator(), second.entrySet().iterator()));
                     }
                 }
-                case XiniValue.Struct ignored -> {
-                    return false;
+                case XiniValue.Struct variant -> {
+                    if (!variant.equals(right)) {
+                        return false;
+                    }
                 }
                 case XiniValue.Typed ignored -> {
                     return false;

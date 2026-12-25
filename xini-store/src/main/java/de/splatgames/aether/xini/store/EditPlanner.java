@@ -53,6 +53,7 @@ import de.splatgames.aether.xini.model.source.XiniFileImage;
 import de.splatgames.aether.xini.model.type.AnnotationNames;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
 import de.splatgames.aether.xini.model.type.QuantityTypes;
+import de.splatgames.aether.xini.model.type.TypeRef;
 import de.splatgames.aether.xini.model.type.TypeResolver;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.type.XiniValueKind;
@@ -514,7 +515,7 @@ public final class EditPlanner {
         final XiniType expected = entry.declaredType();
         final XiniValue rendered;
         if (expected != null) {
-            if (!hasCompatibleKind(revealed, expected)) {
+            if (!this.isCompatible(path, revealed, expected)) {
                 return this.typeRefusal(path, expected, revealed, entry.declaredType() != null,
                         declaration.valueSpan(), declaration.keySpan());
             }
@@ -556,8 +557,8 @@ public final class EditPlanner {
         }
         final XiniDocument document = this.document(target);
         final Spelling spelling = LiteralRespeller.respell(null, rendered,
-                XiniLanguage.of(document.level(), document.options()), entry.declaredType(), TypeResolver.NONE,
-                cancellation);
+                XiniLanguage.of(document.level(), document.options()), entry.declaredType(),
+                this.typesFor(path, rendered), cancellation);
         if (!spelling.isRepresentable()) {
             return this.spellingRefusal(path, document, target, rendered, cancellation);
         }
@@ -739,7 +740,7 @@ public final class EditPlanner {
         final XiniType expected = this.keyType(entry, declaration, document);
         final XiniValue rendered;
         if (expected != null) {
-            if (!hasCompatibleKind(revealed, expected)) {
+            if (!this.isCompatible(path, revealed, expected)) {
                 return this.typeRefusal(path, expected, revealed, entry.declaredType() != null,
                         declaration.valueSpan(), declaration.keySpan());
             }
@@ -815,7 +816,8 @@ public final class EditPlanner {
         final XiniType spellingType = document.level() == XiniLevel.INI && written instanceof XiniValue.Text
                 ? null : entry.declaredType();
         final Spelling spelling = LiteralRespeller.respell(oldText, written,
-                XiniLanguage.of(document.level(), document.options()), spellingType, TypeResolver.NONE, cancellation);
+                XiniLanguage.of(document.level(), document.options()), spellingType, this.typesFor(path, written),
+                cancellation);
         if (!spelling.isRepresentable()) {
             return this.spellingRefusal(path, document, target, rendered, cancellation);
         }
@@ -983,7 +985,8 @@ public final class EditPlanner {
         }
         final Spelling spelling = LiteralRespeller.respell(null,
                 ValueAgreement.iniTextValue(document.level(), revealed),
-                XiniLanguage.of(document.level(), document.options()), spellingType, TypeResolver.NONE, cancellation);
+                XiniLanguage.of(document.level(), document.options()), spellingType, this.typesFor(path, revealed),
+                cancellation);
         if (!spelling.isRepresentable()) {
             return this.spellingRefusal(path, document, target.resource(), revealed, cancellation);
         }
@@ -1647,6 +1650,58 @@ public final class EditPlanner {
     }
 
     /**
+     * Reports whether a value may be converted for a key.
+     *
+     * <p>A file states a value of a declared enumeration as the bare name of a variant without values. A key takes
+     * exactly these values, also when it is volatile, so that a reload never meets a value the file could not hold.
+     *
+     * @param path path of the key
+     * @param value revealed requested value
+     * @param expected declared or inferred key type
+     * @return whether the value may be converted for this key
+     */
+    private boolean isCompatible(@NotNull final XiniPath path, @NotNull final XiniValue value,
+                                 @NotNull final XiniType expected) {
+        if (!(value instanceof final XiniValue.Struct variant)) {
+            return hasCompatibleKind(value, expected);
+        }
+        if (!variant.fields().isEmpty() || !variant.type().equals(expected.nonOptional())) {
+            return false;
+        }
+        final List<String> variants = this.typesFor(path, value).enumVariants(variant.type().name());
+        return variants != null && variants.contains(variant.variant());
+    }
+
+    /**
+     * Returns the resolver that knows the enumeration of a value for one key.
+     *
+     * <p>The name of a type belongs to the file that declares it: the file of the annotation, or the module the
+     * annotation names.
+     *
+     * @param path path of the key
+     * @param value revealed value to write
+     * @return resolver of the declaring file for a variant, otherwise {@link TypeResolver#NONE}
+     */
+    @NotNull
+    private TypeResolver typesFor(@NotNull final XiniPath path, @NotNull final XiniValue value) {
+        if (!(value instanceof XiniValue.Struct)) {
+            return TypeResolver.NONE;
+        }
+        final Declaration site = this.evaluator.get(XiniModelQueries.DECLARED_TYPE,
+                new KeyRef(this.load, path)).site();
+        final TypeRef annotation = site == null ? null : site.typeRef();
+        if (annotation == null) {
+            return TypeResolver.NONE;
+        }
+        final String module = annotation.module();
+        final ResourceId origin = module == null ? site.resource()
+                : this.evaluator.get(XiniModelQueries.MODULE_TABLE, this.load).find(ModuleName.of(module));
+        final TypeResolver types = origin == null ? null
+                : this.evaluator.inputOrNull(XiniModelQueries.TYPE_RESOLVER, new FileKey(this.load, origin));
+        return types == null ? TypeResolver.NONE : types;
+    }
+
+    /**
      * Reports whether conversion starts from a key-compatible XINI kind.
      *
      * <p>The conversion API deliberately provides a string view for every data value. Planning is stricter: text does
@@ -1868,7 +1923,8 @@ public final class EditPlanner {
                 case QUANTITY -> XiniValue.of((XiniQuantity) carrier);
                 case TEMPORAL -> new XiniValue.Temporal((TemporalAccessor) carrier, type, null);
                 case STRUCT -> (XiniValue.Struct) carrier;
-                case TYPED -> new XiniValue.Typed(type, (String) carrier, null);
+                case TYPED -> carrier instanceof final XiniValue.Struct variant
+                        ? variant : new XiniValue.Typed(type, (String) carrier, null);
                 case LIST, MAP, SCRIPT, SECRET ->
                         throw new IllegalStateException("a converted scalar has category " + type.kind());
             };
@@ -2258,6 +2314,9 @@ public final class EditPlanner {
                     + "`, for example `getQuantity(path).withCount(n)`");
         } else if (!declared && UntypedDecimals.isDecimal(found.type()) && hasCompatibleKind(found, expected)) {
             explained = problem.help(declarationAdvice(path, TypeSpelling.spell(found.type(), XiniType::name)));
+        } else if (wanted.equals(found.type().nonOptional())) {
+            explained = problem.help("outside a script a file can only state a variant without values, as the whole"
+                    + " value of a key");
         } else {
             explained = problem;
         }

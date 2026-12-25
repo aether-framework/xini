@@ -374,6 +374,9 @@ change what is marked experimental; each such change is listed here with the ste
   hold, such as one with 23 digits, is refused with `XINI4001`, and the help shows the declaration to write,
   `price: decimal = ...`. A key that held `1.5` took such a decimal and lost its last digits without a word. A number too
   large for a `double` was refused there with `XINI5002` and is now refused with `XINI4001` as well.
+- A script can write a key whose type is an `enum`, and Java can set one to a variant it has read:
+  `mut fn w() { self.level = Level::HIGH; }` was refused with `XINI3021`. The file gets the bare name, `level: Level = HIGH`.
+  A variant with values is still refused, since no file can state one outside a script, and the help says so now.
 
 ### 🔄 Changed
 
