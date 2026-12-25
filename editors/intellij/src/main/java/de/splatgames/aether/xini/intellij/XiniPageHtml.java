@@ -94,11 +94,12 @@ final class XiniPageHtml {
         final HtmlChunk signature = DocumentationMarkup.PRE_ELEMENT.addRaw(signature(page, style, true));
         html.append(DocumentationMarkup.DEFINITION_ELEMENT.child(signature));
         if (!page.text().isEmpty()) {
-            html.append(DocumentationMarkup.CONTENT_ELEMENT.addRaw(style.prose(page.text())));
+            html.append(DocumentationMarkup.CONTENT_ELEMENT.addRaw(XiniDocLinks.inText(style.prose(page.text()))));
         }
         final List<HtmlChunk> rows = new ArrayList<>();
         if (page.deprecated() != null) {
-            rows.add(row("Deprecated", HtmlChunk.p().addRaw(inline(style.prose(page.deprecated())))));
+            final String reason = XiniDocLinks.inText(style.prose(page.deprecated()));
+            rows.add(row("Deprecated", HtmlChunk.p().addRaw(inline(reason))));
         }
         for (final XiniPage.Row row : page.rows()) {
             final HtmlBuilder entries = new HtmlBuilder();
@@ -202,7 +203,7 @@ final class XiniPageHtml {
     private static HtmlChunk entry(@NotNull final XiniPage.Entry entry, final boolean parameter,
                                    @NotNull final Style style) {
         final HtmlBuilder html = new HtmlBuilder();
-        final String text = entry.text().isEmpty() ? "" : inline(style.prose(entry.text()));
+        final String text = entry.text().isEmpty() ? "" : inline(XiniDocLinks.inText(style.prose(entry.text())));
         if (entry.code().isEmpty()) {
             html.append(link(entry.target(), HtmlChunk.raw(text)));
         } else {
