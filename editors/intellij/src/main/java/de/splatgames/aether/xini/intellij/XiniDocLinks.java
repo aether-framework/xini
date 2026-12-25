@@ -67,12 +67,13 @@ public final class XiniDocLinks implements DocumentationLinkHandler {
             Pattern.quote(SCHEME) + "([^#]{1,8192})#([0-9]{1,9}):([0-9]{1,9})");
 
     /**
-     * Link in a text whose address the server wrote: the file, the line and the column, both counted from 1. An address
-     * of the web is one that the text wrote itself.
+     * What a Markdown text is read as while the addresses of its links are replaced: an escaped character or a code
+     * span, both of which stay as they are, or the end of a link whose address the server wrote: the file, the line and
+     * the column, both counted from 1. An address of the web is one that the text wrote itself.
      */
     @NotNull
-    private static final Pattern WRITTEN = Pattern.compile("<a href=\"(?!(?i:https?|mailto):)([^\"#]{1,8192})"
-            + "#L([1-9][0-9]{0,8}),([1-9][0-9]{0,8})\"");
+    private static final Pattern WRITTEN = Pattern.compile("\\\\[\\s\\S]|(?<!`)(`++)(?s:.*?)(?<!`)\\1(?!`)"
+            + "|\\]\\(<(?!(?i:https?|mailto):)([^<>\\s#]{1,8192})#L([1-9][0-9]{0,8}),([1-9][0-9]{0,8})>\\)");
 
     /**
      * Creates the extension-point implementation.
@@ -118,17 +119,21 @@ public final class XiniDocLinks implements DocumentationLinkHandler {
     }
 
     /**
-     * Lets the links of a converted text that lead to a place in a file open its documentation.
+     * Lets the links of a Markdown text that lead to a place in a file open its documentation.
      *
-     * @param html the converted text
-     * @return the text, whose links to the web are unchanged
-     * @throws NullPointerException if {@code html} is {@code null}
+     * <p>This has to happen before the text is converted to HTML: the converter of the IDE leaves the address of a link
+     * to a file empty.
+     *
+     * @param markdown the text
+     * @return the text, whose links to the web and whose code are unchanged
+     * @throws NullPointerException if {@code markdown} is {@code null}
      */
     @NotNull
-    static String inText(@NotNull final String html) {
-        return WRITTEN.matcher(Objects.requireNonNull(html, "html")).replaceAll(link -> Matcher.quoteReplacement(
-                "<a href=\"" + SCHEME + link.group(1) + "#" + (Integer.parseInt(link.group(2)) - 1) + ":"
-                        + (Integer.parseInt(link.group(3)) - 1) + "\""));
+    static String inText(@NotNull final String markdown) {
+        return WRITTEN.matcher(Objects.requireNonNull(markdown, "markdown")).replaceAll(link ->
+                Matcher.quoteReplacement(link.group(2) == null ? link.group()
+                        : "](<" + SCHEME + link.group(2) + "#" + (Integer.parseInt(link.group(3)) - 1) + ":"
+                                + (Integer.parseInt(link.group(4)) - 1) + ">)"));
     }
 
     /**
