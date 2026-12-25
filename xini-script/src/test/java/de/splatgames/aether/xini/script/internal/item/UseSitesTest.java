@@ -159,7 +159,7 @@ class UseSitesTest {
                 "root.xini"));
 
         assertThat(reports(loads)).singleElement().satisfies(one -> {
-            assertThat(one.message().toPlainString()).isEqualTo("`helpr` is not defined in module `app.lib`");
+            assertThat(one.message().toPlainString()).isEqualTo("cannot resolve name `helpr` in module `app.lib`");
             assertThat(one.suggestions()).isEmpty();
         });
         assertThat(reports(load("script { use app.lib::helpr; }\n", new Counter()))).singleElement()

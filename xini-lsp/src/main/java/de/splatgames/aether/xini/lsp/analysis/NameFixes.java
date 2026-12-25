@@ -22,6 +22,7 @@ import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.lsp.analysis.MistakeFixes.Proposal;
+import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.script.name.UseSite;
 import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
@@ -37,6 +38,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -141,6 +143,19 @@ final class NameFixes {
     private static final String LIST = "List<" + ANY + ">";
 
     /**
+     * The names in a type that are built into the language beside the types of values.
+     */
+    @NotNull
+    private static final Set<String> BUILT_IN = Set.of("bool", "List", "Map", "Result", "Section", "Value", "fn",
+            "never");
+
+    /**
+     * A name in a type.
+     */
+    @NotNull
+    private static final Pattern WORD = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
+
+    /**
      * Makes the edits.
      */
     @NotNull
@@ -184,6 +199,53 @@ final class NameFixes {
             default -> use.kind().equals(XiniKind.NAME_EXPR.kind()) && use.text().equals(name.text())
                     ? this.name(name, use, diagnostic) : List.of();
         };
+    }
+
+    /**
+     * Declares a function that a call asks another module for, as that module has to write it.
+     *
+     * <p>The function is public, because a file outside the module calls it. Its parameters and its result have the
+     * types that the call gives and needs here, as for a function of this file, as long as they are built into the
+     * language: a type of the calling file may mean nothing in the module.
+     *
+     * @param name the name of the function after {@code ::}
+     * @return the declaration, or {@code null} when the name is not called, there is no time to find the types or a
+     *         type is not built in
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    String exported(@NotNull final SyntaxToken name) {
+        final SyntaxNode use = name.parent();
+        final SyntaxNode call = use == null ? null : use.parent();
+        if (call == null || !NAME.matcher(name.text()).matches() || !use.kind().equals(XiniKind.NAME_EXPR.kind())
+                || !call.kind().equals(XiniKind.CALL_EXPR.kind()) || !use.equals(call.firstChild())) {
+            return null;
+        }
+        final String declared = this.function(name.text(), call, "", ANY, NameFixes::nameable);
+        return declared == null ? null : "pub " + declared;
+    }
+
+    /**
+     * Writes a type as another module can name it.
+     *
+     * <p>A type that the calling file declares or imports may mean nothing in the module, and no type takes every
+     * value, so only types built into the language are kept.
+     *
+     * @param type the type as the calling file names it
+     * @return the type, or {@code null} when it names a type that is not built in
+     */
+    @Nullable
+    private static String nameable(@NotNull final String type) {
+        if (type.contains("::") || type.indexOf('.') >= 0) {
+            return null;
+        }
+        final Matcher word = WORD.matcher(type);
+        while (word.find()) {
+            if (!BUILT_IN.contains(word.group()) && !XiniType.builtInNames().contains(word.group())) {
+                return null;
+            }
+        }
+        return type;
     }
 
     /**
@@ -235,7 +297,8 @@ final class NameFixes {
         final SyntaxNode parent = use.parent();
         final boolean isLeftOut = this.isLeftOut(name.text());
         if (parent != null && parent.kind().equals(XiniKind.CALL_EXPR.kind()) && use.equals(parent.firstChild())) {
-            final String declared = isLeftOut ? null : this.function(name.text(), parent, "", ANY);
+            final String declared = isLeftOut ? null : this.function(name.text(), parent, "", ANY,
+                    Function.identity());
             return declared == null ? List.of()
                     : Collections.singletonList(this.fixes.item(name, title("function", name.text()), declared));
         }
@@ -628,11 +691,14 @@ final class NameFixes {
      * @param call the call
      * @param self the first parameter for a method, else an empty text
      * @param result the type of the result when the place asks for none
-     * @return the source of the function, or {@code null} when there is no time to find the types of the arguments
+     * @param named writes a found type as the file of the function can name it, or gives {@code null} when it cannot
+     * @return the source of the function, or {@code null} when there is no time to find the types of the arguments or
+     *         a type cannot be named
      */
     @Nullable
     private String function(@NotNull final String name, @NotNull final SyntaxNode call, @NotNull final String self,
-                            @NotNull final String result) {
+                            @NotNull final String result,
+                            @NotNull final Function<? super String, @Nullable String> named) {
         final SyntaxNode list = call.child(XiniKind.ARG_LIST.kind());
         final List<SyntaxNode> arguments = list == null ? List.of() : list.children();
         if (list == null || !arguments.isEmpty() && !this.proof.time().allows(2)) {
@@ -643,11 +709,19 @@ final class NameFixes {
             final List<String> types = this.types(call, arguments.stream().map(SyntaxNode::range).toList());
             final Set<String> taken = new HashSet<>(Set.of(self.substring(0, Math.max(0, self.indexOf(':')))));
             for (int index = 0; index < arguments.size(); index++) {
+                final String type = named.apply(types.get(index));
+                if (type == null) {
+                    return null;
+                }
                 parameters.append(parameters.isEmpty() ? "" : ", ").append(parameter(arguments.get(index), taken))
-                        .append(": ").append(types.get(index));
+                        .append(": ").append(type);
             }
         }
-        final String known = this.type(call);
+        final String found = this.type(call);
+        final String known = found == null ? null : named.apply(found);
+        if (found != null && known == null) {
+            return null;
+        }
         return "fn " + name + "(" + parameters + ")" + (this.isStatement(call) ? " { " + TODO + "; }"
                 : " -> " + (known != null ? known : isRead(call) ? "never" : result) + " = " + TODO + ";");
     }
@@ -699,7 +773,8 @@ final class NameFixes {
                 || use.kind().equals(XiniKind.NAME_PATTERN.kind());
         if (call != null && (!isStatic && call.equals(use)
                 || isStatic && call.kind().equals(XiniKind.CALL_EXPR.kind()) && use.equals(call.firstChild()))) {
-            final String declared = this.function(name.text(), call, isStatic ? "" : "self", isStatic ? owner : ANY);
+            final String declared = this.function(name.text(), call, isStatic ? "" : "self", isStatic ? owner : ANY,
+                    Function.identity());
             return declared == null ? List.of()
                     : List.of(this.method(owner, type, "Create " + (isStatic ? "function" : "method") + " '" + shown
                     + place, declared));
@@ -823,7 +898,8 @@ final class NameFixes {
         final SyntaxNode receiver = Objects.requireNonNull(call.firstChild());
         final SyntaxNode list = call.child(XiniKind.ARG_LIST.kind());
         final String declared = !isValue(type) || list == null || this.isLeftOut(name.text()) || isLocal(name) ? null
-                : this.function(name.text(), call, parameter(receiver, new HashSet<>()) + ": " + type, ANY);
+                : this.function(name.text(), call, parameter(receiver, new HashSet<>()) + ": " + type, ANY,
+                        Function.identity());
         final Proposal item = declared == null ? null
                 : this.fixes.item(name, title("function", name.text()), declared);
         if (item == null) {

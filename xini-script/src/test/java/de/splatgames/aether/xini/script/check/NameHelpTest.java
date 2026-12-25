@@ -97,7 +97,8 @@ class NameHelpTest {
             Pt::square(1).widht              | XINI2209 no field or method `widht` on type `Pt` ~ did you mean `width`?
             Pt::square(1).aera()             | XINI2209 no field or method `aera` on type `Pt` ~ did you mean `area`?
             Pt::square(1).squar()            | XINI2209 no field or method `squar` on type `Pt`
-            let v = clock::nwo(); 0          | XINI2201 `nwo` is not defined in module `clock` ~ did you mean `now`?
+            let v = clock::nwo(); 0          | XINI2201 cannot resolve function `nwo` in module `clock` ~ \
+            did you mean `now`?
             host::lokup(1)                   | XINI2616 host function `lokup` is not declared; add \
             `extern fn lokup(...)` ~ did you mean `host::lookup`?
             """)

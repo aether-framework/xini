@@ -322,6 +322,25 @@ final class MistakeFixes {
     }
 
     /**
+     * Declares the function that a call of another module names, for that module.
+     *
+     * @param diagnostic the diagnostic about the name, which stands in the file of the request
+     * @return the public declaration, or {@code null} when the diagnostic is not at a called name of this file
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    String exported(@NotNull final Diagnostic diagnostic) {
+        final Span span = diagnostic.anchorSpan();
+        if (this.root == null || span == null || !span.unit().equals(this.context.unit().id())
+                || span.end() > this.text.length() || !this.root.fullRange().contains(span.start())) {
+            return null;
+        }
+        final SyntaxToken token = this.root.tokenAtOffset(span.start()).preferRight();
+        return token == null || token.range().start() != span.start() ? null
+                : new NameFixes(this, this.proof).exported(token);
+    }
+
+    /**
      * Reports whether a comment is lost with the text that the edits replace.
      *
      * @param edits the edits

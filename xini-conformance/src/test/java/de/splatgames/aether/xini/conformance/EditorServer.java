@@ -410,7 +410,7 @@ final class EditorServer implements AutoCloseable {
                     ? sent.elements().stream().map(JsonFields::requireObject).toList() : List.of();
             // the server names no message that it has replaced since, so ask again with the new ones
             if (actions.stream().allMatch(action -> JsonFields.find(action, "diagnostics", JsonCodecs.RAW) != null)) {
-                return actions.stream().map(action -> Action.of(action, text)).toList();
+                return actions.stream().map(action -> Action.of(action, address, text)).toList();
             }
             assertThat(System.nanoTime()).as("end of the wait for the fixes of %s", file).isLessThan(end);
         }
@@ -438,7 +438,7 @@ final class EditorServer implements AutoCloseable {
                         "{\"diagnostics\": [], \"only\": [\"refactor.rewrite\", \"refactor.inline\"]}"))
                 .build());
         return answer instanceof final JsonArray sent ? sent.elements().stream().map(JsonFields::requireObject)
-                .map(action -> Action.of(action, text)).toList() : List.of();
+                .map(action -> Action.of(action, this.folder + file, text)).toList() : List.of();
     }
 
     /**
@@ -599,16 +599,24 @@ final class EditorServer implements AutoCloseable {
         /**
          * Reads a quick fix and applies its change, character by character as it is sent.
          *
+         * <p>A quick fix that changes another file, such as one that declares a missing function in a module, keeps
+         * the text of the asked file as it is.
+         *
          * @param sent the quick fix as the server sent it
+         * @param address the address of the asked file
          * @param text the text of the file
          * @return the quick fix
          */
         @NotNull
-        private static Action of(@NotNull final JsonObject sent, @NotNull final String text) {
+        private static Action of(@NotNull final JsonObject sent, @NotNull final String address,
+                                 @NotNull final String text) {
             final List<JsonObject> documents = objects(JsonFields.requireObject(
                     JsonFields.require(sent, "edit", JsonCodecs.RAW)), "documentChanges");
             assertThat(documents).hasSize(1);
-            final List<JsonObject> edits = objects(documents.getFirst(), "edits");
+            final JsonObject document = documents.getFirst();
+            final boolean here = address.equals(JsonFields.require(JsonFields.requireObject(
+                    JsonFields.require(document, "textDocument", JsonCodecs.RAW)), "uri", JsonCodecs.STRING));
+            final List<JsonObject> edits = here ? objects(document, "edits") : List.of();
             final JsonValue repairs = JsonFields.find(sent, "diagnostics", JsonCodecs.RAW);
             return new Action(JsonFields.require(sent, "title", JsonCodecs.STRING),
                     Boolean.TRUE.equals(JsonFields.find(sent, "isPreferred", JsonCodecs.BOOLEAN)),

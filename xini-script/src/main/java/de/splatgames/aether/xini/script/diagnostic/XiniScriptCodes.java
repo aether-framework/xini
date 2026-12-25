@@ -48,10 +48,13 @@ import org.jetbrains.annotations.Nullable;
 @SuppressWarnings("ImmutableEnumChecker")
 public enum XiniScriptCodes implements CodeDeclaration {
     /**
-     * Reports an imported name that a visible module does not declare.
+     * Reports a name that does not exist where it is written, or that a visible module does not declare.
+     *
+     * <p>The message reads {@code `name` is not defined} for a name of the place itself and
+     * {@code cannot resolve function `name` in module `m`} for one that a module is asked for.
      */
     NAME_NOT_FOUND(CodeSpec.of("XINI2201", Severity.ERROR, "script name not found",
-            "{name} is not defined{place}")),
+            "{lead}{name}{place}")),
     /**
      * Reports a name that resolves to no script type.
      */

@@ -867,10 +867,41 @@ final class CheckReports {
                       @Nullable final Repair repair) {
         if (this.reserve()) {
             final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.NAME_NOT_FOUND,
-                            XiniScriptCodes.NAME_NOT_FOUND.message(Arg.code("name", name),
-                                    Arg.text("place", scope == null ? "" : " in " + scope)))
+                            XiniScriptCodes.NAME_NOT_FOUND.message(Arg.text("lead", ""), Arg.code("name", name),
+                                    Arg.text("place", " is not defined" + (scope == null ? "" : " in " + scope))))
                     .primary(this.mark(span), null);
             this.offer(builder, repair);
+            this.emit(builder.build());
+        }
+    }
+
+    /**
+     * Reports a name that a module does not declare, in the words of an editor for Java.
+     *
+     * <p>Without a similar name, a call gets the note that no candidate was found for it. In a secret script the help
+     * and the note are left out, because they tell something about the script.
+     *
+     * @param span span of the name
+     * @param name the name
+     * @param what what the place needs, such as {@code function}, {@code type} or {@code name}
+     * @param module the name of the module that was asked
+     * @param repair what to write instead, or {@code null}
+     * @param call the call of the name as written, or {@code null} for a name that is not called
+     * @since 0.2.0
+     */
+    void notInModule(@NotNull final Span span, @NotNull final String name, @NotNull final String what,
+                     @NotNull final String module, @Nullable final Repair repair, @Nullable final String call) {
+        if (this.reserve()) {
+            final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.NAME_NOT_FOUND,
+                            XiniScriptCodes.NAME_NOT_FOUND.message(Arg.text("lead", "cannot resolve " + what + " "),
+                                    Arg.text("name", "`" + name + "`"),
+                                    Arg.text("place", " in module `" + module + "`")))
+                    .primary(this.mark(span), null);
+            if (repair != null) {
+                this.offer(builder, repair);
+            } else if (call != null && !this.masked) {
+                builder.note("no candidates found for the call `" + bounded(call) + "`");
+            }
             this.emit(builder.build());
         }
     }
