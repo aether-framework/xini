@@ -181,6 +181,120 @@ final class ModuleFunctionFixTest {
         }
     }
 
+    @Test
+    @DisplayName("the created function makes the call resolve when the module is loaded again")
+    void loadsAgain(@NotNull @TempDir final Path folder) throws IOException {
+        module(folder, DOOR, PART);
+        final String text = HEAD + "#include 'shop/module.xini'\na: int = ${ shop::levy(5) }\n";
+        final String after;
+        try (LspTestClient client = inFolder(folder, text)) {
+            after = changed(client, folder, text, only(client, folder), "shop/module.xini");
+        }
+
+        assertThat(again(folder, "shop/module.xini", after, text)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a script block in a group that is left out does not take the function")
+    void inactiveBlock(@NotNull @TempDir final Path folder) throws IOException {
+        module(folder, DOOR + "#if false\nscript {\n    fn old() -> int = 1;\n}\n#endif\n", PART);
+        final String text = HEAD + "#include 'shop/module.xini'\na: int = ${ shop::levy(5) }\n";
+        final String after;
+        try (LspTestClient client = inFolder(folder, text)) {
+            after = changed(client, folder, text, only(client, folder), "shop/module.xini");
+        }
+
+        assertThat(after).isEqualTo("#xini 1.1\n#module shop\n#scripts allow\n#include 'rates.xini'\nscript {\n"
+                + "    pub fn tax(n: int) -> int = n;\n\n    pub fn levy(value: int) -> int = todo();\n}\n"
+                + "#if false\nscript {\n    fn old() -> int = 1;\n}\n#endif\n");
+        assertThat(again(folder, "shop/module.xini", after, text)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("an argument of a type that only the calling file knows gets no change")
+    void foreignType(@NotNull @TempDir final Path folder) throws IOException {
+        module(folder, DOOR, PART);
+        final String text = HEAD + "#include 'shop/module.xini'\nscript {\n    struct Point { x: int }\n}\n"
+                + "a: int = ${ shop::levy(Point { x: 1 }) }\n";
+        try (LspTestClient client = inFolder(folder, text)) {
+            final List<LspDiagnostic> shown = client.awaitDiagnostics(uri(folder)).diagnostics();
+
+            assertThat(shown).extracting(LspDiagnostic::message)
+                    .anyMatch(message -> message.startsWith("cannot resolve function `levy` in module `shop`"));
+            assertThat(actions(client, folder, text, shown)).extracting(LspCodeAction::title)
+                    .noneMatch(title -> title.startsWith("Create function"));
+        }
+    }
+
+    @Test
+    @DisplayName("a directive that stands in a text block does not let the scripts of a file run")
+    void directiveInText(@NotNull @TempDir final Path folder) throws IOException {
+        module(folder, "#xini 1.1\n#module shop\n#include 'rates.xini'\nnote = \"\"\"\n#scripts allow\n\"\"\"\n",
+                "#xini 1.1\n#module shop\nrate = 1\n");
+        final String text = HEAD + "#include 'shop/module.xini'\na: int = ${ shop::levy(5) }\n";
+        try (LspTestClient client = inFolder(folder, text)) {
+            final List<LspDiagnostic> shown = client.awaitDiagnostics(uri(folder)).diagnostics();
+
+            assertThat(actions(client, folder, text, shown)).extracting(LspCodeAction::title)
+                    .noneMatch(title -> title.startsWith("Create function"));
+        }
+    }
+
+    @Test
+    @DisplayName("a module file with Windows line ends gets the function with the same line ends")
+    void windowsLines(@NotNull @TempDir final Path folder) throws IOException {
+        module(folder, DOOR.replace("\n", "\r\n"), PART);
+        final String text = HEAD + "#include 'shop/module.xini'\na: int = ${ shop::levy(5) }\n";
+        try (LspTestClient client = inFolder(folder, text)) {
+            assertThat(changed(client, folder, text, only(client, folder), "shop/module.xini")).isEqualTo(
+                    ("#xini 1.1\n#module shop\n#scripts allow\n#include 'rates.xini'\nscript {\n"
+                            + "    pub fn tax(n: int) -> int = n;\n\n"
+                            + "    pub fn levy(value: int) -> int = todo();\n}\n").replace("\n", "\r\n"));
+        }
+    }
+
+    @Test
+    @DisplayName("two calls of the same missing function get one change")
+    void twoCalls(@NotNull @TempDir final Path folder) throws IOException {
+        module(folder, DOOR, PART);
+        final String text = HEAD + "#include 'shop/module.xini'\na: int = ${ shop::levy(5) }\n"
+                + "b: int = ${ shop::levy(\"x\") }\n";
+        try (LspTestClient client = inFolder(folder, text)) {
+            final List<LspDiagnostic> shown = client.awaitDiagnostics(uri(folder)).diagnostics();
+
+            assertThat(shown).hasSize(2);
+            assertThat(actions(client, folder, text, shown)).extracting(LspCodeAction::title)
+                    .filteredOn(LEVY::equals).hasSize(1);
+        }
+    }
+
+    /**
+     * Writes a changed file of the module and loads the document again.
+     *
+     * <p>A key of the wrong type is added behind the text, so that the server has a message to send; it is left out
+     * of the result.
+     *
+     * @param folder the folder
+     * @param file the changed file, relative to the folder
+     * @param changed its new text
+     * @param text the text of the document
+     * @return the diagnostics of the document after the change, apart from the one of the added key
+     * @throws IOException if the file cannot be written
+     */
+    @NotNull
+    private static List<LspDiagnostic> again(@NotNull final Path folder, @NotNull final String file,
+                                             @NotNull final String changed, @NotNull final String text)
+            throws IOException {
+        Files.writeString(folder.resolve(file), changed);
+        final String marked = text + "marker: int = \"text\"\n";
+        final int last = (int) text.chars().filter(unit -> unit == '\n').count();
+        try (LspTestClient client = inFolder(folder, marked)) {
+            final List<LspDiagnostic> shown = client.awaitDiagnostics(uri(folder)).diagnostics();
+            assertThat(shown).extracting(one -> one.range().start().line()).contains(last);
+            return shown.stream().filter(one -> one.range().start().line() != last).toList();
+        }
+    }
+
     /**
      * Writes the module {@code shop} into the folder.
      *

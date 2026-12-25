@@ -29,16 +29,21 @@ import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.lsp.internal.LibraryDocuments;
+import de.splatgames.aether.xini.model.condition.ActiveItems;
 import de.splatgames.aether.xini.model.header.ModuleName;
+import de.splatgames.aether.xini.model.header.ScriptMode;
 import de.splatgames.aether.xini.model.load.XiniDocument;
+import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -68,12 +73,6 @@ final class ModuleFunctions {
      */
     @NotNull
     private static final Pattern MESSAGE = Pattern.compile("cannot resolve function `([^`]+)` in module `([^`]+)`");
-
-    /**
-     * The directive of a file that lets its scripts run.
-     */
-    @NotNull
-    private static final Pattern SCRIPTS_ALLOWED = Pattern.compile("(?m)^[ \\t]*#scripts[ \\t]+allow\\b");
 
     /**
      * The indentation of one level.
@@ -106,13 +105,15 @@ final class ModuleFunctions {
         Objects.requireNonNull(context, "context");
         Objects.requireNonNull(proof, "proof");
         final List<CodeAction> actions = new ArrayList<>();
+        final Set<String> offered = new HashSet<>();
         MistakeFixes fixes = null;
         for (final FileDiagnostic shown : Objects.requireNonNull(diagnostics, "diagnostics")) {
             context.cancellation().checkCancelled();
             final Diagnostic diagnostic = shown.diagnostic();
             final Matcher message = MESSAGE.matcher(diagnostic.message().toPlainString());
             if (!NAME_NOT_FOUND.equals(String.valueOf(diagnostic.code())) || !message.find()
-                    || ModuleName.check(message.group(2)) != null) {
+                    || ModuleName.check(message.group(2)) != null
+                    || offered.contains(message.group(2) + "::" + message.group(1))) {
                 continue;
             }
             final XiniDocument target = target(context, proof, ModuleName.of(message.group(2)));
@@ -128,7 +129,8 @@ final class ModuleFunctions {
             }
             final ResourceId resource = Objects.requireNonNull(target.unit().resource(), "resource");
             final FileId file = context.analysis().fileId(VfsPath.of(resource.canonical()));
-            final Insertion insertion = insertion(target, declared);
+            offered.add(message.group(2) + "::" + message.group(1));
+            final Insertion insertion = insertion(target, declared, proof.load(), context);
             actions.add(CodeAction.of("Create function '" + MistakeFixes.shown(message.group(1)) + "' in module '"
                             + MistakeFixes.shown(message.group(2)) + "'", CodeActionKind.QUICK_FIX,
                     WorkspaceEdit.builder().replace(file, insertion.range(), insertion.text()).build())
@@ -162,7 +164,8 @@ final class ModuleFunctions {
         for (final ResourceId file : files) {
             context.cancellation().checkCancelled();
             final XiniDocument document = load.graph().find(file);
-            if (document != null && SCRIPTS_ALLOWED.matcher(document.text()).find()) {
+            if (document != null && load.evaluator().get(XiniModelQueries.HEADER, new FileKey(load.key(), file))
+                    .scriptRequest() == ScriptMode.ALLOW) {
                 return document;
             }
         }
@@ -172,18 +175,50 @@ final class ModuleFunctions {
     /**
      * Finds where a declaration goes in a file and how it is written there.
      *
+     * <p>A block in a conditional group that is left out does not count, because what it declares does not exist. The
+     * text has the line ends of the file.
+     *
      * @param document the file
      * @param declared the declaration
-     * @return the end of its last {@code script} block, or a new block behind its header
+     * @param load the load that holds the file
+     * @param context the context of the request
+     * @return the end of its last active {@code script} block, or a new block behind its header
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @NotNull
-    private static Insertion insertion(@NotNull final XiniDocument document, @NotNull final String declared) {
+    private static Insertion insertion(@NotNull final XiniDocument document, @NotNull final String declared,
+                                       @NotNull final XiniEditorLoad load, @NotNull final FeatureContext context) {
+        final Insertion insertion = insertion(document, declared, load.evaluator().get(XiniModelQueries.ACTIVE_ITEMS,
+                new FileKey(load.key(), Objects.requireNonNull(document.unit().resource(), "resource"))), context);
+        return document.text().contains("\r\n")
+                ? new Insertion(insertion.range(), insertion.text().replace("\n", "\r\n")) : insertion;
+    }
+
+    /**
+     * Finds where a declaration goes in a file, written with plain line ends.
+     *
+     * @param document the file
+     * @param declared the declaration
+     * @param active the parts of the file that conditional groups keep
+     * @param context the context of the request
+     * @return the end of its last active {@code script} block, or a new block behind its header
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    private static Insertion insertion(@NotNull final XiniDocument document, @NotNull final String declared,
+                                       @NotNull final ActiveItems active, @NotNull final FeatureContext context) {
         final String text = document.text();
         SyntaxNode block = null;
         SyntaxNode header = null;
+        int visited = 0;
         for (final SyntaxNode node : document.syntax().root().descendants()) {
+            if ((visited++ & 0xff) == 0) {
+                context.cancellation().checkCancelled();
+            }
             if (node.kind().equals(XiniKind.SCRIPT_BLOCK.kind())) {
-                block = node;
+                if (active.isActive(node.range().start())) {
+                    block = node;
+                }
             } else if (header == null && node.kind().equals(XiniKind.HEADER.kind())) {
                 header = node;
             }
