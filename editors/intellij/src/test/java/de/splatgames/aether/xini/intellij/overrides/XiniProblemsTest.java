@@ -72,9 +72,9 @@ class XiniProblemsTest {
             "<div style=\"margin-top: 6px; font-size: small; color: #808080\">%s</div></html>";
 
     @ParameterizedTest
-    @ValueSource(strings = {"XINI0240", "XINI1100", "XINI1112", "XINI1129", "XINI1132", "XINI1133",
+    @ValueSource(strings = {"XINI0240", "XINI1100", "XINI1112", "XINI1129", "XINI1133",
             "XINI1300", "XINI1403",
-            "XINI1721", "XINI2116", "XINI2201", "XINI2202", "XINI2204", "XINI2209", "XINI2210", "XINI2211", "XINI2212",
+            "XINI1721", "XINI2116", "XINI2201", "XINI2202", "XINI2209", "XINI2210", "XINI2211", "XINI2212",
             "XINI2501", "XINI2513", "XINI2611", "XINI2614", "XINI2616", "XINI2619"})
     @DisplayName("is that of an unknown symbol for a name that leads nowhere")
     void unknownNames(@NotNull final String code) {
@@ -82,8 +82,8 @@ class XiniProblemsTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"XINI0100", "XINI1200", "XINI1605", "XINI1727", "XINI2208", "XINI2301", "XINI2801",
-            "XINI7202", "XINI7204"})
+    @ValueSource(strings = {"XINI0100", "XINI1132", "XINI1200", "XINI1605", "XINI1727", "XINI2204", "XINI2208",
+            "XINI2301", "XINI2801", "XINI7202", "XINI7204"})
     @DisplayName("is the usual one of the severity for every other problem")
     void otherProblems(@NotNull final String code) {
         assertNull(XiniProblems.look(code, "struct `P` has no field `z`"));
