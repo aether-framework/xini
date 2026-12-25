@@ -214,6 +214,14 @@ class XiniMoveTest {
     }
 
     @Test
+    @DisplayName("a section header without its closing bracket takes nothing in, as it ends with its line")
+    void unclosedSectionHeader() {
+        final String group = "#if DEV\nc = 3\n#endif\n";
+        assertEquals("#xini 1\n[s\n" + group + "k = 1\n", up("#xini 1\n[s\nk = 1\n|" + group));
+        assertEquals("#xini 1\n[s\n" + group + "k = 1\n", down("#xini 1\n[s\n|k = 1\n" + group));
+    }
+
+    @Test
     @DisplayName("the last line passes the one above it without a line break")
     void lastLine() {
         assertEquals("b = 2\na = 1", up("a = 1\n|b = 2"));
