@@ -883,7 +883,7 @@ script {
     /// Use it where a format or a device asks for one signed byte. For ordinary small numbers [int] is easier to work
     /// with.
     ///
-    /// It is written, calculated with and compared like an [int]: nothing is converted on its own, `+`, `-` and `*`
+    /// It is written, calculated with and compared like an [int]; nothing is converted on its own, `+`, `-` and `*`
     /// that leave the range trap with `XINI3001`, and `/` and `%` by `0` trap with `XINI3002`. A number without a
     /// declared type never gets this one. [numeric::to] converts to and from the other number types.
     ///
@@ -909,7 +909,7 @@ script {
     /// Use it where a format or a device asks for two signed bytes, such as an audio sample. For ordinary numbers [int]
     /// is easier to work with.
     ///
-    /// It is written, calculated with and compared like an [int]: nothing is converted on its own, `+`, `-` and `*`
+    /// It is written, calculated with and compared like an [int]; nothing is converted on its own, `+`, `-` and `*`
     /// that leave the range trap with `XINI3001`, and `/` and `%` by `0` trap with `XINI3002`. A number without a
     /// declared type never gets this one. [numeric::to] converts to and from the other number types.
     ///
@@ -989,7 +989,7 @@ script {
 
     /// A whole number from -9,223,372,036,854,775,808 to 9,223,372,036,854,775,807, in 64 bits.
     ///
-    /// It is the type for what outgrows [int]: identifiers, counts of bytes, milliseconds since 1970. [i64] is another
+    /// It is the type for what outgrows [int], such as identifiers, counts of bytes or milliseconds. [i64] is another
     /// name for it. For a time span or an amount of memory, [duration] and [size] keep the unit with the number.
     ///
     /// A whole number becomes a `long` in three ways: the key or variable is declared `long`, the literal ends in `L`
@@ -999,10 +999,10 @@ script {
     /// An `int` value does not become a `long` on its own, neither in `a + b` nor when it is assigned. Write
     /// `a.to<long>() + b`. Only a literal without a suffix adapts.
     ///
-    /// Overflow, division and the other rules are those of [int]: `+`, `-` and `*` trap with `XINI3001` when the result
+    /// Overflow, division and the other rules are those of [int]; `+`, `-` and `*` trap with `XINI3001` when the result
     /// does not fit, and `/` and `%` by `0` trap with `XINI3002`.
     ///
-    /// Not every `long` has an exact [double]: beyond 9,007,199,254,740,992 some whole numbers are missing there.
+    /// Not every `long` has an exact [double]; beyond 9,007,199,254,740,992 some whole numbers are missing there.
     /// [numeric::to] then traps with `XINI3006`, and [numeric::rounding_to] takes the nearest one.
     ///
     /// ```xini
@@ -1030,7 +1030,7 @@ script {
     /// Use it for a byte, a part of a colour or a set of eight flags. It has no negative values: `a - b` traps when `b`
     /// is larger, and a `-` before a value is the error `XINI2314`. `>>` moves zeros in from the left.
     ///
-    /// It is written, calculated with and compared like an [int]: nothing is converted on its own, `+`, `-` and `*`
+    /// It is written, calculated with and compared like an [int]; nothing is converted on its own, `+`, `-` and `*`
     /// that leave the range trap with `XINI3001`, and `/` and `%` by `0` trap with `XINI3002`. A number without a
     /// declared type never gets this one. [numeric::to] converts to and from the other number types.
     ///
@@ -1057,7 +1057,7 @@ script {
     /// It is the range of a network port, so a key declared `u16` refuses a port that cannot exist. It has no negative
     /// values: `a - b` traps when `b` is larger, and a `-` before a value is the error `XINI2314`.
     ///
-    /// It is written, calculated with and compared like an [int]: nothing is converted on its own, `+`, `-` and `*`
+    /// It is written, calculated with and compared like an [int]; nothing is converted on its own, `+`, `-` and `*`
     /// that leave the range trap with `XINI3001`, and `/` and `%` by `0` trap with `XINI3002`. A number without a
     /// declared type never gets this one. [numeric::to] converts to and from the other number types.
     ///
@@ -1083,7 +1083,7 @@ script {
     /// integer type that converts to a [char]. It has no negative values: `a - b` traps when `b` is larger, and a `-`
     /// before a value is the error `XINI2314`.
     ///
-    /// It is written, calculated with and compared like an [int]: nothing is converted on its own, `+`, `-` and `*`
+    /// It is written, calculated with and compared like an [int]; nothing is converted on its own, `+`, `-` and `*`
     /// that leave the range trap with `XINI3001`, and `/` and `%` by `0` trap with `XINI3002`. A number without a
     /// declared type never gets this one. [numeric::to] converts to and from the other number types.
     ///
@@ -1111,7 +1111,7 @@ script {
     /// for [long]; in a script such a literal needs a place that asks for `u64`. It has no negative values: `a - b`
     /// traps when `b` is larger, and a `-` before a value is the error `XINI2314`.
     ///
-    /// It is written, calculated with and compared like an [int]: nothing is converted on its own, `+`, `-` and `*`
+    /// It is written, calculated with and compared like an [int]; nothing is converted on its own, `+`, `-` and `*`
     /// that leave the range trap with `XINI3001`, and `/` and `%` by `0` trap with `XINI3002`. [numeric::to] converts
     /// to and from the other number types.
     ///
