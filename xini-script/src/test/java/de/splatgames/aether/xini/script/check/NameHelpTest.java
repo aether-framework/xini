@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -83,8 +84,6 @@ class NameHelpTest {
             mxa(1, 2)                        | XINI2201 `mxa` is not defined ~ did you mean `max`?
             ^let add = |x: int| x; ad(1) + add(1)^ | XINI2201 `ad` is not defined
             ^let adder = |x: int| x; addre(1)^ | XINI2201 `addre` is not defined ~ did you mean `adder`?
-            let v: int? = null; 0     | XINI2201 `null` is not defined ~ the empty value is `None`
-            let v: int? = nil; 0      | XINI2201 `nil` is not defined ~ the empty value is `None`
             let v = Tp { width: 1, height: 2 }; 0 | XINI2201 `Tp` is not defined
             let v = 5.to_strng(); 0          | XINI2209 no field or method `to_strng` on type `int` ~ \
             did you mean `to_string`?
@@ -105,6 +104,14 @@ class NameHelpTest {
     void offersTheName(@NotNull final String body, @NotNull final String expected) {
         assertThat(lines(CheckSupport.bodyWith(DECLARATIONS, "", "int", body)).stream()
                 .filter(line -> !line.startsWith("XINI28")).toList()).containsExactly(expected);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a word for the empty value that the parser reports is not reported again as an unknown name")
+    @ValueSource(strings = {"let v: int? = null; 0", "let v: int? = nil; 0"})
+    void leavesTheEmptyValueToTheParser(@NotNull final String body) {
+        assertThat(lines(CheckSupport.bodyWith(DECLARATIONS, "", "int", body)).stream()
+                .filter(line -> !line.startsWith("XINI28")).toList()).isEmpty();
     }
 
     @ParameterizedTest(name = "{0}")

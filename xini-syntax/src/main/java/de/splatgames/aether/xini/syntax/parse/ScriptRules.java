@@ -32,6 +32,7 @@ import de.splatgames.aether.xini.syntax.kind.XiniKindSets;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -51,6 +52,22 @@ final class ScriptRules extends ParserBase<XiniKind> {
      * Maximum number of significant tokens consumed as one reserved generic-parameter list.
      */
     private static final int GENERIC_SCAN_LIMIT = 64;
+
+    /**
+     * Words of other languages that begin a declaration XINI writes in another way.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    private static final List<String> BORROWED_ITEMS = List.of("class", "interface", "unsafe");
+
+    /**
+     * Words of other languages that stand in front of a parameter.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    private static final List<String> BORROWED_PARAMETERS = List.of("ref", "move");
 
     /**
      * Shared bounded script-region state.
@@ -113,6 +130,7 @@ final class ScriptRules extends ParserBase<XiniKind> {
                     && this.context.kindAt(this.context.next(this.parser().currentIndex())) == XiniKind.L_PAREN) {
                 this.consumeErrorToken();
             }
+            final int parameters = this.parser().currentIndex();
             this.parameterList(false);
             final boolean result = this.context.kind() == XiniKind.ARROW;
             if (result) {
@@ -120,6 +138,7 @@ final class ScriptRules extends ParserBase<XiniKind> {
                 this.types.type();
             }
             this.reservedWhere();
+            closed = this.context.closedBehindParameters(parameters, this.parser().currentIndex());
             if (this.context.kind() == XiniKind.EQUALS) {
                 this.bump();
                 final int saved = this.blocks.enterBody(true);
@@ -129,7 +148,7 @@ final class ScriptRules extends ParserBase<XiniKind> {
                     this.blocks.restoreContext(saved);
                 }
             } else if (this.context.braceAt() != -1) {
-                closed = this.context.closedAfterRepair(this.context.braceAt());
+                closed |= this.context.closedAfterRepair(this.context.braceAt());
                 final int saved = this.blocks.enterBody(true);
                 try {
                     this.blocks.body(ScriptContext.FUNCTION_HEADER);
@@ -482,7 +501,12 @@ final class ScriptRules extends ParserBase<XiniKind> {
      */
     @NotNull
     private CompletedMarker functionDeclaration(@NotNull final Marker declaration, final boolean method) {
-        this.bump();
+        final String borrowed = this.borrowedFunction();
+        if (borrowed != null) {
+            this.context.borrowedWord(borrowed, XiniKind.FN);
+        } else {
+            this.bump();
+        }
         final int name = this.parser().currentIndex();
         this.requiredName();
         if (this.context.kind() == XiniKind.LT && this.jointFromPrevious()) {
@@ -716,7 +740,7 @@ final class ScriptRules extends ParserBase<XiniKind> {
             this.bump();
             this.complete(error, XiniKind.ERROR);
         }
-        if (this.context.kind() == XiniKind.FN) {
+        if (this.context.kind() == XiniKind.FN || this.borrowedFunction() != null) {
             this.functionDeclaration(method, true);
         } else if (this.context.library() && this.context.kind() == XiniKind.CONST) {
             this.constDeclaration(method);
@@ -839,6 +863,20 @@ final class ScriptRules extends ParserBase<XiniKind> {
     }
 
     /**
+     * Finds the word that other languages have for {@code fn} at the cursor.
+     *
+     * @return the word in front of a name with parameters, or {@code null}
+     * @since 0.2.0
+     */
+    @Nullable
+    private String borrowedFunction() {
+        final int index = this.parser().currentIndex();
+        final String word = this.context.wordAt(index, ReservedWords.BORROWED_FUNCTION);
+        return word != null && this.context.beforeName()
+                && this.context.kindAt(this.context.next(this.context.next(index))) == XiniKind.L_PAREN ? word : null;
+    }
+
+    /**
      * Classifies a declaration-shaped identifier at item start.
      *
      * @param declaration open declaration marker
@@ -857,7 +895,12 @@ final class ScriptRules extends ParserBase<XiniKind> {
             this.skipUnit();
             return this.complete(declaration, XiniKind.ERROR);
         }
-        if (ReservedWords.classify(this.parser().tokens(), unit) == ReservedWords.LATER) {
+        final String function = this.borrowedFunction();
+        if (function != null) {
+            return this.functionDeclaration(declaration, false);
+        }
+        if (ReservedWords.classify(this.parser().tokens(), unit) == ReservedWords.LATER
+                || this.context.wordAt(unit, BORROWED_ITEMS) != null) {
             this.context.reportReserved(unit);
             this.skipItem();
             return this.complete(declaration, XiniKind.ERROR);
@@ -945,6 +988,10 @@ final class ScriptRules extends ParserBase<XiniKind> {
                         "`self` is the first parameter of a method in an `impl` block");
                 this.consumeErrorToken();
             } else if (this.context.kind() == XiniKind.IDENT) {
+                if (this.context.wordAt(this.parser().currentIndex(), BORROWED_PARAMETERS) != null
+                        && this.context.beforeName()) {
+                    this.context.usedName();
+                }
                 final Marker parameter = this.open();
                 this.context.name();
                 if (this.context.kind() == XiniKind.COLON) {

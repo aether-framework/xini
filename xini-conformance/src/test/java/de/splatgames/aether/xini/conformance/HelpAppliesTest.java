@@ -107,8 +107,7 @@ final class HelpAppliesTest {
         final int last = script.lastIndexOf(wrong);
         final String corrected = script.substring(0, last) + right + script.substring(last + wrong.length());
 
-        // the parser has its own error for `null`
-        assertThat(broken.codes()).filteredOn(code -> !code.equals("XINI2106")).hasSize(1);
+        assertThat(broken.codes()).hasSize(1);
         assertThat(broken.render()).contains("= help: ").contains("`" + offered + "`");
         assertThat(load(corrected).codes()).isEmpty();
     }

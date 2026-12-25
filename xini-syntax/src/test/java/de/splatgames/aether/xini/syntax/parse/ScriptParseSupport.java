@@ -72,6 +72,19 @@ public final class ScriptParseSupport {
     }
 
     /**
+     * Parses XINI source with the default syntax limits, and reads its scripts or keeps them as plain tokens.
+     *
+     * @param text complete source text
+     * @param structure how the script text is parsed
+     * @return completed fixture
+     */
+    @NotNull
+    public static Parsed parse(@NotNull final String text, @NotNull final ScriptStructure structure) {
+        final XiniParseOptions options = XiniParseOptions.defaults().withScriptStructure(structure);
+        return parse(text, XiniLanguage.xini(options).language());
+    }
+
+    /**
      * Parses XINI source as a file of the standard library.
      *
      * @param text complete source text
