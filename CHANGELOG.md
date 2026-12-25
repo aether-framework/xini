@@ -299,8 +299,10 @@ change what is marked experimental; each such change is listed here with the ste
   - The help to remove the last `;` when it hides the value of a block.
 - An error about a value, a type or an override says what to write instead as well:
   - A number without a unit at a `duration` or a `size` gets the help to write `5s` or `5MB`, and a misspelled unit
-    such as `5minn` the question whether you meant `5min`. A wrong value at a `boolean` gets the help to write `true` or
+    such as `5minn` the question whether you meant `5min`. A wrong value at a `bool` gets the help to write `true` or
     `false`.
+  - The message about the value of a key names the type as your file writes it, so `open: bool = ja` says "needs `bool`".
+    Messages about scripts still say `boolean`.
   - `list<int>`, `[int]` and `map<string, int>` get the help to write `List<int>` or `Map<string, int>`.
   - `XINI1600` says in which file the key is `final` or needs `open`, and whether `override` is missing as well.
   - An unknown modifier, as in `port 80`, comes with the shape of a line. If the word is clearly a misspelled modifier, as
