@@ -1,0 +1,5 @@
+#xini 1
+#module shop
+#include 'base.xini'
+#include 'shop/module.xini'
+override hook = ${ 2 }

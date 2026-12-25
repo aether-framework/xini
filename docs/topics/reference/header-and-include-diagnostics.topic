@@ -117,12 +117,19 @@
     </chapter>
     <chapter title="XINI1502: two files with the same module name" id="XINI1502">
         <secondary-label ref="error"/>
-        <p>Two files in one load cannot declare the same module name. The name identifies exactly one file, so identical content under different resource identities does not make the duplicate valid. Rename one declaration or remove one of the includes.</p>
-        <p>A shared file reached through two branches of an include diamond is loaded once and does not cause this error. The following two different files fail because both claim the same exact name:</p>
+        <p>A file declares a module name that another module in the load already has. A module is one file, or a file named <code>module.xini</code> together with the files that it includes itself. These files declare the same name and lie in the folder of <code>module.xini</code> or below. Any other file with the name is reported, even when its content is identical, and until the conflict is solved the name belongs to no file, so no import and no grant for it works.</p>
+        <p>To make the file a part of the module, add an <code>#include</code> for it to <code>module.xini</code>. An <code>#include</code> in another file of the module does not count. If the file does not belong to the module, give it another name or remove its include. A module has only one <code>module.xini</code>.</p>
+        <p>A shared file reached through two branches of an include diamond is loaded once and does not cause this error. The following two files fail because both claim the same exact name and neither is a <code>module.xini</code>:</p>
         <code-block lang="plain text"><![CDATA[; conf/base.xini
 #module app.base
 ; copy/base.xini
 #module app.base]]></code-block>
+        <p>The following two files are one module:</p>
+        <code-block lang="plain text"><![CDATA[; shop/module.xini
+#module shop
+#include 'prices.xini'
+; shop/prices.xini
+#module shop]]></code-block>
     </chapter>
     <chapter title="XINI1503: module names that differ only by case" id="XINI1503">
         <secondary-label ref="error"/>
@@ -156,7 +163,7 @@ open total = ${ 1 }]]></code-block>
     </chapter>
     <chapter title="XINI1603: override from a file the grant does not name" id="XINI1603">
         <secondary-label ref="error"/>
-        <p>An override comes from a file that the lower definition's restricted grant does not name. An <code>open(target)</code> list permits only the uniquely resolved module names or quoted resource paths in that list, and every lower layer must permit the upper file.</p>
+        <p>An override comes from a file that the lower definition's restricted grant does not name. An <code>open(target)</code> list permits only the files of the modules and the quoted resource paths in that list, and every lower layer must permit the upper file.</p>
         <p>Add the overriding file to the lower grant, or remove the overriding definition. A duplicated module name and an unresolved quoted path grant nothing, because neither identifies one file safely.</p>
         <code-block lang="plain text"><![CDATA[#xini 1
 open(app.prod) total = ${ 1 }]]></code-block>

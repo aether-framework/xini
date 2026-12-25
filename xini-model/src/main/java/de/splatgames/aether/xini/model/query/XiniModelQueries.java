@@ -240,10 +240,11 @@ public final class XiniModelQueries {
             QueryDef.of("xini.model.annotationNames", ModelProviders::annotationNames);
 
     /**
-     * Module names of every loaded file in source-graph post-order.
+     * Module names of every loaded file in source-graph post-order, and the files that form each module.
      *
      * <p>The provider demands {@link #SOURCE_GRAPH} and one {@link #HEADER} per loaded document. It reports
-     * {@code XINI1502} for an exact duplicate and {@code XINI1503} for a case-only collision, in later-file order.
+     * {@code XINI1502} for a file whose name another module has and {@code XINI1503} for a case-only collision, in the
+     * order of the reported files.
      * {@link #MODEL_CHECK} demands the table even when no other query needs module-name lookup.
      */
     @NotNull

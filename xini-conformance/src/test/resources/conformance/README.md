@@ -165,7 +165,9 @@ position; a diagnostic without a source position uses `-`. Graph cases may also 
 `merged`, `values`, or
 `rendered`. A `level` snapshot lists each graph document's detected level, selection reason, marker classification and
 marker version when available. A `modes` snapshot lists the request, host grant and effective script mode of every XINI
-document and marks explicit requests. Their `values` snapshot uses the core value-listing line format without diagnostic
+document and marks explicit requests. A `modules` snapshot lists every file with its module name or as `unnamed`, then
+`files <name> <file>...` for each module of several files with its `module.xini` first, then the conflicts with the file
+that stands for the name before the reported one. Their `values` snapshot uses the core value-listing line format without diagnostic
 lines.
 
 Language-level cases under `level/` use directory-form `level` and `diagnostics` snapshots, optionally followed by

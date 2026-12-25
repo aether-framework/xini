@@ -261,9 +261,9 @@ public final class ModelProviders {
     /**
      * Collects the quantity types one file can name: its own and the public ones of its visible named files.
      *
-     * <p>The visible set is the file and what it includes transitively. A file contributes when its header names a
-     * module that no other file of the load names. The walk is linear in the visible set and checks cancellation
-     * every 256 files.
+     * <p>The visible set is the file and what it includes transitively. A file contributes when it stands
+     * for the module its header names: a module of one file does, and of a module of several files its
+     * {@code module.xini} does. The walk is linear in the visible set and checks cancellation every 256 files.
      *
      * @param context active query context
      * @param key file key

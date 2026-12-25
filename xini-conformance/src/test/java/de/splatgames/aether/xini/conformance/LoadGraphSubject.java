@@ -19,6 +19,7 @@ import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.Severity;
 import de.splatgames.aether.nodes.pipeline.query.Accumulator;
 import de.splatgames.aether.nodes.pipeline.query.QueryEvaluator;
+import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.SourceMap;
 import de.splatgames.aether.nodes.source.SourceUnit;
 import de.splatgames.aether.nodes.source.Span;
@@ -47,11 +48,13 @@ import org.jetbrains.annotations.NotNull;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Produces include-graph and diagnostic snapshots for directory-form cases.
@@ -293,7 +296,7 @@ final class LoadGraphSubject implements CaseSubject {
     }
 
     /**
-     * Renders named and unnamed files followed by derived conflicts.
+     * Renders named and unnamed files, then the files of each module that has several, then derived conflicts.
      *
      * @param loaded completed load
      * @return module-table snapshot
@@ -316,6 +319,16 @@ final class LoadGraphSubject implements CaseSubject {
                 result.append(" duplicated");
             }
             result.append('\n');
+        }
+        final Set<ModuleName> listed = new HashSet<>();
+        for (final ModuleTable.Entry entry : loaded.modules().named()) {
+            final ModuleName name = Objects.requireNonNull(entry.name(), "named entry name");
+            final List<ResourceId> files = loaded.modules().filesOf(name);
+            if (files.size() > 1 && listed.add(name)) {
+                result.append("files ").append(name.text());
+                files.forEach(file -> result.append(' ').append(file));
+                result.append('\n');
+            }
         }
         for (final ModuleTable.Conflict conflict : loaded.modules().conflicts()) {
             final ModuleName first = Objects.requireNonNull(conflict.first().name(), "first conflict name");

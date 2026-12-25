@@ -13,4 +13,4 @@ error[XINI1502]: two files are named `app`
   |
 3 | #include 'a.xini'
   |          --------
-  | = help: a name must be unique in one load; remove one include or rename one file
+  | = help: remove one include or give one file another module name; a module of several files has a `module.xini` that includes the others
