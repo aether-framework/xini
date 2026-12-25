@@ -120,7 +120,7 @@ final class ScriptMemberNavigationTest {
         assertThat(hover(text, "!^loud")).contains("\nloud: bool\n");
         assertThat(hover(text, "let ^calm")).contains("\ncalm: bool\n");
         assertThat(hover(text, "same = ^calm")).contains("\ncalm: bool\n");
-        assertThat(hover(text, "let ^same")).contains("\nsame: boolean\n");
+        assertThat(hover(text, "let ^same")).contains("\nsame: bool\n");
     }
 
     @Test

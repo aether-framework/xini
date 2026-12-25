@@ -73,23 +73,23 @@ final class BuiltinTypingTest {
             XINI2305 ~ s.$() ~ XINI2209
             float.sin cos tan asin acos atan ~ x.$() ~ double ~ x.$(1) ~ XINI2305 ~ n.$() ~ XINI2209
             float.pow atan2 ~ x.$(2) ~ double ~ x.$() ~ XINI2305 ~ x.$(true) ~ XINI2301
-            float.is_nan is_finite is_infinite ~ x.$() ~ boolean ~ x.$(1) ~ XINI2305 ~ n.$() ~ XINI2209
+            float.is_nan is_finite is_infinite ~ x.$() ~ bool ~ x.$(1) ~ XINI2305 ~ n.$() ~ XINI2209
             numeric.to ~ n.$<double>() ~ double ~ n.$<double>(1) ~ XINI2305 ~ n.$<string>() ~ XINI2321
             numeric.try_to ~ n.$<u8>() ~ u8? ~ n.$<u8>(1) ~ XINI2305 ~ n.$<duration>() ~ XINI2321
             numeric.saturating_to ~ x.$<u8>() ~ u8 ~ x.$<u8>(1) ~ XINI2305 ~ x.$<double>() ~ XINI2321
             numeric.rounding_to ~ n.$<float>() ~ float ~ n.$<float>(1) ~ XINI2305 ~ n.$<int>() ~ XINI2321
             displayable.to_string ~ t.$() ~ string ~ t.$(1) ~ XINI2305 ~ t.$<int>() ~ XINI2208
-            char.is_alphabetic is_digit is_alphanumeric is_whitespace is_ascii ~ c.$() ~ boolean ~ c.$(1) ~ XINI2305 ~ \
+            char.is_alphabetic is_digit is_alphanumeric is_whitespace is_ascii ~ c.$() ~ bool ~ c.$(1) ~ XINI2305 ~ \
             s.$() ~ XINI2209
             char.to_upper to_lower ~ c.$() ~ char ~ c.$(1) ~ XINI2305 ~ n.$() ~ XINI2209
             char.to ~ c.$<u32>() ~ u32 ~ c.$<u32>(1) ~ XINI2305 ~ c.$<int>() ~ XINI2321
             char.try_to ~ c.$<u32>() ~ u32? ~ c.$<u32>(1) ~ XINI2305 ~ c.$<int>() ~ XINI2321
             string.len ~ s.$() ~ int ~ s.$(1) ~ XINI2305 ~ n.$() ~ XINI2209
-            string.is_empty ~ s.$() ~ boolean ~ s.$(1) ~ XINI2305 ~ n.$() ~ XINI2209
+            string.is_empty ~ s.$() ~ bool ~ s.$(1) ~ XINI2305 ~ n.$() ~ XINI2209
             string.chars ~ s.$() ~ List<char> ~ s.$(1) ~ XINI2305 ~ n.$() ~ XINI2209
             string.char_at ~ s.$(0) ~ char? ~ s.$() ~ XINI2305 ~ s.$("a") ~ XINI2301
             string.substring ~ s.$(0, 1) ~ string ~ s.$(0) ~ XINI2305 ~ s.$(0, "a") ~ XINI2301
-            string.contains starts_with ends_with matches_glob ~ s.$("a") ~ boolean ~ s.$() ~ XINI2305 ~ s.$(1) ~ \
+            string.contains starts_with ends_with matches_glob ~ s.$("a") ~ bool ~ s.$() ~ XINI2305 ~ s.$(1) ~ \
             XINI2301
             string.find ~ s.$("a") ~ int? ~ s.$() ~ XINI2305 ~ s.$(1) ~ XINI2301
             string.replace ~ s.$("a", "b") ~ string ~ s.$("a") ~ XINI2305 ~ s.$("a", 1) ~ XINI2301
@@ -100,10 +100,10 @@ final class BuiltinTypingTest {
             string.lines ~ s.$() ~ List<string> ~ s.$(1) ~ XINI2305 ~ n.$() ~ XINI2209
             string.parse ~ s.$<int>() ~ Result<int, string> ~ s.$<int>(1) ~ XINI2305 ~ s.$<List<int>>() ~ XINI2301
             List.len ~ ss.$() ~ int ~ ss.$(1) ~ XINI2305 ~ n.$() ~ XINI2209
-            List.is_empty ~ ss.$() ~ boolean ~ ss.$(1) ~ XINI2305 ~ n.$() ~ XINI2209
+            List.is_empty ~ ss.$() ~ bool ~ ss.$(1) ~ XINI2305 ~ n.$() ~ XINI2209
             List.get ~ ss.$(0) ~ string? ~ ss.$() ~ XINI2305 ~ ss.$("a") ~ XINI2301
             List.first last ~ ss.$() ~ string? ~ ss.$(1) ~ XINI2305 ~ n.$() ~ XINI2209
-            List.contains ~ ss.$("a") ~ boolean ~ ss.$() ~ XINI2305 ~ ss.$(1) ~ XINI2301
+            List.contains ~ ss.$("a") ~ bool ~ ss.$() ~ XINI2305 ~ ss.$(1) ~ XINI2301
             List.index_of ~ ss.$("a") ~ int? ~ ss.$() ~ XINI2305 ~ ss.$(1) ~ XINI2301
             List.push ~ ml.$(2) ~ () ~ ml.$() ~ XINI2305 ~ ml.$("a") ~ XINI2301
             List.insert ~ ml.$(0, 2) ~ () ~ ml.$(0) ~ XINI2305 ~ ml.$(0, "a") ~ XINI2301
@@ -116,9 +116,9 @@ final class BuiltinTypingTest {
             List.flat_map ~ ss.$(|v| v.chars()) ~ List<char> ~ ss.$() ~ XINI2305 ~ ss.$(1) ~ XINI2301
             List.filter ~ ss.$(|v| v.is_empty()) ~ List<string> ~ ss.$() ~ XINI2305 ~ ss.$(|v| v) ~ XINI2301
             List.fold ~ ss.$(0, |sum, v| sum + v.len()) ~ int ~ ss.$(0) ~ XINI2305 ~ ss.$(0, 1) ~ XINI2301
-            List.any all ~ ss.$(|v| v.is_empty()) ~ boolean ~ ss.$() ~ XINI2305 ~ ss.$(|v| v) ~ XINI2301
+            List.any all ~ ss.$(|v| v.is_empty()) ~ bool ~ ss.$() ~ XINI2305 ~ ss.$(|v| v) ~ XINI2301
             List.find ~ ss.$(|v| v.is_empty()) ~ string? ~ ss.$() ~ XINI2305 ~ ss.$(|v| v) ~ XINI2301
-            List.zip ~ ss.$([true]) ~ List<(string, boolean)> ~ ss.$() ~ XINI2305 ~ ss.$(1) ~ XINI2301
+            List.zip ~ ss.$([true]) ~ List<(string, bool)> ~ ss.$() ~ XINI2305 ~ ss.$(1) ~ XINI2301
             List.enumerate ~ ss.$() ~ List<(int, string)> ~ ss.$(1) ~ XINI2305 ~ n.$() ~ XINI2209
             List.sum product ~ [x].$() ~ double ~ [x].$(1) ~ XINI2305 ~ ss.$() ~ XINI2301
             List.min max ~ ss.$() ~ string? ~ ss.$(1) ~ XINI2305 ~ [ss].$() ~ XINI2301
@@ -126,29 +126,29 @@ final class BuiltinTypingTest {
             List.sorted_by_key ~ ss.$(|v| v.len()) ~ List<string> ~ ss.$() ~ XINI2305 ~ ss.$(|v| [v]) ~ XINI2301
             List.join ~ ss.$(",") ~ string ~ ss.$() ~ XINI2305 ~ [n].$(",") ~ XINI2301
             Map.len ~ mm.$() ~ int ~ mm.$(1) ~ XINI2305 ~ n.$() ~ XINI2209
-            Map.is_empty ~ mm.$() ~ boolean ~ mm.$(1) ~ XINI2305 ~ n.$() ~ XINI2209
+            Map.is_empty ~ mm.$() ~ bool ~ mm.$(1) ~ XINI2305 ~ n.$() ~ XINI2209
             Map.get ~ mm.$("a") ~ double? ~ mm.$() ~ XINI2305 ~ mm.$(1) ~ XINI2301
-            Map.contains_key ~ mm.$("a") ~ boolean ~ mm.$() ~ XINI2305 ~ mm.$(1) ~ XINI2301
+            Map.contains_key ~ mm.$("a") ~ bool ~ mm.$() ~ XINI2305 ~ mm.$(1) ~ XINI2301
             Map.keys ~ mm.$() ~ List<string> ~ mm.$(1) ~ XINI2305 ~ n.$() ~ XINI2209
             Map.values ~ mm.$() ~ List<double> ~ mm.$(1) ~ XINI2305 ~ n.$() ~ XINI2209
             Map.entries ~ mm.$() ~ List<(string, double)> ~ mm.$(1) ~ XINI2305 ~ n.$() ~ XINI2209
             Map.insert ~ mm.$("a", 2) ~ () ~ mm.$("a") ~ XINI2305 ~ mm.$(1, 2) ~ XINI2301
             Map.remove ~ mm.$("a") ~ () ~ mm.$() ~ XINI2305 ~ mm.$(1) ~ XINI2301
             Map.merge ~ mm.$(mm) ~ Map<string, double> ~ mm.$() ~ XINI2305 ~ mm.$(1) ~ XINI2301
-            Map.map_values ~ mm.$(|v| v.is_nan()) ~ Map<string, boolean> ~ mm.$() ~ XINI2305 ~ mm.$(1) ~ XINI2301
+            Map.map_values ~ mm.$(|v| v.is_nan()) ~ Map<string, bool> ~ mm.$() ~ XINI2305 ~ mm.$(1) ~ XINI2301
             Map.filter ~ mm.$(|k, v| k.is_empty() && v > 1) ~ Map<string, double> ~ mm.$() ~ XINI2305 ~ \
             mm.$(|k, v| v) ~ XINI2301
-            Option.is_some is_none ~ o.$() ~ boolean ~ o.$(1) ~ XINI2305 ~ n.$() ~ XINI2209
-            Option.map ~ o.$(|v| v > 1) ~ boolean? ~ o.$() ~ XINI2305 ~ o.$(1) ~ XINI2301
-            Option.and_then ~ o.$(|v| Some(v > 1)) ~ boolean? ~ o.$() ~ XINI2305 ~ o.$(1) ~ XINI2301
+            Option.is_some is_none ~ o.$() ~ bool ~ o.$(1) ~ XINI2305 ~ n.$() ~ XINI2209
+            Option.map ~ o.$(|v| v > 1) ~ bool? ~ o.$() ~ XINI2305 ~ o.$(1) ~ XINI2301
+            Option.and_then ~ o.$(|v| Some(v > 1)) ~ bool? ~ o.$() ~ XINI2305 ~ o.$(1) ~ XINI2301
             Option.unwrap_or ~ o.$(1) ~ int ~ o.$() ~ XINI2305 ~ o.$("a") ~ XINI2301
             Option.ok_or ~ o.$("a") ~ Result<int, string> ~ o.$() ~ XINI2305 ~ n.$("a") ~ XINI2209
             Option.unwrap ~ o.$() ~ int ~ o.$(1) ~ XINI2305 ~ n.$() ~ XINI2209
             Option.expect ~ o.$("a") ~ int ~ o.$() ~ XINI2305 ~ o.$(1) ~ XINI2301
-            Result.is_ok is_err ~ r.$() ~ boolean ~ r.$(1) ~ XINI2305 ~ n.$() ~ XINI2209
-            Result.map ~ r.$(|v| v > 1) ~ Result<boolean, string> ~ r.$() ~ XINI2305 ~ r.$(1) ~ XINI2301
+            Result.is_ok is_err ~ r.$() ~ bool ~ r.$(1) ~ XINI2305 ~ n.$() ~ XINI2209
+            Result.map ~ r.$(|v| v > 1) ~ Result<bool, string> ~ r.$() ~ XINI2305 ~ r.$(1) ~ XINI2301
             Result.map_err ~ r.$(|e| e.len()) ~ Result<int, int> ~ r.$() ~ XINI2305 ~ r.$(1) ~ XINI2301
-            Result.and_then ~ r.$(|v| s.parse<bool>()) ~ Result<boolean, string> ~ r.$() ~ XINI2305 ~ r.$(1) ~ XINI2301
+            Result.and_then ~ r.$(|v| s.parse<bool>()) ~ Result<bool, string> ~ r.$() ~ XINI2305 ~ r.$(1) ~ XINI2301
             Result.unwrap_or ~ r.$(1) ~ int ~ r.$() ~ XINI2305 ~ r.$("a") ~ XINI2301
             Result.ok ~ r.$() ~ int? ~ r.$(1) ~ XINI2305 ~ n.$() ~ XINI2209
             Result.unwrap ~ r.$() ~ int ~ r.$(1) ~ XINI2305 ~ n.$() ~ XINI2209

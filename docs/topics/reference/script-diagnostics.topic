@@ -146,8 +146,8 @@
     </chapter>
     <chapter title="XINI2313: condition that is not a boolean" id="XINI2313">
         <secondary-label ref="error"/>
-        <p>A position that requires a <code>boolean</code> holds an expression of another type. Conditions of <code>if</code> and <code>else if</code> and both operands of <code>&amp;&amp;</code> and <code>||</code> must be booleans, and no value counts as true or false by its own nature.</p>
-        <p>Compare the value explicitly, as in <code>count != 0</code> or <code>name != ""</code>, to obtain a boolean. A bitwise operator such as <code>&amp;</code> works on integers and does not replace <code>&amp;&amp;</code>.</p>
+        <p>A position that requires a <code>bool</code> holds an expression of another type. Conditions of <code>if</code> and <code>else if</code> and both operands of <code>&amp;&amp;</code> and <code>||</code> must be <code>bool</code> values, and no value counts as true or false by its own nature.</p>
+        <p>Compare the value explicitly, as in <code>count != 0</code> or <code>name != ""</code>, to obtain a <code>bool</code>. A bitwise operator such as <code>&amp;</code> works on integers and does not replace <code>&amp;&amp;</code>.</p>
         <p>For example: <code>if count { ... }</code> with an <code>int</code> named <code>count</code>.</p>
     </chapter>
     <chapter title="XINI2314: negation of an unsigned value" id="XINI2314">
@@ -158,7 +158,7 @@
     </chapter>
     <chapter title="XINI2315: type that cannot be a map key" id="XINI2315">
         <secondary-label ref="error"/>
-        <p>A script map key cannot use the reported type. Accepted keys are <code>string</code>, <code>boolean</code>, <code>char</code>, <code>duration</code>, <code>size</code>, sized integer types, quantity types, and declared enums whose variants carry no payload.</p>
+        <p>A script map key cannot use the reported type. Accepted keys are <code>string</code>, <code>bool</code>, <code>char</code>, <code>duration</code>, <code>size</code>, sized integer types, quantity types, and declared enums whose variants carry no payload.</p>
         <p>Floating-point and decimal values are excluded because rounding and special values such as NaN make key identity unsuitable. Composite values, structs, payload enums, temporal values, paths, URIs, and dynamic values are excluded as well. Select one accepted scalar key type or encode the identity as <code>string</code>.</p>
     </chapter>
     <chapter title="XINI2316: value without a text form" id="XINI2316">
@@ -175,7 +175,7 @@
     </chapter>
     <chapter title="XINI2318: check without a verdict" id="XINI2318">
         <secondary-label ref="error"/>
-        <p>The body of a <code>check</code> yields a value that is no verdict. A check answers whether the configuration is valid: with a <code>boolean</code>, or with a <code>Result&lt;(), string&gt;</code> whose <code>Err</code> carries the reason for the user.</p>
+        <p>The body of a <code>check</code> yields a value that is no verdict. A check answers whether the configuration is valid: with a <code>bool</code>, or with a <code>Result&lt;(), string&gt;</code> whose <code>Err</code> carries the reason for the user.</p>
         <p>End the body with a comparison, or with <code>Ok(())</code> and <code>Err("the reason")</code>. A body that only runs statements needs such a last expression too.</p>
         <p>For example: <code>check ports { self.port }</code> with a number in <code>port</code>. Write <code>check ports { self.port &gt; 1024 }</code>.</p>
     </chapter>
@@ -268,7 +268,7 @@
         <p>Checking whether a <code>match</code> covers every value took more work than the checker allows. This happens when many patterns with alternatives are combined in tuples or structs, because the number of combinations multiplies.</p>
         <p>Add a last arm <code>_</code>, which covers every value without a search, or split the match into several smaller ones that test one part at a time.</p>
         <p>The same limit holds for the pattern of a <code>let</code>, a <code>for</code> or a closure parameter. Take such a value apart in several steps instead.</p>
-        <p>For example: a match over a tuple of 24 <code>boolean</code> values, each tested with <code>true | false</code>, has more than sixteen million combinations.</p>
+        <p>For example: a match over a tuple of 24 <code>bool</code> values, each tested with <code>true | false</code>, has more than sixteen million combinations.</p>
     </chapter>
     <chapter title="XINI2501: configuration path not found" id="XINI2501">
         <secondary-label ref="error"/>
@@ -477,7 +477,7 @@
         <secondary-label ref="warning"/>
         <p>A name of this file is also the name of a check function of the language, such as <code>assert</code>, <code>fail</code> or <code>unreachable</code>. A check function stops a script. Where the name of the file is visible, a line that reads like a check may do something else.</p>
         <p>Rename the declaration, the import or the variable. To call the function of the language under a hidden name, write its full path.</p>
-        <p>For example: after <code>fn assert(ok: boolean) -&gt; int = 0</code>, the line <code>assert(x &gt; 0)</code> checks nothing; <code>xini.prelude::assert(x &gt; 0)</code> does. Where the name is meant, write <code>@allow("shadowed-check")</code> before the item that contains it.</p>
+        <p>For example: after <code>fn assert(ok: bool) -&gt; int = 0</code>, the line <code>assert(x &gt; 0)</code> checks nothing; <code>xini.prelude::assert(x &gt; 0)</code> does. Where the name is meant, write <code>@allow("shadowed-check")</code> before the item that contains it.</p>
     </chapter>
     <seealso>
         <category ref="reference">

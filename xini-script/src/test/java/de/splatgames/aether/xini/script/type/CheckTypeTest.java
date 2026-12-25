@@ -64,7 +64,7 @@ class CheckTypeTest {
                 CheckType.builtIn("f64").name(), CheckType.builtIn("double").name(),
                 CheckType.builtIn("bool").name(), CheckType.builtIn("boolean").name()))
                 .containsExactly("int", "int", "long", "long", "float", "float", "double", "double",
-                        "boolean", "boolean");
+                        "bool", "bool");
         assertThat(CheckType.builtIn("never")).isSameAs(CheckType.NEVER);
         assertThat(CheckType.builtIn("byte")).isNull();
         assertThat(CheckType.builtIn("Int")).isNull();

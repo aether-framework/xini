@@ -60,12 +60,12 @@ class UnitArithmeticTest {
             "BIT_XOR, -, -, -, -, -, -",
             "SHIFT_LEFT, -, -, -, -, -, -",
             "SHIFT_RIGHT, -, -, -, -, -, -",
-            "EQUAL, boolean, -, -, boolean, -, -",
-            "NOT_EQUAL, boolean, -, -, boolean, -, -",
-            "LESS, boolean, -, -, boolean, -, -",
-            "LESS_EQUAL, boolean, -, -, boolean, -, -",
-            "GREATER, boolean, -, -, boolean, -, -",
-            "GREATER_EQUAL, boolean, -, -, boolean, -, -",
+            "EQUAL, bool, -, -, bool, -, -",
+            "NOT_EQUAL, bool, -, -, bool, -, -",
+            "LESS, bool, -, -, bool, -, -",
+            "LESS_EQUAL, bool, -, -, bool, -, -",
+            "GREATER, bool, -, -, bool, -, -",
+            "GREATER_EQUAL, bool, -, -, bool, -, -",
             "AND, -, -, -, -, -, -",
             "OR, -, -, -, -, -, -"
     })

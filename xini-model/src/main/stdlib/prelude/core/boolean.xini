@@ -10,7 +10,7 @@
 script {
     /// A truth value, `true` or `false`.
     ///
-    /// Most files write its short name [bool]; messages and [Any::type_name] say `boolean`.
+    /// Most files write its short name [bool], and messages and [Any::type_name] say `bool` as well.
     ///
     /// Only `true` and `false` in lower case are truth values. `yes`, `no`, `on`, `off`, `1` and `True` are not, and at
     /// a key that is declared `bool` they are the error `XINI1102`. Without a declared type `yes` is a text, which no

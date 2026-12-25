@@ -144,7 +144,7 @@ class XiniScriptCodesTest {
                 .isEqualTo("a closure cannot change `sum`, which is declared outside it");
         assertThat(XiniScriptCodes.EXPECTED_BOOLEAN.message(Arg.text("verb", "is"),
                 Arg.type("type", "int")).toPlainString())
-                .isEqualTo("expected `boolean`, but this is `int`");
+                .isEqualTo("expected `bool`, but this is `int`");
         assertThat(XiniScriptCodes.NEGATED_UNSIGNED.message(Arg.type("type", "u8")).toPlainString())
                 .isEqualTo("cannot negate a value of unsigned type `u8`");
         assertThat(XiniScriptCodes.CHAR_LENGTH.message(Arg.number("n", 2)).toPlainString())
@@ -178,7 +178,7 @@ class XiniScriptCodesTest {
     @DisplayName("the codes about writes and checks render their templates and keep their severities")
     void rendersEffectTemplates() {
         assertThat(XiniScriptCodes.CHECK_RESULT.message(Arg.type("type", "int")).toPlainString())
-                .isEqualTo("a check must be `boolean` or `Result<(), string>`, found `int`");
+                .isEqualTo("a check must be `bool` or `Result<(), string>`, found `int`");
         assertThat(XiniScriptCodes.DERIVED_FROM_SECRET.message(Arg.code("path", "db.password")).toPlainString())
                 .isEqualTo("this value is derived from the secret `db.password`; mark it `secret`");
         assertThat(XiniScriptCodes.MUT_FN_CALL.message(Arg.code("path", "app.reset"),

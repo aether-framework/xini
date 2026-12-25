@@ -257,7 +257,7 @@ class XiniProblemsTest {
             "XINI2301 | expected `int`, but this is `string` | @int</tt> | @string</tt>",
             "XINI2301 | expected `int`, but this has no value | @int</tt> | no value",
             "XINI2301 | expected no value, but this is `int` | no value | @int</tt>",
-            "XINI2313 | expected `boolean`, but this is `int` | @boolean</tt> | @int</tt>",
+            "XINI2313 | expected `bool`, but this is `int` | @bool</tt> | @int</tt>",
             "XINI1102 | `eighty` is a string, but `server.port` needs `int` | @int</tt> | @string</tt>",
             "XINI1102 | `5` is an integer, but `a` needs `List<int>` | @List&lt;int&gt;</tt> | @integer</tt>",
             "XINI1102 | `5s` is of type `duration`, but `a` needs `int` | @int</tt> | @duration</tt>"})

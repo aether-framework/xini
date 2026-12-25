@@ -94,7 +94,7 @@ class CheckReportsTest {
         assertThat(all).extracting(item -> item.message().toPlainString()).containsExactly(
                 "`int` and `long` do not mix in `+`; convert one side explicitly",
                 "the type of `x` is not clear; write it after the name", "`int` is not a function",
-                "expected `boolean`, but this is `int`", "this value is never used",
+                "expected `bool`, but this is `int`", "this value is never used",
                 "a char is exactly one character, found 2",
                 "script nested deeper than 256", "type exceeds a structural limit", "broken contract");
         assertThat(all.get(4).severity().name()).isEqualTo("WARNING");

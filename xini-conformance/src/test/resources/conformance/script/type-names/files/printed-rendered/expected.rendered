@@ -4,7 +4,7 @@ error[XINI2301]: expected int, but this is string
 4 | a: i32 = ${ "x" }
   |             ^^^
 
-error[XINI2301]: expected boolean, but this is int
+error[XINI2301]: expected bool, but this is int
  --> mem:/input.xini:5:14
   |
 5 | b: bool = ${ 1 }

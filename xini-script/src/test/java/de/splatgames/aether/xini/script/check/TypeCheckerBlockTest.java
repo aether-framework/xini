@@ -84,7 +84,7 @@ class TypeCheckerBlockTest {
         final CheckSupport.Outcome literal = CheckSupport.body("", "int", "if 1 { 1 } else { 2 }");
 
         assertThat(outcome.codes()).containsExactly("XINI2313");
-        assertThat(outcome.first("XINI2313").message()).isEqualTo("expected `boolean`, but this is `int`");
+        assertThat(outcome.first("XINI2313").message()).isEqualTo("expected `bool`, but this is `int`");
         assertThat(literal.codes()).containsExactly("XINI2313");
     }
 

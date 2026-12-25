@@ -165,7 +165,7 @@ public enum XiniScriptCodes implements CodeDeclaration {
      * Reports a condition or logical operand that is not a boolean.
      */
     EXPECTED_BOOLEAN(CodeSpec.of("XINI2313", Severity.ERROR, "condition that is not a boolean",
-            "expected `boolean`, but this {verb} {type}")),
+            "expected `bool`, but this {verb} {type}")),
     /**
      * Reports the negation of an unsigned value.
      */
@@ -190,7 +190,7 @@ public enum XiniScriptCodes implements CodeDeclaration {
      * Reports a check whose body yields something that is no verdict.
      */
     CHECK_RESULT(CodeSpec.of("XINI2318", Severity.ERROR, "check without a verdict",
-            "a check must be `boolean` or `Result<(), string>`, found {type}")),
+            "a check must be `bool` or `Result<(), string>`, found {type}")),
     /**
      * Reports a directly recursive declaration with no finite value.
      */

@@ -133,8 +133,8 @@ final class LibraryRows {
 0 3146 3962 3939 3950 fn prelude.unreachable() -> never
 0 3968 4467 4446 4451 fn prelude.debug<T: data>(x: T) -> ()
 @xini:prelude/core/boolean
-0 305 2343 2335 2342 type boolean
-0 2349 2637 2622 2626 alias bool = boolean
+0 305 2352 2344 2351 type boolean
+0 2358 2646 2631 2635 alias bool = boolean
 @xini:prelude/core/comparison
 0 877 1673 1644 1647 fn prelude.min<T: ord>(a: T, b: T) -> T
 0 1679 2467 2438 2441 fn prelude.max<T: ord>(a: T, b: T) -> T
