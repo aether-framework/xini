@@ -1,0 +1,3 @@
+#xini 1
+#module shop
+pub unit Ticks { t = 1, k = 10t }

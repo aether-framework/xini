@@ -729,6 +729,29 @@ public final class TypeAnnotations {
     }
 
     /**
+     * Finds a quantity type that a script of any file of a module exports under a name.
+     *
+     * <p>Every file of a module exports its own items, so the files are asked in the order of the module, the
+     * standing file first. Only a required typed type counts; the walk is bounded by the files of the module.
+     *
+     * @param module module whose files are asked
+     * @param name normalized type name
+     * @param exported lookup of the types that the scripts of other files export
+     * @return the exported quantity type, or {@code null} when no file of the module exports one
+     */
+    @Nullable
+    private static XiniType exportedBy(@NotNull final NameableQuantities.Module module, @NotNull final String name,
+                                       @NotNull final ExportedTypes exported) {
+        for (final QuantityTypes file : module.files()) {
+            final XiniType type = exported.find(file.resource(), name);
+            if (type != null && type.kind() == XiniValueKind.TYPED && !type.isOptional()) {
+                return type;
+            }
+        }
+        return null;
+    }
+
+    /**
      * Resolves {@code module::Name} against the public quantity types and script types of the named file.
      *
      * <p>An unknown module, an unknown name and a declaration without {@code pub} are three different reports; a
@@ -770,8 +793,8 @@ public final class TypeAnnotations {
             return found.declaration().type();
         }
         if (lookup instanceof final NameableQuantities.Lookup.NoType other) {
-            final XiniType type = exported.find(other.module().resource(), name);
-            if (type != null && type.kind() == XiniValueKind.TYPED && !type.isOptional()) {
+            final XiniType type = exportedBy(other.module(), name, exported);
+            if (type != null) {
                 return type;
             }
         }
@@ -909,9 +932,7 @@ public final class TypeAnnotations {
             if (module.contains(quantities.own().resource())) {
                 continue;
             }
-            final XiniType type = exported.find(module.resource(), name);
-            if (module.publicNames().contains(name)
-                    || type != null && type.kind() == XiniValueKind.TYPED && !type.isOptional()) {
+            if (module.publicNames().contains(name) || exportedBy(module, name, exported) != null) {
                 paths.add(module.name().text() + "::" + name);
             }
         }

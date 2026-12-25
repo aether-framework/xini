@@ -408,7 +408,7 @@ public final class ModelProviders {
     }
 
     /**
-     * Tells whether a file that another one sees has a public type of a name.
+     * Tells whether a module that a file sees has a public type of a name, declared or exported by any of its files.
      *
      * @param context active query context
      * @param key file that asks
@@ -427,8 +427,16 @@ public final class ModelProviders {
             return false;
         }
         final QuantityDeclaration quantity = target.find(name);
-        return quantity != null && quantity.isPublic() || context.get(ModelQueries.SCRIPT_TYPE_NAMES,
-                new FileKey(key.load(), target.resource())).exported().contains(name);
+        if (quantity != null && quantity.isPublic()) {
+            return true;
+        }
+        for (final QuantityTypes file : target.files()) {
+            if (context.get(ModelQueries.SCRIPT_TYPE_NAMES, new FileKey(key.load(), file.resource())).exported()
+                    .contains(name)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
