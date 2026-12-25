@@ -795,7 +795,7 @@ final class DocReferences {
      */
     @Nullable
     private Site builtIn(@NotNull final String name, @NotNull final Span span) {
-        final LibraryNames.Reference found = this.library.reference(name, null);
+        final LibraryNames.Reference found = this.library.reference(name, "", null);
         if (found == null || this.library.minor(found.target()) > this.scopes.minor(this.file)) {
             return null;
         }

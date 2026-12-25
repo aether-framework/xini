@@ -1,20 +1,6 @@
 #xini 1.1
 #module xini.random
-#![stable(version = "1.0")]
-//! Random numbers.
-//!
-//! Begin with [next_int] for a whole number below a bound, or with [next_double] for a share between 0 and 1.
-//!
-//! Random numbers are a capability: a script has them only when the file asks and the host agrees. The file writes
-//! `extern random;` in a `script` block, and without this line a use is the error `XINI2619`. The host grants them with
-//! `ScriptPolicy.allow().random(seed)`. When the scripts of a file may run but random numbers are not granted, the file
-//! does not load and reports `XINI2613`.
-//!
-//! The host chooses the seed, and every load of the file with the same seed starts the same numbers again. This makes a
-//! test repeatable. For other numbers in each load the host passes another seed. Within one load the numbers go on, so
-//! do not expect the same value from two reads of a computed key.
-//!
-//! The numbers can be predicted. Do not create passwords or keys with them.
+//! Random whole numbers, and random shares between 0 and 1.
 //!
 //! @author Erik Pförtner
 

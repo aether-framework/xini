@@ -1,4 +1,4 @@
-error[XINI2106]: null is not part of XINI script (there is no null; use `T?` with `None`)
+error[XINI2106]: null is not part of XINI script
  --> mem:/input.xini:3:22
   |
 3 | v = ${ let e: int? = null; e.is_none() }
@@ -6,12 +6,4 @@ error[XINI2106]: null is not part of XINI script (there is no null; use `T?` wit
   |
   | = help: there is no null; use `T?` with `None`
 
-error[XINI2201]: null is not defined
- --> mem:/input.xini:3:22
-  |
-3 | v = ${ let e: int? = null; e.is_none() }
-  |                      ^^^^
-  |
-  | = help: the empty value is `None`
-
-error: aborting due to 2 previous errors
+error: aborting due to 1 previous error

@@ -261,7 +261,7 @@ public final class LiteralRespeller {
                 }
             }
             case XiniValue.Decimal decimal ->
-                    add(result, decimal.value().toPlainString(), SpellingStyle.KEPT);
+                    add(result, DecimalText.exact(decimal.value()), SpellingStyle.KEPT);
             case XiniValue.Bool bool ->
                     add(result, Boolean.toString(bool.value()), SpellingStyle.KEPT);
             case XiniValue.DurationValue duration -> add(result, styledCount(old, UnitLiterals.DURATION,
@@ -437,7 +437,7 @@ public final class LiteralRespeller {
             return printed;
         }
         return switch (value) {
-            case XiniValue.Decimal decimal -> decimal.value().toPlainString();
+            case XiniValue.Decimal decimal -> DecimalText.exact(decimal.value());
             case XiniValue.Text text -> StringSpelling.quoted(text.value());
             case XiniValue.Quantity quantity -> UnitLiterals.of(quantity.type())
                     .print(quantity.value().toBigInteger());

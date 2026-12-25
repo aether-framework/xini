@@ -41,12 +41,12 @@ final class ClockTexts {
     // @formatter:off
 
     /**
-     * Returns the text of {@code xini:clock}.
+     * Returns the text of {@code xini:clock/module}.
      *
      * @return the text, with lines that end in U+000A
      */
     @NotNull
-    static String clockText() {
+    static String moduleText() {
         return """
 #xini 1.1
 #module xini.clock
@@ -62,6 +62,22 @@ final class ClockTexts {
 //!
 //! The host may also pass a clock that stands still, for example in a test. A key that is computed from the clock is
 //! not fixed when the file loads, so do not expect the same value from two reads.
+//!
+//! @author Erik Pförtner
+""";
+    }
+
+    /**
+     * Returns the text of {@code xini:clock/time}.
+     *
+     * @return the text, with lines that end in U+000A
+     */
+    @NotNull
+    static String timeText() {
+        return """
+#xini 1.1
+#module xini.clock
+//! The current time, as a moment with its parts or as a plain number.
 //!
 //! @author Erik Pförtner
 

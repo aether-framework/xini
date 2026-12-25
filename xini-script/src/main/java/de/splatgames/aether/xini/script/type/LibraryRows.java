@@ -51,11 +51,11 @@ final class LibraryRows {
     @NotNull
     static String text() {
         return """
-@xini:clock
-0 832 1850 1826 1829 capability clock::now() -> offsetdatetime
-0 1856 2632 2610 2621 capability clock::unix_millis() -> long
-@xini:env
-0 792 1751 1722 1725 capability env::get(name: string) -> string?
+@xini:clock/time
+0 144 1162 1138 1141 capability clock::now() -> offsetdatetime
+0 1168 1944 1922 1933 capability clock::unix_millis() -> long
+@xini:env/variables
+0 120 1079 1050 1053 capability env::get(name: string) -> string?
 @xini:prelude/collections/list
 0 806 3156 3148 3152 type List
 0 3188 3617 3600 3603 method List.len() -> int
@@ -334,10 +334,10 @@ final class LibraryRows {
 0 18166 19121 19075 19080 method string.parse<R: parsable>() -> Result<R, string>
 @xini:prelude/text/uri
 0 303 1543 1539 1542 type uri
-@xini:random
-0 1034 1531 1511 1520 capability random::next_long() -> long
-0 1537 2388 2360 2368 capability random::next_int(bound: int) -> int
-0 2394 2950 2926 2937 capability random::next_double() -> double
+@xini:random/numbers
+0 135 632 612 621 capability random::next_long() -> long
+0 638 1489 1461 1469 capability random::next_int(bound: int) -> int
+0 1495 2051 2027 2038 capability random::next_double() -> double
 """;
     }
 

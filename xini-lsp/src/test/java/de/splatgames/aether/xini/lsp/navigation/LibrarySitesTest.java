@@ -64,6 +64,12 @@ final class LibrarySitesTest {
     private static final Pattern DECLARATION =
             Pattern.compile("(?m)^ +(?:pub )?(fn|type|enum|const) ([A-Za-z_][A-Za-z0-9_]*)");
 
+    /**
+     * Code in a line, which has no group, or a name in brackets that is no link to a page.
+     */
+    private static final Pattern LINK =
+            Pattern.compile("`[^`]*`|\\[([A-Za-z_][A-Za-z0-9_]*(?:::[A-Za-z_][A-Za-z0-9_]*)*)(?:\\(\\))?](?!\\()");
+
     @Test
     @DisplayName("every text has no syntax error and every declared name has its color")
     void everyDeclaredNameHasItsColor() {
@@ -98,6 +104,38 @@ final class LibrarySitesTest {
     }
 
     @Test
+    @DisplayName("every name in brackets in a documentation comment leads to a declaration")
+    void everyLinkHasATarget() {
+        final List<String> dead = new ArrayList<>();
+        int links = 0;
+        for (final LibraryPart part : LibraryTexts.parts()) {
+            final String address = part.resource().canonical();
+            try (XiniAnalysis fixture = open(address, part.text())) {
+                for (final TextRange link : links(part.text())) {
+                    links++;
+                    if (definition(fixture, link.end()).size() != 1) {
+                        dead.add(address + ' ' + part.text().substring(link.start(), link.end()));
+                    }
+                }
+            }
+        }
+        assertThat(dead).isEmpty();
+        assertThat(links).isGreaterThan(150);
+    }
+
+    @Test
+    @DisplayName("a function without a path is found in every part of the same module")
+    void functionsOfTheSameModule() {
+        assertThat(target("xini:clock/module", "[now]", 1)).isEqualTo("xini:clock/time now fn now(");
+        assertThat(target("xini:clock/module", "[unix_millis]", 1))
+                .isEqualTo("xini:clock/time unix_millis fn unix_millis(");
+        final String other = text("xini:clock/module").replace("[now]", "[next_int]");
+        try (XiniAnalysis fixture = open("xini:clock/module", other)) {
+            assertThat(definition(fixture, other.indexOf("[next_int]") + 2)).isEmpty();
+        }
+    }
+
+    @Test
     @DisplayName("each part of a signature has a color of its own")
     void signatureColors() {
         assertThat(colors("xini:prelude/outcome/option", "#[intrinsic]\n        fn ok_or<U>(self, e: U) "
@@ -119,8 +157,9 @@ final class LibrarySitesTest {
         assertThat(target(LIST, "[List::push]", 7)).isEqualTo(LIST + " push fn push(");
         assertThat(target(LIST, "[List::push]", 2)).isEqualTo(LIST + " List type List<");
         assertThat(target(LIST, "@see List::index_of", 12)).isEqualTo(LIST + " index_of fn index_of(");
-        assertThat(target("xini:clock", "@see unix_millis", 6)).isEqualTo("xini:clock unix_millis fn unix_millis(");
-        assertThat(target("xini:clock", "-> offsetdatetime", 4))
+        assertThat(target("xini:clock/time", "@see unix_millis", 6))
+                .isEqualTo("xini:clock/time unix_millis fn unix_millis(");
+        assertThat(target("xini:clock/time", "-> offsetdatetime", 4))
                 .isEqualTo("xini:prelude/temporal/offsetdatetime offsetdatetime type offsetdatetime;");
         assertThat(target("xini:prelude/outcome/option", "-> Result<T", 4))
                 .isEqualTo("xini:prelude/outcome/result Result enum Result<");
@@ -133,7 +172,7 @@ final class LibrarySitesTest {
     void otherPlacesLeadNowhere() {
         assertThat(target(LIST, "pub type List", 10)).isNull();
         assertThat(target(LIST, "impl<T> List", 5)).isNull();
-        assertThat(target("xini:clock", "The current time", 6)).isNull();
+        assertThat(target("xini:clock/module", "The current time", 6)).isNull();
     }
 
     /**
@@ -203,8 +242,8 @@ final class LibrarySitesTest {
     @Test
     @DisplayName("a changed text does not point its own declarations at the library")
     void changedTextHasNoOwnTargets() {
-        final String text = text("xini:clock").replace("//! The current time.", "//! Changed.");
-        try (XiniAnalysis fixture = open("xini:clock", text)) {
+        final String text = text("xini:clock/time").replace("//! The current time,", "//! Changed,");
+        try (XiniAnalysis fixture = open("xini:clock/time", text)) {
             assertThat(definition(fixture, text.indexOf("@see unix_millis") + 6)).isEmpty();
             assertThat(hover(fixture, text.indexOf("fn now") + 4)).isNull();
             assertThat(definition(fixture, text.indexOf("-> long") + 4)).hasSize(1);
@@ -221,6 +260,36 @@ final class LibrarySitesTest {
             assertThat(fixture.analysis().documentHighlights(
                     new FilePosition(fixture.file(), list.indexOf("fn push(") + 4), Cancellation.NONE)).isEmpty();
         }
+    }
+
+    /**
+     * Finds the names in brackets that the documentation comments of a text have outside code.
+     *
+     * @param text the text
+     * @return the ranges of the names without the brackets and without a call after the name
+     */
+    @NotNull
+    static List<TextRange> links(@NotNull final String text) {
+        final List<TextRange> result = new ArrayList<>();
+        boolean code = false;
+        int start = 0;
+        for (final String line : text.split("\n", -1)) {
+            final String comment = line.stripLeading();
+            if (!comment.startsWith("///") && !comment.startsWith("//!")) {
+                code = false;
+            } else if (comment.substring(3).stripLeading().startsWith("```")) {
+                code = !code;
+            } else if (!code) {
+                final Matcher matcher = LINK.matcher(line);
+                while (matcher.find()) {
+                    if (matcher.group(1) != null) {
+                        result.add(TextRange.of(start + matcher.start(1), start + matcher.end(1)));
+                    }
+                }
+            }
+            start += line.length() + 1;
+        }
+        return result;
     }
 
     /**

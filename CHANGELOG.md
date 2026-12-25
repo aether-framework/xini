@@ -143,9 +143,9 @@ change what is marked experimental; each such change is listed here with the ste
   an editor shows, *Go to declaration* follows them in the comment, *Find usages* lists them, and a rename changes
   them. A name that refers to nothing stays plain text.
 - In files with `#xini 1.1`, hovering a documented key, section, unit, function or `#define` shows its `///` text with
-  `@author` and `@since`, and hovering the name of a module shows the `//!` text of the file. IntelliJ IDEA has the
-  rendered view for both. Only web and mail addresses become links, and an image is shown
-  as a link.
+  `@author` and `@since`, and hovering the name of a module, `xini.prelude` included, shows the `//!` text of
+  its file. IntelliJ IDEA has the rendered view for both. Only web and mail addresses become links, and an image is
+  shown as a link.
 - Documentation comments have the colour of documentation. IntelliJ IDEA has the entry *Documentation comment* for them
   under *Color Scheme | XINI*.
 - The documentation of a name begins with the module, section, type or script that holds it and its declaration in the
@@ -364,8 +364,29 @@ change what is marked experimental; each such change is listed here with the ste
 - `FileEntries.isConditional` no longer refuses a key that stands behind a list with an unresolved unit.
 - `function(path)` on a key whose signature holds a type that cannot cross to Java, such as a function type or a tuple,
   throws a `XiniTypeException` with `XINI5006` instead of an `IllegalArgumentException`.
+- A word of another language in a script is one error now, where it brought up to four before. `var price = 4;` says
+  only that `var` is not part of XINI script, and `price` is known below. The same holds for `val`, `null`, `new`,
+  `void`, `class` and `interface` with a body, `short x = 4;` and the other words of `XINI2106`. New there are
+  `function`, `def` and `func` for `fn`, `elif` for `else if`, and `switch` for `match`, and `int x = 4;` asks for
+  `let`. The message no longer repeats its help. *Alt+Enter* writes the XINI word, and the title says `let mut` for a
+  variable that changes later. `var (x, y) = (1, 2);` and `var mut n = 1;` are one error as well.
 - The editors showed a mistake of an included file twice while the including file was open, once with a second
   "is included from here".
+- Two files of a load may each declare a `struct` or `enum` of one name. Reading a value of the type that came second
+  ended in the internal error `XINI3026` when their fields differed, and a host function that took or returned such a
+  type failed with `XINI3018`. Each value now has the fields of its own type, whatever the order of the includes.
+- `function(path).call(...)` accepts the name of an enum constant as text, also in a field of a record, when the enum
+  is declared in another file than the function.
+- A duration in a script with its units in the wrong order, a unit twice or a fraction before the last amount, such as
+  `${ 30min1h }`, `${ 1h1h }` or `${ 1.5h1min }`, is the error `XINI2324` when the file loads, as it already was for a
+  quantity. It loaded before and ended in the internal error `XINI3026` when the key was read. The message says how to
+  write it, for quantities too. A size with two amounts, such as `${ 1MB1KB }`, is `XINI2324` instead of `XINI2211`,
+  which claimed that `MB` was no unit.
+- A decimal with a large exponent, such as `a: decimal = 1e999999999`, is written with an exponent when it is exported
+  as flattened XINI or saved. It was written with all its zeros, which ended in an exception that was no
+  `XiniException` or used up the memory. Saving a decimal such as `1E+3` into a XINI file, which ended in the internal
+  error `XINI4038`, works as well, and an exported decimal keeps its scale: `1e3` is written as `1E+3`, not as `1000`.
+  A plain INI file still gets a whole decimal such as `1E+18` with all its digits, as long as it fits `u64`.
 
 ### 🔄 Changed
 
@@ -386,7 +407,11 @@ change what is marked experimental; each such change is listed here with the ste
   quick fix adds the `;`. It counts as certain only where nothing else can be meant.
 - A forgotten `{` in a script costs only its block: the function, `struct` or `if` that lacks it keeps its name and its
   contents, and everything behind the block is read as before.
-- A function whose parameter list lacks its `(` or `)` keeps its parameters, so its calls give no errors any more.
+- A function whose parameter list lacks its `(` or `)` keeps its parameters, so its calls give no errors any more. It
+  has one error, which names the bracket. In a header over several lines the quick fix writes the `)` before `->`, `=`
+  or `{`, so that the header does not end too early.
+- A forgotten `]` or `)` before a `let` on the next line, or before the `=>` of a `match` arm, gives an error at its place
+  and no others behind it. A block that lacks its `{` and begins with a minus sign has one error as well.
 - Quick fixes add a missing `{`, `}`, `]`, `(` or `)` in a script, and the missing bracket of a list, a map or a computed
   value `${ }`, where its place is clear. The bracket of a block or list over several lines gets its own line, as deep as
   the line that opens it.

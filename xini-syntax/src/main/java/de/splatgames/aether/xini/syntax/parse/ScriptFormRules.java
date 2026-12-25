@@ -362,13 +362,7 @@ final class ScriptFormRules extends ParserBase<XiniKind> {
                     .help("write a different name, or a quoted segment for a key")
                     .build());
         } else {
-            final String help = ReservedWords.help(spelling);
-            this.line.report(Diagnostic.builder(XiniScriptSyntaxCodes.NOT_PART_OF_XINI,
-                            XiniScriptSyntaxCodes.NOT_PART_OF_XINI.message(
-                                    Arg.code("word", spelling), Arg.text("help", help)))
-                    .label(Label.primary(this.line.span(index)))
-                    .help(help)
-                    .build());
+            this.line.report(ReservedWords.report(spelling, this.line.span(index)));
         }
     }
 

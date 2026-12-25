@@ -39,7 +39,7 @@ import org.jetbrains.annotations.Nullable;
 interface LibraryNames {
 
     /**
-     * Owner of the free functions of the prelude.
+     * Module whose names every text sees, which is the owner of its free functions.
      */
     @NotNull
     String PRELUDE = "prelude";
@@ -65,7 +65,7 @@ interface LibraryNames {
     /**
      * Finds a function, a method or a constant.
      *
-     * @param owner the type, the group of types, or {@link #PRELUDE} for a free function
+     * @param owner the type, the group of types, or the module of a free function, such as {@link #PRELUDE}
      * @param name the name of the member
      * @return the member, or {@code null}
      */
@@ -84,14 +84,17 @@ interface LibraryNames {
 
     /**
      * Finds what a name in a documentation comment means: a function of the same text, then a function, a method or a
-     * constant, then a type, then a variant.
+     * constant, then a type, then a variant. A name without a path is looked up in the module first and then in the
+     * prelude.
      *
      * @param text the name as written, such as {@code List::push} or {@code min()}
+     * @param module the module of the text that has the comment, such as {@code clock}; empty outside the library
      * @param own the function of the same text that has the name, or {@code null}
      * @return what the name means, or {@code null} for a name that means nothing
      */
     @Nullable
-    default Reference reference(@NotNull final String text, @Nullable final BuiltinDeclaration own) {
+    default Reference reference(@NotNull final String text, @NotNull final String module,
+                                @Nullable final BuiltinDeclaration own) {
         int end = 0;
         while (end < text.length() && "<(".indexOf(text.charAt(end)) < 0) {
             end++;
@@ -105,7 +108,10 @@ interface LibraryNames {
         if (separator < 0 && own != null) {
             return new Reference(range, HighlightKind.FUNCTION, own, null);
         }
-        Member member = this.member(separator < 0 ? PRELUDE : owner, name);
+        Member member = this.member(separator < 0 ? module : owner, name);
+        if (member == null && separator < 0) {
+            member = this.member(PRELUDE, name);
+        }
         if (member == null && (owner.equals("duration") || owner.equals("size"))) {
             member = this.member("quantity", name);
         }

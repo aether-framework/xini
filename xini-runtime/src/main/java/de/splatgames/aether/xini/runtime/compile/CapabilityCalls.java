@@ -31,7 +31,6 @@ import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.runtime.diagnostic.XiniRuntimeCodes;
 import de.splatgames.aether.xini.runtime.diagnostic.XiniTrap;
 import de.splatgames.aether.xini.runtime.host.HostResult;
-import de.splatgames.aether.xini.runtime.value.VariantTypes;
 import de.splatgames.aether.xini.script.hir.HirExpr;
 import de.splatgames.aether.xini.script.type.CapabilityFunction;
 import de.splatgames.aether.xini.script.type.FunctionResultType;
@@ -113,7 +112,7 @@ final class CapabilityCalls {
      * Layouts of the declared structs and enums.
      */
     @NotNull
-    private final VariantTypes variants;
+    private final HostOutcomes.Layouts variants;
 
     /**
      * Creates a compiled call.
@@ -126,7 +125,7 @@ final class CapabilityCalls {
      */
     private CapabilityCalls(@NotNull final HirExpr.CallCapability node, @Nullable final LongCode bound,
                             @Nullable final String variable, @NotNull final FunctionResultType result,
-                            @NotNull final VariantTypes variants) {
+                            @NotNull final HostOutcomes.Layouts variants) {
         this.function = node.function();
         this.label = node.function().module() + "::" + node.function().functionName();
         this.site = new GuestCallSite(this.label, node.span());
@@ -219,7 +218,8 @@ final class CapabilityCalls {
         if (function == CapabilityFunction.CLOCK_NOW) {
             final XiniValue _ = XiniValue.of(OffsetDateTime.ofInstant(Instant.EPOCH, ZoneOffset.UTC));
         }
-        return new CapabilityCalls(node, bound, variable, result, expressions.source().variants());
+        return new CapabilityCalls(node, bound, variable, result,
+                HostOutcomes.Layouts.of(expressions.source(), function.result()));
     }
 
     /**

@@ -133,7 +133,8 @@ final class LibrarySites {
         final LibraryNames library = folder == null
                 ? new ShippedLibrary(document.source(), context.text().asString())
                 : new SourceLibrary(context, document, folder);
-        return new LibrarySites(document, library, new Reader(context, library).read(document.root()));
+        return new LibrarySites(document, library,
+                new Reader(context, library, document.source()).read(document.root()));
     }
 
     /**
@@ -286,6 +287,12 @@ final class LibrarySites {
         private final LibraryNames library;
 
         /**
+         * Module that the text belongs to.
+         */
+        @NotNull
+        private final String module;
+
+        /**
          * Names so far.
          */
         @NotNull
@@ -314,11 +321,14 @@ final class LibrarySites {
          *
          * @param context context of the request
          * @param library where the names are declared
+         * @param address address of the text in the library
          */
-        private Reader(@NotNull final FeatureContext context, @NotNull final LibraryNames library) {
+        private Reader(@NotNull final FeatureContext context, @NotNull final LibraryNames library,
+                       @NotNull final ResourceId address) {
             this.cancellation = context.cancellation();
             this.source = context.path().resource();
             this.library = library;
+            this.module = LibraryDocuments.moduleOf(address);
         }
 
         /**
@@ -529,12 +539,13 @@ final class LibrarySites {
         }
 
         /**
-         * Looks up a name of a documentation comment; one that names nothing is left out.
+         * Looks up a name of a documentation comment; one that names nothing is left out. A function without a path is
+         * looked up in this text, then in the other texts of the same module and then in the prelude.
          *
          * @param reference the name
          */
         private void reference(@NotNull final Reference reference) {
-            final LibraryNames.Reference found = this.library.reference(reference.text(),
+            final LibraryNames.Reference found = this.library.reference(reference.text(), this.module,
                     this.functions.get(reference.text().replaceFirst("[<(].*", "")));
             if (found == null) {
                 return;

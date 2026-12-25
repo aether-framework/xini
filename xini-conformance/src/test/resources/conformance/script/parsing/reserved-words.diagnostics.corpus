@@ -263,7 +263,6 @@ let-trait
 x = ${ let trait = 1; 0 }
 ---
 error XINI2105 3:12
-warning XINI2801 3:12
 ===
 let-where
 :error
@@ -273,7 +272,6 @@ let-where
 x = ${ let where = 1; 0 }
 ---
 error XINI2105 3:12
-warning XINI2801 3:12
 ===
 let-dyn
 :error
@@ -283,7 +281,6 @@ let-dyn
 x = ${ let dyn = 1; 0 }
 ---
 error XINI2105 3:12
-warning XINI2801 3:12
 ===
 let-mod
 :error
@@ -293,7 +290,6 @@ let-mod
 x = ${ let mod = 1; 0 }
 ---
 error XINI2105 3:12
-warning XINI2801 3:12
 ===
 let-static
 :error
@@ -303,7 +299,6 @@ let-static
 x = ${ let static = 1; 0 }
 ---
 error XINI2105 3:12
-warning XINI2801 3:12
 ===
 let-async
 :error
@@ -313,7 +308,6 @@ let-async
 x = ${ let async = 1; 0 }
 ---
 error XINI2105 3:12
-warning XINI2801 3:12
 ===
 let-await
 :error
@@ -323,7 +317,6 @@ let-await
 x = ${ let await = 1; 0 }
 ---
 error XINI2105 3:12
-warning XINI2801 3:12
 ===
 let-yield
 :error
@@ -333,7 +326,6 @@ let-yield
 x = ${ let yield = 1; 0 }
 ---
 error XINI2105 3:12
-warning XINI2801 3:12
 ===
 let-macro
 :error
@@ -343,7 +335,6 @@ let-macro
 x = ${ let macro = 1; 0 }
 ---
 error XINI2105 3:12
-warning XINI2801 3:12
 ===
 let-try
 :error
@@ -353,7 +344,6 @@ let-try
 x = ${ let try = 1; 0 }
 ---
 error XINI2105 3:12
-warning XINI2801 3:12
 ===
 let-catch
 :error
@@ -363,7 +353,6 @@ let-catch
 x = ${ let catch = 1; 0 }
 ---
 error XINI2105 3:12
-warning XINI2801 3:12
 ===
 let-throw
 :error
@@ -373,7 +362,6 @@ let-throw
 x = ${ let throw = 1; 0 }
 ---
 error XINI2105 3:12
-warning XINI2801 3:12
 ===
 let-hook
 :error
@@ -383,7 +371,6 @@ let-hook
 x = ${ let hook = 1; 0 }
 ---
 error XINI2105 3:12
-warning XINI2801 3:12
 ===
 let-on
 :error
@@ -393,7 +380,6 @@ let-on
 x = ${ let on = 1; 0 }
 ---
 error XINI2105 3:12
-warning XINI2801 3:12
 ===
 let-action
 :error
@@ -403,7 +389,6 @@ let-action
 x = ${ let action = 1; 0 }
 ---
 error XINI2105 3:12
-warning XINI2801 3:12
 ===
 let-priv
 :error
@@ -413,7 +398,6 @@ let-priv
 x = ${ let priv = 1; 0 }
 ---
 error XINI2105 3:12
-warning XINI2801 3:12
 ===
 let-crate
 :error
@@ -423,7 +407,6 @@ let-crate
 x = ${ let crate = 1; 0 }
 ---
 error XINI2105 3:12
-warning XINI2801 3:12
 ===
 let-null
 :error
@@ -433,7 +416,6 @@ let-null
 x = ${ let null = 1; 0 }
 ---
 error XINI2106 3:12
-warning XINI2801 3:12
 ===
 let-nil
 :error
@@ -443,7 +425,6 @@ let-nil
 x = ${ let nil = 1; 0 }
 ---
 error XINI2106 3:12
-warning XINI2801 3:12
 ===
 let-var
 :error
@@ -453,7 +434,6 @@ let-var
 x = ${ let var = 1; 0 }
 ---
 error XINI2106 3:12
-warning XINI2801 3:12
 ===
 let-val
 :error
@@ -463,7 +443,6 @@ let-val
 x = ${ let val = 1; 0 }
 ---
 error XINI2106 3:12
-warning XINI2801 3:12
 ===
 let-new
 :error
@@ -473,7 +452,6 @@ let-new
 x = ${ let new = 1; 0 }
 ---
 error XINI2106 3:12
-warning XINI2801 3:12
 ===
 let-class
 :error
@@ -483,7 +461,6 @@ let-class
 x = ${ let class = 1; 0 }
 ---
 error XINI2106 3:12
-warning XINI2801 3:12
 ===
 let-interface
 :error
@@ -493,7 +470,6 @@ let-interface
 x = ${ let interface = 1; 0 }
 ---
 error XINI2106 3:12
-warning XINI2801 3:12
 ===
 let-void
 :error
@@ -503,7 +479,6 @@ let-void
 x = ${ let void = 1; 0 }
 ---
 error XINI2106 3:12
-warning XINI2801 3:12
 ===
 let-ref
 :error
@@ -513,7 +488,6 @@ let-ref
 x = ${ let ref = 1; 0 }
 ---
 error XINI2106 3:12
-warning XINI2801 3:12
 ===
 let-move
 :error
@@ -523,7 +497,6 @@ let-move
 x = ${ let move = 1; 0 }
 ---
 error XINI2106 3:12
-warning XINI2801 3:12
 ===
 let-unsafe
 :error
@@ -533,7 +506,6 @@ let-unsafe
 x = ${ let unsafe = 1; 0 }
 ---
 error XINI2106 3:12
-warning XINI2801 3:12
 ===
 let-byte
 :error
@@ -543,7 +515,6 @@ let-byte
 x = ${ let byte = 1; 0 }
 ---
 error XINI2106 3:12
-warning XINI2801 3:12
 ===
 let-short
 :error
@@ -553,4 +524,3 @@ let-short
 x = ${ let short = 1; 0 }
 ---
 error XINI2106 3:12
-warning XINI2801 3:12

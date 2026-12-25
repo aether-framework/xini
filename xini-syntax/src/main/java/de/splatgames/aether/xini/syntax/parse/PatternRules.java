@@ -219,7 +219,7 @@ final class PatternRules extends ParserBase<XiniKind> {
                 || this.context.braceAt(afterName) != -1;
         if (!named) {
             final Marker binding = this.open();
-            this.context.name();
+            this.context.usedName();
             if (this.context.kind() == XiniKind.AT) {
                 this.bump();
                 this.guarded(false, true);
@@ -409,8 +409,12 @@ final class PatternRules extends ParserBase<XiniKind> {
                 this.consumeErrorToken();
             }
         }
-        if (rejectSingle && count == 1 && !comma) {
+        final boolean single = rejectSingle && count == 1 && !comma;
+        if (single) {
             this.context.expected("`,` after a single tuple pattern", null);
+        }
+        if (single || rejectSingle && !this.context.closes(closer, opener)) {
+            // how many elements the tuple has is not known, so its size is not compared with the value
             this.complete(this.open(), XiniKind.ERROR);
         }
         this.context.chain(savedChain);

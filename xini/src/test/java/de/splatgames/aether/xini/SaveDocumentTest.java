@@ -19,6 +19,7 @@ import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.xini.event.XiniChange;
 import de.splatgames.aether.xini.exception.XiniSaveConflictException;
 import de.splatgames.aether.xini.exception.XiniSaveException;
+import de.splatgames.aether.xini.exception.XiniTypeException;
 import de.splatgames.aether.xini.exception.XiniWriteException;
 import de.splatgames.aether.xini.internal.live.SaveOutcomeTest;
 import de.splatgames.aether.xini.live.XiniSnapshot;
@@ -38,6 +39,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -46,6 +49,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * Verifies what saving a whole document writes, keeps and refuses.
@@ -112,6 +116,72 @@ class SaveDocumentTest {
                 () -> assertThat(files.text("app.xini"))
                         .isEqualTo("#xini 1.1\n#scripts allow\na: int = 5\n" + script),
                 () -> assertThat(config.getInt("k")).isEqualTo(5));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({
+            "1E+999999999,  1E+999999999,  1E+999999999",
+            "1E-999999999,  1E-999999999,  1E-999999999",
+            "1.250E+31,     1.250E+31,     1.250E+31",
+            "1E+3,          1E+3,          1000",
+            "2.50,          2.50,          2.50"
+    })
+    @DisplayName("a decimal is saved in a short text with its scale, in a file without types as a plain number")
+    void savesDecimals(@NotNull final BigDecimal value, @NotNull final String typed, @NotNull final String plain)
+            throws IOException {
+        final PlacedFiles files = this.memory().put("app.xini", "#xini 1\na: decimal = 7.5\n")
+                .put("app.ini", "[s]\na = 7.5\n");
+        final XiniConfig xini = Xini.load(files.source("app.xini"));
+        final XiniConfig ini = Xini.load(files.source("app.ini"));
+
+        xini.set("a", value);
+        xini.save();
+        ini.set("s.a", value);
+        ini.save();
+
+        assertAll(
+                () -> assertThat(files.text("app.xini")).isEqualTo("#xini 1\na: decimal = " + typed + "\n"),
+                () -> assertThat(Xini.load(files.source("app.xini")).getDecimal("a")).isEqualTo(value),
+                () -> assertThat(files.text("app.ini")).isEqualTo("[s]\na = " + plain + "\n"));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({
+            "1E+17,   100000000000000000,    true,   true",
+            "1E+18,   1000000000000000000,   true,   true",
+            "5E+18,   5000000000000000000,   true,   true",
+            "-1E+18,  -1000000000000000000,  true,   true",
+            "123E+16, 1230000000000000000,   true,   true",
+            "1E+19,   10000000000000000000,  false,  true",
+            "1.8E+19, 18000000000000000000,  false,  true",
+            "1E+20,   1E+20,                 false,  false",
+            "0E+18,   0,                     true,   true"
+    })
+    @DisplayName("a whole decimal saved in a file without types still reads as an integer, as far as one holds it")
+    void savesWholeDecimalsAsIntegers(@NotNull final BigDecimal value, @NotNull final String text,
+                                      final boolean fitsLong, final boolean fitsInteger) throws IOException {
+        final PlacedFiles files = this.memory().put("app.ini", "[s]\na = 7\n");
+        final XiniConfig config = Xini.load(files.source("app.ini"));
+
+        config.set("s.a", value);
+        config.set("s.b", value);
+        config.save();
+
+        assertThat(files.text("app.ini")).isEqualTo("[s]\na = " + text + "\nb = " + text + "\n");
+        final XiniConfig again = Xini.load(files.source("app.ini"));
+        for (final String key : List.of("s.a", "s.b")) {
+            assertThat(again.getDecimal(key)).isEqualByComparingTo(value);
+            if (fitsLong) {
+                assertThat(again.getLong(key)).isEqualTo(value.longValueExact());
+            } else {
+                assertThrows(XiniTypeException.class, () -> again.getLong(key));
+            }
+            if (fitsInteger) {
+                assertThat(again.get(key, BigInteger.class)).isEqualTo(value.toBigIntegerExact());
+            } else {
+                assertThrows(XiniTypeException.class, () -> again.get(key, BigInteger.class));
+            }
+        }
     }
 
     @Test

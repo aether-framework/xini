@@ -26,6 +26,7 @@ import de.splatgames.aether.nodes.source.load.LoadResult;
 import de.splatgames.aether.nodes.source.text.LineMap;
 import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.xini.lsp.internal.DocLinks;
+import de.splatgames.aether.xini.lsp.internal.LibraryDocuments;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -68,7 +69,8 @@ final class DeclarationLinks {
     static DocLinks library(@NotNull final FeatureContext context, @NotNull final LibraryNames library,
                             @NotNull final ResourceId source) {
         return name -> {
-            final LibraryNames.Reference found = library.reference(name, library.function(source, name));
+            final LibraryNames.Reference found = library.reference(name,
+                    LibraryDocuments.moduleOf(source), library.function(source, name));
             final NavigationTarget target = found == null ? null : library.target(context, found.target());
             return target == null ? null : address(context, target.focus());
         };

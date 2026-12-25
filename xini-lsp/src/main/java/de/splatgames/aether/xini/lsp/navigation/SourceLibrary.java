@@ -32,6 +32,7 @@ import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.lsp.internal.DocPage;
 import de.splatgames.aether.xini.lsp.internal.LibraryDocument;
+import de.splatgames.aether.xini.lsp.internal.LibraryDocuments;
 import de.splatgames.aether.xini.lsp.internal.LibraryMarkdown;
 import de.splatgames.aether.xini.model.library.LibraryDoc;
 import de.splatgames.aether.xini.script.type.BuiltinDeclaration;
@@ -107,7 +108,8 @@ final class SourceLibrary implements LibraryNames {
     private final Map<String, Declared> variants = new HashMap<>();
 
     /**
-     * Functions, methods and constants by owner and name with a dot between them.
+     * Functions, methods and constants by owner and name with a dot between them. The owner of a free function is its
+     * module.
      */
     @NotNull
     private final Map<String, Declared> members = new HashMap<>();
@@ -145,16 +147,15 @@ final class SourceLibrary implements LibraryNames {
      */
     private void add(@NotNull final SourceFile file) {
         this.files.put(file.resource(), file);
-        final String address = file.source().canonical();
-        final boolean prelude = address.startsWith("xini:" + PRELUDE + '/');
+        final String module = LibraryDocuments.moduleOf(file.source());
         for (final Declared declared : file.declarations()) {
             this.versions.putIfAbsent(declared.declaration(), declared.minor());
             if (declared.kind().equals(HighlightKind.TYPE)) {
                 this.types.putIfAbsent(declared.name(), declared);
             } else if (declared.kind().equals(HighlightKind.ENUM_MEMBER)) {
                 this.variants.putIfAbsent(declared.name(), declared);
-            } else if (!declared.owner().isEmpty() || prelude) {
-                this.members.putIfAbsent((declared.owner().isEmpty() ? PRELUDE : declared.owner()) + '.'
+            } else {
+                this.members.putIfAbsent((declared.owner().isEmpty() ? module : declared.owner()) + '.'
                         + declared.name(), declared);
             }
         }

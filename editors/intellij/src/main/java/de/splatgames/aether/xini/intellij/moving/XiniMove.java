@@ -458,7 +458,7 @@ final class XiniMove {
 
     /**
      * Returns what ends between two leaves without its closing bracket, so that only the parser's guess says where it
-     * ends.
+     * ends. A section header is not meant: it ends with its line, with or without the bracket.
      *
      * @param upper last code above, or {@code null} at the start of the file
      * @param lower leaf below, or {@code null} at the end of the file
@@ -469,7 +469,7 @@ final class XiniMove {
         ASTNode node = upper == null ? null : upper.getTreeParent();
         while (node != null && (lower == null
                 || node.getStartOffset() + node.getTextLength() <= lower.getStartOffset())) {
-            final ASTNode open = openBracket(node);
+            final ASTNode open = XiniNodes.kindOf(node) == XiniKind.SECTION_HEADER ? null : openBracket(node);
             if (open != null) {
                 return open;
             }

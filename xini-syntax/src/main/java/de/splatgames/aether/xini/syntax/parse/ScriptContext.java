@@ -39,6 +39,7 @@ import de.splatgames.aether.xini.syntax.lex.XiniLexer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -373,6 +374,8 @@ final class ScriptContext {
     void openBrace(final int opener, @NotNull final String place) {
         if (opener >= 0) {
             this.parser.bump();
+        } else if (~opener < this.parser.currentIndex()) {
+            this.reportUnopened(opener);
         } else if (!this.startsLine(~opener)) {
             this.missingBefore("`{`", ~opener, UNOPENED, null, null);
         } else {
@@ -385,9 +388,32 @@ final class ScriptContext {
      */
     void reportUnopened() {
         final int opener = this.brackets().firstUnopened();
-        if (opener != -1 && !this.startsLine(~opener)) {
+        if (opener != -1) {
+            this.reportUnopened(opener);
+        }
+    }
+
+    /**
+     * Finds the block without its opening brace whose first tokens were read as the end of a condition.
+     *
+     * @param condition raw index of the first token of the condition
+     * @return number of the block for {@link #openBrace(int, String)}, or {@code -1}
+     * @throws IllegalStateException if no region is active
+     */
+    int blockInCondition(final int condition) {
+        final int opener = this.brackets().openerWithin(condition, this.parser.currentIndex());
+        return opener != -1 && this.closer(opener) < this.bound ? opener : -1;
+    }
+
+    /**
+     * Reports one block without an opening brace, wherever the parser stands.
+     *
+     * @param opener number of the block
+     */
+    private void reportUnopened(final int opener) {
+        if (!this.startsLine(~opener)) {
             this.missingBefore("`{`", ~opener, UNOPENED, null, null);
-        } else if (opener != -1) {
+        } else {
             final int before = this.before(~opener);
             this.missing(before, ~opener, "`{`", this.endsFunctionHeader(before) ? FUNCTION_HEADER : LINE_END,
                     UNOPENED, this.missingBrace(before));
@@ -539,12 +565,51 @@ final class ScriptContext {
     }
 
     /**
+     * Reports whether a parameter list ends before the result type or the body without its closing bracket.
+     *
+     * @param opener raw index of the token at which the list begins
+     * @return whether the token is an opening bracket whose missing partner is reported
+     * @throws IllegalStateException if no region is active
+     */
+    private boolean unclosedParameters(final int opener) {
+        final int end = this.kindAt(opener) == XiniKind.L_PAREN ? this.closer(opener) : -1;
+        return end >= 0 && !this.brackets().closes(end, opener) && AFTER_PARAMETERS.contains(this.kindAt(end).kind());
+    }
+
+    /**
+     * Reports whether a function has its end although the missing bracket of its parameters hid it from the lexer.
+     *
+     * @param opener raw index of the token at which the parameter list begins
+     * @param body raw index of the equals sign or the opening brace of the body, or of a token before it
+     * @return whether only the bracket of the parameters is missing
+     * @throws IllegalStateException if no region is active
+     */
+    boolean closedBehindParameters(final int opener, final int body) {
+        if (!this.unclosedParameters(opener)) {
+            return false;
+        }
+        int start = body;
+        while (start < this.regionEnd && this.kindAt(start) != XiniKind.L_BRACE
+                && this.kindAt(start) != XiniKind.EQUALS) {
+            this.poll(start - opener);
+            start++;
+        }
+        return this.kindAt(start) == XiniKind.EQUALS || this.brackets().closes(this.closer(start), start);
+    }
+
+    /**
      * Reports the first block without a closing brace in a region that is not parsed further.
      *
      * @param function whether the region ends with the block that it begins with
      * @return whether the closing bracket of the region stands inside it, because such a block took its place
      */
     boolean closedInside(final boolean function) {
+        final int parameters = this.next(this.parser.currentIndex() - 1);
+        if (function && this.unclosedParameters(parameters)) {
+            final int body = this.closer(parameters);
+            this.missingCloser(parameters, body);
+            return this.closedBehindParameters(parameters, body);
+        }
         final int unfinished = this.brackets().unfinished();
         if (unfinished < 0) {
             return false;
@@ -683,6 +748,104 @@ final class ScriptContext {
     }
 
     /**
+     * Consumes the name of a value, a type or a local, and reports a reserved spelling.
+     *
+     * <p>A reported word stands in an error node of its own. It names nothing for the checker, which would report the
+     * same place again.
+     *
+     * @throws IllegalStateException if no region is active or the cursor is not an identifier
+     * @since 0.2.0
+     */
+    void usedName() {
+        this.requireActive();
+        if (this.kind() != XiniKind.IDENT) {
+            throw new IllegalStateException("a script name must be an identifier");
+        }
+        if (this.reportReserved(this.parser.currentIndex())) {
+            this.errorToken();
+        } else {
+            this.parser.bump();
+        }
+    }
+
+    /**
+     * Consumes one token as an error node.
+     *
+     * @since 0.2.0
+     */
+    void errorToken() {
+        final Marker error = this.parser.open();
+        this.parser.bump();
+        error.complete(XiniKind.ERROR.kind());
+    }
+
+    /**
+     * Reports the word at the cursor as one that XINI does not have, and consumes it as the keyword that is meant.
+     *
+     * @param spelling the word
+     * @param meant the keyword that the tree shows in its place
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalStateException if no region is active
+     * @since 0.2.0
+     */
+    void borrowedWord(@NotNull final String spelling, @NotNull final XiniKind meant) {
+        this.report(ReservedWords.report(spelling, this.line.span(this.parser.currentIndex())));
+        this.parser.bumpRemap(meant.kind());
+    }
+
+    /**
+     * Finds which of some words a token is.
+     *
+     * @param index raw index of the token
+     * @param words the words
+     * @return the word, or {@code null} for another token
+     * @since 0.2.0
+     */
+    @Nullable
+    String wordAt(final int index, @NotNull final List<String> words) {
+        if (this.kindAt(index) == XiniKind.IDENT) {
+            for (final String word : words) {
+                if (this.parser.tokens().textEquals(index, word)) {
+                    return word;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Reports whether the word at the cursor stands directly before another name on its line. No name does that, so
+     * the word is meant as a keyword or as a type.
+     *
+     * @return {@code true} in front of an identifier
+     * @since 0.2.0
+     */
+    boolean beforeName() {
+        final int next = this.next(this.parser.currentIndex());
+        return this.kindAt(next) == XiniKind.IDENT && !this.startsLine(next);
+    }
+
+    /**
+     * Reports whether the name at the cursor can only be meant as a keyword that takes a condition or a value.
+     *
+     * <p>A parenthesis alone could be that of a call, so a block has to follow it.
+     *
+     * @return {@code true} in front of a value on the same line
+     * @since 0.2.0
+     */
+    boolean beforeValue() {
+        final int next = this.next(this.parser.currentIndex());
+        if (this.startsLine(next)) {
+            return false;
+        }
+        return switch (this.kindAt(next)) {
+            case IDENT, SELF, SUPER, ROOT, TRUE, FALSE, BANG, LET, INT_LITERAL, FLOAT_LITERAL, STRING -> true;
+            case L_PAREN -> this.closer(next) >= 0 && this.kindAt(this.after(next)) == XiniKind.L_BRACE;
+            default -> false;
+        };
+    }
+
+    /**
      * Consumes one identifier or keyword name that may denote a preprocessor symbol.
      *
      * @throws IllegalStateException if no region is active or the cursor is not a word token
@@ -712,21 +875,15 @@ final class ScriptContext {
             return false;
         }
         final String spelling = ReservedWords.spelling(tokens, rawIndex);
-        final Diagnostic.Builder builder;
         if (classification == ReservedWords.LATER) {
-            builder = Diagnostic.builder(XiniScriptSyntaxCodes.RESERVED_FOR_LATER,
+            this.report(Diagnostic.builder(XiniScriptSyntaxCodes.RESERVED_FOR_LATER,
                             XiniScriptSyntaxCodes.RESERVED_FOR_LATER.message(Arg.code("word", spelling)))
                     .label(Label.primary(this.line.span(rawIndex)))
-                    .help(this.quotedSegmentHelp(tokens, rawIndex, spelling));
+                    .help(this.quotedSegmentHelp(tokens, rawIndex, spelling))
+                    .build());
         } else {
-            final String help = ReservedWords.help(spelling);
-            builder = Diagnostic.builder(XiniScriptSyntaxCodes.NOT_PART_OF_XINI,
-                            XiniScriptSyntaxCodes.NOT_PART_OF_XINI.message(
-                                    Arg.code("word", spelling), Arg.text("help", help)))
-                    .label(Label.primary(this.line.span(rawIndex)))
-                    .help(help);
+            this.report(ReservedWords.report(spelling, this.line.span(rawIndex)));
         }
-        this.report(builder.build());
         return true;
     }
 
@@ -941,15 +1098,16 @@ final class ScriptContext {
         final String help = kind == XiniKind.L_BRACE ? "the block that began with `{` ends here" : null;
         final int before = this.startsLine(index) ? this.before(index) : -1;
         final TokenInput tokens = this.parser.tokens();
-        if (before >= 0) {
-            this.missing(before, index, closerOf(kind), LINE_END, help, this.line.missingEnd(opener, before));
-        } else if (index < tokens.size() && AFTER_PARAMETERS.contains(tokens.kind(index))
-                && this.opensParameters(opener)) {
-            final Span last = this.line.span(this.before(index));
-            this.missingBefore("`)`", index, help, TextFixes.likely("Add the missing `)`",
-                    TextEdit.insert(last.unit(), last.end(), ")")), this.lastDirective() < index ? null
+        if (index < tokens.size() && AFTER_PARAMETERS.contains(tokens.kind(index)) && this.opensParameters(opener)) {
+            // a line that ends behind the bracket would end the header, so the bracket stands on the line of the token
+            final Span place = this.line.span(before >= 0 ? index : this.before(index));
+            this.missingBefore("`)`", index, help, TextFixes.likely("Add the missing `)`", before >= 0
+                    ? TextEdit.insert(place.unit(), place.start(), ") ")
+                    : TextEdit.insert(place.unit(), place.end(), ")")), this.lastDirective() < index ? null
                     // the open bracket reaches into another conditional branch, where the form ends
                     : MissingPieces.noticedBehind(tokens.end(this.before(this.regionEnd)) - tokens.start(index)));
+        } else if (before >= 0) {
+            this.missing(before, index, closerOf(kind), LINE_END, help, this.line.missingEnd(opener, before));
         } else if (index < tokens.size()) {
             this.reportExpected(closerOf(kind), this.line.kindAt(index).kind().display(), this.line.span(index), help,
                     null);

@@ -616,10 +616,22 @@ script { struct DisplayValue { text: string } }]]></code-block>
     </chapter>
     <chapter title="XINI2106: word that XINI does not use" id="XINI2106">
         <secondary-label ref="error"/>
-        <p>This word is not used by the XINI script language. It commonly comes from another programming language and has a direct XINI spelling or construct. Follow the diagnostic help to express the same intent without importing foreign syntax.</p>
+        <p>This word is not used by the XINI script language. It commonly comes from another programming language and has a direct XINI spelling or construct. The help below the error names it.</p>
+        <p>The word is read as what it means, so that nothing else is reported for the same place: <code>var</code> and <code>val</code> as <code>let mut</code> (in front of a tuple as <code>let</code>), <code>function</code>, <code>def</code> and <code>func</code> in front of a name with parameters as <code>fn</code>, <code>elif</code> and <code>elseif</code> as <code>else if</code>, and <code>switch</code> as <code>match</code>. The file still does not load until the word is replaced.</p>
         <p>Names that deliberately match one of these spellings must be changed when they are script identifiers. A quoted configuration-key segment is still available when the spelling belongs to data rather than code.</p>
-        <code-block lang="ini"><![CDATA[x = ${ null }
-x: int? = ${ None }]]></code-block>
+        <code-block lang="ini"><![CDATA[script {
+    fn cost(count: int) -> int {
+        var price = 4;
+        price * count
+    }
+}]]></code-block>
+        <p><code>var</code> is written <code>let</code>, or <code>let mut</code> when the variable changes later:</p>
+        <code-block lang="ini"><![CDATA[script {
+    fn cost(count: int) -> int {
+        let price = 4;
+        price * count
+    }
+}]]></code-block>
     </chapter>
     <chapter title="XINI2107: as cast" id="XINI2107">
         <secondary-label ref="error"/>

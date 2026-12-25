@@ -69,10 +69,10 @@ final class Writes {
     private final Operators operators;
 
     /**
-     * Variant types of the program.
+     * Source of the layouts of declared types.
      */
     @NotNull
-    private final VariantTypes variants;
+    private final CompileSource source;
 
     /**
      * Creates the compiler of the writes of one body.
@@ -80,14 +80,14 @@ final class Writes {
      * @param expressions compiler of the body
      * @param slots slots of the body
      * @param operators compiler of the operators
-     * @param variants variant types of the program
+     * @param source source of the layouts of declared types
      */
     Writes(@NotNull final Expressions expressions, @NotNull final Slots slots, @NotNull final Operators operators,
-           @NotNull final VariantTypes variants) {
+           @NotNull final CompileSource source) {
         this.expressions = expressions;
         this.slots = slots;
         this.operators = operators;
-        this.variants = variants;
+        this.source = source;
     }
 
     /**
@@ -106,7 +106,7 @@ final class Writes {
             throw new UnsupportedFormException(write.getClass().getSimpleName(), write.span());
         }
         final XiniPath path = write.target().path();
-        final VariantTypes types = this.variants;
+        final VariantTypes types = this.source.variants(type);
         final Operands value = new Operands(this.expressions, 1);
         final BinaryOperator operator = write.operator();
         final Slots.Slot old;
@@ -153,7 +153,7 @@ final class Writes {
      * @param path the key
      * @param file file of the definition the checker resolved
      * @param type type of the key
-     * @param variants variant types of the program
+     * @param variants layouts for the type of the key
      * @return the run-time value
      * @throws XiniTrap if the key has no value
      */
