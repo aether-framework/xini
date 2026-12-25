@@ -175,7 +175,7 @@ class ConfigurationReadTest {
         assertThat(loads.verdict("w")).isEqualTo("XINI2501 there is no key or section `hidden`");
         assertThat(loads.verdict("x")).isEqualTo("XINI2501 there is no key or section `inactiv`");
         assertThat(loads.verdict("y")).isEqualTo("XINI2501 there is no key or section `hidden`");
-        assertThat(loads.verdict("z")).isEqualTo("XINI2201 `hidden` is not defined in module `base`");
+        assertThat(loads.verdict("z")).isEqualTo("XINI2201 cannot resolve name `hidden` in module `base`");
         assertThat(loads.verdict("base.xini", "own")).isEqualTo("int");
     }
 

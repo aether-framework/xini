@@ -1,0 +1,17 @@
+error[XINI2201]: cannot resolve function `levy` in module `app.lib`
+ --> mem:/input.xini:4:22
+  |
+4 | v: int = ${ app.lib::levy(5) }
+  |                      ^^^^
+  |
+  | = note: no candidates found for the call `app.lib::levy(5)`
+
+error[XINI2201]: cannot resolve function `taxs` in module `app.lib`
+ --> mem:/input.xini:5:22
+  |
+5 | w: int = ${ app.lib::taxs(5) }
+  |                      ^^^^
+  |
+  | = help: did you mean `tax`?
+
+error: aborting due to 2 previous errors

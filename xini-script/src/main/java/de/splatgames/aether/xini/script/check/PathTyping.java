@@ -177,6 +177,10 @@ final class PathTyping {
      * Help for names that mean nothing.
      */
     @NotNull private final NameHelp help;
+    /**
+     * The call whose callee is being resolved, as written, so that a report about the callee can show it.
+     */
+    @Nullable private String call;
 
     /**
      * Stores the collaborators.
@@ -544,7 +548,13 @@ final class PathTyping {
                     ScriptIdentifiers.normalize(builtInUnitOwner(nameView).text()));
             return Draft.error(span);
         }
-        final Target target = this.resolve(nameView, NamePosition.CALL, expected);
+        this.call = view.syntax().text();
+        final Target target;
+        try {
+            target = this.resolve(nameView, NamePosition.CALL, expected);
+        } finally {
+            this.call = null;
+        }
         if (target == null) {
             this.checker.inferAll(arguments, 0);
             return Draft.error(span);
@@ -1134,10 +1144,11 @@ final class PathTyping {
                     expected instanceof final Expectation.Check<CheckType> check ? check.expected() : null,
                     member -> member.equals(this.preludeName(member))));
         } else {
-            this.reports.nameNotFound(span, name, "module `" + module + "`",
+            this.reports.notInModule(span, name, position == NamePosition.CALL ? "function"
+                    : position.namespace() == XiniNamespace.TYPE ? "type" : "name", module.toString(),
                     this.help.exported(name, span, position, Objects.requireNonNull(
                             this.environment.scopes().module(this.environment.file(), module), "module"),
-                            this.isFunctionWanted(expected)));
+                            this.isFunctionWanted(expected)), position == NamePosition.CALL ? this.call : null);
         }
         return null;
     }

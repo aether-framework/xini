@@ -493,8 +493,8 @@ public final class ItemCollector {
             return;
         }
         final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.NAME_NOT_FOUND,
-                XiniScriptCodes.NAME_NOT_FOUND.message(Arg.code("name", name),
-                        Arg.text("place", " in " + PreludeNames.SCOPE))).primary(span, null);
+                XiniScriptCodes.NAME_NOT_FOUND.message(Arg.text("lead", ""), Arg.code("name", name),
+                        Arg.text("place", " is not defined in " + PreludeNames.SCOPE))).primary(span, null);
         final Repair repair = NearNames.closest(span, name, PreludeNames.values(minor));
         if (repair != null) {
             repair.addTo(builder);

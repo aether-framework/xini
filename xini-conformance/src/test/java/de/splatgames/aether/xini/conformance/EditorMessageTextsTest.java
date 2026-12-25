@@ -227,9 +227,24 @@ class EditorMessageTextsTest {
                     + "script { pub fn helper(x: int) -> int = x; }\n");
             server.show("input.xini", text);
             assertThat(server.messages("input.xini", "XINI2201")).extracting(EditorServer.Message::text)
-                    .contains("`helpr` is not defined in module `app.lib`");
+                    .contains("cannot resolve name `helpr` in module `app.lib`");
             assertThat(server.quickFixes("input.xini", text)).extracting(EditorServer.Action::title)
                     .contains("Change to 'helper'");
+        }
+    }
+
+    @Test
+    @DisplayName("name a call that a module cannot resolve like Java, and offer to create the function there")
+    void callInAModule(@NotNull @TempDir final Path folder) {
+        final String text = "#xini 1\n#scripts allow\n#include 'lib.xini'\na: int = ${ app.lib::levy(5) }\n";
+        try (EditorServer server = EditorServer.open(folder)) {
+            server.show("lib.xini", "#xini 1\n#module app.lib\n#scripts allow\n"
+                    + "script { pub fn helper(x: int) -> int = x; }\n");
+            server.show("input.xini", text);
+            assertThat(server.messages("input.xini", "XINI2201")).extracting(EditorServer.Message::text)
+                    .singleElement().asString().startsWith("cannot resolve function `levy` in module `app.lib`");
+            assertThat(server.quickFixes("input.xini", text)).extracting(EditorServer.Action::title)
+                    .contains("Create function 'levy' in module 'app.lib'");
         }
     }
 

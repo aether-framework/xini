@@ -187,6 +187,28 @@ final class NameFixes {
     }
 
     /**
+     * Declares a function that a call asks another module for, as that module has to write it.
+     *
+     * <p>The function is public, because a file outside the module calls it. Its parameters and its result have the
+     * types that the call gives and needs here, as for a function of this file.
+     *
+     * @param name the name of the function after {@code ::}
+     * @return the declaration, or {@code null} when the name is not called or there is no time to find the types
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    String exported(@NotNull final SyntaxToken name) {
+        final SyntaxNode use = name.parent();
+        final SyntaxNode call = use == null ? null : use.parent();
+        if (call == null || !NAME.matcher(name.text()).matches() || !use.kind().equals(XiniKind.NAME_EXPR.kind())
+                || !call.kind().equals(XiniKind.CALL_EXPR.kind()) || !use.equals(call.firstChild())) {
+            return null;
+        }
+        final String declared = this.function(name.text(), call, "", ANY);
+        return declared == null ? null : "pub " + declared;
+    }
+
+    /**
      * Proposes declarations for a type in a script.
      *
      * @param name the type that does not exist

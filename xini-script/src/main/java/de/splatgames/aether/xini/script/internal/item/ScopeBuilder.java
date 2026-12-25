@@ -534,7 +534,8 @@ public final class ScopeBuilder {
         }
         final List<XiniSymbol.Item> suggestions = NameSuggestions.rank(use.name(), candidates);
         final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.NAME_NOT_FOUND,
-                        XiniScriptCodes.NAME_NOT_FOUND.message(Arg.code("name", use.name().text()),
+                        XiniScriptCodes.NAME_NOT_FOUND.message(Arg.text("lead", "cannot resolve name "),
+                                Arg.text("name", "`" + use.name().text() + "`"),
                                 Arg.text("place", " in module `" + use.module() + "`")))
                 .primary(use.nameSpan(), null);
         if (!suggestions.isEmpty()) {

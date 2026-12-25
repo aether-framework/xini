@@ -175,7 +175,7 @@ class TypeCheckerNominalTest {
         assertThat(CheckSupport.data(CheckSupport.letValue(good, 1))).isEqualTo("Mode#0{}");
         assertThat(hidden.errors()).containsExactly("XINI2204");
         assertThat(gone.errors()).containsExactly("XINI2201");
-        assertThat(gone.first("XINI2201").message()).isEqualTo("`NOPE` is not defined in module `lib`");
+        assertThat(gone.first("XINI2201").message()).isEqualTo("cannot resolve name `NOPE` in module `lib`");
         assertThat(member.errors()).containsExactly("XINI2209");
     }
 
