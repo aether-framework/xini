@@ -13,11 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package de.splatgames.aether.xini.lsp.navigation;
+package de.splatgames.aether.xini.lsp.analysis;
 
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
-import de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.path.XiniPath;

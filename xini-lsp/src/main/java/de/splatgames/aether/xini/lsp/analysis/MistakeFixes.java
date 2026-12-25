@@ -27,7 +27,6 @@ import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.nodes.syntax.SyntaxTree;
-import de.splatgames.aether.xini.lsp.navigation.WrittenTypes;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.value.StringLiterals;
