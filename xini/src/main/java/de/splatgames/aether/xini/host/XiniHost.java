@@ -50,7 +50,8 @@ import java.util.Objects;
  * the host receives the same masked source lines the facade renders: for a configuration whose secrets can be masked
  * in place the masked copy of its sources, for one without secrets its sources. When the facade renders a load
  * without source lines, because a secret might otherwise be shown, a host renderer gets an empty source map and
- * prints the locations as unknown sources. The real sources of a secret-bearing load never leave the facade.
+ * prints the locations as unknown sources, and the spans of such diagnostics point at the start of their unit. The
+ * real sources of a secret-bearing load never leave the facade.
  *
  * <h2>Contract</h2>
  * Only diagnostics that XINI created in this process are accepted. A diagnostic of another implementation, or one
@@ -79,7 +80,8 @@ public final class XiniHost {
      * Returns the framework diagnostics behind the diagnostics of a result, an exception or a snapshot.
      *
      * @param diagnostics facade diagnostics created by XINI in this process
-     * @return the shown framework diagnostics in the same order; empty for an empty list
+     * @return the shown framework diagnostics in the same order, those of a report without source lines with every
+     *         place at the start of its unit; empty for an empty list
      * @throws NullPointerException if {@code diagnostics} or an element is {@code null}
      * @throws IllegalArgumentException if an element did not come from XINI or was deserialised
      */
@@ -89,7 +91,8 @@ public final class XiniHost {
         final List<ShownDiagnostic> shown = shown(diagnostics);
         final List<Diagnostic> result = new ArrayList<>(shown.size());
         for (final ShownDiagnostic diagnostic : shown) {
-            result.add(diagnostic.shown());
+            // without sources an offset resolves to nothing and only tells how much text stands in front of it
+            result.add(diagnostic.hostSources() == null ? withoutOffsets(diagnostic.shown()) : diagnostic.shown());
         }
         return DiagnosticList.of(result);
     }

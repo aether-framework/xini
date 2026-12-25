@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.xini.conformance;
 
+import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.render.DiagnosticRenderer;
 import de.splatgames.aether.xini.Xini;
 import de.splatgames.aether.xini.XiniConfig;
@@ -223,6 +224,10 @@ final class LengthFreeReports {
                     + " | " + report.help() + " | " + report.sourceLine() + " | " + report.render());
         }
         said.add(XiniHost.render(diagnostics, EVERYTHING));
+        // the framework diagnostics a host takes, with every place they carry
+        for (final Diagnostic report : XiniHost.diagnostics(diagnostics)) {
+            said.add(report.labels() + " " + report.notes() + " " + report.suggestions() + " " + report.trace());
+        }
     }
 
     /**

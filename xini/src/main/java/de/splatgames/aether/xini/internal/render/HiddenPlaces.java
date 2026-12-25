@@ -144,14 +144,15 @@ final class HiddenPlaces {
     }
 
     /**
-     * Moves one span.
+     * Moves one span. A span that starts on a literal keeps its start and can only lose its length, never turn round.
      *
      * @param span span
      * @return the span at its hidden place
      */
     @NotNull
     private Span moved(@NotNull final Span span) {
-        return Span.of(span.unit(), shown(span.unit(), span.start()), shown(span.unit(), span.end()));
+        final int start = shown(span.unit(), span.start());
+        return Span.of(span.unit(), start, Math.max(start, shown(span.unit(), span.end())));
     }
 
     /**

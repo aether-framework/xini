@@ -17,6 +17,7 @@
 package de.splatgames.aether.xini.lsp.rename;
 
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -59,6 +60,19 @@ final class RenameProofTest {
     void refusesACapture(@NotNull final String body, @NotNull final String name, @NotNull final String reason) {
         try (RenameFixture files = RenameFixture.script(body + "\n")) {
             assertThat(files.refused(name)).contains(reason.strip()).contains(" @ a.xini:");
+        }
+    }
+
+    @ParameterizedTest(name = "{1}")
+    @DisplayName("a missing sign in a file that mentions a secret is no new error after a rename")
+    @CsvSource(delimiter = '~', quoteCharacter = '`', value = {
+            "secret k = \"x\"\\n ~ total",
+            "`` ~ secrets"})
+    void keepsAMissingSignBesideASecret(@Nullable final String head, @NotNull final String name) {
+        final String body = (head == null ? "" : head.replace("\\n", "\n"))
+                + "script {\n  fn ^f() -> int {\n    let a = 1\n    let b = 2;\n    a + b\n  }\n}\n";
+        try (RenameFixture files = RenameFixture.script(body)) {
+            assertThat(files.body(name)).isEqualTo(body.replace("^f", name));
         }
     }
 

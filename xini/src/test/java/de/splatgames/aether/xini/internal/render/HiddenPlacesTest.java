@@ -16,12 +16,19 @@
 
 package de.splatgames.aether.xini.internal.render;
 
+import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.source.SourceId;
 import de.splatgames.aether.nodes.source.SourceMap;
+import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.source.text.SourceText;
+import de.splatgames.aether.xini.syntax.diagnostic.XiniDirectiveCodes;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+
+import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -62,5 +69,29 @@ final class HiddenPlacesTest {
         final SourceText source = sources.addRoot(SourceText.of("a.xini", text.replace("^", ""))).text();
 
         assertThat(HiddenPlaces.hidden(source, offset)).isEqualTo(shown);
+    }
+
+    /**
+     * Shows a label on a known literal of a line whose declaration is not recognised.
+     *
+     * @param line line with one literal in quotes
+     */
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("a span on a known literal ends where it starts, never in front of it")
+    @CsvSource(delimiter = '@', ignoreLeadingAndTrailingWhitespace = false, value = {
+            "  secret p = \"hunter2\"",
+            "secret 1p = \"hunter2\"",
+    })
+    void spanOnAKnownLiteral(@NotNull final String line) {
+        final SourceMap sources = SourceMap.create();
+        final SourceId unit = sources.addRoot(SourceText.of("a.xini", "[a]\n" + line + "\n")).id();
+        final int start = 4 + line.indexOf('"');
+        final Span literal = Span.of(unit, start, 4 + line.length());
+        final Diagnostic report = Diagnostic.error(literal, "here").toBuilder()
+                .code(XiniDirectiveCodes.MISPLACED_DIRECTIVE).build();
+
+        final Diagnostic shown = new HiddenPlaces(sources, Map.of(unit, List.of(literal))).of(report);
+
+        assertThat(shown.labels().getFirst().span()).isEqualTo(Span.of(unit, start, start));
     }
 }

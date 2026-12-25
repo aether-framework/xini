@@ -55,6 +55,14 @@ final class LengthFreeStringTest {
                 "\"hunter2hunter2hunter2\"",
                 "\n"),
             arguments(
+                "a report behind the line of a secret",
+                List.of(
+                "[a]\nsecret p: string = @ ; note\nq: int = \"z\"\n"),
+
+                "\"hunter2\"",
+                "\"hunter2hunter2hunter2\"",
+                "\n"),
+            arguments(
                 "a binding over lines",
                 List.of(
                 "[a]\nsecret p: int = ${\n    let a = @; a.len()\n}\n"),

@@ -43,8 +43,10 @@ import java.util.function.IntPredicate;
  *
  * <p>The answer travels in the payload of the diagnostic, which no rendered output shows.
  *
- * <p>An error about something forgotten marks the place where it belongs, and its payload also holds where it was
- * noticed. A rendering that marks the latter takes it from there.
+ * <p>The payload of an error about something forgotten holds both of its places: the end of the line, where it belongs,
+ * and the place where it was noticed. The parser marks the former, except in a file that writes {@code secret}, where
+ * the column of a line end could say how long a literal is. There it marks the latter, and an editor, which hides
+ * nothing, moves the mark back with {@link #atLineEnd}.
  *
  * <h2>Thread safety</h2>
  * The helper is stateless and thread-safe.
