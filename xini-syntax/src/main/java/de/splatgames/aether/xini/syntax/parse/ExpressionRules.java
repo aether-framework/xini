@@ -773,7 +773,7 @@ final class ExpressionRules extends ParserBase<XiniKind> {
             case INT_LITERAL, FLOAT_LITERAL, DURATION_LITERAL, SIZE_LITERAL, UNIT_LITERAL,
                     TRUE, FALSE, STRING, RAW_STRING, TEXT_BLOCK, RAW_TEXT_BLOCK -> this.literal();
             case TEMPLATE_START -> this.template();
-            case IDENT -> this.blocks.startsBorrowedMatch() ? this.blocks.blockLike() : this.name();
+            case IDENT -> this.blocks.startsBorrowedMatch(this.noStruct) ? this.blocks.blockLike() : this.name();
             case SELF, SUPER, ROOT -> this.anchor();
             case L_PAREN -> this.parenthesizedOrTuple();
             case L_BRACKET -> this.listOrMap();

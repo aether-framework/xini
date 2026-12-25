@@ -110,6 +110,17 @@ final class BorrowedWordsTest {
             { let elif = 1; if b { 1 } else { elif } }
             { match a { switch => switch } }
             { function(a) + func }
+            { if switch(a) { return 1; } 0 }
+            { if b && switch(a) { 1 } else if switch(a) { 2 } else { 3 } }
+            { while switch(1) { } 0 }
+            { for x in switch(1) { } for x in 0..switch(3) { } 0 }
+            { match switch(a) { 1 => 2, _ => 3 } }
+            { if let Some(x) = switch(a) { x } else { 0 } }
+            { match a { 1 if switch(a) => 2, _ => 3 } }
+            { if b { return 1; } elif(a) }
+            { let switch = 4; switch -1 }
+            { let switch = [1]; switch[0] }
+            { let switch = b; if switch { 1 } else { 2 } }
             """)
     @DisplayName("words that XINI does not reserve stay names")
     void keepsNames(@NotNull final String body) {

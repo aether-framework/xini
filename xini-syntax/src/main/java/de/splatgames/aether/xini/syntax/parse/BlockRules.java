@@ -237,7 +237,7 @@ final class BlockRules extends ParserBase<XiniKind> {
                 itemRules.misplacedItem();
                 continue;
             }
-            if (!isBlockLikeStart(this.context.kind()) && !this.startsBorrowedMatch()
+            if (!isBlockLikeStart(this.context.kind()) && !this.startsBorrowedMatch(false)
                     && this.assignmentStatement()) {
                 continue;
             }
@@ -249,7 +249,7 @@ final class BlockRules extends ParserBase<XiniKind> {
                 continue;
             }
 
-            final boolean blockLike = isBlockLikeStart(this.context.kind()) || this.startsBorrowedMatch();
+            final boolean blockLike = isBlockLikeStart(this.context.kind()) || this.startsBorrowedMatch(false);
             final CompletedMarker expression = blockLike ? this.scopedBlockLike() : this.expressions.expression();
             if (this.context.atBound()) {
                 this.tail = true;
@@ -835,12 +835,15 @@ final class BlockRules extends ParserBase<XiniKind> {
     /**
      * Reports whether the cursor is at the word that other languages have for {@code match}.
      *
+     * @param head whether the head of a block is read, where the brace behind {@code switch(a)} begins that block and
+     *        the word is the name of a function
      * @return {@code true} for {@code switch} in front of a value
      * @since 0.2.0
      */
-    boolean startsBorrowedMatch() {
-        return this.context.wordAt(this.parser().currentIndex(), ReservedWords.BORROWED_MATCH) != null
-                && this.context.beforeValue();
+    boolean startsBorrowedMatch(final boolean head) {
+        final int word = this.parser().currentIndex();
+        return this.context.wordAt(word, ReservedWords.BORROWED_MATCH) != null && this.context.beforeValue()
+                && !(head && this.context.kindAt(this.context.next(word)) == XiniKind.L_PAREN);
     }
 
     /**
