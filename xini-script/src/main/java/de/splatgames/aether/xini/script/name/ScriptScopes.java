@@ -66,7 +66,7 @@ public final class ScriptScopes {
      * Shared empty result.
      */
     @NotNull private static final ScriptScopes EMPTY = new ScriptScopes(List.of(), Map.of(), Map.of(), Map.of(),
-            Map.of(), Map.of(), Map.of(), Map.of(), Map.of());
+            Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of());
     /**
      * Analysed files in source-graph post-order.
      */
@@ -88,6 +88,18 @@ public final class ScriptScopes {
      */
     @NotNull private final Map<ResourceId, List<XiniSymbol>> exports;
     /**
+     * Files of each module of several files by the file that stands for the module, which comes first.
+     */
+    @NotNull private final Map<ResourceId, List<ResourceId>> moduleFiles;
+    /**
+     * The file that stands for the module, by every file of a module of several files.
+     */
+    @NotNull private final Map<ResourceId, ResourceId> doors;
+    /**
+     * Public exports by the file that stands for a module: those of all its files for a module of several files.
+     */
+    @NotNull private final Map<ResourceId, List<XiniSymbol>> moduleExports;
+    /**
      * Visible unique module targets by viewer and module name.
      */
     @NotNull private final Map<ResourceId, Map<ModuleName, ResourceId>> modules;
@@ -104,7 +116,8 @@ public final class ScriptScopes {
      */
     @NotNull private final Map<ResourceId, Set<String>> rejectedImports;
     /**
-     * Own item declarations by file, name, and namespace for qualified lookup.
+     * Item declarations by the file that stands for a module, name, and namespace for qualified lookup; those of all
+     * its files for a module of several files.
      */
     @NotNull private final Map<ResourceId, Map<QualifiedName, XiniSymbol.Item>> declarationIndex;
     /**
@@ -140,6 +153,7 @@ public final class ScriptScopes {
      * @param preludeImports members of {@code xini.prelude} by file and local name
      * @param minors minor version of the language by file
      * @param rejectedImports local names by file that a rejected import was to give
+     * @param moduleFiles files of each module of several files by the file that stands for it, which comes first
      * @throws NullPointerException if a collection, key, value, or nested element is {@code null}
      */
     private ScriptScopes(@NotNull final List<ResourceId> analysedFiles,
@@ -150,7 +164,8 @@ public final class ScriptScopes {
                          @NotNull final Map<ResourceId, Map<ModuleName, ResourceId>> modules,
                          @NotNull final Map<ResourceId, Map<String, String>> preludeImports,
                          @NotNull final Map<ResourceId, Integer> minors,
-                         @NotNull final Map<ResourceId, Set<String>> rejectedImports) {
+                         @NotNull final Map<ResourceId, Set<String>> rejectedImports,
+                         @NotNull final Map<ResourceId, List<ResourceId>> moduleFiles) {
         this.analysedFiles = List.copyOf(Objects.requireNonNull(analysedFiles, "analysedFiles"));
         this.declarations = copyListMap(declarations, "declarations");
         this.imports = copyListMap(imports, "imports");
@@ -162,13 +177,18 @@ public final class ScriptScopes {
         final Map<ResourceId, Set<String>> rejected = new LinkedHashMap<>();
         copyMap(rejectedImports, "rejectedImports").forEach((file, names) -> rejected.put(file, Set.copyOf(names)));
         this.rejectedImports = Collections.unmodifiableMap(rejected);
-        this.declarationIndex = itemIndex(this.declarations);
-        this.exportIndex = itemIndex(this.exports);
-        this.exportCandidates = exportCandidates(this.exports);
+        this.moduleFiles = copyListMap(moduleFiles, "moduleFiles");
+        final Map<ResourceId, ResourceId> doorsByFile = new LinkedHashMap<>();
+        this.moduleFiles.forEach((door, files) -> files.forEach(file -> doorsByFile.put(file, door)));
+        this.doors = Collections.unmodifiableMap(doorsByFile);
+        this.moduleExports = united(this.exports, this.moduleFiles);
+        this.declarationIndex = itemIndex(united(this.declarations, this.moduleFiles));
+        this.exportIndex = itemIndex(this.moduleExports);
+        this.exportCandidates = exportCandidates(this.moduleExports);
         final Map<ResourceId, Scope<XiniSymbol>> builtScopes = new LinkedHashMap<>();
         final Scope<XiniSymbol> prelude = Scope.<XiniSymbol>root().freeze();
         for (final ResourceId file : this.analysedFiles) {
-            final Scope<XiniSymbol> importScope = prelude.child();
+            final Scope<XiniSymbol> importScope = this.siblingScope(prelude, file).child();
             for (final XiniSymbol.Import binding : this.imports.getOrDefault(file, List.of())) {
                 importScope.declare(binding);
             }
@@ -180,6 +200,60 @@ public final class ScriptScopes {
             builtScopes.put(file, fileScope.freeze());
         }
         this.scopes = Collections.unmodifiableMap(builtScopes);
+    }
+
+    /**
+     * Builds the scope that holds the items of the other files of the module of a file, below its imports.
+     *
+     * <p>An import of the file therefore hides an item of another file of its module, and a declaration of the file
+     * hides both. The functions that a file declares for the host stay its own.
+     *
+     * @param prelude the shared frozen root scope
+     * @param file the file
+     * @return the frozen scope of the other files, or {@code prelude} for a file of a module of one file
+     */
+    @NotNull
+    private Scope<XiniSymbol> siblingScope(@NotNull final Scope<XiniSymbol> prelude, @NotNull final ResourceId file) {
+        final ResourceId door = this.doors.get(file);
+        if (door == null) {
+            return prelude;
+        }
+        final Scope<XiniSymbol> siblings = prelude.child();
+        for (final ResourceId sibling : this.moduleFiles.getOrDefault(door, List.of())) {
+            if (sibling.equals(file)) {
+                continue;
+            }
+            for (final XiniSymbol declaration : this.declarations.getOrDefault(sibling, List.of())) {
+                if (declaration instanceof final XiniSymbol.Item item && item.namespace() != XiniNamespace.EXTERN) {
+                    siblings.declare(item);
+                }
+            }
+        }
+        return siblings.freeze();
+    }
+
+    /**
+     * Joins the symbols of the files of each module of several files under the file that stands for it.
+     *
+     * @param source symbols by file
+     * @param moduleFiles files of each module of several files
+     * @return immutable symbols by file, where the file that stands for a module of several files has those of all
+     *         its files in module order
+     */
+    @NotNull
+    private static Map<ResourceId, List<XiniSymbol>> united(
+            @NotNull final Map<ResourceId, List<XiniSymbol>> source,
+            @NotNull final Map<ResourceId, List<ResourceId>> moduleFiles) {
+        if (moduleFiles.isEmpty()) {
+            return source;
+        }
+        final Map<ResourceId, List<XiniSymbol>> result = new LinkedHashMap<>(source);
+        moduleFiles.forEach((door, files) -> {
+            final List<XiniSymbol> joined = new ArrayList<>();
+            files.forEach(file -> joined.addAll(source.getOrDefault(file, List.of())));
+            result.put(door, List.copyOf(joined));
+        });
+        return Collections.unmodifiableMap(result);
     }
 
     /**
@@ -247,8 +321,45 @@ public final class ScriptScopes {
                                       @NotNull final Map<ResourceId, Map<String, String>> preludeImports,
                                       @NotNull final Map<ResourceId, Integer> minors,
                                       @NotNull final Map<ResourceId, Set<String>> rejectedImports) {
+        return create(analysedFiles, declarations, imports, spans, exports, modules, preludeImports, minors,
+                rejectedImports, Map.of());
+    }
+
+    /**
+     * Creates scope data that also knows the modules of several files.
+     *
+     * <p>This factory is public only for the query implementation, like the others. The files of one module see the
+     * items of each other without a qualifier, private ones included, and another module names the public items of
+     * all of them through the module's name.
+     *
+     * @param analysedFiles analysed files in graph post-order
+     * @param declarations own symbols and accepted items by file, and the quantity items of files without scripts
+     * @param imports accepted import bindings by file
+     * @param spans name spans by symbol
+     * @param exports public accepted declarations by file, quantity items included
+     * @param modules visible module targets by viewer, the file that stands for each module
+     * @param preludeImports members of {@code xini.prelude} by file and the local name that an import gives them
+     * @param minors minor version of the language by file
+     * @param rejectedImports local names by file that a rejected import was to give
+     * @param moduleFiles files of each module of several files by the file that stands for it, which comes first
+     * @return immutable scope result
+     * @throws NullPointerException if a collection, key, value, or nested element is {@code null}
+     * @since 0.2.0
+     */
+    @ApiStatus.Internal
+    @NotNull
+    public static ScriptScopes create(@NotNull final List<ResourceId> analysedFiles,
+                                      @NotNull final Map<ResourceId, List<XiniSymbol>> declarations,
+                                      @NotNull final Map<ResourceId, List<XiniSymbol.Import>> imports,
+                                      @NotNull final Map<XiniSymbol, Span> spans,
+                                      @NotNull final Map<ResourceId, List<XiniSymbol>> exports,
+                                      @NotNull final Map<ResourceId, Map<ModuleName, ResourceId>> modules,
+                                      @NotNull final Map<ResourceId, Map<String, String>> preludeImports,
+                                      @NotNull final Map<ResourceId, Integer> minors,
+                                      @NotNull final Map<ResourceId, Set<String>> rejectedImports,
+                                      @NotNull final Map<ResourceId, List<ResourceId>> moduleFiles) {
         return new ScriptScopes(analysedFiles, declarations, imports, spans, exports, modules, preludeImports, minors,
-                rejectedImports);
+                rejectedImports, moduleFiles);
     }
 
     /**
@@ -374,7 +485,7 @@ public final class ScriptScopes {
                                                              @NotNull final String name) {
         Objects.requireNonNull(name, "name");
         return this.windows.computeIfAbsent(new WindowKey(target, namespace, true),
-                key -> new NameWindow(this.exports.getOrDefault(key.file(), List.of()).stream()
+                key -> new NameWindow(this.moduleExports.getOrDefault(key.file(), List.of()).stream()
                         .filter(symbol -> symbol.namespace().equals(key.namespace())).toList())).near(name);
     }
 
@@ -457,13 +568,31 @@ public final class ScriptScopes {
      */
     public boolean moduleAnalysed(@NotNull final ResourceId viewer, @NotNull final ModuleName module) {
         final ResourceId target = this.module(viewer, module);
-        return target != null && this.scopes.containsKey(target);
+        return target != null && this.isAnalysedModule(target);
+    }
+
+    /**
+     * Reports whether a file that stands for a module, or another file of its module, was analysed.
+     *
+     * @param target the file that stands for the module
+     * @return whether the scripts of one of its files were analysed
+     */
+    private boolean isAnalysedModule(@NotNull final ResourceId target) {
+        if (this.scopes.containsKey(target)) {
+            return true;
+        }
+        for (final ResourceId file : this.moduleFiles.getOrDefault(target, List.of())) {
+            if (this.scopes.containsKey(file)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
      * Resolves one exported name from a visible module.
      *
-     * <p>A file that names its own module finds its private items too, since they are private to the file itself.
+     * <p>A file that names its own module finds its private items too, since they are private to the module itself.
      *
      * <p>A missing result ranks at most {@value #MAX_SUGGESTION_CANDIDATES} source-order exports of its namespace. A
      * file whose scripts are not analysed answers for its quantity items, which exist in every permission mode.
@@ -520,7 +649,7 @@ public final class ScriptScopes {
         final Name normalized = normalizedName(name);
         Objects.requireNonNull(namespace, "namespace");
         final ResourceId target = this.module(viewer, module);
-        if (target == null || (!this.scopes.containsKey(target)
+        if (target == null || (!this.isAnalysedModule(target)
                 && this.declarationIndex.getOrDefault(target, Map.of()).isEmpty())) {
             return new Lookup(new Resolution.NotFound<>(normalized, List.of()), null);
         }
@@ -530,8 +659,8 @@ public final class ScriptScopes {
             return new Lookup(new Resolution.Found<>(exported), XiniEdge.MODULE);
         }
         final XiniSymbol.Item privateMatch = this.declarationIndex.getOrDefault(target, Map.of()).get(qualified);
-        if (privateMatch != null && target.equals(viewer)) {
-            // a file may name its own private items through its own module name
+        if (privateMatch != null && (target.equals(viewer) || target.equals(this.doors.get(viewer)))) {
+            // a file may name the private items of its own module through the module's name
             return new Lookup(new Resolution.Found<>(privateMatch), XiniEdge.MODULE);
         }
         if (privateMatch != null) {
@@ -559,6 +688,9 @@ public final class ScriptScopes {
     /**
      * Returns public accepted declarations of one file in source order.
      *
+     * <p>For the file that stands for a module of several files, which is the file that {@link #module} answers, they
+     * are those of all files of the module in module order.
+     *
      * @param file file identity
      * @return immutable export list
      * @throws NullPointerException if {@code file} is {@code null}
@@ -566,7 +698,7 @@ public final class ScriptScopes {
     @NotNull
     @Unmodifiable
     public List<XiniSymbol> exports(@NotNull final ResourceId file) {
-        return this.exports.getOrDefault(Objects.requireNonNull(file, "file"), List.of());
+        return this.moduleExports.getOrDefault(Objects.requireNonNull(file, "file"), List.of());
     }
 
     /**
@@ -582,7 +714,7 @@ public final class ScriptScopes {
                 && this.imports.equals(that.imports) && this.spans.equals(that.spans)
                 && this.exports.equals(that.exports) && this.modules.equals(that.modules)
                 && this.preludeImports.equals(that.preludeImports) && this.minors.equals(that.minors)
-                && this.rejectedImports.equals(that.rejectedImports));
+                && this.rejectedImports.equals(that.rejectedImports) && this.moduleFiles.equals(that.moduleFiles));
     }
 
     /**
