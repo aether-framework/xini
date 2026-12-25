@@ -97,7 +97,8 @@ final class DeclaredItems {
             case STRUCT, ENUM, TYPE_ALIAS, QUANTITY -> caret.table().typeOf(item);
             case EXTERN_CAPABILITY -> null;
         };
-        if (type == null) {
+        // no type can be called, so none fits in front of parentheses
+        if (type == null || caret.place().isCalled()) {
             return;
         }
         final TypeTable.StructType struct = type.declaration() == null ? null
@@ -185,7 +186,7 @@ final class DeclaredItems {
     }
 
     /**
-     * Adds a quantity type that the file declares.
+     * Adds a quantity type that the file declares, unless parentheses follow.
      *
      * @param caret the caret
      * @param items receives the item
@@ -193,7 +194,7 @@ final class DeclaredItems {
      */
     static void quantity(@NotNull final ScriptCaret caret, @NotNull final ItemList items,
                          @NotNull final QuantityDeclaration quantity) {
-        if (!quantity.isPoisoned()) {
+        if (!quantity.isPoisoned() && !caret.place().isCalled()) {
             items.add(new ItemData(ItemData.Kind.TYPE, quantity.resource(), quantity.name()).addTo(
                     CompletionItem.of(quantity.name(), CompletionKind.CLASS).withDetail(ItemTexts.quantity(quantity))
                             .withInsertText(caret.qualifier(quantity.name()))),
