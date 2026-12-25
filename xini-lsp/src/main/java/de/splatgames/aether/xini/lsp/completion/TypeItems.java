@@ -109,11 +109,12 @@ final class TypeItems {
                     builtIn(caret, Set.of(), items);
                 }
             } else if (at != null && ModuleName.check(caret.module()) == null) {
-                final ResourceId file = at.load().evaluator().get(XiniModelQueries.MODULE_TABLE, at.load().key())
-                        .find(ModuleName.of(caret.module()));
-                if (file != null && !file.equals(at.file().resource())
-                        && at.load().graph().sees(at.file().resource(), file)) {
-                    exported(at, file, "", items);
+                for (final ResourceId file : at.load().evaluator()
+                        .get(XiniModelQueries.MODULE_TABLE, at.load().key())
+                        .filesOf(ModuleName.of(caret.module()))) {
+                    if (!file.equals(at.file().resource()) && at.load().graph().sees(at.file().resource(), file)) {
+                        exported(at, file, "", items);
+                    }
                 }
             }
             return List.copyOf(items);
@@ -131,15 +132,19 @@ final class TypeItems {
         final ModuleTable modules = at.load().evaluator().get(XiniModelQueries.MODULE_TABLE, at.load().key());
         own(at, own, modules, items);
         builtIn(caret, own.keySet(), items);
-        final Map<String, ResourceId> visible = new TreeMap<>();
+        final Map<String, ModuleName> visible = new TreeMap<>();
         for (final ResourceId file : at.load().graph().visibleFrom(at.file().resource())) {
             final ModuleName name = modules.nameOf(file);
-            if (name != null && !file.equals(at.file().resource()) && file.equals(modules.find(name))) {
-                visible.put(name.text(), file);
+            if (name != null && !file.equals(at.file().resource()) && modules.isMember(name, file)) {
+                visible.put(name.text(), name);
             }
         }
-        for (final Map.Entry<String, ResourceId> module : visible.entrySet()) {
-            exported(at, module.getValue(), module.getKey() + SEPARATOR, items);
+        for (final Map.Entry<String, ModuleName> module : visible.entrySet()) {
+            for (final ResourceId file : modules.filesOf(module.getValue())) {
+                if (!file.equals(at.file().resource())) {
+                    exported(at, file, module.getKey() + SEPARATOR, items);
+                }
+            }
         }
         return List.copyOf(items);
     }
@@ -170,8 +175,8 @@ final class TypeItems {
         final String module = meaning.module();
         ResourceId file = at.file().resource();
         if (module != null) {
-            file = ModuleName.check(module) != null ? null : at.load().evaluator()
-                    .get(XiniModelQueries.MODULE_TABLE, at.load().key()).find(ModuleName.of(module));
+            file = ModuleName.check(module) != null ? null : declaring(at, at.load().evaluator()
+                    .get(XiniModelQueries.MODULE_TABLE, at.load().key()), ModuleName.of(module), meaning.name());
             if (file == null || !at.load().graph().sees(at.file().resource(), file)) {
                 return List.of();
             }
@@ -194,6 +199,27 @@ final class TypeItems {
     }
 
     /**
+     * Finds the file of a module that declares a type.
+     *
+     * @param at the caret
+     * @param modules the modules of the load
+     * @param module the module
+     * @param name the name of the type
+     * @return the first file of the module that declares it, else the file that stands for the module, or {@code null}
+     *         when no module has the name
+     */
+    @Nullable
+    private static ResourceId declaring(@NotNull final LoadedCaret at, @NotNull final ModuleTable modules,
+                                        @NotNull final ModuleName module, @NotNull final String name) {
+        for (final ResourceId file : modules.filesOf(module)) {
+            if (types(at, file).containsKey(name)) {
+                return file;
+            }
+        }
+        return modules.find(module);
+    }
+
+    /**
      * Adds the types that the file declares or imports.
      *
      * @param at the caret
@@ -212,7 +238,8 @@ final class TypeItems {
                 }
                 continue;
             }
-            final ResourceId file = module == null ? at.file().resource() : modules.find(ModuleName.of(module));
+            final ResourceId file = module == null ? at.file().resource()
+                    : declaring(at, modules, ModuleName.of(module), name);
             final Type type = file == null ? null : types(at, file).get(name);
             if (type != null) {
                 items.add(type.item(entry.getKey(), file, module == null ? "" : ItemTexts.in(file)));

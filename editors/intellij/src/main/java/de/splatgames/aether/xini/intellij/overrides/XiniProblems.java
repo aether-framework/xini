@@ -68,7 +68,7 @@ final class XiniProblems {
             // words of the language: a script mode, a modifier, an attribute
             "XINI0240", "XINI1300", "XINI2116",
             // types, units and variants in the data
-            "XINI1100", "XINI1112", "XINI1129", "XINI1132",
+            "XINI1100", "XINI1112", "XINI1129", "XINI1132", "XINI1133",
             // included files and symbols of the preprocessor
             "XINI1403", "XINI1721",
             // names in scripts: anything, types, private items, members, variants, units, units of several types

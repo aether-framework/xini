@@ -299,6 +299,7 @@ stable public enum de.splatgames.aether.xini.model.diagnostic.XiniTypeCodes impl
     constant UNIT_NOT_OF_TYPE
     constant MALFORMED_UNIT_LITERAL
     constant QUANTITY_NOT_PUBLIC
+    constant QUANTITY_DECLARED_IN_MODULE
     constant PUB_WITHOUT_MODULE
     constant UNIT_NAME_SCRIPT_WORD
     public method lint(): @Nullable de.splatgames.aether.nodes.diagnostic.code.LintInfo
@@ -540,17 +541,23 @@ experimental public enum de.splatgames.aether.xini.model.header.ModuleName$Viola
 
 experimental public final class de.splatgames.aether.xini.model.header.ModuleTable @ApiStatus.Experimental
     public static final field MAX_FILES: int = 65536
+    public static final field MODULE_FILE: java.lang.String = "module.xini"
     public method conflicts(): java.util.List<ModuleTable$Conflict>
     public method contains(de.splatgames.aether.nodes.source.ResourceId): boolean
     public static method empty(): ModuleTable
     public method equals(@Nullable java.lang.Object): boolean
     public method files(): java.util.List<ModuleTable$Entry>
+    public method filesOf(ModuleName): java.util.List<de.splatgames.aether.nodes.source.ResourceId>
     public method find(ModuleName): @Nullable de.splatgames.aether.nodes.source.ResourceId
     public method hashCode(): int
     public method isDuplicated(ModuleName): boolean
+    public method isMember(ModuleName, de.splatgames.aether.nodes.source.ResourceId): boolean
+    public static method isModuleFile(de.splatgames.aether.nodes.source.ResourceId): boolean
     public method nameOf(de.splatgames.aether.nodes.source.ResourceId): @Nullable ModuleName
     public method named(): java.util.List<ModuleTable$Entry>
     public static method of(java.util.List<ModuleTable$Entry>): ModuleTable
+    public static method of(java.util.List<ModuleTable$Entry>, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.util.List<de.splatgames.aether.nodes.source.ResourceId>>): ModuleTable
+    public static method pathFromModuleFile(de.splatgames.aether.nodes.source.ResourceId, de.splatgames.aether.nodes.source.ResourceId): @Nullable java.lang.String
     public method size(): int
     public method toString(): java.lang.String
     public method unnamed(): java.util.List<de.splatgames.aether.nodes.source.ResourceId>

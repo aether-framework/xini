@@ -1072,7 +1072,7 @@ public final class LoadSettings {
      * Returns a copy adding or replacing one module-claim script grant.
      *
      * @param module module name text
-     * @param ceiling maximum mode for the unique claimant
+     * @param ceiling maximum mode for the files of the module
      * @return a new immutable setting value
      * @throws NullPointerException if an argument is {@code null}
      * @throws IllegalArgumentException if the name is invalid or a distinct grant exceeds 1,024

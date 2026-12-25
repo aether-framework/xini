@@ -1,0 +1,6 @@
+#xini 1
+#module bank
+#include 'module.xini'
+#scripts allow
+a = ${ combination() }
+b = ${ bank::combination() }

@@ -1,0 +1,9 @@
+{
+  "level": "xini",
+  "expect": "error",
+  "root": "input.xini",
+  "snapshots": [
+    "rendered",
+    "facade"
+  ]
+}

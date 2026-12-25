@@ -121,11 +121,12 @@ public final class Renames {
                 return prepare(load, segment);
             }
             final String written = load.text(site.file(), site.nameSpan());
-            final String owner = owner(site);
+            final NameTarget module = module(site);
+            final String owner = module == null ? owner(site) : null;
             if (owner != null) {
                 return RenameRefusal.of("`" + written + "` " + owner);
             }
-            final NameTarget target = NameTarget.of(load, site);
+            final NameTarget target = module == null ? NameTarget.of(load, site) : module;
             final TextRange range = load.ownRange(site.nameSpan());
             final String name = ScriptIdentifiers.normalize(written);
             if (target == null || range == null || target instanceof NameTarget.PathTarget
@@ -185,7 +186,7 @@ public final class Renames {
             final RenamePaths.Segment segment = site == null ? null
                     : RenamePaths.segmentAt(own, site, at.range().start());
             final NameTarget target = segment != null ? segment.target() : site == null ? null
-                    : NameTarget.nominal(site);
+                    : module(site) != null ? module(site) : NameTarget.nominal(site);
             if (target == null) {
                 return RenameRefusal.of("Nothing here has a name that can be changed.");
             }
@@ -268,6 +269,10 @@ public final class Renames {
                     + (places.size() == 1 ? " file" : " files")
                     + ". Your application may use this name too; change it there as well.");
             case NameTarget.SymbolTarget _ -> texts == null ? result : result.withNotice(texts);
+            case NameTarget.ModuleTarget _ -> result.withNotice("Renamed in " + places.size()
+                    + (places.size() == 1 ? " file" : " files")
+                    + ". Your application may grant this module by its name; change it there too. Lines that are not "
+                    + "active keep the old name.");
             default -> result;
         };
     }
@@ -314,6 +319,20 @@ public final class Renames {
             return "`" + name + "` cannot be a name: use letters, digits and `_`, and do not start with a digit.";
         }
         return null;
+    }
+
+    /**
+     * Returns the target of a rename that starts at the name of a `#module` line.
+     *
+     * <p>Only a name of one identifier can be renamed; the parts of a dotted name are refused.
+     *
+     * @param site the site at the caret
+     * @return the module, or {@code null} for every other site
+     */
+    @Nullable
+    private static NameTarget module(@NotNull final Site site) {
+        return site instanceof final Site.HeaderName header && header.module() && !header.name().contains(".")
+                ? new NameTarget.ModuleTarget(header.file(), header.name()) : null;
     }
 
     /**
@@ -365,6 +384,7 @@ public final class Renames {
             case final NameTarget.UnitTarget unit -> unit.unit();
             case final NameTarget.FieldTarget field -> field.name();
             case final NameTarget.MethodTarget method -> method.name();
+            case final NameTarget.ModuleTarget module -> module.name();
             case final NameTarget.VariantTarget variant -> variant.name();
             case NameTarget.AliasTarget _, NameTarget.LocalTarget _, NameTarget.PathTarget _,
                  NameTarget.SegmentTarget _, NameTarget.SymbolTarget _ -> written;

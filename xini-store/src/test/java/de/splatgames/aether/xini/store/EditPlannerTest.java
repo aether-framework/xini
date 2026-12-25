@@ -551,6 +551,32 @@ class EditPlannerTest {
         }
 
         @Test
+        @DisplayName("a type of a part of a module is qualified from outside and bare in another part")
+        void namesTypesOfModuleParts() {
+            final Map<String, String> files = new LinkedHashMap<>();
+            files.put("shop/money.xini", "#xini 1\n#module shop\npub unit Money { cent = 1, eur = 100cent }\n");
+            files.put("shop/stock.xini", "#xini 1\n#module shop\n[stock]\n");
+            files.put("shop/module.xini", "#xini 1\n#module shop\n#include 'money.xini'\n#include 'stock.xini'\n");
+            files.put("app.xini", "#xini 1\n#include 'shop/module.xini'\n");
+            final State state = load(files, "app.xini");
+            final de.splatgames.aether.xini.model.source.XiniFileImage money = state.planner().files().stream()
+                    .filter(file -> file.resource().displayName().equals("money.xini")).findFirst().orElseThrow();
+            final de.splatgames.aether.xini.model.source.XiniFileImage stock = state.planner().files().stream()
+                    .filter(file -> file.resource().displayName().equals("stock.xini")).findFirst().orElseThrow();
+            final XiniType type = state.evaluator().get(XiniModelQueries.QUANTITY_TYPES,
+                    new FileKey(state.load(), money.resource())).find("Money").type();
+            final XiniValue price = XiniValue.of(XiniQuantity.of(type, 3, "eur"));
+            final PlanResult outside = state.planner().planSet(XiniPath.of("price"), price, ChangeLog.empty(),
+                    state.planner().files().getFirst(), de.splatgames.aether.nodes.control.Cancellation.NONE);
+            final PlanResult inside = state.planner().planSet(XiniPath.of("stock", "price"), price,
+                    ChangeLog.empty(), stock, de.splatgames.aether.nodes.control.Cancellation.NONE);
+
+            assertAll(
+                    () -> assertThat(outside.change().spelling()).isEqualTo("price: shop::Money = 3eur"),
+                    () -> assertThat(inside.change().spelling()).isEqualTo("price: Money = 3eur"));
+        }
+
+        @Test
         @DisplayName("a section-header fallback uses the containing section anchor")
         void anchorsHeaderFallbackAtContainingSection() {
             final String text = "#xini 1\n[s]\n; note\n\n[t]\n";
@@ -1025,6 +1051,42 @@ class EditPlannerTest {
             assertAll(
                     () -> assertThat(result.outcome()).isEqualTo(PlanResult.Outcome.REFUSED),
                     () -> assertThat(code(result)).isEqualTo("XINI4004"));
+        }
+
+        @Test
+        @DisplayName("open for a module permits its listed files, and nobody while a stranger has its name")
+        void openForAModulePermitsItsFiles() {
+            final Map<String, String> files = new LinkedHashMap<>();
+            files.put("base.xini", "#xini 1\nopen(shop) expression = ${ 1 + 2 }\n");
+            files.put("shop/prices.xini", "#xini 1\n#module shop\n#include '../base.xini'\n");
+            files.put("shop/module.xini", "#xini 1\n#module shop\n#include 'prices.xini'\n");
+            files.put("app.xini", "#xini 1\n#include 'shop/module.xini'\n");
+            final PlanResult listed = replaceInPrices(files);
+            files.put("shop/stranger.xini", "#xini 1\n#module shop\n");
+            files.put("app.xini", "#xini 1\n#include 'shop/module.xini'\n#include 'shop/stranger.xini'\n");
+            final PlanResult withStranger = replaceInPrices(files);
+
+            assertAll(
+                    () -> assertThat(listed.outcome()).isEqualTo(PlanResult.Outcome.PLANNED),
+                    () -> assertThat(listed.change().spelling()).isEqualTo("override expression = 5"),
+                    () -> assertThat(withStranger.outcome()).isEqualTo(PlanResult.Outcome.REFUSED),
+                    () -> assertThat(code(withStranger)).isEqualTo("XINI4004"));
+        }
+
+        /**
+         * Replaces the script of {@code expression} by a value that the host wants in {@code prices.xini}.
+         *
+         * @param files resource texts
+         * @return planned or refused change
+         */
+        @NotNull
+        private PlanResult replaceInPrices(@NotNull final Map<String, String> files) {
+            final State state = load(files, "app.xini");
+            return EditPlanner.builder(state.evaluator(), state.load())
+                    .policy(request -> XiniWriteDecision.writeTo(request.files().stream()
+                            .filter(file -> file.resource().displayName().equals("prices.xini"))
+                            .findFirst().orElseThrow()))
+                    .build().planReplaceScript(XiniPath.of("expression"), XiniValue.of(5), ChangeLog.empty());
         }
 
         @Test

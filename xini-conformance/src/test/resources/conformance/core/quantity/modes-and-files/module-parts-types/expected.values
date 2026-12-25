@@ -1,0 +1,5 @@
+x = quantity fixed Ticks 20 | 1sec
+door = quantity fixed Ticks 2 | 2t
+stock.wait = quantity fixed Ticks 40 | 2sec
+stock.price = quantity fixed Coins 3 | 3c
+stock.late = quantity fixed Ticks 3 | 3t

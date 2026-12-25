@@ -318,6 +318,12 @@ final class UnusedNames {
     private List<Span> allowed = List.of();
 
     /**
+     * The texts of the other files of the file's module in the load, read on first use.
+     */
+    @Nullable
+    private List<String> siblings;
+
+    /**
      * Steps since the start, for the cancellation polls.
      */
     private int steps;
@@ -359,7 +365,7 @@ final class UnusedNames {
      */
     @NotNull
     static List<Diagnostic> complete(@NotNull final XiniEditorLoad load, @NotNull final List<Diagnostic> reported) {
-        final XiniDocument document = load.graph().root();
+        final XiniDocument document = load.own();
         if (document == null) {
             return reported;
         }
@@ -430,7 +436,7 @@ final class UnusedNames {
      */
     @NotNull
     static List<Span> allowedItems(@NotNull final XiniEditorLoad load) {
-        final XiniDocument document = load.graph().root();
+        final XiniDocument document = load.own();
         if (document == null) {
             return List.of();
         }
@@ -706,7 +712,7 @@ final class UnusedNames {
      */
     @NotNull
     static List<HirExpr> bodies(@NotNull final XiniEditorLoad load) {
-        final XiniDocument document = load.graph().root();
+        final XiniDocument document = load.own();
         if (document == null) {
             return List.of();
         }
@@ -730,8 +736,9 @@ final class UnusedNames {
             if (!declaration.isAccepted() || !kind.mayBePublic()) {
                 continue;
             }
-            final Node node = this.declare(kind.phrase(), declaration.symbol().name().text(), declaration.nameSpan(),
-                    declaration.span(), declaration.isPublic());
+            final String name = declaration.symbol().name().text();
+            final Node node = this.declare(kind.phrase(), name, declaration.nameSpan(),
+                    declaration.span(), declaration.isPublic() || this.isNamedBySibling(name));
             node.isItem = true;
             this.named.computeIfAbsent(node.name, _ -> new ArrayList<>()).add(node);
         }
@@ -742,7 +749,8 @@ final class UnusedNames {
                 this.poll();
                 // another file can get a value of a private type from a public function and call its methods
                 final Node node = this.declare(method.hasSelf() ? "method" : "associated function",
-                        method.name().text(), method.nameSpan(), method.span(), exports);
+                        method.name().text(), method.nameSpan(), method.span(),
+                        exports || this.isNamedBySibling(method.name().text()));
                 node.owner = owner;
                 this.methods.computeIfAbsent(node.name, _ -> new ArrayList<>()).add(node);
             }
@@ -758,7 +766,8 @@ final class UnusedNames {
                 .declarations()) {
             this.poll();
             final Node node = this.declare(ItemKind.QUANTITY.phrase(), ScriptIdentifiers.normalize(quantity.name()),
-                    quantity.nameSpan(), quantity.span(), module && quantity.isPublic());
+                    quantity.nameSpan(), quantity.span(),
+                    module && (quantity.isPublic() || this.isNamedBySibling(quantity.name())));
             this.named.computeIfAbsent(node.name, _ -> new ArrayList<>()).add(node);
             this.unitsOf(quantity, node);
         }
@@ -784,12 +793,14 @@ final class UnusedNames {
             node.used = node.name.startsWith("_");
             imports.add(node);
             this.named.computeIfAbsent(node.name, _ -> new ArrayList<>()).add(node);
-            final ResourceId target = this.evaluator.get(XiniModelQueries.MODULE_TABLE, this.load.key())
-                    .find(use.module());
-            final QuantityDeclaration quantity = target == null ? null : this.evaluator.get(
-                    XiniModelQueries.QUANTITY_TYPES, new FileKey(this.load.key(), target)).find(name);
-            if (quantity != null) {
-                this.unitsOf(quantity, node);
+            for (final ResourceId target : this.evaluator.get(XiniModelQueries.MODULE_TABLE, this.load.key())
+                    .filesOf(use.module())) {
+                final QuantityDeclaration quantity = this.evaluator.get(
+                        XiniModelQueries.QUANTITY_TYPES, new FileKey(this.load.key(), target)).find(name);
+                if (quantity != null) {
+                    this.unitsOf(quantity, node);
+                    break;
+                }
             }
         }
         for (final ScriptItems.PreludeUse use : this.items.preludeUses()) {
@@ -1345,6 +1356,70 @@ final class UnusedNames {
             final Diagnostic.Builder _ = hint.suggest(removal);
         }
         this.hints.add(hint.build());
+    }
+
+    /**
+     * Reports whether another file of the file's module writes a name.
+     *
+     * <p>The files of one module see each other's items without {@code pub}, so an item that a sibling names may be
+     * used there. Only the siblings that the load read count: a part read through the door of its module has them all,
+     * a file read alone has none. A word is enough, as a comment or a string that holds it only keeps a hint away.
+     *
+     * @param name the name of an item
+     * @return whether a sibling holds it as a word
+     */
+    private boolean isNamedBySibling(@NotNull final String name) {
+        List<String> texts = this.siblings;
+        if (texts == null) {
+            texts = new ArrayList<>();
+            for (final ResourceId sibling : ModuleDoors.siblings(this.load, this.file.resource())) {
+                final XiniDocument other = this.load.graph().find(sibling);
+                if (other != null) {
+                    texts.add(other.text());
+                }
+            }
+            this.siblings = texts;
+        }
+        for (final String text : texts) {
+            this.poll();
+            if (isWord(text, name)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Reports whether a text holds a name as a whole word of a script.
+     *
+     * @param text the text
+     * @param name the name
+     * @return whether an occurrence has no letter, digit or underscore on either side
+     */
+    private static boolean isWord(@NotNull final String text, @NotNull final String name) {
+        if (name.isEmpty()) {
+            return false;
+        }
+        int at = text.indexOf(name);
+        while (at >= 0) {
+            final int end = at + name.length();
+            if ((at == 0 || !isNamePart(text.charAt(at - 1)))
+                    && (end == text.length() || !isNamePart(text.charAt(end)))) {
+                return true;
+            }
+            at = text.indexOf(name, at + 1);
+        }
+        return false;
+    }
+
+    /**
+     * Reports whether a character may stand inside a name.
+     *
+     * @param character the character
+     * @return whether it is a letter, a digit or an underscore
+     */
+    private static boolean isNamePart(final char character) {
+        return Character.isLetterOrDigit(character) || character == '_';
     }
 
     /**

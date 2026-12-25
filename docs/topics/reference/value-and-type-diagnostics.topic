@@ -255,6 +255,19 @@ unit Lives { hp = 1 }
 ; main.xini
 y: app.base::Lives = 1hp]]></code-block>
     </chapter>
+    <chapter title="XINI1133: quantity type declared in two files of one module" id="XINI1133">
+        <secondary-label ref="error"/>
+        <p>Two files of one module declare a quantity type of the same name. The files of a module share one namespace: each of them names the types of the others without a qualifier, and other files reach the public ones as <code>module::Name</code>. The declaration that comes first in the order of the module's files keeps the name: <code>module.xini</code> first, then the files it includes, in the order of its <code>#include</code> lines. The later one is reported where it stands, together with the first.</p>
+        <p>Remove one of the declarations or give it another name. A type without <code>pub</code> counts as well.</p>
+        <code-block lang="plain text"><![CDATA[; shop/module.xini
+#module shop
+#include 'units.xini'
+unit Money { eur = 1 }
+
+; shop/units.xini
+#module shop
+unit Money { cent = 1 }]]></code-block>
+    </chapter>
     <chapter title="XINI1201: key defined twice in one file" id="XINI1201">
         <secondary-label ref="error"/>
         <p>The same path is defined twice in one file at XINI level: in one section, in a reopened section or through a different dotted spelling.</p>

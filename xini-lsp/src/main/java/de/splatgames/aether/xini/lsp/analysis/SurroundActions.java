@@ -133,7 +133,7 @@ final class SurroundActions {
     @Nullable
     static SyntaxNode root(@NotNull final ChangeProof proof) {
         final XiniEditorLoad load = proof.load();
-        final XiniDocument document = load.isLoaded() ? load.graph().root() : null;
+        final XiniDocument document = load.isLoaded() ? load.own() : null;
         final SyntaxTree tree = document == null ? null
                 : load.evaluator().get(XiniScriptQueries.SCRIPT_SYNTAX, load.rootFile()).tree();
         return tree == null ? null : tree.root();

@@ -378,7 +378,7 @@ public final class OverrideRules {
         for (final OpenTarget target : targets) {
             if (target.isModule()) {
                 if (ModuleName.check(target.text()) == null
-                        && upperResource.equals(modules.get().find(ModuleName.of(target.text())))) {
+                        && modules.get().isMember(ModuleName.of(target.text()), upperResource)) {
                     return true;
                 }
             } else {

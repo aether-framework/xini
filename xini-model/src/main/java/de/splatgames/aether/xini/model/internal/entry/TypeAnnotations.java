@@ -192,9 +192,10 @@ public final class TypeAnnotations {
     /**
      * Resolves one retained reference and reports semantic annotation errors.
      *
-     * <p>A bare name is looked up among the built-in types, then among the quantity types of the annotating file, then
-     * through the resolver. A qualified name {@code module::Name} is looked up among the {@code pub} quantity types of
-     * the uniquely named file in the annotating file's visible set, and then through the lookup of script types.
+     * <p>A bare name is looked up among the built-in types, then among the quantity types of the annotating file and of
+     * the other files of its module, then through the resolver. A qualified name {@code module::Name} is looked up
+     * among the {@code pub} quantity types of the files of that module in the annotating file's visible set, and then
+     * through the lookup of script types.
      *
      * @param reference retained annotation
      * @param quantities quantity types the annotating file can name
@@ -710,7 +711,7 @@ public final class TypeAnnotations {
         }
         XiniType result = XiniType.builtIn(reference.name());
         if (result == null) {
-            final QuantityDeclaration quantity = quantities.own().find(reference.name());
+            final QuantityDeclaration quantity = quantities.local(reference.name());
             if (quantity != null) {
                 named[0] = quantity;
                 return quantity.type();
@@ -748,6 +749,29 @@ public final class TypeAnnotations {
                 }
             }
             diagnostics.emit(builder.build());
+        }
+        return null;
+    }
+
+    /**
+     * Finds a quantity type that a script of any file of a module exports under a name.
+     *
+     * <p>Every file of a module exports its own items, so the files are asked in the order of the module, the
+     * standing file first. Only a required typed type counts; the walk is bounded by the files of the module.
+     *
+     * @param module module whose files are asked
+     * @param name normalized type name
+     * @param exported lookup of the types that the scripts of other files export
+     * @return the exported quantity type, or {@code null} when no file of the module exports one
+     */
+    @Nullable
+    private static XiniType exportedBy(@NotNull final NameableQuantities.Module module, @NotNull final String name,
+                                       @NotNull final ExportedTypes exported) {
+        for (final QuantityTypes file : module.files()) {
+            final XiniType type = exported.find(file.resource(), name);
+            if (type != null && type.kind() == XiniValueKind.TYPED && !type.isOptional()) {
+                return type;
+            }
         }
         return null;
     }
@@ -794,8 +818,8 @@ public final class TypeAnnotations {
             return found.declaration().type();
         }
         if (lookup instanceof final NameableQuantities.Lookup.NoType other) {
-            final XiniType type = exported.find(other.module().resource(), name);
-            if (type != null && type.kind() == XiniValueKind.TYPED && !type.isOptional()) {
+            final XiniType type = exportedBy(other.module(), name, exported);
+            if (type != null) {
                 return type;
             }
         }
@@ -804,7 +828,7 @@ public final class TypeAnnotations {
         }
         if (lookup instanceof final NameableQuantities.Lookup.Private hidden) {
             if (reserve(diagnostics, XiniTypeCodes.QUANTITY_NOT_PUBLIC, typeSpan, reports, maximumReports)) {
-                final String file = ModelReports.displayName(hidden.module().resource());
+                final String file = ModelReports.displayName(hidden.declaration().resource());
                 diagnostics.emit(Diagnostic.builder(XiniTypeCodes.QUANTITY_NOT_PUBLIC,
                                 XiniTypeCodes.QUANTITY_NOT_PUBLIC.message(
                                         Arg.type("name", ModelReports.bounded(name)),
@@ -930,12 +954,10 @@ public final class TypeAnnotations {
         final String name = Normalizer.normalize(written, Normalizer.Form.NFC);
         final Set<String> paths = new TreeSet<>();
         for (final NameableQuantities.Module module : quantities.modules()) {
-            if (module.resource().equals(quantities.own().resource())) {
+            if (module.contains(quantities.own().resource())) {
                 continue;
             }
-            final XiniType type = exported.find(module.resource(), name);
-            if (module.publicNames().contains(name)
-                    || type != null && type.kind() == XiniValueKind.TYPED && !type.isOptional()) {
+            if (module.publicNames().contains(name) || exportedBy(module, name, exported) != null) {
                 paths.add(module.name().text() + "::" + name);
             }
         }

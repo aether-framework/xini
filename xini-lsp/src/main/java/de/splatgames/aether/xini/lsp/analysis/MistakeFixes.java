@@ -244,7 +244,7 @@ final class MistakeFixes {
         this.text = context.text().asString();
         final XiniEditorLoad load = proof.load();
         this.file = load.rootFile();
-        final XiniDocument document = load.isLoaded() ? load.graph().root() : null;
+        final XiniDocument document = load.isLoaded() ? load.own() : null;
         final SyntaxTree scripts = document == null ? null
                 : load.evaluator().get(XiniScriptQueries.SCRIPT_SYNTAX, this.file).tree();
         // a file that runs no scripts has no second tree

@@ -24,6 +24,7 @@ import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
+import de.splatgames.aether.xini.model.header.ModuleTable;
 import de.splatgames.aether.xini.model.header.ModuleName;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.LoadKey;
@@ -737,7 +738,7 @@ public final class TypeTableBuilder {
     }
 
     /**
-     * Checks whether a public declaration writes a same-file private nominal type or alias in its signature.
+     * Checks whether a public declaration writes a private nominal type or alias of its own module in its signature.
      *
      * <p>The check applies to each written name and does not expand a public alias after reporting its own target.
      * This keeps a signature that writes a public alias valid even when the alias transparently lowers to a private
@@ -760,7 +761,7 @@ public final class TypeTableBuilder {
             final TypeView current = syntax.pop();
             if (current instanceof final NamedTypeView named && named.nameToken() != null) {
                 final XiniSymbol.Item declaration = this.typeTarget(owner.file(), named);
-                if (declaration != null && declaration.file().equals(owner.file())
+                if (declaration != null && this.sameModule(declaration.file(), owner.file())
                         && !this.visibility.getOrDefault(declaration, false)) {
                     this.privateType(named.syntax().span(), declaration);
                     return;
@@ -774,6 +775,22 @@ public final class TypeTableBuilder {
                 syntax.push(children.get(index));
             }
         }
+    }
+
+    /**
+     * Reports whether two files are one file or files of the same module, which share their private names.
+     *
+     * @param first one file
+     * @param second the other file
+     * @return whether private declarations of one are visible in the other
+     */
+    private boolean sameModule(@NotNull final ResourceId first, @NotNull final ResourceId second) {
+        if (first.equals(second)) {
+            return true;
+        }
+        final ModuleTable table = this.context.get(XiniModelQueries.MODULE_TABLE, this.key);
+        final ModuleName module = table.nameOf(first);
+        return module != null && table.isMember(module, first) && table.isMember(module, second);
     }
 
     /**
@@ -920,6 +937,8 @@ public final class TypeTableBuilder {
                             XiniScriptCodes.PRIVATE_ITEM.message(Arg.code("name", declaration.name().text()),
                                     Arg.code("module", moduleText)))
                     .primary(span, "used in a `pub` signature")
+                    .help("a `pub` signature needs `pub` types; add `pub` to `"
+                            + declaration.name().text() + "`")
                     .build());
         }
     }

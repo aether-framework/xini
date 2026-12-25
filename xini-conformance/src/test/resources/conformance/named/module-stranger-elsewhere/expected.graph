@@ -1,0 +1,7 @@
+file mem:/other/prices.xini xini
+file mem:/shop/prices.xini xini
+file mem:/shop/module.xini xini
+file mem:/input.xini xini root
+edge mem:/input.xini:2:10 include other/prices.xini entered -> mem:/other/prices.xini
+edge mem:/input.xini:3:10 include shop/module.xini entered -> mem:/shop/module.xini
+edge mem:/shop/module.xini:3:10 include prices.xini entered -> mem:/shop/prices.xini

@@ -1,0 +1,13 @@
+error[XINI1133]: quantity type `Ticks` is already declared in another file of module `shop`
+ --> mem:/shop/stock.xini:3:6
+  |
+3 | unit Ticks { tick = 1 }
+  |      ^^^^^
+ ::: mem:/shop/units.xini:3:6
+  |
+3 | unit Ticks { t = 1 }
+  |      ----- first declared here
+  |
+  | = help: the files of a module share one namespace; rename one of the types
+  | = note: in file included from mem:/shop/module.xini:4:10
+  | = note: in file included from mem:/input.xini:2:10

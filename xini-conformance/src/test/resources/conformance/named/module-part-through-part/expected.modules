@@ -1,0 +1,5 @@
+module shop mem:/shop/extra.xini 2:9 duplicated
+module shop mem:/shop/prices.xini 2:9 duplicated
+module shop mem:/shop/module.xini 2:9 duplicated
+unnamed mem:/input.xini
+conflict duplicate shop mem:/shop/module.xini mem:/shop/extra.xini

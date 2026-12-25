@@ -193,8 +193,15 @@ public final class XiniDefinition implements DefinitionProvider {
                     targets.add(load.name(overridden.file(), overridden.name()));
                 }
             }
-            case Site.CallName _, Site.Wildcard _, Site.HeaderName _ -> {
-                // The name of a section function, check or directive is the definition; a wildcard names nothing.
+            case Site.HeaderName name -> {
+                // the module name of a part leads to the door of its module; any other header name is its own
+                // definition
+                if (name.module() && load.load().isThroughDoor()) {
+                    targets.add(load.module(load.load().key().root()));
+                }
+            }
+            case Site.CallName _, Site.Wildcard _ -> {
+                // The name of a section function or check is the definition; a wildcard names nothing.
             }
             case Site.DirectiveWord _, Site.AllowAttribute _ -> {
                 // The standard library declares neither directives nor attributes.

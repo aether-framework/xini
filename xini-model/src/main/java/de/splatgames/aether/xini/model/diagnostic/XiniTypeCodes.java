@@ -170,6 +170,14 @@ public enum XiniTypeCodes implements CodeDeclaration {
     QUANTITY_NOT_PUBLIC(CodeSpec.of("XINI1132", Severity.ERROR, "quantity type that is not public",
             "quantity type {name} is private to {module}")),
     /**
+     * Reports a quantity type name that two files of one module both declare.
+     *
+     * @since 0.2.0
+     */
+    QUANTITY_DECLARED_IN_MODULE(CodeSpec.of("XINI1133", Severity.ERROR,
+            "quantity type declared in two files of one module",
+            "quantity type {name} is already declared in another file of module {module}")),
+    /**
      * Warns that public visibility is declared in a file that has no module name.
      */
     PUB_WITHOUT_MODULE(CodeSpec.of("XINI2812", Severity.WARNING, "pub in an unnamed file",

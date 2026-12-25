@@ -21,6 +21,7 @@ import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.ide.rename.RenameRefusal;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.text.TextRange;
+import de.splatgames.aether.xini.lsp.analysis.ModuleDoors;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.syntax.XiniLevel;
@@ -401,6 +402,37 @@ final class RenameScope {
     }
 
     /**
+     * Collects the places of a module name in a load: the {@code #module} line of every file of the module and every
+     * path that leads to the module. A file of another module, or a stranger with the same name, keeps its own.
+     *
+     * @param load the load
+     * @param module the module
+     */
+    private void visit(@NotNull final NavigationLoad load, @NotNull final NameTarget.ModuleTarget module) {
+        final Set<ResourceId> members = new LinkedHashSet<>(ModuleDoors.siblings(load.load(), module.resource()));
+        members.add(module.resource());
+        for (final XiniDocument document : load.load().graph().documents()) {
+            final ResourceId file = document.unit().resource();
+            if (file == null) {
+                continue;
+            }
+            for (final Site site : load.index(file).all()) {
+                final boolean named = site instanceof final Site.HeaderName header
+                        ? header.module() && header.name().equals(module.name()) && members.contains(file)
+                        : site instanceof final Site.ModulePart part && part.module().equals(module.name())
+                        && part.target() != null && members.contains(part.target());
+                final NamePlace place = named
+                        ? NamePlace.of(load, site, module, this.oldName, this.newName) : null;
+                if (place != null) {
+                    this.places.computeIfAbsent(place.file(), _ -> new LinkedHashMap<>())
+                            .putIfAbsent(place.range().packed(), place);
+                    this.ask(place.file());
+                }
+            }
+        }
+    }
+
+    /**
      * Collects what one load holds.
      *
      * @param load the load
@@ -416,6 +448,10 @@ final class RenameScope {
             for (final NamePlace place : RenameSymbols.collect(load, symbol, this.newName, this.obstacles)) {
                 found.put(place.range().packed(), place);
             }
+            return;
+        }
+        if (this.target instanceof final NameTarget.ModuleTarget module) {
+            this.visit(load, module);
             return;
         }
         final Map<ResourceId, XiniLevel> levels = new HashMap<>();

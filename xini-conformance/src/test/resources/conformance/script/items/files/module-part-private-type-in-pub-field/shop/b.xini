@@ -1,0 +1,7 @@
+#xini 1.1
+#module shop
+#scripts allow
+script {
+  pub struct Q { p: P }
+  pub fn mk() -> Q { Q { p: P { x: 5 } } }
+}

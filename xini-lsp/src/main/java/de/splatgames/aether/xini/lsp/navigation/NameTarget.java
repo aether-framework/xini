@@ -18,6 +18,7 @@ package de.splatgames.aether.xini.lsp.navigation;
 
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.text.TextRange;
+import de.splatgames.aether.xini.lsp.analysis.ModuleDoors;
 import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
 import de.splatgames.aether.xini.model.modifier.XiniModifier;
@@ -184,6 +185,10 @@ sealed interface NameTarget {
             }
             // the files of a segment are found by their places
             case SegmentTarget _ -> homes.add(fallback);
+            case final ModuleTarget module -> {
+                homes.add(module.resource());
+                homes.addAll(ModuleDoors.siblings(own.load(), module.resource()));
+            }
             default -> homes.add(Objects.requireNonNull(home(target), "home"));
         }
         if (homes.isEmpty()) {
@@ -211,6 +216,7 @@ sealed interface NameTarget {
             case final LocalTarget local -> local.resource();
             case final SegmentTarget segment -> segment.local();
             case final SymbolTarget symbol -> symbol.resource();
+            case final ModuleTarget module -> module.resource();
             case PathTarget _ -> null;
         };
     }
@@ -220,6 +226,8 @@ sealed interface NameTarget {
      *
      * <p>Beside a target that never leaves its file this is the file of an item or quantity type without {@code pub}:
      * no other file can name it. Its fields, variants, methods and units can still be used elsewhere, through a key.
+     * The other files of a module see its items without {@code pub}, so a file whose load holds a sibling is left by
+     * them too.
      *
      * @param load a load that reads the declaring file
      * @param target the target
@@ -236,7 +244,8 @@ sealed interface NameTarget {
             }
             default -> false;
         };
-        return hidden ? home(target) : target.onlyFile();
+        return hidden && ModuleDoors.siblings(load.load(), Objects.requireNonNull(home(target), "home")).isEmpty()
+                ? home(target) : target.onlyFile();
     }
 
     /**
@@ -422,5 +431,16 @@ sealed interface NameTarget {
      * @since 0.2.0
      */
     record LocalTarget(@NotNull ResourceId resource, int binding) implements NameTarget {
+    }
+
+    /**
+     * The name of a module, which every file of the module declares.
+     *
+     * @param resource a file of the module that declares the name
+     * @param name the name of the module
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record ModuleTarget(@NotNull ResourceId resource, @NotNull String name) implements NameTarget {
     }
 }

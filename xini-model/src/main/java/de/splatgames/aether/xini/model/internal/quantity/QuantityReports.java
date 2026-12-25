@@ -113,6 +113,29 @@ final class QuantityReports {
     }
 
     /**
+     * Reports a declaration whose name an earlier file of the same module already declares.
+     *
+     * @param diagnostics active collector
+     * @param span later declaration-name span
+     * @param first declaration-name span in the earlier file
+     * @param name normalized quantity name
+     * @param module module name of both files
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    static void declaredInModule(@NotNull final Diagnostics diagnostics, @NotNull final Span span,
+                                 @NotNull final Span first, @NotNull final String name, @NotNull final String module) {
+        Objects.requireNonNull(diagnostics, "diagnostics");
+        diagnostics.emit(Diagnostic.builder(XiniTypeCodes.QUANTITY_DECLARED_IN_MODULE,
+                        XiniTypeCodes.QUANTITY_DECLARED_IN_MODULE.message(
+                                Arg.type("name", ModelReports.bounded(Objects.requireNonNull(name, "name"))),
+                                Arg.code("module", ModelReports.bounded(Objects.requireNonNull(module, "module")))))
+                .primary(Objects.requireNonNull(span, "span"), null)
+                .secondary(Objects.requireNonNull(first, "first"), "first declared here")
+                .help("the files of a module share one namespace; rename one of the types")
+                .build());
+    }
+
+    /**
      * Reports a unit name reserved by a built-in literal form.
      *
      * @param diagnostics active collector

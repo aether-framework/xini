@@ -84,9 +84,11 @@ import de.splatgames.aether.xini.syntax.view.FileView;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -108,6 +110,11 @@ public final class ModelProviders {
      * Maximum parse diagnostics forwarded by one provider execution.
      */
     public static final int MAX_FORWARDED = 1_000_000;
+
+    /**
+     * Maximum reports of type names declared twice in one module, per file.
+     */
+    private static final int MAX_MODULE_DUPLICATES = 64;
 
     /**
      * Prevents instantiation of the static helper.
@@ -259,10 +266,15 @@ public final class ModelProviders {
     }
 
     /**
-     * Collects the quantity types one file can name: its own and the public ones of its visible named files.
+     * Collects the quantity types one file can name: its own, those of the other files of its module, and the public
+     * ones of the modules it sees.
      *
-     * <p>The visible set is the file and what it includes transitively. A file contributes when its header names a
-     * module that no other file of the load names. The walk is linear in the visible set and checks cancellation
+     * <p>The visible set is the file and what it includes transitively. A module of the visible set contributes the
+     * tables of all its files, found through the file that stands for it: its only file, or its {@code module.xini}.
+     * The file's own module contributes too, so that a file of a module of several files can name the module even
+     * though it does not include the {@code module.xini}, and a file of a module of several files sees what the
+     * {@code module.xini} sees as well. A type name that a file before this one in the own module
+     * declares is reported here, in the later file. The walk is linear in the visible set and checks cancellation
      * every 256 files.
      *
      * @param context active query context
@@ -279,27 +291,76 @@ public final class ModelProviders {
         final QuantityTypes own = context.get(XiniModelQueries.QUANTITY_TYPES, key);
         final XiniSourceGraph graph = context.get(XiniModelQueries.SOURCE_GRAPH, key.load());
         final List<NameableQuantities.Module> modules = new ArrayList<>();
-        ModuleTable table = null;
+        final List<QuantityTypes> siblings = new ArrayList<>();
+        final ModuleName ownName = context.get(XiniModelQueries.HEADER, key).moduleName();
+        // The module table depends on every header of the load; a file that neither has nor sees a name never asks.
+        ModuleTable table = ownName == null ? null : context.get(XiniModelQueries.MODULE_TABLE, key.load());
+        final List<ResourceId> visible = new ArrayList<>(graph.visibleFrom(key.resource()));
+        if (ownName != null && table.isMember(ownName, key.resource())) {
+            final ResourceId door = table.filesOf(ownName).getFirst();
+            if (!door.equals(key.resource())) {
+                // A part sees what its door sees, so that every file of the module names the same modules.
+                visible.addAll(graph.visibleFrom(door));
+            }
+            final List<QuantityTypes> files = moduleTables(context, key.load(), table.filesOf(ownName));
+            final List<QuantityTypes> earlier = new ArrayList<>();
+            boolean before = true;
+            for (final QuantityTypes file : files) {
+                if (file.resource().equals(key.resource())) {
+                    before = false;
+                } else {
+                    siblings.add(file);
+                    if (before) {
+                        earlier.add(file);
+                    }
+                }
+            }
+            NameableQuantities.reportDeclaredBefore(context.diagnostics(), own, earlier, ownName,
+                    MAX_MODULE_DUPLICATES);
+            modules.add(new NameableQuantities.Module(table.filesOf(ownName).getFirst(), ownName, files));
+        }
+        final Set<ResourceId> doors = new HashSet<>();
         int inspected = 0;
-        for (final ResourceId target : graph.visibleFrom(key.resource())) {
+        for (final ResourceId target : visible) {
             if ((inspected++ & 255) == 0) {
                 context.checkCancelled();
             }
             final ModuleName name = context.get(XiniModelQueries.HEADER, new FileKey(key.load(), target))
                     .moduleName();
-            if (name == null) {
+            if (name == null || name.equals(ownName) && !modules.isEmpty()) {
                 continue;
             }
             if (table == null) {
                 table = context.get(XiniModelQueries.MODULE_TABLE, key.load());
             }
-            if (!target.equals(table.find(name))) {
+            if (!target.equals(table.find(name)) || !doors.add(target)) {
                 continue;
             }
-            final QuantityTypes types = context.get(XiniModelQueries.QUANTITY_TYPES, new FileKey(key.load(), target));
-            modules.add(new NameableQuantities.Module(target, name, types));
+            modules.add(new NameableQuantities.Module(target, name,
+                    moduleTables(context, key.load(), table.filesOf(name))));
         }
-        return NameableQuantities.of(own, modules);
+        return NameableQuantities.of(own, siblings, modules);
+    }
+
+    /**
+     * Reads the quantity tables of the files of one module.
+     *
+     * @param context active query context
+     * @param load load key
+     * @param files files of the module, the standing file first
+     * @return the tables in the order of the files
+     */
+    @NotNull
+    private static List<QuantityTypes> moduleTables(@NotNull final QueryContext context, @NotNull final LoadKey load,
+                                                    @NotNull final List<ResourceId> files) {
+        final List<QuantityTypes> tables = new ArrayList<>(files.size());
+        for (int index = 0; index < files.size(); index++) {
+            if ((index & 255) == 0) {
+                context.checkCancelled();
+            }
+            tables.add(context.get(XiniModelQueries.QUANTITY_TYPES, new FileKey(load, files.get(index))));
+        }
+        return tables;
     }
 
     /**
@@ -357,7 +418,7 @@ public final class ModelProviders {
     }
 
     /**
-     * Tells whether a file that another one sees has a public type of a name.
+     * Tells whether a module that a file sees has a public type of a name, declared or exported by any of its files.
      *
      * @param context active query context
      * @param key file that asks
@@ -375,9 +436,17 @@ public final class ModelProviders {
         if (target == null) {
             return false;
         }
-        final QuantityDeclaration quantity = target.types().find(name);
-        return quantity != null && quantity.isPublic() || context.get(ModelQueries.SCRIPT_TYPE_NAMES,
-                new FileKey(key.load(), target.resource())).exported().contains(name);
+        final QuantityDeclaration quantity = target.find(name);
+        if (quantity != null && quantity.isPublic()) {
+            return true;
+        }
+        for (final QuantityTypes file : target.files()) {
+            if (context.get(ModelQueries.SCRIPT_TYPE_NAMES, new FileKey(key.load(), file.resource())).exported()
+                    .contains(name)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -401,12 +470,19 @@ public final class ModelProviders {
     /**
      * Finds the file whose scripts declare the named type of an annotation.
      *
+     * <p>A type written {@code module::Name} comes from the file of the module whose scripts export it, so that a
+     * type that a part of a module of several files declares is read with that part's types. A bare name comes from
+     * the file of the annotation, unless only another file of its own module exports it.
+     *
+     * @param context active query context
+     * @param load load key
      * @param annotation annotated declaration
      * @param quantities quantity types that the file of the annotation can name
      * @return the declaring file, or {@code null} when the annotation names no type of scripts
      */
     @Nullable
-    static ResourceId scriptOrigin(@NotNull final Declaration annotation,
+    static ResourceId scriptOrigin(@NotNull final QueryContext context, @NotNull final LoadKey load,
+                                   @NotNull final Declaration annotation,
                                    @NotNull final NameableQuantities quantities) {
         TypeRef leaf = annotation.typeRef();
         if (leaf == null) {
@@ -416,13 +492,49 @@ public final class ModelProviders {
             leaf = leaf.arguments().getLast();
         }
         final String module = leaf.module();
+        final String name = Normalizer.normalize(leaf.name(), Normalizer.Form.NFC);
         if (module != null) {
             final NameableQuantities.Module target = ModuleName.check(module) != null ? null
                     : quantities.module(ModuleName.of(module));
-            return target == null || target.types().find(leaf.name()) != null ? null : target.resource();
+            if (target == null || target.find(leaf.name()) != null) {
+                return null;
+            }
+            final ResourceId exporter = exporterOf(context, load, target.files(), name);
+            return exporter == null ? target.resource() : exporter;
         }
-        return XiniType.builtIn(leaf.name()) != null || quantities.own().find(leaf.name()) != null
-                ? null : annotation.resource();
+        if (XiniType.builtIn(leaf.name()) != null || quantities.local(leaf.name()) != null) {
+            return null;
+        }
+        if (quantities.siblings().isEmpty() || context.get(ModelQueries.SCRIPT_TYPE_NAMES,
+                new FileKey(load, annotation.resource())).exported().contains(name)) {
+            return annotation.resource();
+        }
+        final ResourceId exporter = exporterOf(context, load, quantities.siblings(), name);
+        return exporter == null ? annotation.resource() : exporter;
+    }
+
+    /**
+     * Finds the first of some files whose scripts export a type name.
+     *
+     * @param context active query context
+     * @param load load key
+     * @param files quantity tables of the files to ask, in order
+     * @param name normalized type name
+     * @return the exporting file, or {@code null} when none exports the name
+     */
+    @Nullable
+    private static ResourceId exporterOf(@NotNull final QueryContext context, @NotNull final LoadKey load,
+                                         @NotNull final List<QuantityTypes> files, @NotNull final String name) {
+        for (int index = 0; index < files.size(); index++) {
+            if ((index & 255) == 0) {
+                context.checkCancelled();
+            }
+            final ResourceId resource = files.get(index).resource();
+            if (context.get(ModelQueries.SCRIPT_TYPE_NAMES, new FileKey(load, resource)).exported().contains(name)) {
+                return resource;
+            }
+        }
+        return null;
     }
 
     /**
@@ -611,14 +723,15 @@ public final class ModelProviders {
                     site = declaration;
                     siteType = resolved;
                     siteQuantity = resolvedQuantity;
-                    siteOrigin = scriptOrigin(declaration, quantities);
+                    siteOrigin = scriptOrigin(context, load, declaration, quantities);
                     siteRanked = ranked;
                     siteFile = document.unit().name();
                     invalid = resolved == null;
                     continue;
                 }
                 // files of version 1.0 alone keep the comparison by name, so that they load as they did
-                final ResourceId origin = ranked || siteRanked ? scriptOrigin(declaration, quantities) : siteOrigin;
+                final ResourceId origin = ranked || siteRanked ? scriptOrigin(context, load, declaration, quantities)
+                        : siteOrigin;
                 if (invalid || resolved == null || !resolved.equals(siteType)
                         || !sameDeclaration(resolvedQuantity, siteQuantity) || !Objects.equals(origin, siteOrigin)) {
                     dissenting.add(declaration);

@@ -110,7 +110,7 @@ final class ScriptNameSweepTest {
     /**
      * The name of the file in the place of an expected diagnostic.
      */
-    private static final Pattern ERROR_FILE = Pattern.compile("([^/: ]+):[0-9]+:[0-9]+$");
+    private static final Pattern ERROR_FILE = Pattern.compile("(?:mem:/)?([^: ]+):[0-9]+:[0-9]+$");
 
     /**
      * Documents with an error that the walk left out although no case expects an error there, in the run under test.
@@ -195,8 +195,12 @@ final class ScriptNameSweepTest {
                 "xini-examples/src/test/resources/examples", "xini-examples/src/main/resources")) {
             final Map<Path, Map<String, String>> siblings = new HashMap<>();
             for (final Path file : below(root.resolve(folder), ".xini")) {
-                siblings.computeIfAbsent(file.getParent(), _ -> new TreeMap<>())
-                        .put(file.getFileName().toString(), read(file));
+                // the folder of a part of a module belongs to the case above it, whose includes name the folder
+                final Path parent = file.getParent();
+                final Path group = !Files.exists(parent.resolve("case.json"))
+                        && Files.exists(parent.getParent().resolve("case.json")) ? parent.getParent() : parent;
+                siblings.computeIfAbsent(group, _ -> new TreeMap<>())
+                        .put(group.relativize(file).toString().replace('\\', '/'), read(file));
             }
             for (final Map.Entry<Path, Map<String, String>> files : siblings.entrySet()) {
                 final Set<String> wrong = filesWithErrors(files.getKey());
@@ -290,8 +294,11 @@ final class ScriptNameSweepTest {
             }
             final String text = texts.get(file);
             if (text != null && loaded.add(file)) {
-                texts.keySet().stream().filter(other -> text.contains("'" + other + "'")
-                        || text.contains("\"" + other + "\"")).forEach(open::add);
+                final String folder = file.substring(0, file.lastIndexOf('/') + 1);
+                texts.keySet().stream().filter(other -> {
+                    final String written = other.startsWith(folder) ? other.substring(folder.length()) : other;
+                    return text.contains("'" + written + "'") || text.contains("\"" + written + "\"");
+                }).forEach(open::add);
             }
         }
         return false;

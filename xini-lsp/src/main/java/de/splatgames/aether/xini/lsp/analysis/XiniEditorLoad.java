@@ -117,6 +117,12 @@ public final class XiniEditorLoad implements AutoCloseable {
     private final ResourceId document;
 
     /**
+     * Whether the root is the door of the module whose part the context's document is, so that the document is the
+     * file that {@link #rootFile()} names.
+     */
+    private final boolean throughDoor;
+
+    /**
      * Host units already looked up, by the canonical resource the model read.
      */
     @NotNull
@@ -134,14 +140,30 @@ public final class XiniEditorLoad implements AutoCloseable {
      * @param context feature context of the provider call
      * @param state the evaluator of the load
      * @param cache the cache that the state goes back to, or {@code null} for a load that is not kept
+     * @param throughDoor whether the root is the door of the module whose part the context's document is
      */
     private XiniEditorLoad(@NotNull final FeatureContext context, @NotNull final LoadState state,
-                           @Nullable final LoadCache cache) {
+                           @Nullable final LoadCache cache, final boolean throughDoor) {
         this.context = context;
         this.state = state;
         this.cache = cache;
         this.document = state.resources().resolve(context.path().value(), null)
                 instanceof final ResourceLookup.Found found ? found.resource() : null;
+        this.throughDoor = throughDoor && this.document != null;
+    }
+
+    /**
+     * Returns the root that a load of a file is read from: the door of its module when the file is a part that the
+     * door lists and is the context's own document, otherwise the file itself.
+     *
+     * @param context feature context of the running provider call
+     * @param root path of the file
+     * @return the door, or {@code null} when the file itself is the root
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    private static VfsPath door(@NotNull final FeatureContext context, @NotNull final VfsPath root) {
+        return root.equals(context.path()) ? ModuleDoors.door(context) : null;
     }
 
     /**
@@ -184,7 +206,11 @@ public final class XiniEditorLoad implements AutoCloseable {
     public static XiniEditorLoad open(@NotNull final FeatureContext context, @NotNull final VfsPath root) {
         Objects.requireNonNull(context, "context");
         Objects.requireNonNull(root, "root");
-        return new XiniEditorLoad(context, new LoadState(context, root, false), null);
+        final VfsPath door = door(context, root);
+        final XiniEditorLoad load = new XiniEditorLoad(context,
+                new LoadState(context, door == null ? root : door, false), null, door != null);
+        return load.missesDocument()
+                ? new XiniEditorLoad(context, new LoadState(context, root, false), null, false) : load;
     }
 
     /**
@@ -204,7 +230,14 @@ public final class XiniEditorLoad implements AutoCloseable {
     @NotNull
     public static XiniEditorLoad openShared(@NotNull final FeatureContext context, @NotNull final VfsPath root) {
         final LoadCache cache = LoadCache.of(context);
-        return new XiniEditorLoad(context, cache.take(context, root, false), cache);
+        final VfsPath door = door(context, root);
+        final XiniEditorLoad load = new XiniEditorLoad(context,
+                cache.take(context, door == null ? root : door, false), cache, door != null);
+        if (!load.missesDocument()) {
+            return load;
+        }
+        load.close();
+        return new XiniEditorLoad(context, cache.take(context, root, false), cache, false);
     }
 
     /**
@@ -255,10 +288,17 @@ public final class XiniEditorLoad implements AutoCloseable {
     @NotNull
     public static XiniEditorLoad openEdited(@NotNull final FeatureContext context, @NotNull final VfsPath root,
                                             @NotNull final Map<ResourceId, String> texts) {
-        final LoadState state = new LoadState(context, root, false, texts);
-        final XiniEditorLoad written = new XiniEditorLoad(context, state, null);
+        final VfsPath door = door(context, root);
+        VfsPath read = door == null ? root : door;
+        XiniEditorLoad written = new XiniEditorLoad(context, new LoadState(context, read, false, texts), null,
+                door != null);
+        if (written.missesDocument()) {
+            read = root;
+            written = new XiniEditorLoad(context, new LoadState(context, read, false, texts), null, false);
+        }
         return written.leavesScriptsUnread()
-                ? new XiniEditorLoad(context, new LoadState(context, root, true, texts), null) : written;
+                ? new XiniEditorLoad(context, new LoadState(context, read, true, texts), null, written.throughDoor)
+                : written;
     }
 
     /**
@@ -319,7 +359,24 @@ public final class XiniEditorLoad implements AutoCloseable {
     @NotNull
     static XiniEditorLoad openAssumed(@NotNull final FeatureContext context, @NotNull final VfsPath root) {
         final LoadCache cache = LoadCache.of(context);
-        return new XiniEditorLoad(context, cache.take(context, root, true), cache);
+        final VfsPath door = door(context, root);
+        final XiniEditorLoad load = new XiniEditorLoad(context,
+                cache.take(context, door == null ? root : door, true), cache, door != null);
+        if (!load.missesDocument()) {
+            return load;
+        }
+        load.close();
+        return new XiniEditorLoad(context, cache.take(context, root, true), cache, false);
+    }
+
+    /**
+     * Tells whether a load through a door did not read the context's document after all, so that the document is read
+     * alone: its line stands in a branch that is not active, or the load ended at a limit before it.
+     *
+     * @return {@code true} if the root is a door and the document is no file of the load
+     */
+    private boolean missesDocument() {
+        return this.throughDoor && isLoaded() && own() == null;
     }
 
     /**
@@ -430,15 +487,40 @@ public final class XiniEditorLoad implements AutoCloseable {
     }
 
     /**
-     * Returns the file key of the root of the load.
+     * Returns the file key of the root of the load, or of the context's own document when the load reads it through
+     * the door of its module.
      *
-     * @return the root file of the load
+     * @return the file that the load is about
      * @throws IllegalStateException if the load is empty
      */
     @NotNull
     public FileKey rootFile() {
         final LoadKey load = this.key();
-        return new FileKey(load, load.root());
+        return new FileKey(load, this.throughDoor ? Objects.requireNonNull(this.document, "document") : load.root());
+    }
+
+    /**
+     * Tells whether the load reads the context's own document through the door of its module, which is the real root.
+     *
+     * @return whether the root is a door and the document one of its parts
+     * @since 0.2.0
+     */
+    public boolean isThroughDoor() {
+        return this.throughDoor;
+    }
+
+    /**
+     * Returns the document the load is about: the root, or the context's own part when the root is its door.
+     *
+     * @return the document, or {@code null} when the graph holds none
+     * @throws IllegalStateException if the load is empty
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
+     */
+    @Nullable
+    public XiniDocument own() {
+        return this.throughDoor ? this.graph().find(Objects.requireNonNull(this.document, "document"))
+                : this.graph().root();
     }
 
     /**
@@ -532,8 +614,11 @@ public final class XiniEditorLoad implements AutoCloseable {
                                  @NotNull final String text) {
         Objects.requireNonNull(context, "context");
         final LoadKey key = Objects.requireNonNull(state, "state").key();
-        return key != null && state.attach(context, replacing(context, key.root(),
-                Objects.requireNonNull(text, "text"))) ? new XiniEditorLoad(context, state, null) : null;
+        final boolean throughDoor = !state.root().equals(context.path());
+        final ResourceId changed = throughDoor && state.resources().resolve(context.path().value(), null)
+                instanceof final ResourceLookup.Found found ? found.resource() : key == null ? null : key.root();
+        return key != null && changed != null && state.attach(context, replacing(context, changed,
+                Objects.requireNonNull(text, "text"))) ? new XiniEditorLoad(context, state, null, throughDoor) : null;
     }
 
     /**

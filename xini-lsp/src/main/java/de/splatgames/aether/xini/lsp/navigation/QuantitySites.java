@@ -248,12 +248,16 @@ final class QuantitySites {
         if (quantity != null) {
             return new Site.QuantityName(quantity, alias, token.span(), file);
         }
-        final ResourceId declaring = module == null ? file : moduleFile(load, file, module);
-        final ScriptItems.Declaration item = declaring == null ? null : load.evaluator()
-                .get(XiniScriptQueries.SCRIPT_ITEMS, new FileKey(load.key(), declaring))
-                .find(name, XiniNamespace.TYPE);
-        return item == null || !item.isPublic() && !declaring.equals(file) ? null
-                : new Site.ItemUse(item.symbol(), alias, token.span(), file);
+        for (final ResourceId declaring : module == null ? List.of(file) : moduleFiles(load, file, module)) {
+            final ScriptItems.Declaration item = load.evaluator()
+                    .get(XiniScriptQueries.SCRIPT_ITEMS, new FileKey(load.key(), declaring))
+                    .find(name, XiniNamespace.TYPE);
+            if (item != null) {
+                return !item.isPublic() && !declaring.equals(file) ? null
+                        : new Site.ItemUse(item.symbol(), alias, token.span(), file);
+            }
+        }
+        return null;
     }
 
     /**
@@ -277,22 +281,22 @@ final class QuantitySites {
     }
 
     /**
-     * Finds the file of a module that another file sees.
+     * Finds the files of a module that another file sees.
      *
      * @param load the load of the provider call
      * @param viewer the file that writes the module
      * @param module the written module
-     * @return the file, or {@code null} when no visible file has the name
+     * @return the files of the module that the viewer sees, the one that stands for the module first
      */
-    @Nullable
-    private static ResourceId moduleFile(@NotNull final XiniEditorLoad load, @NotNull final ResourceId viewer,
-                                         @NotNull final String module) {
+    @NotNull
+    private static List<ResourceId> moduleFiles(@NotNull final XiniEditorLoad load, @NotNull final ResourceId viewer,
+                                                @NotNull final String module) {
         if (ModuleName.check(module) != null) {
-            return null;
+            return List.of();
         }
-        final ResourceId target = load.evaluator().get(XiniModelQueries.MODULE_TABLE, load.key())
-                .find(ModuleName.of(module));
-        return target == null || !load.graph().visibleFrom(viewer).contains(target) ? null : target;
+        return load.evaluator().get(XiniModelQueries.MODULE_TABLE, load.key()).filesOf(ModuleName.of(module)).stream()
+                .filter(target -> load.graph().visibleFrom(viewer).contains(target))
+                .toList();
     }
 
     /**
@@ -315,13 +319,14 @@ final class QuantitySites {
         if (module == null) {
             return load.evaluator().get(XiniModelQueries.QUANTITY_TYPES, new FileKey(load.key(), viewer)).find(name);
         }
-        final ResourceId target = moduleFile(load, viewer, module);
-        if (target == null) {
-            return null;
+        for (final ResourceId target : moduleFiles(load, viewer, module)) {
+            final QuantityDeclaration found = load.evaluator()
+                    .get(XiniModelQueries.QUANTITY_TYPES, new FileKey(load.key(), target)).find(name);
+            if (found != null) {
+                return found.isPublic() || target.equals(viewer) ? found : null;
+            }
         }
-        final QuantityDeclaration found = load.evaluator()
-                .get(XiniModelQueries.QUANTITY_TYPES, new FileKey(load.key(), target)).find(name);
-        return found != null && (found.isPublic() || target.equals(viewer)) ? found : null;
+        return null;
     }
 
     /**
@@ -563,7 +568,8 @@ final class QuantitySites {
         if (module == null) {
             return;
         }
-        final ResourceId target = moduleFile(load, file, module);
+        final List<ResourceId> files = moduleFiles(load, file, module);
+        final ResourceId target = files.isEmpty() ? null : files.getFirst();
         for (final SyntaxToken part : view.qualifier()) {
             if (part.kind().equals(XiniKind.IDENT.kind())) {
                 found.add(new Site.ModulePart(module, target, part.span(), file, false, true));

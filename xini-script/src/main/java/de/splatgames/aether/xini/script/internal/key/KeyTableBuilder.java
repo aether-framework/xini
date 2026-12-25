@@ -19,6 +19,8 @@ package de.splatgames.aether.xini.script.internal.key;
 import de.splatgames.aether.nodes.pipeline.query.QueryContext;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.xini.model.entry.FileEntries;
+import de.splatgames.aether.xini.model.header.ModuleName;
+import de.splatgames.aether.xini.model.header.ModuleTable;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.load.XiniSourceGraph;
 import de.splatgames.aether.xini.model.modifier.Declaration;
@@ -134,7 +136,28 @@ final class KeyTableBuilder {
         for (int rank = 0; rank < this.resources.size(); rank++) {
             files.add(this.file(graph, rank));
         }
-        return KeyTable.of(files, !graph.isComplete());
+        return KeyTable.of(files, !graph.isComplete(), this.modules(key));
+    }
+
+    /**
+     * Finds the modules of several files, whose keys a path through the module reads from any of them.
+     *
+     * @param key load key
+     * @return files of each such module by the file that stands for it
+     */
+    @NotNull
+    private Map<ResourceId, List<ResourceId>> modules(@NotNull final LoadKey key) {
+        final ModuleTable table = this.context.get(XiniModelQueries.MODULE_TABLE, key);
+        final Map<ResourceId, List<ResourceId>> modules = new HashMap<>();
+        for (final ResourceId resource : this.resources) {
+            this.context.checkCancelled();
+            final ModuleName name = table.nameOf(resource);
+            final List<ResourceId> files = name == null ? List.of() : table.filesOf(name);
+            if (files.size() > 1) {
+                modules.put(files.getFirst(), files);
+            }
+        }
+        return modules;
     }
 
     /**

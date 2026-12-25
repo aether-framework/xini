@@ -29,6 +29,7 @@ import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.nodes.syntax.SyntaxTree;
 import de.splatgames.aether.nodes.syntax.SyntaxTrivia;
+import de.splatgames.aether.xini.lsp.analysis.ModuleDoors;
 import de.splatgames.aether.xini.lsp.analysis.InactiveRegions;
 import de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad;
 import de.splatgames.aether.xini.model.entry.FileEntries;
@@ -1299,6 +1300,17 @@ final class ScriptSites {
                 }
             }
         }
+        if (found == null) {
+            // the types of the other files of the module, which an import shadows
+            for (final ResourceId sibling : ModuleDoors.siblings(this.load, this.file)) {
+                final ScriptItems.Declaration declared = this.evaluator.get(XiniScriptQueries.SCRIPT_ITEMS,
+                        new FileKey(this.load.key(), sibling)).find(name, XiniNamespace.TYPE);
+                if (declared != null) {
+                    found = declared.symbol();
+                    break;
+                }
+            }
+        }
         this.importedTypes.put(name, found);
         return found;
     }
@@ -1407,13 +1419,18 @@ final class ScriptSites {
         if (target == null) {
             return null;
         }
-        final ScriptItems declared = this.evaluator.get(XiniScriptQueries.SCRIPT_ITEMS,
-                new FileKey(this.load.key(), target));
-        for (final XiniNamespace candidate : namespace == null ? XiniNamespace.values()
-                : new XiniNamespace[] {namespace}) {
-            final ScriptItems.Declaration found = declared.find(name, candidate);
-            if (found != null && found.isPublic()) {
-                return found.symbol();
+        final List<ResourceId> files = new ArrayList<>();
+        files.add(target);
+        files.addAll(ModuleDoors.siblings(this.load, target));
+        for (final ResourceId file : files) {
+            final ScriptItems declared = this.evaluator.get(XiniScriptQueries.SCRIPT_ITEMS,
+                    new FileKey(this.load.key(), file));
+            for (final XiniNamespace candidate : namespace == null ? XiniNamespace.values()
+                    : new XiniNamespace[] {namespace}) {
+                final ScriptItems.Declaration found = declared.find(name, candidate);
+                if (found != null && found.isPublic()) {
+                    return found.symbol();
+                }
             }
         }
         return null;

@@ -354,7 +354,7 @@ final class LayerMerge {
                 < TypeAnnotations.RANKED_SINCE) {
             return own;
         }
-        final ResourceId origin = ModelProviders.scriptOrigin(site,
+        final ResourceId origin = ModelProviders.scriptOrigin(context, load, site,
                 context.get(ModelQueries.NAMEABLE_QUANTITIES, siteFile));
         if (origin == null || origin.equals(occurrence.resource())) {
             return own;
