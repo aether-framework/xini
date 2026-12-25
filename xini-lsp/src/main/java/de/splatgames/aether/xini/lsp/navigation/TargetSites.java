@@ -76,6 +76,11 @@ final class TargetSites {
                     found.add(site);
                 }
             }
+            for (final Site site : load.mentions(resource)) {
+                if (path == null ? target.equals(NameTarget.nominal(site)) : names(site, path)) {
+                    found.add(site);
+                }
+            }
         }
         if (path != null) {
             declarations(load, path, found);

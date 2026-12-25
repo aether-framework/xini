@@ -171,6 +171,17 @@ public final class XiniSemanticTokens implements HighlightProvider {
                     }
                 }
             }
+            for (final Site site : load.mentions(load.document())) {
+                if (++steps % POLL_INTERVAL == 0) {
+                    cancellation.checkCancelled();
+                }
+                final HighlightKind kind = kind(site);
+                final TextRange placed = kind == null ? null : load.ownRange(site.nameSpan());
+                if (placed != null && !placed.isEmpty() && placed.end() <= context.text().length()
+                        && (range == null || placed.end() > range.start() && placed.start() < range.end())) {
+                    sink.token(placed, kind, modifiers(site));
+                }
+            }
         }
     }
 

@@ -75,12 +75,14 @@
                 <td>Hover</td>
                 <td>Place, declaration, value, type, origin and
                     <a href="lexical-structure.topic" anchor="documentation-comments">documentation comment</a> of a
-                    declaration, also for a <code>secret</code> key.</td>
+                    declaration, also for a <code>secret</code> key. A
+                    <a href="lexical-structure.topic" anchor="documentation-references">reference in the comment</a>,
+                    such as <code>[Weight]</code>, is a link to its declaration.</td>
             </tr>
             <tr>
                 <td>Go to definition</td>
                 <td>From a key to the entry it overrides, from an include to its file, and from a name in a script
-                    to its declaration.</td>
+                    or in a documentation comment to its declaration.</td>
             </tr>
             <tr>
                 <td>Overrides of a key</td>

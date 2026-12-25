@@ -71,6 +71,18 @@ final class UnusedNamesTest {
     }
 
     @Test
+    @DisplayName("a function that only a documentation comment names is greyed")
+    void commentIsNoUse() {
+        assertThat(unused(HEADER
+                + "script {\n"
+                + "fn idle() -> int = 1;\n"
+                + "}\n"
+                + "/// See [idle].\n///\n/// @see idle\n"
+                + "k = 1\n"))
+                .containsExactly("function `idle` is never used");
+    }
+
+    @Test
     @DisplayName("an import from the library that nothing uses is greyed")
     void unusedLibraryImportIsGreyed() {
         assertThat(unused("#xini 1.1\n#scripts allow\n"

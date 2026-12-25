@@ -159,7 +159,7 @@ public final class XiniHover implements HoverProvider {
                         declaration == null ? null : declaration.span());
             }
             case Site.ModulePart part -> {
-                final DocPage library = NavigationLoad.libraryModuleHover(part);
+                final DocPage library = NavigationLoad.libraryModuleHover(load.context(), part);
                 yield library != null ? library
                         : docs.module(pages.module(part.module(), part.target()), part.target());
             }

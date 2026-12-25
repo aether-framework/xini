@@ -284,9 +284,9 @@ final class LibraryMarkdownTest {
     @Test
     @DisplayName("a summary is the first paragraph with its names as code")
     void summaryOfADeclaration() {
-        assertThat(LibraryMarkdown.summary(doc("/// Adds to a\n/// [List].\n///\n/// More.\n")))
+        assertThat(LibraryMarkdown.summary(doc("/// Adds to a\n/// [List].\n///\n/// More.\n"), DocLinks.NONE))
                 .isEqualTo("Adds to a `List`.");
-        assertThat(LibraryMarkdown.summary(doc(""))).isEmpty();
+        assertThat(LibraryMarkdown.summary(doc(""), DocLinks.NONE)).isEmpty();
     }
 
     @Test
@@ -300,7 +300,8 @@ final class LibraryMarkdownTest {
                 .withMessage("doc");
         assertThatNullPointerException().isThrownBy(() -> markdown("x", doc, 0, null))
                 .withMessage("source");
-        assertThatNullPointerException().isThrownBy(() -> LibraryMarkdown.summary(null)).withMessage("doc");
+        assertThatNullPointerException().isThrownBy(() -> LibraryMarkdown.summary(null, DocLinks.NONE))
+                .withMessage("doc");
     }
 
     /**
@@ -315,7 +316,8 @@ final class LibraryMarkdownTest {
     @NotNull
     private static String markdown(@NotNull final String head, @NotNull final LibraryDoc doc, final int minor,
                                    @NotNull final ResourceId source) {
-        return LibraryMarkdown.page(DocPage.Kind.FUNCTION, head, doc, minor, source, null, DocSignature.NO_PLACES)
+        return LibraryMarkdown.page(DocPage.Kind.FUNCTION, head, doc, minor, source, null, DocSignature.NO_PLACES,
+                DocLinks.NONE)
                 .markdown();
     }
 

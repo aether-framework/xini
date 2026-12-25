@@ -21,6 +21,7 @@ import de.splatgames.aether.nodes.ide.signature.Signature;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
+import de.splatgames.aether.xini.lsp.internal.DocLinks;
 import de.splatgames.aether.xini.lsp.internal.LibraryMarkdown;
 import de.splatgames.aether.xini.lsp.internal.StrangerMarkdown;
 import de.splatgames.aether.xini.lsp.navigation.ItemTexts;
@@ -452,11 +453,11 @@ final class CalleeSignatures {
             if (text == null) {
                 signature.parameter(label);
             } else {
-                signature.parameter(label, Markup.markdown(StrangerMarkdown.line(text)));
+                signature.parameter(label, Markup.markdown(StrangerMarkdown.line(text, DocLinks.NONE)));
             }
         }
         signature.text(result == null || result.form() == CheckType.Form.UNIT ? ")" : ") -> " + shown(result));
-        final String documentation = doc == null ? "" : LibraryMarkdown.documentation(doc);
+        final String documentation = doc == null ? "" : LibraryMarkdown.documentation(doc, DocLinks.NONE);
         return documentation.isEmpty() ? signature.build()
                 : signature.documentation(Markup.markdown(documentation)).build();
     }

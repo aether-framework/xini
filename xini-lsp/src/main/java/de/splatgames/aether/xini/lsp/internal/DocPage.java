@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 /**
  * The parts of a documentation that an editor shows for a name.
@@ -57,6 +58,17 @@ public record DocPage(@NotNull Kind kind, @Nullable Place place, @NotNull DocSig
      * Largest number of characters of the Markdown before it is shortened.
      */
     public static final int MAX_MARKDOWN = 4_096;
+
+    /**
+     * Largest number of characters with the addresses of the links, which no reader sees.
+     */
+    private static final int MAX_WITH_ADDRESSES = 8 * MAX_MARKDOWN;
+
+    /**
+     * The address of a link behind its text.
+     */
+    @NotNull
+    private static final Pattern ADDRESS = Pattern.compile("]\\(<[^<>\\s]*+>\\)");
 
     /**
      * Largest number of characters of the facts that stay when the documentation is shortened.
@@ -161,7 +173,8 @@ public record DocPage(@NotNull Kind kind, @Nullable Place place, @NotNull DocSig
     /**
      * Writes the documentation as Markdown, for an editor that takes no parts.
      *
-     * @return Markdown without a line end at its end, of at most {@link #MAX_MARKDOWN} characters and an ellipsis
+     * @return Markdown without a line end at its end, of at most {@link #MAX_MARKDOWN} characters and an ellipsis; the
+     *         addresses of links are not counted
      */
     @NotNull
     @Contract(pure = true)
@@ -175,25 +188,47 @@ public record DocPage(@NotNull Kind kind, @Nullable Place place, @NotNull DocSig
         }
         this.rows.forEach(row -> blocks.add(row.markdown()));
         final String full = this.around(this.signature.text(), blocks);
-        if (full.length() <= MAX_MARKDOWN) {
+        if (fits(full)) {
             return full;
         }
         final List<String> first = new ArrayList<>();
         if (!this.summary.isEmpty()) {
             first.add(this.summary);
         }
-        final int facts = this.rows.stream().mapToInt(row -> row.markdown().length()).sum();
+        final int facts = this.rows.stream().mapToInt(row -> shown(row.markdown())).sum();
         if (facts <= MAX_SHORT_ROWS) {
             this.rows.forEach(row -> first.add(row.markdown()));
         }
         int limit = MAX_SIGNATURE;
         String result = this.around(cut(this.signature.text(), limit), first);
         // A text of backticks needs a fence as long as itself, so it is cut until the rest has room.
-        while (result.length() > MAX_MARKDOWN && limit > 0) {
+        while (!fits(result) && limit > 0) {
             limit /= 2;
             result = this.around(cut(this.signature.text(), limit), first);
         }
-        return result.length() <= MAX_MARKDOWN ? result : this.around(cut(this.signature.text(), limit), List.of());
+        return fits(result) ? result : this.around(cut(this.signature.text(), limit), List.of());
+    }
+
+    /**
+     * Reports whether a text is short enough for an editor.
+     *
+     * @param markdown the text
+     * @return whether it can be shown whole
+     */
+    private static boolean fits(@NotNull final String markdown) {
+        return markdown.length() <= MAX_MARKDOWN
+                || markdown.length() <= MAX_WITH_ADDRESSES && shown(markdown) <= MAX_MARKDOWN;
+    }
+
+    /**
+     * Counts the characters of a text without the addresses of its links.
+     *
+     * @param markdown the text
+     * @return their number
+     */
+    private static int shown(@NotNull final String markdown) {
+        return markdown.length() - ADDRESS.matcher(markdown).results().mapToInt(link -> link.end() - link.start())
+                .sum();
     }
 
     /**

@@ -534,46 +534,19 @@ final class LibrarySites {
          * @param reference the name
          */
         private void reference(@NotNull final Reference reference) {
-            int end = 0;
-            while (end < reference.text().length() && "<(".indexOf(reference.text().charAt(end)) < 0) {
-                end++;
-            }
-            final String path = reference.text().substring(0, end);
-            final int separator = path.lastIndexOf("::");
-            final String name = separator < 0 ? path : path.substring(separator + 2);
-            final String owner = separator < 0 ? "" : path.substring(0, separator);
-            final BuiltinDeclaration type = this.library.type(separator < 0 ? name : owner);
-            final BuiltinDeclaration variant = this.library.variant(name);
-            LibraryNames.Member member = this.library.member(separator < 0 ? LibraryNames.PRELUDE : owner, name);
-            if (member == null && (owner.equals("duration") || owner.equals("size"))) {
-                member = this.library.member("quantity", name);
-            }
-            final HighlightKind kind;
-            final BuiltinDeclaration target;
-            if (separator < 0 && this.functions.containsKey(name)) {
-                kind = HighlightKind.FUNCTION;
-                target = this.functions.get(name);
-            } else if (member != null) {
-                kind = member.kind();
-                target = member.declaration();
-            } else if (separator < 0 && type != null) {
-                kind = HighlightKind.TYPE;
-                target = type;
-            } else if (variant != null && (separator < 0 || type != null && type.source().equals(variant.source())
-                    && type.range().equals(variant.range()))) {
-                kind = HighlightKind.ENUM_MEMBER;
-                target = variant;
-            } else {
+            final LibraryNames.Reference found = this.library.reference(reference.text(),
+                    this.functions.get(reference.text().replaceFirst("[<(].*", "")));
+            if (found == null) {
                 return;
             }
-            if (separator >= 0) {
-                this.names.add(new Name(TextRange.of(reference.start(), reference.start() + separator),
-                        HighlightKind.TYPE, LIBRARY, type));
+            final int start = reference.start() + found.name().start();
+            if (found.name().start() > 0) {
+                this.names.add(new Name(TextRange.of(reference.start(), start - "::".length()), HighlightKind.TYPE,
+                        LIBRARY, found.owner()));
             }
-            final int start = reference.start() + path.length() - name.length();
-            this.names.add(new Name(TextRange.of(start, start + name.length()), kind,
-                    kind == HighlightKind.VARIABLE ? LIBRARY | HighlightModifier.READONLY.mask() : LIBRARY,
-                    target));
+            this.names.add(new Name(TextRange.of(start, reference.start() + found.name().end()), found.kind(),
+                    found.kind() == HighlightKind.VARIABLE ? LIBRARY | HighlightModifier.READONLY.mask() : LIBRARY,
+                    found.target()));
         }
 
         /**
