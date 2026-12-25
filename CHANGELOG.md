@@ -368,6 +368,7 @@ change what is marked experimental; each such change is listed here with the ste
   as flattened XINI or saved. It was written with all its zeros, which ended in an exception that was no
   `XiniException` or used up the memory. Saving a decimal such as `1E+3` into a XINI file, which ended in the internal
   error `XINI4038`, works as well, and an exported decimal keeps its scale: `1e3` is written as `1E+3`, not as `1000`.
+  A plain INI file still gets a whole decimal such as `1E+18` with all its digits, as long as it fits `u64`.
 - Setting a key without a declared type to a `BigDecimal` works in a XINI file. Saving it ended in the internal error
   `XINI4038`. The key holds a `double`, so `1.50` is written as `1.5` and `5` as `5.0`. A decimal that a `double` does not
   hold, such as one with 23 digits, is refused with `XINI4001`, and the help shows the declaration to write,

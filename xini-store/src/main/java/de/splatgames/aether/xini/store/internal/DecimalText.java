@@ -36,10 +36,19 @@ import java.util.Objects;
 public final class DecimalText {
 
     /**
-     * The most digits of a plain whole number that stands for a rounded one, and the most zeros in front of a plain
-     * fraction.
+     * The most zeros in front of a plain fraction.
      */
-    private static final int MAX_PLAIN = 18;
+    private static final int MAX_LEADING_ZEROS = 18;
+
+    /**
+     * The smallest whole number that a file without types reads as an integer.
+     */
+    private static final BigDecimal MIN_INTEGER = BigDecimal.valueOf(Long.MIN_VALUE);
+
+    /**
+     * The largest whole number that a file without types reads as an integer, that of {@code u64}.
+     */
+    private static final BigDecimal MAX_INTEGER = new BigDecimal("18446744073709551615");
 
     /**
      * The largest exponent, in either direction, that a number literal may have.
@@ -71,7 +80,10 @@ public final class DecimalText {
     /**
      * Returns the text for a file without types, where other programs read the number as text.
      *
-     * <p>A short number is plain also when that loses a negative scale: {@code 1E+3} becomes {@code 1000}.
+     * <p>A whole number that such a file reads as an integer is plain also when that loses a negative scale:
+     * {@code 1E+3} becomes {@code 1000} and {@code 0E+3} becomes {@code 0}. With an exponent it would be a
+     * floating-point number, which no integer getter takes. A larger one keeps its exponent, because its plain form
+     * would read as text.
      *
      * @param value the decimal
      * @return the plain text, or a form with an exponent if the plain text needs too many zeros
@@ -80,9 +92,13 @@ public final class DecimalText {
     @NotNull
     public static String readable(@NotNull final BigDecimal value) {
         Objects.requireNonNull(value, "value");
-        final long precision = value.precision();
         final long scale = value.scale();
-        final boolean plain = scale < 0 ? precision - scale <= MAX_PLAIN : scale - precision < MAX_PLAIN;
+        if (scale < 0 && value.signum() == 0) {
+            return "0";
+        }
+        final boolean plain = scale < 0
+                ? value.compareTo(MIN_INTEGER) >= 0 && value.compareTo(MAX_INTEGER) <= 0
+                : scale - value.precision() < MAX_LEADING_ZEROS;
         return plain ? value.toPlainString() : withExponent(value);
     }
 

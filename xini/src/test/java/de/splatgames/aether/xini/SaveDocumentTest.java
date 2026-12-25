@@ -41,6 +41,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -219,6 +220,45 @@ class SaveDocumentTest {
         assertThat(failure.code()).isEqualTo("XINI4001");
         assertThat(failure.toString() + failure.render())
                 .contains("declare the type of the key in the file first: `" + declaration + "`");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({
+            "1E+17,   100000000000000000,    true,   true",
+            "1E+18,   1000000000000000000,   true,   true",
+            "5E+18,   5000000000000000000,   true,   true",
+            "-1E+18,  -1000000000000000000,  true,   true",
+            "123E+16, 1230000000000000000,   true,   true",
+            "1E+19,   10000000000000000000,  false,  true",
+            "1.8E+19, 18000000000000000000,  false,  true",
+            "1E+20,   1E+20,                 false,  false",
+            "0E+18,   0,                     true,   true"
+    })
+    @DisplayName("a whole decimal saved in a file without types still reads as an integer, as far as one holds it")
+    void savesWholeDecimalsAsIntegers(@NotNull final BigDecimal value, @NotNull final String text,
+                                      final boolean fitsLong, final boolean fitsInteger) throws IOException {
+        final PlacedFiles files = this.memory().put("app.ini", "[s]\na = 7\n");
+        final XiniConfig config = Xini.load(files.source("app.ini"));
+
+        config.set("s.a", value);
+        config.set("s.b", value);
+        config.save();
+
+        assertThat(files.text("app.ini")).isEqualTo("[s]\na = " + text + "\nb = " + text + "\n");
+        final XiniConfig again = Xini.load(files.source("app.ini"));
+        for (final String key : List.of("s.a", "s.b")) {
+            assertThat(again.getDecimal(key)).isEqualByComparingTo(value);
+            if (fitsLong) {
+                assertThat(again.getLong(key)).isEqualTo(value.longValueExact());
+            } else {
+                assertThrows(XiniTypeException.class, () -> again.getLong(key));
+            }
+            if (fitsInteger) {
+                assertThat(again.get(key, BigInteger.class)).isEqualTo(value.toBigIntegerExact());
+            } else {
+                assertThrows(XiniTypeException.class, () -> again.get(key, BigInteger.class));
+            }
+        }
     }
 
     @Test
