@@ -62,6 +62,8 @@ refused script/items/files/declared-enum-loads	XINI4103
 refused script/items/files/module-behind-module	XINI4106 function _, which a flattened export does not carry
 refused script/items/files/module-door-with-parts	XINI4106 alias _ made by a use declaration
 refused script/items/files/module-own-name-wins	XINI4106 function _, which a flattened export does not carry
+refused script/items/files/module-part-import-wins	XINI4106 function _, which a flattened export does not carry
+refused script/items/files/module-parts-share	XINI4106 _ of a type of module shop, whose name the written file would not carry | XINI4106 alias _ made by a use declaration | XINI4106 function _, which a flattened export does not carry
 refused script/items/files/pub-use	XINI4106 alias _ made by a use declaration | XINI4106 function _, which a flattened export does not carry
 refused script/items/files/text-mode-items	XINI4106 its file shows scripts as text, while the document runs the scripts of other keys
 refused script/modes/files/forms-allow	XINI4106 constant _, which a flattened export does not carry | XINI4106 preprocessor symbol _ defined in a file
@@ -152,7 +154,7 @@ refused tooling/rename/field-shorthand	XINI4102
 refused tooling/rename/inactive-branch	XINI4102
 renamed core/quantity/modes-and-files/qualified-two-modules
 renamed script/quantity/types/files/nominal-key
-skipped load-errors 764
+skipped load-errors 766
 skipped not-loadable-by-the-facade 3
 skipped platform-or-forced-level 9
 undecided limits/max-file-bytes/at-limit

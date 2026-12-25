@@ -165,7 +165,7 @@ public final class ScopeBuilder {
             declarations.put(file, own);
             exports.put(file, publicItems);
         }
-        final ModuleFiles moduleFiles = ModuleFiles.of(moduleTable, graph, headers, context.cancellation());
+        final ModuleFiles moduleFiles = ModuleFiles.of(moduleTable, headers, context.cancellation());
         final Map<ResourceId, List<ResourceId>> byDoor = moduleFiles.byDoor();
         final Counter reports = new Counter();
         duplicates(context, byDoor, declarations, spans, reports);
