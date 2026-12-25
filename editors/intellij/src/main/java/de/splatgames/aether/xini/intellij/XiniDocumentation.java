@@ -68,7 +68,7 @@ public final class XiniDocumentation implements DocumentationTargetProvider {
     }
 
     /**
-     * Returns the documentation at an offset unless another provider has it already.
+     * Returns the documentation at an offset unless the platform shows it already.
      *
      * <p>The platform shows the pages of all providers behind each other, with arrows between them. Its own provider
      * asks the symbol that {@link XiniUses} finds, whose page is the same and leads to the declaration as well.
@@ -85,14 +85,7 @@ public final class XiniDocumentation implements DocumentationTargetProvider {
         if (target == null) {
             return List.of();
         }
-        for (final DocumentationTargetProvider other : EP_NAME.getExtensionList()) {
-            // The two providers of the plugin serve different files and must not ask each other.
-            if (!(other instanceof XiniDocumentation) && !(other instanceof XiniLibraryDocumentation)
-                    && other.documentationTargets(file, offset).stream().anyMatch(XiniDocTarget.class::isInstance)) {
-                return List.of();
-            }
-        }
-        return List.of(target);
+        return XiniUses.isUse(file, offset) ? List.of() : List.of(target);
     }
 
     /**
