@@ -52,7 +52,6 @@ import de.splatgames.aether.xini.model.source.OriginKind;
 import de.splatgames.aether.xini.model.source.XiniFileImage;
 import de.splatgames.aether.xini.model.type.AnnotationNames;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
-import de.splatgames.aether.xini.model.type.QuantityTypes;
 import de.splatgames.aether.xini.model.type.TypeResolver;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.type.XiniValueKind;
@@ -1902,15 +1901,31 @@ public final class EditPlanner {
                 }
             }
         }
-        for (final ResourceId visible : this.graph.visibleFrom(target)) {
+        // The same files as the load: what the target sees, and for a part also what its door sees; a module is
+        // named only through its door, and its public type may come from any of its files.
+        final List<ResourceId> visible = new ArrayList<>(this.graph.visibleFrom(target));
+        if (own != null && modules.isMember(own, target)) {
+            final ResourceId door = modules.find(own);
+            if (door != null && !door.equals(target)) {
+                visible.addAll(this.graph.visibleFrom(door));
+            }
+        }
+        for (final ResourceId door : visible) {
             cancellation.checkCancelled();
-            final QuantityTypes quantities = this.evaluator.get(XiniModelQueries.QUANTITY_TYPES,
-                    new FileKey(this.load, visible));
-            final QuantityDeclaration declaration = quantities.find(type.name());
-            final ModuleName module = modules.nameOf(visible);
-            if (declaration != null && declaration.isPublic() && type.equals(declaration.type()) && module != null
-                    && modules.isMember(module, visible)) {
-                return module.text() + "::" + type.name();
+            final ModuleName module = modules.nameOf(door);
+            if (module == null || module.equals(own) || !door.equals(modules.find(module))) {
+                continue;
+            }
+            for (final ResourceId file : modules.filesOf(module)) {
+                cancellation.checkCancelled();
+                final QuantityDeclaration declaration = this.evaluator.get(XiniModelQueries.QUANTITY_TYPES,
+                        new FileKey(this.load, file)).find(type.name());
+                if (declaration != null && declaration.isPublic()) {
+                    if (type.equals(declaration.type())) {
+                        return module.text() + "::" + type.name();
+                    }
+                    break;
+                }
             }
         }
         return null;

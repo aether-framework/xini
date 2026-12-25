@@ -803,7 +803,7 @@ public final class TypeAnnotations {
         }
         if (lookup instanceof final NameableQuantities.Lookup.Private hidden) {
             if (reserve(diagnostics, XiniTypeCodes.QUANTITY_NOT_PUBLIC, typeSpan, reports, maximumReports)) {
-                final String file = ModelReports.displayName(hidden.module().resource());
+                final String file = ModelReports.displayName(hidden.declaration().resource());
                 diagnostics.emit(Diagnostic.builder(XiniTypeCodes.QUANTITY_NOT_PUBLIC,
                                 XiniTypeCodes.QUANTITY_NOT_PUBLIC.message(
                                         Arg.type("name", ModelReports.bounded(name)),

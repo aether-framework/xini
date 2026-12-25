@@ -203,6 +203,18 @@ public final class NameableQuantities {
     }
 
     /**
+     * Returns the quantity declarations of the other files of the file's own module.
+     *
+     * @return the tables of the other files of the module, in the order of the module, empty outside a module
+     */
+    @NotNull
+    @Unmodifiable
+    @Contract(pure = true)
+    public List<QuantityTypes> siblings() {
+        return this.siblings;
+    }
+
+    /**
      * Finds the type that a bare name means: one of the file itself, else one of another file of its module.
      *
      * <p>The files of a module share one namespace, so a type without {@code pub} in one file is visible in all of
