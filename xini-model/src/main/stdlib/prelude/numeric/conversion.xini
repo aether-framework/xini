@@ -5,8 +5,8 @@
 //! XINI never converts a number on its own. The target type is written at the call: `n.to<long>()`.
 //!
 //! Begin with [numeric::to], which gives the same number or stops the script. The others say what happens to a number
-//! that does not fit: [numeric::try_to] gives [None], [numeric::saturating_to] the nearest limit of an integer type,
-//! [numeric::rounding_to] the nearest floating-point number, and [integer::wrapping_to] the low bits.
+//! that does not fit: [numeric::try_to] gives [Option::None], [numeric::saturating_to] the nearest limit of an integer
+//! type, [numeric::rounding_to] the nearest floating-point number, and [integer::wrapping_to] the low bits.
 //!
 //! They convert between the eight integer types, [float] and [double]. [bigint] and [decimal] take no part. A text
 //! becomes a number with [string::parse].
@@ -42,7 +42,7 @@ script {
         #[intrinsic]
         fn to<R: cast>(self) -> R;
 
-        /// Converts to another number type, or returns [None] where [numeric::to] would trap.
+        /// Converts to another number type, or returns [Option::None] where [numeric::to] would trap.
         ///
         /// Use it for a number that comes from outside and may be anything. [Option::unwrap_or] gives the replacement.
         ///
@@ -57,7 +57,7 @@ script {
         /// result = ${ self.n.try_to<u16>().is_none() } # true
         /// ```
         ///
-        /// @return the same number as a value of `R`, or [None]
+        /// @return the same number as a value of `R`, or [Option::None]
         /// @see numeric::to
         #[intrinsic]
         fn try_to<R: cast>(self) -> R?;

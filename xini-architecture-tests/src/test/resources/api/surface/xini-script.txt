@@ -1820,6 +1820,7 @@ experimental public record de.splatgames.aether.xini.script.name.ScriptScopes$Lo
     public method edge(): @Nullable XiniEdge
     public method equals(@Nullable java.lang.Object): boolean
     public method hashCode(): int
+    public method item(): @Nullable XiniSymbol$Item @ApiStatus.Internal
     public method resolution(): de.splatgames.aether.nodes.analysis.Resolution<XiniSymbol>
     public final method toString(): java.lang.String
 

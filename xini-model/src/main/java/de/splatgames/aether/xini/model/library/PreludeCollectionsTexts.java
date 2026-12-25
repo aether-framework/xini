@@ -61,7 +61,7 @@ final class PreludeCollectionsTexts {
 //!
 //! Some methods take a function. They call it in the order of the elements, and a trap in it stops the script.
 //!
-//! [List::get], [List::first] and [List::last] return [None] when there is no element. `xs[i]` traps instead.
+//! [List::get], [List::first] and [List::last] return [Option::None] when there is no element. `xs[i]` traps instead.
 //!
 //! @author Erik Pförtner
 
@@ -77,7 +77,7 @@ script {
     /// method removes duplicates.
     ///
     /// `xs[0]` reads an element and traps with `XINI3004` when there is none at that position. [List::get] gives
-    /// [None] instead. Negative positions do not count from the end; use [List::last].
+    /// [Option::None] instead. Negative positions do not count from the end; use [List::last].
     ///
     /// `for x in xs { }` walks the elements, and `for (i, x) in xs.enumerate() { }` their positions as well. The loop
     /// walks the list as it was at the start, even when its body changes the variable.
@@ -153,10 +153,10 @@ script {
         #[intrinsic]
         fn is_empty(self) -> bool;
 
-        /// Returns the element at position `i`, or [None] when the list has no such position.
+        /// Returns the element at position `i`, or [Option::None] when the list has no such position.
         ///
-        /// Use `xs[i]` when a missing position is a mistake: it traps where `get` gives [None]. A negative position
-        /// gives `None` too.
+        /// Use `xs[i]` when a missing position is a mistake: it traps where `get` gives [Option::None]. A negative
+        /// position gives `None` too.
         ///
         /// Cost: steps 1; allocation 1 + fields.
         ///
@@ -171,12 +171,12 @@ script {
         /// ```
         ///
         /// @param i the position, counted from `0`
-        /// @return the element, or [None] when `i` is negative or not below the length
+        /// @return the element, or [Option::None] when `i` is negative or not below the length
         /// @see List::first
         #[intrinsic]
         fn get(self, i: int) -> T?;
 
-        /// Returns the first element, or [None] when the list is empty.
+        /// Returns the first element, or [Option::None] when the list is empty.
         ///
         /// Cost: steps 1; allocation 1 + fields.
         ///
@@ -189,11 +189,11 @@ script {
         /// main = ${ self.ports.first().unwrap_or(0) } # 80
         /// ```
         ///
-        /// @return the first element, or [None]
+        /// @return the first element, or [Option::None]
         #[intrinsic]
         fn first(self) -> T?;
 
-        /// Returns the last element, or [None] when the list is empty.
+        /// Returns the last element, or [Option::None] when the list is empty.
         ///
         /// Cost: steps 1; allocation 1 + fields.
         ///
@@ -206,7 +206,7 @@ script {
         /// spare = ${ self.ports.last().unwrap_or(0) } # 443
         /// ```
         ///
-        /// @return the last element, or [None]
+        /// @return the last element, or [Option::None]
         #[intrinsic]
         fn last(self) -> T?;
 
@@ -231,7 +231,7 @@ script {
         #[intrinsic]
         fn contains(self, x: T) -> bool where T: equal;
 
-        /// Returns the position of the first element that equals `x`, or [None] when there is none.
+        /// Returns the position of the first element that equals `x`, or [Option::None] when there is none.
         ///
         /// Elements are compared with `==`, as [List::contains] compares them.
         ///
@@ -247,13 +247,13 @@ script {
         /// ```
         ///
         /// @param x the value to look for
-        /// @return the position, counted from `0`, or [None]
+        /// @return the position, counted from `0`, or [Option::None]
         /// @see List::contains
         /// @see List::find
         #[intrinsic]
         fn index_of(self, x: T) -> int? where T: equal;
 
-        /// Returns the first element for which `p` is `true`, or [None] when there is none.
+        /// Returns the first element for which `p` is `true`, or [Option::None] when there is none.
         ///
         /// Calls `p` for the elements in order and stops at the first match.
         ///
@@ -269,7 +269,7 @@ script {
         /// ```
         ///
         /// @param p the condition
-        /// @return the first matching element, or [None]
+        /// @return the first matching element, or [Option::None]
         /// @see List::filter
         /// @see List::index_of
         #[intrinsic]
@@ -629,7 +629,7 @@ script {
         #[intrinsic]
         fn product(self) -> T where T: numeric;
 
-        /// Returns the smallest element, or [None] when the list is empty.
+        /// Returns the smallest element, or [Option::None] when the list is empty.
         ///
         /// On floats a `NaN` element gives `NaN`, as the function [min()] does.
         ///
@@ -644,11 +644,11 @@ script {
         /// low = ${ self.ports.min().unwrap_or(0) } # 80
         /// ```
         ///
-        /// @return the smallest element, or [None]
+        /// @return the smallest element, or [Option::None]
         #[intrinsic]
         fn min(self) -> T? where T: ord;
 
-        /// Returns the largest element, or [None] when the list is empty.
+        /// Returns the largest element, or [Option::None] when the list is empty.
         ///
         /// On floats a `NaN` element gives `NaN`, as the function [max()] does.
         ///
@@ -663,7 +663,7 @@ script {
         /// high = ${ self.ports.max().unwrap_or(0) } # 443
         /// ```
         ///
-        /// @return the largest element, or [None]
+        /// @return the largest element, or [Option::None]
         #[intrinsic]
         fn max(self) -> T? where T: ord;
 
@@ -770,9 +770,9 @@ script {
 //! variable must be declared `let mut`; a copy taken before stays as it was. Every other method leaves the map as it
 //! is.
 //!
-//! [Map::get] returns [None] for a missing key, while `m[k]` traps. [Map::keys], [Map::values] and [Map::entries] turn
-//! a map into a list, which has the methods for sorting and searching. [Map::merge] lays one map over another, such as
-//! own settings over defaults.
+//! [Map::get] returns [Option::None] for a missing key, while `m[k]` traps. [Map::keys], [Map::values] and
+//! [Map::entries] turn a map into a list, which has the methods for sorting and searching. [Map::merge] lays one map
+//! over another, such as own settings over defaults.
 //!
 //! @author Erik Pförtner
 
@@ -792,9 +792,9 @@ script {
     ///
     /// Keys are compared exactly, so `"web"` and `"Web"` are two keys.
     ///
-    /// `m["web"]` reads a value and traps with `XINI3005` when the key is missing. [Map::get] gives [None] instead,
-    /// and `m.get("web") ?? 10` puts a default in its place. In a `let mut` variable `m["web"] = 5` sets a value or
-    /// adds the key.
+    /// `m["web"]` reads a value and traps with `XINI3005` when the key is missing. [Map::get] gives [Option::None]
+    /// instead, and `m.get("web") ?? 10` puts a default in its place. In a `let mut` variable `m["web"] = 5` sets a
+    /// value or adds the key.
     ///
     /// `for (k, v) in m { }` walks the entries in their order. A new value leaves a key at its place; a key that was
     /// removed and added again comes last. For another order sort the keys: `m.keys().sorted()`.
@@ -867,9 +867,9 @@ script {
         #[intrinsic]
         fn is_empty(self) -> bool;
 
-        /// Returns the value of the key `k`, or [None] when the map has no such key.
+        /// Returns the value of the key `k`, or [Option::None] when the map has no such key.
         ///
-        /// Use `m[k]` when a missing key is a mistake: it traps where `get` gives [None].
+        /// Use `m[k]` when a missing key is a mistake: it traps where `get` gives [Option::None].
         ///
         /// Cost: steps 1 + elements or UTF-16 units walked; allocation 1 + fields.
         ///
@@ -882,7 +882,7 @@ script {
         /// ```
         ///
         /// @param k the key
-        /// @return the value, or [None]
+        /// @return the value, or [Option::None]
         /// @see Map::contains_key
         #[intrinsic]
         fn get(self, k: K) -> V?;

@@ -259,7 +259,7 @@ script {
         #[intrinsic]
         fn to<R: u32>(self) -> R;
 
-        /// Returns the number of the character in Unicode, as [char::to] does. It is never [None].
+        /// Returns the number of the character in Unicode, as [char::to] does. It is never [Option::None].
         ///
         /// Cost: steps 1; allocation 1 + fields.
         ///
@@ -357,8 +357,8 @@ script {
 //! [List::join] take a text apart and put it together again, [string::trim] removes blanks at its ends, and
 //! [string::parse] reads a number or another value out of it.
 //!
-//! [string::char_at] and [string::find] return [None] when there is nothing to return, and [string::substring] traps
-//! with `XINI3004` on a position outside the text.
+//! [string::char_at] and [string::find] return [Option::None] when there is nothing to return, and [string::substring]
+//! traps with `XINI3004` on a position outside the text.
 //!
 //! @author Erik Pförtner
 
@@ -463,9 +463,9 @@ script {
         #[intrinsic]
         fn is_empty(self) -> bool;
 
-        /// Returns the character at position `i`, or [None] when the text has no such position.
+        /// Returns the character at position `i`, or [Option::None] when the text has no such position.
         ///
-        /// A negative position gives [None]; it does not count from the end.
+        /// A negative position gives [Option::None]; it does not count from the end.
         ///
         /// Cost: steps 1 + elements or UTF-16 units walked; allocation 1 + fields.
         ///
@@ -479,7 +479,7 @@ script {
         /// ```
         ///
         /// @param i the position, counted from `0`
-        /// @return the character, or [None]
+        /// @return the character, or [Option::None]
         /// @see string::chars
         #[intrinsic]
         fn char_at(self, i: int) -> char?;
@@ -583,7 +583,7 @@ script {
         #[intrinsic]
         fn ends_with(self, s: string) -> bool;
 
-        /// Returns the position at which `s` occurs first, or [None] when it does not occur.
+        /// Returns the position at which `s` occurs first, or [Option::None] when it does not occur.
         ///
         /// `""` is found at position `0`.
         ///
@@ -599,7 +599,7 @@ script {
         /// ```
         ///
         /// @param s the text to look for
-        /// @return the position, counted from `0`, or [None]
+        /// @return the position, counted from `0`, or [Option::None]
         /// @see string::contains
         #[intrinsic]
         fn find(self, s: string) -> int?;
@@ -859,8 +859,8 @@ script {
         ///
         /// `R` is an integer type, [float], [double], [bool], [char], [duration], [size] or a quantity type. The text
         /// must be written as a file would write it for a key of that type, a character without quotes. Nothing is
-        /// trimmed or repaired, and a number outside the range of `R` gives [Err]. So does a text of more than 4096
-        /// UTF-16 units.
+        /// trimmed or repaired, and a number outside the range of `R` gives [Result::Err]. So does a text of more than
+        /// 4096 UTF-16 units.
         ///
         /// Cost: steps 1 + elements or UTF-16 units walked; allocation 2 + UTF-16 length of an error.
         ///
@@ -873,7 +873,7 @@ script {
         /// result = ${ self.s.parse<int>().unwrap_or(0) } # 8080
         /// ```
         ///
-        /// @return [Ok] with the value, or [Err] with the reason
+        /// @return [Result::Ok] with the value, or [Result::Err] with the reason
         #[intrinsic]
         fn parse<R: parsable>(self) -> Result<R, string>;
     }

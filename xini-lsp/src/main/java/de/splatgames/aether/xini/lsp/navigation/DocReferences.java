@@ -16,7 +16,6 @@
 
 package de.splatgames.aether.xini.lsp.navigation;
 
-import de.splatgames.aether.nodes.analysis.Resolution;
 import de.splatgames.aether.nodes.ide.highlight.HighlightKind;
 import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
 import de.splatgames.aether.nodes.source.ResourceId;
@@ -93,6 +92,12 @@ final class DocReferences {
      * Steps between two cancellation polls.
      */
     private static final int POLL_INTERVAL = 1_024;
+
+    /**
+     * Greatest number of characters of a name that is looked up. The text of a {@code @see} can be of any length, and
+     * each {@code ::} of a name is one level of the lookup.
+     */
+    private static final int MAX_NAME = 1_024;
 
     /**
      * Number of characters of a documentation mark.
@@ -281,11 +286,7 @@ final class DocReferences {
         }
         final Near near = references.near(name == null ? null : references.declaration(name));
         return written -> {
-            int end = 0;
-            while (end < written.length() && "<(".indexOf(written.charAt(end)) < 0) {
-                end++;
-            }
-            final List<Site> sites = references.resolve(near, written.substring(0, end), 0,
+            final List<Site> sites = references.resolve(near, path(written), 0,
                     StrangerMarkdown.Mention.Form.BRACKETS);
             if (sites.isEmpty()) {
                 return null;
@@ -295,6 +296,21 @@ final class DocReferences {
             return targets.isEmpty() ? null
                     : DeclarationLinks.address(load.context(), targets.getFirst().focus());
         };
+    }
+
+    /**
+     * Takes the arguments and parentheses from a name, as in {@code take()}.
+     *
+     * @param written the name as written
+     * @return the part that names the declaration
+     */
+    @NotNull
+    private static String path(@NotNull final String written) {
+        int end = 0;
+        while (end < written.length() && "<(".indexOf(written.charAt(end)) < 0) {
+            end++;
+        }
+        return written.substring(0, end);
     }
 
     /**
@@ -379,7 +395,7 @@ final class DocReferences {
                 line++;
             }
             final int start = comment.offsets.get(line) + range.start() - comment.lines.get(line);
-            final String name = text.substring(range.start(), range.end());
+            final String name = path(text.substring(range.start(), range.end()));
             found.add(new Mention(this.span(start, start + name.length()), name, mention.form(),
                     this.resolve(near, name, start, mention.form())));
         }
@@ -475,6 +491,9 @@ final class DocReferences {
     @NotNull
     private @Unmodifiable List<Site> resolve(@NotNull final Near near, @NotNull final String name, final int start,
                                              @NotNull final StrangerMarkdown.Mention.Form form) {
+        if (name.length() > MAX_NAME) {
+            return List.of();
+        }
         final int separator = name.lastIndexOf("::");
         if (separator >= 0) {
             return this.member(name.substring(0, separator), name.substring(separator + 2), start);
@@ -598,25 +617,7 @@ final class DocReferences {
      */
     @Nullable
     private XiniSymbol.Item item(@NotNull final String name, @NotNull final XiniNamespace namespace) {
-        return found(this.scopes.resolve(this.file, name, namespace));
-    }
-
-    /**
-     * Takes the item from the result of a lookup.
-     *
-     * @param lookup the result
-     * @return the item, or {@code null} when the lookup found none
-     */
-    @Nullable
-    private static XiniSymbol.Item found(@NotNull final ScriptScopes.Lookup lookup) {
-        if (!(lookup.resolution() instanceof final Resolution.Found<XiniSymbol> found)) {
-            return null;
-        }
-        return switch (found.symbol()) {
-            case final XiniSymbol.Item item -> item;
-            case final XiniSymbol.Import imported -> imported.target();
-            default -> null;
-        };
+        return this.scopes.resolve(this.file, name, namespace).item();
     }
 
     /**
@@ -716,8 +717,8 @@ final class DocReferences {
             return null;
         }
         for (final XiniNamespace namespace : List.of(XiniNamespace.TYPE, XiniNamespace.VALUE)) {
-            final XiniSymbol.Item item = found(this.scopes.resolveQualifiedWithoutSuggestions(this.file,
-                    ModuleName.of(module), name, namespace));
+            final XiniSymbol.Item item = this.scopes.resolveQualifiedWithoutSuggestions(this.file,
+                    ModuleName.of(module), name, namespace).item();
             if (item != null) {
                 return this.use(item, null, span);
             }

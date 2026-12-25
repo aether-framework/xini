@@ -52,16 +52,17 @@ final class PreludeOutcomeTexts {
 #module xini.prelude
 //! Values that may be missing.
 //!
-//! `T?` is the type of such a value: [Some] holds one, [None] does not. [Option::unwrap] and [Option::expect] trap
-//! with `XINI3007` when the value is missing. [Option::unwrap_or], `??` and `match` handle both cases.
+//! `T?` is the type of such a value: [Option::Some] holds one, [Option::None] does not. [Option::unwrap] and
+//! [Option::expect] trap with `XINI3007` when the value is missing. [Option::unwrap_or], `??` and `match` handle both
+//! cases.
 //!
-//! [Option::map] and [Option::and_then] go on with a value that is there and pass [None] through. [Option::ok_or]
-//! turns the optional into a [Result] with a reason.
+//! [Option::map] and [Option::and_then] go on with a value that is there and pass [Option::None] through.
+//! [Option::ok_or] turns the optional into a [Result] with a reason.
 //!
 //! @author Erik Pförtner
 
 script {
-    /// A value that may be missing, written `T?`: `Some(x)` holds one, [None] does not.
+    /// A value that may be missing, written `T?`: `Some(x)` holds one, [Option::None] does not.
     ///
     /// XINI has no `null`. A value that may be missing says so in its type, and `int?` does not fit where an [int] is
     /// expected. So the check of a script finds the place where a missing value was forgotten, before anything runs.
@@ -69,8 +70,8 @@ script {
     /// `T?` is the only way to write the type; `Option<T>` is not accepted in a file or in a script.
     ///
     /// In a file `port: int? = 80` has a value. `port: int?` has none. Leave out the `=` as well: `port: int? =` is
-    /// an error, and for a `string?` it is the empty text. The word [None] belongs to scripts: in a file it is an
-    /// error for an `int?` and an ordinary text for a `string?`.
+    /// an error, and for a `string?` it is the empty text. The word [Option::None] belongs to scripts: in a file it is
+    /// an error for an `int?` and an ordinary text for a `string?`.
     ///
     /// A script does not wrap a value by itself: write `Some(5)`. Methods such as [List::first], [Map::get] and
     /// [string::find] return an optional.
@@ -80,11 +81,11 @@ script {
     /// - `o ?? 10` gives a default, which is computed only when the value is missing.
     /// - `o.unwrap_or(10)` does the same, but always computes the default.
     /// - `if let Some(p) = o { }` runs its block only for a value.
-    /// - `match o { Some(p) => p, None => 0 }` handles both cases, and forgetting [None] is an error.
-    /// - `o?` takes the value, or ends the function with [None]. The function must return an optional itself.
+    /// - `match o { Some(p) => p, None => 0 }` handles both cases, and forgetting [Option::None] is an error.
+    /// - `o?` takes the value, or ends the function with [Option::None]. The function must return an optional itself.
     /// - `o.unwrap()` traps with `XINI3007` when the value is missing.
     ///
-    /// `==` compares two optionals: [None] equals `None`, and `Some(1)` equals `Some(1)`. There is no `<`. An
+    /// `==` compares two optionals: [Option::None] equals `None`, and `Some(1)` equals `Some(1)`. There is no `<`. An
     /// optional of an optional is written `(int?)?`, in scripts only.
     ///
     /// Take a [Result] when the reader must learn why there is no value.
@@ -133,7 +134,7 @@ script {
         /// result = ${ self.ports.first().is_some() } # true
         /// ```
         ///
-        /// @return `true` for [Some]
+        /// @return `true` for [Option::Some]
         /// @see Option::is_none
         #[intrinsic]
         fn is_some(self) -> bool;
@@ -151,12 +152,13 @@ script {
         /// result = ${ self.ports.get(5).is_none() } # true
         /// ```
         ///
-        /// @return `true` for [None]
+        /// @return `true` for [Option::None]
         /// @see Option::is_some
         #[intrinsic]
         fn is_none(self) -> bool;
 
-        /// Calls `f` with the value and returns the result as an optional. [None] stays `None`, and `f` is not called.
+        /// Calls `f` with the value and returns the result as an optional. [Option::None] stays `None`, and `f` is not
+        /// called.
         ///
         /// Cost: steps 1 + function call; allocation 1 + fields.
         ///
@@ -170,12 +172,13 @@ script {
         /// ```
         ///
         /// @param f gives the new value for the old one
-        /// @return the new value, or [None]
+        /// @return the new value, or [Option::None]
         /// @see Option::and_then
         #[intrinsic]
         fn map<U>(self, f: fn(T) -> U) -> U?;
 
-        /// Calls `f` with the value, where `f` may find nothing itself. [None] stays `None`, and `f` is not called.
+        /// Calls `f` with the value, where `f` may find nothing itself. [Option::None] stays `None`, and `f` is not
+        /// called.
         ///
         /// Use [Option::map] when `f` always has a result.
         ///
@@ -191,7 +194,7 @@ script {
         /// ```
         ///
         /// @param f gives an optional value for the old one
-        /// @return the result of `f`, or [None]
+        /// @return the result of `f`, or [Option::None]
         /// @see Option::map
         #[intrinsic]
         fn and_then<U>(self, f: fn(T) -> U?) -> U?;
@@ -216,7 +219,7 @@ script {
         #[intrinsic]
         fn unwrap_or(self, d: T) -> T;
 
-        /// Returns the value as [Ok], or `Err(e)` when it is missing.
+        /// Returns the value as [Result::Ok], or `Err(e)` when it is missing.
         ///
         /// `e` is computed in every case.
         ///
@@ -232,7 +235,7 @@ script {
         /// ```
         ///
         /// @param e the error for a missing value
-        /// @return [Ok] with the value, or `Err(e)`
+        /// @return [Result::Ok] with the value, or `Err(e)`
         /// @see Result
         #[intrinsic]
         fn ok_or<U>(self, e: U) -> Result<T, U>;
@@ -297,7 +300,7 @@ script {
 #module xini.prelude
 //! The outcome of an operation that can fail.
 //!
-//! [Ok] holds the value, [Err] says what went wrong; [string::parse] returns one. [Result::unwrap] and
+//! [Result::Ok] holds the value, [Result::Err] says what went wrong; [string::parse] returns one. [Result::unwrap] and
 //! [Result::expect] trap with `XINI3007` on an `Err`. [Result::unwrap_or], `??` and `match` handle both cases.
 //!
 //! [Result::map] and [Result::and_then] go on after a success, [Result::map_err] rewrites the error, and [Result::ok]
@@ -330,7 +333,7 @@ script {
     /// result leaves the decision to the caller, who may take a default. When the reason does not matter, an optional
     /// is enough; see [Option].
     ///
-    /// Two results are equal when both are [Ok] or both are [Err] and their contents are equal.
+    /// Two results are equal when both are [Result::Ok] or both are [Result::Err] and their contents are equal.
     ///
     /// ```xini
     /// #xini 1
@@ -370,7 +373,7 @@ script {
         /// result = ${ self.s.parse<int>().is_ok() } # true
         /// ```
         ///
-        /// @return `true` for [Ok]
+        /// @return `true` for [Result::Ok]
         /// @see Result::is_err
         #[intrinsic]
         fn is_ok(self) -> bool;
@@ -388,12 +391,13 @@ script {
         /// result = ${ self.s.parse<int>().is_err() } # true
         /// ```
         ///
-        /// @return `true` for [Err]
+        /// @return `true` for [Result::Err]
         /// @see Result::is_ok
         #[intrinsic]
         fn is_err(self) -> bool;
 
-        /// Calls `f` with the result and returns the new one as [Ok]. An [Err] stays as it is, and `f` is not called.
+        /// Calls `f` with the result and returns the new one as [Result::Ok]. An [Result::Err] stays as it is, and `f`
+        /// is not called.
         ///
         /// Cost: steps 1 + function call; allocation 1 + fields.
         ///
@@ -407,13 +411,14 @@ script {
         /// ```
         ///
         /// @param f gives the new result for the old one
-        /// @return [Ok] with the new result, or the error
+        /// @return [Result::Ok] with the new result, or the error
         /// @see Result::map_err
         /// @see Result::and_then
         #[intrinsic]
         fn map<U>(self, f: fn(T) -> U) -> Result<U, E>;
 
-        /// Calls `f` with the error and returns the new one as [Err]. An [Ok] stays as it is, and `f` is not called.
+        /// Calls `f` with the error and returns the new one as [Result::Err]. An [Result::Ok] stays as it is, and `f`
+        /// is not called.
         ///
         /// Cost: steps 1 + function call; allocation 1 + fields.
         ///
@@ -427,12 +432,13 @@ script {
         /// ```
         ///
         /// @param f gives the new error for the old one
-        /// @return the result, or [Err] with the new error
+        /// @return the result, or [Result::Err] with the new error
         /// @see Result::map
         #[intrinsic]
         fn map_err<U>(self, f: fn(E) -> U) -> Result<T, U>;
 
-        /// Calls `f` with the result, where `f` may fail itself. An [Err] stays as it is, and `f` is not called.
+        /// Calls `f` with the result, where `f` may fail itself. An [Result::Err] stays as it is, and `f` is not
+        /// called.
         ///
         /// Cost: steps 1 + function call; allocation 0.
         ///
@@ -484,7 +490,7 @@ script {
         /// result = ${ self.s.parse<int>().ok().is_some() } # true
         /// ```
         ///
-        /// @return [Some] with the result, or [None]
+        /// @return [Option::Some] with the result, or [Option::None]
         /// @see Option
         #[intrinsic]
         fn ok(self) -> T?;

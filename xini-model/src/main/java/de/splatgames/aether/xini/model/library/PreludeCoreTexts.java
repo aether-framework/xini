@@ -61,9 +61,9 @@ final class PreludeCoreTexts {
 script {
     /// What every value has, whatever its type.
     ///
-    /// Its two methods, [to_string] and [type_name], can be called on numbers and texts as well as on lists, maps,
-    /// structs and enums. They are meant for messages and for finding a mistake. They need a file that begins with
-    /// `#xini 1.1`.
+    /// Its two methods, [Any::to_string] and [Any::type_name], can be called on numbers and texts as well as on lists,
+    /// maps, structs and enums. They are meant for messages and for finding a mistake. They need a file that begins
+    /// with `#xini 1.1`.
     ///
     /// A method is looked up at the type of the value first and here last, so a type that has its own `to_string` keeps
     /// it.
@@ -103,7 +103,7 @@ script {
         /// A string template takes only values with a text form of their own. For a list or a map, call this method
         /// inside it: `"\\{hosts.to_string()}"`. A struct is refused there even when it declares a `to_string`; call \
 it.
-        /// An optional value shows whether it is there, as `Some(5)` or [None].
+        /// An optional value shows whether it is there, as `Some(5)` or [Option::None].
         ///
         /// Cost: steps 1 + values walked; allocation UTF-16 length of the result.
         ///

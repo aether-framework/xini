@@ -221,6 +221,17 @@ final class DocReferencesTest {
     }
 
     @Test
+    @DisplayName("a @see of very many parts stays text")
+    void longSee() {
+        final String text = "#xini 1.1\n/// @see " + "a::".repeat(100_000) + "a\nport = 80\n";
+        try (XiniAnalysis fixture = open(text)) {
+            final Hover hover = hover(fixture, text.indexOf("port ="));
+            assertThat(hover).isNotNull();
+            assertThat(hover.contents().value()).doesNotContain("](");
+        }
+    }
+
+    @Test
     @DisplayName("a file whose version has no documentation comments refers to nothing")
     void olderVersion() {
         final String text = "#xini 1\n/// See [b].\na = 1\nb = 2\n";

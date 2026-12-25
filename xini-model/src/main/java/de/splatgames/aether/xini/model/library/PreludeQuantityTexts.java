@@ -77,7 +77,7 @@ script {
     ///
     /// - `a + b`, `a - b`, `-a` and the remainder `a % b` are durations.
     /// - `a * n`, `n * a` and `a / n` are durations. A division drops what is smaller than a nanosecond.
-    /// - `a / b` is a [long]: how many times `b` fits into `a`.
+    /// - `a / b` is a [long] that says how many times `b` fits into `a`.
     ///
     /// An [int] from a key is first converted with `n.to<long>()`. There is no `a * 1.5`; write `a * 3 / 2`.
     ///
@@ -372,7 +372,7 @@ script {
     ///
     /// - `a + b`, `a - b` and the remainder `a % b` are sizes.
     /// - `a * n`, `n * a` and `a / n` are sizes. A division drops the part of a byte.
-    /// - `a / b` is a [long]: how many times `b` fits into `a`.
+    /// - `a / b` is a [long] that says how many times `b` fits into `a`.
     ///
     /// An [int] from a key is first converted with `n.to<long>()`. For 80 percent write `a * 80 / 100`, because a size
     /// is not multiplied by a fraction.

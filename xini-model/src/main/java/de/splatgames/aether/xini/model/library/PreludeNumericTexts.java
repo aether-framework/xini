@@ -150,8 +150,8 @@ script {
 //! XINI never converts a number on its own. The target type is written at the call: `n.to<long>()`.
 //!
 //! Begin with [numeric::to], which gives the same number or stops the script. The others say what happens to a number
-//! that does not fit: [numeric::try_to] gives [None], [numeric::saturating_to] the nearest limit of an integer type,
-//! [numeric::rounding_to] the nearest floating-point number, and [integer::wrapping_to] the low bits.
+//! that does not fit: [numeric::try_to] gives [Option::None], [numeric::saturating_to] the nearest limit of an integer
+//! type, [numeric::rounding_to] the nearest floating-point number, and [integer::wrapping_to] the low bits.
 //!
 //! They convert between the eight integer types, [float] and [double]. [bigint] and [decimal] take no part. A text
 //! becomes a number with [string::parse].
@@ -187,7 +187,7 @@ script {
         #[intrinsic]
         fn to<R: cast>(self) -> R;
 
-        /// Converts to another number type, or returns [None] where [numeric::to] would trap.
+        /// Converts to another number type, or returns [Option::None] where [numeric::to] would trap.
         ///
         /// Use it for a number that comes from outside and may be anything. [Option::unwrap_or] gives the replacement.
         ///
@@ -202,7 +202,7 @@ script {
         /// result = ${ self.n.try_to<u16>().is_none() } # true
         /// ```
         ///
-        /// @return the same number as a value of `R`, or [None]
+        /// @return the same number as a value of `R`, or [Option::None]
         /// @see numeric::to
         #[intrinsic]
         fn try_to<R: cast>(self) -> R?;
@@ -867,7 +867,7 @@ script {
 //! Arithmetic never mixes two of them; [numeric::to] converts from one to another. `+`, `-`, `*`, the prefix `-` and
 //! the division of the smallest signed value by `-1` trap with `XINI3001` when the result does not fit the type. `/`
 //! and `%` by `0` trap with `XINI3002`. `+%`, `-%` and `*%` wrap around, `+|`, `-|` and `*|` stop at the nearest limit,
-//! and neither traps. The methods whose names begin with `checked_` return [None] where an operator would trap.
+//! and neither traps. The methods whose names begin with `checked_` return [Option::None] where an operator would trap.
 //!
 //! `&`, `|` and `^` work on the bits, and `!` turns every bit over. A shift by a negative number of places, or by at
 //! least as many places as the type has bits, traps with `XINI3003`. It never traps for lost bits: they are dropped.
@@ -948,7 +948,7 @@ script {
     /// - `+`, `-`, `*` and the sign `-` before a value stop the script with `XINI3001`.
     /// - `+%`, `-%` and `*%` wrap around, so `int::MAX +% 1` is [integer::MIN].
     /// - `+|`, `-|` and `*|` stay at the nearest limit, [integer::MIN] or [integer::MAX].
-    /// - [integer::checked_add] and the other `checked_` methods return [None].
+    /// - [integer::checked_add] and the other `checked_` methods return [Option::None].
     ///
     /// `/` drops the fraction: `7 / 2` is `3` and `-7 / 2` is `-3`. `%` takes the sign of the left side, so `-7 % 3` is
     /// `-1`. [integer::div_floor] and [integer::rem_floor] round down. A division by `0` traps with `XINI3002`, and
@@ -965,7 +965,7 @@ script {
     /// left_over = ${ self.players % self.per_world } # 10
     /// ```
     ///
-    /// The product of two `int` values is an `int`, so convert before a multiplication that needs a [long]:
+    /// The product of two `int` values is an `int`, so convert before a multiplication that needs a [long].
     ///
     /// ```xini
     /// #xini 1
@@ -1314,7 +1314,7 @@ script {
         #[intrinsic]
         fn rem_floor(self, other: Self) -> Self;
 
-        /// Returns the sum, or [None] when it leaves the range of the type.
+        /// Returns the sum, or [Option::None] when it leaves the range of the type.
         ///
         /// Use `+|` to stay at the limit instead, and `+%` to wrap around.
         ///
@@ -1330,11 +1330,11 @@ script {
         /// ```
         ///
         /// @param other the number to add
-        /// @return the sum, or [None]
+        /// @return the sum, or [Option::None]
         #[intrinsic]
         fn checked_add(self, other: Self) -> Self?;
 
-        /// Returns the difference, or [None] when it leaves the range of the type.
+        /// Returns the difference, or [Option::None] when it leaves the range of the type.
         ///
         /// For an unsigned type this is the case whenever `other` is larger. Use `-|` to stop at `0` instead.
         ///
@@ -1350,11 +1350,11 @@ script {
         /// ```
         ///
         /// @param other the number to subtract
-        /// @return the difference, or [None]
+        /// @return the difference, or [Option::None]
         #[intrinsic]
         fn checked_sub(self, other: Self) -> Self?;
 
-        /// Returns the product, or [None] when it leaves the range of the type.
+        /// Returns the product, or [Option::None] when it leaves the range of the type.
         ///
         /// Use `*|` to stay at the limit instead, and `*%` to wrap around.
         ///
@@ -1370,12 +1370,12 @@ script {
         /// ```
         ///
         /// @param other the number to multiply by
-        /// @return the product, or [None]
+        /// @return the product, or [Option::None]
         #[intrinsic]
         fn checked_mul(self, other: Self) -> Self?;
 
-        /// Returns the quotient, rounded toward zero, or [None] when `other` is `0` or the quotient leaves the range
-        /// of the type.
+        /// Returns the quotient, rounded toward zero, or [Option::None] when `other` is `0` or the quotient leaves the
+        /// range of the type.
         ///
         /// The second case is only the smallest value of a signed type divided by `-1`.
         ///
@@ -1391,11 +1391,11 @@ script {
         /// ```
         ///
         /// @param other the divisor
-        /// @return the quotient, or [None]
+        /// @return the quotient, or [Option::None]
         #[intrinsic]
         fn checked_div(self, other: Self) -> Self?;
 
-        /// Returns the remainder, with the sign of the dividend, or [None] when `other` is `0`.
+        /// Returns the remainder, with the sign of the dividend, or [Option::None] when `other` is `0`.
         ///
         /// The smallest value of a signed type and `-1` give `0`, although their quotient does not fit.
         ///
@@ -1411,11 +1411,11 @@ script {
         /// ```
         ///
         /// @param other the divisor
-        /// @return the remainder, or [None]
+        /// @return the remainder, or [Option::None]
         #[intrinsic]
         fn checked_rem(self, other: Self) -> Self?;
 
-        /// Returns the number with the other sign, or [None] when the type cannot hold it.
+        /// Returns the number with the other sign, or [Option::None] when the type cannot hold it.
         ///
         /// For an unsigned type only `0` has a result.
         ///
@@ -1432,11 +1432,11 @@ script {
         /// result = ${ self.n.checked_neg().unwrap_or(0) } # -7
         /// ```
         ///
-        /// @return the negated number, or [None]
+        /// @return the negated number, or [Option::None]
         #[intrinsic]
         fn checked_neg(self) -> Self?;
 
-        /// Returns the value raised to the power `exp`, or [None] when the result leaves the range of the type.
+        /// Returns the value raised to the power `exp`, or [Option::None] when the result leaves the range of the type.
         ///
         /// The exponent `0` gives `1`, also for the value `0`.
         ///
@@ -1452,13 +1452,13 @@ script {
         /// ```
         ///
         /// @param exp the exponent
-        /// @return the power, or [None]
+        /// @return the power, or [Option::None]
         /// @see integer::pow
         #[intrinsic]
         fn checked_pow(self, exp: u32) -> Self?;
 
-        /// Returns the value with its bits moved `n` places to the left, or [None] when `n` is not smaller than the
-        /// number of bits.
+        /// Returns the value with its bits moved `n` places to the left, or [Option::None] when `n` is not smaller
+        /// than the number of bits.
         ///
         /// Bits that leave the type are lost.
         ///
@@ -1485,12 +1485,12 @@ script {
         /// ```
         ///
         /// @param n the number of places
-        /// @return the moved value, or [None]
+        /// @return the moved value, or [Option::None]
         #[intrinsic]
         fn checked_shl(self, n: u32) -> Self?;
 
-        /// Returns the value with its bits moved `n` places to the right, or [None] when `n` is not smaller than the
-        /// number of bits.
+        /// Returns the value with its bits moved `n` places to the right, or [Option::None] when `n` is not smaller
+        /// than the number of bits.
         ///
         /// A signed type keeps its sign.
         ///
@@ -1510,7 +1510,7 @@ script {
         /// ```
         ///
         /// @param n the number of places
-        /// @return the moved value, or [None]
+        /// @return the moved value, or [Option::None]
         #[intrinsic]
         fn checked_shr(self, n: u32) -> Self?;
 

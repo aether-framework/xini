@@ -96,6 +96,12 @@ final class LibrarySourceTreeTest {
     private static final Pattern DECLARATION =
             Pattern.compile("(?m)^ +(?:pub )?(?:fn|type|enum|const) ([A-Za-z_][A-Za-z0-9_]*)");
 
+    /**
+     * The address of a link.
+     */
+    @NotNull
+    private static final Pattern ADDRESS = Pattern.compile("]\\(<[^>\n]*+>\\)");
+
     @Test
     @DisplayName("every file of the real tree looks like the shipped text and has no diagnostic")
     void realTreeIsClean() throws IOException {
@@ -124,8 +130,10 @@ final class LibrarySourceTreeTest {
                         .isEqualTo(right.folding(shipped.file(), Cancellation.NONE));
                 final Matcher names = DECLARATION.matcher(text);
                 while (names.find()) {
-                    assertThat(hover(source, names.start(1))).as(relative + ' ' + names.group(1)).isNotNull()
-                            .isEqualTo(hover(shipped, names.start(1)));
+                    assertThat(hover(source, names.start(1))).as(relative + ' ' + names.group(1)).isNotNull();
+                    // a link leads into the tree here and into the shipped text there
+                    assertThat(ADDRESS.matcher(hover(source, names.start(1))).replaceAll("]()")).as(relative)
+                            .isEqualTo(ADDRESS.matcher(hover(shipped, names.start(1))).replaceAll("]()"));
                 }
             }
         }
@@ -205,7 +213,7 @@ final class LibrarySourceTreeTest {
 
                     ---
 
-                    Says `Any::hello`.
+                    Says [`Any::hello`](<file:///w/lib/prelude/core/any.xini#L48,12>).
 
                     *Since XINI 1.1*""");
             assertThat(target(fixture, any, "[Any::hello", 7, any))
