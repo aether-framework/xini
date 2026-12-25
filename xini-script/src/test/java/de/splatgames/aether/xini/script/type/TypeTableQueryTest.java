@@ -221,6 +221,29 @@ class TypeTableQueryTest {
     }
 
     @Test
+    @DisplayName("an unknown type names only a type that a change of the name is offered for")
+    void unknownTypeSuggestsWhatItOffers() {
+        final ScriptLoads.Load load = ScriptLoads.load("app.xini", """
+                #xini 1
+                #scripts allow
+                script {
+                  struct Q { p: P }
+                  struct Point { x: int }
+                  struct Line { from: Piont }
+                }
+                """);
+        load.evaluator().get(XiniScriptQueries.TYPE_TABLE, load.key());
+        final var unknown = load.evaluator().accumulated(XiniScriptQueries.TYPE_TABLE, load.key(),
+                        Accumulator.DIAGNOSTICS).stream()
+                .filter(diagnostic -> diagnostic.code().id().equals("XINI2202")).toList();
+
+        assertThat(unknown).extracting(diagnostic -> diagnostic.message().toPlainString() + " | "
+                        + diagnostic.notes().stream().map(note -> note.message().toPlainString()).toList() + " | "
+                        + diagnostic.suggestions().size())
+                .containsExactly("unknown type `P` | [] | 0", "unknown type `Piont` | [did you mean `Point`?] | 1");
+    }
+
+    @Test
     @DisplayName("inherent methods may use private helper types on public owners")
     void permitsPrivateTypesInInherentMethodSignatures() {
         final ScriptLoads.Load load = ScriptLoads.load("app.xini", """

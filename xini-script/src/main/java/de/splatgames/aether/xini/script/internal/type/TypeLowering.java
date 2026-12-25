@@ -43,7 +43,6 @@ import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.PreludeNames;
 import de.splatgames.aether.xini.script.type.TypeNames;
-import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.script.type.FunctionTypeView;
 import de.splatgames.aether.xini.syntax.view.script.type.NamedTypeView;
@@ -430,9 +429,9 @@ final class TypeLowering {
         Repair repair = module == null && !this.masked
                 ? ModuleHints.importOf(this.scopes, this.file, span, need(name), this.useSite, List::of) : null;
         if (repair == null && !suggestions.isEmpty()) {
-            final List<String> names = suggestions.stream().map(symbol -> symbol.name().text()).toList();
-            repair = new Repair(NearNames.question(names.getFirst()), TextFixes.changes(
-                    Objects.requireNonNull(view.nameToken(), "nameToken").span(), NearNames.nearest(name, names)));
+            // the question and the changes name the same types: none that no change is offered for
+            repair = NearNames.closest(Objects.requireNonNull(view.nameToken(), "nameToken").span(), name,
+                    suggestions.stream().map(symbol -> symbol.name().text()).toList());
         }
         this.unknownType(span, name, repair);
         return CheckType.ERROR;

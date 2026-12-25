@@ -1,1 +1,2 @@
 error XINI2204 mem:/input.xini:6:19-6:24
+  help: a `pub` signature needs `pub` types; add `pub` to `Lives`

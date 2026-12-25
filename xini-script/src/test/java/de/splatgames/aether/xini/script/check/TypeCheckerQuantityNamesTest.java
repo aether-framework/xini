@@ -293,7 +293,8 @@ class TypeCheckerQuantityNamesTest {
     @DisplayName("pub-signature-private: a public signature that names a private quantity type")
     void publicSignature() {
         assertThat(reported("unit Lives { life = 1 }\nscript { pub fn f() -> Lives = f(); }\n",
-                XiniScriptQueries.TYPE_TABLE)).containsExactly("XINI2204 `Lives` is private to `app.main` @ Lives");
+                XiniScriptQueries.TYPE_TABLE)).containsExactly("XINI2204 `Lives` is private to `app.main` @ Lives"
+                + " | a `pub` signature needs `pub` types; add `pub` to `Lives`");
     }
 
     @Test
