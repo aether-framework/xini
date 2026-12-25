@@ -491,6 +491,50 @@ cost: int = ${ cost(2) }
 ---
 error XINI2100 9:9
 ===
+var-with-a-tuple
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn f() -> int {
+        var (x, b) = (1, 2);
+        x + b
+    }
+}
+---
+error XINI2106 5:9
+===
+var-mut
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn f() -> int {
+        var mut n = 1;
+        n += 1;
+        n
+    }
+}
+---
+error XINI2106 5:9
+===
+val-that-changes
+:error
+===
+#xini 1
+#scripts allow
+script {
+    fn f() -> int {
+        val n = 1;
+        n += 1;
+        n
+    }
+}
+---
+error XINI2106 5:9
+===
 words-that-stay-names
 :ok
 ===

@@ -357,7 +357,7 @@ change what is marked experimental; each such change is listed here with the ste
   `void`, `class` and `interface` with a body, `short x = 4;` and the other words of `XINI2106`. New there are
   `function`, `def` and `func` for `fn`, `elif` for `else if`, and `switch` for `match`, and `int x = 4;` asks for
   `let`. The message no longer repeats its help. *Alt+Enter* writes the XINI word, and the title says `let mut` for a
-  variable that changes later.
+  variable that changes later. `var (x, y) = (1, 2);` and `var mut n = 1;` are one error as well.
 - The editors showed a mistake of an included file twice while the including file was open, once with a second
   "is included from here".
 

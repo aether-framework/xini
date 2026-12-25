@@ -74,7 +74,7 @@ final class BlockRules extends ParserBase<XiniKind> {
             XiniKind.IDENT);
 
     /**
-     * Words of other languages that declare a variable; the first one declares one that can change.
+     * Words of other languages that declare a variable.
      *
      * @since 0.2.0
      */
@@ -262,11 +262,26 @@ final class BlockRules extends ParserBase<XiniKind> {
     /**
      * Reports whether a variable is declared with the word of another language.
      *
-     * @return {@code true} for {@code var} or {@code val} in front of a name
+     * @return {@code true} for {@code var} or {@code val} in front of a name, of {@code mut} or of a tuple of names
      * @since 0.2.0
      */
     private boolean startsBorrowedLet() {
-        return this.context.wordAt(this.parser().currentIndex(), BORROWED_LET) != null && this.context.beforeName();
+        final int word = this.parser().currentIndex();
+        final int next = this.context.next(word);
+        if (this.context.wordAt(word, BORROWED_LET) == null || this.context.startsLine(next)) {
+            return false;
+        }
+        return switch (this.context.kindAt(next)) {
+            case IDENT, MUT, UNDERSCORE -> true;
+            case L_PAREN -> {
+                if (this.context.closer(next) < 0) {
+                    yield false;
+                }
+                final XiniKind behind = this.context.kindAt(this.context.after(next));
+                yield behind == XiniKind.EQUALS || behind == XiniKind.COLON;
+            }
+            default -> false;
+        };
     }
 
     /**
@@ -308,14 +323,23 @@ final class BlockRules extends ParserBase<XiniKind> {
 
     /**
      * Parses one {@code let} statement, also one that begins with {@code var} or {@code val}.
+     *
+     * <p>{@code var} and {@code val} in front of a name are read as {@code let mut}, so that a later assignment is no
+     * second error. In front of anything else they are read as {@code let}, because {@code mut} stands before a single
+     * name only.
      */
     private void letStatement() {
         final Marker binding = this.open();
-        final String borrowed = this.context.wordAt(this.parser().currentIndex(), BORROWED_LET);
+        final int word = this.parser().currentIndex();
+        final String borrowed = this.context.wordAt(word, BORROWED_LET);
         if (borrowed != null) {
-            this.context.borrowedWord(borrowed, borrowed.equals("var") ? XiniKind.MUT : XiniKind.LET);
-            this.patterns.pattern();
-        } else if (this.letKeyword()) {
+            final boolean named = this.context.kindAt(this.context.next(word)) == XiniKind.IDENT;
+            this.context.borrowedWord(borrowed, named ? XiniKind.MUT : XiniKind.LET);
+        } else {
+            this.bump();
+        }
+        if (this.context.kind() == XiniKind.MUT) {
+            this.bump();
             if (this.context.kind() == XiniKind.IDENT) {
                 final Marker pattern = this.open();
                 this.context.usedName();
@@ -339,21 +363,6 @@ final class BlockRules extends ParserBase<XiniKind> {
         this.expressions.expression();
         this.statementSemicolon();
         this.complete(binding, XiniKind.LET_STMT);
-    }
-
-    /**
-     * Consumes {@code let} and a {@code mut} behind it.
-     *
-     * @return whether the variable is mutable
-     * @since 0.2.0
-     */
-    private boolean letKeyword() {
-        this.bump();
-        if (this.context.kind() != XiniKind.MUT) {
-            return false;
-        }
-        this.bump();
-        return true;
     }
 
     /**

@@ -56,6 +56,10 @@ final class BorrowedWordsTest {
             { let port = ^new Port(80); port }                 ~ new       ~ CALL_EXPR@
             { let port = ^new Port { number: 80 }; port }      ~ new       ~ STRUCT_EXPR@
             { let four = ^unsafe { 4 }; four }                 ~ unsafe    ~ BLOCK_EXPR@
+            { ^var (x, y) = (1, 2); x + y }                    ~ var       ~ TUPLE_PATTERN@
+            { ^var (x, y): (int, int) = (1, 2); x + y }        ~ var       ~ TUPLE_PATTERN@
+            { ^var mut n = 1; n += 1; n }                      ~ var       ~ LET_STMT@
+            { ^val mut n = 1; n += 1; n }                      ~ val       ~ LET_STMT@
             """)
     @DisplayName("a borrowed word is one error, and what it means stands in the tree")
     void reportsTheWordAlone(@NotNull final String marked, @NotNull final String word, @NotNull final String node) {
