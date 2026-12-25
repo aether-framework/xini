@@ -2,7 +2,7 @@
 #module xini.prelude
 //! Single characters.
 //!
-//! A `char` is one Unicode character. A text literal of one character, such as `"a"`, becomes a `char` where one is
+//! A [char] is one Unicode character. A text literal of one character, such as `"a"`, becomes a `char` where one is
 //! expected.
 //!
 //! [char::is_digit], [char::is_alphabetic] and their relatives ask what kind of character it is. To check a whole
@@ -25,8 +25,8 @@ script {
     ///
     /// `==` tells upper and lower case apart, and `<` goes by the Unicode numbers: `Z` stands before `a`.
     ///
-    /// `+` does not join characters. Write `"\{a}\{b}"`, or `to_string()`. [string::char_at] and [string::chars] take
-    /// the characters out of a text, and [char::to] gives the number of one. No method turns a number into a
+    /// `+` does not join characters. Write `"\{a}\{b}"`, or [Any::to_string]. [string::char_at] and [string::chars]
+    /// take the characters out of a text, and [char::to] gives the number of one. No method turns a number into a
     /// character.
     ///
     /// Take a [string] for anything that may be longer or empty.
@@ -74,6 +74,7 @@ script {
         /// ```
         ///
         /// @return `true` for a letter
+        /// @see char::is_alphanumeric
         #[intrinsic]
         fn is_alphabetic(self) -> bool;
 
@@ -93,6 +94,7 @@ script {
         /// ```
         ///
         /// @return `true` for a digit
+        /// @see char::is_alphanumeric
         #[intrinsic]
         fn is_digit(self) -> bool;
 
@@ -111,6 +113,8 @@ script {
         /// ```
         ///
         /// @return `true` for a letter or a digit
+        /// @see char::is_alphabetic
+        /// @see char::is_digit
         #[intrinsic]
         fn is_alphanumeric(self) -> bool;
 
@@ -165,6 +169,7 @@ script {
         /// ```
         ///
         /// @return the character in upper case
+        /// @see char::to_lower
         #[intrinsic]
         fn to_upper(self) -> char;
 
@@ -182,6 +187,7 @@ script {
         /// ```
         ///
         /// @return the character in lower case
+        /// @see char::to_upper
         #[intrinsic]
         fn to_lower(self) -> char;
 
@@ -199,10 +205,11 @@ script {
         /// ```
         ///
         /// @return the number of the character
+        /// @see char::try_to
         #[intrinsic]
         fn to<R: u32>(self) -> R;
 
-        /// Returns the number of the character in Unicode, as [char::to] does. It is never `None`.
+        /// Returns the number of the character in Unicode, as [char::to] does. It is never [None].
         ///
         /// Cost: steps 1; allocation 1 + fields.
         ///
@@ -216,6 +223,7 @@ script {
         /// ```
         ///
         /// @return the number of the character
+        /// @see char::to
         #[intrinsic]
         fn try_to<R: u32>(self) -> R?;
     }

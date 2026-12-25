@@ -73,13 +73,13 @@ script {
     /// - `-30s`, with one sign in front that holds for all parts. `+30s` is the same as `30s`.
     /// - `n.s`, only in a script: the whole number `n`, of any integer type but `u64`, counted in a unit.
     ///
-    /// A script calculates with durations `a` and `b` and a `long` `n`:
+    /// A script calculates with durations `a` and `b` and a [long] `n`:
     ///
     /// - `a + b`, `a - b`, `-a` and the remainder `a % b` are durations.
     /// - `a * n`, `n * a` and `a / n` are durations. A division drops what is smaller than a nanosecond.
-    /// - `a / b` is a `long`: how many times `b` fits into `a`.
+    /// - `a / b` is a [long]: how many times `b` fits into `a`.
     ///
-    /// An `int` from a key is first converted with `n.to<long>()`. There is no `a * 1.5`; write `a * 3 / 2`.
+    /// An [int] from a key is first converted with `n.to<long>()`. There is no `a * 1.5`; write `a * 3 / 2`.
     ///
     /// Durations are compared by their length, so `90min` equals `1h30min`. The range is about 292 years in each
     /// direction. A value beyond it does not load, and a calculation that leaves it traps with `XINI3001`. Dividing by
@@ -178,6 +178,7 @@ script {
         ///
         /// @return the number of nanoseconds, negative for a negative duration
         /// @see duration::as_millis
+        /// @see duration::as_seconds
         #[intrinsic]
         fn as_nanos(self) -> long;
 
@@ -241,7 +242,7 @@ script {
 //! ticks, money, pixels or health points. The line `unit Ticks { t = 1, sec = 20t }` declares the type `Ticks` with two
 //! units.
 //!
-//! The unit with the factor `1` is the base unit, and every value is a whole number of it. The base type is `long`
+//! The unit with the factor `1` is the base unit, and every value is a whole number of it. The base type is [long]
 //! unless the declaration names another integer type, as `unit Pixels: u16 { px = 1 }` does. It decides the range: with
 //! an unsigned base type no value is negative.
 //!
@@ -367,13 +368,13 @@ script {
     /// bytes. Two units in one value, as in `1MiB512KiB`, are an error, and so is a number without a unit. In a script,
     /// `n.MiB` counts the whole number `n`, of any integer type but `u64`, in a unit.
     ///
-    /// A script calculates with sizes `a` and `b` and a `long` `n`:
+    /// A script calculates with sizes `a` and `b` and a [long] `n`:
     ///
     /// - `a + b`, `a - b` and the remainder `a % b` are sizes.
     /// - `a * n`, `n * a` and `a / n` are sizes. A division drops the part of a byte.
-    /// - `a / b` is a `long`: how many times `b` fits into `a`.
+    /// - `a / b` is a [long]: how many times `b` fits into `a`.
     ///
-    /// An `int` from a key is first converted with `n.to<long>()`. For 80 percent write `a * 80 / 100`, because a size
+    /// An [int] from a key is first converted with `n.to<long>()`. For 80 percent write `a * 80 / 100`, because a size
     /// is not multiplied by a fraction.
     ///
     /// The largest size is just below `8192PiB`. A larger one does not load. A calculation that ends above it or below
@@ -406,7 +407,7 @@ script {
     /// memory = ${ self.players.MiB + 1GiB } # 1088MiB
     /// ```
     ///
-    /// A Java host reads the number of bytes as a `long` with `getSize`; `getLong` refuses a size.
+    /// A Java host reads the number of bytes as a [long] with `getSize`; `getLong` refuses a size.
     ///
     /// @see duration
     #[intrinsic]

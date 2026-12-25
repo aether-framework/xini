@@ -57,7 +57,7 @@ script {
     /// harm, read the text as a [double] with [string::parse].
     ///
     /// Comparisons look at the number alone, so `1.50` equals `1.5`. A literal beside a `decimal` becomes one too, as
-    /// in `self.price >= 5`. `to_string` keeps the zeros at the end and writes `1e3` as `1E+3`.
+    /// in `self.price >= 5`. [Any::to_string] keeps the zeros at the end and writes `1e3` as `1E+3`.
     ///
     /// ```xini
     /// #xini 1

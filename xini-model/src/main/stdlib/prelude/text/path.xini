@@ -21,7 +21,7 @@ script {
     /// Nothing is made absolute or shortened, and `~` and `..` stay as they are. Two paths are equal when their texts
     /// are: `/srv/app` and `/srv/app/` differ.
     ///
-    /// A script can compare two paths with `==` and turn one into a text with `to_string()` or `"\{self.home}/log"`.
+    /// A script can compare two paths with `==` and turn one into a text with [Any::to_string] or `"\{self.home}/log"`.
     /// It cannot make a path, so a computed path is a [string].
     ///
     /// Take [uri] for an address with a scheme, such as `https:`.

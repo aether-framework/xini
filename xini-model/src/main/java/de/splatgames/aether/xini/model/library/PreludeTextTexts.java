@@ -52,7 +52,7 @@ final class PreludeTextTexts {
 #module xini.prelude
 //! Single characters.
 //!
-//! A `char` is one Unicode character. A text literal of one character, such as `"a"`, becomes a `char` where one is
+//! A [char] is one Unicode character. A text literal of one character, such as `"a"`, becomes a `char` where one is
 //! expected.
 //!
 //! [char::is_digit], [char::is_alphabetic] and their relatives ask what kind of character it is. To check a whole
@@ -75,8 +75,8 @@ script {
     ///
     /// `==` tells upper and lower case apart, and `<` goes by the Unicode numbers: `Z` stands before `a`.
     ///
-    /// `+` does not join characters. Write `"\\{a}\\{b}"`, or `to_string()`. [string::char_at] and [string::chars] take
-    /// the characters out of a text, and [char::to] gives the number of one. No method turns a number into a
+    /// `+` does not join characters. Write `"\\{a}\\{b}"`, or [Any::to_string]. [string::char_at] and [string::chars]
+    /// take the characters out of a text, and [char::to] gives the number of one. No method turns a number into a
     /// character.
     ///
     /// Take a [string] for anything that may be longer or empty.
@@ -124,6 +124,7 @@ script {
         /// ```
         ///
         /// @return `true` for a letter
+        /// @see char::is_alphanumeric
         #[intrinsic]
         fn is_alphabetic(self) -> bool;
 
@@ -143,6 +144,7 @@ script {
         /// ```
         ///
         /// @return `true` for a digit
+        /// @see char::is_alphanumeric
         #[intrinsic]
         fn is_digit(self) -> bool;
 
@@ -161,6 +163,8 @@ script {
         /// ```
         ///
         /// @return `true` for a letter or a digit
+        /// @see char::is_alphabetic
+        /// @see char::is_digit
         #[intrinsic]
         fn is_alphanumeric(self) -> bool;
 
@@ -215,6 +219,7 @@ script {
         /// ```
         ///
         /// @return the character in upper case
+        /// @see char::to_lower
         #[intrinsic]
         fn to_upper(self) -> char;
 
@@ -232,6 +237,7 @@ script {
         /// ```
         ///
         /// @return the character in lower case
+        /// @see char::to_upper
         #[intrinsic]
         fn to_lower(self) -> char;
 
@@ -249,10 +255,11 @@ script {
         /// ```
         ///
         /// @return the number of the character
+        /// @see char::try_to
         #[intrinsic]
         fn to<R: u32>(self) -> R;
 
-        /// Returns the number of the character in Unicode, as [char::to] does. It is never `None`.
+        /// Returns the number of the character in Unicode, as [char::to] does. It is never [None].
         ///
         /// Cost: steps 1; allocation 1 + fields.
         ///
@@ -266,6 +273,7 @@ script {
         /// ```
         ///
         /// @return the number of the character
+        /// @see char::to
         #[intrinsic]
         fn try_to<R: u32>(self) -> R?;
     }
@@ -304,7 +312,8 @@ script {
     /// Nothing is made absolute or shortened, and `~` and `..` stay as they are. Two paths are equal when their texts
     /// are: `/srv/app` and `/srv/app/` differ.
     ///
-    /// A script can compare two paths with `==` and turn one into a text with `to_string()` or `"\\{self.home}/log"`.
+    /// A script can compare two paths with `==` and turn one into a text with [Any::to_string] or \
+`"\\{self.home}/log"`.
     /// It cannot make a path, so a computed path is a [string].
     ///
     /// Take [uri] for an address with a scheme, such as `https:`.
@@ -348,7 +357,7 @@ script {
 //! [List::join] take a text apart and put it together again, [string::trim] removes blanks at its ends, and
 //! [string::parse] reads a number or another value out of it.
 //!
-//! [string::char_at] and [string::find] return `None` when there is nothing to return, and [string::substring] traps
+//! [string::char_at] and [string::find] return [None] when there is nothing to return, and [string::substring] traps
 //! with `XINI3004` on a position outside the text.
 //!
 //! @author Erik Pförtner
@@ -365,7 +374,7 @@ script {
     ///
     /// Bare text loses the blanks at its ends. Quotes are needed to keep them, and for a text that begins with a
     /// quote, `[` or `{`. Declare the type, as in `version: string = 1.10`: without it `1.10` is a number, `true` a
-    /// `bool` and `5s` a duration.
+    /// [bool] and `5s` a duration.
     ///
     /// The text of a block begins on the line after the opening mark, and the indentation that its lines share is
     /// removed. With the closing mark on a line of its own the text ends with a line break; directly behind the last
@@ -380,7 +389,7 @@ script {
     /// `==` compares character by character, so `"Web"` and `"web"` differ, and so do two spellings of `é` in
     /// Unicode. `<` and [List::sorted] go by the Unicode numbers: `"B"` stands before `"a"`, and `"10"` before `"9"`.
     ///
-    /// `+` joins two texts. For any other value use `\\{ }` or its `to_string()`. Lists, maps and optionals have no
+    /// `+` joins two texts. For any other value use `\\{ }` or its [Any::to_string]. Lists, maps and optionals have no
     /// text of their own.
     ///
     /// ```xini
@@ -454,9 +463,9 @@ script {
         #[intrinsic]
         fn is_empty(self) -> bool;
 
-        /// Returns the character at position `i`, or `None` when the text has no such position.
+        /// Returns the character at position `i`, or [None] when the text has no such position.
         ///
-        /// A negative position gives `None`; it does not count from the end.
+        /// A negative position gives [None]; it does not count from the end.
         ///
         /// Cost: steps 1 + elements or UTF-16 units walked; allocation 1 + fields.
         ///
@@ -470,7 +479,8 @@ script {
         /// ```
         ///
         /// @param i the position, counted from `0`
-        /// @return the character, or `None`
+        /// @return the character, or [None]
+        /// @see string::chars
         #[intrinsic]
         fn char_at(self, i: int) -> char?;
 
@@ -488,6 +498,7 @@ script {
         /// ```
         ///
         /// @return a new list of the characters, in order
+        /// @see string::char_at
         #[intrinsic]
         fn chars(self) -> List<char>;
 
@@ -530,6 +541,7 @@ script {
         ///
         /// @param s the text to look for
         /// @return `true` when `s` occurs
+        /// @see string::find
         #[intrinsic]
         fn contains(self, s: string) -> bool;
 
@@ -548,6 +560,7 @@ script {
         ///
         /// @param s the text to look for
         /// @return `true` when `s` stands at the start
+        /// @see string::ends_with
         #[intrinsic]
         fn starts_with(self, s: string) -> bool;
 
@@ -566,10 +579,11 @@ script {
         ///
         /// @param s the text to look for
         /// @return `true` when `s` stands at the end
+        /// @see string::starts_with
         #[intrinsic]
         fn ends_with(self, s: string) -> bool;
 
-        /// Returns the position at which `s` occurs first, or `None` when it does not occur.
+        /// Returns the position at which `s` occurs first, or [None] when it does not occur.
         ///
         /// `""` is found at position `0`.
         ///
@@ -585,7 +599,8 @@ script {
         /// ```
         ///
         /// @param s the text to look for
-        /// @return the position, counted from `0`, or `None`
+        /// @return the position, counted from `0`, or [None]
+        /// @see string::contains
         #[intrinsic]
         fn find(self, s: string) -> int?;
 
@@ -632,6 +647,7 @@ script {
         /// @param to the text to put in its place
         /// @return the new text
         /// @trap XINI3009 when `from` is empty
+        /// @see string::find
         #[intrinsic]
         fn replace(self, from: string, to: string) -> string;
 
@@ -652,6 +668,8 @@ script {
         ///
         /// @return the text without white space at its ends
         /// @see char::is_whitespace
+        /// @see string::trim_start
+        /// @see string::trim_end
         #[intrinsic]
         fn trim(self) -> string;
 
@@ -707,6 +725,7 @@ script {
         /// ```
         ///
         /// @return the text in upper case
+        /// @see string::to_lower
         #[intrinsic]
         fn to_upper(self) -> string;
 
@@ -724,6 +743,7 @@ script {
         /// ```
         ///
         /// @return the text in lower case
+        /// @see string::to_upper
         #[intrinsic]
         fn to_lower(self) -> string;
 
@@ -764,6 +784,7 @@ script {
         /// @param n the length to reach
         /// @param fill the character to add
         /// @return a text of at least `n` characters
+        /// @see string::pad_end
         #[intrinsic]
         fn pad_start(self, n: int, fill: char) -> string;
 
@@ -785,6 +806,7 @@ script {
         /// @param n the length to reach
         /// @param fill the character to add
         /// @return a text of at least `n` characters
+        /// @see string::pad_start
         #[intrinsic]
         fn pad_end(self, n: int, fill: char) -> string;
 
@@ -829,14 +851,15 @@ script {
         /// ```
         ///
         /// @return a new list of the lines
+        /// @see string::split
         #[intrinsic]
         fn lines(self) -> List<string>;
 
         /// Reads the text as a value of the type `R`.
         ///
-        /// `R` is an integer type, `float`, `double`, `bool`, `char`, `duration`, `size` or a quantity type. The text
+        /// `R` is an integer type, [float], [double], [bool], [char], [duration], [size] or a quantity type. The text
         /// must be written as a file would write it for a key of that type, a character without quotes. Nothing is
-        /// trimmed or repaired, and a number outside the range of `R` gives `Err`. So does a text of more than 4096
+        /// trimmed or repaired, and a number outside the range of `R` gives [Err]. So does a text of more than 4096
         /// UTF-16 units.
         ///
         /// Cost: steps 1 + elements or UTF-16 units walked; allocation 2 + UTF-16 length of an error.
@@ -850,7 +873,7 @@ script {
         /// result = ${ self.s.parse<int>().unwrap_or(0) } # 8080
         /// ```
         ///
-        /// @return `Ok` with the value, or `Err` with the reason
+        /// @return [Ok] with the value, or [Err] with the reason
         #[intrinsic]
         fn parse<R: parsable>(self) -> Result<R, string>;
     }
@@ -888,7 +911,7 @@ script {
     ///
     /// Two addresses are equal when their texts are, so `http://example.org` and `HTTP://example.org` differ.
     ///
-    /// A script can compare two addresses with `==` and turn one into a text with `to_string()` or
+    /// A script can compare two addresses with `==` and turn one into a text with [Any::to_string] or
     /// `"\\{self.site}/b"`. It cannot make an address, so a computed one is a [string].
     ///
     /// Take [path] for a file on the machine.

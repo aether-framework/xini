@@ -20,7 +20,7 @@ script {
     ///
     /// Two addresses are equal when their texts are, so `http://example.org` and `HTTP://example.org` differ.
     ///
-    /// A script can compare two addresses with `==` and turn one into a text with `to_string()` or
+    /// A script can compare two addresses with `==` and turn one into a text with [Any::to_string] or
     /// `"\{self.site}/b"`. It cannot make an address, so a computed one is a [string].
     ///
     /// Take [path] for a file on the machine.
