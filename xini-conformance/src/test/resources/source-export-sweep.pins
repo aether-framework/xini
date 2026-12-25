@@ -19,6 +19,7 @@ refused export/local-read	XINI4106 key _ that is read in one file only (a _ key,
 refused export/local-secret	XINI4106 it is a secret key
 refused limits/deadline/block	XINI4106 host function _, which a file declares with an _
 refused override/grant-by-path	XINI4102
+refused override/grant-module-part	XINI4102
 refused override/required-open-script-override	XINI4102
 refused override/script-double-opt-in	XINI4102
 refused prelude/names/files/annotation-enum	XINI4103
@@ -58,6 +59,11 @@ refused script/host/files/extern-match	XINI4106 host function _, which a file de
 refused script/host/files/fail-and-err	XINI4106 host function _, which a file declares with an _
 refused script/host/files/volatile-not-kept	XINI4106 host function _, which a file declares with an _
 refused script/items/files/declared-enum-loads	XINI4103
+refused script/items/files/module-behind-module	XINI4106 function _, which a flattened export does not carry
+refused script/items/files/module-door-with-parts	XINI4106 alias _ made by a use declaration
+refused script/items/files/module-own-name-wins	XINI4106 function _, which a flattened export does not carry
+refused script/items/files/module-part-import-wins	XINI4106 function _, which a flattened export does not carry
+refused script/items/files/module-parts-share	XINI4106 _ of a type of module shop, whose name the written file would not carry | XINI4106 alias _ made by a use declaration | XINI4106 function _, which a flattened export does not carry
 refused script/items/files/pub-use	XINI4106 alias _ made by a use declaration | XINI4106 function _, which a flattened export does not carry
 refused script/items/files/text-mode-items	XINI4106 its file shows scripts as text, while the document runs the scripts of other keys
 refused script/modes/files/forms-allow	XINI4106 constant _, which a flattened export does not carry | XINI4106 preprocessor symbol _ defined in a file
@@ -148,10 +154,10 @@ refused tooling/rename/field-shorthand	XINI4102
 refused tooling/rename/inactive-branch	XINI4102
 renamed core/quantity/modes-and-files/qualified-two-modules
 renamed script/quantity/types/files/nominal-key
-skipped load-errors 752
+skipped load-errors 766
 skipped not-loadable-by-the-facade 3
 skipped platform-or-forced-level 9
 undecided limits/max-file-bytes/at-limit
 undecided limits/max-nesting/at-limit
 undecided limits/max-tokens/at-limit
-written 567
+written 570

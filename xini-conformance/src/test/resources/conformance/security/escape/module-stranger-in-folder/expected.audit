@@ -1,0 +1,12 @@
+audit complete=true contains-scripts=true
+file mem:/vault.xini rank=0 level=xini module=bank requested=allow written=true grant=allow effective=allow truncated=false
+  script item-function 4:10 path=- owner=- name="combination" mode=allow analysed=true secret=false host-functions=[] capabilities=[] writes=[] symbols=[] effects=[]
+file mem:/module.xini rank=1 level=xini module=bank requested=deny written=false grant=allow effective=deny truncated=false
+file mem:/stranger.xini rank=2 level=xini module=bank requested=allow written=true grant=allow effective=allow truncated=false
+  script computed 5:1 path="a" owner=- name=- mode=allow analysed=true secret=false host-functions=[] capabilities=[] writes=[] symbols=[] effects=[]
+  script computed 6:1 path="b" owner=- name=- mode=allow analysed=true secret=false host-functions=[] capabilities=[] writes=[] symbols=[] effects=[]
+file mem:/input.xini rank=3 level=xini module=- requested=deny written=false grant=allow effective=deny truncated=false
+include mem:/module.xini 3:1 "vault.xini" request="vault.xini" optional=false outcome=entered target=mem:/vault.xini failure=-
+include mem:/stranger.xini 3:1 "module.xini" request="module.xini" optional=false outcome=shared target=mem:/module.xini failure=-
+include mem:/input.xini 2:1 "module.xini" request="module.xini" optional=false outcome=entered target=mem:/module.xini failure=-
+include mem:/input.xini 3:1 "stranger.xini" request="stranger.xini" optional=false outcome=entered target=mem:/stranger.xini failure=-

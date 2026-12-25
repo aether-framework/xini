@@ -56,6 +56,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -67,8 +68,10 @@ import java.util.Set;
 /**
  * Builds per-file script scopes and resolves imports through visible unique modules.
  *
- * <p>Module identity always passes through {@link ModuleTable#find(ModuleName)}. Symbols are represented by type and
- * origin only; neither diagnostics nor result objects inspect or retain a symbol value.
+ * <p>Module identity always passes through {@link ModuleFiles}, which answers which files make up a module. The files
+ * of one module share their items: each sees the items of the others below its own imports, and a name that two of
+ * them declare is a duplicate. Symbols are represented by type and origin only; neither diagnostics nor result objects
+ * inspect or retain a symbol value.
  *
  * <h2>Thread safety</h2>
  * The helper holds only provider-local mutable collections and publishes an immutable {@link ScriptScopes} result.
@@ -162,6 +165,10 @@ public final class ScopeBuilder {
             declarations.put(file, own);
             exports.put(file, publicItems);
         }
+        final ModuleFiles moduleFiles = ModuleFiles.of(moduleTable, headers, context.cancellation());
+        final Map<ResourceId, List<ResourceId>> byDoor = moduleFiles.byDoor();
+        final Counter reports = new Counter();
+        duplicates(context, byDoor, declarations, spans, reports);
         for (final ResourceId viewer : itemsByFile.keySet()) {
             context.checkCancelled();
             final Map<ModuleName, ResourceId> visible = new LinkedHashMap<>();
@@ -175,12 +182,24 @@ public final class ScopeBuilder {
                 if (module == null || ScriptModuleNames.isReserved(module.toString())) {
                     continue;
                 }
-                final ResourceId unique = moduleTable.find(module);
+                final ResourceId unique = moduleFiles.find(module);
                 if (unique != null && unique.equals(target)) {
                     visible.put(module, unique);
                 }
             }
             modules.put(viewer, visible);
+        }
+        // the other files of a module see what the file that stands for it sees, since an include only goes down
+        for (final Map.Entry<ResourceId, List<ResourceId>> module : byDoor.entrySet()) {
+            final Map<ModuleName, ResourceId> fromDoor = modules.getOrDefault(module.getKey(), Map.of());
+            for (final ResourceId part : module.getValue()) {
+                context.checkCancelled();
+                if (!part.equals(module.getKey())) {
+                    final Map<ModuleName, ResourceId> merged = new LinkedHashMap<>(fromDoor);
+                    merged.putAll(modules.getOrDefault(part, Map.of()));
+                    modules.put(part, merged);
+                }
+            }
         }
         final Map<ResourceId, Map<String, String>> preludeImports = new LinkedHashMap<>();
         final Map<ResourceId, Integer> minors = new LinkedHashMap<>();
@@ -188,7 +207,6 @@ public final class ScopeBuilder {
         // what the files export, for the help of an import that names no module
         ScriptScopes exported = null;
         final Map<ResourceId, Set<String>> rejected = new LinkedHashMap<>();
-        final Counter reports = new Counter();
         for (final ResourceId viewer : analysed) {
             context.checkCancelled();
             final ScriptItems items = itemsByFile.get(viewer);
@@ -202,14 +220,26 @@ public final class ScopeBuilder {
                 final ResourceId target = modules.getOrDefault(viewer, Map.of()).get(use.module());
                 if (target == null) {
                     if (exported == null) {
-                        exported = ScriptScopes.create(analysed, declarations, Map.of(), spans, exports, modules);
+                        exported = ScriptScopes.create(analysed, declarations, Map.of(), spans, exports, modules,
+                                Map.of(), Map.of(), Map.of(), byDoor);
                     }
                     moduleNotVisible(context, exported, viewer, use, reports);
                     continue;
                 }
-                final ScriptItems targetItems = itemsByFile.get(target);
-                final XiniSymbol.Item unit = units.getOrDefault(target, Map.of()).get(use.name().text());
-                final boolean analysedTarget = targetItems != null && targetItems.isAnalysed();
+                final List<ResourceId> targetFiles = moduleFiles.filesOf(use.module()).isEmpty() ? List.of(target)
+                        : moduleFiles.filesOf(use.module());
+                final List<ScriptItems> targetItems = new ArrayList<>(targetFiles.size());
+                XiniSymbol.Item unit = null;
+                for (final ResourceId targetFile : targetFiles) {
+                    final ScriptItems fileItems = itemsByFile.get(targetFile);
+                    if (fileItems != null && fileItems.isAnalysed()) {
+                        targetItems.add(fileItems);
+                    }
+                    if (unit == null) {
+                        unit = units.getOrDefault(targetFile, Map.of()).get(use.name().text());
+                    }
+                }
+                final boolean analysedTarget = !targetItems.isEmpty();
                 if (!analysedTarget && unit == null) {
                     scriptsDisabled(context, use.nameSpan(), use.name().text(), use.module(), reports);
                     continue;
@@ -226,10 +256,12 @@ public final class ScopeBuilder {
                         spans.put(binding, localSpan);
                     }
                 }
-                if (analysedTarget) {
+                final Set<XiniNamespace> found = EnumSet.noneOf(XiniNamespace.class);
+                for (final ScriptItems fileItems : targetItems) {
                     for (final XiniNamespace namespace : XiniNamespace.values()) {
-                        final ScriptItems.Declaration declaration = targetItems.find(use.name().text(), namespace);
-                        if (declaration == null) {
+                        final ScriptItems.Declaration declaration = fileItems.find(use.name().text(), namespace);
+                        // a name that two files of the module declare is a duplicate, and the first one counts
+                        if (declaration == null || !found.add(namespace)) {
                             continue;
                         }
                         declared = true;
@@ -275,7 +307,58 @@ public final class ScopeBuilder {
             }
         }
         return ScriptScopes.create(analysed, declarations, imports, spans, exports, modules, preludeImports, minors,
-                rejected);
+                rejected, byDoor);
+    }
+
+    /**
+     * Reports each name that two files of one module declare in the same namespace.
+     *
+     * <p>The files share one namespace, so the second declaration in module order is the duplicate; the report names
+     * both places. The functions that a file declares for the host belong to the file alone and are not compared.
+     *
+     * @param context query context
+     * @param byDoor files of each module of several files, in module order
+     * @param declarations own symbols by file
+     * @param spans name spans by symbol
+     * @param reports diagnostic counter
+     */
+    @SuppressWarnings("CheckReturnValue")
+    private static void duplicates(@NotNull final QueryContext context,
+                                   @NotNull final Map<ResourceId, List<ResourceId>> byDoor,
+                                   @NotNull final Map<ResourceId, List<XiniSymbol>> declarations,
+                                   @NotNull final Map<XiniSymbol, Span> spans, @NotNull final Counter reports) {
+        for (final List<ResourceId> files : byDoor.values()) {
+            final Map<XiniNamespace, Map<String, XiniSymbol.Item>> first = new EnumMap<>(XiniNamespace.class);
+            for (final ResourceId file : files) {
+                final Map<XiniNamespace, Map<String, XiniSymbol.Item>> own = new EnumMap<>(XiniNamespace.class);
+                for (final XiniSymbol symbol : declarations.getOrDefault(file, List.of())) {
+                    context.checkCancelled();
+                    if (!(symbol instanceof final XiniSymbol.Item item) || item.namespace() == XiniNamespace.EXTERN) {
+                        continue;
+                    }
+                    final String name = item.name().text();
+                    final XiniSymbol.Item earlier = first.getOrDefault(item.namespace(), Map.of()).get(name);
+                    if (earlier == null) {
+                        own.computeIfAbsent(item.namespace(), ignored -> new HashMap<>()).putIfAbsent(name, item);
+                        continue;
+                    }
+                    final Span span = spans.get(item);
+                    if (span == null || !reports.reserve()) {
+                        continue;
+                    }
+                    final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.DUPLICATE_DEFINITION,
+                            XiniScriptCodes.DUPLICATE_DEFINITION.message(Arg.code("name", name))).primary(span, null);
+                    final Span earlierSpan = spans.get(earlier);
+                    if (earlierSpan != null) {
+                        builder.secondary(earlierSpan, "first defined here");
+                    }
+                    context.diagnostics().emit(builder
+                            .note("the files of a module share one namespace").build());
+                }
+                own.forEach((namespace, names) -> names.forEach((name, item) ->
+                        first.computeIfAbsent(namespace, ignored -> new HashMap<>()).putIfAbsent(name, item)));
+            }
+        }
     }
 
     /**
@@ -427,22 +510,25 @@ public final class ScopeBuilder {
      *
      * @param context query context
      * @param use import syntax data
-     * @param targetItems target file items
+     * @param targetItems items of the analysed files of the target module, in module order
      * @param reports diagnostic counter
      */
     @SuppressWarnings("CheckReturnValue")
     private static void nameNotFound(@NotNull final QueryContext context, @NotNull final ScriptItems.UseItem use,
-                                     @NotNull final ScriptItems targetItems, @NotNull final Counter reports) {
+                                     @NotNull final List<ScriptItems> targetItems, @NotNull final Counter reports) {
         if (!reports.reserve()) {
             return;
         }
         final List<XiniSymbol.Item> candidates = new ArrayList<>();
-        for (final ScriptItems.Declaration declaration : targetItems.declarations()) {
-            context.checkCancelled();
-            if (declaration.isAccepted() && declaration.isPublic()) {
-                candidates.add(declaration.symbol());
-                if (candidates.size() == ScriptScopes.MAX_SUGGESTION_CANDIDATES) {
-                    break;
+        search:
+        for (final ScriptItems fileItems : targetItems) {
+            for (final ScriptItems.Declaration declaration : fileItems.declarations()) {
+                context.checkCancelled();
+                if (declaration.isAccepted() && declaration.isPublic()) {
+                    candidates.add(declaration.symbol());
+                    if (candidates.size() == ScriptScopes.MAX_SUGGESTION_CANDIDATES) {
+                        break search;
+                    }
                 }
             }
         }

@@ -1,0 +1,4 @@
+n = int 3
+total = int 27
+cents = int 9
+kind = string shop::Price

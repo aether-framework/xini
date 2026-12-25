@@ -1,0 +1,5 @@
+#xini 1
+#module shop
+[prices]
+tea = 3
+most = 10

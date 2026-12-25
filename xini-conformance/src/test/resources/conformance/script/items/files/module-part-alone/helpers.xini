@@ -1,0 +1,4 @@
+#xini 1
+#module math
+#scripts allow
+script { fn square(x: int) -> int = x * x; }

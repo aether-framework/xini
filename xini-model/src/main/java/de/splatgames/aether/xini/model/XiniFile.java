@@ -92,8 +92,9 @@ public interface XiniFile {
      * Returns the valid {@code #module} name declared by this file exactly as written.
      *
      * <p>An INI-level file, a XINI-level file without a valid naming line, and a file with an unsupported version
-     * return {@code null}. Names must be unique within a successful load. A failed load remains inspectable and may
-     * expose the same name on more than one file; callers must not use this accessor alone as proof of uniqueness.
+     * return {@code null}. Within a successful load only the files of one module share a name. A failed load
+     * remains inspectable and may expose the same name on other files too; callers must not use this accessor alone as
+     * proof that a file belongs to a module.
      *
      * @return the exact module name, or {@code null} when the file is unnamed
      */

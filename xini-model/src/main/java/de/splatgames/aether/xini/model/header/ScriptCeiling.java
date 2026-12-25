@@ -180,9 +180,9 @@ public final class ScriptCeiling {
      * Returns a copy with a ceiling associated with one exact module name.
      *
      * <p>A module name is a claim made by the file, not a selector for a file, class or resource. The model applies the
-     * grant only when the load's module table resolves that claim uniquely to the file being checked; a duplicate claim
-     * is denied. Even for the unique claimant, the module grant may only lower the fallback-or-directory answer and can
-     * never raise it. A replacement does not increase {@link #moduleGrantCount()}.
+     * grant only when the load's module table counts the file being checked to that module; a duplicate claim is denied
+     * for every claimant. Even for a file of the module, the grant may only lower the fallback-or-directory answer and
+     * can never raise it. A replacement does not increase {@link #moduleGrantCount()}.
      *
      * @param name exact module-name claim
      * @param ceiling maximum mode permitted for that claim
@@ -269,11 +269,11 @@ public final class ScriptCeiling {
      *
      * <p>The dot-segment denial takes precedence. A present module grant is combined with the directory answer through
      * {@link ScriptMode#stricter(ScriptMode, ScriptMode)}; it therefore never grants more authority than the resource
-     * receives without a name. The caller is responsible for passing a name only for the unique file resolved by the
-     * load's module table.
+     * receives without a name. The caller is responsible for passing a name only for a file that the load's
+     * module table counts to that module.
      *
      * @param resource canonical resource identity
-     * @param name uniquely resolved module-name claim, or {@code null}
+     * @param name name of the module the file belongs to, or {@code null}
      * @return the directory answer, optionally lowered by the module grant
      * @throws NullPointerException if {@code resource} is {@code null}
      */

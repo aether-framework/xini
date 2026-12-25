@@ -1028,6 +1028,42 @@ class EditPlannerTest {
         }
 
         @Test
+        @DisplayName("open for a module permits its listed files, and nobody while a stranger has its name")
+        void openForAModulePermitsItsFiles() {
+            final Map<String, String> files = new LinkedHashMap<>();
+            files.put("base.xini", "#xini 1\nopen(shop) expression = ${ 1 + 2 }\n");
+            files.put("shop/prices.xini", "#xini 1\n#module shop\n#include '../base.xini'\n");
+            files.put("shop/module.xini", "#xini 1\n#module shop\n#include 'prices.xini'\n");
+            files.put("app.xini", "#xini 1\n#include 'shop/module.xini'\n");
+            final PlanResult listed = replaceInPrices(files);
+            files.put("shop/stranger.xini", "#xini 1\n#module shop\n");
+            files.put("app.xini", "#xini 1\n#include 'shop/module.xini'\n#include 'shop/stranger.xini'\n");
+            final PlanResult withStranger = replaceInPrices(files);
+
+            assertAll(
+                    () -> assertThat(listed.outcome()).isEqualTo(PlanResult.Outcome.PLANNED),
+                    () -> assertThat(listed.change().spelling()).isEqualTo("override expression = 5"),
+                    () -> assertThat(withStranger.outcome()).isEqualTo(PlanResult.Outcome.REFUSED),
+                    () -> assertThat(code(withStranger)).isEqualTo("XINI4004"));
+        }
+
+        /**
+         * Replaces the script of {@code expression} by a value that the host wants in {@code prices.xini}.
+         *
+         * @param files resource texts
+         * @return planned or refused change
+         */
+        @NotNull
+        private PlanResult replaceInPrices(@NotNull final Map<String, String> files) {
+            final State state = load(files, "app.xini");
+            return EditPlanner.builder(state.evaluator(), state.load())
+                    .policy(request -> XiniWriteDecision.writeTo(request.files().stream()
+                            .filter(file -> file.resource().displayName().equals("prices.xini"))
+                            .findFirst().orElseThrow()))
+                    .build().planReplaceScript(XiniPath.of("expression"), XiniValue.of(5), ChangeLog.empty());
+        }
+
+        @Test
         @DisplayName("a higher-ranked target cannot add a key below a final section")
         void refusesInsertionAboveFinalSection() {
             final Map<String, String> files = new LinkedHashMap<>();
