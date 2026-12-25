@@ -66,6 +66,7 @@ import de.splatgames.aether.xini.script.type.BuiltinDeclaration;
 import de.splatgames.aether.xini.script.type.BuiltinSignatures;
 import de.splatgames.aether.xini.script.type.FunctionSignature;
 import de.splatgames.aether.xini.script.type.TypeTable;
+import de.splatgames.aether.xini.syntax.diagnostic.MissingPieces;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.item.FunctionItemView;
 import org.jetbrains.annotations.NotNull;
@@ -720,7 +721,7 @@ final class NavigationLoad implements AutoCloseable {
                     .accumulated(XiniModelQueries.MODEL_CHECK, this.load.key(), Accumulator.DIAGNOSTICS));
             collected.addAll(this.load.evaluator()
                     .accumulated(XiniScriptQueries.SCRIPT_CHECK, this.load.key(), Accumulator.DIAGNOSTICS));
-            diagnostics = DiagnosticList.of(new ArrayList<>(collected));
+            diagnostics = DiagnosticList.of(collected.stream().map(MissingPieces::atLineEnd).toList());
             this.indexes.diagnostics = diagnostics;
         }
         return diagnostics;

@@ -118,6 +118,23 @@ final class RecoveryReportsTest {
     }
 
     /**
+     * Checks where something forgotten is marked in a file that mentions secret, and that whoever wants the end of the
+     * line gets the mark of any other file.
+     */
+    @Test
+    @DisplayName("in a file with a secret a forgotten sign is marked where noticed, and at the line end on request")
+    void forgottenInAFileWithASecret() {
+        final String open = "#xini 1\nscript {\n fn a() -> int {\n  let b = 1\n  b\n }\n}\n";
+        final Diagnostic plain = errors(ScriptStructure.STRUCTURED, open).getFirst();
+        final Diagnostic quiet = errors(ScriptStructure.STRUCTURED, open + "# secret\n").getFirst();
+
+        assertThat(plain.anchorSpan().start()).isEqualTo(open.indexOf("1\n  b"));
+        assertThat(quiet.anchorSpan().start()).isEqualTo(open.indexOf("b\n }"));
+        assertThat(MissingPieces.atLineEnd(quiet).anchorSpan().start()).isEqualTo(plain.anchorSpan().start());
+        assertThat(MissingPieces.atLineEnd(quiet).anchorSpan().end()).isEqualTo(plain.anchorSpan().end());
+    }
+
+    /**
      * Checks the same for a script whose text has an expression without its bracket.
      */
     @Test

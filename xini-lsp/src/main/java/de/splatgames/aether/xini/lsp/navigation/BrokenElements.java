@@ -31,6 +31,7 @@ import de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
+import de.splatgames.aether.xini.syntax.diagnostic.MissingPieces;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniPreprocessSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniTypeSyntaxCodes;
@@ -160,7 +161,7 @@ final class BrokenElements {
                 errors.add(diagnostic);
             }
         }
-        return errors;
+        return errors.stream().map(MissingPieces::atLineEnd).toList();
     }
 
     /**

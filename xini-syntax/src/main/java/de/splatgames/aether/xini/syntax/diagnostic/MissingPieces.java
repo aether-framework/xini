@@ -17,6 +17,8 @@
 package de.splatgames.aether.xini.syntax.diagnostic;
 
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.control.Cancellation;
+import de.splatgames.aether.nodes.diagnostic.DiagnosticList;
 import de.splatgames.aether.nodes.diagnostic.DiagnosticTag;
 import de.splatgames.aether.nodes.diagnostic.Label;
 import de.splatgames.aether.nodes.diagnostic.Note;
@@ -26,6 +28,7 @@ import de.splatgames.aether.nodes.source.Span;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Objects;
 import java.util.function.IntPredicate;
@@ -97,20 +100,26 @@ public final class MissingPieces {
     }
 
     /**
-     * Returns the payload of an error about something forgotten.
+     * Returns the payload for an error about something that was forgotten.
      *
-     * @param noticed offset in the unit of the mark where the parser noticed that it is missing
-     * @param distance number of characters from the start of the mark to the place that counts for the branches
+     * <p>It is marked at the end of the line where it belongs, on the last character there. The parser notices the gap
+     * at what follows. All offsets are offsets in the unit of the mark.
+     *
+     * @param mark start of the mark at the end of the line
+     * @param width number of characters that mark covers
+     * @param noticed offset where the parser noticed that it is missing
+     * @param place offset that counts for the branches
      * @return payload for the diagnostic
      */
     @NotNull
     @Contract(pure = true)
-    public static String forgotten(final int noticed, final int distance) {
-        return FORGOTTEN + noticed + ':' + distance;
+    public static String forgotten(final int mark, final int width, final int noticed, final int place) {
+        return FORGOTTEN + mark + ':' + width + ':' + noticed + ':' + place;
     }
 
     /**
-     * Returns an error about something forgotten with its mark where the parser noticed it.
+     * Returns an error about something that was forgotten, marked where the parser noticed it instead of at the end of
+     * the line. Where the line ends behind a literal depends on how long the literal is.
      *
      * @param error any diagnostic
      * @return a copy with the moved primary label, or the given one if it is not about something forgotten
@@ -120,12 +129,70 @@ public final class MissingPieces {
     @Contract(pure = true)
     public static Diagnostic whereNoticed(@NotNull final Diagnostic error) {
         final Span anchor = Objects.requireNonNull(error, "error").anchorSpan();
-        final String payload = error.payload();
-        if (anchor == null || payload == null || !payload.startsWith(FORGOTTEN)) {
+        final String[] places = places(error.payload());
+        if (anchor == null || places == null) {
             return error;
         }
-        final int noticed = Integer.parseInt(payload, FORGOTTEN.length(), payload.indexOf(':', FORGOTTEN.length()), 10);
+        final int noticed = Integer.parseInt(places[2]);
         return moved(error, anchor, Span.of(anchor.unit(), noticed, noticed));
+    }
+
+    /**
+     * Returns an error about something that was forgotten, marked at the end of the line where it belongs, as an editor
+     * shows it.
+     *
+     * @param error any diagnostic
+     * @return a copy with the moved primary label, or the given one if it is not about something forgotten
+     * @throws NullPointerException if {@code error} is {@code null}
+     */
+    @NotNull
+    @Contract(pure = true)
+    public static Diagnostic atLineEnd(@NotNull final Diagnostic error) {
+        final Span anchor = Objects.requireNonNull(error, "error").anchorSpan();
+        final String[] places = places(error.payload());
+        if (anchor == null || places == null) {
+            return error;
+        }
+        final int mark = Integer.parseInt(places[0]);
+        return moved(error, anchor, Span.of(anchor.unit(), mark, mark + Integer.parseInt(places[1])));
+    }
+
+    /**
+     * Returns the diagnostics of one file as the parser reports them: in a file that writes {@code secret}, what was
+     * forgotten is marked where the parser noticed it.
+     *
+     * @param diagnostics diagnostics of the file, in the order of their places
+     * @param text raw text of the file
+     * @param cancellation token checked during the scan of the text
+     * @return the given list where nothing moves, otherwise a new one in the order of the new places
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    public static DiagnosticList placed(@NotNull final DiagnosticList diagnostics, @NotNull final String text,
+                                        @NotNull final Cancellation cancellation) {
+        Objects.requireNonNull(diagnostics, "diagnostics");
+        Objects.requireNonNull(text, "text");
+        Objects.requireNonNull(cancellation, "cancellation");
+        if (diagnostics.all().stream().noneMatch(diagnostic -> places(diagnostic.payload()) != null)
+                || !SecretWord.mentioned(text, cancellation)) {
+            return diagnostics;
+        }
+        return DiagnosticList.of(diagnostics.all().stream().map(MissingPieces::whereNoticed).toList())
+                .sortedByLocation();
+    }
+
+    /**
+     * Reads the payload of an error about something forgotten.
+     *
+     * @param payload any payload
+     * @return start and width of the mark at the line end, the noticed place and the place that counts for the
+     *         branches, or {@code null} for another payload
+     */
+    @Contract(pure = true)
+    private static @NotNull String @Nullable [] places(@Nullable final String payload) {
+        return payload == null || !payload.startsWith(FORGOTTEN) ? null
+                : payload.substring(FORGOTTEN.length()).split(":");
     }
 
     /**
@@ -200,8 +267,8 @@ public final class MissingPieces {
             return true;
         }
         if (payload != null && payload.startsWith(FORGOTTEN)) {
-            final String distance = payload.substring(payload.lastIndexOf(':') + 1);
-            return ALWAYS.equals(distance) || active.test(anchor.start() + Integer.parseInt(distance));
+            final String place = payload.substring(payload.lastIndexOf(':') + 1);
+            return ALWAYS.equals(place) || active.test(Integer.parseInt(place));
         }
         return active.test(payload != null && payload.startsWith(NOTICED)
                 ? anchor.start() + Integer.parseInt(payload, NOTICED.length(), payload.length(), 10)

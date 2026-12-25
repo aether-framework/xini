@@ -16,6 +16,14 @@
 
 package de.splatgames.aether.xini.conformance;
 
+import de.splatgames.aether.xini.syntax.ScriptStructure;
+import de.splatgames.aether.xini.syntax.XiniLanguage;
+import de.splatgames.aether.xini.model.load.XiniDocument;
+import de.splatgames.aether.nodes.source.text.SourceText;
+import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.nodes.source.SourceUnit;
+import de.splatgames.aether.nodes.diagnostic.DiagnosticList;
+import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.Xini;
@@ -31,7 +39,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.FieldSource;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -70,14 +78,10 @@ final class ReportMarksSecretTest {
     private static final String SECRET_KEY = "\n[zz_secret]\nsecret zz_key: string = \"q\"\n";
 
     /**
-     * Loads one script twice and compares the reports.
-     *
-     * @param script a script in which {@code @} stands for the content of a secret literal
+     * Scripts in which {@code @} stands for the content of a secret literal.
      */
-    @ParameterizedTest
-    @Timeout(value = 60, unit = TimeUnit.SECONDS)
-    @DisplayName("the reports of a file with a secret do not depend on the length of a literal")
-    @ValueSource(strings = {
+    @NotNull
+    private static final List<String> FORMS = List.of(
             "[a]\nsecret p: int = ${ \"@\" +\n   \"x\" }\n",
             "[a]\nsecret p: int = ${ \"@\".trim(\n) }\n",
             "[a]\nsecret p: int = ${ \"@\"\n.nothing }\n",
@@ -107,14 +111,125 @@ final class ReportMarksSecretTest {
             "[a]\nsecret p: string = \"@${ 1 +\n 2 }\"\n",
             "script {\n    const C: string = \"@\"\n const D: int = 1;\n}\n[a]\nsecret p: string = ${ C }\n",
             "script {\n    const C: string = \"@\" +\n ;\n}\n[a]\nsecret p: string = ${ C }\n",
-            "script {\n    fn f() -> string { \"@\"\n}\n[a]\nsecret p: string = ${ f() }\n",
-    })
+            "script {\n    fn f() -> string { \"@\"\n}\n[a]\nsecret p: string = ${ f() }\n");
+
+    /**
+     * Loads one script twice and compares the reports.
+     *
+     * @param script a script in which {@code @} stands for the content of a secret literal
+     */
+    @ParameterizedTest
+    @Timeout(value = 60, unit = TimeUnit.SECONDS)
+    @DisplayName("the reports of a file with a secret do not depend on the length of a literal")
+    @FieldSource("FORMS")
     void sameReports(@NotNull final String script) {
         final String shortOne = script.replace("@", "hunter2");
         final String longOne = script.replace("@", "hunter2hunter2hunter2");
         final List<String> expected = reports(shortOne);
         assertThat(expected).isNotEmpty();
         assertThat(reports(longOne)).isEqualTo(expected);
+    }
+
+    /**
+     * Parses one script twice, as a caller of the parser and as a caller of the model, and compares the places.
+     *
+     * @param script a script in which {@code @} stands for the content of a secret literal
+     */
+    @ParameterizedTest
+    @Timeout(value = 60, unit = TimeUnit.SECONDS)
+    @DisplayName("the parser and a model document of a file with a secret place no report behind a literal")
+    @FieldSource("FORMS")
+    void sameRawPlaces(@NotNull final String script) {
+        final String shortOne = "#xini 1\n#scripts allow\n" + script.replace("@", "hunter2");
+        final String longOne = "#xini 1\n#scripts allow\n" + script.replace("@", "hunter2hunter2hunter2");
+
+        assertThat(parsed(longOne)).isEqualTo(parsed(shortOne));
+        assertThat(modelled(longOne)).isEqualTo(modelled(shortOne));
+    }
+
+    @Test
+    @Timeout(value = 60, unit = TimeUnit.SECONDS)
+    @DisplayName("a forgotten sign is reported at the end of its line, and in a file with a secret where it is noticed")
+    void placeOfAForgottenSign() {
+        final String open = "#xini 1\n#scripts allow\n[a]\np: string = ${ let a = \"x\"\n a }\n";
+
+        assertThat(parsed(open)).contains("XINI2100 4:26");
+        assertThat(parsed(open.replace("p:", "secret p:"))).contains("XINI2100 5:2");
+        // A model document does not read the structure of a script, so it reports nothing about a sign missing there.
+        assertThat(modelled(open.replace("p:", "secret p:"))).isEmpty();
+    }
+
+    @Test
+    @Timeout(value = 60, unit = TimeUnit.SECONDS)
+    @DisplayName("a file that another one makes secret is reported where the gap is noticed")
+    void secretDeclaredElsewhere() {
+        final List<String> shortOnes = included("hunter2");
+
+        assertThat(shortOnes).anyMatch(report -> report.startsWith("XINI2100 "));
+        assertThat(included("hunter2hunter2hunter2")).isEqualTo(shortOnes);
+    }
+
+    /**
+     * Loads a file that declares a secret and includes one that sets it and never writes the word.
+     *
+     * @param literal content of the secret literal
+     * @return the reports of the load with their places
+     */
+    @NotNull
+    private static List<String> included(@NotNull final String literal) {
+        final XiniMemoryFiles files = XiniMemoryFiles.create();
+        files.put("case.xini", "#xini 1\n#scripts allow\n#include \"b.xini\"\n[a]\nsecret p: string = \"q\"\n");
+        files.put("b.xini", "#xini 1\n#scripts allow\n[a]\noverride p = ${ let a = \"" + literal + "\"\n a }\n");
+        return Xini.loader().scripts(ScriptMode.ALLOW).build()
+                .tryLoad(XiniSource.memory(files, "case.xini"))
+                .diagnostics().stream()
+                .map(report -> report.code() + " " + report.line() + ":" + report.column())
+                .toList();
+    }
+
+    /**
+     * Shows where the parser reports.
+     *
+     * @param text a whole file
+     * @return code, line and column of each report
+     */
+    @NotNull
+    private static List<String> parsed(@NotNull final String text) {
+        final SourceUnit unit = SourceUnit.standalone(SourceText.of("case.xini", text));
+        final XiniParseOptions options = XiniParseOptions.defaults().withScriptStructure(ScriptStructure.STRUCTURED);
+        return placed(XiniLanguage.xini(options).parse(unit).diagnostics(), unit.text());
+    }
+
+    /**
+     * Shows where a model document reports.
+     *
+     * @param text a whole file
+     * @return code, line and column of each report
+     */
+    @NotNull
+    private static List<String> modelled(@NotNull final String text) {
+        final XiniDocument document = XiniDocument.parse("case.xini", text);
+        return placed(document.diagnostics(), document.unit().text());
+    }
+
+    /**
+     * Shows the places of diagnostics.
+     *
+     * @param diagnostics diagnostics of one text
+     * @param text the text
+     * @return code, line and column of each
+     */
+    @NotNull
+    private static List<String> placed(@NotNull final DiagnosticList diagnostics, @NotNull final SourceText text) {
+        final List<String> places = new ArrayList<>();
+        for (final Diagnostic diagnostic : diagnostics) {
+            final Span span = diagnostic.anchorSpan();
+            assertThat(span).isNotNull();
+            final String before = text.asString().substring(0, span.start());
+            places.add(diagnostic.code() + " " + (before.chars().filter(c -> c == '\n').count() + 1) + ":"
+                    + (before.length() - before.lastIndexOf('\n')));
+        }
+        return places;
     }
 
     /**

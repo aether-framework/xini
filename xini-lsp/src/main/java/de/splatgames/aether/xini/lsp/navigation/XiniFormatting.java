@@ -38,6 +38,7 @@ import de.splatgames.aether.xini.syntax.ScriptStructure;
 import de.splatgames.aether.xini.syntax.XiniLanguage;
 import de.splatgames.aether.xini.syntax.XiniLevel;
 import de.splatgames.aether.xini.syntax.XiniParse;
+import de.splatgames.aether.xini.syntax.diagnostic.MissingPieces;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniTypeSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniValueSyntaxCodes;
@@ -260,7 +261,8 @@ public final class XiniFormatting implements FormattingProvider {
     static List<Integer> errors(@NotNull final XiniParse parse) {
         return parse.diagnostics().stream()
                 .filter(diagnostic -> diagnostic.severity().isError() && !diagnostic.labels().isEmpty())
-                .map(diagnostic -> diagnostic.labels().getFirst().span().start()).sorted().toList();
+                .map(diagnostic -> MissingPieces.atLineEnd(diagnostic).labels().getFirst().span().start()).sorted()
+                .toList();
     }
 
     /**
@@ -482,7 +484,8 @@ public final class XiniFormatting implements FormattingProvider {
                         || SelectedLines.touches(kept.start() + removed, kept.end() + removed, selected))) {
                     return removed + parse.diagnostics().stream()
                             .filter(diagnostic -> diagnostic.severity().isError() && !diagnostic.labels().isEmpty())
-                            .mapToInt(diagnostic -> diagnostic.labels().getFirst().span().start())
+                            .mapToInt(diagnostic ->
+                                    MissingPieces.atLineEnd(diagnostic).labels().getFirst().span().start())
                             .filter(at -> at >= kept.start() && at <= kept.end())
                             .min().orElse(kept.start());
                 }

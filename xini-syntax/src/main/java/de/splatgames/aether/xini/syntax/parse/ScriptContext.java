@@ -909,8 +909,8 @@ final class ScriptContext {
         final int width = text.length() > 1 && Character.isLowSurrogate(text.charAt(text.length() - 1)) ? 2 : 1;
         this.report(MISSING.bind(Arg.text("expected", expected), Arg.text("place", place)),
                 Span.of(tokens.unitId(before), end - width, end), help, fix,
-                MissingPieces.forgotten(index < tokens.size() ? tokens.start(index) : end,
-                        (index >= this.bound ? end : tokens.start(index)) - end + width));
+                MissingPieces.forgotten(end - width, width, index < tokens.size() ? tokens.start(index) : end,
+                        index >= this.bound ? end : tokens.start(index)));
     }
 
     /**

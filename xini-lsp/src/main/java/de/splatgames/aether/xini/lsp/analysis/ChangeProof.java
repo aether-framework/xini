@@ -32,6 +32,7 @@ import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.hir.HirExpr;
+import de.splatgames.aether.xini.syntax.diagnostic.MissingPieces;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.item.FunctionItemView;
 import org.jetbrains.annotations.NotNull;
@@ -782,7 +783,7 @@ final class ChangeProof implements AutoCloseable {
                 XiniScriptQueries.SCRIPT_CHECK, current.key(), Accumulator.DIAGNOSTICS));
         final SyntaxTree tree = current.evaluator().get(XiniScriptQueries.SCRIPT_SYNTAX, current.rootFile()).tree();
         final SyntaxNode scripts = (tree == null ? document.syntax() : tree).root();
-        for (final Diagnostic message : messages) {
+        for (final Diagnostic message : messages.stream().map(MissingPieces::atLineEnd).toList()) {
             this.context.cancellation().checkCancelled();
             final Span span = message.anchorSpan();
             meaning.messages().add(new Message(String.valueOf(message.code()), message.message().toPlainString(),
