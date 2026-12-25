@@ -36,9 +36,9 @@ import java.util.function.LongSupplier;
 
 /**
  * Offers the changes that need a look at the file: first those that a diagnostic carries and that are checked or laid
- * out, then the repairs of mistakes. Both share one load of the file, one limit of time and the results of the requests
- * before. A change that fails is left out, and the log names the exception and its place without its message, once for
- * each place, because an editor asks again at every move of the caret.
+ * out, then the repairs of mistakes, then what can be done without a mistake. All share one load of the file, one limit
+ * of time and the results of the requests before. A change that fails is left out, and the log names the exception and
+ * its place without its message, once for each place, because an editor asks again at every move of the caret.
  *
  * <h2>Thread safety</h2>
  * Safe for use by several threads.
@@ -68,6 +68,12 @@ public final class XiniCodeActions implements CodeActionProvider {
     private final CheckedChanges checked = new CheckedChanges();
 
     /**
+     * Finds the mistakes that the changes repair.
+     */
+    @NotNull
+    private final XiniDiagnostics check;
+
+    /**
      * Receives a line for each place in the code where a change failed.
      */
     @NotNull
@@ -84,10 +90,12 @@ public final class XiniCodeActions implements CodeActionProvider {
      *
      * @param including looks into the closed files that can include the document
      * @param clock the clock that limits the checks of a request, in nanoseconds
+     * @param check finds the mistakes of the documents, for which the changes are
      * @throws NullPointerException if an argument is {@code null}
      */
-    public XiniCodeActions(@NotNull final IncludingTexts including, @NotNull final LongSupplier clock) {
-        this(including, clock, line -> System.err.println(line));
+    public XiniCodeActions(@NotNull final IncludingTexts including, @NotNull final LongSupplier clock,
+                           @NotNull final XiniDiagnostics check) {
+        this(including, clock, check, line -> System.err.println(line));
     }
 
     /**
@@ -95,13 +103,15 @@ public final class XiniCodeActions implements CodeActionProvider {
      *
      * @param including looks into the closed files that can include the document
      * @param clock the clock that limits the checks of a request, in nanoseconds
+     * @param check finds the mistakes of the documents, for which the changes are
      * @param log receives a line for each place in the code where a change failed; what it throws ends the request
      * @throws NullPointerException if an argument is {@code null}
      */
     public XiniCodeActions(@NotNull final IncludingTexts including, @NotNull final LongSupplier clock,
-                           @NotNull final Consumer<String> log) {
+                           @NotNull final XiniDiagnostics check, @NotNull final Consumer<String> log) {
         this.including = Objects.requireNonNull(including, "including");
         this.clock = Objects.requireNonNull(clock, "clock");
+        this.check = Objects.requireNonNull(check, "check");
         this.log = Objects.requireNonNull(log, "log");
     }
 
@@ -124,7 +134,9 @@ public final class XiniCodeActions implements CodeActionProvider {
         final boolean isFix = Objects.requireNonNull(request, "request").wants(CodeActionKind.QUICK_FIX)
                 && !diagnostics.isEmpty();
         final boolean isSelection = !request.range().isEmpty() && request.wants(CodeActionKind.REFACTOR_REWRITE);
-        if (!isFix && !isSelection) {
+        final boolean isInline = request.wants(CodeActionKind.REFACTOR_INLINE)
+                && InlineActions.isDeclared(context.text().asString(), request.range());
+        if (!isFix && !isSelection && !isInline) {
             return List.of();
         }
         final FixGuard guard = new FixGuard(line -> {
@@ -145,7 +157,8 @@ public final class XiniCodeActions implements CodeActionProvider {
                 });
                 actions.addAll(guard.all(() -> ProvenActions.actions(current, proof, shown)));
                 final List<CodeAction> repairs = guard.all(
-                        () -> MistakeActions.actions(current, proof, this.including, shown));
+                        () -> MistakeActions.actions(current, proof, this.including, shown,
+                                this.check.isMarking()));
                 // with its enum the variant is what was meant, and without a use its name only looks like a variable
                 actions.addAll(0, repairs.stream().filter(MistakeActions::isVariant).toList());
                 actions.addAll(repairs.stream().filter(repair -> !MistakeActions.isVariant(repair)).toList());
@@ -154,6 +167,10 @@ public final class XiniCodeActions implements CodeActionProvider {
             }
             if (isSelection) {
                 actions.addAll(guard.all(() -> SurroundActions.actions(current, proof, request.range())));
+            }
+            // where the hint about the variable has the same change already, it is not listed twice
+            if (isInline && actions.stream().noneMatch(one -> one.title().equals(RedundantVariables.TITLE))) {
+                actions.addAll(guard.all(() -> InlineActions.actions(current, proof, request.range())));
             }
             return List.copyOf(actions);
         }

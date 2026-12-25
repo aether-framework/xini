@@ -455,7 +455,58 @@ final class QuickFixServerTest {
                 new Fix("Allow missing file with '#include?'", false, "#include <|>'gone.xini'\n",
                         "#include? 'gone.xini'\n"),
                 new Fix("Declare with 'let mut'", false, "secret a = ${ let n = 1; <|>n = 2; n }\n",
-                        "secret a = ${ let mut n = 1; n = 2; n }\n"));
+                        "secret a = ${ let mut n = 1; n = 2; n }\n"),
+                new Fix("Inline variable", false, """
+                        script {
+                            fn reward(kills: int) -> int {
+                                let <|>coins = kills * 25;
+                                return coins;
+                            }
+                        }
+                        a = ${ reward(2) }
+                        """, """
+                        script {
+                            fn reward(kills: int) -> int {
+                                return kills * 25;
+                            }
+                        }
+                        a = ${ reward(2) }
+                        """),
+                new Fix("Inline variable", false, """
+                        script {
+                            fn reward(kills: int) -> int {
+                                // more than before
+                                let <|>coins: int = max(
+                                    kills * 25, // each
+                                    10
+                                );
+                                coins
+                            }
+                        }
+                        a = ${ reward(2) }
+                        """, """
+                        script {
+                            fn reward(kills: int) -> int {
+                                // more than before
+                                max(
+                                    kills * 25, // each
+                                    10
+                                )
+                            }
+                        }
+                        a = ${ reward(2) }
+                        """),
+                new Fix("Inline variable", false, "secret a = ${ let <|>n = 1; n }\n", "secret a = ${ 1 }\n"),
+                new Fix("Inline variable", false,
+                        "b = 2\na = ${ if self.b > 1 { let <|>n = self.b; n } else { 1 } }\n",
+                        "b = 2\na = ${ if self.b > 1 { self.b } else { 1 } }\n"),
+                new Fix("Inline variable", false,
+                        "b = 2\na = ${ match self.b { 1 => { let <|>n = 3; n }, _ => 1 } }\n",
+                        "b = 2\na = ${ match self.b { 1 => { 3 }, _ => 1 } }\n"),
+                new Fix("Inline variable", false, "a = ${ let <|>n = { let k = 1; k + 1 }; n }\n",
+                        "a = ${ { let k = 1; k + 1 } }\n"),
+                new Fix("Inline variable", false, "a = ${ let <|>n = if 1 < 2 { 1 } else { 2 }; n }\n",
+                        "a = ${ if 1 < 2 { 1 } else { 2 } }\n"));
     }
 
     @ParameterizedTest(name = "[{index}] {0}")
@@ -481,10 +532,12 @@ final class QuickFixServerTest {
                 final String changed = apply(text, action);
                 assertThat(changed).isEqualTo((HEAD + fix.after()).replace("\n", end));
                 client.change(URI, List.of(new LspContentChange(null, changed)));
-                // a new declaration has no use yet for its own parameters
+                // a new declaration does not use its parameters yet, and a short example can hand back its variable
                 assertThat(client.awaitDiagnostics(URI).diagnostics()).extracting(LspDiagnostic::message)
                         .allMatch(message -> fix.title().startsWith("Create ")
-                                && message.startsWith("parameter `") && message.endsWith("` is never used"));
+                                && message.startsWith("parameter `") && message.endsWith("` is never used")
+                                || !fix.title().startsWith("Inline ") && message.startsWith("local variable `")
+                                && message.endsWith("` is redundant"));
                 assertThat(client.serverRequests()).noneMatch(sent -> sent.method().equals("workspace/applyEdit"));
             }
         }
@@ -504,6 +557,9 @@ final class QuickFixServerTest {
                 .map(cast -> Arguments.of(HEAD + "n: int = 3\na = ${ " + cast + " }\n", "Convert with")),
                 Stream.of(Arguments.of(HEAD + "open [s]\n<|>final a = ${ 1 }\n", "Remove 'final'"),
                 Arguments.of(HEAD + "a = ${ let mut <|>n = 2; n = 3; 1 }\n", "Remove"),
+                Arguments.of(HEAD + "a: long = ${ let <|>n: long = 5; n }\nb = ${ let unused = 1; 2 }\n", "Inline"),
+                Arguments.of(HEAD + "a = ${ let mut <|>n = 2; n = 3; n }\nb = ${ let unused = 1; 2 }\n", "Inline"),
+                Arguments.of(HEAD + "a = ${ let <|>n = 2; /* why */ n }\nb = ${ let unused = 1; 2 }\n", "Inline"),
                 Arguments.of(HEAD + "a = ${ let mut <|>n = [1]; n = [2]; 1 }\n", "Remove"),
                 Arguments.of(HEAD + "a = ${ let (<|>n, m) = (1, 2); m }\n", "Remove"),
                 Arguments.of(HEAD + "script { fn one() -> int = 1; }\na = ${ let <|>n = one(); 1 }\n",
@@ -1398,6 +1454,9 @@ final class QuickFixServerTest {
                 Arguments.of(HEAD + "a = ${ let n: int = <|>\"x\"; n + 1 }\n", "Change type"),
                 Arguments.of(HEAD + "a: int = <|>[1, 2]\n", "Change type"),
                 Arguments.of(HEAD + "a: int = <|>1.5\nscript { fn q() -> int = root.a; }\n", "Change type"),
+                // the invisible character is one of the text and not a mark of the server
+                Arguments.of(HEAD + "port = 1\ndeprecated(\"use `\u2060port`\") old = 2\na = ${ self.<|>old }\n",
+                        "Change to"),
                 Arguments.of(HEAD + "deprecated(\"use `gone`\") old = 2\na = ${ self.<|>old }\n", "Change to"),
                 Arguments.of(HEAD + "p = 1\nq = 1\ndeprecated(\"use `p` or `q`\") old = 2\na = ${ self.<|>old }\n",
                         "Change to"),
@@ -1552,6 +1611,209 @@ final class QuickFixServerTest {
                 assertThat(actions(client, URI, text, from, to, "quickfix", List.of()))
                         .extracting(LspCodeAction::title).doesNotContain("Surround with 'if'");
             }
+        }
+    }
+
+    /**
+     * Lists variables whose value could stand at their uses.
+     *
+     * @return the text behind the header, with {@code <|>} at the name in the declaration, and the text after the
+     *         change, or an empty text when there is none
+     */
+    @NotNull
+    static Stream<Arguments> inlines() {
+        final String start = "script {\n    fn q(n: int, b: boolean) -> int {\n";
+        final String end = "    }\n}\na = ${ q(1, true) }\n";
+        final String box = "script { struct Box { x: int } fn q(n: int) -> int { ";
+        final String log = "script { fn log(n: int) -> int { self.k = n; n } fn q(n: int) -> int { ";
+        return Stream.of(
+                Arguments.of(start + "        let <|>x = n + 1;\n        let y = x * 2;\n        y - x\n" + end,
+                        start + "        let y = (n + 1) * 2;\n        y - (n + 1)\n" + end),
+                Arguments.of(start + "        let x<|> = n * 2;\n        x + 1 + x\n" + end,
+                        start + "        n * 2 + 1 + n * 2\n" + end),
+                Arguments.of(start + "        let <|>x = n - 1;\n        x - 2\n" + end,
+                        start + "        n - 1 - 2\n" + end),
+                Arguments.of(start + "        let <|>x = n - 1;\n        max(x, 2)\n" + end,
+                        start + "        max(n - 1, 2)\n" + end),
+                Arguments.of(start + "        let <|>x = n > 1;\n        if x { 1 } else { 2 }\n" + end,
+                        start + "        if n > 1 { 1 } else { 2 }\n" + end),
+                Arguments.of(start + "        let <|>x = n > 1;\n        if !x { 1 } else { 2 }\n" + end,
+                        start + "        if !(n > 1) { 1 } else { 2 }\n" + end),
+                Arguments.of(start + "        let <|>x = b || n > 1;\n        if x && b { 1 } else { 2 }\n" + end,
+                        start + "        if (b || n > 1) && b { 1 } else { 2 }\n" + end),
+                Arguments.of(start + "        let <|>x = max(\n            n, // each\n            2\n        );\n"
+                                + "        let y = x;\n        y + 1\n" + end,
+                        start + "        let y = max(\n            n, // each\n            2\n        );\n"
+                                + "        y + 1\n" + end),
+                Arguments.of(start + "        let mut <|>x = 3;\n        n + x\n" + end,
+                        start + "        n + 3\n" + end),
+                Arguments.of("a: int = ${ let <|>x = 5; x + 1 }\n", "a: int = ${ 5 + 1 }\n"),
+                Arguments.of("k = 1\na: int = ${ let <|>x = self.k; x + 1 }\n", "k = 1\na: int = ${ self.k + 1 }\n"),
+                Arguments.of("a: string = ${ let <|>x = 5; \"is \\{x}\" }\n", "a: string = ${ \"is \\{5}\" }\n"),
+                Arguments.of(box + "let <|>x = n; let c = Box { x }; c.x } }\n",
+                        box + "let c = Box { x: n }; c.x } }\n"),
+                Arguments.of(box + "let <|>x = n; let c = Box { x: 1 }; c.x + x } }\n",
+                        box + "let c = Box { x: 1 }; c.x + n } }\n"),
+                Arguments.of(log + "let <|>x = n; let y = log(1); x + y } }\nk: int = 1\n",
+                        log + "let y = log(1); n + y } }\nk: int = 1\n"),
+                // a comment would be lost
+                Arguments.of(start + "        let <|>x = n; // one\n        x + 1\n" + end, ""),
+                Arguments.of(start + "        let <|>x = /* one */ n;\n        x + 1\n" + end, ""),
+                // the type at the variable decides the type of the value
+                Arguments.of("a: long = ${ let <|>x: long = 5; x * 2 }\n", "a: long = ${ 5 * 2 }\n"),
+                Arguments.of("a: string = ${ let <|>x: long = 5; str(x) }\n", ""),
+                // the variable or what it reads changes
+                Arguments.of(start + "        let mut <|>x = n;\n        x += 1;\n        x + 1\n" + end, ""),
+                Arguments.of(start + "        let mut m = n;\n        let <|>x = m;\n        m = 5;\n        x + m\n"
+                        + end, ""),
+                Arguments.of(start + "        let mut m = n;\n        let <|>x = m;\n        while m < 5 {\n"
+                        + "            m += x;\n        }\n        m\n" + end, ""),
+                Arguments.of(start + "        let mut m = [n];\n        let <|>x = m;\n        m.push(2);\n"
+                        + "        x.len()\n" + end, ""),
+                Arguments.of(start + "        let <|>x = n;\n        let n = 5;\n        x + n\n" + end, ""),
+                Arguments.of(start + "        let <|>x = n;\n        let y = { let x = 2; x };\n        x + y\n" + end,
+                        ""),
+                // a call can do something
+                Arguments.of(log + "let <|>x = log(1); x + 1 } }\nk: int = 1\n", ""),
+                Arguments.of(log + "let <|>x = self.k; let y = log(2); x + y } }\nk: int = 1\n", ""),
+                Arguments.of(log + "let <|>x = n + 1; let y = log(2); x + y } }\nk: int = 1\n", ""),
+                // it could fail where it is not computed any more
+                Arguments.of(start + "        let <|>x = 10 / n;\n        if b { x } else { 2 }\n" + end, ""),
+                Arguments.of(start + "        let <|>x = 10 / n > 1;\n        if b && x { 1 } else { 2 }\n" + end, ""),
+                // several lines at another depth, and braces where a block would begin
+                Arguments.of(start + "        let <|>x = max(\n            n,\n            2\n        );\n"
+                        + "        if b {\n            1\n        } else {\n            x\n        }\n" + end, ""),
+                // not at a use, not at a pattern, without a use, in a file with an error
+                Arguments.of(start + "        let x = n;\n        <|>x + 1\n" + end, ""),
+                Arguments.of(start + "        let (<|>x, y) = (n, 2);\n        x + y\n" + end, ""),
+                Arguments.of(start + "        let <|>x = n;\n        2\n" + end, ""),
+                Arguments.of(start + "        let <|>x = n;\n        x + gone\n" + end, ""),
+                Arguments.of("a = 1 # let <|>x = 2; x\n", ""));
+    }
+
+    /**
+     * Lists variables whose value can be another one when it is computed again, and what stands beside them.
+     *
+     * @return the text behind the header, with {@code <|>} at the name in the declaration, and the text after the
+     *         change, or an empty text when there is none
+     */
+    @NotNull
+    static Stream<Arguments> changingValues() {
+        final String dice = "script { extern fn roll() -> int; }\nk = 7\ndice: int = ${ host::roll() }\n"
+                + "z.w = 1\nz.d: int = ${ host::roll() }\ny.w = 1\n";
+        final String rolls = "script { extern fn roll() -> int; fn rnd(n: int) -> int = host::roll() + n;\n"
+                + "fn t(n: int) -> int { self.k = n; n } }\nk: int = 7\n";
+        final String box = "script { struct Box { x: int } fn q(n: int) -> int { ";
+        return Stream.of(
+                // a key with a script can give another value at each read
+                Arguments.of(dice + "a: int = ${ let <|>x = self.dice; x - x }\n", ""),
+                Arguments.of(dice + "a: int = ${ let <|>x = self.dice; let y = self.dice; x * 10 + y }\n", ""),
+                Arguments.of(dice + "a: int = ${ let <|>x = self.dice; self.dice * 10 + x }\n", ""),
+                Arguments.of(dice + "a: int = ${ let <|>x = self.dice; self.k * 10 + x }\n", ""),
+                Arguments.of(dice + "a: string = ${ let <|>x = self.dice; \"\\{x} \\{x}\" }\n", ""),
+                Arguments.of(dice + "a: string = ${ let <|>x = self.dice; \"\\{self.dice} \\{x}\" }\n", ""),
+                Arguments.of(dice + "a: string = ${ let <|>x = \"\\{self.dice}\"; x + x }\n", ""),
+                Arguments.of(dice + "a: int = ${ let <|>x = max(self.dice, 1) + 1; x - x }\n", ""),
+                Arguments.of(dice + "a: int = ${ let <|>x = self.dice; while x > 9 { }; 1 }\n", ""),
+                Arguments.of(dice + "a: int = ${ let <|>x = self.dice; let f = |n: int| n + x; f(1) }\n", ""),
+                Arguments.of(dice + "a: int = ${ let <|>x = self.z.d; x - x }\n", ""),
+                Arguments.of("script { extern fn roll() -> int; }\nsecret d: int = ${ host::roll() }\n"
+                        + "secret a: int = ${ let <|>x = self.d; x - x }\n", ""),
+                // a file that includes this one can give an open key a script
+                Arguments.of("open d: int = 5\n"
+                        + "a: int = ${ let <|>x = self.d; x - x }\n", ""),
+                Arguments.of("open d: int = 5\n"
+                        + "a: int = ${ let <|>x = self.d; x + 1 }\n",
+                        "open d: int = 5\n"
+                        + "a: int = ${ self.d + 1 }\n"),
+                Arguments.of("open [s]\nd: int = 5\n"
+                        + "a: int = ${ let <|>x = self.d; x - x }\n", ""),
+                Arguments.of("open [s]\nfinal d: int = 5\n"
+                        + "a: int = ${ let <|>x = self.d; x - x }\n",
+                        "open [s]\nfinal d: int = 5\n"
+                        + "a: int = ${ self.d - self.d }\n"),
+                Arguments.of("open d: int = 5\nk = 7\n"
+                        + "a: int = ${ let <|>x = self.k; self.d + x }\n", ""),
+                // so can a branch of this file that is not taken now
+                Arguments.of("script { extern fn roll() -> int; }\n"
+                        + "#if 1 == 2\nd: int = ${ host::roll() }\n#else\nd: int = 5\n#endif\n"
+                        + "a: int = ${ let <|>x = self.d; x - x }\n", ""),
+                Arguments.of("#if 1 == 2\nopen d: int = 6\n#else\nd: int = 5\n#endif\n"
+                        + "a: int = ${ let <|>x = self.d; x - x }\n", ""),
+                Arguments.of("#if 1 == 2\nd: int = 6\n#else\nd: int = 5\n#endif\n"
+                        + "a: int = ${ let <|>x = self.d; x - x }\n",
+                        "#if 1 == 2\nd: int = 6\n#else\nd: int = 5\n#endif\n"
+                        + "a: int = ${ self.d - self.d }\n"),
+                Arguments.of("secret d: int = 3\nsecret a: int = ${ let <|>x = self.d; x - x }\n",
+                        "secret d: int = 3\nsecret a: int = ${ self.d - self.d }\n"),
+                // its script can change what a key without one gives
+                Arguments.of(dice + "a: int = ${ let <|>x = self.k; self.dice + x }\n", ""),
+                Arguments.of(dice + "a: int = ${ let <|>x = self.dice; x + 1 }\n",
+                        dice + "a: int = ${ self.dice + 1 }\n"),
+                Arguments.of(dice + "a: int = ${ let x = self.dice; let <|>y = self.dice; x * 10 + y }\n",
+                        dice + "a: int = ${ let x = self.dice; x * 10 + self.dice }\n"),
+                Arguments.of(dice + "a: int = ${ let <|>x = self.dice; x * 10 + self.k }\n",
+                        dice + "a: int = ${ self.dice * 10 + self.k }\n"),
+                // plain data stays the same
+                Arguments.of(dice + "a: int = ${ let <|>x = self.k; let y = self.k; x * 10 + y - x }\n",
+                        dice + "a: int = ${ let y = self.k; self.k * 10 + y - self.k }\n"),
+                Arguments.of(dice + "a: int = ${ let <|>x = self.y.w; x - x }\n",
+                        dice + "a: int = ${ self.y.w - self.y.w }\n"),
+                Arguments.of("xs: List<int> = [1, 2]\na: int = ${ let <|>x = self.xs; x[0] + x[1] }\n",
+                        "xs: List<int> = [1, 2]\na: int = ${ self.xs[0] + self.xs[1] }\n"),
+                // a function that is given to another one is called there
+                Arguments.of(rolls + "a: int = ${ let <|>x = [1].map(rnd); x[0] - x[0] }\n", ""),
+                Arguments.of(rolls + "a: int = ${ let <|>x = [1].map(rnd); x[0] }\n", ""),
+                Arguments.of(rolls + "a: int = ${ let <|>x = [1, 2].map(t); x[0] - x[1] }\n", ""),
+                Arguments.of(rolls + "a: int = ${ let g = |n: int| host::roll() + n; let <|>x = [1].map(g);"
+                        + " x[0] - x[0] }\n", ""),
+                Arguments.of(rolls + "a: int = ${ let <|>x = Some(1).map(rnd); (x ?? 0) - (x ?? 0) }\n", ""),
+                Arguments.of(rolls + "a: int = ${ let <|>x = self.k; let y = [1, 2].map(t); x + y[0] }\n", ""),
+                Arguments.of(rolls + "a: int = ${ let <|>x = self.k; let y = Some(1).map(t); x + (y ?? 0) }\n", ""),
+                Arguments.of(rolls + "a: int = ${ let <|>x = [3, 1].len(); x - x }\n",
+                        rolls + "a: int = ${ [3, 1].len() - [3, 1].len() }\n"),
+                // a script that is not read to its end
+                Arguments.of(box + "let <|>x = n + 1; if Box { x: 1 }.x > x { 1 } else { x } } }\n", ""),
+                Arguments.of(box + "let <|>x = n + 1; x * 2 } fn p() -> int = if Box { x: 1 }.x > 1 { 1 } else { 2 }; }"
+                        + "\n", ""));
+    }
+
+    @ParameterizedTest(name = "[{index}]")
+    @DisplayName("the value of a variable can take the place of its uses where the script means the same")
+    @MethodSource({"inlines", "changingValues"})
+    void inline(@NotNull final String marked, @NotNull final String after) {
+        for (final String end : List.of("\n", "\r\n")) {
+            final String before = (HEAD + marked).replace("\n", end);
+            final int place = before.indexOf("<|>");
+            final String text = before.replace("<|>", "");
+            try (LspTestClient client = start(text)) {
+                for (final String wanted : List.of("refactor", "refactor.inline")) {
+                    final List<LspCodeAction> offered = actions(client, URI, text, place, place, wanted, List.of());
+
+                    assertThat(offered).extracting(LspCodeAction::title)
+                            .isEqualTo(after.isEmpty() ? List.of() : List.of("Inline variable"));
+                    if (!after.isEmpty()) {
+                        assertThat(offered.getFirst().kind()).isEqualTo("refactor.inline");
+                        assertThat(apply(text, offered.getFirst())).isEqualTo((HEAD + after).replace("\n", end));
+                    }
+                }
+                assertThat(actions(client, URI, text, place, place, "quickfix", List.of()))
+                        .extracting(LspCodeAction::title).doesNotContain("Inline variable");
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("a redundant variable has the same change once, as the fix of its hint")
+    void inlinesOnce() {
+        final String text = HEAD + "a: int = ${ let x = 5; x }\n";
+        try (LspTestClient client = start(text)) {
+            final List<LspDiagnostic> shown = client.awaitDiagnostics(URI).diagnostics();
+            final List<LspCodeAction> offered = actions(client, text, text.indexOf("x = 5"), "", shown);
+
+            assertThat(offered).extracting(LspCodeAction::title).containsOnlyOnce("Inline variable");
+            assertThat(offered).filteredOn(one -> one.title().equals("Inline variable"))
+                    .extracting(LspCodeAction::kind).containsExactly("quickfix");
         }
     }
 
@@ -2487,7 +2749,7 @@ final class QuickFixServerTest {
         final LanguageFeatures features = XiniLanguageFeatures.builder(XiniParseOptions.defaults()).codeActions(
                 new XiniCodeActions((_, word, _) -> {
                     throw new IllegalStateException(word.pattern());
-                }, () -> 0L), Set.of(CodeActionKind.QUICK_FIX)).build();
+                }, () -> 0L, XiniDiagnostics.INSTANCE), Set.of(CodeActionKind.QUICK_FIX)).build();
         try (LspTestClient client = LspTestClient.start(XiniServer.builder(features), Duration.ofSeconds(20))) {
             client.initialize(ClientCapabilityPresets.vscodeLike());
             client.open(URI, "xini", text);
@@ -2725,8 +2987,10 @@ final class QuickFixServerTest {
     private static LanguageServer.Builder server(@NotNull final ClosedIncludingTexts including,
                                                  @NotNull final LongSupplier clock) {
         return XiniServer.builder(XiniLanguageFeatures.builder(XiniParseOptions.defaults()).codeActions(
-                new XiniCodeActions(including, clock, QuickFixServerTest::unexpected),
-                Set.of(CodeActionKind.QUICK_FIX, CodeActionKind.REFACTOR_REWRITE)).build());
+                new XiniCodeActions(including, clock, XiniDiagnostics.INSTANCE,
+                        QuickFixServerTest::unexpected),
+                Set.of(CodeActionKind.QUICK_FIX, CodeActionKind.REFACTOR_REWRITE,
+                        CodeActionKind.REFACTOR_INLINE)).build());
     }
 
     /**
@@ -2742,8 +3006,10 @@ final class QuickFixServerTest {
                     including.observe(context);
                     XiniDiagnostics.INSTANCE.diagnostics(context, diagnostics);
                 })
-                .codeActions(new XiniCodeActions(including, () -> 0L, QuickFixServerTest::unexpected),
-                        Set.of(CodeActionKind.QUICK_FIX, CodeActionKind.REFACTOR_REWRITE)).build());
+                .codeActions(new XiniCodeActions(including, () -> 0L, XiniDiagnostics.INSTANCE,
+                        QuickFixServerTest::unexpected),
+                        Set.of(CodeActionKind.QUICK_FIX, CodeActionKind.REFACTOR_REWRITE,
+                        CodeActionKind.REFACTOR_INLINE)).build());
     }
 
     /**

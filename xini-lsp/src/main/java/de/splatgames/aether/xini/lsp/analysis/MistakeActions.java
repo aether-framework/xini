@@ -110,6 +110,7 @@ final class MistakeActions {
      * @param proof the checks of the request
      * @param including looks into the closed files that can include the document
      * @param diagnostics the diagnostics at the place
+     * @param marks whether their messages have a mark behind a backquote inside a name or a value
      * @return the changes, those of an inner mistake before those of one around it
      * @throws NullPointerException if an argument is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
@@ -117,7 +118,7 @@ final class MistakeActions {
     @NotNull
     static List<CodeAction> actions(@NotNull final FeatureContext context, @NotNull final ChangeProof proof,
                                     @NotNull final IncludingTexts including,
-                                    @NotNull final List<FileDiagnostic> diagnostics) {
+                                    @NotNull final List<FileDiagnostic> diagnostics, final boolean marks) {
         Objects.requireNonNull(context, "context");
         Objects.requireNonNull(proof, "proof");
         Objects.requireNonNull(including, "including");
@@ -133,8 +134,8 @@ final class MistakeActions {
         }
         if (!mistakes.isEmpty() && proof.time().isChecked()) {
             mistakes.sort(Comparator.comparingInt(mistake -> mistake.range().length()));
-            proven(context, proof, mistakes.subList(0, Math.min(ProofTime.MAX_PROOFS, mistakes.size())), isMentioned,
-                    offered);
+            proven(context, proof, mistakes.subList(0, Math.min(ProofTime.MAX_PROOFS, mistakes.size())), marks,
+                    isMentioned, offered);
         }
         final List<CodeAction> actions = new ArrayList<>();
         offered.forEach((change, solved) -> actions.addAll(proof.guard().all(() -> {
@@ -155,15 +156,16 @@ final class MistakeActions {
      * @param context the context of the request
      * @param proof the load of the request
      * @param mistakes the mistakes, the shortest first
+     * @param marks whether their messages have a mark behind a backquote inside a name or a value
      * @param isMentioned tells whether a file that includes this one has the name of a key in it
      * @param offered receives the changes
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     private static void proven(@NotNull final FeatureContext context, @NotNull final ChangeProof proof,
-                               @NotNull final List<FileDiagnostic> mistakes,
+                               @NotNull final List<FileDiagnostic> mistakes, final boolean marks,
                                @NotNull final Predicate<String> isMentioned,
                                @NotNull final Map<MistakeFixes.Proposal, List<FileDiagnostic>> offered) {
-        final MistakeFixes fixes = new MistakeFixes(context, proof);
+        final MistakeFixes fixes = new MistakeFixes(context, proof, marks);
         final Map<MistakeFixes.Proposal, List<FileDiagnostic>> proposals = new LinkedHashMap<>();
         for (final FileDiagnostic mistake : mistakes) {
             for (final MistakeFixes.Proposal proposal : proof.guard().all(() -> fixes.of(mistake.diagnostic()))) {

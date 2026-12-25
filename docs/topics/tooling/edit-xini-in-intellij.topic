@@ -125,6 +125,9 @@
             (<control>Code | Surround With</control>) or <shortcut>Alt+Enter</shortcut>. The condition
             <code>todo()</code> is then selected, so you can type yours at once, and one Undo takes the
             <code>if</code> away. There is no entry where a line further down needs a variable from the selection.</p>
+        <p>To replace a local variable by its value, put the caret on its name behind <code>let</code> and press
+            <shortcut>Ctrl+Alt+N</shortcut> (<control>Refactor | Inline</control>) or <shortcut>Alt+Enter</shortcut>. A
+            message says so when the value cannot be written at the uses.</p>
         <p>The completion list opens by itself while you type: at a key or section, behind <code>.</code> and
             <code>::</code>, in the path of an <code>#include</code> and in scripts. Enter inserts a suggestion and keeps
             the text behind the caret, and Tab replaces the rest of the name, also behind a hyphen. When the word is

@@ -41,6 +41,7 @@ import java.util.TreeSet;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Verifies which problems get the look of an unknown symbol and how the texts of problems are shown.
@@ -142,6 +143,38 @@ class XiniProblemsTest {
                 XiniProblems.message(null, "`" + "`\u2060".repeat(20_000) + "` is a string"));
         assertEquals("<html>" + NAME + "`".repeat(20_000) + "</tt> is a string</html>",
                 tooltip(null, "`" + "`\u2060".repeat(20_000) + "` is a string"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"a  b", "a   b", "a    b", " a", "a ", "a   ", "  a  ", "   a    ", " ", "  ", "a b"})
+    @DisplayName("shows every blank of a value")
+    void blanks(@NotNull final String value) throws Exception {
+        final JEditorPane pane = pane(tooltip(null, "`" + value + "` is a string"));
+        final String shown = pane.getDocument().getText(0, pane.getDocument().getLength());
+        assertEquals(value + " is a string", shown.substring(shown.indexOf('\n') + 1).replace('\u00A0', ' '));
+    }
+
+    @Test
+    @DisplayName("breaks the line inside a long row of blanks")
+    void longRowOfBlanks() throws Exception {
+        final JEditorPane pane = pane(tooltip(null, "`a" + " ".repeat(200) + "b` is a string"));
+        pane.setSize(500, 10_000);
+        final int length = pane.getDocument().getLength();
+        for (int index = 0; index < length; index++) {
+            final Rectangle2D place = pane.modelToView2D(index);
+            assertTrue(place.getMaxX() <= 500, () -> "outside: " + place);
+        }
+    }
+
+    @Test
+    @DisplayName("keeps the signs behind a name from right to left at their place")
+    void rightToLeft() throws Exception {
+        final JEditorPane pane = pane(tooltip(null, "`\u05D0\u05D1`, `\u05D2\u05D3`"));
+        final String shown = pane.getDocument().getText(0, pane.getDocument().getLength());
+        final double first = pane.modelToView2D(shown.indexOf('\u05D1')).getX();
+        final double comma = pane.modelToView2D(shown.indexOf(',')).getX();
+        final double second = pane.modelToView2D(shown.indexOf('\u05D3')).getX();
+        assertTrue(first < comma && comma < second, () -> first + " " + comma + " " + second);
     }
 
     @Test
@@ -260,12 +293,7 @@ class XiniProblemsTest {
     @DisplayName("begins every line at the same left edge and has the same gap above each further line")
     void layout(@Nullable final String code, @NotNull final String text, @NotNull final String starts,
                 @NotNull final String gaps) throws Exception {
-        final JEditorPane pane = new JEditorPane();
-        // Without this, Swing makes each px of a style 1.3 pixels.
-        pane.putClientProperty(JEditorPane.W3C_LENGTH_UNITS, true);
-        pane.setContentType("text/html");
-        pane.setText(tooltip(code, text.replace('~', '\n')));
-        pane.setSize(300, 1_000);
+        final JEditorPane pane = pane(tooltip(code, text.replace('~', '\n')));
         final String shown = pane.getDocument().getText(0, pane.getDocument().getLength());
         final List<Integer> edges = new ArrayList<>();
         final StringJoiner between = new StringJoiner(";");
@@ -282,6 +310,23 @@ class XiniProblemsTest {
         }
         assertEquals(1, Set.copyOf(edges).size(), () -> "left edges " + edges);
         assertEquals(gaps, between.toString());
+    }
+
+    /**
+     * Lays out a tooltip as Swing does.
+     *
+     * @param html the tooltip
+     * @return the pane that shows it
+     */
+    @NotNull
+    private static JEditorPane pane(@NotNull final String html) {
+        final JEditorPane pane = new JEditorPane();
+        // Without this, Swing makes each px of a style 1.3 pixels.
+        pane.putClientProperty(JEditorPane.W3C_LENGTH_UNITS, true);
+        pane.setContentType("text/html");
+        pane.setText(html);
+        pane.setSize(300, 1_000);
+        return pane;
     }
 
     /**

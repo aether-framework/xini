@@ -25,15 +25,18 @@ import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Objects;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
  * Words the errors about a token that the grammar does not allow at its place.
  *
- * <p>Where only a punctuation mark could stand, that mark is what the author forgot, so the message says that it is
- * missing. A closing bracket is not called missing, because it can stand further on, behind the token that is wrong.
- * Everywhere else the message names what is expected and what stands there. The names of the token kinds are
- * written as a sentence needs them, with an article.
+ * <p>Where only a punctuation mark could stand, that mark is what the author forgot, so the message says that it
+ * is missing. That holds only before a name, a keyword or a value, or at an end: when another mark stands there,
+ * that one is wrong, and adding the expected one would repair nothing. A closing bracket is not called missing,
+ * because it can stand further on, behind the token that is wrong. Everywhere else the message names what is
+ * expected and what stands there. The names of the token kinds are written as a sentence needs them, with an
+ * article.
  *
  * <h2>Thread safety</h2>
  * The helper is stateless and thread-safe.
@@ -62,6 +65,25 @@ public final class ExpectedTexts {
     @NotNull
     private static final Pattern PUNCTUATION =
             Pattern.compile("`(?!>`)[^`\\p{Alnum})\\]}]++`(?:(?:, | or |, or )`(?!>`)[^`\\p{Alnum})\\]}]++`)*+");
+
+    /**
+     * A mark in code marks, in contrast to a keyword.
+     */
+    @NotNull
+    private static final Pattern MARK = Pattern.compile("`[^`\\p{Alnum}]++`");
+
+    /**
+     * Marks before which another one can be missing: they begin a value or an attribute, or close what is unfinished.
+     */
+    @NotNull
+    private static final Set<String> AFTER_MISSING =
+            Set.of("`(`", "`[`", "`{`", "`-`", "`!`", "`|`", "`||`", "`@`", "`)`", "`]`", "`}`");
+
+    /**
+     * Opening brackets: one in the place of another is wrong.
+     */
+    @NotNull
+    private static final Set<String> OPENERS = Set.of("`(`", "`[`", "`{`");
 
     /**
      * Start of the phrases for the end of a line, a script or an input.
@@ -97,10 +119,25 @@ public final class ExpectedTexts {
         Objects.requireNonNull(code, "code");
         Objects.requireNonNull(expected, "expected");
         Objects.requireNonNull(found, "found");
-        if (PUNCTUATION.matcher(expected).matches()) {
+        if (PUNCTUATION.matcher(expected).matches() && !wrongMark(expected, found)) {
             return missing(expected, found.startsWith(END) ? "at " + found : "before " + definite(found));
         }
         return code.message(Arg.text("expected", expected), Arg.text("found", phrase(found)));
+    }
+
+    /**
+     * Reports whether a wrong mark stands in place of an expected one, so that adding the expected one repairs nothing.
+     *
+     * @param expected fixed grammar phrase, with literal tokens in code marks
+     * @param found display name of the token kind that stands there
+     * @return whether the expected phrase begins with a mark and the token is another mark that belongs in its place
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    @Contract(pure = true)
+    public static boolean wrongMark(@NotNull final String expected, @NotNull final String found) {
+        Objects.requireNonNull(expected, "expected");
+        return MARK.matcher(Objects.requireNonNull(found, "found")).matches() && MARK.matcher(expected).lookingAt()
+                && (!AFTER_MISSING.contains(found) || OPENERS.contains(expected) && OPENERS.contains(found));
     }
 
     /**

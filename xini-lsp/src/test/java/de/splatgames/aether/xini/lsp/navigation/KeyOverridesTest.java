@@ -26,8 +26,10 @@ import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.xini.lsp.MapFileLoader;
 import de.splatgames.aether.xini.lsp.XiniAnalysis;
 import de.splatgames.aether.xini.lsp.XiniLanguageFeatures;
+import de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad;
 import de.splatgames.aether.xini.syntax.XiniParseOptions;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -432,7 +434,9 @@ final class KeyOverridesTest {
     private static int polls(final boolean repeated, final int entries) {
         final String text = repeated ? "x = 1\n".repeat(entries) : keys(entries);
         try (Fixture fixture = new Fixture("a.ini", text, new MapFileLoader())) {
+            fixture.keeps = true;
             fixture.compute(true, Cancellation.none());
+            assertThat(fixture.held).isNotNull();
             final AtomicInteger polls = new AtomicInteger();
             fixture.compute(true, () -> {
                 polls.incrementAndGet();
@@ -512,6 +516,18 @@ final class KeyOverridesTest {
         private final List<KeyOverrides> answers = new ArrayList<>();
 
         /**
+         * Whether the next call keeps the load of the open document.
+         */
+        private boolean keeps;
+
+        /**
+         * The kept load. The server holds it softly, so a full heap could take it between two calls, and the second one
+         * would load everything again.
+         */
+        @Nullable
+        private XiniEditorLoad held;
+
+        /**
          * Opens a document.
          *
          * @param document name of the document
@@ -523,6 +539,12 @@ final class KeyOverridesTest {
             this.analysis = XiniAnalysis.open(FOLDER + document, text,
                     XiniLanguageFeatures.builder(XiniParseOptions.defaults()).documentHighlights((context, _) -> {
                         this.answers.add(KeyOverrides.of(context, this.roots, this.searched, () -> false));
+                        if (this.keeps) {
+                            this.keeps = false;
+                            try (XiniEditorLoad load = XiniEditorLoad.openShared(context, context.path())) {
+                                this.held = load;
+                            }
+                        }
                         return List.of();
                     }).build(), disk);
         }

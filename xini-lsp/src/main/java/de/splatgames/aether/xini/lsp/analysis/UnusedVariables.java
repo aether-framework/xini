@@ -297,7 +297,7 @@ final class UnusedVariables {
      * @param block the block around it
      * @return whether it does; without its only statement, a pair of braces can become an empty map
      */
-    private static boolean isSpare(@NotNull final SyntaxNode statement, @NotNull final SyntaxNode block) {
+    static boolean isSpare(@NotNull final SyntaxNode statement, @NotNull final SyntaxNode block) {
         final SyntaxNode parent = block.parent();
         int others = 0;
         for (final SyntaxNode child : block.children()) {

@@ -67,14 +67,15 @@ import java.util.function.BooleanSupplier;
  * <p>A text of the XINI library, opened under its {@code xini:} address, is not checked: it declares functions without
  * bodies, which no configuration may do, and the user cannot change it.
  *
- * <p>Four things differ from a library load. The undefined-symbol error {@code XINI1721} and the host-grant findings
+ * <p>Five things differ from a library load. The undefined-symbol error {@code XINI1721} and the host-grant findings
  * {@code XINI2610} to {@code XINI2613} are not shown: the editor does not know the symbols, host functions and grants
  * of the host that will load the file, and a configuration is not wrong because the editor lacks them; symbols set in
  * the editor settings (see {@link EditorSymbols}) are seen. Every message is published in full, also in a file that
  * holds a secret: the file is open in the editor, so there is nothing to hide from it. No diagnostic is written to a
  * log. The body of every branch not taken in the root document is one {@code XINI7200} hint tagged
  * {@link DiagnosticTag#UNNECESSARY}, which clients grey. A name in the root document that nothing uses is greyed by one
- * {@code XINI7202} hint with the same tag, unless the document has an error. And one check publishes at most
+ * {@code XINI7202} hint with the same tag, unless the document has an error. A local variable whose value only goes
+ * back in the next statement has one {@code XINI7206} hint. And one check publishes at most
  * {@link #MAX_DIAGNOSTICS} diagnostics, the most severe first, followed by one {@code XINI7201} at the start of the
  * root that counts the rest, over every file of the check.
  *
@@ -146,6 +147,16 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
     }
 
     /**
+     * Reports whether the messages of this provider have the marks.
+     *
+     * @return whether the client asks for them
+     * @since 0.2.0
+     */
+    boolean isMarking() {
+        return this.marks.getAsBoolean();
+    }
+
+    /**
      * Checks the context's document with the XINI model and emits its translated diagnostics.
      *
      * @param context active tracked feature context
@@ -172,7 +183,7 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
         }
         final List<Diagnostic> shown = new ArrayList<>();
         final Set<String> greyed = new HashSet<>();
-        final boolean isMarked = this.marks.getAsBoolean();
+        final boolean isMarked = this.isMarking();
         final boolean isUnread;
         // the requests at the document go on with this load
         try (XiniEditorLoad load = XiniEditorLoad.openShared(context, context.path())) {
@@ -195,7 +206,8 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
             try (XiniEditorLoad help = XiniEditorLoad.openAssumed(context, context.path())) {
                 for (final Diagnostic diagnostic : shown(help, cancellation)) {
                     if (diagnostic.code() != XiniLspCodes.INACTIVE_BRANCH
-                            && (isUnused(diagnostic) || diagnostic.tags().contains(DiagnosticTag.UNNECESSARY))) {
+                            && (isUnused(diagnostic) || diagnostic.code() == XiniLspCodes.REDUNDANT_VARIABLE
+                            || diagnostic.tags().contains(DiagnosticTag.UNNECESSARY))) {
                         final Diagnostic translated = HostDiagnostics.translate(diagnostic, help, isMarked);
                         if (greyed.add(place(translated))) {
                             shown.add(translated);
@@ -246,6 +258,7 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
         filtered.addAll(inactiveHints(load));
         final List<Diagnostic> shown = new ArrayList<>(UnusedNames.complete(load, filtered));
         shown.addAll(PreludeHints.hints(load));
+        shown.addAll(RedundantVariables.hints(load, filtered));
         return shown;
     }
 

@@ -231,8 +231,9 @@ public final class XiniLanguageFeatures {
                 .customHighlightKinds(XiniSemanticTokens.KINDS)
                 .formatting(XiniFormatting.INSTANCE)
                 .quickFixes(XiniQuickFixes.INSTANCE)
-                .codeActions(new XiniCodeActions(including, System::nanoTime),
-                        Set.of(CodeActionKind.QUICK_FIX, CodeActionKind.REFACTOR_REWRITE))
+                .codeActions(new XiniCodeActions(including, System::nanoTime, check),
+                        Set.of(CodeActionKind.QUICK_FIX, CodeActionKind.REFACTOR_REWRITE,
+                                CodeActionKind.REFACTOR_INLINE))
                 .completion(XiniCompletion.INSTANCE, XiniCompletion.TRIGGERS)
                 .signatureHelp(XiniSignatureHelp.INSTANCE, XiniSignatureHelp.TRIGGERS, XiniSignatureHelp.RETRIGGERS);
     }

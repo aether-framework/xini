@@ -224,16 +224,23 @@ final class MistakeFixes {
     private final UseSite useSite;
 
     /**
+     * Whether the messages have a mark behind a backquote inside a name or a value.
+     */
+    private final boolean marks;
+
+    /**
      * Reads the file.
      *
      * @param context the context of the request
      * @param proof the load of the request, which holds the text of the editor still
+     * @param marks whether the messages have a mark behind a backquote inside a name or a value
      * @throws NullPointerException if {@code context} or {@code proof} is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
-    MistakeFixes(@NotNull final FeatureContext context, @NotNull final ChangeProof proof) {
+    MistakeFixes(@NotNull final FeatureContext context, @NotNull final ChangeProof proof, final boolean marks) {
         this.context = Objects.requireNonNull(context, "context");
         this.proof = Objects.requireNonNull(proof, "proof");
+        this.marks = marks;
         this.text = context.text().asString();
         final XiniEditorLoad load = proof.load();
         this.file = load.rootFile();
@@ -482,7 +489,7 @@ final class MistakeFixes {
      */
     @Nullable
     private Proposal variant(@NotNull final Span name, @NotNull final Diagnostic diagnostic) {
-        final String path = argument(diagnostic, "path");
+        final String path = this.argument(diagnostic, "path");
         return path == null || !path.endsWith("::" + this.text.substring(name.start(), name.end())) ? null
                 : new Proposal("Change to '" + shown(path) + "'", List.of(TextEdit.replace(name, path)));
     }
@@ -499,8 +506,8 @@ final class MistakeFixes {
     private Proposal widened(@NotNull final SyntaxToken inner, @NotNull final Span span,
                              @NotNull final Diagnostic diagnostic) {
         final List<SyntaxNode> operands = operands(inner, span);
-        final String left = argument(diagnostic, "left");
-        final String right = argument(diagnostic, "right");
+        final String left = this.argument(diagnostic, "left");
+        final String right = this.argument(diagnostic, "right");
         if (operands.isEmpty() || left == null || right == null) {
             return null;
         }
@@ -533,7 +540,7 @@ final class MistakeFixes {
     private List<Proposal> joined(@NotNull final SyntaxToken inner, @NotNull final Span span,
                                   @NotNull final Diagnostic diagnostic) {
         final List<SyntaxNode> operands = operands(inner, span);
-        if (operands.isEmpty() || !"+".equals(argument(diagnostic, "op"))) {
+        if (operands.isEmpty() || !"+".equals(this.argument(diagnostic, "op"))) {
             return List.of();
         }
         SyntaxNode whole = Objects.requireNonNull(operands.getFirst().parent());
@@ -784,11 +791,11 @@ final class MistakeFixes {
                                   @NotNull final Diagnostic diagnostic) {
         final SyntaxNode declaration = around(value, Set.of(XiniKind.LET_STMT, XiniKind.CONST_DECL, XiniKind.FN_DECL,
                 XiniKind.CLOSURE_EXPR, XiniKind.ENTRY));
-        final String kind = argument(diagnostic, "kind");
-        final String type = argument(diagnostic, "type");
-        final String expected = type == null ? argument(diagnostic, "expected") : type;
+        final String kind = this.argument(diagnostic, "kind");
+        final String type = this.argument(diagnostic, "type");
+        final String expected = type == null ? this.argument(diagnostic, "expected") : type;
         // a message about a number that is too large names no other type
-        final String found = kind != null ? typeOf(kind) : type == null ? argument(diagnostic, "found")
+        final String found = kind != null ? typeOf(kind) : type == null ? this.argument(diagnostic, "found")
                 : WrittenTypes.canonical(type).equals("int") ? "long" : null;
         if (declaration == null || expected == null || found == null) {
             return null;
@@ -814,8 +821,8 @@ final class MistakeFixes {
      */
     @Nullable
     private Proposal sourceType(@NotNull final Span span, @NotNull final Diagnostic diagnostic) {
-        final String expected = argument(diagnostic, "expected");
-        final String found = argument(diagnostic, "found");
+        final String expected = this.argument(diagnostic, "expected");
+        final String found = this.argument(diagnostic, "found");
         final Matcher read = READ.matcher(this.readAt(span));
         if (!"XINI2301".equals(String.valueOf(diagnostic.code())) || expected == null || found == null
                 || this.root == null || !diagnostic.suggestions().isEmpty() || !read.matches()) {
@@ -871,7 +878,8 @@ final class MistakeFixes {
     @Nullable
     private Proposal converted(@NotNull final Span span, @NotNull final Diagnostic diagnostic) {
         final String code = String.valueOf(diagnostic.code());
-        final String expected = argument(diagnostic, argument(diagnostic, "kind") == null ? "expected" : "type");
+        final String expected = this.argument(diagnostic,
+                this.argument(diagnostic, "kind") == null ? "expected" : "type");
         if (!code.equals("XINI1102") && !code.equals("XINI2301") || expected == null
                 || !diagnostic.suggestions().isEmpty()) {
             return null;
@@ -1033,7 +1041,7 @@ final class MistakeFixes {
      */
     @Nullable
     private Proposal successor(@NotNull final Span span, @NotNull final Diagnostic diagnostic) {
-        final String message = argument(diagnostic, "message");
+        final String message = this.argument(diagnostic, "message");
         final Matcher recommended = RECOMMENDATION.matcher(message == null ? "" : message.strip());
         final String name = recommended.matches() ? recommended.group(1) : "";
         if (!PATH.matcher(name).matches() || REFUSAL.matcher(message).find()) {
@@ -1114,7 +1122,7 @@ final class MistakeFixes {
      */
     @Nullable
     private Proposal unit(@NotNull final Span span, @NotNull final Diagnostic diagnostic) {
-        final Matcher wrong = QUOTED.matcher(String.valueOf(argument(diagnostic, "what")));
+        final Matcher wrong = QUOTED.matcher(String.valueOf(this.argument(diagnostic, "what")));
         String similar = null;
         for (final Note child : diagnostic.notes()) {
             final Matcher quoted = QUOTED.matcher(child.message().toPlainString());
@@ -1150,7 +1158,7 @@ final class MistakeFixes {
                 break;
             }
         }
-        final Matcher number = Pattern.compile("\\d+").matcher(String.valueOf(argument(diagnostic, "expected")));
+        final Matcher number = Pattern.compile("\\d+").matcher(String.valueOf(this.argument(diagnostic, "expected")));
         final SyntaxToken open = list == null ? null : list.token(XiniKind.L_PAREN.kind());
         if (list == null || open == null || !number.find() || number.group().length() > 4) {
             return null;
@@ -1386,11 +1394,11 @@ final class MistakeFixes {
      * @return its text, or {@code null} when the message has no such part
      */
     @Nullable
-    private static String argument(@NotNull final Diagnostic diagnostic, @NotNull final String name) {
+    private String argument(@NotNull final Diagnostic diagnostic, @NotNull final String name) {
         if (diagnostic.message() instanceof final Message.Formatted formatted) {
             for (final Arg argument : formatted.args()) {
                 if (argument.name().equals(name)) {
-                    return "no value".equals(argument.value()) ? "()" : HostDiagnostics.written(argument);
+                    return "no value".equals(argument.value()) ? "()" : HostDiagnostics.written(argument, this.marks);
                 }
             }
         }

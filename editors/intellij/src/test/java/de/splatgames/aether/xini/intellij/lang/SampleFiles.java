@@ -27,6 +27,7 @@ import de.splatgames.aether.xini.syntax.ScriptStructure;
 import de.splatgames.aether.xini.syntax.XiniLanguage;
 import de.splatgames.aether.xini.syntax.XiniLevel;
 import de.splatgames.aether.xini.syntax.XiniParseOptions;
+import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
@@ -94,10 +95,34 @@ public final class SampleFiles {
      */
     @NotNull
     public static @Unmodifiable List<Sample> ten() {
-        final List<Sample> fitting = all().stream()
+        return spread(all());
+    }
+
+    /**
+     * Returns ten different files between 200 and 2,000 characters without a syntax error, for a test that wants to
+     * see that a change causes none.
+     *
+     * @return the files, taken at equal distances
+     */
+    @NotNull
+    public static @Unmodifiable List<Sample> tenWithoutErrors() {
+        return spread(all().stream().filter((@NotNull final Sample sample) ->
+                sample.errorNodes(sample.text()) == 0 && sample.errors(sample.text()) == 0).toList());
+    }
+
+    /**
+     * Chooses ten files between 200 and 2,000 characters.
+     *
+     * @param samples files to choose from
+     * @return the files, taken at equal distances
+     */
+    @NotNull
+    private static @Unmodifiable List<Sample> spread(@NotNull final List<Sample> samples) {
+        final List<Sample> fitting = samples.stream()
                 .filter((@NotNull final Sample sample) ->
                         sample.text().length() >= 200 && sample.text().length() <= 2_000)
                 .toList();
+        assertTrue(fitting.size() >= 10, () -> "only " + fitting.size() + " files fit");
         final List<Sample> chosen = new ArrayList<>();
         for (int position = 0; position < 10; position++) {
             chosen.add(fitting.get(position * (fitting.size() / 10)));
@@ -194,6 +219,22 @@ public final class SampleFiles {
         public SyntaxNode parse(@NotNull final String other) {
             return XiniTreeSource.parse(other, this.name, this.library, () -> {
             });
+        }
+
+        /**
+         * Counts the error nodes in the tree of a text under the name of this file.
+         *
+         * @param other text to parse
+         * @return the number
+         */
+        public int errorNodes(@NotNull final String other) {
+            int errors = 0;
+            for (final SyntaxNode node : this.parse(other).descendants()) {
+                if (XiniKind.KINDS.require(node.kind()) == XiniKind.ERROR) {
+                    errors++;
+                }
+            }
+            return errors;
         }
 
         /**

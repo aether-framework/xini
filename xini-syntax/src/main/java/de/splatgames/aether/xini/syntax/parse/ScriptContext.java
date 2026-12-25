@@ -805,7 +805,7 @@ final class ScriptContext {
         Objects.requireNonNull(expected, "expected");
         this.requireActive();
         final int before = this.startsLine() ? this.before() : -1;
-        if (before >= 0 && !BEFORE_ELEMENTS.contains(this.parser.tokens().kind(before))) {
+        if (before >= 0 && !BEFORE_ELEMENTS.contains(this.parser.tokens().kind(before)) && !this.wrongMark(expected)) {
             this.missing(before, this.parser.currentIndex(), expected, LINE_END, help, fix);
         } else {
             this.unexpected(expected, help, fix);
@@ -826,7 +826,7 @@ final class ScriptContext {
     void expectedBody(@NotNull final String expected, @NotNull final String place, @Nullable final String help,
                       @Nullable final String body) {
         final int before = this.startsLine() ? this.before() : -1;
-        if (before < 0 || BEFORE_ELEMENTS.contains(this.parser.tokens().kind(before))) {
+        if (before < 0 || BEFORE_ELEMENTS.contains(this.parser.tokens().kind(before)) || this.wrongMark("`{`")) {
             this.unexpected(expected, help, null);
             return;
         }
@@ -848,7 +848,7 @@ final class ScriptContext {
      */
     void expectedSemicolon(@NotNull final String expected, @Nullable final String help, final boolean begins) {
         final int before = this.startsLine() ? this.before() : -1;
-        if (before < 0) {
+        if (before < 0 || this.wrongMark(expected)) {
             this.expected(expected, help, null);
             return;
         }
@@ -876,8 +876,29 @@ final class ScriptContext {
      */
     void unexpected(@NotNull final String expected, @Nullable final String help, @Nullable final Suggestion fix) {
         final boolean ended = this.atBound();
-        this.reportExpected(expected, ended ? "the end of the script" : this.kind().kind().display(),
+        this.reportExpected(expected, this.found(),
                 ended ? this.parser.insertionSpan() : this.line.span(this.parser.currentIndex()), help, fix);
+    }
+
+    /**
+     * Names what stands at the cursor.
+     *
+     * @return display name of the token, also of a bracket that closes the current group, or the end of the script
+     */
+    @NotNull
+    private String found() {
+        return this.parser.atEof() || this.parser.currentIndex() >= this.regionEnd ? "the end of the script"
+                : this.line.kindAt(this.parser.currentIndex()).kind().display();
+    }
+
+    /**
+     * Reports whether a wrong mark stands at the cursor in place of an expected one.
+     *
+     * @param expected fixed grammar phrase
+     * @return whether adding the expected mark before it would repair nothing
+     */
+    private boolean wrongMark(@NotNull final String expected) {
+        return ExpectedTexts.wrongMark(expected, this.found());
     }
 
     /**

@@ -117,6 +117,18 @@ final class XiniProblems {
     private static final Pattern NAME = Pattern.compile("`(" + QUOTED + ")`");
 
     /**
+     * The blanks of a name that a page would leave out: a row of them, or one at an end of the name.
+     */
+    @NotNull
+    private static final Pattern BLANK = Pattern.compile(" {2,}+|^ | $");
+
+    /**
+     * The invisible mark that has the direction of the sentence, for the ends of a name with another direction.
+     */
+    @NotNull
+    private static final String LEFT_TO_RIGHT = "\u200E";
+
+    /**
      * Line about a further place: the address of the file, the line and the column, counted from 1, and the text.
      */
     @NotNull
@@ -298,7 +310,42 @@ final class XiniProblems {
     @NotNull
     private static String names(@NotNull final String text) {
         return NAME.matcher(StringUtil.escapeXmlEntities(text)).replaceAll(name -> Matcher.quoteReplacement(
-                "<tt>" + name.group(1) + "</tt>")).replace(INNER, "`");
+                "<tt>" + apart(blanks(name.group(1))) + "</tt>")).replace(INNER, "`");
+    }
+
+    /**
+     * Keeps every blank of a name. A row of blanks alternates fixed and ordinary ones, so that the page shows each of
+     * them and can still break the line inside the row; a blank at an end of the name is a fixed one.
+     *
+     * @param name the name, with its marks already escaped
+     * @return the name with fixed blanks where a page would leave blanks out
+     */
+    @NotNull
+    private static String blanks(@NotNull final String name) {
+        return BLANK.matcher(name).replaceAll(row -> {
+            final StringBuilder blanks = new StringBuilder();
+            final int length = row.end() - row.start();
+            for (int index = 0; index < length; index++) {
+                final boolean isFixed = index % 2 == 0 || index == length - 1 && row.end() == name.length();
+                blanks.append(isFixed ? "&nbsp;" : " ");
+            }
+            return blanks.toString();
+        });
+    }
+
+    /**
+     * Keeps a name that is written from right to left away from the sentence around it. Without the marks at both ends,
+     * the signs and numbers beside the name move to its other side.
+     *
+     * @param name the name
+     * @return the name, between two marks when it has a letter of such a script
+     */
+    @NotNull
+    private static String apart(@NotNull final String name) {
+        final boolean isRightToLeft = name.codePoints().map(Character::getDirectionality).anyMatch(direction ->
+                direction == Character.DIRECTIONALITY_RIGHT_TO_LEFT
+                        || direction == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC);
+        return isRightToLeft ? LEFT_TO_RIGHT + name + LEFT_TO_RIGHT : name;
     }
 
     /**

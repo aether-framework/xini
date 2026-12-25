@@ -33,8 +33,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ExpectedTextsTest {
 
     /**
-     * Checks that only punctuation that closes nothing is called missing and that kinds of tokens are named as
-     * in a sentence.
+     * Checks that only punctuation that closes nothing is called missing, before anything but another mark, and
+     * that kinds of tokens are named as in a sentence.
      *
      * @param expected fixed grammar phrase
      * @param found display name of what stands there
@@ -45,6 +45,13 @@ class ExpectedTextsTest {
             "`:` or `=` | key | missing `:` or `=` before the key",
             "`;` | integer | missing `;` before the integer",
             "`;` | identifier | missing `;` before the name",
+            "`;` | `const` | missing `;` before `const`",
+            "`=>` | `->` | expected `=>`, found `->`",
+            "`{` | `(` | expected `{`, found `(`",
+            "`=` | `(` | missing `=` before `(`",
+            "`=>` | `-` | missing `=>` before `-`",
+            "`;` | `}` | missing `;` before `}`",
+            "`:` or `=` | `,` | expected `:` or `=`, found `,`",
             "`,` or `)` | `=` | expected `,` or `)`, found `=`",
             "`,` or `>` | identifier | expected `,` or `>`, found a name",
             "`]` | text | expected `]`, found text",
