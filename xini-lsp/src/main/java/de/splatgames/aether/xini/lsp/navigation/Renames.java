@@ -150,7 +150,6 @@ public final class Renames {
      * @param name the range of its name, or {@code null}
      * @param offset the caret
      * @return the range of the target, or {@code null} without a name
-     * @since 0.2.0
      */
     @Nullable
     private static TextRange touching(@NotNull final NavigationLoad load, @NotNull final Site site,
