@@ -101,7 +101,13 @@ public final class XiniUses implements ImplicitReferenceProvider {
         }
         final TextRange range = word.getTextRange();
         final XiniDocTarget target = XiniDocumentation.at(file.getProject(), shown, offset, false);
-        final XiniPage.Place place = target == null || target.page() == null ? null : target.page().foot();
+        if (target == null || target.page() == null) {
+            return null;
+        }
+        XiniPage.Place place = target.page().foot();
+        if (place == null || place.target() == null) {
+            place = unitBehind(file, shown, offset);
+        }
         if (place == null || place.target() == null) {
             return null;
         }
@@ -113,6 +119,32 @@ public final class XiniUses implements ImplicitReferenceProvider {
             return null;
         }
         return new Use(file, range, new Declared(file.getProject(), target.name(), target.page(), there, start));
+    }
+
+    /**
+     * Returns where the unit behind the digits of a quantity such as {@code 2g} is declared.
+     *
+     * <p>Over the digits the server describes the key, whose page leads nowhere, while <i>Go to Declaration</i> goes
+     * to the unit. The unit is asked for, so that the digits are underlined and still show the page of the key.
+     *
+     * @param file the file
+     * @param shown the file on the disk
+     * @param offset offset in the file
+     * @return the place of the unit's declaration, or {@code null} when no digit of a quantity is at the offset
+     */
+    @Nullable
+    private static XiniPage.Place unitBehind(@NotNull final XiniPsiFile file, @NotNull final VirtualFile shown,
+                                             final int offset) {
+        final CharSequence text = file.getViewProvider().getContents();
+        int letter = offset;
+        while (letter < text.length() && (Character.isDigit(text.charAt(letter)) || text.charAt(letter) == '_')) {
+            letter++;
+        }
+        if (letter == offset || letter == text.length() || !Character.isLetter(text.charAt(letter))) {
+            return null;
+        }
+        final XiniDocTarget unit = XiniDocumentation.at(file.getProject(), shown, letter, false);
+        return unit == null || unit.page() == null ? null : unit.page().foot();
     }
 
     /**

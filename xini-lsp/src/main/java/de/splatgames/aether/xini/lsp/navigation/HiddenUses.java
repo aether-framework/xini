@@ -138,7 +138,7 @@ final class HiddenUses {
         }
         this.includes(files, choices);
         try (NavigationLoad load = this.open(this.own.context().path(), choices)) {
-            final Site site = load == null ? null : load.siteAt(offset);
+            final Site site = load == null ? null : load.meantAt(offset);
             final NameTarget target = load == null ? null : NameTarget.of(load, site);
             if (site == null || target == null) {
                 return null;

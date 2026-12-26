@@ -88,7 +88,7 @@ public final class XiniDefinition implements DefinitionProvider {
             if (load == null) {
                 return List.of();
             }
-            final Site site = load.siteAt(offset);
+            final Site site = load.meantAt(offset);
             if (site == null) {
                 return List.of();
             }
