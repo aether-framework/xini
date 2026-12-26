@@ -138,6 +138,16 @@ final class DocumentationRequestTest {
     }
 
     @Test
+    @DisplayName("a plain value is described without a link to its declaration, so that nothing leads away from it")
+    void valueHasNoTarget() {
+        try (LspTestClient client = start("#xini 1.1\nnumber = 1717\ntext: string = \"hi\"\n")) {
+            assertThat(ask(client, URI, 1, 10)).contains("\"foot\":{\"text\":\"shop.xini, line 2\"}");
+            assertThat(ask(client, URI, 2, 17)).contains("\"foot\":{\"text\":\"shop.xini, line 3\"}");
+            assertThat(ask(client, URI, 1, 1)).contains("\"foot\":{\"text\":\"shop.xini, line 2\",\"target\":");
+        }
+    }
+
+    @Test
     @DisplayName("a position without a name and an unknown document answer null")
     void nothing() {
         try (LspTestClient client = start("#xini 1\n\na = 1\n")) {

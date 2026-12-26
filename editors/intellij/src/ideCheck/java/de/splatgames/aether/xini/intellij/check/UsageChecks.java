@@ -138,6 +138,7 @@ final class UsageChecks {
         this.checkKinds();
         this.checkClosed();
         this.checkIncomplete();
+        this.checkValues();
         LibraryIdeCheck.say("the uses took " + (System.nanoTime() - start) / 1_000_000 + " ms");
     }
 
@@ -343,6 +344,32 @@ final class UsageChecks {
         this.go(editor, never);
         Thread.sleep(500);
         this.check.expect("a name without uses stays", this.caret().equals("once.xini " + never), this.caret());
+    }
+
+    /**
+     * Checks that a plain value leads nowhere, without a list to choose from, and that a quantity leads to its unit.
+     *
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkValues() throws Exception {
+        final String text = "#xini 1.1\nunit Gems { g = 1 }\nnumber = 1717\ntext = hello\nx: Gems = 2g\n";
+        final Editor editor = this.open("values.xini", text);
+        for (final String value : List.of("1717", "hello")) {
+            final int at = text.indexOf(value) + 1;
+            this.go(editor, at);
+            Thread.sleep(1_000);
+            final List<String> underlined = this.underlined(editor, at);
+            final String outcome = LibraryIdeCheck.read(() -> String.valueOf(
+                    GotoDeclarationOrUsageHandler2.testGTDUOutcome(editor, this.file(editor), at)));
+            this.check.expect("the plain value '" + value + "' leads nowhere",
+                    underlined.isEmpty() && "null".equals(outcome) && this.caret().equals("values.xini " + at),
+                    "underlined " + underlined + ", outcome " + outcome + ", caret " + this.caret()
+                            + ", targets " + this.targets(editor));
+        }
+        final int digit = text.indexOf("2g");
+        this.go(editor, digit);
+        this.check.expect("the digits of a quantity lead to its unit", LibraryIdeCheck.await(10,
+                () -> this.caret().equals("values.xini " + text.indexOf("g = 1"))), this.caret());
     }
 
     /**

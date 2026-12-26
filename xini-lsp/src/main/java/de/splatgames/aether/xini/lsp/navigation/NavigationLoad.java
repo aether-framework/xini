@@ -341,6 +341,51 @@ final class NavigationLoad implements AutoCloseable {
     }
 
     /**
+     * Finds what a request about a name means at an offset: {@link #siteAt(int)}, and over the digits of a quantity
+     * such as {@code 2g} the unit written behind them.
+     *
+     * @param offset UTF-16 offset in the document
+     * @return the site, or {@code null} when none is there
+     * @since 0.2.0
+     */
+    @Nullable
+    Site meantAt(final int offset) {
+        final Site site = this.siteAt(offset);
+        if (site != null && !(site instanceof Site.KeyValue)) {
+            return site;
+        }
+        final XiniDocument shown = this.load.graph().find(this.document);
+        if (shown == null) {
+            return site;
+        }
+        final String text = shown.text();
+        int letter = offset;
+        while (letter < text.length() && isAmount(text.charAt(letter))) {
+            letter++;
+        }
+        if (letter == offset || letter == text.length() || !Character.isLetter(text.charAt(letter))) {
+            return site;
+        }
+        final Site unit = this.siteAt(letter);
+        final Span amount = switch (unit) {
+            case Site.UnitName name -> name.amount();
+            case Site.BuiltInUnit name -> name.amount();
+            case null, default -> null;
+        };
+        return amount != null && amount.start() <= offset && offset < amount.end() ? unit : site;
+    }
+
+    /**
+     * Returns whether a character can belong to the amount before a unit.
+     *
+     * @param character the character
+     * @return whether it is a digit, a sign, a point or a digit separator
+     */
+    private static boolean isAmount(final char character) {
+        return character >= '0' && character <= '9' || "+-._".indexOf(character) >= 0;
+    }
+
+    /**
      * Finds the site at an offset of a file, without the names in its comments.
      *
      * @param file a file of the load
