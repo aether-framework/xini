@@ -540,6 +540,7 @@ final class QuantitySites {
      * @param declaration the line
      * @param document the parsed file
      * @return the quantity type, or {@code null} when the line writes none
+     * @since 0.2.0
      */
     @Nullable
     private static QuantityDeclaration annotated(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file,

@@ -207,6 +207,7 @@ final class RenameScope {
                 scope.open(VfsPath.of(home));
                 scope.ask(home);
             }
+            scope.openReaders(NameTarget.declaringFiles(own, target, file), spent);
             scope.spread(spent);
         }
         scope.decide();
@@ -279,6 +280,38 @@ final class RenameScope {
     @NotNull
     static RenameRefusal unread(@NotNull final String file) {
         return RenameRefusal.of("`" + file + "` may use this name and cannot be read, so nothing was renamed.");
+    }
+
+    /**
+     * Searches the open documents that read a declaring file, as the references do: the files between such a document
+     * and the declaring one need not stand in a folder of the workspace.
+     *
+     * @param homes the declaring files
+     * @param spent tells whether the time is over
+     */
+    private void openReaders(@NotNull final Set<ResourceId> homes, @NotNull final BooleanSupplier spent) {
+        final List<IncludingFiles.Open> open = IncludingFiles.open(this.context,
+                (@NotNull final String file) -> this.refusal = unread(file));
+        if (open == null) {
+            return;
+        }
+        for (final IncludingFiles.Open document : open) {
+            if (this.refusal != null || this.roots.contains(document.path())) {
+                continue;
+            }
+            if (spent.getAsBoolean()) {
+                this.refusal = this.late();
+                return;
+            }
+            this.context.cancellation().checkCancelled();
+            final boolean reads;
+            try (NavigationLoad load = NavigationLoad.openOther(this.context, document.path())) {
+                reads = load != null && homes.stream().anyMatch(home -> load.load().graph().find(home) != null);
+            }
+            if (reads) {
+                this.open(document.path());
+            }
+        }
     }
 
     /**

@@ -460,6 +460,7 @@ final class SiteIndex {
      *
      * @param site a site, or {@code null}
      * @return whether it names a unit
+     * @since 0.2.0
      */
     private static boolean isUnit(@Nullable final Site site) {
         return site instanceof Site.UnitName || site instanceof Site.BuiltInUnit;

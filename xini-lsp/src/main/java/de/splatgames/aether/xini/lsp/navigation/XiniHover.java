@@ -24,6 +24,7 @@ import de.splatgames.aether.nodes.ide.navigation.Markup;
 import de.splatgames.aether.nodes.json.JsonObject;
 import de.splatgames.aether.nodes.lsp.protocol.LspLocation;
 import de.splatgames.aether.nodes.lsp.protocol.LspRange;
+import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.xini.lsp.internal.DocPage;
 import de.splatgames.aether.xini.lsp.internal.DocPageJson;
@@ -116,17 +117,16 @@ public final class XiniHover implements HoverProvider {
             if (load == null) {
                 return null;
             }
-            final Site site = load.meantAt(offset);
+            // over the digits of a quantity the key is described, over its unit the unit
+            final Site unit = load.unitBehind(offset);
+            final Site site = unit == null ? load.siteAt(offset) : load.valueAt(offset);
             if (site == null) {
                 return null;
             }
-            TextRange range = load.ownRange(site);
+            final Span digits = unit == null ? null : NavigationLoad.amount(unit);
+            final TextRange range = digits == null ? load.ownRange(site) : load.ownRange(digits);
             if (range == null) {
                 return null;
-            }
-            if (offset < range.start()) {
-                // over the digits of a quantity, the hover belongs to them and their unit
-                range = TextRange.of(offset, range.end());
             }
             final DocPage contents = contents(load, site);
             return contents == null ? null : new Page(range, contents);

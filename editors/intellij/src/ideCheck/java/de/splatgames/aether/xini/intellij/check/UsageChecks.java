@@ -367,9 +367,20 @@ final class UsageChecks {
                             + ", targets " + this.targets(editor));
         }
         final int digit = text.indexOf("2g");
-        this.go(editor, digit);
-        this.check.expect("the digits of a quantity lead to its unit", LibraryIdeCheck.await(10,
-                () -> this.caret().equals("values.xini " + text.indexOf("g = 1"))), this.caret());
+        for (final int at : new int[] {digit, digit + 1}) {
+            this.go(editor, at);
+            // two targets would open a list, which an IDE without a screen does not show, and leave the caret
+            this.check.expect("the quantity leads to one target, its unit, from " + (at - digit),
+                    LibraryIdeCheck.await(10,
+                            () -> this.caret().equals("values.xini " + text.indexOf("g = 1"))), this.caret());
+            ApplicationManager.getApplication().invokeAndWait(() -> editor.getCaretModel().moveToOffset(at));
+            final List<String> underlined = this.underlined(editor, at);
+            final String outcome = LibraryIdeCheck.read(() -> String.valueOf(
+                    GotoDeclarationOrUsageHandler2.testGTDUOutcome(editor, this.file(editor), at)));
+            this.check.expect("the quantity has one underline and goes to the declaration from " + (at - digit),
+                    underlined.size() == 1 && "GTD".equals(outcome),
+                    "underlined " + underlined + ", outcome " + outcome);
+        }
     }
 
     /**

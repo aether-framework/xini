@@ -25,6 +25,7 @@ import de.splatgames.aether.nodes.ide.rename.RenameResult;
 import de.splatgames.aether.nodes.ide.rename.RenameTarget;
 import de.splatgames.aether.nodes.pipeline.query.QueryFailedException;
 import de.splatgames.aether.nodes.source.ResourceId;
+import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.xini.lsp.internal.LibraryDocuments;
 import de.splatgames.aether.xini.model.path.PathSegment;
@@ -113,7 +114,7 @@ public final class Renames {
                 return owned != null ? RenameRefusal.of(owned)
                         : RenameTarget.of(symbol.range()).withPlaceholder(symbol.name());
             }
-            final Site site = load.siteAt(offset);
+            final Site site = load.meantAt(offset);
             if (site == null) {
                 return null;
             }
@@ -128,7 +129,7 @@ public final class Renames {
                 return RenameRefusal.of("`" + written + "` " + owner);
             }
             final NameTarget target = module == null ? NameTarget.of(load, site) : module;
-            final TextRange range = load.ownRange(site.nameSpan());
+            final TextRange range = touching(load, site, load.ownRange(site.nameSpan()), offset);
             final String name = ScriptIdentifiers.normalize(written);
             if (target == null || range == null || target instanceof NameTarget.PathTarget
                     || !name.equals(declaredName(load, target, name))) {
@@ -138,6 +139,26 @@ public final class Renames {
         } catch (final QueryFailedException failed) {
             return null;
         }
+    }
+
+    /**
+     * Returns the range that a rename target shows: the name, and over the digits of a quantity the digits with their
+     * unit, since a target has to touch the caret.
+     *
+     * @param load the load of the requesting document
+     * @param site the site that is renamed
+     * @param name the range of its name, or {@code null}
+     * @param offset the caret
+     * @return the range of the target, or {@code null} without a name
+     * @since 0.2.0
+     */
+    @Nullable
+    private static TextRange touching(@NotNull final NavigationLoad load, @NotNull final Site site,
+                                      @Nullable final TextRange name, final int offset) {
+        final Span digits = NavigationLoad.amount(site);
+        final TextRange before = digits == null || name == null || offset >= name.start() ? null
+                : load.ownRange(digits);
+        return before == null ? name : TextRange.of(before.start(), name.end());
     }
 
     /**
@@ -183,7 +204,7 @@ public final class Renames {
             if (symbol != null) {
                 return rename(own, symbol, typed, () -> System.nanoTime() - start > BUDGET);
             }
-            final Site site = own == null ? null : own.siteAt(at.range().start());
+            final Site site = own == null ? null : own.meantAt(at.range().start());
             final RenamePaths.Segment segment = site == null ? null
                     : RenamePaths.segmentAt(own, site, at.range().start());
             final NameTarget target = segment != null ? segment.target() : site == null ? null

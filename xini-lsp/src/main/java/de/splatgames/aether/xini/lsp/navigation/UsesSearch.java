@@ -151,7 +151,7 @@ final class UsesSearch {
                 return this.parameter(own, parameter);
             }
             final HiddenUses hidden = new HiddenUses(own, this.spent);
-            final Site site = own.siteAt(offset);
+            final Site site = own.meantAt(offset);
             final NameTarget target = NameTarget.of(own, site);
             final HiddenUses.Searched searched = site == null || target == null ? hidden.at(offset)
                     : new HiddenUses.Searched(target, HiddenUses.name(own, target, site),

@@ -21,7 +21,7 @@ change what is marked experimental; each such change is listed here with the ste
   or the note that there is none, and the quick fix "Create function 'name' in module 'm'" adds it to the module.
 - A module can be renamed from its `#module` line and from the module name in front of `::`; all files of the module
   and all paths to it change. Ctrl+click on the value of a key whose type is an enum goes to its variant. On a quantity
-  such as `2g` it goes to the unit, over the digits too, and on a plain number or text it does nothing any more,
+  such as `2g` it goes to the unit, over the digits too, where references, highlights and rename answer as well, and on a plain number or text it does nothing any more,
   where it used to offer the key twice.
 - Completion suggests what may stand at the caret while you type: directives and the words after `#xini` and
   `#scripts`, the symbols of a condition with their origin, modifiers, `true` and `false` for a `bool`, and types,

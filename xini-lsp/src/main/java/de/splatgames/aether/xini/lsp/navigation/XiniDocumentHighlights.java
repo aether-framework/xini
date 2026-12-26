@@ -51,9 +51,11 @@ import java.util.Objects;
  * that is not active. Names in the scripts of a file that does not allow them are not marked, because such scripts are
  * not analysed.
  *
- * <p>Values, keywords, literals and comments mark nothing. Neither does a name inside an element with a syntax error,
- * because a recovered name may be wrong; the names around it are marked as far as they resolve. The result holds at
- * most {@link XiniReferences#MAX_REFERENCES} ranges. A text of the standard library has none.
+ * <p>A unit of a quantity is marked from its letters and from the digits in front of them.
+ *
+ * <p>Other values, keywords, literals and comments mark nothing. Neither does a name inside an element with a syntax
+ * error, because a recovered name may be wrong; the names around it are marked as far as they resolve. The result
+ * holds at most {@link XiniReferences#MAX_REFERENCES} ranges. A text of the standard library has none.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -112,7 +114,8 @@ public final class XiniDocumentHighlights implements DocumentHighlightProvider {
             }
             final BrokenElements broken = load.broken(document);
             final List<Site> sites = sites(load, index);
-            final Object target = targetAt(context, load, index, sites, broken, offset);
+            final Object target = targetAt(context, load, index, sites, broken,
+                    load.meantOffset(offset));
             if (target == null) {
                 return List.of();
             }
