@@ -435,11 +435,13 @@ final class SiteIndex {
                         || callsKey(inside, site) || namesVariant(site, inside)) {
                     inside = site;
                 }
-            } else if (offset == span.end() && (touching == null || namesVariant(site, touching))) {
+            } else if (offset == span.end() && (touching == null || namesVariant(site, touching)
+                    || isUnit(site) && touching instanceof Site.KeyValue)) {
                 touching = site;
             }
         }
-        return inside != null ? inside : touching;
+        // behind a quantity inside a list, the caret means the unit, not the list around it
+        return inside == null || inside instanceof Site.KeyValue && isUnit(touching) ? touching : inside;
     }
 
     /**
@@ -451,6 +453,17 @@ final class SiteIndex {
      */
     private static boolean namesVariant(@NotNull final Site site, @NotNull final Site value) {
         return site instanceof Site.VariantName && value instanceof Site.KeyValue && site.span().equals(value.span());
+    }
+
+    /**
+     * Returns whether a site is the name of a unit, which a caret right behind {@code 2g} means.
+     *
+     * @param site a site, or {@code null}
+     * @return whether it names a unit
+     * @since 0.2.0
+     */
+    private static boolean isUnit(@Nullable final Site site) {
+        return site instanceof Site.UnitName || site instanceof Site.BuiltInUnit;
     }
 
     /**

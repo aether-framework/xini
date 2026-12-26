@@ -219,6 +219,7 @@ final class MissingBracketSweepTest {
     @DisplayName("a missing bracket of any kind is as harmless in every file of the conformance suite")
     void bracketsOfTheSuite() throws IOException {
         final List<String> harmful = new ArrayList<>();
+        final List<String> harmfulWithCrlf = new ArrayList<>();
         int files = 0;
         for (final Path path : suite()) {
             final String text = new String(Files.readAllBytes(path), StandardCharsets.UTF_8);
@@ -228,12 +229,29 @@ final class MissingBracketSweepTest {
                 continue;
             }
             files++;
-            sweep(path.toString(), text, MOST_ERRORS_ON_ONE_LINE).values().forEach(harmful::addAll);
+            // the places are compared with forward slashes, whatever the separator of the platform is
+            final String name = path.toString().replace('\\', '/');
+            sweep(name, text, MOST_ERRORS_ON_ONE_LINE).values().forEach(harmful::addAll);
+            sweep(name, text.replace("\r\n", "\n").replace("\n", "\r\n"), MOST_ERRORS_ON_ONE_LINE).values()
+                    .forEach(harmfulWithCrlf::addAll);
         }
         assertThat(files).as("swept files").isGreaterThan(300);
-        assertThat(harmful.stream()
+        assertThat(places(harmful)).as(String.join("\n", harmful)).containsExactlyInAnyOrderElementsOf(OPEN_PLACES);
+        assertThat(places(harmfulWithCrlf)).as("with CRLF:\n%s", String.join("\n", harmfulWithCrlf))
+                .containsExactlyInAnyOrderElementsOf(OPEN_PLACES);
+    }
+
+    /**
+     * Cuts the reports of a sweep over the suite down to their places.
+     *
+     * @param harmful reports, each of which starts with the file and the line and then a colon
+     * @return places without repetitions, relative to the root of the suite
+     */
+    @NotNull
+    private static List<String> places(@NotNull final List<String> harmful) {
+        return harmful.stream()
                 .map(place -> place.substring("src/test/resources/conformance/".length(), place.indexOf(':')))
-                .distinct()).as(String.join("\n", harmful)).containsExactlyInAnyOrderElementsOf(OPEN_PLACES);
+                .distinct().toList();
     }
 
     /**

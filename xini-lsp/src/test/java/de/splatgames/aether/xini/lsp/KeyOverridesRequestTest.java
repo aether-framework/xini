@@ -178,7 +178,8 @@ final class KeyOverridesRequestTest {
         try (LspTestClient client = this.start(new KeyOverridesRequest(() -> () -> false))) {
             client.open(this.uri("base.xini"), "xini", HEAD + "world.respawn = 1\nalone = 1\n");
 
-            assertThat(Json.write(client.request(METHOD, this.params("base.xini"))).replace(this.uri(""), "W/"))
+            assertThat(DriveLetters.upper(Json.write(client.request(METHOD, this.params("base.xini"))))
+                    .replace(DriveLetters.upper(this.uri("")), "W/"))
                     .isEqualTo("{\"complete\":true,\"keys\":[{\"name\":\"world.respawn\",\"range\":{\"start\":"
                             + "{\"line\":1,\"character\":6},\"end\":{\"line\":1,\"character\":13}},\"overrides\":[],"
                             + "\"overriddenBy\":[{\"uri\":\"W/top.xini\",\"range\":{\"start\":{\"line\":3,"
@@ -243,6 +244,26 @@ final class KeyOverridesRequestTest {
     }
 
     @Test
+    @DisplayName("an open file is answered in the address of the client, as it was spelled")
+    void clientSpelling() throws IOException {
+        this.write("base.xini", HEAD + "x = 1\n");
+        this.write("top.xini", HEAD + "#include 'base.xini'\nx = 2\n");
+        // %74 is the letter t, which the canonical address writes as it is
+        final String spelled = this.uri("%74op.xini");
+        try (LspTestClient client = this.start(new KeyOverridesRequest(() -> () -> false))) {
+            client.open(this.uri("base.xini"), "xini", HEAD + "x = 1\n");
+            client.open(spelled, "xini", HEAD + "#include 'base.xini'\nx = 2\n");
+
+            final KeyOverridesCodec.Answer answer = KeyOverridesCodec.ANSWER.decode(
+                    client.request(METHOD, this.params("base.xini")));
+
+            assertThat(answer.keys()).singleElement().satisfies(key -> assertThat(key.overriddenBy())
+                    .singleElement().satisfies(place -> assertThat(place.uri()).isEqualTo(spelled)));
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
     @DisplayName("an unsaved text wins over the file on disk, in the document and in an including file")
     void unsaved() throws IOException {
         this.write("base.xini", HEAD + "old = 1\n");
@@ -275,7 +296,8 @@ final class KeyOverridesRequestTest {
             client.open(this.uri("top.xini"), "xini", Files.readString(this.folder.resolve("top.xini")));
             client.open(this.uri("broken.xini"), "xini", Files.readString(this.folder.resolve("broken.xini")));
             final String open = Json.write(client.request(METHOD, this.params("base.xini")));
-            assertThat(open).isEqualTo(closed);
+            // a closed file is named in the canonical address, an open one in the address of the client
+            assertThat(DriveLetters.upper(open)).isEqualTo(DriveLetters.upper(closed));
             assertThat(this.ask(client, "broken.xini")).containsExactly("complete",
                     "x 2:0-1 | base.xini 2:0-1 | ");
         }
@@ -510,7 +532,8 @@ final class KeyOverridesRequestTest {
      */
     @NotNull
     private String text(@NotNull final List<LspLocation> places) {
-        return places.stream().map(place -> place.uri().replace(this.uri(""), "") + ' ' + text(place.range()))
+        return places.stream().map(place -> DriveLetters.upper(place.uri())
+                        .replace(DriveLetters.upper(this.uri("")), "") + ' ' + text(place.range()))
                 .collect(Collectors.joining(" "));
     }
 

@@ -72,21 +72,28 @@ final class RenameFixture implements AutoCloseable {
     private final int caret;
 
     /**
+     * The address of the folder that holds the files, ending in a slash.
+     */
+    @NotNull
+    private final String folder;
+
+    /**
      * Opens the files.
      *
      * @param files names and texts in turn
      */
-    private RenameFixture(@NotNull final String... files) {
+    private RenameFixture(@NotNull final String folder, @NotNull final String... files) {
+        this.folder = folder;
         this.caret = files[1].indexOf('^');
         this.texts.put(files[0], files[1].replace("^", ""));
         for (int i = 2; i < files.length; i += 2) {
             this.texts.put(files[i], files[i + 1]);
         }
-        this.analysis = XiniAnalysis.open(FOLDER + files[0], this.texts.get(files[0]), XiniLanguageFeatures.create(),
+        this.analysis = XiniAnalysis.open(folder + files[0], this.texts.get(files[0]), XiniLanguageFeatures.create(),
                 new MapFileLoader());
         this.texts.forEach((name, text) -> {
             if (!name.equals(files[0])) {
-                this.analysis.overlay(FOLDER + name, text);
+                this.analysis.overlay(folder + name, text);
             }
         });
     }
@@ -99,7 +106,19 @@ final class RenameFixture implements AutoCloseable {
      */
     @NotNull
     static RenameFixture open(@NotNull final String... files) {
-        return new RenameFixture(files);
+        return new RenameFixture(FOLDER, files);
+    }
+
+    /**
+     * Opens files in another folder.
+     *
+     * @param folder the address of the folder, ending in a slash
+     * @param files names and texts in turns
+     * @return the fixture
+     */
+    @NotNull
+    static RenameFixture openIn(@NotNull final String folder, @NotNull final String... files) {
+        return new RenameFixture(folder, files);
     }
 
     /**
@@ -110,7 +129,7 @@ final class RenameFixture implements AutoCloseable {
      */
     @NotNull
     static RenameFixture script(@NotNull final String body) {
-        return new RenameFixture("a.xini", "#xini 1\n#scripts allow\n" + body);
+        return new RenameFixture(FOLDER, "a.xini", "#xini 1\n#scripts allow\n" + body);
     }
 
     /**
@@ -287,6 +306,6 @@ final class RenameFixture implements AutoCloseable {
      */
     @NotNull
     private String name(@NotNull final FileId file) {
-        return this.analysis.analysis().path(file).value().substring(FOLDER.length());
+        return this.analysis.analysis().path(file).value().substring(this.folder.length());
     }
 }

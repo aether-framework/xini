@@ -481,6 +481,13 @@ final class QuantitySites {
             return List.of();
         }
         final DeclaredType declared = declaredType(load, declaration);
+        if (container == null && declared.type() == null) {
+            // a quantity type that the file may not use has no declared type, and its units are still meant
+            final QuantityDeclaration named = annotated(load, file, declaration, document);
+            if (named != null) {
+                return literal(named, null, span, written, file);
+            }
+        }
         final XiniType type = declared.isDeclared() ? declared.type()
                 : value == null ? null : value.type();
         if (container == null) {
@@ -523,6 +530,31 @@ final class QuantitySites {
             }
         }
         return sites;
+    }
+
+    /**
+     * Returns the quantity type that the annotation of a line names, whether or not the file may use it.
+     *
+     * @param load the load of the provider call
+     * @param file the file of the line
+     * @param declaration the line
+     * @param document the parsed file
+     * @return the quantity type, or {@code null} when the line writes none
+     * @since 0.2.0
+     */
+    @Nullable
+    private static QuantityDeclaration annotated(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file,
+                                                 @NotNull final Declaration declaration,
+                                                 @NotNull final XiniDocument document) {
+        final Span annotation = declaration.typeSpan();
+        final String written = annotation == null ? null : textOf(document.text(), document.unit().id(), annotation);
+        if (written == null) {
+            return null;
+        }
+        final String type = written.endsWith("?") ? written.substring(0, written.length() - 1) : written;
+        final int colons = type.lastIndexOf("::");
+        return colons < 0 ? resolve(load, file, null, type.strip())
+                : resolve(load, file, type.substring(0, colons).strip(), type.substring(colons + 2).strip());
     }
 
     /**

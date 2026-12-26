@@ -36,6 +36,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -44,6 +45,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -83,6 +85,12 @@ final class EditorServer implements AutoCloseable {
      */
     @NotNull
     private final JsonRpcEndpoint client;
+
+    /**
+     * A file address up to and including its drive letter.
+     */
+    @NotNull
+    private static final Pattern DRIVE = Pattern.compile("file:///([A-Za-z]):");
 
     /**
      * The latest messages of every address, as the server sent them.
@@ -207,7 +215,7 @@ final class EditorServer implements AutoCloseable {
             throw new AssertionError("the rename was interrupted", interrupted);
         } catch (final ExecutionException failure) {
             if (failure.getCause() instanceof final RpcException refused) {
-                return new Renaming(refused.error().message().replace(this.folder, ""), Map.of());
+                return new Renaming(relative(this.folder, refused.error().message()), Map.of());
             }
             throw new AssertionError("the rename failed", failure);
         } catch (final TimeoutException late) {
@@ -218,11 +226,40 @@ final class EditorServer implements AutoCloseable {
             for (final JsonObject document : objects(changes, "documentChanges")) {
                 final JsonObject named = JsonFields.requireObject(
                         JsonFields.require(document, "textDocument", JsonCodecs.RAW));
-                edits.put(JsonFields.require(named, "uri", JsonCodecs.STRING).replace(this.folder, ""),
+                edits.put(relative(this.folder, JsonFields.require(named, "uri", JsonCodecs.STRING)),
                         objects(document, "edits"));
             }
         }
         return new Renaming(null, edits);
+    }
+
+    /**
+     * Takes the folder out of the addresses in a text. As Windows does, this ignores the case of a drive letter: the
+     * server writes a file that the client has not opened with a lower-case one, and the folder was built from a path,
+     * which writes it in upper case.
+     *
+     * @param folder the address of the folder, ending in a slash
+     * @param text an address or a text with addresses
+     * @return the text with every file of the folder named relative to it
+     */
+    @NotNull
+    static String relative(@NotNull final String folder, @NotNull final String text) {
+        return upperDrive(text).replace(upperDrive(folder), "");
+    }
+
+    /**
+     * Writes the drive letter of every file address in a text in upper case.
+     *
+     * <p>{@code DriveLetters.upper} of the tests of {@code xini-lsp} does the same, and {@code UsesSearch.upperDrive}
+     * of its main sources for a path in a message. A change of one of the three is checked against the other two.
+     *
+     * @param text the text
+     * @return the text with upper-case drive letters
+     */
+    @NotNull
+    private static String upperDrive(@NotNull final String text) {
+        return DRIVE.matcher(text)
+                .replaceAll(found -> "file:///" + found.group(1).toUpperCase(Locale.ROOT) + ':');
     }
 
     /**
@@ -235,7 +272,7 @@ final class EditorServer implements AutoCloseable {
     private void places(@NotNull final StringBuilder text, @NotNull final String relation,
                         @NotNull final List<JsonObject> places) {
         for (final JsonObject place : places) {
-            text.append(relation).append(JsonFields.require(place, "uri", JsonCodecs.STRING).replace(this.folder, ""))
+            text.append(relation).append(relative(this.folder, JsonFields.require(place, "uri", JsonCodecs.STRING)))
                     .append(' ').append(range(place)).append('\n');
         }
     }

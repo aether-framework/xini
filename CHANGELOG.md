@@ -20,7 +20,9 @@ change what is marked experimental; each such change is listed here with the ste
   declaration. A name that a module lacks reads "cannot resolve function `name` in module `m`", with a similar name
   or the note that there is none, and the quick fix "Create function 'name' in module 'm'" adds it to the module.
 - A module can be renamed from its `#module` line and from the module name in front of `::`; all files of the module
-  and all paths to it change. Ctrl+click on the value of a key whose type is an enum goes to its variant.
+  and all paths to it change. Ctrl+click on the value of a key whose type is an enum goes to its variant. On a quantity
+  such as `2g` it goes to the unit, over the digits too, where references, highlights and rename answer as well, and on a plain number or text it does nothing any more,
+  where it used to offer the key twice.
 - Completion suggests what may stand at the caret while you type: directives and the words after `#xini` and
   `#scripts`, the symbols of a condition with their origin, modifiers, `true` and `false` for a `bool`, and types,
   those of the file and its modules included. A header offers the sections, and a key line the keys that the included
@@ -365,6 +367,8 @@ change what is marked experimental; each such change is listed here with the ste
   
 ### 🐛 Fixed
 
+- On Windows a rename in the editor missed the keys in a file behind an `#include` inside an inactive `#if` block,
+  and the message about a file that cannot be read named it by its address instead of its path, such as `C:\conf\a.xini`.
 - The value of a key that names a variant, such as `High` in `level: Level = High`, was a plain value in the editors.
   *Go to definition* opens the variant now, and *Find usages*, the highlights and a rename include the value.
 - In the library and on the command line, the line and column of a report about a file that writes a `secret` can

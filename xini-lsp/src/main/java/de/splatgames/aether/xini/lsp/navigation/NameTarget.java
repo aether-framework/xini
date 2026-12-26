@@ -58,7 +58,8 @@ sealed interface NameTarget {
     static NameTarget of(@NotNull final NavigationLoad load, @Nullable final Site site) {
         return switch (site) {
             case Site.KeyName name -> declared(name.declaration());
-            case Site.KeyValue value -> declared(value.declaration());
+            // a written value is data: it names nothing, also not the key it stands behind
+            case Site.KeyValue _ -> null;
             case Site.KeyRead read -> key(load, read.target(), site.file());
             case Site.KeyWrite write -> key(load, write.target(), site.file());
             case Site.CallName call -> call.key() == null ? null : declared(false, call.key(), call.file());

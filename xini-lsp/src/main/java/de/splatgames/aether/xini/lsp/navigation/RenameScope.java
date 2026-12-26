@@ -207,6 +207,7 @@ final class RenameScope {
                 scope.open(VfsPath.of(home));
                 scope.ask(home);
             }
+            scope.openReaders(NameTarget.declaringFiles(own, target, file), spent);
             scope.spread(spent);
         }
         scope.decide();
@@ -282,6 +283,38 @@ final class RenameScope {
     }
 
     /**
+     * Searches the open documents that read a declaring file, as the references do: the files between such a document
+     * and the declaring one need not stand in a folder of the workspace.
+     *
+     * @param homes the declaring files
+     * @param spent tells whether the time is over
+     */
+    private void openReaders(@NotNull final Set<ResourceId> homes, @NotNull final BooleanSupplier spent) {
+        final List<IncludingFiles.Open> open = IncludingFiles.open(this.context,
+                (@NotNull final String file) -> this.refusal = unread(file));
+        if (open == null) {
+            return;
+        }
+        for (final IncludingFiles.Open document : open) {
+            if (this.refusal != null || this.roots.contains(document.path())) {
+                continue;
+            }
+            if (spent.getAsBoolean()) {
+                this.refusal = this.late();
+                return;
+            }
+            this.context.cancellation().checkCancelled();
+            final boolean reads;
+            try (NavigationLoad load = NavigationLoad.openOther(this.context, document.path())) {
+                reads = load != null && homes.stream().anyMatch(home -> load.load().graph().find(home) != null);
+            }
+            if (reads) {
+                this.open(document.path());
+            }
+        }
+    }
+
+    /**
      * Opens the loads of all including files until no file is changed whose including files are unknown.
      *
      * @param spent tells whether the time is over
@@ -310,7 +343,7 @@ final class RenameScope {
                 this.refusal = spent.getAsBoolean() ? this.late() : RenameRefusal.of(IncludingFiles.TOO_MANY
                         + ", so nothing was renamed.");
             } else if (found.unread() != null) {
-                this.refusal = unread(found.unread().toString());
+                this.refusal = unread(UsesSearch.shown(found.unread()));
             } else if (this.roots.size() + more > MAX_ROOTS) {
                 this.refusal = tooMany(this.roots.size() + more);
             }
@@ -374,7 +407,7 @@ final class RenameScope {
                     this.roots.remove(root);
                     return;
                 }
-                this.refusal = unread(root.value());
+                this.refusal = unread(UsesSearch.shown(root));
                 return;
             }
             this.visit(load);
@@ -469,7 +502,7 @@ final class RenameScope {
                     continue;
                 }
                 this.refusal = new NameObstacle(site.file(), site.nameSpan().range(),
-                        load.load().locate(site.nameSpan()), "A place in `" + VfsPath.of(site.file()).value()
+                        load.load().locate(site.nameSpan()), "A place in `" + UsesSearch.shown(VfsPath.of(site.file()))
                         + "` uses `" + this.oldName + "` and cannot be changed, so nothing was renamed.", true)
                         .refusal();
                 return;

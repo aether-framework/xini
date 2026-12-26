@@ -24,6 +24,7 @@ import de.splatgames.aether.nodes.ide.navigation.Markup;
 import de.splatgames.aether.nodes.json.JsonObject;
 import de.splatgames.aether.nodes.lsp.protocol.LspLocation;
 import de.splatgames.aether.nodes.lsp.protocol.LspRange;
+import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.xini.lsp.internal.DocPage;
 import de.splatgames.aether.xini.lsp.internal.DocPageJson;
@@ -116,11 +117,14 @@ public final class XiniHover implements HoverProvider {
             if (load == null) {
                 return null;
             }
-            final Site site = load.siteAt(offset);
+            // over the digits of a quantity the key is described, over its unit the unit
+            final Site unit = load.unitBehind(offset);
+            final Site site = unit == null ? load.siteAt(offset) : load.valueAt(offset);
             if (site == null) {
                 return null;
             }
-            final TextRange range = load.ownRange(site);
+            final Span digits = unit == null ? null : NavigationLoad.amount(unit);
+            final TextRange range = digits == null ? load.ownRange(site) : load.ownRange(digits);
             if (range == null) {
                 return null;
             }
@@ -142,7 +146,7 @@ public final class XiniHover implements HoverProvider {
         final HoverPages pages = new HoverPages(load);
         return switch (site) {
             case Site.KeyName name -> key(load, name.declaration());
-            case Site.KeyValue value -> key(load, value.declaration());
+            case Site.KeyValue value -> unlinked(key(load, value.declaration()));
             case Site.SectionName name -> section(load, name.section());
             case Site.KeyRead read -> read(load, read.target());
             case Site.KeyWrite write -> read(load, write.target());
@@ -188,6 +192,21 @@ public final class XiniHover implements HoverProvider {
             case Site.OverrideWord word -> pages.override(word);
             case Site.AllowAttribute attribute -> HoverPages.allow(attribute.lints());
         };
+    }
+
+    /**
+     * Returns the documentation of a key as its value shows it: the file and line of the declaration stay as text and
+     * lead nowhere, since a value is not a use of its key and an editor follows such a place.
+     *
+     * @param page the documentation of the key
+     * @return the documentation without the place to jump to
+     * @since 0.2.0
+     */
+    @NotNull
+    private static DocPage unlinked(@NotNull final DocPage page) {
+        final DocPage.Place foot = page.foot();
+        return foot == null ? page : new DocPage(page.kind(), page.place(), page.signature(), page.deprecated(),
+                page.text(), page.summary(), page.rows(), new DocPage.Place(foot.text(), null), page.since());
     }
 
     /**

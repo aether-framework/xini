@@ -141,6 +141,16 @@ final class RenameKeyTest {
         }
     }
 
+    @Test
+    @DisplayName("a file behind an inactive include line is found by its address, not by a path on this disk")
+    void changesBehindAnInactiveIncludeByAddress() {
+        try (RenameFixture files = RenameFixture.openIn("file://server/w/",
+                "a.xini", HEAD + "#if PROD\n#include 'sub/../b.xini'\n#endif\n[server]\n^port = 1\n",
+                "b.xini", HEAD + "[server]\nport = 2\n")) {
+            assertThat(files.renamed("gate")).containsEntry("b.xini", HEAD + "[server]\ngate = 2\n");
+        }
+    }
+
     @ParameterizedTest(name = "{0}")
     @DisplayName("a place that cannot be changed refuses the rename and is named")
     @CsvSource(delimiter = '~', quoteCharacter = '|', value = {

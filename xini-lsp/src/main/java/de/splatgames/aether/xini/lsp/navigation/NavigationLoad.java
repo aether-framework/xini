@@ -341,6 +341,107 @@ final class NavigationLoad implements AutoCloseable {
     }
 
     /**
+     * Finds what a request about a name means at an offset: {@link #siteAt(int)}, and over the digits of a quantity
+     * such as {@code 2g} the unit written behind them.
+     *
+     * @param offset UTF-16 offset in the document
+     * @return the site, or {@code null} when none is there
+     * @since 0.2.0
+     */
+    @Nullable
+    Site meantAt(final int offset) {
+        return this.siteAt(this.meantOffset(offset));
+    }
+
+    /**
+     * Returns the offset at which a request about a name stands: over the digits of a quantity the start of the unit
+     * written behind them, everywhere else the offset itself. A caret where one part of {@code 1kg500g} ends and the
+     * next begins stays behind the unit that ends there.
+     *
+     * @param offset UTF-16 offset in the document
+     * @return the offset that the request means
+     * @since 0.2.0
+     */
+    int meantOffset(final int offset) {
+        final Site site = this.siteAt(offset);
+        if (site != null && !(site instanceof Site.KeyValue)) {
+            return offset;
+        }
+        final Site unit = this.unitBehind(offset);
+        return unit == null ? offset : unit.span().start();
+    }
+
+    /**
+     * Finds the unit of the quantity part whose digits hold an offset.
+     *
+     * @param offset UTF-16 offset in the document
+     * @return the site of the unit, or {@code null} when the character at the offset is no digit of a quantity
+     * @since 0.2.0
+     */
+    @Nullable
+    Site unitBehind(final int offset) {
+        final XiniDocument shown = this.load.graph().find(this.document);
+        if (shown == null) {
+            return null;
+        }
+        final String text = shown.text();
+        int letter = offset;
+        while (letter < text.length() && isAmount(text.charAt(letter))) {
+            letter++;
+        }
+        if (letter == offset || letter == text.length() || !Character.isLetter(text.charAt(letter))) {
+            return null;
+        }
+        final Site unit = this.siteAt(letter);
+        final Span amount = unit == null ? null : amount(unit);
+        return amount != null && amount.start() <= offset && offset < amount.end() ? unit : null;
+    }
+
+    /**
+     * Returns the digits in front of a unit.
+     *
+     * @param site a site
+     * @return the span of the digits and the sign, or {@code null} for a site that names no unit
+     * @since 0.2.0
+     */
+    @Nullable
+    static Span amount(@NotNull final Site site) {
+        return switch (site) {
+            case Site.UnitName name -> name.amount();
+            case Site.BuiltInUnit name -> name.amount();
+            default -> null;
+        };
+    }
+
+    /**
+     * Finds the written value of a key that holds an offset.
+     *
+     * @param offset UTF-16 offset in the document
+     * @return the site of the value, or {@code null} when the offset lies in none
+     * @since 0.2.0
+     */
+    @Nullable
+    Site valueAt(final int offset) {
+        for (final Site site : this.index(this.document).all()) {
+            if (site instanceof Site.KeyValue && site.span().start() <= offset && offset < site.span().end()) {
+                return site;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Returns whether a character can belong to the amount before a unit.
+     *
+     * @param character the character
+     * @return whether it is a digit, a sign, a point or a digit separator
+     * @since 0.2.0
+     */
+    private static boolean isAmount(final char character) {
+        return character >= '0' && character <= '9' || "+-._".indexOf(character) >= 0;
+    }
+
+    /**
      * Finds the site at an offset of a file, without the names in its comments.
      *
      * @param file a file of the load

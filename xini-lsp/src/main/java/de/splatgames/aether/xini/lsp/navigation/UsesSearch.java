@@ -122,7 +122,35 @@ final class UsesSearch {
     @NotNull
     static String shown(@NotNull final VfsPath file) {
         final Path path = file.resource().toPath();
-        return path == null ? file.value() : path.toString();
+        return path == null ? file.value() : shown(path);
+    }
+
+    /**
+     * Returns a path for a message.
+     *
+     * @param path the path
+     * @return the path, with the drive letter as Windows writes it
+     */
+    @NotNull
+    static String shown(@NotNull final Path path) {
+        return upperDrive(path.toString());
+    }
+
+    /**
+     * Writes the drive letter of a Windows path in upper case. The canonical address of a file holds it in lower case,
+     * and Windows shows it in upper case.
+     *
+     * <p>The same rule stands in two places of the tests, which compare addresses and not paths:
+     * {@code DriveLetters.upper} of this module and {@code EditorServer.upperDrive} of {@code xini-conformance}. A
+     * change of one of the three is checked against the other two.
+     *
+     * @param path the text of a path
+     * @return the text, unchanged unless it starts with a drive letter and a colon
+     */
+    @NotNull
+    static String upperDrive(@NotNull final String path) {
+        return path.length() > 2 && path.charAt(0) >= 'a' && path.charAt(0) <= 'z' && path.charAt(1) == ':'
+                && path.charAt(2) == '\\' ? Character.toUpperCase(path.charAt(0)) + path.substring(1) : path;
     }
 
     /**
@@ -151,7 +179,7 @@ final class UsesSearch {
                 return this.parameter(own, parameter);
             }
             final HiddenUses hidden = new HiddenUses(own, this.spent);
-            final Site site = own.siteAt(offset);
+            final Site site = own.meantAt(offset);
             final NameTarget target = NameTarget.of(own, site);
             final HiddenUses.Searched searched = site == null || target == null ? hidden.at(offset)
                     : new HiddenUses.Searched(target, HiddenUses.name(own, target, site),
@@ -327,7 +355,7 @@ final class UsesSearch {
                     this.context.cancellation(), this.spent);
             roots.addAll(including.roots());
             if (including.unread() != null) {
-                this.miss(unread(including.unread().toString()));
+                this.miss(unread(shown(including.unread())));
             }
             if (!including.complete()) {
                 this.miss((this.spent.getAsBoolean() ? "The search for the files that include others took longer than "

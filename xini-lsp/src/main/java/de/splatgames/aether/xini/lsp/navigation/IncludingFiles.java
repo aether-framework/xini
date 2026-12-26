@@ -209,7 +209,7 @@ public final class IncludingFiles {
             context.cancellation().checkCancelled();
             final ParsedFile parsed = context.syntax(file);
             if (parsed == null) {
-                unread.accept(analysis.path(file).value());
+                unread.accept(UsesSearch.shown(analysis.path(file)));
                 return null;
             }
             open.add(new Open(analysis.path(file), parsed.text()));
@@ -408,15 +408,24 @@ public final class IncludingFiles {
      *
      * @param includer the file that holds the line
      * @param include the include line
-     * @return the address of the named file, or {@code null} when a load finds no file for the line
+     * @return the address of the named file, or {@code null} when a load asks for no file for the line or the
+     * including file is no file
      */
     @Nullable
     static VfsPath target(@NotNull final ResourceId includer, @NotNull final IncludeDirectiveView include) {
-        final Path path = includer.toPath();
-        final Path folder = path == null ? null : path.getParent();
         final String request = request(include);
-        final Path target = folder == null || request == null ? null : target(folder, request);
-        return target == null ? null : address(target);
+        if (request == null || !"file".equals(includer.scheme())) {
+            return null;
+        }
+        // resolved on the address itself, as the resolver of the editor's host does when it loads a file: a detour over
+        // a local path gives an address such as file:///w/a.xini a drive on Windows, and then no open document or
+        // loaded file has that address
+        final ResourceId target = includer.resolve(request);
+        try {
+            return target == null ? null : VfsPath.of(target);
+        } catch (final IllegalArgumentException unsupported) {
+            return null;
+        }
     }
 
     /**

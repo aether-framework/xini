@@ -122,7 +122,7 @@ final class RenameProof {
             context.cancellation().checkCancelled();
             try (NavigationLoad before = NavigationLoad.openOther(context, root)) {
                 if (before == null) {
-                    return RenameScope.unread(root.value());
+                    return RenameScope.unread(UsesSearch.shown(root));
                 }
                 final Map<ResourceId, String> texts = texts(before, shifts);
                 if (texts.isEmpty()) {
