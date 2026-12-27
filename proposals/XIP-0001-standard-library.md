@@ -1152,24 +1152,26 @@ pub type Semver: string { format = semver }
 `xini.types::Percent` is a share from 0 to 100 %. A value outside that range, such as a growth of 150 %, uses the
 quantity type `xini.units::Ratio`. `Host` has no `min_len`: `format = host` already rejects the empty string.
 
-**`xini:checks`.** Pure functions for a file's own `check` entries. They take base types, so they accept keys of a
-library type (which are their base type in scripts) and keys that are not declared with a library type alike.
+**`xini:checks`.** Pure functions for a file's own `check` entries. Their numbers are `int`, the type of a key that
+states no type. A script converts no integer type into another by itself, and a library function cannot be generic
+(user-defined generics are XIP-0006), so a key of another integer type is converted where it is passed: a key of
+`xini.types::Port`, which is a `u16` in scripts, is written `self.port.to<int>()`.
 
 ```xini
 #xini 1.1
 #module xini.checks
 #scripts allow
 script {
-    pub fn unprivileged(port: u16) -> bool { ... }
-    pub fn distinct_ports(ports: List<u16>) -> Result<(), string> { ... }
-    pub fn ordered(low: long, high: long) -> Result<(), string> { ... }
+    pub fn unprivileged(port: int) -> bool { ... }
+    pub fn distinct_ports(ports: List<int>) -> Result<(), string> { ... }
+    pub fn ordered(low: int, high: int) -> Result<(), string> { ... }
     pub fn non_empty(values: List<string>) -> Result<(), string> { ... }
 }
 ```
 
 | Function | Result |
 |---|---|
-| `unprivileged(port)` | `port >= 1024` |
+| `unprivileged(port)` | `port >= 1024 && port <= 65535` |
 | `distinct_ports(ports)` | `Ok(())`, or `Err("port {p} occurs more than once")` for the first port `p` that occurs again, in list order |
 | `ordered(low, high)` | `Ok(())`, or `Err("{low} is above {high}")` when `low > high` |
 | `non_empty(values)` | `Ok(())`; `Err("the list is empty")` for an empty list; else `Err("element {i} is empty")` for the first empty element, counted from 0 |
@@ -1320,11 +1322,12 @@ host's ceiling also lets the library module run (see the next section):
 [server]
 port: xini.types::Port = 8080
 admin_port: xini.types::Port = 8081
-check admin_unprivileged = xini.checks::unprivileged(self.admin_port)
-check ports_differ = xini.checks::distinct_ports([self.port, self.admin_port])
+check admin_unprivileged = xini.checks::unprivileged(self.admin_port.to<int>())
+check ports_differ = xini.checks::distinct_ports([self.port.to<int>(), self.admin_port.to<int>()])
 ```
 
-`self.port` and `self.admin_port` have the type `u16` in script code, so the list is a `List<u16>`.
+`self.port` and `self.admin_port` have the type `u16` in script code, so each is converted and the list is a
+`List<int>`.
 
 ### Script mode of library modules
 

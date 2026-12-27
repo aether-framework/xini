@@ -123,11 +123,11 @@ class LibraryModulesTest {
                 #include 'checks.xini'
 
                 [t]
-                low: u16 = 80
-                edge: u16 = 1023
-                first: u16 = 1024
-                repeated: List<u16> = [8080, 8081, 8080, 8081]
-                unique: List<u16> = [8080, 8081]
+                low = 80
+                edge = 1023
+                first = 1024
+                repeated: List<int> = [8080, 8081, 8080, 8081]
+                unique: List<int> = [8080, 8081]
                 gaps: List<string> = ["a", "", "b", ""]
                 full: List<string> = ["a"]
                 low_ok = ${ probe.checks::unprivileged(self.low) }
@@ -155,6 +155,44 @@ class LibraryModulesTest {
         assertThat(config.getString("t.gaps_reason")).isEqualTo("element 1 is empty");
         assertThat(config.getString("t.empty_reason")).isEqualTo("the list is empty");
         assertThat(config.getString("t.full_reason")).isEqualTo("ok");
+    }
+
+    @Test
+    @Timeout(60)
+    @DisplayName("the check functions take undeclared and int keys, and a u16 key with a conversion")
+    void checksTakeIntKeys() {
+        final XiniLoadResult result = load("""
+                #xini 1.1
+                #scripts allow
+                #include 'checks.xini'
+
+                [t]
+                plain = 8080
+                declared: int = 8081
+                narrow: u16 = 8082
+                too_big = 70000
+                last = 65535
+                list: List<int> = [1, 2]
+                plain_ok = ${ probe.checks::unprivileged(self.plain) }
+                declared_ok = ${ probe.checks::unprivileged(self.declared) }
+                narrow_ok = ${ probe.checks::unprivileged(self.narrow.to<int>()) }
+                too_big_ok = ${ probe.checks::unprivileged(self.too_big) }
+                last_ok = ${ probe.checks::unprivileged(self.last) }
+                both: List<int> = [8080, 8081]
+                ports = ${ match probe.checks::distinct_ports(self.both) { Ok(_) => "ok", Err(e) => e } }
+                listed = ${ match probe.checks::distinct_ports(self.list) { Ok(_) => "ok", Err(e) => e } }
+                order = ${ match probe.checks::ordered(self.plain, self.declared) { Ok(_) => "ok", Err(e) => e } }
+                """);
+        assertThat(result.codes()).isEmpty();
+        final XiniConfig config = result.config();
+        assertThat(config.getBoolean("t.plain_ok")).isTrue();
+        assertThat(config.getBoolean("t.declared_ok")).isTrue();
+        assertThat(config.getBoolean("t.narrow_ok")).isTrue();
+        assertThat(config.getBoolean("t.too_big_ok")).isFalse();
+        assertThat(config.getBoolean("t.last_ok")).isTrue();
+        assertThat(config.getString("t.ports")).isEqualTo("ok");
+        assertThat(config.getString("t.listed")).isEqualTo("ok");
+        assertThat(config.getString("t.order")).isEqualTo("ok");
     }
 
     @Test
@@ -191,7 +229,7 @@ class LibraryModulesTest {
     @Timeout(60)
     @DisplayName("two quantities of different types do not mix, also not two scales of one kind")
     void typesDoNotMix() {
-        final XiniLoadResult result = load("""
+        final XiniLoadResult scales = load("""
                 #xini 1.1
                 #scripts allow
                 #include 'units.xini'
@@ -201,7 +239,33 @@ class LibraryModulesTest {
                 bytes: probe.units::ByteRate = 1Bps
                 sum = ${ self.bits + self.bytes }
                 """);
-        assertThat(result.hasErrors()).isTrue();
+        assertThat(scales.codes()).containsExactly("XINI2302");
+
+        final XiniLoadResult kinds = load("""
+                #xini 1.1
+                #scripts allow
+                #include 'units.xini'
+
+                [u]
+                distance: probe.units::Length = 1m
+                weight: probe.units::Mass = 1kg
+                sum = ${ self.distance + self.weight }
+                """);
+        assertThat(kinds.codes()).containsExactly("XINI2302");
+    }
+
+    @Test
+    @Timeout(60)
+    @DisplayName("a number without a unit is no quantity")
+    void numberWithoutUnitIsRefused() {
+        final XiniLoadResult result = load("""
+                #xini 1.1
+                #include 'units.xini'
+
+                [u]
+                x: probe.units::Length = 5
+                """);
+        assertThat(result.codes()).containsExactly("XINI1102");
     }
 
     @Test

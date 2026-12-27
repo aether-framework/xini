@@ -107,6 +107,16 @@ class DocLinesTest {
     }
 
     @Test
+    @DisplayName("the lexer of library files reads a documentation line inside a unit list")
+    void libraryUnitList() {
+        final TokenBuffer tokens = Tokenizer.tokenize(LexerSupport.unit("pub unit Length {\n    /// The base.\n"
+                + "    nm = 1\n}\n"), XiniKind.VOCABULARY, XiniLexer.library().lexer(), LexerSupport.xiniOptions());
+
+        assertThat(tokens.diagnostics()).isEmpty();
+        assertThat(LexerSupport.compact(tokens)).contains("DOC_LINE</// The base.>");
+    }
+
+    @Test
     @DisplayName("a scan from any restart point finds the same tokens, also when a slash comes or goes")
     void restartsAgree() {
         for (final String text : new String[]{"a = 1\n/// d\nb = [\n ///x\n 1]\n//! f\n//// n\nc = 2\n",

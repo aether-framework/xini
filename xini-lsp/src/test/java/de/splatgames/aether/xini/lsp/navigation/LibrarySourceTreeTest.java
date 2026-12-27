@@ -141,6 +141,18 @@ final class LibrarySourceTreeTest {
     }
 
     @Test
+    @DisplayName("a module written in XINI describes its functions in its own text")
+    void writtenModuleDescribesItsFunctions() {
+        final String text = text("xini:checks/rules");
+        try (XiniAnalysis fixture = open("xini:checks/rules", text, new MapFileLoader())) {
+            assertThat(hover(fixture, text.indexOf("fn distinct_ports") + 3))
+                    .startsWith("xini:checks › rules\n\n```xini\npub fn distinct_ports(ports: List<int>)")
+                    .contains("Tells whether every port of a list occurs once.");
+            assertThat(codes(fixture)).isEmpty();
+        }
+    }
+
+    @Test
     @DisplayName("a mistake in a source file is an error")
     void mistakesAreErrors() {
         final String clock = text("xini:clock/time");

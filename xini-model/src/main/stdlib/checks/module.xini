@@ -10,7 +10,8 @@
 //! A file uses the module with the line `#include 'xini:checks'` and calls a function with its path, as in
 //! `check admin = xini.checks::unprivileged(self.admin_port)`. The module is part of XINI: it is never read from the
 //! disk, and a file or a host cannot change it. Its functions are written in XINI on top of the prelude, take plain
-//! values and change nothing.
+//! values and change nothing. A number is an `int`, so a key of another integer type is converted first, as in
+//! `self.port.to<int>()`.
 //!
 //! A check is script code, so it runs only when the file requests `#scripts allow` and the host grants it, both to the
 //! file and to this module, whose name is `xini.checks`. A function that answers with a [Result] gives a reason that

@@ -287,7 +287,8 @@ change what is marked experimental; each such change is listed here with the ste
   `-A secret-key-section` switches it off.
 - The standard library has two modules written in XINI: `xini:units` with the quantity types `Length`, `Mass`,
   `DataRate`, `ByteRate` and `Ratio`, and `xini:checks` with the functions `unprivileged`, `distinct_ports`,
-  `ordered` and `non_empty` for `check` entries. Every type, unit and function is documented. A file cannot include
+  `ordered` and `non_empty` for `check` entries. Their numbers are `int`, so a key of another integer type is passed
+  as `self.port.to<int>()`. Every type, unit and function is documented. A file cannot include
   them yet: `#include 'xini:units'` stays the error `XINI1417` until library includes arrive.
 
 📜 **Scripts**

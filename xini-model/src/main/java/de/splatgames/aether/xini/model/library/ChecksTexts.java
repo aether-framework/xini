@@ -60,7 +60,8 @@ final class ChecksTexts {
 //! A file uses the module with the line `#include 'xini:checks'` and calls a function with its path, as in
 //! `check admin = xini.checks::unprivileged(self.admin_port)`. The module is part of XINI: it is never read from the
 //! disk, and a file or a host cannot change it. Its functions are written in XINI on top of the prelude, take plain
-//! values and change nothing.
+//! values and change nothing. A number is an `int`, so a key of another integer type is converted first, as in
+//! `self.port.to<int>()`.
 //!
 //! A check is script code, so it runs only when the file requests `#scripts allow` and the host grants it, both to the
 //! file and to this module, whose name is `xini.checks`. A function that answers with a [Result] gives a reason that
@@ -90,7 +91,10 @@ script {
     /// Tells whether a port can be opened without special rights.
     ///
     /// Most systems keep the ports below 1024 for the administrator. A service that runs as an ordinary user needs a
-    /// port from 1024 on.
+    /// port from 1024 on, and no port is above 65535.
+    ///
+    /// The parameter is an `int`, the type of a key that states none. A script converts no integer type by itself, so a
+    /// key of another type, such as a `u16`, is passed as `self.port.to<int>()`.
     ///
     /// ```
     /// #xini 1.1
@@ -98,20 +102,20 @@ script {
     /// #include 'xini:checks'
     ///
     /// [server]
-    /// admin_port: u16 = 8081
+    /// admin_port = 8081
     /// check admin_unprivileged = xini.checks::unprivileged(self.admin_port)
     /// ```
     ///
     /// @param port the port to test
-    /// @return `true` when the port is 1024 or above
-    pub fn unprivileged(port: u16) -> bool {
-        port >= 1024
+    /// @return `true` when the port is from 1024 to 65535
+    pub fn unprivileged(port: int) -> bool {
+        port >= 1024 && port <= 65535
     }
 
     /// Tells whether every port of a list occurs once.
     ///
     /// Two services of one machine cannot listen on the same port. The reason names the first port, in the order of the
-    /// list, that occurs a second time.
+    /// list, that occurs a second time. The function does not test the range of a port.
     ///
     /// ```
     /// #xini 1.1
@@ -119,15 +123,15 @@ script {
     /// #include 'xini:checks'
     ///
     /// [server]
-    /// port: u16 = 8080
-    /// admin_port: u16 = 8081
+    /// port = 8080
+    /// admin_port = 8081
     /// check ports_differ = xini.checks::distinct_ports([self.port, self.admin_port])
     /// ```
     ///
     /// @param ports the ports to compare
     /// @return `Ok(())`, or `Err("port 8080 occurs more than once")` for the first port that occurs again
-    pub fn distinct_ports(ports: List<u16>) -> Result<(), string> {
-        let mut seen: List<u16> = [];
+    pub fn distinct_ports(ports: List<int>) -> Result<(), string> {
+        let mut seen: List<int> = [];
         for port in ports {
             if seen.contains(port) {
                 return Err("port \\{port} occurs more than once");
@@ -148,15 +152,15 @@ script {
     /// #include 'xini:checks'
     ///
     /// [pool]
-    /// min_connections: long = 4
-    /// max_connections: long = 32
+    /// min_connections = 4
+    /// max_connections = 32
     /// check sized = xini.checks::ordered(self.min_connections, self.max_connections)
     /// ```
     ///
     /// @param low the lower bound
     /// @param high the upper bound
     /// @return `Ok(())`, or `Err("40 is above 32")` when `low` is above `high`
-    pub fn ordered(low: long, high: long) -> Result<(), string> {
+    pub fn ordered(low: int, high: int) -> Result<(), string> {
         if low > high {
             return Err("\\{low} is above \\{high}");
         }

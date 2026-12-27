@@ -1296,6 +1296,9 @@ final class NavigationLoad implements AutoCloseable {
     /**
      * Finds what a declaration of the library declares.
      *
+     * <p>A quantity type and a unit have no case: the names that a text of the library offers do not include them, so
+     * their heads do not arrive here, and the page of a unit that a file uses is built from the loaded declaration.
+     *
      * @param head the declaration without its body
      * @return its kind
      */
@@ -1315,7 +1318,9 @@ final class NavigationLoad implements AutoCloseable {
      * version that added it.
      *
      * <p>The prelude is named {@value ScriptModuleNames#PRELUDE} everywhere, a capability module by its bare name such
-     * as {@code clock}. The page has the name of the module as its place and not the address of the file.
+     * as {@code clock}. A bare name counts only for a module that the host provides; the modules written in XINI are
+     * reached with their full path, so a bare {@code checks} that no file declares has no page. The page has the name
+     * of the module as its place and not the address of the file.
      *
      * @param context context of the request
      * @param part the module name under the caret
@@ -1326,8 +1331,8 @@ final class NavigationLoad implements AutoCloseable {
     static DocPage libraryModuleHover(@NotNull final FeatureContext context,
                                       @NotNull final Site.ModulePart part) {
         final boolean prelude = ScriptModuleNames.isPrelude(part.module());
-        if (part.target() != null || !prelude && (part.imported() || part.module().equals("prelude")
-                || ModuleName.check(part.module()) != null)) {
+        if (part.target() != null
+                || !prelude && (part.imported() || !ScriptModuleNames.isReserved(part.module()))) {
             return null;
         }
         final String module = "xini:" + (prelude ? "prelude" : part.module());

@@ -199,6 +199,17 @@ final class LibraryParseTest {
     }
 
     /**
+     * Keeps a file documentation line below the header of a library file the error of an ordinary file.
+     */
+    @Test
+    @DisplayName("a //! line below the header of a library file stays an error")
+    void innerDocLineBelowHeader() {
+        final String source = "#xini 1.1\n#module xini.sample\n//! Sample.\n\nk = 1\n//! Late.\nj = 2\n";
+
+        assertThat(ScriptParseSupport.library(source).diagnostics()).isNotEmpty();
+    }
+
+    /**
      * Reports a file attribute that is not one complete line as an ordinary file does.
      *
      * @param line header line
