@@ -1,0 +1,11 @@
+exit 0
+warning[XINI0122]: the doc of pub member `port` links to `base`, which other files cannot see
+ --> input.xini:7:27
+  |
+7 |   /// The port, two above [base()].
+  |                           ^^^^^^^^
+  |
+  | = help: make `base` `pub`, or remove the link
+
+warning: 1 warning emitted
+for more information about this error, try `xini --explain XINI0122`

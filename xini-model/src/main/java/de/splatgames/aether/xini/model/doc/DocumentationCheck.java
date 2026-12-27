@@ -19,13 +19,20 @@ package de.splatgames.aether.xini.model.doc;
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.EditDistance;
+import de.splatgames.aether.nodes.diagnostic.Severity;
+import de.splatgames.aether.nodes.diagnostic.code.LintLevel;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.diagnostic.report.DiagnosticPolicy;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.SourceId;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.source.text.TextRange;
+import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
+import de.splatgames.aether.nodes.syntax.SyntaxTree;
+import de.splatgames.aether.nodes.syntax.SyntaxTrivia;
 import de.splatgames.aether.xini.model.XiniFile;
 import de.splatgames.aether.xini.model.XiniResolvedSnapshot;
 import de.splatgames.aether.xini.model.diagnostic.XiniDocCodes;
@@ -40,6 +47,10 @@ import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
 import de.splatgames.aether.xini.model.value.SecretPayloads;
 import de.splatgames.aether.xini.model.value.XiniValue;
+import de.splatgames.aether.xini.syntax.ScriptStructure;
+import de.splatgames.aether.xini.syntax.XiniLanguage;
+import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
+import de.splatgames.aether.xini.syntax.diagnostic.XiniDocSyntaxCodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -49,9 +60,11 @@ import org.jetbrains.annotations.Unmodifiable;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -64,12 +77,16 @@ import java.util.regex.Pattern;
 /**
  * Checks the doc comments of the files of one load and reports what the documentation check finds.
  *
- * <p>Only a file whose version reads doc comments, {@code 1.1} or later, is checked. The check reads the text alone;
- * it loads no example and runs nothing. It reports unknown tags and example options, tags that break their rule,
- * examples that do not begin with {@code #xini}, links to key paths, sections and modules that name nothing or more
- * than one thing, destinations that are neither a target nor an allowed address, documentation beyond its limits, the
- * value of a {@code secret} key repeated in a doc comment, and a named module without a file doc. A link to a member
- * of script code, such as a type or a function, is left unresolved and reports nothing.
+ * <p>Only a file whose version reads doc comments, {@code 1.1} or later, is checked. The check runs nothing. It
+ * reports doc comments in script code that document nothing, unknown tags and example options, tags that break their
+ * rule, examples that do not begin with {@code #xini} and, through the loader of examples it is given, examples that do
+ * not pass, links to key paths, sections and modules that name nothing or more than one thing, links in the doc of a
+ * {@code pub} member to a member of the same file that is not {@code pub}, destinations that are neither a target nor
+ * an allowed address, documentation beyond its limits, the value of a {@code secret} key repeated in a doc comment, and
+ * a named module without a file doc. Any other link to a member of script code is left unresolved and reports nothing.
+ *
+ * <p>The lint levels a caller passes decide which lints are reported and at which severity; {@code missing-docs} is
+ * reported only when a level enables it.
  *
  * <p>The class has no state and is thread-safe.
  *
@@ -194,6 +211,81 @@ public final class DocumentationCheck {
     private static final int MAX_SUGGESTIONS = 32;
 
     /**
+     * Most examples one check loads.
+     */
+    private static final int MAX_LOADED_EXAMPLES = 1_024;
+
+    /**
+     * Most errors of an example shown with the finding, as labels on its doc lines.
+     */
+    private static final int MAX_NOTES = 16;
+
+    /**
+     * Kinds of the declarations of script code that a doc comment documents: items, methods, fields and variants.
+     */
+    private static final Set<XiniKind> DOCUMENTED = EnumSet.of(XiniKind.FN_ITEM, XiniKind.FN_DECL,
+            XiniKind.STRUCT_DECL, XiniKind.ENUM_DECL, XiniKind.CONST_DECL, XiniKind.TYPE_ALIAS_DECL,
+            XiniKind.EXTERN_FN_DECL, XiniKind.EXTERN_CAPABILITY_DECL, XiniKind.FIELD_DECL, XiniKind.VARIANT,
+            XiniKind.CHECK_ITEM, XiniKind.ATTRIBUTE, XiniKind.UNIT_DECLARATION, XiniKind.UNIT_ENTRY);
+
+    /**
+     * Kinds of the named declarations of a file that a link without a module may name.
+     */
+    private static final Set<XiniKind> MEMBERS = EnumSet.of(XiniKind.FN_ITEM, XiniKind.FN_DECL,
+            XiniKind.STRUCT_DECL, XiniKind.ENUM_DECL, XiniKind.CONST_DECL, XiniKind.TYPE_ALIAS_DECL,
+            XiniKind.EXTERN_FN_DECL, XiniKind.EXTERN_CAPABILITY_DECL, XiniKind.UNIT_DECLARATION);
+
+    /**
+     * Loads one example of a doc comment for the check.
+     *
+     * <p>The check hands over the documented file and the text of the example; the loader loads the example as a file
+     * beside it, runs nothing and returns the diagnostics of that load with the unit that holds the example. A loader
+     * that cannot load an example in that place returns {@code null}, and the example is then not judged.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    @FunctionalInterface
+    public interface ExampleLoader {
+
+        /**
+         * Loads one example and returns its errors.
+         *
+         * @param file the documented file
+         * @param text the text of the example, which begins with {@code #xini}
+         * @param cancellation token the load observes
+         * @return the outcome of the load, or {@code null} when the example cannot be loaded
+         * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+         */
+        @Nullable
+        ExampleOutcome load(@NotNull final XiniDocument file, @NotNull final String text,
+                            @NotNull final Cancellation cancellation);
+    }
+
+    /**
+     * The diagnostics of the load of one example.
+     *
+     * @param diagnostics diagnostics of the load in the order reported; only its errors count
+     * @param unit the unit that holds the example, in whose text the ranges of its spans count
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    public record ExampleOutcome(@NotNull @Unmodifiable List<Diagnostic> diagnostics, @NotNull SourceId unit) {
+
+        /**
+         * Copies the diagnostics.
+         *
+         * @param diagnostics diagnostics of the load in the order reported
+         * @param unit the unit that holds the example
+         * @throws NullPointerException if an argument is {@code null}
+         */
+        public ExampleOutcome {
+            diagnostics = List.copyOf(diagnostics);
+            Objects.requireNonNull(unit, "unit");
+        }
+    }
+
+    /**
      * Prevents instances.
      */
     private DocumentationCheck() {
@@ -213,16 +305,46 @@ public final class DocumentationCheck {
     public static @Unmodifiable List<Diagnostic> check(@NotNull final XiniSourceGraph graph,
                                                        @NotNull final XiniResolvedSnapshot snapshot,
                                                        @NotNull final Cancellation cancellation) {
+        return check(graph, snapshot, Map.of(), null, cancellation);
+    }
+
+    /**
+     * Checks every file of a load that reads doc comments, under lint levels and with a loader of examples.
+     *
+     * <p>A level is keyed by a lint name, such as {@code missing-docs}, or by a code, such as {@code XINI0128}; a key
+     * that names no lint changes nothing. Without a loader the check judges no example beyond its {@code #xini} line.
+     * At most 1,024 examples are loaded; the rest are not, and {@code XINI0126} says so once.
+     *
+     * @param graph files of the load
+     * @param snapshot resolved model of the load
+     * @param levels lint levels by lint name or code, applied in their order
+     * @param examples loader of examples, or {@code null} to load none
+     * @param cancellation token observed once per comment and per line
+     * @return the diagnostics in the order of the files and their comments
+     * @throws NullPointerException if an argument other than {@code examples} is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
+     */
+    @NotNull
+    public static @Unmodifiable List<Diagnostic> check(@NotNull final XiniSourceGraph graph,
+                                                       @NotNull final XiniResolvedSnapshot snapshot,
+                                                       @NotNull final Map<String, LintLevel> levels,
+                                                       @Nullable final ExampleLoader examples,
+                                                       @NotNull final Cancellation cancellation) {
         Objects.requireNonNull(graph, "graph");
         Objects.requireNonNull(snapshot, "snapshot");
+        Objects.requireNonNull(levels, "levels");
         Objects.requireNonNull(cancellation, "cancellation");
-        final Diagnostics diagnostics = Diagnostics.create();
+        final DiagnosticPolicy.Builder policy = DiagnosticPolicy.builder();
+        levels.forEach(policy::level);
+        final Diagnostics diagnostics = Diagnostics.create(policy.build());
         final Names names = Names.of(graph, snapshot, cancellation);
         final SecretMatcher secrets = SecretMatcher.of(names.secrets());
+        final Budget budget = new Budget(examples);
         for (final XiniDocument document : graph.documents()) {
             cancellation.checkCancelled();
             if (document.options().docComments()) {
-                new FileCheck(document, names, secrets, diagnostics, cancellation).run(snapshot);
+                new FileCheck(document, names, secrets, diagnostics, budget, cancellation).run(snapshot);
             }
         }
         return diagnostics.finish().all();
@@ -318,8 +440,8 @@ public final class DocumentationCheck {
                 if (document != null) {
                     final Map<Integer, Target> starts = names.targets().computeIfAbsent(document.unit().id(),
                             _ -> new HashMap<>());
-                    starts.putIfAbsent(section.span().range().start(), new Target(path, true));
-                    starts.putIfAbsent(section.pathSpan().range().start(), new Target(path, true));
+                    starts.putIfAbsent(section.span().range().start(), new Target(path, true, false));
+                    starts.putIfAbsent(section.pathSpan().range().start(), new Target(path, true, false));
                 }
             }
             for (final ResolvedEntry entry : snapshot.entries()) {
@@ -334,8 +456,8 @@ public final class DocumentationCheck {
                     }
                     final Map<Integer, Target> starts = names.targets().computeIfAbsent(document.unit().id(),
                             _ -> new HashMap<>());
-                    starts.putIfAbsent(declaration.span().range().start(), new Target(path, true));
-                    starts.putIfAbsent(declaration.keySpan().range().start(), new Target(path, true));
+                    starts.putIfAbsent(declaration.span().range().start(), new Target(path, true, false));
+                    starts.putIfAbsent(declaration.keySpan().range().start(), new Target(path, true, false));
                     if (entry.isSecret() && !isComputed(declaration.value())) {
                         names.secret(path, document, declaration.valueSpan(), declaration.value());
                     }
@@ -417,10 +539,45 @@ public final class DocumentationCheck {
      *
      * @param name its name in messages
      * @param data whether it is a key, a section or a file, which take no function tags
+     * @param pub whether it is a {@code pub} member, which other files see
      * @author Erik Pförtner
      * @since 0.2.0
      */
-    private record Target(@NotNull String name, boolean data) {
+    private record Target(@NotNull String name, boolean data, boolean pub) {
+    }
+
+    /**
+     * The loader of examples of one check and the number of examples it has loaded.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private static final class Budget {
+
+        /**
+         * Loader of examples, or {@code null} to load none.
+         */
+        @Nullable
+        private final ExampleLoader loader;
+
+        /**
+         * Examples loaded so far.
+         */
+        private int loaded;
+
+        /**
+         * Whether the limit of loaded examples has been reported.
+         */
+        private boolean reported;
+
+        /**
+         * Stores the loader.
+         *
+         * @param loader loader of examples, or {@code null}
+         */
+        Budget(@Nullable final ExampleLoader loader) {
+            this.loader = loader;
+        }
     }
 
     /**
@@ -456,10 +613,28 @@ public final class DocumentationCheck {
         private final Diagnostics diagnostics;
 
         /**
+         * Loader of examples and the examples the check has loaded.
+         */
+        @NotNull
+        private final Budget budget;
+
+        /**
          * Token observed once per comment and per line.
          */
         @NotNull
         private final Cancellation cancellation;
+
+        /**
+         * Per name of a declaration of the file, whether it is {@code pub}; filled when the first link asks.
+         */
+        @Nullable
+        private Map<String, Boolean> members;
+
+        /**
+         * The file parsed with the structure of its scripts; filled when the check first reads the tree.
+         */
+        @Nullable
+        private SyntaxTree tree;
 
         /**
          * Stores the state of one file.
@@ -468,16 +643,62 @@ public final class DocumentationCheck {
          * @param names names of the load
          * @param secrets finds the secret values of the load
          * @param diagnostics receives the findings
+         * @param budget loader of examples and the examples loaded so far
          * @param cancellation cooperative token
          */
         FileCheck(@NotNull final XiniDocument document, @NotNull final Names names,
                   @NotNull final SecretMatcher secrets, @NotNull final Diagnostics diagnostics,
-                  @NotNull final Cancellation cancellation) {
+                  @NotNull final Budget budget, @NotNull final Cancellation cancellation) {
             this.document = document;
             this.names = names;
             this.secrets = secrets;
             this.diagnostics = diagnostics;
+            this.budget = budget;
             this.cancellation = cancellation;
+        }
+
+        /**
+         * Returns the file parsed with the structure of its scripts.
+         *
+         * <p>A load keeps the bodies of scripts as flat runs of tokens, so the declarations that doc comments of script
+         * code document are visible only in a second parse with script structure. A file without a script body is
+         * returned as loaded, without a second parse.
+         *
+         * @return the tree the check reads
+         */
+        @NotNull
+        private SyntaxTree tree() {
+            SyntaxTree found = this.tree;
+            if (found == null) {
+                found = this.document.syntax();
+                if (this.document.options().scriptStructure() == ScriptStructure.OPAQUE && hasScriptBody(found)) {
+                    found = XiniLanguage.of(this.document.level(),
+                                    this.document.options().withScriptStructure(ScriptStructure.STRUCTURED))
+                            .parse(this.document.unit(), this.cancellation).tree();
+                }
+                this.tree = found;
+            }
+            return found;
+        }
+
+        /**
+         * Tells whether a tree holds the body of a script.
+         *
+         * @param tree the tree as loaded
+         * @return whether a script body stands in it
+         */
+        private boolean hasScriptBody(@NotNull final SyntaxTree tree) {
+            final Deque<SyntaxNode> open = new ArrayDeque<>();
+            open.push(tree.root());
+            while (!open.isEmpty()) {
+                this.cancellation.checkCancelled();
+                final SyntaxNode node = open.pop();
+                if (XiniKind.of(node.kind()) == XiniKind.SCRIPT_BODY) {
+                    return true;
+                }
+                node.children().forEach(open::push);
+            }
+            return false;
         }
 
         /**
@@ -488,14 +709,23 @@ public final class DocumentationCheck {
         void run(@NotNull final XiniResolvedSnapshot snapshot) {
             final XiniFile file = snapshot.file(this.document.image().resource());
             final String module = file == null ? null : file.module();
-            final List<FileDocs.Comment> comments = FileDocs.comments(this.document.syntax(), this.cancellation);
+            final List<FileDocs.Comment> comments = FileDocs.comments(this.tree(), this.cancellation);
             boolean fileDoc = false;
+            final Set<Integer> targets = new HashSet<>();
             for (final FileDocs.Comment comment : comments) {
                 this.cancellation.checkCancelled();
+                final SyntaxToken documented = comment.target();
+                if (documented != null) {
+                    targets.add(documented.range().start());
+                }
+                if (documented != null && isScriptRun(documented) && !documents(documented)) {
+                    this.dangling(this.docLine(documented), false);
+                    continue;
+                }
                 final Target target;
                 if (comment.target() == null) {
                     fileDoc = true;
-                    target = new Target(module != null ? module : this.document.unit().name(), true);
+                    target = new Target(module != null ? module : this.document.unit().name(), true, false);
                 } else {
                     target = this.target(comment.target());
                 }
@@ -504,6 +734,233 @@ public final class DocumentationCheck {
             if (module != null && !fileDoc) {
                 this.missingFileDoc(module);
             }
+            this.scriptComments();
+            if (module != null) {
+                this.missingMembers(targets);
+            }
+        }
+
+        /**
+         * Reports the {@code pub} members of a module and their parts that have no doc comment, when the lint is
+         * enabled.
+         *
+         * @param targets the start offsets of everything a doc comment documents
+         */
+        private void missingMembers(@NotNull final Set<Integer> targets) {
+            if (!this.diagnostics.isEnabled(XiniDocCodes.MISSING_DOCS, this.span(TextRange.of(0, 0)))) {
+                return;
+            }
+            final Deque<Map.Entry<SyntaxNode, Boolean>> open = new ArrayDeque<>();
+            open.push(Map.entry(this.tree().root(), false));
+            while (!open.isEmpty()) {
+                this.cancellation.checkCancelled();
+                final Map.Entry<SyntaxNode, Boolean> next = open.pop();
+                final SyntaxNode node = next.getKey();
+                final XiniKind kind = XiniKind.of(node.kind());
+                boolean inside = next.getValue();
+                final Map.Entry<String, Boolean> named = kind != null && DOCUMENTED.contains(kind)
+                        && kind != XiniKind.ATTRIBUTE && kind != XiniKind.CHECK_ITEM ? pubName(node) : null;
+                if (named != null && (inside || MEMBERS.contains(kind) && named.getValue())) {
+                    inside = true;
+                    if (!targets.contains(node.range().start())) {
+                        this.missing(node, named.getKey());
+                    }
+                }
+                for (final SyntaxNode child : node.children()) {
+                    open.push(Map.entry(child, inside));
+                }
+            }
+        }
+
+        /**
+         * Reports one member without a doc comment, when the lint is enabled at its name.
+         *
+         * @param node the member
+         * @param name its name
+         */
+        private void missing(@NotNull final SyntaxNode node, @NotNull final String name) {
+            SyntaxToken token = null;
+            for (final SyntaxToken candidate : node.descendantTokens()) {
+                if (XiniKind.of(candidate.kind()) == XiniKind.IDENT && candidate.text().equals(name)) {
+                    token = candidate;
+                    break;
+                }
+            }
+            final Span span = this.span(token == null ? node.range() : token.range());
+            if (!this.diagnostics.isEnabled(XiniDocCodes.MISSING_DOCS, span)) {
+                return;
+            }
+            this.diagnostics.emit(Diagnostic.builder(XiniDocCodes.MISSING_DOCS,
+                            XiniDocCodes.MISSING_DOCS.message(Arg.code("member", ModelReports.bounded(name))))
+                    .primary(span, null)
+                    .help("add `///` lines before it")
+                    .build());
+        }
+
+        /**
+         * Reports the {@code //!} lines of script code and the {@code ///} lines behind code on its line.
+         *
+         * <p>A {@code ///} run above a token is judged with the comment it forms; these lines form none.
+         */
+        private void scriptComments() {
+            for (final SyntaxToken token : this.tree().root().descendantTokens()) {
+                this.cancellation.checkCancelled();
+                int offset = token.fullRange().start();
+                for (final SyntaxTrivia trivia : token.leadingTrivia()) {
+                    if (isInnerScriptDoc(trivia)) {
+                        this.dangling(this.span(TextRange.of(offset, offset + trivia.text().stripTrailing()
+                                .length())), true);
+                    }
+                    offset += trivia.text().length();
+                }
+                offset = token.range().end();
+                for (final SyntaxTrivia trivia : token.trailingTrivia()) {
+                    final boolean outer = XiniKind.of(trivia.kind()) == XiniKind.DOC_COMMENT;
+                    if (outer || isInnerScriptDoc(trivia)) {
+                        this.dangling(this.span(TextRange.of(offset, offset + trivia.text().stripTrailing()
+                                .length())), !outer);
+                    }
+                    offset += trivia.text().length();
+                }
+            }
+        }
+
+        /**
+         * Tells whether a comment is a {@code //!} line of script code, where the file doc cannot stand.
+         *
+         * @param trivia the comment
+         * @return whether it is a line comment that begins with {@code //!}
+         */
+        private static boolean isInnerScriptDoc(@NotNull final SyntaxTrivia trivia) {
+            return XiniKind.of(trivia.kind()) == XiniKind.LINE_COMMENT && trivia.text().startsWith("//!");
+        }
+
+        /**
+         * Tells whether the doc comment above a token is written in script code.
+         *
+         * @param token the token below the comment
+         * @return whether its leading trivia holds a {@code ///} line of script code
+         */
+        private static boolean isScriptRun(@NotNull final SyntaxToken token) {
+            for (final SyntaxTrivia trivia : token.leadingTrivia()) {
+                if (XiniKind.of(trivia.kind()) == XiniKind.DOC_COMMENT) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /**
+         * Tells whether a token begins a declaration of script code that a doc comment documents.
+         *
+         * @param token the token below the comment
+         * @return whether it begins an item, a method, a field, a variant or an attribute before one
+         */
+        private static boolean documents(@NotNull final SyntaxToken token) {
+            return declaration(token, DOCUMENTED) != null;
+        }
+
+        /**
+         * Finds the declaration of one of some kinds that a token begins.
+         *
+         * @param token the first token
+         * @param kinds kinds of declarations
+         * @return the outermost such node that begins with the token, or {@code null}
+         */
+        @Nullable
+        private static SyntaxNode declaration(@NotNull final SyntaxToken token, @NotNull final Set<XiniKind> kinds) {
+            SyntaxNode found = null;
+            SyntaxNode node = token.parent();
+            final int start = token.range().start();
+            for (int depth = 0; node != null && depth < MAX_TAGS && node.range().start() == start; depth++) {
+                if (kinds.contains(XiniKind.of(node.kind()))) {
+                    found = node;
+                }
+                node = node.parent();
+            }
+            return found;
+        }
+
+        /**
+         * Tells whether the declaration a token begins is {@code pub}.
+         *
+         * @param token first token of the declaration
+         * @return whether a {@code pub} keyword stands before its name
+         */
+        private static boolean isPub(@NotNull final SyntaxToken token) {
+            final SyntaxNode node = declaration(token, MEMBERS);
+            final Map.Entry<String, Boolean> named = node == null ? null : pubName(node);
+            return named != null && named.getValue();
+        }
+
+        /**
+         * Reads the name of a declaration and whether {@code pub} stands before it.
+         *
+         * @param node the declaration
+         * @return the name and whether it is {@code pub}, or {@code null} for a declaration without a name
+         */
+        @Nullable
+        private static Map.Entry<String, Boolean> pubName(@NotNull final SyntaxNode node) {
+            boolean pub = false;
+            int count = 0;
+            for (final SyntaxToken token : node.descendantTokens()) {
+                final XiniKind kind = XiniKind.of(token.kind());
+                if (kind == XiniKind.KW_PUB || kind == XiniKind.PUB) {
+                    pub = true;
+                } else if (kind == XiniKind.IDENT) {
+                    return Map.entry(token.text(), pub);
+                }
+                if (++count > MAX_TAGS) {
+                    break;
+                }
+            }
+            return null;
+        }
+
+        /**
+         * Collects the named declarations of the file and whether each is {@code pub}.
+         *
+         * @return per name, whether a declaration of that name is {@code pub}
+         */
+        @NotNull
+        private Map<String, Boolean> members() {
+            Map<String, Boolean> found = this.members;
+            if (found == null) {
+                found = new HashMap<>();
+                final Deque<SyntaxNode> open = new ArrayDeque<>();
+                open.push(this.tree().root());
+                while (!open.isEmpty()) {
+                    this.cancellation.checkCancelled();
+                    final SyntaxNode node = open.pop();
+                    if (MEMBERS.contains(XiniKind.of(node.kind()))) {
+                        final Map.Entry<String, Boolean> named = pubName(node);
+                        if (named != null) {
+                            found.merge(named.getKey(), named.getValue(), Boolean::logicalOr);
+                        }
+                    }
+                    node.children().forEach(open::push);
+                }
+                this.members = found;
+            }
+            return found;
+        }
+
+        /**
+         * Reports a doc comment of script code that documents nothing.
+         *
+         * @param span its first line
+         * @param inner whether it is a {@code //!} line
+         */
+        private void dangling(@NotNull final Span span, final boolean inner) {
+            if (!this.diagnostics.isEnabled(XiniDocSyntaxCodes.DANGLING_SCRIPT_DOC, span)) {
+                return;
+            }
+            this.diagnostics.emit(Diagnostic.builder(XiniDocSyntaxCodes.DANGLING_SCRIPT_DOC,
+                            XiniDocSyntaxCodes.DANGLING_SCRIPT_DOC.message())
+                    .primary(span, null)
+                    .help(inner ? "file documentation is written `//!` in the header"
+                            : "`///` documents an item, a method, a field or a variant")
+                    .build());
         }
 
         /**
@@ -523,14 +980,14 @@ public final class DocumentationCheck {
                 }
                 final XiniKind kind = XiniKind.of(current.kind());
                 if (kind == XiniKind.IDENT) {
-                    return new Target(current.text(), false);
+                    return new Target(current.text(), false, isPub(token));
                 }
                 if (kind == XiniKind.EOF || hasNewline(current)) {
                     break;
                 }
                 current = current.nextToken();
             }
-            return new Target(token.text(), false);
+            return new Target(token.text(), false, false);
         }
 
         /**
@@ -619,7 +1076,7 @@ public final class DocumentationCheck {
                         }
                     }
                     case "author" -> this.author(span, tag.text(), authors);
-                    case "see" -> this.see(span, tag.text());
+                    case "see" -> this.see(span, tag.text(), target);
                     default -> {
                         // every known tag has a case above
                     }
@@ -651,14 +1108,15 @@ public final class DocumentationCheck {
          *
          * @param span the tag line
          * @param text text behind the tag name
+         * @param documented the declaration the comment documents
          */
-        private void see(@NotNull final Span span, @NotNull final String text) {
+        private void see(@NotNull final Span span, @NotNull final String text, @NotNull final Target documented) {
             final String stripped = text.strip();
             final Matcher link = LINK.matcher(stripped);
             String first = firstWord(stripped);
             if (link.lookingAt()) {
                 if (link.group(2) != null) {
-                    this.destination(span, link.group(2));
+                    this.destination(span, link.group(2), documented);
                     return;
                 }
                 final String reference = link.group(3);
@@ -670,7 +1128,7 @@ public final class DocumentationCheck {
             }
             final String target = stripTicks(first);
             if (TARGET.matcher(target).matches()) {
-                this.resolve(span, target, false);
+                this.resolve(span, target, false, documented);
             } else {
                 this.broken(span, target, null, true);
             }
@@ -733,10 +1191,17 @@ public final class DocumentationCheck {
                 final LibraryDoc.Example example = examples.get(index);
                 final Span fence = this.span(this.firstLine(example.range()));
                 final String[] options = example.info().split(",", -1);
+                boolean ignored = false;
+                String fails = null;
                 for (int option = 1; option < options.length; option++) {
                     final String value = options[option].strip();
-                    if (!"ignore".equals(value) && !(value.startsWith("fails=")
-                            && CODE.matcher(value.substring("fails=".length())).matches())) {
+                    final boolean failing = value.startsWith("fails=")
+                            && CODE.matcher(value.substring("fails=".length())).matches();
+                    ignored |= "ignore".equals(value);
+                    if (failing) {
+                        fails = value.substring("fails=".length());
+                    }
+                    if (!"ignore".equals(value) && !failing) {
                         this.diagnostics.emit(Diagnostic.builder(XiniDocCodes.UNKNOWN_TAG,
                                         XiniDocCodes.UNKNOWN_TAG.message(Arg.text("kind", "example option"),
                                                 Arg.code("name", ModelReports.bounded(value))))
@@ -753,8 +1218,146 @@ public final class DocumentationCheck {
                             .primary(fence, null)
                             .help("an example is a file; begin it with `#xini 1.1`")
                             .build());
+                } else if (!ignored) {
+                    this.load(comment, target, example, index + 1, fails);
                 }
             }
+        }
+
+        /**
+         * Loads one example and reports it when it does not pass.
+         *
+         * <p>An example passes when its load reports no error, and with {@code fails=} when its load reports an error
+         * of that code. A failed example is labelled at the doc line of its first error, and each of its errors
+         * becomes a note at its own doc line.
+         *
+         * @param comment the comment that holds the example
+         * @param target the declaration it documents
+         * @param example the example
+         * @param number its number in the comment, from one
+         * @param fails the code it must fail with, or {@code null}
+         */
+        private void load(@NotNull final FileDocs.Comment comment, @NotNull final Target target,
+                          @NotNull final LibraryDoc.Example example, final int number, @Nullable final String fails) {
+            final ExampleLoader loader = this.budget.loader;
+            if (loader == null) {
+                return;
+            }
+            if (this.budget.loaded >= MAX_LOADED_EXAMPLES) {
+                if (!this.budget.reported) {
+                    this.budget.reported = true;
+                    this.limit(comment, target, "1,024 examples per check");
+                }
+                return;
+            }
+            this.budget.loaded++;
+            final ExampleOutcome found = loader.load(this.document, example.text(), this.cancellation);
+            if (found == null) {
+                return;
+            }
+            final List<Diagnostic> errors = found.diagnostics().stream()
+                    .filter(diagnostic -> diagnostic.severity() == Severity.ERROR).toList();
+            final String detail;
+            if (fails == null) {
+                if (errors.isEmpty()) {
+                    return;
+                }
+                detail = "does not load";
+            } else if (errors.isEmpty()) {
+                detail = "loads, but `fails=" + fails + "` expects an error";
+            } else if (errors.stream().anyMatch(error -> error.code() != null && fails.equals(error.code().id()))) {
+                return;
+            } else {
+                final Set<String> codes = new LinkedHashSet<>();
+                errors.forEach(error -> codes.add(error.code() == null ? "an error" : error.code().id()));
+                detail = "fails with " + String.join(", ", codes) + ", not " + fails;
+            }
+            final List<FileDocs.Line> lines = this.exampleLines(comment, example);
+            final Span fence = this.span(this.firstLine(example.range()));
+            final Span primary = errors.isEmpty() ? fence
+                    : this.exampleSpan(errors.getFirst(), found.unit(), example, lines, fence);
+            Diagnostic.Builder builder = Diagnostic.builder(XiniDocCodes.BROKEN_EXAMPLE,
+                            XiniDocCodes.BROKEN_EXAMPLE.message(Arg.text("n", Integer.toString(number)),
+                                    Arg.code("target", ModelReports.bounded(target.name())),
+                                    Arg.text("detail", detail)))
+                    .primary(primary, errors.isEmpty() ? null : describe(errors.getFirst()));
+            for (int index = 1; index < errors.size() && index < MAX_NOTES; index++) {
+                final Diagnostic error = errors.get(index);
+                final Span at = this.exampleSpan(error, found.unit(), example, lines, fence);
+                builder = at.equals(primary) ? builder.note(describe(error)) : builder.secondary(at, describe(error));
+            }
+            this.diagnostics.emit(builder.build());
+        }
+
+        /**
+         * Describes an error of an example in one line.
+         *
+         * @param error the error
+         * @return its code and message, as {@code error[XINI1201]: duplicate key `host`}
+         */
+        @NotNull
+        private static String describe(@NotNull final Diagnostic error) {
+            return (error.code() == null ? "error" : "error[" + error.code().id() + "]") + ": "
+                    + error.message().toPlainString();
+        }
+
+        /**
+         * Returns the doc lines that hold the lines of an example, in order.
+         *
+         * @param comment the comment that holds the example
+         * @param example the example
+         * @return the lines behind its opening fence, as many as it has lines
+         */
+        @NotNull
+        private List<FileDocs.Line> exampleLines(@NotNull final FileDocs.Comment comment,
+                                                 @NotNull final LibraryDoc.Example example) {
+            final List<FileDocs.Line> all = comment.lines();
+            int fence = 0;
+            while (fence < all.size() && all.get(fence).start() + all.get(fence).text().length()
+                    < example.range().start()) {
+                fence++;
+            }
+            final int first = Math.min(fence + 1, all.size());
+            final int count = (int) example.text().chars().filter(unit -> unit == '\n').count() + 1;
+            return all.subList(first, Math.min(all.size(), first + count));
+        }
+
+        /**
+         * Maps the place of an error of an example onto the doc line that holds it.
+         *
+         * @param error the error
+         * @param unit the unit that holds the example
+         * @param example the example
+         * @param lines the doc lines that hold the example
+         * @param fallback the span to use when the error names no line of the example
+         * @return the span of the doc line
+         */
+        @NotNull
+        private Span exampleSpan(@NotNull final Diagnostic error, @NotNull final SourceId unit,
+                                 @NotNull final LibraryDoc.Example example, @NotNull final List<FileDocs.Line> lines,
+                                 @NotNull final Span fallback) {
+            final Span primary = error.anchorSpan();
+            if (primary == null || !primary.unit().equals(unit)) {
+                return fallback;
+            }
+            final String text = example.text();
+            final int offset = Math.min(primary.range().start(), text.length());
+            int line = 0;
+            int lineStart = 0;
+            for (int index = 0; index < offset; index++) {
+                if (text.charAt(index) == '\n') {
+                    line++;
+                    lineStart = index + 1;
+                }
+            }
+            if (line >= lines.size()) {
+                return fallback;
+            }
+            final FileDocs.Line doc = lines.get(line);
+            final int column = Math.min(offset - lineStart, doc.text().length());
+            final int width = Math.max(0, Math.min(primary.range().end() - primary.range().start(),
+                    doc.text().length() - column));
+            return this.span(TextRange.of(doc.start() + column, doc.start() + column + width));
         }
 
         /**
@@ -805,7 +1408,8 @@ public final class DocumentationCheck {
                             return;
                         }
                         this.link(link, text, defined,
-                                this.span(TextRange.of(line.start() + link.start(), line.start() + link.end())));
+                                this.span(TextRange.of(line.start() + link.start(), line.start() + link.end())),
+                                target);
                         index = link.end();
                     } else if (scheme.region(index, text.length()).lookingAt()) {
                         index = behindAddress(text, index);
@@ -892,14 +1496,16 @@ public final class DocumentationCheck {
          * @param text the line
          * @param defined labels of the link reference definitions of the comment
          * @param span the label in the file
+         * @param documented the declaration the comment documents
          */
         private void link(@NotNull final Matcher matcher, @NotNull final String text,
-                          @NotNull final Set<String> defined, @NotNull final Span span) {
+                          @NotNull final Set<String> defined, @NotNull final Span span,
+                          @NotNull final Target documented) {
             final String written = matcher.group(1);
             final String destination = matcher.group(2);
             final String reference = matcher.group(3);
             if (destination != null) {
-                this.destination(span, destination);
+                this.destination(span, destination, documented);
                 return;
             }
             if (reference == null && matcher.end() < text.length()) {
@@ -914,7 +1520,7 @@ public final class DocumentationCheck {
             }
             final String target = stripTicks(named);
             if (TARGET.matcher(target).matches() && !isTaskBox(text, matcher.start(), target)) {
-                this.resolve(span, target, false);
+                this.resolve(span, target, false, documented);
             }
         }
 
@@ -923,15 +1529,17 @@ public final class DocumentationCheck {
          *
          * @param span the link
          * @param written the destination as written
+         * @param documented the declaration the comment documents
          */
-        private void destination(@NotNull final Span span, @NotNull final String written) {
+        private void destination(@NotNull final Span span, @NotNull final String written,
+                                 @NotNull final Target documented) {
             final String destination = stripAngles(written);
             if (destination.isEmpty() || ADDRESS.matcher(destination).matches()) {
                 return;
             }
             final String target = stripTicks(destination);
             if (TARGET.matcher(target).matches()) {
-                this.resolve(span, target, true);
+                this.resolve(span, target, true, documented);
             } else {
                 this.broken(span, destination, null, true);
             }
@@ -943,8 +1551,10 @@ public final class DocumentationCheck {
          * @param span the link
          * @param target the target
          * @param destination whether the target stands as the destination of a link
+         * @param documented the declaration the comment documents
          */
-        private void resolve(@NotNull final Span span, @NotNull final String target, final boolean destination) {
+        private void resolve(@NotNull final Span span, @NotNull final String target, final boolean destination,
+                             @NotNull final Target documented) {
             final Matcher matcher = TARGET.matcher(target);
             if (!matcher.matches()) {
                 return;
@@ -953,6 +1563,17 @@ public final class DocumentationCheck {
             final String name = matcher.group(2);
             final boolean data = kind == null || "key".equals(kind) || "section".equals(kind)
                     || "module".equals(kind);
+            if (documented.pub() && (kind == null || !data) && !name.contains("::") && name.indexOf('.') < 0
+                    && Boolean.FALSE.equals(this.members().get(name))) {
+                this.diagnostics.emit(Diagnostic.builder(XiniDocCodes.PRIVATE_LINK,
+                                XiniDocCodes.PRIVATE_LINK.message(
+                                        Arg.code("member", ModelReports.bounded(documented.name())),
+                                        Arg.code("target", ModelReports.bounded(name))))
+                        .primary(span, null)
+                        .help("make `" + ModelReports.bounded(name) + "` `pub`, or remove the link")
+                        .build());
+                return;
+            }
             if (!data || matcher.group(3) != null || name.contains("::")) {
                 return;
             }
@@ -1005,10 +1626,37 @@ public final class DocumentationCheck {
                     .primary(span, null);
             if (close != null) {
                 builder = builder.help("did you mean `" + ModelReports.bounded(close) + "`?");
+                final Span name = this.nameIn(span, target);
+                if (name != null) {
+                    builder = builder.suggest(TextFixes.likely("Change to `" + ModelReports.bounded(close) + "`",
+                            TextEdit.replace(name, close)));
+                }
             } else if (destination) {
                 builder = builder.help("a link goes to a declaration or to an `https`, `http` or `mailto` URL");
             }
             this.diagnostics.emit(builder.build());
+        }
+
+        /**
+         * Finds the name of a target inside its link, behind a kind and before {@code ()}.
+         *
+         * @param span the link
+         * @param target the target as written in it
+         * @return the span of the name, or {@code null} when the link does not hold it
+         */
+        @Nullable
+        private Span nameIn(@NotNull final Span span, @NotNull final String target) {
+            final int at = target.indexOf('@');
+            String name = at < 0 ? target : target.substring(at + 1);
+            if (name.endsWith("()")) {
+                name = name.substring(0, name.length() - 2);
+            }
+            final String text = this.document.text();
+            final int start = span.range().start();
+            final int end = Math.min(span.range().end(), text.length());
+            final int found = start < end ? text.substring(start, end).indexOf(name) : -1;
+            return found < 0 || name.isEmpty() ? null
+                    : this.span(TextRange.of(start + found, start + found + name.length()));
         }
 
         /**
@@ -1035,7 +1683,7 @@ public final class DocumentationCheck {
          */
         private void missingFileDoc(@NotNull final String module) {
             SyntaxToken found = null;
-            for (final SyntaxToken token : this.document.syntax().root().descendantTokens()) {
+            for (final SyntaxToken token : this.tree().root().descendantTokens()) {
                 this.cancellation.checkCancelled();
                 if (XiniKind.of(token.kind()) == XiniKind.KW_MODULE) {
                     found = token;
@@ -1124,6 +1772,24 @@ public final class DocumentationCheck {
                 end++;
             }
             return TextRange.of(range.start(), end);
+        }
+
+        /**
+         * Returns the span of the first {@code ///} line above a token, marks included.
+         *
+         * @param token the token below the comment
+         * @return the span of the line without trailing blanks, or the token's when no doc line stands above it
+         */
+        @NotNull
+        private Span docLine(@NotNull final SyntaxToken token) {
+            int offset = token.fullRange().start();
+            for (final SyntaxTrivia trivia : token.leadingTrivia()) {
+                if (XiniKind.of(trivia.kind()) == XiniKind.DOC_COMMENT) {
+                    return this.span(TextRange.of(offset, offset + trivia.text().stripTrailing().length()));
+                }
+                offset += trivia.text().length();
+            }
+            return this.span(token.range());
         }
 
         /**

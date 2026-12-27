@@ -85,5 +85,48 @@ class XiniDocumentationCheckTest {
         assertThat(foreign.checkDocumentation(false)).isSameAs(foreign);
         assertThatThrownBy(() -> foreign.checkDocumentation(true))
                 .isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> foreign.lint("missing-docs", XiniLintLevel.WARN))
+                .isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    @DisplayName("a lint level turns on missing-docs, raises a lint or lowers it, by name or code")
+    void setsLintLevels() {
+        final XiniSource module = XiniSource.text("lib.xini", "#xini 1.1\n#module app.lib\nport = 1\n");
+        assertThat(Xini.loader().checkDocumentation(true).build().tryLoad(module).codes()).isEmpty();
+        assertThat(Xini.loader().checkDocumentation(true).lint("missing-docs", XiniLintLevel.WARN).build()
+                .tryLoad(module).codes()).containsExactly("XINI0128");
+        final XiniSource source = XiniSource.text("app.xini", BROKEN);
+        assertThat(Xini.loader().checkDocumentation(true).lint("XINI0120", XiniLintLevel.ALLOW).build()
+                .tryLoad(source).codes()).isEmpty();
+        final XiniLoadResult denied = Xini.loader().checkDocumentation(true)
+                .lint("broken-doc-link", XiniLintLevel.DENY).build().tryLoad(source);
+        assertThat(denied.codes()).containsExactly("XINI0120");
+        assertThat(denied.hasErrors()).isTrue();
+        assertThat(Xini.loader().lint("missing-docs", XiniLintLevel.WARN).build().tryLoad(module).codes())
+                .isEmpty();
+    }
+
+    @Test
+    @DisplayName("a lint that is no lint of the documentation check is refused")
+    void refusesAnUnknownLint() {
+        assertThatThrownBy(() -> Xini.loader().lint("missing-doc", XiniLintLevel.WARN))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Xini.loader().lint("XINI0127", XiniLintLevel.ALLOW))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Xini.loader().lint("number-like-text", XiniLintLevel.WARN))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("an example of a doc comment is loaded beside its file and fails when it does not load")
+    void loadsExamples() {
+        final String example = "#xini 1.1\n/// The port.\n///\n/// ```xini\n/// #xini 1.1\n/// port = 1\n"
+                + "/// %s\n/// ```\nport = 1\n";
+        final XiniLoader checking = Xini.loader().checkDocumentation(true).build();
+        assertThat(checking.tryLoad(XiniSource.text("app.xini", example.formatted("host = 2"))).codes()).isEmpty();
+        final XiniLoadResult broken = checking.tryLoad(XiniSource.text("app.xini", example.formatted("[broken")));
+        assertThat(broken.codes()).containsExactly("XINI0125");
+        assertThat(broken.hasErrors()).isFalse();
     }
 }

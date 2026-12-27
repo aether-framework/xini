@@ -22,6 +22,7 @@ import de.splatgames.aether.xini.audit.XiniAudit;
 import de.splatgames.aether.xini.exception.XiniLoadException;
 import de.splatgames.aether.xini.internal.access.LoadResults;
 import de.splatgames.aether.xini.internal.audit.AuditSession;
+import de.splatgames.aether.xini.internal.audit.DocumentationRun;
 import de.splatgames.aether.xini.internal.bind.SchemaCheck;
 import de.splatgames.aether.xini.internal.live.LiveConfig;
 import de.splatgames.aether.xini.internal.quantity.QuantityRecords;
@@ -34,8 +35,6 @@ import de.splatgames.aether.xini.internal.view.SnapshotView;
 import de.splatgames.aether.xini.load.XiniLoadResult;
 import de.splatgames.aether.xini.load.XiniLoader;
 import de.splatgames.aether.xini.load.XiniSource;
-import de.splatgames.aether.xini.model.doc.DocumentationCheck;
-import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.schema.UnknownKeys;
 import de.splatgames.aether.xini.schema.XiniSchema;
 import de.splatgames.aether.xini.store.io.XiniFileStore;
@@ -83,9 +82,10 @@ public final class ConfiguredLoader implements XiniLoader {
     private final XiniFileStore fileStore;
 
     /**
-     * Whether loads check the documentation of their files.
+     * Whether and how loads check the documentation of their files.
      */
-    private final boolean documentation;
+    @NotNull
+    private final DocumentationRun documentation;
 
     /**
      * Creates one configured loader.
@@ -97,7 +97,7 @@ public final class ConfiguredLoader implements XiniLoader {
      */
     public ConfiguredLoader(@NotNull final LoadSettings settings, @Nullable final XiniSchema schema,
                      @NotNull final UnknownKeys unknownKeys) {
-        this(settings, schema, unknownKeys, false);
+        this(settings, schema, unknownKeys, DocumentationRun.OFF);
     }
 
     /**
@@ -106,11 +106,11 @@ public final class ConfiguredLoader implements XiniLoader {
      * @param settings immutable settings
      * @param schema optional schema, or {@code null}
      * @param unknownKeys unknown-key handling retained with the schema
-     * @param documentation whether loads check the documentation of their files
+     * @param documentation whether and how loads check the documentation of their files
      * @throws NullPointerException if {@code settings} or {@code unknownKeys} is {@code null}
      */
     public ConfiguredLoader(@NotNull final LoadSettings settings, @Nullable final XiniSchema schema,
-                            @NotNull final UnknownKeys unknownKeys, final boolean documentation) {
+                            @NotNull final UnknownKeys unknownKeys, @NotNull final DocumentationRun documentation) {
         this(settings, schema, unknownKeys, XiniFileStore.disk(), documentation);
     }
 
@@ -121,13 +121,13 @@ public final class ConfiguredLoader implements XiniLoader {
      * @param schema optional schema, or {@code null}
      * @param unknownKeys unknown-key handling retained with the schema
      * @param fileStore store of disk files
-     * @param documentation whether loads check the documentation of their files
+     * @param documentation whether and how loads check the documentation of their files
      * @throws NullPointerException if an argument other than {@code schema} is {@code null}
      */
     private ConfiguredLoader(@NotNull final LoadSettings settings, @Nullable final XiniSchema schema,
                              @NotNull final UnknownKeys unknownKeys, @NotNull final XiniFileStore fileStore,
-                             final boolean documentation) {
-        this.documentation = documentation;
+                             @NotNull final DocumentationRun documentation) {
+        this.documentation = Objects.requireNonNull(documentation, "documentation");
         this.settings = Objects.requireNonNull(settings, "settings");
         this.schema = schema;
         this.unknownKeys = Objects.requireNonNull(unknownKeys, "unknownKeys");
@@ -182,7 +182,7 @@ public final class ConfiguredLoader implements XiniLoader {
     @Nullable
     public LoadValidator validator() {
         final LoadValidator values = this.valueValidator();
-        if (!this.documentation) {
+        if (!this.documentation.enabled()) {
             return values;
         }
         return (state, cancellation) -> {
@@ -190,9 +190,7 @@ public final class ConfiguredLoader implements XiniLoader {
             if (values != null) {
                 found.addAll(values.validate(state, cancellation));
             }
-            found.addAll(DocumentationCheck.check(
-                    state.evaluator().get(XiniModelQueries.SOURCE_GRAPH, state.snapshot().load()),
-                    state.snapshot(), cancellation));
+            found.addAll(this.documentation.check(state.evaluator(), state.snapshot().load(), cancellation));
             return found;
         };
     }
@@ -345,6 +343,6 @@ public final class ConfiguredLoader implements XiniLoader {
     public String toString() {
         final String validation = this.schema == null ? "" : ", schema=" + this.schema.keys().size()
                 + " keys, unknownKeys=" + this.unknownKeys;
-        return "XiniLoader[" + this.settings + validation + (this.documentation ? ", checkDocumentation" : "") + ']';
+        return "XiniLoader[" + this.settings + validation + this.documentation + ']';
     }
 }

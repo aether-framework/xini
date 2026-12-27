@@ -31,6 +31,7 @@ import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.xini.lsp.diagnostic.XiniLspCodes;
 import de.splatgames.aether.xini.lsp.internal.LibraryDocument;
+import de.splatgames.aether.xini.model.doc.DocumentationCheck;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.diagnostic.XiniPreprocessCodes;
 import de.splatgames.aether.xini.model.load.XiniDocument;
@@ -47,6 +48,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
@@ -60,6 +62,9 @@ import java.util.function.BooleanSupplier;
  * include, condition, modifier, type and value findings and, for files that request scripts, the script checks, with
  * findings in inactive conditional branches demoted the way the model demotes them. A diagnostic that both checks
  * reach is published once. The host's own parse reports nothing, so no finding is published twice. No script runs.
+ * When neither check reports an error, the documentation check follows, as {@code xini check} runs it: links, tags,
+ * limits and secret values of doc comments, at the default lint levels and under the limits of the check. The editor
+ * loads no example of a doc comment, so {@code XINI0125} reports only an example without a {@code #xini} marker.
  * The load is kept for the requests that follow at the same document, such as the first one for quick fixes.
  *
  * <p>A diagnostic anchored in an included file is published on that file; the host unions the contributions of every
@@ -249,6 +254,11 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
                 XiniModelQueries.MODEL_CHECK, load.key(), Accumulator.DIAGNOSTICS));
         collected.addAll(load.evaluator().accumulated(
                 XiniScriptQueries.SCRIPT_CHECK, load.key(), Accumulator.DIAGNOSTICS));
+        if (collected.stream().noneMatch(diagnostic -> diagnostic.severity() == Severity.ERROR)) {
+            // the check resolves links against the model, which a load with errors does not have
+            collected.addAll(DocumentationCheck.check(load.evaluator().get(XiniModelQueries.SOURCE_GRAPH, load.key()),
+                    load.evaluator().get(XiniModelQueries.SNAPSHOT, load.key()), Map.of(), null, cancellation));
+        }
         final List<Diagnostic> filtered = new ArrayList<>(collected.size());
         final List<Span> allowed = hasUnused(collected) ? UnusedNames.allowedItems(load) : List.of();
         int count = 0;

@@ -282,7 +282,17 @@ change what is marked experimental; each such change is listed here with the ste
   wrong place (`XINI0124`), an example that does not begin with `#xini` (`XINI0125`), a link such as `[server.prot]`
   that names no key, section or module (`XINI0120`) or names more than one (`XINI0121`), and documentation beyond its
   limits (`XINI0126`). Documentation that repeats the value of a `secret` key is the error `XINI0127`. Links to script
-  items are not checked yet, and examples are not loaded yet.
+  items are not resolved yet.
+- The documentation check loads the examples in doc comments, as files beside the documented one that run nothing, at
+  most 1,024 per check. An example that does not load is `XINI0125` with its errors as notes on the doc lines, and so is
+  one marked `fails=XINInnnn` that loads or fails with another code.
+- A `pub` member whose doc links to a member of the same file that is not `pub` gets `XINI0122`, and a `///` line of
+  script code that documents nothing, or a `//!` line in script code, gets `XINI0103`.
+- `-W`, `-A`, `-D` and `-F` of `xini check` now set the levels of the documentation lints: `xini check -W missing-docs`
+  reports a module without a file doc and every `pub` script member without a doc comment (`XINI0128`). A host sets
+  the levels with the new `XiniLoader.Builder.lint(name, level)` and `XiniLintLevel`.
+- The language server and the IntelliJ plugin show the findings of the documentation check while you type, as the
+  editor shows broken Javadoc in Java, and offer the quick fix "Change to `server.port`" on a link with a typo.
 - The formatter indents documentation lines like the line they describe. When an edit through the Java API removes a key, its
   `///` lines go with it, whatever the comment policy says. The formatter leaves a unit list with a misplaced `///` line
   as it is.

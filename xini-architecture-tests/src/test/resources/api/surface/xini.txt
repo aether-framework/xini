@@ -798,6 +798,13 @@ stable public final class de.splatgames.aether.xini.load.XiniLimits
     public method withScriptDeadline(java.time.Duration): XiniLimits
     public method withSyntax(de.splatgames.aether.xini.syntax.SyntaxLimits): XiniLimits
 
+stable public enum de.splatgames.aether.xini.load.XiniLintLevel
+    constant ALLOW
+    constant WARN
+    constant DENY
+    public static method valueOf(java.lang.String): XiniLintLevel
+    public static method values(): XiniLintLevel[]
+
 stable public final class de.splatgames.aether.xini.load.XiniLoadResult
     public method codes(): java.util.List<java.lang.String>
     public method config(): de.splatgames.aether.xini.XiniConfig
@@ -839,6 +846,7 @@ stable public interface de.splatgames.aether.xini.load.XiniLoader$Builder @ApiSt
     public method lenientOverrides(boolean): XiniLoader$Builder
     public method level(de.splatgames.aether.xini.syntax.XiniLevel): XiniLoader$Builder
     public method limits(XiniLimits): XiniLoader$Builder
+    public default method lint(java.lang.String, XiniLintLevel): XiniLoader$Builder
     public method listenerExecutor(java.util.concurrent.Executor): XiniLoader$Builder
     public method load(XiniSource): de.splatgames.aether.xini.XiniConfig
     public method load(java.nio.file.Path): de.splatgames.aether.xini.XiniConfig
