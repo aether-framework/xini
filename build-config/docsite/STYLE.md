@@ -463,7 +463,7 @@ resume.
 | Hub | `<section-starting-page>`; reading lists on "Choose your path" are `<links>` groups of two to seven links and do not count as cards |
 | Hover and card text | `<link-summary>`, `<card-summary>` |
 | Text below the title in search results and shared links | `<web-summary>` |
-| File names, UI labels, keys | `<path>`, `<control>`, `<shortcut>` |
+| File names, UI labels, keys | `<path>`, `<control>`, `<code>` for a key (a written-out `<shortcut>` fails inspection SCT001) |
 
 Every page carries a `<link-summary>` of one sentence. `[gate]`
 
