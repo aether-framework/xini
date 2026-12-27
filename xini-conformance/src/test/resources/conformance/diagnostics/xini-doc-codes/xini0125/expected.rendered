@@ -1,0 +1,11 @@
+exit 0
+warning[XINI0125]: example 1 of `port` is no file
+ --> input.xini:4:5
+  |
+4 | /// ```xini
+  |     ^^^^^^^
+  |
+  | = help: an example is a file; begin it with `#xini 1.1`
+
+warning: 1 warning emitted
+for more information about this error, try `xini --explain XINI0125`

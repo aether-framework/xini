@@ -1,0 +1,6 @@
+#xini 1.1
+#module app.db
+//! See [app.db].
+
+[app.db]
+url = 'jdbc:h2:mem:'

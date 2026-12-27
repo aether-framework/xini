@@ -801,6 +801,23 @@ public interface XiniLoader {
         Builder unknownKeys(@NotNull final UnknownKeys handling);
 
         /**
+         * Selects whether a load checks the documentation of its files.
+         *
+         * <p>The default is {@code false}: a load reads doc comments only as far as their placement, which is syntax,
+         * and reports none of {@code XINI0120} to {@code XINI0128}. With {@code true}, a load whose language checks
+         * report no error also checks the doc comments of every file at version {@code 1.1} or later: links, tags,
+         * examples, limits and secrets. Its warnings join the result, and documentation that repeats the value of a
+         * {@code secret} key fails the load with {@code XINI0127}. The check loads no example and runs nothing.
+         *
+         * @param check whether to check the documentation
+         * @return this builder
+         * @since 0.2.0
+         */
+        @NotNull
+        @Contract("_ -> this")
+        Builder checkDocumentation(final boolean check);
+
+        /**
          * Builds an immutable loader from copied settings.
          *
          * @return a new reusable loader

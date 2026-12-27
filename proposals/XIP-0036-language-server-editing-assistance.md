@@ -16,7 +16,7 @@
 
 The XINI language server gains code actions with quick fixes, rename, inlay hints and a request for the overrides of a
 key, and definition and hover reach the last sites that answer nothing today, such as directives, attributes and `_`.
-Every feature is a view of the editor load and runs no script. The editor shows the open file anyway, so no feature
+Every feature is a view of the editor load and runs no script; the editor shows the open file anyway, so no feature
 hides or shortens anything beside a `secret` key. All of it is planned for 0.2.0 with the slots of Aether Nodes 0.2.0;
 semantic-token deltas follow later.
 
@@ -142,13 +142,14 @@ A hint stands only where it tells something new:
   argument whose name contains the name of the parameter (`max_count` for `count`) still shows none;
 - the inferred type after a `let` without an annotation, unless the value shows it: `let n = 3`, `let p = Point { .. }`
   and `let m = Mode::Fast` show none, `let n = twice(3)` shows `: int`. A calculation shows its type only with operands
-  of one literal type and a result of that type, so `1 + 2L` and `5sec / 1t` have a hint. The setting `xini.inlayHints.types` switches it;
+  of one literal type and a result of that type, so `1 + 2L` and `5sec / 1t` have a hint. The setting
+  `xini.inlayHints.types` switches it;
 - a unit literal in the base unit of its type (`5minute` in `Ticks` shows `= 6000 t`), off unless
   `xini.inlayHints.units` is `true`.
 
-A call or a `let` with a syntax error shows none. A call shows no names when it has too few or too many arguments, or when
-its function is declared twice. The hints do not depend on `#scripts`, because the editor runs no script. No inlay hint
-shows a value read from a key.
+A call or a `let` with a syntax error shows none. A call shows no names when it has too few or too many arguments, or
+when its function is declared twice. The hints do not depend on `#scripts`, because the editor runs no script. No inlay
+hint shows a value read from a key.
 
 ### Hover and definition for the missing sites
 
@@ -242,10 +243,10 @@ None.
 
 ### Language server
 
-As above. The server advertises `codeActionProvider` with the kinds `quickfix` and `source.fixAll`, `renameProvider` with
-`prepareProvider`, `inlayHintProvider` and the experimental capability of the overrides request. Code actions and hover
-are answered in less than 50 ms in a document of 5,000 lines once the load is warm; the overrides request has the same
-target when no file on disk has to be searched.
+As above. The server advertises `codeActionProvider` with the kinds `quickfix` and `source.fixAll`, `renameProvider`
+with `prepareProvider`, `inlayHintProvider` and the experimental capability of the overrides request. Code actions and
+hover are answered in less than 50 ms in a document of 5,000 lines once the load is warm; the overrides request has the
+same target when no file on disk has to be searched.
 
 ### Diagnostics
 
@@ -298,8 +299,8 @@ table).
 
 - **Raw-request hook.** Rejected for the reason of XIP-0035: the framework owns the protocol.
 - **Refuse to rename keys and sections.** The host's code reads them by name, and a rename that cannot see the host can
-  leave the application broken while the files look consistent. Rejected: a person who renames a key by hand has the same
-  problem and misses files as well. The answer names the risk instead.
+  leave the application broken while the files look consistent. Rejected: a person who renames a key by hand has the
+  same problem and misses files as well. The answer names the risk instead.
 - **Value inlay hints** (the effective value of an overridden key). Rejected: hover already shows the value.
 - **Overrides through a standard request.** `textDocument/implementation` has the right direction upwards only, and
   IntelliJ IDEA does not send it. The type hierarchy answers for one key at a time and calls keys types.

@@ -283,6 +283,8 @@ public final class CodeAllocations {
                         range(1_727, 1_727, "preprocessor"), range(1_730, 1_731, "preprocessor")),
                 allocation("syntax.diagnostic.XiniDocSyntaxCodes", "syntax",
                         range(100, 102, "documentation comments")),
+                allocation("model.diagnostic.XiniDocCodes", "model",
+                        range(120, 128, "documentation comments")),
                 allocation("syntax.diagnostic.XiniPreprocessSyntaxCodes", "syntax",
                         range(1_710, 1_715, "preprocessor"), range(1_720, 1_720, "preprocessor"),
                         range(1_725, 1_725, "preprocessor")),

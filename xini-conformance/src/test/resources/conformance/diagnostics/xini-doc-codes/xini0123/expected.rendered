@@ -1,0 +1,11 @@
+exit 0
+warning[XINI0123]: unknown tag `@returns`
+ --> input.xini:3:5
+  |
+3 | /// @returns the port
+  |     ^^^^^^^^^^^^^^^^^
+  |
+  | = help: did you mean `@return`?
+
+warning: 1 warning emitted
+for more information about this error, try `xini --explain XINI0123`

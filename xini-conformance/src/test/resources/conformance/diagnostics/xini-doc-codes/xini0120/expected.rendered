@@ -1,0 +1,11 @@
+exit 0
+warning[XINI0120]: unresolved link `server.prot`
+ --> input.xini:3:19
+  |
+3 | /// Falls back to [server.prot].
+  |                   ^^^^^^^^^^^^^
+  |
+  | = help: did you mean `server.port`?
+
+warning: 1 warning emitted
+for more information about this error, try `xini --explain XINI0120`

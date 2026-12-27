@@ -123,7 +123,7 @@ final class CheckCompiler {
         }
         final Path root = includeRoot(file, context.unitId().path(), working,
                 context.options().find(XiniDriver.ROOT));
-        return Xini.loader().root(root).scripts(ScriptMode.DENY).audit(file);
+        return Xini.loader().root(root).scripts(ScriptMode.DENY).checkDocumentation(true).audit(file);
     }
 
     /**
