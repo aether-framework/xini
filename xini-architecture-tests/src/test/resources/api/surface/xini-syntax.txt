@@ -126,6 +126,9 @@ stable public enum de.splatgames.aether.xini.syntax.diagnostic.XiniDirectiveCode
     constant REPEATED_DIRECTIVE
     constant MALFORMED_DIRECTIVE
     constant RESERVED_DIRECTIVE
+    constant DIRECTIVE_NEAR_MISS
+    constant UNKNOWN_SCRIPT_MODE
+    constant NOT_A_XINI_DIRECTIVE
     constant UNKNOWN_FEATURE
     constant OTHER_RELEASE_LINE
     constant WRONG_FEATURE_STAGE
@@ -133,9 +136,6 @@ stable public enum de.splatgames.aether.xini.syntax.diagnostic.XiniDirectiveCode
     constant STABLE_FEATURE
     constant FEATURE_NOT_ENABLED
     constant TOO_MANY_FEATURES
-    constant DIRECTIVE_NEAR_MISS
-    constant UNKNOWN_SCRIPT_MODE
-    constant NOT_A_XINI_DIRECTIVE
     public method lint(): @Nullable de.splatgames.aether.nodes.diagnostic.code.LintInfo
     public method space(): de.splatgames.aether.nodes.diagnostic.code.CodeSpace
     public method spec(): de.splatgames.aether.nodes.diagnostic.code.CodeSpec
@@ -247,8 +247,6 @@ stable public enum de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes i
     constant MISSING_MARKER
     constant MARKER_REQUIRED
     constant FORCED_INI_LEVEL
-    constant NEEDS_VERSION
-    constant DEPRECATED_FEATURE
     constant MALFORMED_INPUT
     constant CONTROL_CHARACTER
     constant EOF_CHARACTER
@@ -267,6 +265,8 @@ stable public enum de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes i
     constant RESERVED_ANNOTATION
     constant RESERVED_APPEND
     constant RESERVED_ATTRIBUTE
+    constant NEEDS_VERSION
+    constant DEPRECATED_FEATURE
     public method lint(): @Nullable de.splatgames.aether.nodes.diagnostic.code.LintInfo
     public method space(): de.splatgames.aether.nodes.diagnostic.code.CodeSpace
     public method spec(): de.splatgames.aether.nodes.diagnostic.code.CodeSpec
@@ -840,19 +840,19 @@ stable public enum de.splatgames.aether.xini.syntax.lifecycle.FeatureStage$Stage
     public static method valueOf(java.lang.String): FeatureStage$Stage
     public static method values(): FeatureStage$Stage[]
 
-stable public final class de.splatgames.aether.xini.syntax.lifecycle.FeatureTable
-    public method closest(java.lang.String): java.util.Optional<java.lang.String>
+experimental public final class de.splatgames.aether.xini.syntax.lifecycle.FeatureTable @ApiStatus.Experimental
+    public method closest(java.lang.String): @Nullable java.lang.String
     public static method conformance(): FeatureTable @ApiStatus.Internal
     public method entries(): java.util.List<XiniFeature>
-    public method find(java.lang.String): java.util.Optional<XiniFeature>
+    public method find(java.lang.String): @Nullable XiniFeature
     public method releaseLine(): java.lang.String
     public static method shipped(): FeatureTable
     public method toString(): java.lang.String
 
-stable public final class de.splatgames.aether.xini.syntax.lifecycle.ReleaseLine
-    public static final field CURRENT: java.lang.String = "0.2"
+experimental public final class de.splatgames.aether.xini.syntax.lifecycle.ReleaseLine @ApiStatus.Experimental
+    public static method current(): java.lang.String
 
-stable public record de.splatgames.aether.xini.syntax.lifecycle.XiniFeature
+experimental public record de.splatgames.aether.xini.syntax.lifecycle.XiniFeature @ApiStatus.Experimental
     component name
     component stage
     component since
@@ -876,7 +876,7 @@ stable public record de.splatgames.aether.xini.syntax.lifecycle.XiniFeature
     public method successor(): @Nullable java.lang.String
     public final method toString(): java.lang.String
 
-stable public record de.splatgames.aether.xini.syntax.lifecycle.XiniFeature$Step
+experimental public record de.splatgames.aether.xini.syntax.lifecycle.XiniFeature$Step @ApiStatus.Experimental
     component stage
     component since
     public constructor(XiniFeatureStage, java.lang.String)

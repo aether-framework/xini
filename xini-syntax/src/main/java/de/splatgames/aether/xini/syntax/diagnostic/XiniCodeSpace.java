@@ -24,7 +24,7 @@ import org.jetbrains.annotations.NotNull;
  * Owns the single diagnostic code space of XINI.
  *
  * <p>Every diagnostic-code enum in every XINI module returns {@link #SPACE}. A second code space with the key
- * {@code XINI} is a different object and a code registry rejects it beside this one. Numbers outside the sixteen topic
+ * {@code XINI} is a different object and a code registry rejects it beside this one. Numbers outside the eighteen topic
  * ranges are unallocated. Error and warning explanations are class-path resources read from the jar containing the enum
  * that declares a code.
  *

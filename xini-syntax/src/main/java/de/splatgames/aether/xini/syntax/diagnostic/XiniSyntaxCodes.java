@@ -83,23 +83,6 @@ public enum XiniSyntaxCodes implements CodeDeclaration {
             "the host forces INI level; the `#xini` marker is a comment")),
 
     /**
-     * Reports a name that only files of a later language version may use.
-     *
-     * @since 0.2.0
-     */
-    NEEDS_VERSION(CodeSpec.of("XINI0008", Severity.ERROR, "name that needs a later language version",
-            "{member} needs language version {n}; this file declares {m}")),
-
-    /**
-     * Warns about a deprecated feature that a file still uses.
-     *
-     * @since 0.2.0
-     */
-    DEPRECATED_FEATURE(CodeSpec.of("XINI0009", Severity.WARNING, "deprecated feature",
-            "{name} is deprecated since XINI {line}: {reason}"),
-            new LintInfo("deprecated-feature", LintLevel.WARN, null)),
-
-    /**
      * Reports source bytes that are malformed in the selected character set.
      */
     MALFORMED_INPUT(CodeSpec.of("XINI0010", Severity.ERROR, "malformed encoded input",
@@ -205,7 +188,24 @@ public enum XiniSyntaxCodes implements CodeDeclaration {
      * Reports a line that starts with the reserved attribute openers {@code #[} or {@code #![}.
      */
     RESERVED_ATTRIBUTE(CodeSpec.of("XINI0052", Severity.ERROR, "reserved attribute line",
-            "attributes `#[...]` are reserved for a later XINI version"));
+            "attributes `#[...]` are reserved for a later XINI version")),
+
+    /**
+     * Reports a name that only files of a later language version may use.
+     *
+     * @since 0.2.0
+     */
+    NEEDS_VERSION(CodeSpec.of("XINI0008", Severity.ERROR, "name that needs a later language version",
+            "{member} needs language version {n}; this file declares {m}")),
+
+    /**
+     * Warns about a deprecated feature that a file still uses.
+     *
+     * @since 0.2.0
+     */
+    DEPRECATED_FEATURE(CodeSpec.of("XINI0009", Severity.WARNING, "deprecated feature",
+            "{name} is deprecated since XINI {line}: {reason}"),
+            new LintInfo("deprecated-feature", LintLevel.WARN, null));
 
     /**
      * Immutable declaration metadata.

@@ -187,8 +187,9 @@ API can add, change or remove an entry. Each entry holds:
 | reason | for withdrawn, removed and deprecated: one sentence, and the successor feature if there is one |
 | history | the stage and release line of each earlier step |
 
-The **running release line** is a committed constant in `xini-syntax` (`ReleaseLine.CURRENT`), compiled code, not a
-resource, and a build test pins it to the first two numbers of the project version; the loader, the checker, the
+The **running release line** is committed code in `xini-syntax` (`ReleaseLine.current()`), compiled code, not a
+resource. It is a method and not a `static final` constant, which the compiler would copy into every class that reads
+it; the release lines of the other modules follow the same rule. A build test pins it to the first two numbers of the project version; the loader, the checker, the
 command line and the language server read it from there. Each other XINI module carries its own compiled release
 line. `XiniLoader.Builder.build()` compares them and throws
 `IllegalStateException` naming the modules when they differ, so a class path that mixes two release lines (for
@@ -227,7 +228,10 @@ port = 8080
 - **Placement.** Header only and unconditional, like `#scripts`: in the leading run of blank, comment and directive
   lines, so before the first section header, entry or `unit` declaration (`XINI0210`), and never inside a
   conditional group (`XINI0211`). A feature named twice in one file is `XINI0212`. A file has at most 32 `#feature`
-  lines; each further line is `XINI0229` and requests nothing.
+  lines; each further line is `XINI0229` and requests nothing. Every `#feature` line of the header outside a
+  conditional group counts, also a malformed line and a repeated name.
+- **Comment.** A comment needs a blank before its `;` or `#`, as on every directive line. In `for 0.3;why` the sign is
+  part of the fourth word, and the line is `XINI0220` for unexpected text after the release line.
 - **Scope.** The set of features a file enables is fixed when its header ends, before the body is parsed. The header
   holds only directives and comments, so the set covers the whole body. A feature that adds a directive form may use
   it on any header line, also above its `#feature` line: the parser collects the `#feature` lines of the header
@@ -274,7 +278,8 @@ The loader checks each `#feature` line in this order and reports the first failu
    | a newer line | known or unknown | "this file was written for XINI 0.5; load it with a release of line 0.5" |
 
 2. **Withdrawn or removed.** `XINI0226`, with the release line and the reason, and the successor when there is one.
-3. **Stable or deprecated.** `XINI0227`: the line is not needed, and a stable feature has no opt-in.
+3. **Stable or deprecated.** `XINI0227`: the line is not needed, and a stable feature has no opt-in. The message names
+   the release line in which the feature became stable, which the history holds for a deprecated or removed one.
 4. **Unknown.** `XINI0223`, with "did you mean `{name}`?" when a name of the table is close.
 5. **Stage.** When the written stage differs from the table's, `XINI0225`, with the corrected line as help.
 6. **Language version.** `XINI0008` as above.
@@ -647,7 +652,9 @@ Builder previewAll();
 Builder experimental(@NotNull final String feature, @NotNull final String releaseLine);
 ```
 
-2. Two types in the package `de.splatgames.aether.xini`, and one method on `Xini`:
+2. Two types in the package `de.splatgames.aether.xini`, and one method on `Xini`. The lifecycle may still change in
+0.2.0: `XiniFeature` and the feature table and release line behind it are `@ApiStatus.Experimental`. The closed
+`XiniFeatureStage` and the annotation `@FeatureStage` are stable.
 
 ```java
 /**

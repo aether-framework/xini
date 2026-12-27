@@ -59,6 +59,9 @@ final class DirectiveRules extends ParserBase<XiniKind> {
 
     /**
      * Largest number of {@code #feature} lines one file may have.
+     *
+     * <p>Every {@code #feature} line of the header outside a conditional group counts, also a malformed line and a
+     * line that repeats a name. A line in a group or behind the header is reported for its place and does not count.
      */
     private static final int MAX_FEATURE_LINES = 32;
 
@@ -128,7 +131,7 @@ final class DirectiveRules extends ParserBase<XiniKind> {
      * Feature table the {@code #feature} lines are checked against.
      */
     @NotNull
-    private final FeatureTable features = FeatureTable.shipped();
+    private final FeatureTable features;
 
     /**
      * Number of {@code #feature} lines in header position seen so far.
@@ -157,13 +160,15 @@ final class DirectiveRules extends ParserBase<XiniKind> {
      * @param parser parser to drive
      * @param line shared physical-line state
      * @param expressions condition-expression rules over the same parser
+     * @param features table the {@code #feature} lines are checked against
      * @throws NullPointerException if an argument is {@code null}
      */
     DirectiveRules(@NotNull final Parser parser, @NotNull final LineContext line,
-                   @NotNull final ExpressionRules expressions) {
+                   @NotNull final ExpressionRules expressions, @NotNull final FeatureTable features) {
         super(Objects.requireNonNull(parser, "parser"), XiniKind.KINDS);
         this.line = Objects.requireNonNull(line, "line");
         this.expressions = Objects.requireNonNull(expressions, "expressions");
+        this.features = Objects.requireNonNull(features, "features");
     }
 
     /**
@@ -447,6 +452,31 @@ final class DirectiveRules extends ParserBase<XiniKind> {
     }
 
     /**
+     * Chooses the reason for a fourth word that is not a release line.
+     *
+     * <p>A comment needs a blank before its {@code ;} or {@code #}, so a word such as {@code 0.3;why} is judged by the
+     * part before that sign: a release line there is followed by unexpected text.
+     *
+     * @param word fourth word, or {@code null} when the token is no plain argument
+     * @return the reason of the malformed line
+     */
+    @NotNull
+    private static String releaseReason(@Nullable final String word) {
+        if (word == null) {
+            return FEATURE_FOR;
+        }
+        int cut = 0;
+        while (cut < word.length() && word.charAt(cut) != ';' && word.charAt(cut) != '#') {
+            cut++;
+        }
+        final String head = word.substring(0, cut);
+        if (FeatureNames.isRelease(head)) {
+            return FEATURE_RELEASE;
+        }
+        return cut < word.length() && FeatureNames.isReleaseLine(head) ? FEATURE_TRAILING : FEATURE_FOR;
+    }
+
+    /**
      * Parses the four words of a feature request and checks the request against the feature table.
      *
      * <p>The grammar is {@code #feature <stage> <name> for <release line>}. The first word that does not fit ends the
@@ -496,8 +526,7 @@ final class DirectiveRules extends ParserBase<XiniKind> {
         }
         final String release = this.word();
         if (release == null || !FeatureNames.isReleaseLine(release)) {
-            this.rest(keyword, release != null && FeatureNames.isRelease(release) ? FEATURE_RELEASE : FEATURE_FOR,
-                    quiet);
+            this.rest(keyword, releaseReason(release), quiet);
             return;
         }
         final Span span = keywordSpan.cover(this.line.span(this.line.index()));

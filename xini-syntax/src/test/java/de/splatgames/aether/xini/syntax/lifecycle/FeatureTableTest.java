@@ -24,7 +24,6 @@ import org.junit.jupiter.api.Timeout;
 import java.lang.reflect.Modifier;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -44,7 +43,7 @@ final class FeatureTableTest {
     @Test
     @DisplayName("the shipped table is of the running release line and holds no test feature")
     void shippedTable() {
-        assertThat(FeatureTable.shipped().releaseLine()).isEqualTo(ReleaseLine.CURRENT);
+        assertThat(FeatureTable.shipped().releaseLine()).isEqualTo(ReleaseLine.current());
         assertThat(FeatureTable.shipped().entries()).noneMatch(feature -> feature.name().startsWith("test."));
         assertThat(FeatureTable.shipped().toString()).isEqualTo("FeatureTable[0.2, 0 features]");
         assertThat(Arrays.stream(FeatureTable.class.getDeclaredConstructors())
@@ -61,11 +60,11 @@ final class FeatureTableTest {
         assertThat(table.releaseLine()).isEqualTo("9.9");
         assertThat(table.entries()).extracting(XiniFeature::name).containsExactly("test.deprecated",
                 "test.experimental", "test.preview", "test.removed", "test.stable", "test.withdrawn");
-        assertThat(table.find("test.preview").map(XiniFeature::stage)).contains(XiniFeatureStage.PREVIEW);
-        assertThat(table.find("test.nothing")).isEmpty();
-        assertThat(table.closest("test.stabel")).contains("test.stable");
-        assertThat(table.closest("test.stable")).isEmpty();
-        assertThat(table.closest("units.nautical")).isEqualTo(Optional.empty());
+        assertThat(table.find("test.preview")).extracting(XiniFeature::stage).isEqualTo(XiniFeatureStage.PREVIEW);
+        assertThat(table.find("test.nothing")).isNull();
+        assertThat(table.closest("test.stabel")).isEqualTo("test.stable");
+        assertThat(table.closest("test.stable")).isNull();
+        assertThat(table.closest("units.nautical")).isNull();
     }
 
     /**

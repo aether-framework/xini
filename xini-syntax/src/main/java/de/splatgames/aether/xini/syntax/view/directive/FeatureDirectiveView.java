@@ -32,9 +32,14 @@ import java.util.List;
  *
  * <p>A well-formed line reads {@code #feature <stage> <name> for <release line>}, for example
  * {@code #feature preview syntax.tables for 0.3}. Every accessor answers {@code null} for a malformed line, also for
- * the parts that precede the error, so that a consumer never builds a request from a line the parser rejected. A
- * well-formed view has passed only its syntax shape: whether the release knows the feature, at which stage, and whether
- * the host grants it is decided elsewhere. The view is immutable and thread-safe.
+ * the parts that precede the error, so that a consumer never builds a request from a malformed line. The view is
+ * immutable and thread-safe.
+ *
+ * <p>Well-formed does not mean accepted. A line has then passed only its syntax shape: a line that stands behind the
+ * header or in a conditional group, repeats a name, or fails the check against the feature table answers all three
+ * accessors although a diagnostic rejects it. A consumer must therefore not grant a feature from
+ * {@link DirectiveView#isWellFormed()} alone; it also has to know that no diagnostic rejected the line and that the
+ * host grants the feature.
  *
  * @param syntax wrapped {@code FEATURE_DIRECTIVE} node
  * @author Erik Pförtner

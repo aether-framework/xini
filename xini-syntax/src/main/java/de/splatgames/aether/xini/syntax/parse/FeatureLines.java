@@ -28,7 +28,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Objects;
-import java.util.Optional;
 
 /**
  * Checks a well-formed {@code #feature} line against a feature table.
@@ -75,15 +74,14 @@ final class FeatureLines {
         Objects.requireNonNull(name, "name");
         Objects.requireNonNull(span, "span");
         final String running = table.releaseLine();
-        final Optional<XiniFeature> found = table.find(name);
+        final XiniFeature feature = table.find(name);
         final int direction = FeatureNames.compareLines(Objects.requireNonNull(line, "line"), running);
-        if (direction > 0 || direction < 0 && found.isPresent()) {
-            return otherLine(found.orElse(null), written, name, line, running, fileMajor, span);
+        if (direction > 0 || direction < 0 && feature != null) {
+            return otherLine(feature, written, name, line, running, fileMajor, span);
         }
-        if (found.isEmpty()) {
+        if (feature == null) {
             return unknown(table, name, span);
         }
-        final XiniFeature feature = found.get();
         final XiniFeatureStage stage = effective(feature, fileMajor);
         if (stage == XiniFeatureStage.WITHDRAWN || stage == XiniFeatureStage.REMOVED) {
             final Diagnostic.Builder builder = Diagnostic.builder(XiniDirectiveCodes.RETIRED_FEATURE,
@@ -100,7 +98,7 @@ final class FeatureLines {
             final String version = feature.languageVersion();
             return Diagnostic.builder(XiniDirectiveCodes.STABLE_FEATURE,
                             XiniDirectiveCodes.STABLE_FEATURE.message(Arg.code("name", name),
-                                    Arg.text("line", feature.since())))
+                                    Arg.text("line", since(feature, XiniFeatureStage.STABLE))))
                     .primary(span, null)
                     .help(version == null ? "remove this line"
                             : "remove this line and declare `#xini " + version + "`")
@@ -159,8 +157,8 @@ final class FeatureLines {
                         : quoted + " is " + stage.word() + " in XINI " + running + "; write `#feature " + stage.word()
                         + " " + name + " for " + running + "` after reading its changes";
                 case STABLE, DEPRECATED -> feature.languageVersion() == null
-                        ? quoted + " is " + stage.word() + " since XINI " + feature.since() + "; remove this line"
-                        : quoted + " is " + stage.word() + " since XINI " + feature.since() + " at `#xini "
+                        ? quoted + " is " + stage.word() + " since XINI " + since(feature, stage) + "; remove this line"
+                        : quoted + " is " + stage.word() + " since XINI " + since(feature, stage) + " at `#xini "
                         + feature.languageVersion() + "`; remove this line and declare `#xini "
                         + feature.languageVersion() + "`";
                 case WITHDRAWN, REMOVED -> quoted + " was " + stage.word() + " in XINI " + feature.since() + ": "
@@ -186,12 +184,12 @@ final class FeatureLines {
     @NotNull
     private static Diagnostic unknown(@NotNull final FeatureTable table, @NotNull final String name,
                                       @NotNull final Span span) {
-        final Optional<String> close = table.closest(name);
+        final String close = table.closest(name);
         return Diagnostic.builder(XiniDirectiveCodes.UNKNOWN_FEATURE,
                         XiniDirectiveCodes.UNKNOWN_FEATURE.message(Arg.code("name", name)))
                 .primary(span, null)
-                .help(close.map(value -> "did you mean `" + value + "`?")
-                        .orElse("`xini features` lists the features of this release"))
+                .help(close != null ? "did you mean `" + close + "`?"
+                        : "`xini features` lists the features of this release")
                 .build();
     }
 
@@ -206,6 +204,29 @@ final class FeatureLines {
     private static XiniFeatureStage effective(@NotNull final XiniFeature feature, final int fileMajor) {
         return feature.stage() == XiniFeatureStage.REMOVED && fileMajor < feature.removedFrom()
                 ? XiniFeatureStage.DEPRECATED : feature.stage();
+    }
+
+    /**
+     * Returns the release line in which an entry reached a stage.
+     *
+     * <p>A stable, deprecated or removed entry reached the earlier stages in the line its history names; {@code since}
+     * belongs to the stage it has now. A history without the stage falls back to {@code since}.
+     *
+     * @param feature table entry
+     * @param stage stage a file sees the entry at
+     * @return release line of the last step to that stage
+     */
+    @NotNull
+    private static String since(@NotNull final XiniFeature feature, @NotNull final XiniFeatureStage stage) {
+        if (feature.stage() == stage) {
+            return feature.since();
+        }
+        for (final XiniFeature.Step step : feature.history().reversed()) {
+            if (step.stage() == stage) {
+                return step.since();
+            }
+        }
+        return feature.since();
     }
 
     /**

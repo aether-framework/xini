@@ -16,6 +16,7 @@
 package de.splatgames.aether.xini.syntax.lifecycle;
 
 import de.splatgames.aether.xini.syntax.internal.FeatureNames;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -46,6 +47,7 @@ import java.util.Objects;
  * @since 0.2.0
  * @see FeatureTable
  */
+@ApiStatus.Experimental
 public record XiniFeature(@NotNull String name, @NotNull XiniFeatureStage stage, @NotNull String since,
                           @Nullable String languageVersion, int removedFrom, @NotNull @Unmodifiable List<String> codes,
                           @Nullable String reason, @Nullable String successor,
@@ -91,6 +93,7 @@ public record XiniFeature(@NotNull String name, @NotNull XiniFeatureStage stage,
      * @author Erik Pförtner
      * @since 0.2.0
      */
+    @ApiStatus.Experimental
     public record Step(@NotNull XiniFeatureStage stage, @NotNull String since) {
 
         /**

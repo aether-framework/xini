@@ -20,13 +20,13 @@ import de.splatgames.aether.xini.syntax.internal.FeatureNames;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 
 /**
  * Holds the features of one release and the release line they belong to.
@@ -39,6 +39,7 @@ import java.util.Optional;
  * @since 0.2.0
  * @see XiniFeature
  */
+@ApiStatus.Experimental
 public final class FeatureTable {
 
     /**
@@ -50,7 +51,7 @@ public final class FeatureTable {
      * Holds the table of this release. It has no entries yet: features join it with the language forms they bring.
      */
     @NotNull
-    private static final FeatureTable SHIPPED = new FeatureTable(ReleaseLine.CURRENT, List.of());
+    private static final FeatureTable SHIPPED = new FeatureTable(ReleaseLine.current(), List.of());
 
     /**
      * Holds the fixed table of XINI's own tests, with the reserved area {@code test} and release line {@code 9.9}.
@@ -71,7 +72,8 @@ public final class FeatureTable {
                     List.of(new XiniFeature.Step(XiniFeatureStage.EXPERIMENTAL, "9.8"))),
             new XiniFeature("test.removed", XiniFeatureStage.REMOVED, "9.9", "1.1", 2, List.of(),
                     "nothing needs it any more", null,
-                    List.of(new XiniFeature.Step(XiniFeatureStage.DEPRECATED, "9.8")))));
+                    List.of(new XiniFeature.Step(XiniFeatureStage.STABLE, "9.7"),
+                            new XiniFeature.Step(XiniFeatureStage.DEPRECATED, "9.8")))));
 
     /**
      * Running release line of the table.
@@ -149,19 +151,19 @@ public final class FeatureTable {
      * Finds the entry of a name.
      *
      * @param name feature name
-     * @return the entry, or empty when the table has no feature of that name
+     * @return the entry, or {@code null} when the table has no feature of that name
      * @throws NullPointerException if {@code name} is {@code null}
      */
-    @NotNull
+    @Nullable
     @Contract(pure = true)
-    public Optional<XiniFeature> find(@NotNull final String name) {
+    public XiniFeature find(@NotNull final String name) {
         Objects.requireNonNull(name, "name");
         for (final XiniFeature entry : this.entries) {
             if (entry.name().equals(name)) {
-                return Optional.of(entry);
+                return entry;
             }
         }
-        return Optional.empty();
+        return null;
     }
 
     /**
@@ -183,14 +185,14 @@ public final class FeatureTable {
      * one with the smallest distance wins, and of equal distances the first in name order.
      *
      * @param name unknown name
-     * @return the closest known name, or empty when none is close or {@code name} is itself known
+     * @return the closest known name, or {@code null} when none is close or {@code name} is itself known
      * @throws NullPointerException if {@code name} is {@code null}
      */
-    @NotNull
+    @Nullable
     @Contract(pure = true)
-    public Optional<String> closest(@NotNull final String name) {
-        if (this.find(name).isPresent()) {
-            return Optional.empty();
+    public String closest(@NotNull final String name) {
+        if (this.find(name) != null) {
+            return null;
         }
         String best = null;
         int bestDistance = CLOSE_DISTANCE + 1;
@@ -201,7 +203,7 @@ public final class FeatureTable {
                 bestDistance = distance;
             }
         }
-        return Optional.ofNullable(best);
+        return best;
     }
 
     /**

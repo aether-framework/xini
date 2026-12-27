@@ -333,15 +333,18 @@ final class XiniLanguageXiniParseTest {
     @Test
     @DisplayName("the lifecycle directive names are reserved for a later version and never silent comments")
     void lifecycleDirectiveNamesAreReserved() {
-        for (final String name : List.of("feature", "preview", "unsafe")) {
+        assertThat(ParserSupport.codes(ParserSupport.parseXini("#feature x\n"))).containsExactly("XINI0220@9..10");
+        for (final String name : List.of("preview", "unsafe")) {
+            final String help = name.equals("preview")
+                    ? "help: write `#feature preview <name> for <release line>`"
+                    : "help: remove the line; this XINI version does not support it";
             final XiniParse parse = ParserSupport.parseXini("#" + name + " x\n");
             final String rendered = render(parse);
             assertAll(name,
                     () -> assertThat(ParserSupport.codes(parse)).containsExactly("XINI0221@0.." + (name.length() + 1)),
                     () -> assertThat(rendered).contains("the directive #" + name
                             + " is reserved for a later XINI version"),
-                    () -> assertThat(rendered).contains(
-                            "help: remove the line; this XINI version does not support it"),
+                    () -> assertThat(rendered).contains(help),
                     () -> assertThat(SyntaxDump.indented(parse.tree().root())).contains("RESERVED_DIRECTIVE"));
             assertThat(ParserSupport.codes(ParserSupport.parseXini("#xini 1\n[a]\nk = 1\n#" + name + "\n")))
                     .as(name + " in the body").containsExactly("XINI0221@18.." + (19 + name.length()));

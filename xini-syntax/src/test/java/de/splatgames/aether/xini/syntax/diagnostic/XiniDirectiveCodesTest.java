@@ -50,23 +50,23 @@ final class XiniDirectiveCodesTest {
     void declaresDirectiveDiagnostics() {
         assertAll(
                 () -> assertThat(XiniDirectiveCodes.values()).extracting(XiniDirectiveCodes::id)
-                        .containsExactly("XINI0210", "XINI0211", "XINI0212", "XINI0220", "XINI0221", "XINI0223",
-                                "XINI0224", "XINI0225", "XINI0226", "XINI0227", "XINI0228", "XINI0229", "XINI0230",
-                                "XINI0240", "XINI0242"),
+                        .containsExactly("XINI0210", "XINI0211", "XINI0212", "XINI0220", "XINI0221", "XINI0230",
+                                "XINI0240", "XINI0242", "XINI0223", "XINI0224", "XINI0225", "XINI0226", "XINI0227",
+                                "XINI0228", "XINI0229"),
                 () -> assertThat(XiniDirectiveCodes.values()).extracting(XiniDirectiveCodes::defaultSeverity)
                         .containsExactly(Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.ERROR,
+                                Severity.ERROR, Severity.WARNING, Severity.ERROR, Severity.ERROR, Severity.ERROR,
                                 Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.ERROR,
-                                Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.WARNING, Severity.ERROR,
                                 Severity.ERROR),
                 () -> assertThat(XiniDirectiveCodes.values()).extracting(XiniDirectiveCodes::summary)
                         .containsExactly("header directive in the body",
                                 "unconditional directive in a conditional group", "directive given twice",
-                                "malformed directive", "reserved directive name", "unknown feature",
+                                "malformed directive", "reserved directive name",
+                                "comment that looks like a directive", "unknown script mode",
+                                "directive that XINI does not have", "unknown feature",
                                 "`#feature` line for another release line", "feature requested at the wrong stage",
                                 "withdrawn or removed feature", "`#feature` line for a stable feature",
-                                "feature that is not enabled", "too many `#feature` lines",
-                                "comment that looks like a directive", "unknown script mode",
-                                "directive that XINI does not have"),
+                                "feature that is not enabled", "too many `#feature` lines"),
                 () -> assertThat(XiniDirectiveCodes.values())
                         .allSatisfy(code -> assertThat(code).hasToString(code.id())),
                 () -> assertThat(XiniDirectiveCodes.DIRECTIVE_NEAR_MISS.lint().name()).isEqualTo("directive-near-miss"),

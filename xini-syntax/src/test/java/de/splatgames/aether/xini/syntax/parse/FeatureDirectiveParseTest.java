@@ -81,7 +81,10 @@ final class FeatureDirectiveParseTest {
             "#feature preview units.nautical for|expected `for` and a release line such as `0.3`",
             "#feature preview units.nautical for next|expected `for` and a release line such as `0.3`",
             "#feature preview units.nautical for 0.3.1|name the release line `0.3`, not the release `0.3.1`",
-            "#feature preview units.nautical for 0.3 now|unexpected text after the release line"
+            "#feature preview units.nautical for 0.3 now|unexpected text after the release line",
+            "#feature preview units.nautical for 0.3;why|unexpected text after the release line",
+            "#feature preview units.nautical for 0.3#why|unexpected text after the release line",
+            "#feature preview units.nautical for 0.3.1;why|name the release line `0.3`, not the release `0.3.1`"
     })
     @DisplayName("a malformed line reports one of five reasons and requests nothing")
     void malformedLineHasReason(@NotNull final String line, @NotNull final String reason) {
@@ -168,18 +171,24 @@ final class FeatureDirectiveParseTest {
     }
 
     /**
-     * Verifies that {@code #experimental} is a near miss of {@code #feature} only for language version 1.1.
+     * Verifies that {@code #experimental} is a near miss of {@code #feature} from language version 1.1 on, however
+     * documentation comments are set.
      */
     @Test
-    @DisplayName("#experimental is a near miss of #feature at language version 1.1")
+    @DisplayName("#experimental is a near miss of #feature from language version 1.1")
     void experimentalNearMiss() {
-        final XiniParse newer = XiniLanguage.xini(XiniParseOptions.defaults().withDocComments(true))
-                .parse(unit("#xini 1.1\n#experimental units.nautical\n"));
+        final XiniParse newer = parse("#xini 1.1\n#experimental units.nautical\n");
         assertThat(ids(newer)).containsExactly("XINI0230");
         assertThat(newer.diagnostics().get(0).message().toPlainString()).contains("`#feature`");
         assertThat(ids(parse("#xini 1\n#experimental units.nautical\n"))).isEmpty();
+        assertThat(ids(parse("#experimental units.nautical\n"))).doesNotContain("XINI0230");
         assertThat(ids(XiniLanguage.xini(XiniParseOptions.defaults().withDocComments(true))
-                .parse(unit("#xini 1.1\n#experimental: on\n#experimentally\n")))).isEmpty();
+                .parse(unit("#xini 1\n#experimental units.nautical\n")))).isEmpty();
+        assertThat(ids(XiniLanguage.library().parse(unit("#xini 1\n#experimental units.nautical\n"))))
+                .doesNotContain("XINI0230");
+        assertThat(ids(XiniLanguage.library().parse(unit("#xini 1.1\n#experimental units.nautical\n"))))
+                .contains("XINI0230");
+        assertThat(ids(parse("#xini 1.1\n#experimental: on\n#experimentally\n"))).isEmpty();
     }
 
     /**

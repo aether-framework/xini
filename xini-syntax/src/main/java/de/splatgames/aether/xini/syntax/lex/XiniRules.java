@@ -34,6 +34,7 @@ import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniValueSyntaxCodes;
 import de.splatgames.aether.xini.syntax.internal.DirectiveNames;
+import de.splatgames.aether.xini.syntax.internal.MarkerScan;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -427,7 +428,7 @@ final class XiniRules implements LevelRules {
                         TextEdit.replace(place, name)));
             }
             cx.report(builder.build());
-        } else if (this.docs) {
+        } else {
             this.featureAlias(cx, end);
         }
         return XiniKind.HASH_COMMENT;
@@ -444,7 +445,7 @@ final class XiniRules implements LevelRules {
      */
     private void featureAlias(@NotNull final LexContext cx, final int end) {
         final int wordEnd = DirectiveNames.featureAliasEnd(cx.text(), cx.tokenStart(), end);
-        if (wordEnd < 0) {
+        if (wordEnd < 0 || !declaresFeatureVersion(cx)) {
             return;
         }
         cx.report(Diagnostic.builder(XiniDirectiveCodes.DIRECTIVE_NEAR_MISS,
@@ -452,6 +453,18 @@ final class XiniRules implements LevelRules {
                 .primary(cx.unit().span(cx.tokenStart(), wordEnd), null)
                 .help("write `#feature experimental <name> for <release line>`")
                 .build());
+    }
+
+    /**
+     * Tells whether the marker of the file names version 1.1 or later, the first version in which the near miss
+     * {@code #experimental} is reported.
+     *
+     * @param cx active lexer context
+     * @return {@code true} for a valid marker of 1.1 or later
+     */
+    private static boolean declaresFeatureVersion(@NotNull final LexContext cx) {
+        final MarkerScan.Marker marker = MarkerScan.find(cx.text(), cx.unit().text().bomLength() == 0);
+        return marker != null && (marker.major() > 1 || marker.major() == 1 && marker.minor() >= 1);
     }
 
     /**

@@ -87,7 +87,7 @@ class ReleaseMetadataTest {
         final String version = Repository.current().rootPom().version();
         final String[] parts = version.split("[.-]", -1);
         assertThat(parts.length).as("project version %s", version).isGreaterThanOrEqualTo(2);
-        assertThat(ReleaseLine.CURRENT).isEqualTo(parts[0] + "." + parts[1]);
+        assertThat(ReleaseLine.current()).isEqualTo(parts[0] + "." + parts[1]);
     }
 
     @Test

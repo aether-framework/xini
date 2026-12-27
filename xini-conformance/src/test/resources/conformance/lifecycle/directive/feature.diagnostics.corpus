@@ -220,3 +220,108 @@ experimental-longer-word-at-1-1
 #xini 1.1
 #experimentally on
 ---
+===
+inactive-group
+:error
+===
+#xini 1
+#ifdef NEVER
+#feature preview units.nautical for 0.2
+#endif
+---
+error XINI0211 3:1
+===
+inactive-group-after-body
+:error
+===
+#xini 1
+[s]
+#ifdef NEVER
+#feature preview units.nautical for 0.2
+#endif
+---
+error XINI0210 4:1
+===
+trailing-comment-without-blank
+:error
+===
+#xini 1
+#feature preview units.nautical for 0.2;why
+---
+error XINI0220 2:37
+===
+limit-counts-malformed-and-repeated
+:error
+===
+#xini 1
+#feature
+#feature preview a.b for 0.3
+#feature preview a.b for 0.3
+#if defined(A)
+#feature preview a.c for 0.3
+#endif
+#feature preview a.fa for 0.3
+#feature preview a.fb for 0.3
+#feature preview a.fc for 0.3
+#feature preview a.fd for 0.3
+#feature preview a.fe for 0.3
+#feature preview a.ff for 0.3
+#feature preview a.fg for 0.3
+#feature preview a.fh for 0.3
+#feature preview a.fi for 0.3
+#feature preview a.fj for 0.3
+#feature preview a.fk for 0.3
+#feature preview a.fl for 0.3
+#feature preview a.fm for 0.3
+#feature preview a.fn for 0.3
+#feature preview a.fo for 0.3
+#feature preview a.fp for 0.3
+#feature preview a.fq for 0.3
+#feature preview a.fr for 0.3
+#feature preview a.fs for 0.3
+#feature preview a.ft for 0.3
+#feature preview a.fu for 0.3
+#feature preview a.fv for 0.3
+#feature preview a.fw for 0.3
+#feature preview a.fx for 0.3
+#feature preview a.fy for 0.3
+#feature preview a.fz for 0.3
+#feature preview a.fax for 0.3
+#feature preview a.fbx for 0.3
+#feature preview a.fcx for 0.3
+#feature preview a.last for 0.3
+---
+error XINI0220 2:1
+error XINI0224 3:1
+error XINI0212 4:1
+error XINI0211 6:1
+error XINI0224 8:1
+error XINI0224 9:1
+error XINI0224 10:1
+error XINI0224 11:1
+error XINI0224 12:1
+error XINI0224 13:1
+error XINI0224 14:1
+error XINI0224 15:1
+error XINI0224 16:1
+error XINI0224 17:1
+error XINI0224 18:1
+error XINI0224 19:1
+error XINI0224 20:1
+error XINI0224 21:1
+error XINI0224 22:1
+error XINI0224 23:1
+error XINI0224 24:1
+error XINI0224 25:1
+error XINI0224 26:1
+error XINI0224 27:1
+error XINI0224 28:1
+error XINI0224 29:1
+error XINI0224 30:1
+error XINI0224 31:1
+error XINI0224 32:1
+error XINI0224 33:1
+error XINI0224 34:1
+error XINI0224 35:1
+error XINI0224 36:1
+error XINI0229 37:1

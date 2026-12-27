@@ -82,6 +82,17 @@ final class FeatureLinesTest {
     }
 
     /**
+     * Verifies that a removed feature that a file still sees as deprecated names the line of the deprecation.
+     */
+    @Test
+    @DisplayName("an older line of a removed feature names the line of the deprecation")
+    void removedSeenAsDeprecated() {
+        assertThat(describe(check(XiniFeatureStage.PREVIEW, "test.removed", "9.8", 1, 1)).get(2))
+                .isEqualTo("`test.removed` is deprecated since XINI 9.8 at `#xini 1.1`; remove this line and declare "
+                        + "`#xini 1.1`");
+    }
+
+    /**
      * Verifies the reports of the running release line in their fixed order.
      */
     @Test
@@ -93,13 +104,13 @@ final class FeatureLinesTest {
         assertThat(describe(check(XiniFeatureStage.PREVIEW, "test.removed", "9.9", 2, 0))).containsExactly(
                 "XINI0226", "feature `test.removed` was removed in XINI 9.9: nothing needs it any more");
         assertThat(describe(check(XiniFeatureStage.PREVIEW, "test.removed", "9.9", 1, 1))).containsExactly(
-                "XINI0227", "feature `test.removed` is stable since XINI 9.9 and needs no `#feature` line",
+                "XINI0227", "feature `test.removed` is stable since XINI 9.7 and needs no `#feature` line",
                 "remove this line and declare `#xini 1.1`");
         assertThat(describe(check(XiniFeatureStage.PREVIEW, "test.stable", "9.9", 1, 1))).containsExactly(
                 "XINI0227", "feature `test.stable` is stable since XINI 9.9 and needs no `#feature` line",
                 "remove this line and declare `#xini 1.1`");
         assertThat(describe(check(XiniFeatureStage.PREVIEW, "test.deprecated", "9.9", 1, 1))).containsExactly(
-                "XINI0227", "feature `test.deprecated` is stable since XINI 9.9 and needs no `#feature` line",
+                "XINI0227", "feature `test.deprecated` is stable since XINI 9.7 and needs no `#feature` line",
                 "remove this line and declare `#xini 1.1`");
         assertThat(describe(check(XiniFeatureStage.PREVIEW, "test.preveiw", "9.9", 1, 0))).containsExactly(
                 "XINI0223", "unknown feature `test.preveiw`", "did you mean `test.preview`?");

@@ -69,6 +69,30 @@ public enum XiniDirectiveCodes implements CodeDeclaration {
             "{name} is reserved and has no function in language version 1")),
 
     /**
+     * Warns when an ordinary comment closely resembles a recognized directive.
+     */
+    DIRECTIVE_NEAR_MISS(CodeSpec.of("XINI0230", Severity.WARNING, "comment that looks like a directive",
+            "this line is a comment; did you mean the directive {name}?"),
+            new LintInfo("directive-near-miss", LintLevel.WARN, null)),
+
+    /**
+     * Reports an unsupported bare word in a scripts directive.
+     */
+    UNKNOWN_SCRIPT_MODE(CodeSpec.of("XINI0240", Severity.ERROR, "unknown script mode",
+            "unknown script mode {word}; expected `deny`, `text` or `allow`")),
+
+    /**
+     * Reports a directive name from another language that XINI keeps only to explain what to write instead.
+     *
+     * <p>{@code #pragma} and {@code #once} are guard lines of C-like languages. No language version gives them a
+     * function, because every file is loaded once per load graph.
+     *
+     * @since 0.2.0
+     */
+    NOT_A_XINI_DIRECTIVE(CodeSpec.of("XINI0242", Severity.ERROR, "directive that XINI does not have",
+            "{name} is not a XINI directive")),
+
+    /**
      * Reports a {@code #feature} line that names a feature this release does not know.
      *
      * @since 0.2.0
@@ -116,36 +140,13 @@ public enum XiniDirectiveCodes implements CodeDeclaration {
             "{form} needs {stage} feature {name}, which is not enabled for this file")),
 
     /**
-     * Reports each {@code #feature} line beyond the thirty-second of one file.
+     * Reports each {@code #feature} line beyond the thirty-second of one file. Every line of the header outside a
+     * conditional group counts, malformed and repeated lines included.
      *
      * @since 0.2.0
      */
     TOO_MANY_FEATURES(CodeSpec.of("XINI0229", Severity.ERROR, "too many `#feature` lines",
-            "more than 32 `#feature` lines in one file")),
-
-    /**
-     * Warns when an ordinary comment closely resembles a recognized directive.
-     */
-    DIRECTIVE_NEAR_MISS(CodeSpec.of("XINI0230", Severity.WARNING, "comment that looks like a directive",
-            "this line is a comment; did you mean the directive {name}?"),
-            new LintInfo("directive-near-miss", LintLevel.WARN, null)),
-
-    /**
-     * Reports an unsupported bare word in a scripts directive.
-     */
-    UNKNOWN_SCRIPT_MODE(CodeSpec.of("XINI0240", Severity.ERROR, "unknown script mode",
-            "unknown script mode {word}; expected `deny`, `text` or `allow`")),
-
-    /**
-     * Reports a directive name from another language that XINI keeps only to explain what to write instead.
-     *
-     * <p>{@code #pragma} and {@code #once} are guard lines of C-like languages. No language version gives them a
-     * function, because every file is loaded once per load graph.
-     *
-     * @since 0.2.0
-     */
-    NOT_A_XINI_DIRECTIVE(CodeSpec.of("XINI0242", Severity.ERROR, "directive that XINI does not have",
-            "{name} is not a XINI directive"));
+            "more than 32 `#feature` lines in one file"));
 
     /**
      * Immutable declaration metadata.
