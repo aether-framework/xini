@@ -198,6 +198,11 @@ stable public enum de.splatgames.aether.xini.model.diagnostic.XiniIncludeCodes i
     constant NON_PORTABLE_INCLUDE
     constant TOO_MANY_INCLUDE_REQUESTS
     constant RESERVED_SCHEME
+    constant UNKNOWN_LIBRARY_MODULE
+    constant UNKNOWN_INCLUDE_PREFIX
+    constant MALFORMED_LIBRARY_REQUEST
+    constant LIBRARY_INTEGRITY
+    constant ALWAYS_LOADED_INCLUDE
     public method lint(): @Nullable de.splatgames.aether.nodes.diagnostic.code.LintInfo
     public method space(): de.splatgames.aether.nodes.diagnostic.code.CodeSpace
     public method spec(): de.splatgames.aether.nodes.diagnostic.code.CodeSpec
@@ -539,6 +544,7 @@ experimental public final class de.splatgames.aether.xini.model.header.ModuleNam
     public method differsOnlyByCase(ModuleName): boolean
     public method equals(@Nullable java.lang.Object): boolean
     public method hashCode(): int
+    public static method lookup(java.lang.String): @Nullable ModuleName @ApiStatus.Internal
     public static method of(java.lang.String): ModuleName
     public method partCount(): int
     public method text(): java.lang.String
@@ -682,6 +688,7 @@ experimental public enum de.splatgames.aether.xini.model.load.IncludeEdgeInfo$Fa
     constant TOO_MANY_FILES
     constant TOTAL_TOO_LARGE
     constant RESERVED_SCHEME
+    constant LIBRARY_DAMAGED
     public static method valueOf(java.lang.String): IncludeEdgeInfo$Failure
     public static method values(): IncludeEdgeInfo$Failure[]
 
@@ -1168,6 +1175,7 @@ experimental public enum de.splatgames.aether.xini.model.source.OriginKind @ApiS
     constant CLASSPATH
     constant MEMORY
     constant HOST
+    constant LIBRARY
     public method hasRawBytes(): boolean
     public static method valueOf(java.lang.String): OriginKind
     public static method values(): OriginKind[]
