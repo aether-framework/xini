@@ -163,7 +163,7 @@ jobs:
       # The same gate a pull request runs, against the version being released.
       - name: Build and verify
         shell: bash
-        run: mvn clean verify 2>&1 | tee "$RUNNER_TEMP/build.log"
+        run: mvn clean verify -Papi-compatibility 2>&1 | tee "$RUNNER_TEMP/build.log"
 
       # The log of a run is shown to signed-in users only; this note is public.
       - name: Name the errors

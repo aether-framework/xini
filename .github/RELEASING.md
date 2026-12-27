@@ -76,6 +76,11 @@ some minutes.
 
 Merge `main` back into `develop` and set the next `-SNAPSHOT` version there.
 
+Once the release is on Maven Central, move the API baseline to it: set `aether.api.baseline.version` in the root
+`pom.xml` to the released version, and replace the listings in `xini-architecture-tests/src/test/resources/api/baseline`
+with those of the released jars, which `PromotionRuleTest` reads. The profile `api-compatibility` then compares every
+later build with this release.
+
 ---
 
 ## If something goes wrong

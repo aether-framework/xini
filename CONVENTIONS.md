@@ -480,13 +480,21 @@ lock file lives in the architecture tests.
 From the project directory, the one that holds the parent `pom.xml`:
 
 ```
-mvn -B clean verify
+mvn -B clean verify -Papi-compatibility
 ```
 
 It runs the enforcer (Java and Maven minimums, dependency convergence, banned dependencies), Checkstyle (license
 header, line length, imports, no module descriptors), compilation with Error Prone and Aether Style Guard on main and
 test sources, all tests, the conformance suite, the architecture tests, and the JavaDoc build with
 `doclint=all,-missing` that resolves every `{@link}` and snippet.
+
+The profile `api-compatibility` runs japicmp: it compares the jar of every published module with the release that
+`aether.api.baseline.version` names, always the newest one, and fails on a binary or source incompatible change.
+Elements marked `@ApiStatus.Experimental` or `@ApiStatus.Internal` and the `internal` packages are left out, and so is
+every module that sets `japicmp.skip`. A new abstract method in a stable interface is source incompatible even when the
+interface is `@ApiStatus.NonExtendable`; give it a default body. After each release the baseline property moves to
+it, and `PromotionRuleTest` gets the listings of that release in
+`xini-architecture-tests/src/test/resources/api/baseline`.
 
 The gate takes about ten minutes, longer on a small machine. There is no time limit to meet. The workflows carry wide
 bounds that only end a hang, and no test is split, weakened or removed to make a hosted run faster.

@@ -414,6 +414,9 @@ change what is marked experimental; each such change is listed here with the ste
 
 ### 🔄 Changed
 
+- Stable API is now held to its word: every build of a pull request and of a release compares each published module
+  with the last release, 0.1.1, and fails on a binary or source incompatible change of API that is not marked
+  experimental or internal. Code that uses only stable API of 0.1.1 compiles and links against 0.2.0 unchanged.
 - The messages you meet most often name your mistake in plain words, in the editors and on the command line:
   "`cuont` is not defined", "`8080` is a string, but `port` needs `int`", "variable `x` is never used", "`x` cannot be
   changed: it is declared without `mut`", "missing `:` or `=` before the key". No code changed. Code that compares

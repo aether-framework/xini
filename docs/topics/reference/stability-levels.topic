@@ -139,9 +139,10 @@
                 order, and the frozen enums keep their constants in order. A <code>switch</code> over one of them stays
                 exhaustive after an upgrade.
             </def>
-            <def title="Binary comparison" id="binary-comparison">
-                Every release after %version% compares each stable module with its %version% jar for binary changes.
-                Experimental and internal API is left out, and so is <code>xini-lsp</code>.
+            <def title="Binary and source comparison" id="binary-comparison">
+                Every build of a pull request and of a release compares each published module with the jar of the last
+                release and fails on a binary or source incompatible change. Experimental and internal API is left
+                out, and so is <code>xini-lsp</code>.
             </def>
         </deflist>
         <p>The following table names the stable enums by what an upgrade does to their constants.</p>
