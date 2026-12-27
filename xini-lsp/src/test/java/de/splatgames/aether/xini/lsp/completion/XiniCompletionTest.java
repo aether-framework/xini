@@ -397,6 +397,15 @@ final class XiniCompletionTest {
         assertThat(labels.subList(2, labels.size())).isSorted();
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"#ifdef X\n#elifdef <|>\n#endif", "#ifdef X\n#elifndef FA<|>\n#endif",
+            "#if false\n#elifdef <|>\n#endif"})
+    @DisplayName("the elifdef directives offer symbols from version 1.1 on and nothing before")
+    void symbolsAfterElifdef(@NotNull final String line) {
+        assertThat(labels("#xini 1.1\n#define FAST 1\n" + line + "\n")).startsWith("FAST");
+        assertThat(labels("#xini 1\n#define FAST 1\n" + line + "\n")).isEmpty();
+    }
+
     @Test
     @DisplayName("a symbol says where it comes from and never what it is")
     void symbolOrigins() {

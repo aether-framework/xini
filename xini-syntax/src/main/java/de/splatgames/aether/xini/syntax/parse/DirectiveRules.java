@@ -238,6 +238,9 @@ final class DirectiveRules extends ParserBase<XiniKind> {
         this.bump();
         final XiniKind nodeKind = switch (keyword) {
             case KW_XINI -> {
+                if (keywordIndex == markerIndex && this.plain()) {
+                    this.line.declaredVersion(this.line.text(this.line.index()));
+                }
                 this.consumePlain();
                 this.rest(keyword,"unexpected text after the version", true);
                 yield XiniKind.XINI_DIRECTIVE;
@@ -477,8 +480,8 @@ final class DirectiveRules extends ParserBase<XiniKind> {
                 || keyword == XiniKind.KW_UNSAFE;
         final String help = switch (keyword) {
             case KW_FEATURE, KW_PREVIEW, KW_UNSAFE -> "remove the line; this XINI version does not support it";
-            case KW_ELIFDEF -> "write `#elif defined(NAME)` or declare `#xini 1.1`";
-            case KW_ELIFNDEF -> "write `#elif !defined(NAME)` or declare `#xini 1.1`";
+            case KW_ELIFDEF -> "write `#elif defined(NAME)`" + this.orDeclareVersion();
+            case KW_ELIFNDEF -> "write `#elif !defined(NAME)`" + this.orDeclareVersion();
             case KW_OPEN -> "there is no file-level grant in language version 1; put `open` before a section header";
             case KW_PRAGMA, KW_ONCE -> "every file is loaded once per load graph; no guard is needed";
             default -> "reserved for a later language version";
@@ -501,6 +504,17 @@ final class DirectiveRules extends ParserBase<XiniKind> {
                 .help(help)
                 .build();
         this.line.report(diagnostic);
+    }
+
+    /**
+     * Returns the second half of the help for a directive of version 1.1, which a file of a newer version does not
+     * get, because its unsupported version is reported already.
+     *
+     * @return the text behind the first half of the help, possibly empty
+     */
+    @NotNull
+    private String orDeclareVersion() {
+        return this.line.declaresNewerVersion() ? "" : " or declare `#xini 1.1`";
     }
 
     /**

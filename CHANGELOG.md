@@ -298,7 +298,9 @@ change what is marked experimental; each such change is listed here with the ste
   them yet: `#include 'xini:units'` stays the error `XINI1417` until library includes arrive.
 - Files with `#xini 1.1` can write `#elifdef NAME` and `#elifndef NAME`. They mean exactly `#elif defined(NAME)` and
   `#elif !defined(NAME)`, and a name that is not a symbol name is the same error as after `#ifdef`. In a `#xini 1` file
-  they stay the error `XINI0221`, whose help now also says "or declare `#xini 1.1`". Editors fold, grey out and
+  they stay reserved: `XINI0221`, whose help now also says "or declare `#xini 1.1`". In a branch that is not active
+  it is only the warning `XINI1716` and the file loads; the lines behind it then belong to the branch before it, so
+  raising the marker of such a file to `1.1` changes which of its lines are active. Editors fold, grey out and
   navigate their branches like those of `#elif`, and completion offers them in `#xini 1.1` files.
 
 📜 **Scripts**

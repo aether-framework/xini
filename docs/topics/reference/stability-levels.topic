@@ -249,7 +249,9 @@
             <tr id="reserved-script-words">
                 <td>Script words</td>
                 <td>Inside a script: <code>trait</code>, <code>where</code>, <code>dyn</code>, <code>mod</code>, <code>static</code>,
-                    <code>macro</code>, <code>hook</code>, <code>on</code>, <code>action</code>, <code>priv</code> and <code>crate</code></td>
+                    <code>macro</code>, <code>hook</code>, <code>on</code>, <code>action</code>, <code>priv</code> and <code>crate</code>. From
+                    <code>#xini 1.1</code> on, <code>static</code>, <code>priv</code> and <code>crate</code> are
+                    <a href="syntax-diagnostics.topic" anchor="XINI2106"><code>XINI2106</code></a> instead</td>
                 <td><a href="syntax-diagnostics.topic" anchor="XINI2105"><code>XINI2105</code></a></td>
             </tr>
             <tr id="reserved-sections">

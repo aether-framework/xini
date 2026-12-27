@@ -33,6 +33,7 @@ import de.splatgames.aether.xini.syntax.diagnostic.MissingPieces;
 import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniPathSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
+import de.splatgames.aether.xini.syntax.internal.LanguageVersion;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.lex.XiniLexer;
 import org.jetbrains.annotations.NotNull;
@@ -81,6 +82,11 @@ final class LineContext {
      * Minor language version whose additions the source may use.
      */
     private final int minor;
+
+    /**
+     * Whether the file's own marker declares a version that this frontend does not know.
+     */
+    private boolean newerVersion;
 
     /**
      * Significant position at which the current line began.
@@ -150,6 +156,41 @@ final class LineContext {
      */
     boolean versionOneOne() {
         return this.minor >= 1;
+    }
+
+    /**
+     * Records the version that the file's own marker declares.
+     *
+     * @param version the written version, such as {@code 1.2}
+     */
+    void declaredVersion(@NotNull final String version) {
+        final int dot = version.indexOf('.');
+        final int major = number(dot < 0 ? version : version.substring(0, dot));
+        final int minor = dot < 0 ? 0 : number(version.substring(dot + 1));
+        this.newerVersion = major > LanguageVersion.MAJOR
+                || major == LanguageVersion.MAJOR && minor > LanguageVersion.MINOR;
+    }
+
+    /**
+     * Tells whether the file declares a version that this frontend does not know, which is reported on its own.
+     *
+     * @return whether the declared version is newer than the newest supported one
+     */
+    boolean declaresNewerVersion() {
+        return this.newerVersion;
+    }
+
+    /**
+     * Reads a short run of ASCII digits.
+     *
+     * @param digits the written number
+     * @return its value, or {@code -1} when it is no number of at most nine digits
+     */
+    private static int number(@NotNull final String digits) {
+        if (digits.isEmpty() || digits.length() > 9 || !digits.chars().allMatch(c -> c >= '0' && c <= '9')) {
+            return -1;
+        }
+        return Integer.parseInt(digits);
     }
 
     /**

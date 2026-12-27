@@ -141,6 +141,15 @@ class XiniFoldsTest {
     }
 
     @Test
+    @DisplayName("an elifdef or elifndef branch of version 1.1 folds like an elif")
+    void elifdefBranches() {
+        assertEquals(List.of("#xini 1.1\n#ifdef A...\n#elifdef B\nb = 1\n#elifndef C\nc = 1\n#endif\n",
+                        "#xini 1.1\n#ifdef A\na = 1\n#elifdef B...\n#elifndef C\nc = 1\n#endif\n",
+                        "#xini 1.1\n#ifdef A\na = 1\n#elifdef B\nb = 1\n#elifndef C...\n#endif\n"),
+                folded("#xini 1.1\n#ifdef A\na = 1\n#elifdef B\nb = 1\n#elifndef C\nc = 1\n#endif\n"));
+    }
+
+    @Test
     @DisplayName("a header of more than three lines and a run of includes fold")
     void header() {
         assertEquals(List.of("#xini 1.1\n#include \"a\"...\na = 1\n"),

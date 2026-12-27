@@ -730,8 +730,10 @@ final class CaretScanner {
                     : new CaretContext.DirectiveArgument(word, CaretContext.Argument.XINI_VERSION);
             case "#scripts" -> word == null ? this.none()
                     : new CaretContext.DirectiveArgument(word, CaretContext.Argument.SCRIPT_MODE);
-            case "#ifdef", "#ifndef", "#elifdef", "#elifndef", "#undef" -> word == null ? this.none()
+            case "#ifdef", "#ifndef", "#undef" -> word == null ? this.none()
                     : new CaretContext.Symbol(word, this.start, name.equals("#undef"));
+            case "#elifdef", "#elifndef" -> word == null || !this.versionOneOne ? this.none()
+                    : new CaretContext.Symbol(word, this.start, false);
             case "#if", "#elif" -> this.condition(nameEnd, name.equals("#elif"));
             default -> this.none();
         };

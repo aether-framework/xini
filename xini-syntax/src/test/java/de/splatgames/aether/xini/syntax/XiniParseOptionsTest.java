@@ -16,13 +16,18 @@
 
 package de.splatgames.aether.xini.syntax;
 
+import de.splatgames.aether.nodes.diagnostic.render.HumanRenderer;
+import de.splatgames.aether.nodes.source.SourceUnit;
 import de.splatgames.aether.nodes.source.text.SourceText;
+import de.splatgames.aether.xini.syntax.parse.XiniGrammar;
 import de.splatgames.aether.xini.syntax.profile.XiniProfile;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
@@ -128,8 +133,60 @@ final class XiniParseOptionsTest {
                 .withMessage("minor version must be in [0, 1]: 2");
     }
 
+    @Test
+    @DisplayName("the grammar accepts exactly the minor versions that the language declares")
+    void grammarKnowsEveryMinorVersion() {
+        for (int minor = 0; minor <= XiniLanguage.VERSION_MINOR; minor++) {
+            assertThat(XiniGrammar.xini(1, 1, minor)).isNotNull();
+            assertThat(XiniGrammar.xiniStructured(1, 1, minor)).isNotNull();
+            assertThat(XiniGrammar.xiniWhenHeaderAllows(1, 1, minor)).isNotNull();
+        }
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> XiniGrammar.xini(1, 1, XiniLanguage.VERSION_MINOR + 1))
+                .withMessage("minor must be in [0, " + XiniLanguage.VERSION_MINOR + "]: "
+                        + (XiniLanguage.VERSION_MINOR + 1));
+    }
+
+    @ParameterizedTest(name = "[{index}] docs={0} minor={1}")
+    @CsvSource({"true, 0, XINI0221", "false, 1, ''"})
+    @DisplayName("the minor version alone decides about elifdef")
+    void minorDecidesElifdef(final boolean docs, final int minor, @NotNull final String code) {
+        final XiniParse parse = XiniLanguage.xini(XiniParseOptions.defaults().withDocComments(docs)
+                        .withVersionMinor(minor))
+                .parse(ParserSupport.unit("#xini 1.1\n#ifdef A\n#elifdef B\n#endif\n"));
+
+        assertThat(parse.diagnostics()).extracting(diagnostic -> diagnostic.code().id())
+                .containsExactlyElementsOf(code.isEmpty() ? List.of() : List.of(code));
+    }
+
+    @Test
+    @DisplayName("an elifdef in a group beyond the nesting limit is skipped with its group")
+    void elifdefBeyondNestingLimit() {
+        final XiniParseOptions options = XiniParseOptions.defaults().withVersionMinor(1)
+                .withLimits(SyntaxLimits.defaults().withMaxConditionalNesting(1));
+        final XiniParse parse = XiniLanguage.xini(options).parse(ParserSupport.unit(
+                "#xini 1.1\n#ifdef A\n#ifdef B\n#elifdef C\n#endif\n#elifdef D\n#endif\n"));
+
+        assertThat(parse.diagnostics()).extracting(diagnostic -> diagnostic.code().id()).containsExactly("XINI1713");
+    }
+
     @ParameterizedTest(name = "[{index}] {0}")
-    @CsvSource(delimiter = '|', textBlock = """
+    @CsvSource(delimiter = '|', commentCharacter = '~', textBlock = """
+            #xini 1.2  | write `#elif defined(NAME)`
+            #xini 2    | write `#elif defined(NAME)`
+            #xini 1    | write `#elif defined(NAME)` or declare `#xini 1.1`
+            """)
+    @DisplayName("a file of a newer version is not told to declare an older one")
+    void elifdefHelpForNewerVersion(@NotNull final String marker, @NotNull final String help) {
+        final SourceUnit unit = ParserSupport.unit(marker + "\n#ifdef A\n#elifdef B\n#endif\n");
+        final XiniParse parse = XiniLanguage.xini().parse(unit);
+
+        assertThat(HumanRenderer.forTesting().renderToString(parse.diagnostics(), parse.unit().map()))
+                .contains("help: " + help + '\n');
+    }
+
+    @ParameterizedTest(name = "[{index}] {0}")
+    @CsvSource(delimiter = '|', commentCharacter = '~', textBlock = """
             #xini 1           | 0
             #xini 1.0         | 0
             #xini 1.1         | 1
@@ -149,7 +206,7 @@ final class XiniParseOptionsTest {
     }
 
     @ParameterizedTest(name = "[{index}] {0}")
-    @CsvSource(delimiter = '|', textBlock = """
+    @CsvSource(delimiter = '|', commentCharacter = '~', textBlock = """
             #xini 1           | false
             #xini 1.0         | false
             #xini 1.1         | true

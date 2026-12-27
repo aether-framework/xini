@@ -18,6 +18,7 @@ package de.splatgames.aether.xini.syntax.parse;
 
 import de.splatgames.aether.nodes.parse.Parser;
 import de.splatgames.aether.nodes.parse.grammar.ParserBase;
+import de.splatgames.aether.xini.syntax.internal.LanguageVersion;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.profile.XiniProfile;
 import org.jetbrains.annotations.ApiStatus;
@@ -160,7 +161,7 @@ public final class XiniGrammar extends ParserBase<XiniKind> {
     @Contract(pure = true)
     public static Function<Parser, XiniGrammar> xini(@Range(from = 1, to = 512) final int maxConditionalNesting,
                                                      @Range(from = 1, to = 512) final int maxConditionNesting,
-                                                     @Range(from = 0, to = 1) final int minor) {
+                                                     @Range(from = 0, to = LanguageVersion.MINOR) final int minor) {
         checkLimits(maxConditionalNesting, maxConditionNesting);
         checkMinor(minor);
         return parser -> new XiniGrammar(parser, null, maxConditionalNesting, maxConditionNesting,
@@ -198,7 +199,7 @@ public final class XiniGrammar extends ParserBase<XiniKind> {
     public static Function<Parser, XiniGrammar> xiniStructured(
             @Range(from = 1, to = 512) final int maxConditionalNesting,
             @Range(from = 1, to = 512) final int maxConditionNesting,
-            @Range(from = 0, to = 1) final int minor) {
+            @Range(from = 0, to = LanguageVersion.MINOR) final int minor) {
         checkLimits(maxConditionalNesting, maxConditionNesting);
         checkMinor(minor);
         return parser -> new XiniGrammar(parser, null, maxConditionalNesting, maxConditionNesting,
@@ -237,7 +238,7 @@ public final class XiniGrammar extends ParserBase<XiniKind> {
     public static Function<Parser, XiniGrammar> xiniWhenHeaderAllows(
             @Range(from = 1, to = 512) final int maxConditionalNesting,
             @Range(from = 1, to = 512) final int maxConditionNesting,
-            @Range(from = 0, to = 1) final int minor) {
+            @Range(from = 0, to = LanguageVersion.MINOR) final int minor) {
         checkLimits(maxConditionalNesting, maxConditionNesting);
         checkMinor(minor);
         return parser -> new XiniGrammar(parser, null, maxConditionalNesting, maxConditionNesting,
@@ -288,11 +289,11 @@ public final class XiniGrammar extends ParserBase<XiniKind> {
      * Validates a minor language version that the grammar knows.
      *
      * @param minor minor version
-     * @throws IllegalArgumentException if the version is neither {@code 0} nor {@code 1}
+     * @throws IllegalArgumentException if the version is not between {@code 0} and the newest one
      */
     private static void checkMinor(final int minor) {
-        if (minor < 0 || minor > 1) {
-            throw new IllegalArgumentException("minor must be in [0, 1]: " + minor);
+        if (minor < 0 || minor > LanguageVersion.MINOR) {
+            throw new IllegalArgumentException("minor must be in [0, " + LanguageVersion.MINOR + "]: " + minor);
         }
     }
 

@@ -7,7 +7,7 @@
     <show-structure for="chapter" depth="1"/>
     <link-summary id="summary">Syntax diagnostics from XINI0001 to XINI2118: what each code means and what to do when it appears.</link-summary>
     <web-summary rel="summary"/>
-    <p>The chapters explain 102 codes from <code>XINI0001</code> to <code>XINI2118</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <p>The chapters explain 103 codes from <code>XINI0001</code> to <code>XINI2118</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
     <chapter title="XINI0001: unsupported XINI version" id="XINI0001">
         <secondary-label ref="error"/>
         <p>An unsupported XINI version appears in the <code>#xini</code> marker, so the library cannot select the requested language rules. The file contributes nothing to the load or snapshot instead of being interpreted under a different version.</p>
@@ -617,13 +617,14 @@ value = ${ low < port && port < high }]]></code-block>
         <secondary-label ref="error"/>
         <p>The reserved word names syntax kept for a later XINI language version. Using it as an identifier would make an existing file change meaning when that syntax is introduced. Choose another identifier for declarations, parameters, fields, patterns, and types.</p>
         <p>For a configuration key whose segment uses the same spelling, quote that segment instead. Built-in generic types remain available, but user-defined traits, generic parameters, and related reserved forms are not part of language version 1.</p>
+        <p>In a file with <code>#xini 1.1</code>, <code>static</code>, <code>priv</code> and <code>crate</code> are not reserved: XINI will not have them, and they are reported as <code>XINI2106</code>.</p>
         <code-block lang="ini"><![CDATA[script { trait Display { } }
 script { struct DisplayValue { text: string } }]]></code-block>
     </chapter>
     <chapter title="XINI2106: word that XINI does not use" id="XINI2106">
         <secondary-label ref="error"/>
         <p>This word is not used by the XINI script language. It commonly comes from another programming language and has a direct XINI spelling or construct. The help below the error names it.</p>
-        <p>The words are <code>null</code>, <code>nil</code>, <code>var</code>, <code>val</code>, <code>new</code>, <code>class</code>, <code>interface</code>, <code>void</code>, <code>ref</code>, <code>move</code>, <code>unsafe</code>, <code>byte</code> and <code>short</code>, and <code>async</code>, <code>await</code>, <code>try</code>, <code>catch</code>, <code>throw</code> and <code>yield</code>: scripts run synchronously inside a read, errors are values that <code>?</code> passes on and <code>match</code> handles, and a sequence is built as a <code>List</code>. Behind a dot, as in <code>self.class</code>, the help also names the quoted segment <code>self."class"</code> that reads a key of that name.</p>
+        <p>The words are <code>null</code>, <code>nil</code>, <code>var</code>, <code>val</code>, <code>new</code>, <code>class</code>, <code>interface</code>, <code>void</code>, <code>ref</code>, <code>move</code>, <code>unsafe</code>, <code>byte</code> and <code>short</code>, and <code>async</code>, <code>await</code>, <code>try</code>, <code>catch</code>, <code>throw</code> and <code>yield</code>: scripts run synchronously inside a read, errors are values that <code>?</code> passes on and <code>match</code> handles, and a sequence is built as a <code>List</code>. From <code>#xini 1.1</code> on, <code>priv</code>, <code>crate</code> and <code>static</code> are such words too: items are private unless marked <code>pub</code>, and there is no mutable global state. In a <code>#xini 1</code> file they are reserved (<code>XINI2105</code>). Behind a dot, as in <code>self.class</code>, the help also names the quoted segment <code>self."class"</code> that reads a key of that name.</p>
         <p>The word is read as what it means, so that nothing else is reported for the same place: <code>var</code> and <code>val</code> as <code>let mut</code> (in front of a tuple as <code>let</code>), <code>function</code>, <code>def</code> and <code>func</code> in front of a name with parameters as <code>fn</code>, <code>elif</code> and <code>elseif</code> as <code>else if</code>, and <code>switch</code> as <code>match</code>. The file still does not load until the word is replaced.</p>
         <p>Names that deliberately match one of these spellings must be changed when they are script identifiers. A quoted configuration-key segment is still available when the spelling belongs to data rather than code.</p>
         <code-block lang="ini"><![CDATA[script {

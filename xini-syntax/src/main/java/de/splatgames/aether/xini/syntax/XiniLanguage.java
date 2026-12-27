@@ -42,6 +42,7 @@ import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniTypeSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniValueSyntaxCodes;
+import de.splatgames.aether.xini.syntax.internal.LanguageVersion;
 import de.splatgames.aether.xini.syntax.internal.MarkerScan;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.lex.XiniLexer;
@@ -53,7 +54,9 @@ import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
 /**
@@ -159,12 +162,12 @@ public final class XiniLanguage {
     /**
      * Newest supported marker major version.
      */
-    public static final int VERSION_MAJOR = 1;
+    public static final int VERSION_MAJOR = LanguageVersion.MAJOR;
 
     /**
      * Newest supported marker minor version.
      */
-    public static final int VERSION_MINOR = 1;
+    public static final int VERSION_MINOR = LanguageVersion.MINOR;
 
     /**
      * Number of tokens between cancellation polls in the marker-comment pass.
@@ -207,6 +210,13 @@ public final class XiniLanguage {
      */
     @NotNull
     private static final XiniLanguage[] XINI_DOCS = createDocs();
+
+    /**
+     * Default-limit XINI-level languages in which documentation comments and the minor version do not go together,
+     * built on first use, by their default-profile options.
+     */
+    @NotNull
+    private static final Map<XiniParseOptions, XiniLanguage> XINI_MIXED = new ConcurrentHashMap<>();
 
     /**
      * Shared XINI-level language for the files of the standard library.
@@ -315,19 +325,40 @@ public final class XiniLanguage {
         if (checked.equals(XiniParseOptions.defaults())) {
             return XINI_DEFAULT;
         }
-        if (checked.limits().equals(SyntaxLimits.defaults()) && checked.docComments() == (checked.versionMinor() > 0)) {
-            final XiniLanguage shared = checked.docComments()
-                    ? XINI_DOCS[checked.scriptStructure().ordinal()]
-                    : switch (checked.scriptStructure()) {
-                        case OPAQUE -> XINI_DEFAULT;
-                        case STRUCTURED -> XINI_STRUCTURED;
-                        case WHEN_HEADER_ALLOWS -> XINI_WHEN_HEADER_ALLOWS;
-                    };
+        if (checked.limits().equals(SyntaxLimits.defaults())) {
+            final XiniLanguage shared = shared(checked);
             return checked.equals(shared.options) ? shared
                     : new XiniLanguage(XiniLevel.XINI, checked, shared.language);
         }
         return new XiniLanguage(XiniLevel.XINI, checked,
                 buildXini(checked.limits(), checked.scriptStructure(), checked.docComments(), checked.versionMinor()));
+    }
+
+    /**
+     * Returns the shared XINI-level language with default limits and the grammar that the options choose.
+     *
+     * @param options options with default limits
+     * @return the shared language, whose options name the default profile
+     */
+    @NotNull
+    private static XiniLanguage shared(@NotNull final XiniParseOptions options) {
+        final ScriptStructure structure = options.scriptStructure();
+        if (options.docComments() != options.versionMinor() > 0) {
+            final XiniParseOptions key = XiniParseOptions.defaults()
+                    .withScriptStructure(structure)
+                    .withDocComments(options.docComments())
+                    .withVersionMinor(options.versionMinor());
+            return XINI_MIXED.computeIfAbsent(key, mixed -> new XiniLanguage(XiniLevel.XINI, mixed,
+                    buildXini(mixed.limits(), mixed.scriptStructure(), mixed.docComments(), mixed.versionMinor())));
+        }
+        if (options.docComments()) {
+            return XINI_DOCS[structure.ordinal()];
+        }
+        return switch (structure) {
+            case OPAQUE -> XINI_DEFAULT;
+            case STRUCTURED -> XINI_STRUCTURED;
+            case WHEN_HEADER_ALLOWS -> XINI_WHEN_HEADER_ALLOWS;
+        };
     }
 
     /**

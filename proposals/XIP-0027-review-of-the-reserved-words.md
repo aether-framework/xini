@@ -146,8 +146,10 @@ elif-line    = "#elif" condition
 ```
 
 They may stand wherever `#elif` may stand: after an `#if`, `#ifdef` or `#ifndef` line and before `#else` or `#endif`.
-A name that is not a symbol name is the error of `#ifdef` with a bad name. In a `#xini 1` file they stay `XINI0221`
-with today's help, which gains "or declare `#xini 1.1`". Example:
+A name that is not a symbol name is the error of `#ifdef` with a bad name. In a `#xini 1` file they stay reserved:
+`XINI0221` with today's help, which gains "or declare `#xini 1.1`", and in a branch that is not active only the warning
+`XINI1716`, as for every reserved directive. There the lines behind the directive belong to the branch before it.
+Example:
 
 ```xini
 #xini 1.1
@@ -189,6 +191,18 @@ Code and the lexer of the IntelliJ plugin read the word lists of the version a f
 Changed, not new: `XINI2106` gains five helps; `XINI2100`, `XINI2105` and `XINI2106` gain the quoted-segment help
 after `.`. `XINI0242` is declared in `XiniDirectiveCodes` of `xini-syntax`, next to `XINI0221`.
 
+### As built
+
+The language server offers `#elifdef` and `#elifndef`, and completes a symbol behind them, only in a `#xini 1.1` file.
+Folding, outline and navigation treat their branches like those of `#elif`.
+
+The colouring described under Language server is not built. Neither the TextMate grammar of VS Code nor the lexer of
+the IntelliJ plugin colours any reserved or guiding word, at any version: the words are lexed as names, and only the
+parser rejects them. Both editors colour the directive names `#elifdef` and `#elifndef` whatever the file declares.
+Colouring by version needs, in both editors, a word list per version and the version of the file's marker: the IntelliJ
+lexer would have to carry it in its state, and a TextMate grammar cannot read it from the first line without a second
+copy of its script rules.
+
 ## Versioning
 
 - **Version 1.1** adds `#elifdef` and `#elifndef`. A `#xini 1` file that uses them gets `XINI0221`, whose help names
@@ -201,7 +215,10 @@ after `.`. `XINI0242` is declared in `XiniDirectiveCodes` of `xini-syntax`, next
 ## Compatibility
 
 No file that loads today changes meaning. Every form this proposal touches is an error in 0.1.0 and stays an error,
-except `#elifdef` and `#elifndef` in a `#xini 1.1` file, which no earlier release loads.
+except `#elifdef` and `#elifndef` in a `#xini 1.1` file, which no earlier release loads. One form loads already: a
+reserved directive in a branch that is not active is only the warning `XINI1716`. A `#xini 1` file with `#elifdef` in
+such a branch loads as before, but raising its marker to `1.1` turns the line into a branch and changes which lines are
+active. Raising the marker is the author's decision.
 
 Changed expectations, all on text that fails in 0.1.0:
 
@@ -232,7 +249,7 @@ notes list. `INI-1` is untouched: an INI-level file has no scripts and no direct
 | `script/access/quoted-segment-help` | `self.on`, `self.type`, `self.class` give their code plus the help naming `self."on"` |
 | `script/access/quoted-segment` | `self."on"` and `root.relay."type"` read the keys |
 | `script/parsing/files/scoping-words-1-0`, `scoping-words-1-1` | `priv`, `crate` and `static` as a name and in item position are `XINI2105` in `#xini 1` and `XINI2106` with the helps of XIP-0021 in `#xini 1.1` |
-| `preprocess/elifdef` | `#elifdef` and `#elifndef` select the right branch at 1.1, fall through when no branch is taken, report a bad name as `#ifdef` does (`XINI1700`) and follow the structure rules of `#elif`; in a `#xini 1` file they are `XINI0221` with the version help |
+| `preprocess/elifdef` | `#elifdef` and `#elifndef` select the right branch at 1.1, fall through when no branch is taken, report a bad name as `#ifdef` does (`XINI1700`) and follow the structure rules of `#elif`; in a `#xini 1` file they are `XINI0221` with the version help, or `XINI1716` in an inactive branch; each file of an include graph is read at its own version |
 | `header/catalogue/reserved-help-pragma`, `reserved-help-once` | changed to `XINI0242` with the unchanged help |
 | `script/parsing/special-forms.diagnostics.corpus` (`as-cast`) | `1 as long` stays `XINI2107` |
 | `script/quantity/types/files/use-renamed` | `use app.game::Ticks as GT;` loads |

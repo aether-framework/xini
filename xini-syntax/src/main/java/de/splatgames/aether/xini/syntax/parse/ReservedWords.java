@@ -182,6 +182,24 @@ final class ReservedWords {
     }
 
     /**
+     * Tells whether a word at the start of a script item is one that language version 1.0 kept for an item.
+     *
+     * <p>Such a word is reported as a reserved or guiding word and takes its whole declaration with it. A later version
+     * may move it to the guiding words, as {@link #classify(TokenInput, int, boolean)} does, without changing that:
+     * the answer is the same for every version.
+     *
+     * @param tokens token input that owns the indexed range
+     * @param index raw token index
+     * @return whether version 1.0 reserves the word for a later version
+     * @throws NullPointerException if {@code tokens} is {@code null}
+     * @throws IndexOutOfBoundsException if {@code index} is outside the input
+     * @since 0.2.0
+     */
+    static boolean startsReservedItem(@NotNull final TokenInput tokens, final int index) {
+        return classify(tokens, index) == LATER;
+    }
+
+    /**
      * Returns the canonical spelling that matches one token.
      *
      * @param tokens token input that owns the indexed range
