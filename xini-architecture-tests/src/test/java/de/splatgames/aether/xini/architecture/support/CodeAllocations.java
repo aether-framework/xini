@@ -272,7 +272,7 @@ public final class CodeAllocations {
                         range(1_310, 1_312, "modifiers"), range(1_315, 1_316, "modifiers"),
                         range(1_319, 1_319, "modifiers")),
                 allocation("model.diagnostic.XiniIncludeCodes", "model",
-                        range(1_401, 1_413, "includes"), range(1_415, 1_417, "includes")),
+                        range(1_401, 1_413, "includes"), range(1_415, 1_422, "includes")),
                 allocation("model.diagnostic.XiniModuleCodes", "model",
                         range(1_500, 1_503, "named files")),
                 allocation("model.diagnostic.XiniOverrideCodes", "model",

@@ -245,6 +245,7 @@ public final class LibraryModules {
      * @param text text to hash
      * @return the hash in lower-case hexadecimal
      * @throws NullPointerException if {@code text} is {@code null}
+     * @throws IllegalStateException if the platform offers no SHA-256, which every Java platform must
      */
     @NotNull
     public static String sha256(@NotNull final String text) {
