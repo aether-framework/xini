@@ -19,6 +19,7 @@ import de.splatgames.aether.xini.Xini;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
@@ -26,6 +27,7 @@ import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -128,5 +130,59 @@ class XiniDocumentationCheckTest {
         final XiniLoadResult broken = checking.tryLoad(XiniSource.text("app.xini", example.formatted("[broken")));
         assertThat(broken.codes()).containsExactly("XINI0125");
         assertThat(broken.hasErrors()).isFalse();
+    }
+
+    @Test
+    @DisplayName("a failed example says why in the help of its diagnostic, without a secret of its files")
+    void saysWhyAnExampleFails(@TempDir @NotNull final Path directory) throws IOException {
+        Files.writeString(directory.resolve("app.xini"), "#xini 1.1\n/// ```xini\n/// #xini 1.1\n"
+                + "/// port = 1\n/// port = 2\n/// ```\nport = 1\n");
+        final XiniLoadResult result = Xini.loader().root(directory).checkDocumentation(true)
+                .tryLoad(directory.resolve("app.xini"));
+        assertThat(result.codes()).containsExactly("XINI0125");
+        assertThat(result.diagnostics().getFirst().help()).startsWith("error[XINI").contains("port");
+        assertThat(result.render()).contains("= help: error[XINI");
+
+        // the error of the example quotes a key that is named like a secret value of the file it includes
+        Files.writeString(directory.resolve("secrets.xini"),
+                "#xini 1.1\nsecret password = 'hunter22zz'\nhunter22zz = 1\nhunter22zz = 2\n");
+        Files.writeString(directory.resolve("app.xini"), "#xini 1.1\n/// ```xini\n/// #xini 1.1\n"
+                + "/// #include 'secrets.xini'\n/// ```\nport = 1\n");
+        final XiniLoadResult hidden = Xini.loader().root(directory).checkDocumentation(true)
+                .tryLoad(directory.resolve("app.xini"));
+        assertThat(hidden.codes()).containsExactly("XINI0125");
+        assertThat(hidden.render()).doesNotContain("hunter22zz");
+        assertThat(String.valueOf(hidden.diagnostics().getFirst().help())).doesNotContain("hunter22zz");
+    }
+
+    @Test
+    @DisplayName("the last level of a lint wins, whether it is named or given by code")
+    void takesTheLastLevel() {
+        final XiniSource module = XiniSource.text("lib.xini", "#xini 1.1\n#module app.lib\nport = 1\n");
+        assertThat(Xini.loader().checkDocumentation(true).lint("XINI0128", XiniLintLevel.WARN)
+                .lint("missing-docs", XiniLintLevel.ALLOW).build().tryLoad(module).codes()).isEmpty();
+        assertThat(Xini.loader().checkDocumentation(true).lint("missing-docs", XiniLintLevel.ALLOW)
+                .lint("XINI0128", XiniLintLevel.WARN).build().tryLoad(module).codes()).containsExactly("XINI0128");
+    }
+
+    @Test
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
+    @DisplayName("many examples that include a large file stop at the read budget")
+    void boundsTheExamples(@TempDir @NotNull final Path directory) throws IOException {
+        final StringBuilder text = new StringBuilder("#xini 1.1\n");
+        for (int index = 0; index < 200; index++) {
+            text.append("/// ```xini\n/// #xini 1.1\n/// #include 'large.xini'\n/// ```\nk").append(index)
+                    .append(" = 1\n");
+        }
+        final StringBuilder large = new StringBuilder("#xini 1.1\n");
+        for (int index = 0; large.length() < 500_000; index++) {
+            large.append("large").append(index).append(" = 'a value of some length for this key'\n");
+        }
+        Files.writeString(directory.resolve("large.xini"), large);
+        Files.writeString(directory.resolve("app.xini"), text);
+        final XiniLoadResult result = Xini.loader().root(directory).checkDocumentation(true)
+                .tryLoad(directory.resolve("app.xini"));
+        assertThat(result.codes()).containsExactly("XINI0126");
+        assertThat(result.render()).contains("16 MiB read by examples per check");
     }
 }

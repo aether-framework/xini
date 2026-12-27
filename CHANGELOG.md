@@ -284,8 +284,9 @@ change what is marked experimental; each such change is listed here with the ste
   limits (`XINI0126`). Documentation that repeats the value of a `secret` key is the error `XINI0127`. Links to script
   items are not resolved yet.
 - The documentation check loads the examples in doc comments, as files beside the documented one that run nothing, at
-  most 1,024 per check. An example that does not load is `XINI0125` with its errors as notes on the doc lines, and so is
-  one marked `fails=XINInnnn` that loads or fails with another code.
+  most 1,024 per check and no further one once they have read 16 MiB. An example that does not load is `XINI0125` with
+  its errors listed as help lines, secret values masked, and so is one marked `fails=XINInnnn` that loads or fails with
+  another code.
 - A `pub` member whose doc links to a member of the same file that is not `pub` gets `XINI0122`, and a `///` line of
   script code that documents nothing, or a `//!` line in script code, gets `XINI0103`.
 - `-W`, `-A`, `-D` and `-F` of `xini check` now set the levels of the documentation lints: `xini check -W missing-docs`

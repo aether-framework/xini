@@ -854,13 +854,13 @@ public interface XiniLoader {
          *
          * <p>The lint is named by its name, such as {@code missing-docs}, or by its code, such as {@code XINI0128}.
          * Levels apply to the lints of the documentation check, {@code XINI0103} and {@code XINI0120} to
-         * {@code XINI0128}, when {@link #checkDocumentation(boolean)} turns it on; a later call for the same lint
-         * replaces an earlier one. {@code missing-docs} is allowed by default, the other lints warn. A level never
-         * lowers {@code XINI0127}, which fails the load whatever level it has, because it keeps a secret out of the
-         * documentation.
+         * {@code XINI0128}, when {@link #checkDocumentation(boolean)} turns it on; a later call for the same lint,
+         * by name or by code, replaces an earlier one. {@code missing-docs} is allowed by default, the other
+         * lints warn. A level never lowers {@code XINI0127}, which fails the load whatever level it has, because it
+         * keeps a secret out of the documentation.
          *
          * <p>The builders of this library all implement the levels. A builder from elsewhere that does not override
-         * this method refuses every level.
+         * it refuses every level.
          *
          * @param lint name or code of the lint
          * @param level level to report it at

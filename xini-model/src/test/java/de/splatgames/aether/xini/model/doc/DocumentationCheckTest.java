@@ -32,7 +32,6 @@ import org.junit.jupiter.api.Timeout;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -430,10 +429,8 @@ class DocumentationCheckTest {
         assertThat(text.substring(diagnostic.anchorSpan().range().start(), diagnostic.anchorSpan().range().end()))
                 .isEqualTo("port");
         assertThat(text.lastIndexOf("/// port = 2") + 4).isEqualTo(diagnostic.anchorSpan().range().start());
-        assertThat(helps(diagnostic)).isEmpty();
         assertThat(diagnostic.labels()).hasSize(1);
-        assertThat(Objects.requireNonNull(diagnostic.labels().getFirst().message()).toPlainString())
-                .startsWith("error[XINI");
+        assertThat(helps(diagnostic)).hasSize(1).first().asString().startsWith("error[XINI").contains("`port`");
     }
 
     /**
@@ -486,11 +483,133 @@ class DocumentationCheckTest {
         final int[] calls = {0};
         final List<Diagnostic> found = check(text.toString(), Map.of(), (file, example, cancellation) -> {
             calls[0]++;
-            return new DocumentationCheck.ExampleOutcome(List.of(), file.unit().id());
+            return new DocumentationCheck.ExampleOutcome(List.of(), file.unit().id(), 0);
         });
         assertThat(calls[0]).isEqualTo(1_024);
         assertThat(lines(found)).containsExactly(
                 "XINI0126 the documentation of `k1024` exceeds 1,024 examples per check");
+    }
+
+    /**
+     * Proves that an attribute between or before doc lines does not change what they document.
+     */
+    @Test
+    @DisplayName("doc lines and attribute lines interleave")
+    void attributesInterleave() {
+        final String head = "#xini 1.1\n#module app.lib\n#scripts allow\nscript {\n    fn helper() -> int = 1;\n";
+        final String api = "    pub fn api() -> int = helper();\n}\nport = 1\n";
+        for (final String docs : List.of("    /// Uses [helper()].\n    @deprecated\n",
+                "    @deprecated\n    /// Uses [helper()].\n",
+                "    /// Runs.\n    @deprecated\n    /// Uses [helper()].\n")) {
+            assertThat(lines(check(head + docs + api))).as(docs).containsExactly(
+                    "XINI0122 the doc of pub member `api` links to `helper`, which other files cannot see");
+            assertThat(lines(check(head + docs + api, Map.of("missing-docs", LintLevel.WARN), null))).as(docs)
+                    .noneMatch(line -> line.contains("`api`") && line.startsWith("XINI0128"));
+        }
+        assertThat(lines(check(head + "    @deprecated\n" + api, Map.of("missing-docs", LintLevel.WARN), null)))
+                .contains("XINI0128 `api` has no documentation")
+                .noneMatch(line -> line.contains("`deprecated`"));
+        assertThat(lines(check("#xini 1.1\n#scripts allow\nscript {\n    /// ```xini\n    /// x = 1\n"
+                + "    /// ```\n    @deprecated\n    pub fn api() -> int = 1;\n}\nport = 1\n")))
+                .containsExactly("XINI0125 example 1 of `api` is no file");
+        assertThat(lines(check(head + "    /// Uses it.\n\n    @deprecated\n    /// Doc.\n" + api)))
+                .containsExactly("XINI0103 this doc comment in script code documents nothing");
+        assertThat(lines(check(head + "    /// Uses it.\n\n" + api)))
+                .containsExactly("XINI0103 this doc comment in script code documents nothing");
+    }
+
+    /**
+     * Proves that the quick fix of a broken link changes the target and not the label or the kind.
+     */
+    @Test
+    @DisplayName("the change to a close name edits the target only")
+    void linkFixTarget() {
+        final String text = "#xini 1.1\n[server]\n/// See [server.prot](server.prot).\nport = 8080\n";
+        assertThat(edited(text)).isEqualTo("#xini 1.1\n[server]\n/// See [server.prot](server.port).\nport = 8080\n");
+        assertThat(edited("#xini 1.1\n[sects]\n/// See [section@sect].\nport = 8080\n"))
+                .isEqualTo("#xini 1.1\n[sects]\n/// See [section@sects].\nport = 8080\n");
+        assertThat(edited("#xini 1.1\n[server]\n/// See [server.prot][server.prot].\nport = 8080\n"))
+                .isEqualTo("#xini 1.1\n[server]\n/// See [server.prot][server.port].\nport = 8080\n");
+        assertThat(edited("#xini 1.1\n[server]\n/// Port.\n/// @see [server.prot](server.prot)\nport = 8080\n"))
+                .isEqualTo("#xini 1.1\n[server]\n/// Port.\n/// @see [server.prot](server.port)\nport = 8080\n");
+    }
+
+    /**
+     * Applies the only suggestion of the check.
+     *
+     * @param text file text
+     * @return the edited text
+     */
+    @NotNull
+    private static String edited(@NotNull final String text) {
+        final List<Diagnostic> found = check(text);
+        assertThat(found).hasSize(1);
+        final var edit = found.getFirst().suggestions().getFirst().edits().getFirst();
+        return text.substring(0, edit.span().range().start()) + edit.replacement()
+                + text.substring(edit.span().range().end());
+    }
+
+    /**
+     * Proves that a method takes the visibility of its type.
+     */
+    @Test
+    @DisplayName("a method of a pub type is as visible as its type")
+    void methodVisibility() {
+        final String text = "#xini 1.1\n#module app.lib\n#scripts allow\nscript {\n"
+                + "    %sstruct S { x: int }\n    impl S {\n        fn get(self) -> int = self.x;\n    }\n"
+                + "    /// Uses [get()].\n    pub fn api() -> int = 1;\n}\nport = 1\n";
+        assertThat(check(text.formatted("pub "))).isEmpty();
+        assertThat(codes(check(text.formatted("")))).containsExactly("XINI0122");
+        assertThat(lines(check(text.formatted("pub "), Map.of("missing-docs", LintLevel.WARN), null)))
+                .contains("XINI0128 `get` has no documentation");
+        assertThat(lines(check(text.formatted(""), Map.of("missing-docs", LintLevel.WARN), null)))
+                .noneMatch(line -> line.startsWith("XINI0128 `get`"));
+    }
+
+    /**
+     * Proves that the column of an error in an indented example is the column in the doc line.
+     */
+    @Test
+    @DisplayName("an indented fence keeps the column of its errors")
+    void indentedFence() {
+        final String text = "#xini 1.1\n/// The port.\n///\n///  ```xini\n///  #xini 1.1\n///  port = 1\n"
+                + "///  port = 2\n///  ```\nport = 1\n";
+        final Diagnostic diagnostic = check(text, Map.of(), DocumentationCheckTest::example).getFirst();
+        assertThat(diagnostic.anchorSpan().range().start()).isEqualTo(text.lastIndexOf("///  port = 2") + 5);
+    }
+
+    /**
+     * Proves that an error of an unknown unit is labelled at the fence.
+     */
+    @Test
+    @DisplayName("without the unit of the example the error stands at the fence")
+    void unknownExampleUnit() {
+        final String text = "#xini 1.1\n/// ```xini\n/// #xini 1.1\n/// port = 1\n/// port = 2\n/// ```\nport = 1\n";
+        final Diagnostic diagnostic = check(text, Map.of(), (file, written, cancellation) -> {
+            final DocumentationCheck.ExampleOutcome real = example(file, written, cancellation);
+            return new DocumentationCheck.ExampleOutcome(real.diagnostics(), null, 0);
+        }).getFirst();
+        assertThat(diagnostic.anchorSpan().range().start()).isEqualTo(text.indexOf("```"));
+    }
+
+    /**
+     * Proves that loading examples stops when their loads have read the budget.
+     */
+    @Test
+    @DisplayName("examples stop loading when their loads have read 16 MiB")
+    void exampleReadBudget() {
+        final StringBuilder text = new StringBuilder("#xini 1.1\n");
+        for (int index = 0; index < 40; index++) {
+            text.append("/// Key.\n///\n/// ```xini\n/// #xini 1.1\n/// ```\nk").append(index).append(" = 1\n");
+        }
+        final int[] calls = {0};
+        final List<Diagnostic> found = check(text.toString(), Map.of(), (file, example, cancellation) -> {
+            calls[0]++;
+            return new DocumentationCheck.ExampleOutcome(List.of(), file.unit().id(), 1L << 20);
+        });
+        assertThat(calls[0]).isEqualTo(16);
+        assertThat(lines(found)).containsExactly(
+                "XINI0126 the documentation of `k16` exceeds 16 MiB read by examples per check");
     }
 
     /**
@@ -509,7 +628,7 @@ class DocumentationCheckTest {
         final List<Diagnostic> found = load.evaluator().accumulated(XiniModelQueries.MODEL_CHECK, load.key(),
                 Accumulator.DIAGNOSTICS);
         return new DocumentationCheck.ExampleOutcome(found,
-                load.evaluator().get(XiniModelQueries.SOURCE_GRAPH, load.key()).root().unit().id());
+                load.evaluator().get(XiniModelQueries.SOURCE_GRAPH, load.key()).root().unit().id(), text.length());
     }
 
     /**

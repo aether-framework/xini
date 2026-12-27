@@ -18,6 +18,7 @@ package de.splatgames.aether.xini.internal.audit;
 
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.DiagnosticList;
 import de.splatgames.aether.nodes.diagnostic.code.LintInfo;
 import de.splatgames.aether.nodes.diagnostic.code.LintLevel;
 import de.splatgames.aether.nodes.pipeline.query.Accumulator;
@@ -25,6 +26,8 @@ import de.splatgames.aether.nodes.pipeline.query.QueryEvaluator;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.load.LoadResult;
 import de.splatgames.aether.nodes.source.text.SourceText;
+import de.splatgames.aether.xini.internal.render.RenderPlan;
+import de.splatgames.aether.xini.internal.render.ShownDiagnostic;
 import de.splatgames.aether.xini.internal.session.LoadRuntime;
 import de.splatgames.aether.xini.internal.session.LoadSession;
 import de.splatgames.aether.xini.model.diagnostic.XiniDocCodes;
@@ -85,7 +88,7 @@ public final class DocumentationRun {
     private final boolean enabled;
 
     /**
-     * Lint levels by lint name or code, in the order given.
+     * Lint levels by lint code.
      */
     @NotNull
     @Unmodifiable
@@ -95,7 +98,7 @@ public final class DocumentationRun {
      * Creates a setting.
      *
      * @param enabled whether loads check the documentation
-     * @param levels lint levels by lint name or code
+     * @param levels lint levels by lint code
      */
     private DocumentationRun(final boolean enabled, @NotNull final Map<String, LintLevel> levels) {
         this.enabled = enabled;
@@ -114,7 +117,7 @@ public final class DocumentationRun {
     /**
      * Returns the lint levels.
      *
-     * @return levels by lint name or code, in the order given
+     * @return levels by lint code
      */
     @NotNull
     @Unmodifiable
@@ -134,7 +137,8 @@ public final class DocumentationRun {
     }
 
     /**
-     * Returns this setting with the level of one lint, which replaces an earlier level of the same lint.
+     * Returns this setting with the level of one lint, which replaces an earlier level of the same lint, whether
+     * either of the two is given by name or by code.
      *
      * @param lint name or code of a lint of the documentation check
      * @param level its level
@@ -146,31 +150,32 @@ public final class DocumentationRun {
     public DocumentationRun withLevel(@NotNull final String lint, @NotNull final LintLevel level) {
         Objects.requireNonNull(lint, "lint");
         Objects.requireNonNull(level, "level");
-        if (!isLint(lint)) {
+        final String code = codeOf(lint);
+        if (code == null) {
             throw new IllegalArgumentException("no lint of the documentation check is named " + lint);
         }
         final Map<String, LintLevel> next = new LinkedHashMap<>(this.levels);
-        next.remove(lint);
-        next.put(lint, level);
+        next.put(code, level);
         return new DocumentationRun(this.enabled, Map.copyOf(next));
     }
 
     /**
-     * Tells whether a name or code names a lint of the documentation check.
+     * Returns the code of the lint a name or code names.
      *
      * @param lint name or code
-     * @return whether one of {@code XINI0103} and {@code XINI0120} to {@code XINI0128} has that name or code
+     * @return the code, one of {@code XINI0103} and {@code XINI0120} to {@code XINI0128}, or {@code null}
      */
-    private static boolean isLint(@NotNull final String lint) {
+    @Nullable
+    private static String codeOf(@NotNull final String lint) {
         if (matches(XiniDocSyntaxCodes.DANGLING_SCRIPT_DOC.id(), XiniDocSyntaxCodes.DANGLING_SCRIPT_DOC.lint(), lint)) {
-            return true;
+            return XiniDocSyntaxCodes.DANGLING_SCRIPT_DOC.id();
         }
         for (final XiniDocCodes code : XiniDocCodes.values()) {
             if (matches(code.id(), code.lint(), lint)) {
-                return true;
+                return code.id();
             }
         }
-        return false;
+        return null;
     }
 
     /**
@@ -208,6 +213,9 @@ public final class DocumentationRun {
      * Loads one example as a file beside the documented file, under the options of the load and with scripts allowed
      * to be checked.
      *
+     * <p>The file is named {@code doc-example.xini} and lies in memory, so a file of that name beside the documented
+     * one is not read for the example. The messages of its findings are masked as those of a load are.
+     *
      * @param options options of the load
      * @param file the documented file
      * @param text the text of the example
@@ -241,7 +249,15 @@ public final class DocumentationRun {
         }
         final XiniSourceGraph graph = evaluator.get(XiniModelQueries.SOURCE_GRAPH, key);
         final XiniDocument root = graph.root();
-        return new DocumentationCheck.ExampleOutcome(found, root == null ? file.unit().id() : root.unit().id());
+        long read = 0;
+        for (final XiniDocument document : graph.documents()) {
+            read += document.text().length();
+        }
+        // the messages of the example are copied into a finding, so they are masked by the example's own secrets
+        final List<Diagnostic> shown = RenderPlan.of(graph, evaluator, key, DiagnosticList.of(found), cancellation)
+                .show(DiagnosticList.of(found)).stream().map(ShownDiagnostic::shown).toList();
+        return new DocumentationCheck.ExampleOutcome(shown, root == null ? null : root.unit().id(),
+                Math.max(read, text.length()));
     }
 
     /**

@@ -12,6 +12,8 @@ warning[XINI0125]: example 1 of `host` does not load
    |
 13 | /// host = "b"
    |     ^^^^
+   |
+   | = help: error[XINI1201]: key `host` is defined twice in this file
 
 warning[XINI0125]: example 1 of `timeout` loads, but `fails=XINI1143` expects an error
   --> input.xini:18:5

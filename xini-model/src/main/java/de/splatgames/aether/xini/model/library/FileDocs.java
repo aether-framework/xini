@@ -85,22 +85,14 @@ public final class FileDocs {
             return null;
         }
         final List<LibraryDocReader.Line> lines = new ArrayList<>();
-        boolean emptyLine = true;
-        int offset = first.fullRange().start();
-        for (final SyntaxTrivia trivia : first.leadingTrivia()) {
-            final int start = offset;
-            offset += trivia.text().length();
-            final XiniKind kind = XiniKind.of(trivia.kind());
-            if (kind == XiniKind.NEWLINE) {
-                if (emptyLine) {
-                    lines.clear();
-                }
-                emptyLine = true;
-            } else if (kind != XiniKind.WHITESPACE) {
-                emptyLine = false;
-                if (kind == XiniKind.DOC_LINE || kind == XiniKind.DOC_COMMENT) {
-                    lines.add(line(trivia, start));
-                }
+        for (final SyntaxToken token : declaration.descendantTokens()) {
+            final List<LibraryDocReader.Line> found = new ArrayList<>();
+            if (leading(token, found)) {
+                lines.clear();
+            }
+            lines.addAll(found);
+            if (!inAttribute(token)) {
+                break;
             }
         }
         return lines.isEmpty() ? null : LibraryDocReader.read(lines);
@@ -162,32 +154,73 @@ public final class FileDocs {
         if (!header.isEmpty()) {
             result.add(comment(header, null));
         }
+        // doc lines above an attribute belong to the declaration behind it
+        final List<LibraryDocReader.Line> pending = new ArrayList<>();
         for (final SyntaxToken token : tree.root().descendantTokens()) {
             cancellation.checkCancelled();
             final List<LibraryDocReader.Line> lines = new ArrayList<>();
-            boolean emptyLine = true;
-            int offset = token.fullRange().start();
-            for (final SyntaxTrivia trivia : token.leadingTrivia()) {
-                final int start = offset;
-                offset += trivia.text().length();
-                final XiniKind kind = XiniKind.of(trivia.kind());
-                if (kind == XiniKind.NEWLINE) {
-                    if (emptyLine) {
-                        lines.clear();
-                    }
-                    emptyLine = true;
-                } else if (kind != XiniKind.WHITESPACE) {
-                    emptyLine = false;
-                    if (kind == XiniKind.DOC_LINE || kind == XiniKind.DOC_COMMENT) {
-                        lines.add(line(trivia, start));
-                    }
-                }
+            if (leading(token, lines)) {
+                pending.clear();
             }
-            if (!lines.isEmpty() && XiniKind.of(token.kind()) != XiniKind.EOF) {
-                result.add(comment(lines, token));
+            pending.addAll(lines);
+            if (inAttribute(token)) {
+                continue;
             }
+            if (!pending.isEmpty() && XiniKind.of(token.kind()) != XiniKind.EOF) {
+                result.add(comment(pending, token));
+            }
+            pending.clear();
         }
         return List.copyOf(result);
+    }
+
+    /**
+     * Reads the doc lines of the leading block of a token.
+     *
+     * @param token the token
+     * @param lines receives the doc lines behind the last blank line of its leading trivia
+     * @return whether a blank line stands in that trivia
+     */
+    private static boolean leading(@NotNull final SyntaxToken token, @NotNull final List<LibraryDocReader.Line> lines) {
+        boolean blank = false;
+        boolean emptyLine = true;
+        int offset = token.fullRange().start();
+        for (final SyntaxTrivia trivia : token.leadingTrivia()) {
+            final int start = offset;
+            offset += trivia.text().length();
+            final XiniKind kind = XiniKind.of(trivia.kind());
+            if (kind == XiniKind.NEWLINE) {
+                if (emptyLine) {
+                    lines.clear();
+                    blank = true;
+                }
+                emptyLine = true;
+            } else if (kind != XiniKind.WHITESPACE) {
+                emptyLine = false;
+                if (kind == XiniKind.DOC_LINE || kind == XiniKind.DOC_COMMENT) {
+                    lines.add(line(trivia, start));
+                }
+            }
+        }
+        return blank;
+    }
+
+    /**
+     * Tells whether a token is part of an attribute.
+     *
+     * @param token the token
+     * @return whether an attribute node holds it
+     */
+    private static boolean inAttribute(@NotNull final SyntaxToken token) {
+        SyntaxNode node = token.parent();
+        for (int depth = 0; node != null && depth < 4; depth++) {
+            final XiniKind kind = XiniKind.of(node.kind());
+            if (kind == XiniKind.ATTRIBUTE || kind == XiniKind.LIBRARY_ATTRIBUTE) {
+                return true;
+            }
+            node = node.parent();
+        }
+        return false;
     }
 
     /**
