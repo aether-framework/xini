@@ -277,6 +277,12 @@ change what is marked experimental; each such change is listed here with the ste
   that documentation comments need `#xini 1.1`.
 - A `///` line that documents nothing is the error `XINI0100`, a `//!` line below the header, behind a `///` line or
   inside an `#if` is `XINI0101`, and a `///` line above two unit members on one line is `XINI0102`.
+- `xini check` checks documentation comments, and a host does so with `XiniLoader.Builder.checkDocumentation(true)`;
+  an ordinary load does not. It warns about an unknown tag such as `@returns` (`XINI0123`), a tag given twice or in the
+  wrong place (`XINI0124`), an example that does not begin with `#xini` (`XINI0125`), a link such as `[server.prot]`
+  that names no key, section or module (`XINI0120`) or names more than one (`XINI0121`), and documentation beyond its
+  limits (`XINI0126`). Documentation that repeats the value of a `secret` key is the error `XINI0127`. Links to script
+  items are not checked yet, and examples are not loaded yet.
 - The formatter indents documentation lines like the line they describe. When an edit through the Java API removes a key, its
   `///` lines go with it, whatever the comment policy says. The formatter leaves a unit list with a misplaced `///` line
   as it is.

@@ -410,7 +410,7 @@ the enums of two or three modules. Every enum lives in the `diagnostic` package 
 | Range | Topic | Enums (module) |
 | --- | --- | --- |
 | `XINI0001`-`0099` | levels, lexical structure, entry syntax | `XiniSyntaxCodes` (`xini-syntax`) |
-| `XINI0100`-`0199` | documentation comments | `XiniDocSyntaxCodes` (`xini-syntax`) |
+| `XINI0100`-`0199` | documentation comments | `XiniDocSyntaxCodes` (`xini-syntax`), `XiniDocCodes` (`xini-model`) |
 | `XINI0200`-`0249` | header and directive recognition | `XiniDirectiveCodes` (`xini-syntax`); `XiniHeaderCodes` (`xini-model`) for what needs the host grant or the load graph |
 | `XINI1000`-`1099` | values and literals | `XiniValueSyntaxCodes` (`xini-syntax`) for malformed strings, lists and maps; `XiniValueCodes` (`xini-model`) for classification, element typing and the literal lints; it also declares `XINI1011` (a bare-text element of a list or map: only the model classifies literals, so only the model can tell text from a value) and the lint `XINI1032` (a unit-shaped value on an untyped key) |
 | `XINI1100`-`1199` | types and conversion, quantity types | `XiniTypeSyntaxCodes` (`xini-syntax`) for malformed type syntax, for a malformed unit declaration (`XINI1120`) and for a unit declaration behind the first section header (`XINI1131`, raised from the tree, also in an inactive conditional branch); `XiniTypeCodes` (`xini-model`) for the rest, with the other codes of quantity types, `XINI1121`-`1130` and `XINI1132` |

@@ -87,6 +87,11 @@ public final class LoaderBuilder implements XiniLoader.Builder {
     private UnknownKeys unknownKeys;
 
     /**
+     * Whether loads check the documentation of their files.
+     */
+    private boolean documentation;
+
+    /**
      * Mutable host symbols kept separate so repeated definitions remain linearithmic rather than quadratic.
      */
     @NotNull
@@ -109,6 +114,21 @@ public final class LoaderBuilder implements XiniLoader.Builder {
      */
     public LoaderBuilder(@NotNull final LoadSettings settings, @Nullable final XiniSchema schema,
                   @NotNull final UnknownKeys unknownKeys) {
+        this(settings, schema, unknownKeys, false);
+    }
+
+    /**
+     * Creates a builder preset from a loader that may check documentation.
+     *
+     * @param settings immutable settings to retain
+     * @param schema optional schema, or {@code null}
+     * @param unknownKeys unknown-key handling retained with the schema
+     * @param documentation whether loads check the documentation of their files
+     * @throws NullPointerException if {@code settings} or {@code unknownKeys} is {@code null}
+     */
+    public LoaderBuilder(@NotNull final LoadSettings settings, @Nullable final XiniSchema schema,
+                         @NotNull final UnknownKeys unknownKeys, final boolean documentation) {
+        this.documentation = documentation;
         this.settings = Objects.requireNonNull(settings, "settings");
         this.schema = schema;
         this.unknownKeys = Objects.requireNonNull(unknownKeys, "unknownKeys");
@@ -640,6 +660,19 @@ public final class LoaderBuilder implements XiniLoader.Builder {
     }
 
     /**
+     * Selects whether subsequent builds check the documentation of their files.
+     *
+     * @param check whether to check the documentation
+     * @return this builder
+     */
+    @NotNull
+    @Override
+    public XiniLoader.Builder checkDocumentation(final boolean check) {
+        this.documentation = check;
+        return this;
+    }
+
+    /**
      * Copies current settings and symbols into a reusable loader, adopting the policy of the executor factory.
      *
      * @return a new immutable loader
@@ -649,7 +682,7 @@ public final class LoaderBuilder implements XiniLoader.Builder {
     @Override
     public XiniLoader build() {
         return new ConfiguredLoader(this.settings.withHostSymbols(this.symbols.build()).withAdoptedScriptPolicy(),
-                this.schema, this.unknownKeys);
+                this.schema, this.unknownKeys, this.documentation);
     }
 
     /**

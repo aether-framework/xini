@@ -156,6 +156,23 @@ experimental public enum de.splatgames.aether.xini.model.condition.XiniSymbols$O
     public static method valueOf(java.lang.String): XiniSymbols$Origin
     public static method values(): XiniSymbols$Origin[]
 
+stable public enum de.splatgames.aether.xini.model.diagnostic.XiniDocCodes implements de.splatgames.aether.nodes.diagnostic.code.CodeDeclaration
+    constant BROKEN_LINK
+    constant AMBIGUOUS_LINK
+    constant PRIVATE_LINK
+    constant UNKNOWN_TAG
+    constant INVALID_TAG
+    constant BROKEN_EXAMPLE
+    constant LIMIT
+    constant SECRET_IN_DOC
+    constant MISSING_DOCS
+    public method lint(): @Nullable de.splatgames.aether.nodes.diagnostic.code.LintInfo
+    public method space(): de.splatgames.aether.nodes.diagnostic.code.CodeSpace
+    public method spec(): de.splatgames.aether.nodes.diagnostic.code.CodeSpec
+    public method toString(): java.lang.String
+    public static method valueOf(java.lang.String): XiniDocCodes
+    public static method values(): XiniDocCodes[]
+
 stable public enum de.splatgames.aether.xini.model.diagnostic.XiniHeaderCodes implements de.splatgames.aether.nodes.diagnostic.code.CodeDeclaration
     constant SCRIPT_MODE_REDUCED
     public method space(): de.splatgames.aether.nodes.diagnostic.code.CodeSpace

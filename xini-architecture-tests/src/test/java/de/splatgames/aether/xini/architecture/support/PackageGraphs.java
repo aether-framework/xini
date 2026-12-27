@@ -107,13 +107,13 @@ public final class PackageGraphs {
                         "diagnostic", "library"),
                 edges(
                         edge(".", "load", "source", "header", "condition", "path", "type", "value", "modifier",
-                                "diagnostic"),
+                                "diagnostic", "library"),
                         edge("load", "source", "header", "condition", "path"),
                         edge("modifier", "value", "type", "path", "header"),
                         edge("value", "type", "path"), edge("header", "path"),
                         edge("condition", "diagnostic"), edge("type", "diagnostic"),
                         edge("path", "diagnostic"), edge("source", "diagnostic")),
-                "query", "document", "entry", "secret"));
+                "query", "document", "entry", "secret", "doc"));
         graphs.add(graph("xini-script", true,
                 List.of(".", "name", "type", "check", "hir", "audit", "diagnostic"),
                 edges(

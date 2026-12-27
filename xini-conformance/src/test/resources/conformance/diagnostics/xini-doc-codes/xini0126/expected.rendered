@@ -1,0 +1,11 @@
+exit 0
+warning[XINI0126]: the documentation of `port` exceeds 64 tags
+ --> input.xini:2:5
+  |
+2 | /// The port.
+  |     ^^^^^^^^^
+  |
+  | = help: split the text, or move examples to the module's file doc
+
+warning: 1 warning emitted
+for more information about this error, try `xini --explain XINI0126`

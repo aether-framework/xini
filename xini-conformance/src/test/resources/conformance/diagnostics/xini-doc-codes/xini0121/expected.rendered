@@ -1,0 +1,12 @@
+exit 0
+warning[XINI0121]: `app.db` names a module and a section
+ --> input.xini:3:9
+  |
+3 | //! See [app.db].
+  |         ^^^^^^^^
+  |
+  | = help: write `module@app.db`
+  | = help: write `section@app.db`
+
+warning: 1 warning emitted
+for more information about this error, try `xini --explain XINI0121`
