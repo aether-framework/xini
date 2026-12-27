@@ -22,7 +22,9 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.SequencedMap;
 
 /**
@@ -111,6 +113,12 @@ final class LibraryDocReader {
     private Fence fence;
 
     /**
+     * Offsets of the lines that belong to a fenced code block, its fences included.
+     */
+    @NotNull
+    private final Set<Integer> code = new HashSet<>();
+
+    /**
      * Creates a reader for one comment.
      */
     private LibraryDocReader() {
@@ -129,6 +137,21 @@ final class LibraryDocReader {
             reader.accept(line);
         }
         return reader.finish(lines);
+    }
+
+    /**
+     * Finds the lines of a doc comment that belong to a fenced code block, its fences included.
+     *
+     * @param lines lines without their comment marks
+     * @return the offsets of those lines
+     */
+    @NotNull
+    static Set<Integer> codeLines(@NotNull final List<Line> lines) {
+        final LibraryDocReader reader = new LibraryDocReader();
+        for (final Line line : lines) {
+            reader.accept(line);
+        }
+        return reader.code;
     }
 
     /**
@@ -293,6 +316,9 @@ final class LibraryDocReader {
      * @param code whether the line belongs to a fenced code block
      */
     private void keep(@NotNull final Line line, final boolean code) {
+        if (code) {
+            this.code.add(line.start());
+        }
         if (this.tags.isEmpty()) {
             this.description.add(line.text());
         } else {

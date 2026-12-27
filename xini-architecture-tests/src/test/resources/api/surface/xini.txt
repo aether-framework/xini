@@ -816,7 +816,7 @@ stable public interface de.splatgames.aether.xini.load.XiniLoader$Builder @ApiSt
     public method audit(java.nio.file.Path): de.splatgames.aether.xini.audit.XiniAudit @ApiStatus.Experimental
     public method build(): XiniLoader
     public method charset(java.nio.charset.Charset): XiniLoader$Builder
-    public method checkDocumentation(boolean): XiniLoader$Builder
+    public default method checkDocumentation(boolean): XiniLoader$Builder
     public method define(java.lang.String): XiniLoader$Builder
     public method define(java.lang.String, long): XiniLoader$Builder
     public method define(java.lang.String, java.lang.String): XiniLoader$Builder

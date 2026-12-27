@@ -23,8 +23,10 @@ import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -173,6 +175,171 @@ class DocumentationCheckTest {
     @DisplayName("a file at 1.0 is not checked")
     void oldVersion() {
         assertThat(check("#xini 1.0\n/// @returns [server.prot]\nport = 8080\n")).isEmpty();
+    }
+
+    /**
+     * Proves that the written text of a computed value is not compared.
+     */
+    @Test
+    @DisplayName("a computed secret is not compared")
+    void computedSecret() {
+        assertThat(codes(check("#xini 1.1\n#scripts allow\n/// Set env API_TOKEN first.\n"
+                + "secret token = ${ env(\"API_TOKEN\") }\n"))).doesNotContain("XINI0127");
+    }
+
+    /**
+     * Proves that a symbol reference compares the value of the symbol and not its name.
+     */
+    @Test
+    @DisplayName("a secret referring to a symbol compares the value and not the name")
+    void symbolSecret() {
+        assertThat(codes(check("#xini 1.1\n#define SHARED_TOKEN 'hunter22'\n/// Set by SHARED_TOKEN.\n"
+                + "secret token = ${ SHARED_TOKEN }\n"))).doesNotContain("XINI0127");
+        assertThat(codes(check("#xini 1.1\n#define SHARED_TOKEN 'hunter22'\n/// It is hunter22.\n"
+                + "secret token = ${ SHARED_TOKEN }\n"))).contains("XINI0127");
+    }
+
+    /**
+     * Proves that a secret is found only as whole words.
+     */
+    @Test
+    @DisplayName("a secret matches whole words only")
+    void secretWordBoundaries() {
+        assertThat(check("#xini 1.1\n/// The latest build.\nsecret a = 'test'\n")).isEmpty();
+        assertThat(check("#xini 1.1\n/// Port 12345.\nsecret a = 1_234\n")).isEmpty();
+        assertThat(check("#xini 1.1\n/// Testing.\nsecret a = 'test'\n")).isEmpty();
+        assertThat(codes(check("#xini 1.1\n/// Use 1,234 here.\nsecret a = 1_234\n"))).containsExactly("XINI0127");
+        assertThat(codes(check("#xini 1.1\n/// Use HUNT ER-22.\nsecret a = 'hunter22'\n")))
+                .containsExactly("XINI0127");
+        assertThat(codes(check("#xini 1.1\n/// Use hunter\n/// 22 now.\nsecret a = 'hunter22'\n")))
+                .containsExactly("XINI0127");
+    }
+
+    /**
+     * Proves that the shortest compared secret is four characters.
+     */
+    @Test
+    @DisplayName("a secret counts its characters, not its letters")
+    void secretLength() {
+        assertThat(codes(check("#xini 1.1\n/// Use a-b now.\nsecret a = 'a-b-'\n"))).containsExactly("XINI0127");
+        assertThat(check("#xini 1.1\n/// Use ab now.\nsecret a = 'ab-'\n")).isEmpty();
+        assertThat(check("#xini 1.1\n/// Anything.\nsecret a = '----'\n")).isEmpty();
+    }
+
+    /**
+     * Proves that a link reference definition wins over a doc target of the same label.
+     */
+    @Test
+    @DisplayName("a link reference definition wins over a doc target")
+    void definitionWins() {
+        assertThat(check("#xini 1.1\n/// See [the docs][docs.site] and [Docs.Site] and [docs.site][].\n///\n"
+                + "/// [docs.site]: https://example.org/docs\nport = 8080\n")).isEmpty();
+    }
+
+    /**
+     * Proves that addresses, images and indented code refer to nothing.
+     */
+    @Test
+    @DisplayName("addresses, images and indented code refer to nothing")
+    void refersToNothing() {
+        assertThat(check("#xini 1.1\n/// <https://example.org/a[b.c]> and https://example.org/q?x[a.b]=1 end.\n"
+                + "/// ![logo](logo.png) ![other.png] [site](<https://example.org/a>) [s](https://e.org/a_(b))\n"
+                + "/// [a.b](https://example.org \"title\") \\[c.d]\n///\n///     [e.f] indented\n"
+                + "port = 8080\n")).isEmpty();
+    }
+
+    /**
+     * Proves that a relative destination is no address and no target.
+     */
+    @Test
+    @DisplayName("a relative destination is broken with the help for destinations")
+    void relativeDestination() {
+        final List<Diagnostic> found = check("#xini 1.1\n/// See [guide](guide.md).\nport = 8080\n");
+        assertThat(lines(found)).containsExactly("XINI0120 unresolved link `guide.md`");
+        assertThat(helps(found.getFirst()))
+                .containsExactly("a link goes to a declaration or to an `https`, `http` or `mailto` URL");
+    }
+
+    /**
+     * Proves that the brackets of a @see are no part of its target.
+     */
+    @Test
+    @DisplayName("@see with brackets names the target without them")
+    void seeBrackets() {
+        assertThat(check("#xini 1.1\n[server]\n/// The port.\n/// @see [server.port]\n"
+                + "/// @see <https://example.org>\n/// @see [the site](https://example.org)\nport = 1\n")).isEmpty();
+        assertThat(lines(check("#xini 1.1\n[server]\n/// The port.\n/// @see [server.prot]\nport = 1\n")))
+                .containsExactly("XINI0120 unresolved link `server.prot`");
+    }
+
+    /**
+     * Proves that a fence closes only with its own mark and length.
+     */
+    @Test
+    @DisplayName("a fence is read as the doc reader reads it")
+    void fences() {
+        assertThat(check("#xini 1.1\n/// ````text\n/// ```\n/// [a.b]\n/// ~~~~\n/// [c.d]\n/// ````\n"
+                + "port = 1\n")).isEmpty();
+        assertThat(codes(check("#xini 1.1\n///     ```\n///\n/// [a.b]\nport = 1\n"))).containsExactly("XINI0120");
+        assertThat(codes(check("#xini 1.1\n/// ``` `x` ```\n/// [a.b]\nport = 1\n"))).containsExactly("XINI0120");
+    }
+
+    /**
+     * Proves that a target may use letters beyond ASCII.
+     */
+    @Test
+    @DisplayName("a target may use any letter")
+    void unicodeTarget() {
+        assertThat(lines(check("#xini 1.1\n/// See [größe.max].\nport = 1\n")))
+                .containsExactly("XINI0120 unresolved link `größe.max`");
+    }
+
+    /**
+     * Proves that the time of the check grows with the number of broken links and secrets, not with their square.
+     */
+    @Test
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
+    @DisplayName("twice the links and secrets take about twice the time")
+    void scales() {
+        time(500);
+        final long small = time(2_000);
+        final long large = time(4_000);
+        assertThat(large).isLessThan(3 * Math.max(small, 100_000_000L));
+    }
+
+    /**
+     * Times the check of a file with that many secret keys, each with a broken link in its comment.
+     *
+     * @param keys number of keys
+     * @return the best time of two runs in nanoseconds
+     */
+    private static long time(final int keys) {
+        final StringBuilder text = new StringBuilder("#xini 1.1\n");
+        for (int index = 0; index < keys; index++) {
+            text.append("/// See [missing.key").append(index).append("] for more about this one.\n")
+                    .append("secret key").append(index).append(" = 'value-").append(index).append("-x'\n");
+        }
+        final ModelLoads.Load load = ModelLoads.load("app.xini", text.toString());
+        final var graph = load.evaluator().get(XiniModelQueries.SOURCE_GRAPH, load.key());
+        final var snapshot = load.evaluator().get(XiniModelQueries.SNAPSHOT, load.key());
+        long best = Long.MAX_VALUE;
+        for (int run = 0; run < 2; run++) {
+            final long start = System.nanoTime();
+            assertThat(DocumentationCheck.check(graph, snapshot, Cancellation.NONE)).hasSize(keys);
+            best = Math.min(best, System.nanoTime() - start);
+        }
+        return best;
+    }
+
+    /**
+     * Describes each diagnostic by its code.
+     *
+     * @param found diagnostics
+     * @return the codes
+     */
+    @NotNull
+    private static List<String> codes(@NotNull final List<Diagnostic> found) {
+        return found.stream().map(diagnostic -> diagnostic.code().id()).toList();
     }
 
     /**

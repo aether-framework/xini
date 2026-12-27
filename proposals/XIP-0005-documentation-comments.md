@@ -438,7 +438,10 @@ pub type Port: u16 {
   it.
 - **A secret's value in a doc text is an error.** The documentation check compares every doc text of a load with the
   literal value, as written and as read, of every `secret` key of that load whose value has at least 4 Unicode scalar
-  values. A match is `XINI0127`, an error that no lint level lowers, labelled at the doc line. The message names the
+  values. The two are compared in their letters and digits of one case, and a match begins and ends at a word boundary
+  of the doc text, where a word is a run of letters and digits: blanks and separators inside a value change nothing,
+  and the value `test` is not found in `latest`, nor `1_234` in `12345`. A match is `XINI0127`, an error that no lint
+  level lowers, labelled at the doc line. The message names the
   key's path, never the value, and the excerpt shows the matched characters as `***`. Shorter values are not compared:
   a secret `on` would match every doc that says "on". A computed value is not compared; the file does not hold it.
 - **The generated site and the Java views mask.** They show no doc text that repeats a secret value, whether or not the
@@ -506,8 +509,9 @@ Keys and sections are not reported: a module is not required to document every k
   `[module@app.db]`. A dotted target that names none of them is `XINI0120`, and one that names more than one is
   `XINI0121`. A link to a member of script code, such as `[Ticks]` or `[xini.units::Ratio]`, is not resolved yet and
   reports nothing, so `XINI0122` is not raised.
-- `XINI0103` is not reported yet, and the command line has no `-W`, `-A` or `-D` yet: the lints keep their default
-  levels.
+- `XINI0103` is not reported yet. `-A` and `-D` of `xini check` lower or raise the lints that the check reports, but
+  no option or attribute turns on a lint that is allowed by default: `-W missing-docs` has no effect yet, and
+  `XINI0128` is not reported.
 
 ### Java API
 

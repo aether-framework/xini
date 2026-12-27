@@ -46,7 +46,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -55,6 +57,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -102,24 +105,52 @@ public final class DocumentationCheck {
 
     /**
      * A doc target: an optional kind, a name of identifiers joined by {@code ::} or {@code .}, and optional
-     * parentheses.
+     * parentheses. The identifiers are those of
+     * {@link de.splatgames.aether.xini.syntax.lex.DocLineNames}.
      */
     @NotNull
-    private static final Pattern TARGET = Pattern.compile("(?:(" + KINDS + ")@)?+([A-Za-z_][A-Za-z0-9_-]*+"
-            + "(?:(?:::|\\.)[A-Za-z_][A-Za-z0-9_-]*+)*+)(\\(\\))?+");
+    private static final Pattern TARGET = Pattern.compile("(?:(" + KINDS + ")@)?+([\\p{L}_][\\p{L}\\p{N}_-]*+"
+            + "(?:(?:::|\\.)[\\p{L}_][\\p{L}\\p{N}_-]*+){0,32}+)(\\(\\))?+");
 
     /**
-     * A bracketed label with an optional destination in parentheses or reference in brackets.
+     * A bracketed label with an optional destination in parentheses or reference in brackets. The label may hold code
+     * spans; the destination may stand in angle brackets, hold one level of parentheses and have a title.
      */
     @NotNull
-    private static final Pattern LINK = Pattern.compile("\\[([^\\[\\]\\n]*+)]"
-            + "(?:\\(([^()\\s]*+)\\)|\\[([^\\[\\]\\n]*+)])?+");
+    private static final Pattern LINK = Pattern.compile("\\[((?:`[^`\\n]*+`|[^\\[\\]\\n`])*+)]"
+            + "(?:\\([ \\t]*+(<[^<>\\n]*+>|(?:[^()\\s]|\\([^()\\s]*+\\))*+)"
+            + "(?:[ \\t]++(?:\"[^\"\\n]*+\"|'[^'\\n]*+'))?+[ \\t]*+\\)|\\[([^\\[\\]\\n]*+)])?+");
+
+    /**
+     * A link reference definition: a label, a destination and at most a title.
+     */
+    @NotNull
+    private static final Pattern DEFINITION = Pattern.compile(" {0,3}\\[([^\\[\\]\\n]++)]:[ \\t]*+"
+            + "(?:<[^<>\\n]*+>|\\S++)(?:[ \\t]++(?:\"[^\"\\n]*+\"|'[^'\\n]*+'|\\([^()\\n]*+\\)))?+[ \\t]*+");
+
+    /**
+     * A line indented as code.
+     */
+    @NotNull
+    private static final Pattern INDENTED = Pattern.compile("(?: {4}|\t).*+");
 
     /**
      * An address a link may go to.
      */
     @NotNull
     private static final Pattern ADDRESS = Pattern.compile("(?i:https?://|mailto:)\\S++");
+
+    /**
+     * The beginning of an address that stands in the text.
+     */
+    @NotNull
+    private static final Pattern SCHEME = Pattern.compile("(?i:https?://|mailto:)");
+
+    /**
+     * What stands in front of the box of a task.
+     */
+    @NotNull
+    private static final Pattern TASK_PREFIX = Pattern.compile("[ \\t>]*+(?:[-*+]|[0-9]{1,9}[.)])[ \\t]*+");
 
     /**
      * A code of XINI as {@code @trap} names it.
@@ -153,9 +184,14 @@ public final class DocumentationCheck {
     private static final int MAX_SINCE = 64;
 
     /**
-     * Fewest letters and digits of a secret value that is compared.
+     * Fewest Unicode scalar values of a secret value that is compared.
      */
     private static final int MIN_SECRET = 4;
+
+    /**
+     * Most names of one check that a close name is looked for, as each search reads every name of the load.
+     */
+    private static final int MAX_SUGGESTIONS = 32;
 
     /**
      * Prevents instances.
@@ -182,10 +218,11 @@ public final class DocumentationCheck {
         Objects.requireNonNull(cancellation, "cancellation");
         final Diagnostics diagnostics = Diagnostics.create();
         final Names names = Names.of(graph, snapshot, cancellation);
+        final SecretMatcher secrets = SecretMatcher.of(names.secrets());
         for (final XiniDocument document : graph.documents()) {
             cancellation.checkCancelled();
             if (document.options().docComments()) {
-                new FileCheck(document, names, diagnostics, cancellation).run(snapshot);
+                new FileCheck(document, names, secrets, diagnostics, cancellation).run(snapshot);
             }
         }
         return diagnostics.finish().all();
@@ -210,17 +247,28 @@ public final class DocumentationCheck {
     }
 
     /**
-     * Keeps the letters and digits of a text, in lower case.
+     * Tells whether a value holds a computed part, which the file does not hold.
      *
-     * @param text the text
-     * @return the letters and digits
+     * @param value the value, or {@code null}
+     * @return whether it or an element of it is a script
      */
-    @NotNull
-    private static String normalized(@NotNull final String text) {
-        final StringBuilder result = new StringBuilder(text.length());
-        text.codePoints().filter(Character::isLetterOrDigit)
-                .forEach(point -> result.appendCodePoint(Character.toLowerCase(point)));
-        return result.toString();
+    private static boolean isComputed(@Nullable final XiniValue value) {
+        final Deque<XiniValue> open = new ArrayDeque<>();
+        if (value != null) {
+            open.add(value);
+        }
+        while (!open.isEmpty()) {
+            final XiniValue current = SecretPayloads.unmask(open.pop());
+            if (current instanceof XiniValue.Script) {
+                return true;
+            }
+            if (current instanceof final XiniValue.ListValue list) {
+                list.elements().forEach(open::add);
+            } else if (current instanceof final XiniValue.MapValue map) {
+                map.entries().values().forEach(open::add);
+            }
+        }
+        return false;
     }
 
     /**
@@ -231,12 +279,15 @@ public final class DocumentationCheck {
      * @param modules module names
      * @param targets per file, the name of the declaration that starts at an offset
      * @param secrets per secret key path, its values as letters and digits in lower case
+     * @param candidates every name of the load in sorted order, filled when the first close name is asked for
+     * @param suggestions per name asked for, the closest candidate or an empty string
      * @author Erik Pförtner
      * @since 0.2.0
      */
     private record Names(@NotNull Set<String> keys, @NotNull Set<String> sections, @NotNull Set<String> modules,
                          @NotNull Map<SourceId, Map<Integer, Target>> targets,
-                         @NotNull Map<String, Set<String>> secrets) {
+                         @NotNull Map<String, Set<String>> secrets,
+                         @NotNull List<String> candidates, @NotNull Map<String, String> suggestions) {
 
         /**
          * Collects the names of one load.
@@ -254,7 +305,7 @@ public final class DocumentationCheck {
                 documents.put(document.image().resource(), document);
             }
             final Names names = new Names(new HashSet<>(), new HashSet<>(), new HashSet<>(), new HashMap<>(),
-                    new LinkedHashMap<>());
+                    new LinkedHashMap<>(), new ArrayList<>(), new HashMap<>());
             for (final XiniFile file : snapshot.files()) {
                 if (file.module() != null) {
                     names.modules().add(file.module());
@@ -266,7 +317,7 @@ public final class DocumentationCheck {
                 final XiniDocument document = documents.get(section.resource());
                 if (document != null) {
                     final Map<Integer, Target> starts = names.targets().computeIfAbsent(document.unit().id(),
-                            unused -> new HashMap<>());
+                            _ -> new HashMap<>());
                     starts.putIfAbsent(section.span().range().start(), new Target(path, true));
                     starts.putIfAbsent(section.pathSpan().range().start(), new Target(path, true));
                 }
@@ -282,45 +333,82 @@ public final class DocumentationCheck {
                         continue;
                     }
                     final Map<Integer, Target> starts = names.targets().computeIfAbsent(document.unit().id(),
-                            unused -> new HashMap<>());
+                            _ -> new HashMap<>());
                     starts.putIfAbsent(declaration.span().range().start(), new Target(path, true));
                     starts.putIfAbsent(declaration.keySpan().range().start(), new Target(path, true));
-                    if (entry.isSecret()) {
-                        names.secret(path, document, declaration.valueSpan());
+                    if (entry.isSecret() && !isComputed(declaration.value())) {
+                        names.secret(path, document, declaration.valueSpan(), declaration.value());
                     }
-                }
-                if (entry.isSecret() && SecretPayloads.unmask(entry.value()) instanceof final XiniValue.Text text) {
-                    names.secret(path, text.value());
                 }
             }
             return names;
         }
 
         /**
-         * Records the written value of a secret key.
+         * Records the value of one definition of a secret key, as written and as read.
+         *
+         * <p>A value shorter than four Unicode scalar values is not compared. A reference to a symbol is compared as
+         * read only, as the file writes the symbol's name in its place.
          *
          * @param path key path
          * @param document file of the declaration
-         * @param value span of the value, or {@code null} when the key has none
+         * @param span span of the value, or {@code null} when the key has none
+         * @param value the value as read, or {@code null}
          */
         private void secret(@NotNull final String path, @NotNull final XiniDocument document,
-                            @Nullable final Span value) {
-            if (value != null && value.range().end() <= document.text().length()) {
-                this.secret(path, document.text().substring(value.range().start(), value.range().end()));
+                            @Nullable final Span span, @Nullable final XiniValue value) {
+            final String written = span == null || span.range().end() > document.text().length() ? ""
+                    : document.text().substring(span.range().start(), span.range().end());
+            final String read = value != null && SecretPayloads.unmask(value) instanceof final XiniValue.Text text
+                    ? text.value() : null;
+            final String measured = read != null ? read : written;
+            if (measured.codePointCount(0, measured.length()) < MIN_SECRET) {
+                return;
+            }
+            if (!written.startsWith("${")) {
+                this.add(path, written);
+            }
+            if (read != null) {
+                this.add(path, read);
             }
         }
 
         /**
-         * Records one value of a secret key when it is long enough to compare.
+         * Records one spelling of a secret value, unless it holds no letter and no digit.
          *
          * @param path key path
-         * @param value the value
+         * @param value the spelling
          */
-        private void secret(@NotNull final String path, @NotNull final String value) {
-            final String letters = normalized(value);
-            if (letters.codePointCount(0, letters.length()) >= MIN_SECRET) {
-                this.secrets.computeIfAbsent(path, unused -> new HashSet<>()).add(letters);
+        private void add(@NotNull final String path, @NotNull final String value) {
+            final String letters = SecretMatcher.normalized(value);
+            if (!letters.isEmpty()) {
+                this.secrets.computeIfAbsent(path, _ -> new HashSet<>()).add(letters);
             }
+        }
+
+        /**
+         * Finds the key path, section or module closest to a name, for the first names asked for.
+         *
+         * @param name the name
+         * @return the closest name, or {@code null}
+         */
+        @Nullable
+        String close(@NotNull final String name) {
+            String found = this.suggestions.get(name);
+            if (found == null) {
+                if (this.suggestions.size() >= MAX_SUGGESTIONS) {
+                    return null;
+                }
+                if (this.candidates.isEmpty()) {
+                    final Set<String> all = new TreeSet<>(this.keys);
+                    all.addAll(this.sections);
+                    all.addAll(this.modules);
+                    this.candidates.addAll(all);
+                }
+                found = Objects.requireNonNullElse(EditDistance.bestMatch(name, this.candidates), "");
+                this.suggestions.put(name, found);
+            }
+            return found.isEmpty() ? null : found;
         }
     }
 
@@ -356,6 +444,12 @@ public final class DocumentationCheck {
         private final Names names;
 
         /**
+         * Finds the secret values of the load.
+         */
+        @NotNull
+        private final SecretMatcher secrets;
+
+        /**
          * Receives the findings.
          */
         @NotNull
@@ -372,13 +466,16 @@ public final class DocumentationCheck {
          *
          * @param document the file
          * @param names names of the load
+         * @param secrets finds the secret values of the load
          * @param diagnostics receives the findings
          * @param cancellation cooperative token
          */
         FileCheck(@NotNull final XiniDocument document, @NotNull final Names names,
-                  @NotNull final Diagnostics diagnostics, @NotNull final Cancellation cancellation) {
+                  @NotNull final SecretMatcher secrets, @NotNull final Diagnostics diagnostics,
+                  @NotNull final Cancellation cancellation) {
             this.document = document;
             this.names = names;
+            this.secrets = secrets;
             this.diagnostics = diagnostics;
             this.cancellation = cancellation;
         }
@@ -522,7 +619,7 @@ public final class DocumentationCheck {
                         }
                     }
                     case "author" -> this.author(span, tag.text(), authors);
-                    case "see" -> this.see(span, first);
+                    case "see" -> this.see(span, tag.text());
                     default -> {
                         // every known tag has a case above
                     }
@@ -550,20 +647,32 @@ public final class DocumentationCheck {
         }
 
         /**
-         * Checks the target of one {@code @see} tag.
+         * Checks the target of one {@code @see} tag. The target may stand in brackets or be written as a link.
          *
          * @param span the tag line
-         * @param first first word of its text
+         * @param text text behind the tag name
          */
-        private void see(@NotNull final Span span, @NotNull final String first) {
+        private void see(@NotNull final Span span, @NotNull final String text) {
+            final String stripped = text.strip();
+            final Matcher link = LINK.matcher(stripped);
+            String first = firstWord(stripped);
+            if (link.lookingAt()) {
+                if (link.group(2) != null) {
+                    this.destination(span, link.group(2));
+                    return;
+                }
+                final String reference = link.group(3);
+                first = reference == null || reference.isEmpty() ? link.group(1) : reference;
+            }
+            first = stripAngles(first);
             if (first.isEmpty() || ADDRESS.matcher(first).matches()) {
                 return;
             }
             final String target = stripTicks(first);
             if (TARGET.matcher(target).matches()) {
-                this.resolve(span, target);
+                this.resolve(span, target, false);
             } else {
-                this.broken(span, target, null);
+                this.broken(span, target, null, true);
             }
         }
 
@@ -578,8 +687,7 @@ public final class DocumentationCheck {
             }
             final int firstTag = comment.tags().getFirst().range().start();
             for (final FileDocs.Line line : comment.lines()) {
-                final String stripped = line.text().stripLeading();
-                if (line.start() > firstTag && (stripped.startsWith("```") || stripped.startsWith("~~~"))) {
+                if (line.start() > firstTag && line.code()) {
                     final LibraryDoc.Tag owner = owner(comment.tags(), line.start());
                     this.diagnostics.emit(Diagnostic.builder(XiniDocCodes.INVALID_TAG,
                                     XiniDocCodes.INVALID_TAG.message(Arg.code("tag", "@" + (owner == null ? "see"
@@ -652,66 +760,180 @@ public final class DocumentationCheck {
         /**
          * Checks the links of one comment.
          *
+         * <p>A line in a code block or indented as code, a tag line and a definition hold no link. What else refers
+         * to nothing follows {@link de.splatgames.aether.xini.syntax.lex.DocLineNames}, by which editors colour the
+         * names: code spans, escaped brackets, addresses in angle brackets and task boxes. Addresses in the text and
+         * images refer to nothing as well.
+         *
          * @param comment the comment
          * @param target the declaration it documents
          */
         private void links(@NotNull final FileDocs.Comment comment, @NotNull final Target target) {
-            int count = 0;
-            boolean fenced = false;
+            final Set<String> defined = new HashSet<>();
             for (final FileDocs.Line line : comment.lines()) {
-                this.cancellation.checkCancelled();
-                final String stripped = line.text().stripLeading();
-                if (stripped.startsWith("```") || stripped.startsWith("~~~")) {
-                    fenced = !fenced;
-                    continue;
-                }
-                if (fenced || stripped.startsWith("@")) {
-                    continue;
-                }
-                final String text = maskCode(line.text());
-                final Matcher matcher = LINK.matcher(text);
-                while (matcher.find()) {
-                    if (count++ >= MAX_LINKS) {
-                        this.limit(comment, target, "256 links");
-                        return;
-                    }
-                    final Span span = this.span(TextRange.of(line.start() + matcher.start(),
-                            line.start() + matcher.end()));
-                    this.link(matcher, text, span);
+                final Matcher definition = DEFINITION.matcher(line.text());
+                if (!line.code() && definition.matches()) {
+                    defined.add(label(definition.group(1)));
                 }
             }
+            int count = 0;
+            for (final FileDocs.Line line : comment.lines()) {
+                this.cancellation.checkCancelled();
+                final String text = line.text();
+                if (line.code() || INDENTED.matcher(text).matches() || text.stripLeading().startsWith("@")
+                        || DEFINITION.matcher(text).matches()) {
+                    continue;
+                }
+                final Set<Integer> lonely = new HashSet<>();
+                final Matcher link = LINK.matcher(text);
+                final Matcher scheme = SCHEME.matcher(text);
+                int index = 0;
+                while (index < text.length()) {
+                    final char unit = text.charAt(index);
+                    if (unit == '\\') {
+                        index += 2;
+                    } else if (unit == '`') {
+                        index = behindCode(text, index, lonely);
+                    } else if (unit == '<') {
+                        index = scheme.region(index + 1, text.length()).lookingAt()
+                                ? behindAddress(text, index) : index + 1;
+                    } else if (unit == '!' && text.startsWith("[", index + 1)) {
+                        index = link.region(index + 1, text.length()).lookingAt() ? link.end() : index + 2;
+                    } else if (unit == '[' && link.region(index, text.length()).lookingAt()) {
+                        if (count++ >= MAX_LINKS) {
+                            this.limit(comment, target, "256 links");
+                            return;
+                        }
+                        this.link(link, text, defined,
+                                this.span(TextRange.of(line.start() + link.start(), line.start() + link.end())));
+                        index = link.end();
+                    } else if (scheme.region(index, text.length()).lookingAt()) {
+                        index = behindAddress(text, index);
+                    } else {
+                        index++;
+                    }
+                }
+            }
+        }
+
+        /**
+         * Passes an address up to the next blank, or up to the {@code >} that closes it.
+         *
+         * @param text the line
+         * @param start offset of the address or of its {@code <}
+         * @return offset behind it
+         */
+        private static int behindAddress(@NotNull final String text, final int start) {
+            int end = start + 1;
+            while (end < text.length() && !Character.isWhitespace(text.charAt(end)) && text.charAt(end) != '<'
+                    && text.charAt(end) != '>') {
+                end++;
+            }
+            return end < text.length() && text.charAt(end) == '>' ? end + 1 : end;
+        }
+
+        /**
+         * Passes the code span that begins at a run of backticks, or the run when no run of the same length follows.
+         *
+         * @param text the line
+         * @param start offset of the run
+         * @param lonely lengths of runs that have no partner in the rest of the line
+         * @return offset behind the span or the run
+         */
+        private static int behindCode(@NotNull final String text, final int start,
+                                      @NotNull final Set<Integer> lonely) {
+            final int open = runEnd(text, start);
+            final int length = open - start;
+            if (lonely.contains(length)) {
+                return open;
+            }
+            int at = text.indexOf('`', open);
+            while (at >= 0) {
+                final int end = runEnd(text, at);
+                if (end - at == length) {
+                    return end;
+                }
+                at = text.indexOf('`', end);
+            }
+            lonely.add(length);
+            return open;
+        }
+
+        /**
+         * Finds the end of a run of backticks.
+         *
+         * @param text the line
+         * @param start offset of its first backtick
+         * @return offset behind its last backtick
+         */
+        private static int runEnd(@NotNull final String text, final int start) {
+            int end = start;
+            while (end < text.length() && text.charAt(end) == '`') {
+                end++;
+            }
+            return end;
+        }
+
+        /**
+         * Folds a label as CommonMark compares labels.
+         *
+         * @param label the label
+         * @return the label in lower case with single blanks
+         */
+        @NotNull
+        private static String label(@NotNull final String label) {
+            return label.strip().replaceAll("[ \\t]++", " ").toLowerCase(Locale.ROOT);
         }
 
         /**
          * Checks one bracketed label and what follows it.
          *
          * @param matcher matcher at the label
-         * @param text the line with its code spans masked
+         * @param text the line
+         * @param defined labels of the link reference definitions of the comment
          * @param span the label in the file
          */
-        private void link(@NotNull final Matcher matcher, @NotNull final String text, @NotNull final Span span) {
-            final String label = matcher.group(1);
+        private void link(@NotNull final Matcher matcher, @NotNull final String text,
+                          @NotNull final Set<String> defined, @NotNull final Span span) {
+            final String written = matcher.group(1);
             final String destination = matcher.group(2);
             final String reference = matcher.group(3);
             if (destination != null) {
-                if (destination.isEmpty() || ADDRESS.matcher(destination).matches()) {
+                this.destination(span, destination);
+                return;
+            }
+            if (reference == null && matcher.end() < text.length()) {
+                final char next = text.charAt(matcher.end());
+                if (next == '(' || next == '[' || (next == ':' && text.substring(0, matcher.start()).isBlank())) {
                     return;
                 }
-                final String target = stripTicks(destination);
-                if (TARGET.matcher(target).matches()) {
-                    this.resolve(span, target);
-                } else {
-                    this.broken(span, destination, null);
-                }
+            }
+            final String named = reference == null || reference.isEmpty() ? written : reference;
+            if (defined.contains(label(named))) {
                 return;
             }
-            if (reference == null && matcher.end() < text.length() && text.charAt(matcher.end()) == ':'
-                    && text.substring(0, matcher.start()).isBlank()) {
-                return;
-            }
-            final String target = stripTicks(reference == null || reference.isEmpty() ? label : reference);
+            final String target = stripTicks(named);
             if (TARGET.matcher(target).matches() && !isTaskBox(text, matcher.start(), target)) {
-                this.resolve(span, target);
+                this.resolve(span, target, false);
+            }
+        }
+
+        /**
+         * Checks the destination of a link, which is an address or a doc target.
+         *
+         * @param span the link
+         * @param written the destination as written
+         */
+        private void destination(@NotNull final Span span, @NotNull final String written) {
+            final String destination = stripAngles(written);
+            if (destination.isEmpty() || ADDRESS.matcher(destination).matches()) {
+                return;
+            }
+            final String target = stripTicks(destination);
+            if (TARGET.matcher(target).matches()) {
+                this.resolve(span, target, true);
+            } else {
+                this.broken(span, destination, null, true);
             }
         }
 
@@ -720,8 +942,9 @@ public final class DocumentationCheck {
          *
          * @param span the link
          * @param target the target
+         * @param destination whether the target stands as the destination of a link
          */
-        private void resolve(@NotNull final Span span, @NotNull final String target) {
+        private void resolve(@NotNull final Span span, @NotNull final String target, final boolean destination) {
             final Matcher matcher = TARGET.matcher(target);
             if (!matcher.matches()) {
                 return;
@@ -745,13 +968,13 @@ public final class DocumentationCheck {
             }
             if (kind != null) {
                 if (!kinds.contains(kind)) {
-                    this.broken(span, target, this.close(name));
+                    this.broken(span, target, this.names.close(name), destination);
                 }
                 return;
             }
             if (kinds.isEmpty()) {
                 if (name.indexOf('.') >= 0) {
-                    this.broken(span, target, this.close(name));
+                    this.broken(span, target, this.names.close(name), destination);
                 }
                 return;
             }
@@ -768,87 +991,41 @@ public final class DocumentationCheck {
         }
 
         /**
-         * Finds the key path, section or module closest to a name.
-         *
-         * @param name the name
-         * @return the closest name, or {@code null}
-         */
-        @Nullable
-        private String close(@NotNull final String name) {
-            final Set<String> candidates = new HashSet<>(this.names.keys());
-            candidates.addAll(this.names.sections());
-            candidates.addAll(this.names.modules());
-            return EditDistance.bestMatch(name, candidates.stream().sorted().toList());
-        }
-
-        /**
          * Reports a link that resolves to nothing.
          *
          * @param span the link
          * @param target what it names
-         * @param close the closest name, or {@code null} for a destination that is no target
+         * @param close the closest name, or {@code null}
+         * @param destination whether the target stands as a destination, where an address could stand too
          */
-        private void broken(@NotNull final Span span, @NotNull final String target, @Nullable final String close) {
-            final boolean destination = !TARGET.matcher(stripTicks(target)).matches();
-            if (!destination && close == null) {
-                this.diagnostics.emit(Diagnostic.builder(XiniDocCodes.BROKEN_LINK,
-                        XiniDocCodes.BROKEN_LINK.message(Arg.code("target", ModelReports.bounded(target))))
-                        .primary(span, null).build());
-                return;
-            }
-            this.diagnostics.emit(Diagnostic.builder(XiniDocCodes.BROKEN_LINK,
+        private void broken(@NotNull final Span span, @NotNull final String target, @Nullable final String close,
+                            final boolean destination) {
+            Diagnostic.Builder builder = Diagnostic.builder(XiniDocCodes.BROKEN_LINK,
                             XiniDocCodes.BROKEN_LINK.message(Arg.code("target", ModelReports.bounded(target))))
-                    .primary(span, null)
-                    .help(destination ? "a link goes to a declaration or to an `https`, `http` or `mailto` URL"
-                            : "did you mean `" + ModelReports.bounded(Objects.requireNonNull(close)) + "`?")
-                    .build());
+                    .primary(span, null);
+            if (close != null) {
+                builder = builder.help("did you mean `" + ModelReports.bounded(close) + "`?");
+            } else if (destination) {
+                builder = builder.help("a link goes to a declaration or to an `https`, `http` or `mailto` URL");
+            }
+            this.diagnostics.emit(builder.build());
         }
 
         /**
-         * Reports the value of a secret key in one comment, once per key.
+         * Reports the value of a secret key in one comment, once per key, at the line where it begins.
          *
          * @param comment the comment
          */
         private void secrets(@NotNull final FileDocs.Comment comment) {
-            if (this.names.secrets().isEmpty() || comment.lines().isEmpty()) {
+            if (this.secrets.isEmpty() || comment.lines().isEmpty()) {
                 return;
             }
-            final StringBuilder joined = new StringBuilder();
-            for (final FileDocs.Line line : comment.lines()) {
-                joined.append(normalized(line.text()));
-            }
-            final String all = joined.toString();
-            for (final Map.Entry<String, Set<String>> secret : this.names.secrets().entrySet()) {
-                this.cancellation.checkCancelled();
-                for (final String value : secret.getValue()) {
-                    if (all.contains(value)) {
-                        this.diagnostics.emit(Diagnostic.builder(XiniDocCodes.SECRET_IN_DOC,
-                                        XiniDocCodes.SECRET_IN_DOC.message(Arg.code("path",
-                                                ModelReports.bounded(secret.getKey()))))
-                                .primary(this.lineSpan(this.lineWith(comment, value)), null)
-                                .help("remove the value; documentation shows a secret as `***`")
-                                .build());
-                        break;
-                    }
-                }
-            }
-        }
-
-        /**
-         * Finds the line that holds a normalized value, or the first line when the value spans lines.
-         *
-         * @param comment the comment
-         * @param value letters and digits of the value
-         * @return the line
-         */
-        @NotNull
-        private FileDocs.Line lineWith(@NotNull final FileDocs.Comment comment, @NotNull final String value) {
-            for (final FileDocs.Line line : comment.lines()) {
-                if (normalized(line.text()).contains(value)) {
-                    return line;
-                }
-            }
-            return comment.lines().getFirst();
+            this.secrets.find(comment.lines(), this.cancellation).forEach((path, line) ->
+                    this.diagnostics.emit(Diagnostic.builder(XiniDocCodes.SECRET_IN_DOC,
+                                    XiniDocCodes.SECRET_IN_DOC.message(Arg.code("path", ModelReports.bounded(path))))
+                            .primary(this.lineSpan(line), null)
+                            .help("remove the value; documentation shows a secret as `***`")
+                            .build()));
         }
 
         /**
@@ -1000,6 +1177,18 @@ public final class DocumentationCheck {
         }
 
         /**
+         * Removes one pair of angle brackets around a destination.
+         *
+         * @param destination the destination
+         * @return the destination without them
+         */
+        @NotNull
+        private static String stripAngles(@NotNull final String destination) {
+            return destination.length() > 1 && destination.startsWith("<") && destination.endsWith(">")
+                    ? destination.substring(1, destination.length() - 1) : destination;
+        }
+
+        /**
          * Tells whether a label is the box of a task list item, as {@code - [x]}.
          *
          * @param text the line
@@ -1009,44 +1198,7 @@ public final class DocumentationCheck {
          */
         private static boolean isTaskBox(@NotNull final String text, final int start, @NotNull final String label) {
             return ("x".equals(label) || "X".equals(label))
-                    && text.substring(0, start).strip().matches("[-*+]|[0-9]{1,9}[.)]");
-        }
-
-        /**
-         * Blanks code spans out of a line, except a code span that is a whole bracketed label.
-         *
-         * @param line the line
-         * @return the line with the same length
-         */
-        @NotNull
-        private static String maskCode(@NotNull final String line) {
-            final char[] chars = line.toCharArray();
-            int index = 0;
-            while (index < chars.length) {
-                if (chars[index] != '`') {
-                    index++;
-                    continue;
-                }
-                int ticks = index;
-                while (ticks < chars.length && chars[ticks] == '`') {
-                    ticks++;
-                }
-                final String run = line.substring(index, ticks);
-                final int close = line.indexOf(run, ticks);
-                if (close < 0) {
-                    index = ticks;
-                    continue;
-                }
-                final int end = close + run.length();
-                final boolean label = index > 0 && chars[index - 1] == '[' && end < chars.length && chars[end] == ']';
-                if (!label) {
-                    for (int blank = index; blank < end; blank++) {
-                        chars[blank] = ' ';
-                    }
-                }
-                index = end;
-            }
-            return new String(chars);
+                    && TASK_PREFIX.matcher(text.substring(0, start)).matches();
         }
     }
 }

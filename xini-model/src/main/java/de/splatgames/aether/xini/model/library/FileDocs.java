@@ -201,8 +201,9 @@ public final class FileDocs {
     private static Comment comment(@NotNull final List<LibraryDocReader.Line> lines,
                                    @Nullable final SyntaxToken target) {
         final List<Line> shown = new ArrayList<>(lines.size());
+        final Set<Integer> code = LibraryDocReader.codeLines(lines);
         for (final LibraryDocReader.Line line : lines) {
-            shown.add(new Line(line.text(), line.start()));
+            shown.add(new Line(line.text(), line.start(), code.contains(line.start())));
         }
         return new Comment(LibraryDocReader.read(lines), shown, LibraryDocReader.scan(lines), target);
     }
@@ -297,11 +298,12 @@ public final class FileDocs {
      *
      * @param text the line without its mark and the one blank behind it
      * @param start offset of {@code text} in the file
+     * @param code whether the line belongs to a fenced code block, as a fence or inside one
      * @author Erik Pförtner
      * @since 0.2.0
      */
     @ApiStatus.Internal
-    public record Line(@NotNull String text, int start) {
+    public record Line(@NotNull String text, int start, boolean code) {
 
         /**
          * Rejects a missing text.
