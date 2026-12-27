@@ -114,10 +114,14 @@ guiding word at the same time; nothing changes for it here.
 
 ### The help after `.`
 
-When a word that is not a valid name follows `.` in a path that starts at `self`, `super`, `root` or a module path,
-the error gains the help "write the quoted segment `self."on"`", with the path as written. This applies to all three
-classes, `self.type` included. The help is added in every language version, because it only explains an error that
-already exists.
+When a word that is not a valid name follows `.` at the end of a plain dotted path, the error gains the help
+`write self."on"`, with the path as written. The parser does not know yet whether the path starts at a key or at a
+local, so every receiver made of plain words joined by dots gets the help. A receiver with a quoted or computed
+segment, a number, `true` or `false`, or a path written with `::` gets the general help "write a different name, or a
+quoted segment for a key". This applies to all three
+classes, `self.type` included: a core word keeps `XINI2100`, a reserved word `XINI2105`, and a guiding word keeps its
+own help and gains this one as a second. The help is added in every language version, because it only explains an
+error that already exists.
 
 Field names of user structs are not affected: `struct P { on: int }` stays `XINI2105`. A struct field is a script
 name, not a key, and its author can choose another one.
@@ -224,12 +228,13 @@ notes list. `INI-1` is untouched: an INI-level file has no scripts and no direct
 |---|---|
 | `script/parsing/reserved-words.diagnostics.corpus` | changed rows as listed under Compatibility |
 | `script/parsing/guiding-words` | `async`, `await`, `try`, `catch`, `throw`, `yield` as a name are `XINI2106` with their helps, in `#xini 1` and `#xini 1.1` |
-| `script/parsing/reserved-claimed` | each claimed word stays `XINI2105` |
+| `script/parsing/reserved-words.diagnostics.corpus` | each claimed word, and `priv`, `crate` and `static`, stays `XINI2105` in `#xini 1` |
 | `script/access/quoted-segment-help` | `self.on`, `self.type`, `self.class` give their code plus the help naming `self."on"` |
 | `script/access/quoted-segment` | `self."on"` and `root.relay."type"` read the keys |
 | `preprocess/elifdef` | `#elifdef` and `#elifndef` select the right branch at 1.1; in a `#xini 1` file they are `XINI0221` with the version help |
 | `header/catalogue/reserved-help-pragma`, `reserved-help-once` | changed to `XINI0242` with the unchanged help |
-| `script/parsing/as-cast` | `1 as long` stays `XINI2107`; `use a::B as C;` loads |
+| `script/parsing/special-forms.diagnostics.corpus` (`as-cast`) | `1 as long` stays `XINI2107` |
+| `script/quantity/types/files/use-renamed` | `use app.game::Ticks as GT;` loads |
 
 ## Alternatives
 

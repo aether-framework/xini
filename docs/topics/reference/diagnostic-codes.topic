@@ -47,6 +47,7 @@
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0221"><code>XINI0221</code></a></td><td>Error</td><td>reserved directive name</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0230"><code>XINI0230</code></a></td><td>Warning</td><td>comment that looks like a directive</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0240"><code>XINI0240</code></a></td><td>Error</td><td>unknown script mode</td><td><a href="syntax-diagnostics.topic"/></td></tr>
+            <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0242"><code>XINI0242</code></a></td><td>Error</td><td>directive that XINI does not have</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI1000"><code>XINI1000</code></a></td><td>Error</td><td>string is not closed</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI1001"><code>XINI1001</code></a></td><td>Error</td><td>unknown escape sequence</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI1003"><code>XINI1003</code></a></td><td>Error</td><td>text block is not closed</td><td><a href="syntax-diagnostics.topic"/></td></tr>

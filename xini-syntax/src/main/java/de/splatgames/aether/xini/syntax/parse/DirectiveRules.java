@@ -465,6 +465,9 @@ final class DirectiveRules extends ParserBase<XiniKind> {
     /**
      * Reports a reserved directive with its name-specific help.
      *
+     * <p>{@code #pragma} and {@code #once} are reported as directives that XINI does not have, because no language
+     * version gives them a function; the other names are reserved for a later version.
+     *
      * @param keyword reserved keyword
      * @param span keyword span
      */
@@ -479,6 +482,15 @@ final class DirectiveRules extends ParserBase<XiniKind> {
             case KW_PRAGMA, KW_ONCE -> "every file is loaded once per load graph; no guard is needed";
             default -> "reserved for a later language version";
         };
+        if (keyword == XiniKind.KW_PRAGMA || keyword == XiniKind.KW_ONCE) {
+            this.line.report(Diagnostic.builder(XiniDirectiveCodes.NOT_A_XINI_DIRECTIVE,
+                            XiniDirectiveCodes.NOT_A_XINI_DIRECTIVE.message(
+                                    Arg.code("name", keyword.spec().fixedText())))
+                    .label(Label.primary(span))
+                    .help(help)
+                    .build());
+            return;
+        }
         final Diagnostic diagnostic = Diagnostic.builder(XiniDirectiveCodes.RESERVED_DIRECTIVE,
                         lifecycle
                                 ? Message.format(LIFECYCLE_RESERVED, Arg.code("name", keyword.spec().fixedText()))

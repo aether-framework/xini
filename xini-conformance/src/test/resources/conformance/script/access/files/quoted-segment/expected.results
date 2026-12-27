@@ -1,0 +1,3 @@
+relay.a = int 1
+relay.b = int 2
+relay.c = int 3

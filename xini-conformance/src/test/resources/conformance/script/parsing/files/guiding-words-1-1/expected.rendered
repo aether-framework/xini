@@ -1,0 +1,49 @@
+error[XINI2106]: async is not part of XINI script
+ --> mem:/input.xini:3:12
+  |
+3 | a = ${ let async = 1; 0 }
+  |            ^^^^^
+  |
+  | = help: scripts run synchronously inside a read; there is nothing to wait for
+
+error[XINI2106]: await is not part of XINI script
+ --> mem:/input.xini:4:12
+  |
+4 | b = ${ let await = 1; 0 }
+  |            ^^^^^
+  |
+  | = help: scripts run synchronously inside a read; there is nothing to wait for
+
+error[XINI2106]: try is not part of XINI script
+ --> mem:/input.xini:5:12
+  |
+5 | c = ${ let try = 1; 0 }
+  |            ^^^
+  |
+  | = help: errors are values: `?` passes an `Err` on, `match` handles it
+
+error[XINI2106]: catch is not part of XINI script
+ --> mem:/input.xini:6:12
+  |
+6 | d = ${ let catch = 1; 0 }
+  |            ^^^^^
+  |
+  | = help: a trap cannot be caught; return `Err(e)` and match on the `Result`
+
+error[XINI2106]: throw is not part of XINI script
+ --> mem:/input.xini:7:12
+  |
+7 | e = ${ let throw = 1; 0 }
+  |            ^^^^^
+  |
+  | = help: return `Err(e)`; a check fails by returning `false`
+
+error[XINI2106]: yield is not part of XINI script
+ --> mem:/input.xini:8:12
+  |
+8 | f = ${ let yield = 1; 0 }
+  |            ^^^^^
+  |
+  | = help: build a `List` and return it
+
+error: aborting due to 6 previous errors

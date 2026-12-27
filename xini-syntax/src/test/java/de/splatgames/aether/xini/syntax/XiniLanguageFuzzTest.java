@@ -158,7 +158,7 @@ final class XiniLanguageFuzzTest {
         assertXiniSeed("misplaced-include", "key=value\n#include 'p'\n", "XINI0210@10..18");
         assertXiniSeed("repeated-module", "#module A\n#module A\n", "XINI0212@10..17");
         assertXiniSeed("malformed-include", "#include key\n", "XINI0220@9..12");
-        assertXiniSeed("reserved-pragma", "#pragma\n", "XINI0221@0..7");
+        assertXiniSeed("reserved-pragma", "#pragma\n", "XINI0242@0..7");
         assertXiniSeed("scripts-unknown", "#scripts key\n", "XINI0240@9..12");
         assertXiniSeed("conditional-late-branch", "#if A\n#else\n#elif A\n#endif", "XINI1711@12..17");
         assertXiniSeed("conditional-nested", "#if A\n#if A\n[s]\n#endif\n", "CONDITIONAL_GROUP@", "XINI1712@0..3");
@@ -455,7 +455,7 @@ final class XiniLanguageFuzzTest {
      * @return whether the code is emitted by directive parser rules
      */
     private static boolean isParserDirectiveCode(@NotNull final String code) {
-        return Set.of("XINI0003", "XINI0210", "XINI0211", "XINI0212", "XINI0220", "XINI0221", "XINI0240",
+        return Set.of("XINI0003", "XINI0210", "XINI0211", "XINI0212", "XINI0220", "XINI0221", "XINI0240", "XINI0242",
                 "XINI1710", "XINI1711", "XINI1713", "XINI1714", "XINI1720", "XINI1725").contains(code);
     }
 

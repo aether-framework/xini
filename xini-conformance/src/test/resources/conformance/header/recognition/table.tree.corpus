@@ -949,7 +949,7 @@ FILE@0..30
       PLAIN_VALUE@29..30
         BARE_VALUE@29..30 "1"
   EOF@30..30 ""
-error[XINI0221]@8..15: `#pragma` is reserved and has no function in language version 1
+error[XINI0242]@8..15: `#pragma` is not a XINI directive
 ===
 row-28
 :error

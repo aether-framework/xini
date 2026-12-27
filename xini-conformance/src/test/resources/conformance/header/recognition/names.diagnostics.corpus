@@ -939,7 +939,7 @@ pragma-paren
 [s]
 k = 1
 ---
-error XINI0221 2:1
+error XINI0242 2:1
 ===
 pragma-line-end
 :error
@@ -949,7 +949,7 @@ pragma-line-end
 [s]
 k = 1
 ---
-error XINI0221 2:1
+error XINI0242 2:1
 ===
 pragma-following-letter
 :ok
@@ -986,7 +986,7 @@ once-paren
 [s]
 k = 1
 ---
-error XINI0221 2:1
+error XINI0242 2:1
 ===
 once-line-end
 :error
@@ -996,7 +996,7 @@ once-line-end
 [s]
 k = 1
 ---
-error XINI0221 2:1
+error XINI0242 2:1
 ===
 once-following-letter
 :ok
