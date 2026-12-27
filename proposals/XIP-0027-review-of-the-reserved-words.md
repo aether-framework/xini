@@ -178,8 +178,6 @@ Code and the lexer of the IntelliJ plugin read the word lists of the version a f
 
 ### Diagnostics
 
-The number is provisional; another proposal may take it first.
-
 | Code | Severity | Message | Help |
 |---|---|---|---|
 | `XINI0242` | error | `{name}` is not a XINI directive | per directive, as in the table above |
@@ -272,4 +270,4 @@ None. The questions of the draft are settled:
 - **`on` as a contextual word.** Follow XIP-0022, which claims `on` for `on change` and makes it contextual, because
   `on` is a common key name.
 - **`yield` for generators later.** Guiding; a later proposal that wants generators may claim it, as the rule allows.
-- **Code number.** `XINI0242`; a number taken when this is built moves to the next free one of the directive block.
+- **Code number.** `XINI0242`.

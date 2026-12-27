@@ -139,12 +139,12 @@ Each row is specified in detail below.
 
 At the start of a line in the header, a `#` offers each directive that the file's level may use in this release:
 `#xini`, `#module`, `#include`, `#include?`, `#scripts`, `#define`, `#undef`, the conditional directives `#if`,
-`#ifdef`, `#ifndef`, `#elif`, `#elifdef`, `#elifndef`, `#else`, `#endif`, the diagnostics `#error` and `#warning`,
-and `#region` and `#endregion`. A directive that the lexer knows but this release reserves (`#open`, `#pragma`,
-`#once`, `#require`, `#schema`, `#strict`, `#feature`, `#preview`, `#unsafe` today) is not offered. A reserved
-directive becomes an item in the release in which its proposal is built. After the header, only the directives that
-may stand in the body are offered. `#module` and `#scripts` are not offered once another line of the file has them.
-An INI-level file gets no directive items.
+`#ifdef`, `#ifndef`, `#elif`, `#else`, `#endif`, the diagnostics `#error` and `#warning`, and `#region` and
+`#endregion`. A directive that the lexer knows but this release reserves (`#open`, `#pragma`, `#once`, `#require`,
+`#schema`, `#strict`, `#feature`, `#preview`, `#unsafe`, `#elifdef`, `#elifndef` today) is not offered. A reserved
+directive becomes an item in the release in which its proposal is built. After the header, only the directives that may
+stand in the body are offered. `#module` and `#scripts` are not offered once another line of the file has them. An
+INI-level file gets no directive items.
 
 Each item carries the directive's one-line summary as detail. `#xini` is offered only on line 1. `#` is no trigger
 character: it starts a comment as often as a directive, and a client that opened a list behind every `#` would take

@@ -32,8 +32,8 @@ Today the form is defined and checked, but parts of the process exist only as pr
 - The rules live in `proposals/README.md` and are enforced by `build-config/proposals/check-proposals.py`. Before
   this proposal nothing ran the check automatically: it is not part of the Maven gate.
 - Several proposals add diagnostic codes in the same blocks at the same time (`XINI7100`-`7199` alone is claimed by
-  XIP-0001, XIP-0002, XIP-0005 and XIP-0041). Each says its numbers are provisional; no rule says when a number
-  becomes final or which proposal wins.
+  XIP-0001, XIP-0003 and XIP-0005). Drafts say their numbers are provisional; no rule says when a number becomes
+  final or which proposal wins.
 - The `Issues` header field reads `none yet` everywhere. The step from a proposal to an issue that people outside can
   comment on is not described, although the proposals are public with the repository since the first release.
 - The owner may build a proposal tool of his own later. The folder is the interim, and nothing says what a tool must
@@ -131,7 +131,7 @@ would duplicate it.
 ### Diagnostic code numbers (new)
 
 A proposal that adds diagnostics gives each a number in the block that the project's code table assigns to its
-topic, and says that the numbers are provisional.
+topic. While it is a draft, it says that the numbers are provisional.
 
 - A number stays provisional while the proposal is `Draft` or `Review`. Two drafts may claim the same number.
 - When the owner accepts a proposal, its numbers are checked against the codes declared in the sources and against

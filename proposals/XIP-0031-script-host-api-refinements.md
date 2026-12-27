@@ -209,8 +209,6 @@ text goes.
 
 ### Diagnostics
 
-The new number is provisional.
-
 | Code | Severity | Message | Help |
 |---|---|---|---|
 | `XINI5013` | error | the signature of `{path}` changed since the handle was made: {old} is now {new} | "get a current handle with `renew()` or `function(path)`" |
@@ -291,4 +289,4 @@ None. The questions of the draft are settled:
 - **Default output limit.** 65,536 UTF-16 units per evaluation.
 - **`debug` at load.** Load-time evaluations (constants, checks) reach the sink like any other. A host that does not
   want load output installs the sink after the first load with `toBuilder()`.
-- **Code number.** `XINI5013`; a number taken when this is built moves to the next free one of the access range.
+- **Code number.** `XINI5013`.

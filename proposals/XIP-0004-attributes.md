@@ -288,7 +288,8 @@ file it is `XINI8016` with the help "only the prelude of XINI declares intrinsic
   XIP-0001 reads, is the `version` of its inner `stable` attribute, or the `#xini` version of a module that is not
   stable; a member stable at version `v` is usable from a file at version `v` or later. At load, the checks of
   XIP-0001 and XIP-0003 read this table as specified there: a file that names a preview member without its `#feature`
-  line is `XINI0228`, a use of a member with a `deprecated` entry is `XINI0009`.
+  line is `XINI0228`, a use of a member with a `deprecated` entry is `XINI0009`. The gate for preview and experimental
+  members, and the case `attributes/stdlib/stages`, come later with the first such member (XIP-0003).
 - **Neither consent nor feature for the library.** The modules of the standard library are part of XINI. XIP-0001
   parses a module text at each load that includes it, so its attribute lines are read at load too. A file with the
   origin `OriginKind.LIBRARY` is parsed with the attribute forms on, whatever its header and the host grant: its
@@ -606,8 +607,7 @@ Two codes are permanent from 0.2.0 on, because the stable forms `@deprecated` an
 (`xini-model`). `XINI8019` and `XINI8020` take at stabilization the codes that report the same conditions for types,
 `XINI1131` and `XINI1132`, whose messages then name attribute declarations too. `XINI1313` and `XINI1314` are declared
 by `XiniModifierCodes` (`xini-model`), the enum of `deprecated`; the script checker raises them for script items, as
-it raises `XINI1312` for a deprecated path. When a feature built earlier takes `XINI8009` to `XINI8020`, this feature
-takes the next free numbers in order. Every diagnostic labels the attribute, its name or the use, never a value.
+it raises `XINI1312` for a deprecated path. Every diagnostic labels the attribute, its name or the use, never a value.
 
 `XINI0052`, the reserved attribute line of 0.1.0, stays declared by `XiniSyntaxCodes` and is still raised by 0.2.0
 for a `#[` or `#![` line inside a multi-line list or map value, with the help "an attribute cannot stand inside a

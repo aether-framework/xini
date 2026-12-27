@@ -137,8 +137,8 @@ fails with the framework's `AN0800` and status 2, like `--allow-scripts`. The co
 is not the host application, it does not know the host functions and capabilities, and a command that runs
 configuration code on a developer's or a build machine is the ambient authority that XINI's script rule excludes.
 
-`export` keeps scripts denied and takes no option about scripts; a computed key still fails its file with `XINI4100`
-unless `--omit-computed` (XIP-0032 revisits export).
+`export` keeps scripts denied and has no option that grants them; a computed key still fails its file with `XINI4100`
+unless `--omit-computed`. With the `--computed source` of XIP-0032 it reports `XINI4102`.
 
 ### `format --ini` and `--verbose`
 

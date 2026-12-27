@@ -17,7 +17,7 @@
 From 0.2.0 on, every public or protected element of a published XINI module that carries no
 `@ApiStatus.Experimental`, `@ApiStatus.Internal` or `@FeatureStage` mark is stable: later 0.x minor releases keep it
 binary and source compatible, and the build fails when they do not. The japicmp gate that 0.1.0 configured but left
-unarmed is armed against the 0.1.0 baseline. The proposal also fixes the rule by which experimental API becomes
+unarmed is armed against the 0.1.1 baseline. The proposal also fixes the rule by which experimental API becomes
 stable, and decides for each experimental area of 0.1.0 whether it is promoted in 0.2.0.
 
 ## Motivation
@@ -95,7 +95,7 @@ japicmp sees signatures. Four promises go beyond it and are checked by the exist
 
 The `api-compatibility` profile becomes part of the full gate and the release check:
 
-- `oldVersion`: `${project.groupId}:${project.artifactId}:${aether.api.baseline.version}`, the baseline `0.1.0`;
+- `oldVersion`: `${project.groupId}:${project.artifactId}:${aether.api.baseline.version}`, the baseline `0.1.1`;
 - `breakBuildOnBinaryIncompatibleModifications` and `breakBuildOnSourceIncompatibleModifications`: `true`;
 - the excludes stay: `@ApiStatus.Experimental` and `@ApiStatus.Internal`. Elements with `@FeatureStage` also carry
   `@ApiStatus.Experimental` (XIP-0003), so they are excluded too;
@@ -103,8 +103,8 @@ The `api-compatibility` profile becomes part of the full gate and the release ch
   (`xini-lsp` today); `ExperimentalApiTest` already enforces both directions;
 - the build of every pull request runs the profile for every published module. A failure is a red gate like any other.
 
-The baseline is resolved from the local Maven repository, where the 0.1.0 release puts its artifacts. The rule that no
-build asks a remote repository for an unpublished version holds: 0.1.0 is published before 0.2.0 development arms the
+The baseline is resolved from the local Maven repository, where the 0.1.1 release puts its artifacts. The rule that no
+build asks a remote repository for an unpublished version holds: 0.1.1 is published before 0.2.0 development arms the
 gate. After each minor release the baseline moves to it (`0.2.0` for 0.3.0), so every release is compared with the one
 before.
 
@@ -168,10 +168,10 @@ minor release; 1.0.0 is the first release that may remove deprecated stable API.
 
 ## Compatibility
 
-- **0.1.0 to 0.2.0.** The gate compares 0.2.0 with 0.1.0. Every change of stable API in the 0.2.0 proposals is an
+- **0.1.1 to 0.2.0.** The gate compares 0.2.0 with 0.1.1. Every change of stable API in the 0.2.0 proposals is an
   addition (XIP-0029, XIP-0032, XIP-0001); XIP-0032's change of `toTree()` for INI-level files is behaviour, not
   signature, and is listed in the release notes as this proposal requires.
-- **Applications** that used only unmarked API in 0.1.0 compile and link against every 0.x release from 0.2.0 on.
+- **Applications** that used only unmarked API in 0.1.1 compile and link against every 0.x release from 0.2.0 on.
   Those that used experimental API may need changes, as the mark always said.
 - **`INI-1`** is untouched: this proposal concerns Java signatures only.
 
@@ -189,7 +189,7 @@ The change is a build rule; it is specified by tests and the gate, not by confor
 
 | Test or check | Expectation |
 |---|---|
-| `api-compatibility` against 0.1.0 | passes for 0.2.0; removing a stable method in a probe branch fails it |
+| `api-compatibility` against 0.1.1 | passes for 0.2.0; removing a stable method in a probe branch fails it |
 | `ExperimentalApiTest` | unchanged: marks equal `experimental.txt`, excludes present, skips only for all-experimental modules |
 | `ApiSurfaceGoldenTest` | the promoted formatter types are listed as `stable` |
 | `FacadeSignatureTest` | unchanged: no Aether Nodes type in a stable facade signature |
@@ -229,7 +229,7 @@ None. The questions of the draft are settled:
 - **Sealed `XiniValue`.** `XiniValue`'s JavaDoc states in 0.2.0 that it may gain permitted subtypes in a minor release
   and that a `switch` keeps a `default` branch, before the gate freezes it; XIP-0001 may need a new value kind for a
   data-level `enum`.
-- **Baseline after 0.2.0.** Always the previous minor release. Comparing with 0.1.0 forever would let a 0.3.0 addition
-  be removed in 0.4.0 unnoticed.
+- **Baseline after 0.2.0.** 0.2.0 is checked against 0.1.1. After 0.2.0 the baseline is always the previous minor
+  release. Comparing with 0.1.1 forever would let a 0.3.0 addition be removed in 0.4.0 unnoticed.
 - **Source incompatibility.** Breaks the build, as binary incompatibility does. A change such as a new checked
   exception on a stable method is as disruptive for users as a removed method.
