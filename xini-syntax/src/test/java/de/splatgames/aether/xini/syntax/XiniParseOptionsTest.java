@@ -25,6 +25,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
 /**
@@ -79,10 +80,10 @@ final class XiniParseOptionsTest {
                 "XiniParseOptions[profile=ini-1, limits=SyntaxLimits[maxTokens=1000000, maxModeDepth=256, "
                         + "maxNesting=128, maxParserFuel=1000000, maxRepeatedErrors=50, "
                         + "maxConditionalNesting=64, maxConditionNesting=64, maxPathDepth=32], "
-                        + "scripts=OPAQUE, docs=false]");
+                        + "scripts=OPAQUE, docs=false, minor=0]");
         assertThat(XiniParseOptions.defaults().withScriptStructure(ScriptStructure.STRUCTURED).toString())
-                .endsWith(", scripts=STRUCTURED, docs=false]");
-        assertThat(XiniParseOptions.defaults().withDocComments(true).toString()).endsWith(", docs=true]");
+                .endsWith(", scripts=STRUCTURED, docs=false, minor=0]");
+        assertThat(XiniParseOptions.defaults().withDocComments(true).toString()).endsWith(", docs=true, minor=0]");
     }
 
     @Test
@@ -101,6 +102,50 @@ final class XiniParseOptionsTest {
         assertThat(docs.withLimits(SyntaxLimits.strict()).docComments()).isTrue();
         assertThat(docs.withScriptStructure(ScriptStructure.STRUCTURED).docComments()).isTrue();
         assertThat(docs.withDocComments(false)).isEqualTo(defaults);
+    }
+
+    @Test
+    @DisplayName("the minor version is 0 by default, survives every other copy and rejects unknown versions")
+    void minorVersionIsOneMoreValue() {
+        final XiniParseOptions defaults = XiniParseOptions.defaults();
+        final XiniParseOptions newer = defaults.withVersionMinor(1);
+
+        assertThat(defaults.versionMinor()).isZero();
+        assertThat(defaults.withVersionMinor(0)).isSameAs(defaults);
+        assertThat(newer.versionMinor()).isEqualTo(1);
+        assertThat(newer).isNotEqualTo(defaults).isEqualTo(defaults.withVersionMinor(1))
+                .hasSameHashCodeAs(defaults.withVersionMinor(1));
+        assertThat(newer.hashCode()).isNotEqualTo(defaults.hashCode());
+        assertThat(newer.docComments()).isFalse();
+        assertThat(newer.withProfile(XiniProfile.WINDOWS).versionMinor()).isEqualTo(1);
+        assertThat(newer.withLimits(SyntaxLimits.strict()).versionMinor()).isEqualTo(1);
+        assertThat(newer.withScriptStructure(ScriptStructure.STRUCTURED).versionMinor()).isEqualTo(1);
+        assertThat(newer.withDocComments(true).versionMinor()).isEqualTo(1);
+        assertThat(newer).hasToString(defaults.toString().replace("minor=0]", "minor=1]"));
+        assertThatIllegalArgumentException().isThrownBy(() -> defaults.withVersionMinor(-1))
+                .withMessage("minor version must be in [0, 1]: -1");
+        assertThatIllegalArgumentException().isThrownBy(() -> defaults.withVersionMinor(2))
+                .withMessage("minor version must be in [0, 1]: 2");
+    }
+
+    @ParameterizedTest(name = "[{index}] {0}")
+    @CsvSource(delimiter = '|', textBlock = """
+            #xini 1           | 0
+            #xini 1.0         | 0
+            #xini 1.1         | 1
+            #xini 1.2         | 0
+            #xini 2           | 0
+            #xini one         | 0
+            a = 1             | 0
+            """)
+    @DisplayName("the version of the marker decides about the minor version")
+    void versionDecidesMinor(@NotNull final String firstLine, final int minor) {
+        final LevelDetection detection = XiniLanguage.detectLevel(
+                SourceText.of("app.xini", firstLine + "\n"), null, "app.xini");
+
+        assertThat(XiniParseOptions.defaults().forVersion(detection).versionMinor()).isEqualTo(minor);
+        assertThat(XiniParseOptions.defaults().withVersionMinor(1).forVersion(detection).versionMinor())
+                .isEqualTo(minor);
     }
 
     @ParameterizedTest(name = "[{index}] {0}")

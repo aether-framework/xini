@@ -231,7 +231,8 @@ notes list. `INI-1` is untouched: an INI-level file has no scripts and no direct
 | `script/parsing/reserved-words.diagnostics.corpus` | each claimed word, and `priv`, `crate` and `static`, stays `XINI2105` in `#xini 1` |
 | `script/access/quoted-segment-help` | `self.on`, `self.type`, `self.class` give their code plus the help naming `self."on"` |
 | `script/access/quoted-segment` | `self."on"` and `root.relay."type"` read the keys |
-| `preprocess/elifdef` | `#elifdef` and `#elifndef` select the right branch at 1.1; in a `#xini 1` file they are `XINI0221` with the version help |
+| `script/parsing/files/scoping-words-1-0`, `scoping-words-1-1` | `priv`, `crate` and `static` as a name and in item position are `XINI2105` in `#xini 1` and `XINI2106` with the helps of XIP-0021 in `#xini 1.1` |
+| `preprocess/elifdef` | `#elifdef` and `#elifndef` select the right branch at 1.1, fall through when no branch is taken, report a bad name as `#ifdef` does (`XINI1700`) and follow the structure rules of `#elif`; in a `#xini 1` file they are `XINI0221` with the version help |
 | `header/catalogue/reserved-help-pragma`, `reserved-help-once` | changed to `XINI0242` with the unchanged help |
 | `script/parsing/special-forms.diagnostics.corpus` (`as-cast`) | `1 as long` stays `XINI2107` |
 | `script/quantity/types/files/use-renamed` | `use app.game::Ticks as GT;` loads |

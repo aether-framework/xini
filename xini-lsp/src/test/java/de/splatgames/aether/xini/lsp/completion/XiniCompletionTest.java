@@ -131,6 +131,14 @@ final class XiniCompletionTest {
     }
 
     @Test
+    @DisplayName("language version 1.1 offers the elifdef branches, version 1 does not")
+    void elifdefFromVersionOneOne() {
+        assertThat(labels("#xini 1.1\nk = 1\n#<|>")).containsExactly("#if", "#ifdef", "#ifndef", "#elif", "#elifdef",
+                "#elifndef", "#else", "#endif", "#error", "#warning", "#region", "#endregion");
+        assertThat(labels("#xini 1.0\nk = 1\n#<|>")).isEqualTo(BODY);
+    }
+
+    @Test
     @DisplayName("a directive replaces its whole word with the hash and says what it does")
     void directiveEdit() {
         final CompletionList list = complete("#xini 1\n#inc<|>lude?\n");

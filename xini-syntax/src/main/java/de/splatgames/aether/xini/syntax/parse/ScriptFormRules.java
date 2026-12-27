@@ -349,7 +349,7 @@ final class ScriptFormRules extends ParserBase<XiniKind> {
      */
     private void reportReservedName(final int index) {
         final TokenInput tokens = this.parser().tokens();
-        final int classification = ReservedWords.classify(tokens, index);
+        final int classification = ReservedWords.classify(tokens, index, this.line.versionOneOne());
         if (classification == ReservedWords.NONE
                 || (tokens.flags(index) & (TokenFlags.MALFORMED | TokenFlags.UNTERMINATED)) != 0) {
             return;

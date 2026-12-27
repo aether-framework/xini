@@ -142,7 +142,7 @@ final class DirectiveRules extends ParserBase<XiniKind> {
                 }
                 nodeKind = keyword == XiniKind.KW_IF ? XiniKind.IF_DIRECTIVE : XiniKind.ELIF_DIRECTIVE;
             }
-            case KW_IFDEF, KW_IFNDEF -> {
+            case KW_IFDEF, KW_IFNDEF, KW_ELIFDEF, KW_ELIFNDEF -> {
                 if (!this.line.onLine()) {
                     this.needs(keyword, keywordSpan, "symbol name", quiet);
                 } else if (this.plain()) {
@@ -151,7 +151,8 @@ final class DirectiveRules extends ParserBase<XiniKind> {
                 } else {
                     this.rest(keyword, "expected a symbol name", quiet);
                 }
-                nodeKind = XiniKind.IF_DIRECTIVE;
+                nodeKind = keyword == XiniKind.KW_IFDEF || keyword == XiniKind.KW_IFNDEF
+                        ? XiniKind.IF_DIRECTIVE : XiniKind.ELIF_DIRECTIVE;
             }
             case KW_ELSE -> {
                 this.rest(keyword, "`#else` takes no argument", quiet);
@@ -204,7 +205,7 @@ final class DirectiveRules extends ParserBase<XiniKind> {
             this.line.report(XiniSyntaxCodes.MISPLACED_MARKER,
                     XiniSyntaxCodes.MISPLACED_MARKER.message(), keywordSpan);
             quiet = true;
-        } else if (isReserved(keyword)) {
+        } else if (this.isReserved(keyword)) {
             this.reserved(keyword, keywordSpan);
             quiet = true;
         } else if (boundary >= 0 && keywordIndex > boundary && isHeaderOnly(keyword)) {
@@ -476,8 +477,8 @@ final class DirectiveRules extends ParserBase<XiniKind> {
                 || keyword == XiniKind.KW_UNSAFE;
         final String help = switch (keyword) {
             case KW_FEATURE, KW_PREVIEW, KW_UNSAFE -> "remove the line; this XINI version does not support it";
-            case KW_ELIFDEF -> "write `#elif defined(NAME)`";
-            case KW_ELIFNDEF -> "write `#elif !defined(NAME)`";
+            case KW_ELIFDEF -> "write `#elif defined(NAME)` or declare `#xini 1.1`";
+            case KW_ELIFNDEF -> "write `#elif !defined(NAME)` or declare `#xini 1.1`";
             case KW_OPEN -> "there is no file-level grant in language version 1; put `open` before a section header";
             case KW_PRAGMA, KW_ONCE -> "every file is loaded once per load graph; no guard is needed";
             default -> "reserved for a later language version";
@@ -550,15 +551,19 @@ final class DirectiveRules extends ParserBase<XiniKind> {
     }
 
     /**
-     * Tests names reserved without a language-version-1 function.
+     * Tests names reserved without a function in the language version of the source.
+     *
+     * <p>{@code #elifdef} and {@code #elifndef} have one from version 1.1 on; the item rules then parse them as
+     * branches and they never arrive here.
      *
      * @param kind keyword kind
      * @return whether the keyword has no function
      */
-    private static boolean isReserved(@NotNull final XiniKind kind) {
+    private boolean isReserved(@NotNull final XiniKind kind) {
         return switch (kind) {
-            case KW_ELIFDEF, KW_ELIFNDEF, KW_OPEN, KW_PRAGMA, KW_ONCE, KW_REQUIRE, KW_SCHEMA, KW_STRICT,
-                 KW_FEATURE, KW_PREVIEW, KW_UNSAFE -> true;
+            case KW_ELIFDEF, KW_ELIFNDEF -> !this.line.versionOneOne();
+            case KW_OPEN, KW_PRAGMA, KW_ONCE, KW_REQUIRE, KW_SCHEMA, KW_STRICT, KW_FEATURE, KW_PREVIEW, KW_UNSAFE ->
+                    true;
             default -> false;
         };
     }

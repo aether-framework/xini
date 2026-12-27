@@ -81,11 +81,11 @@ final class XiniLanguageTest {
     }
 
     @Test
-    @DisplayName("documentation comments select their own shared languages and change nothing at INI level")
+    @DisplayName("version 1.1 with documentation comments has its own shared languages and none at INI level")
     void sharesDocumentationLanguages() {
         for (final ScriptStructure structure : ScriptStructure.values()) {
             final XiniParseOptions plain = XiniParseOptions.defaults().withScriptStructure(structure);
-            final XiniParseOptions docs = plain.withDocComments(true);
+            final XiniParseOptions docs = plain.withDocComments(true).withVersionMinor(1);
             assertThat(XiniLanguage.xini(docs)).as(structure.name()).isSameAs(XiniLanguage.xini(docs))
                     .isNotSameAs(XiniLanguage.xini(plain));
             assertThat(XiniLanguage.xini(docs).options()).isEqualTo(docs);

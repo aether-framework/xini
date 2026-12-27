@@ -296,6 +296,10 @@ change what is marked experimental; each such change is listed here with the ste
   `ordered` and `non_empty` for `check` entries. Their numbers are `int`, so a key of another integer type is passed
   as `self.port.to<int>()`. Every type, unit and function is documented. A file cannot include
   them yet: `#include 'xini:units'` stays the error `XINI1417` until library includes arrive.
+- Files with `#xini 1.1` can write `#elifdef NAME` and `#elifndef NAME`. They mean exactly `#elif defined(NAME)` and
+  `#elif !defined(NAME)`, and a name that is not a symbol name is the same error as after `#ifdef`. In a `#xini 1` file
+  they stay the error `XINI0221`, whose help now also says "or declare `#xini 1.1`". Editors fold, grey out and
+  navigate their branches like those of `#elif`, and completion offers them in `#xini 1.1` files.
 
 📜 **Scripts**
 
@@ -500,6 +504,10 @@ change what is marked experimental; each such change is listed here with the ste
 - An attribute written `#[...]` or `#![...]` inside a script is reported as a reserved attribute (`XINI0052`) over the
   whole attribute, like outside a script, and no longer as a number sign (`XINI2004`). The item behind it is read
   normally, so no follow-up errors appear. A single `#` in a script is still `XINI2004`.
+- In a `#xini 1.1` file the script words `priv`, `crate` and `static` are no longer "reserved for a later version"
+  (`XINI2105`) but `XINI2106`, with a help that says what to write instead: items are private unless marked `pub`,
+  a named file is the unit instead of a crate, and `const` declares a constant. In a `#xini 1` file they stay
+  `XINI2105`.
 
 ## [0.1.1] - 2026-12-22
 

@@ -112,10 +112,12 @@ experimental public final class de.splatgames.aether.xini.syntax.XiniParseOption
     public method profile(): de.splatgames.aether.xini.syntax.profile.XiniProfile
     public method scriptStructure(): ScriptStructure
     public method toString(): java.lang.String
+    public method versionMinor(): int
     public method withDocComments(boolean): XiniParseOptions
     public method withLimits(SyntaxLimits): XiniParseOptions
     public method withProfile(de.splatgames.aether.xini.syntax.profile.XiniProfile): XiniParseOptions
     public method withScriptStructure(ScriptStructure): XiniParseOptions
+    public method withVersionMinor(int): XiniParseOptions
 
 stable public final class de.splatgames.aether.xini.syntax.diagnostic.XiniCodeSpace
     public static final field SPACE: de.splatgames.aether.nodes.diagnostic.code.CodeSpace
@@ -823,9 +825,12 @@ experimental public final class de.splatgames.aether.xini.syntax.parse.XiniGramm
     public static method ini(de.splatgames.aether.xini.syntax.profile.XiniProfile): java.util.function.Function<de.splatgames.aether.nodes.parse.Parser, XiniGrammar>
     public static method xini(): java.util.function.Function<de.splatgames.aether.nodes.parse.Parser, XiniGrammar>
     public static method xini(int, int): java.util.function.Function<de.splatgames.aether.nodes.parse.Parser, XiniGrammar>
+    public static method xini(int, int, int): java.util.function.Function<de.splatgames.aether.nodes.parse.Parser, XiniGrammar>
     public static method xiniLibrary(int, int): java.util.function.Function<de.splatgames.aether.nodes.parse.Parser, XiniGrammar> @ApiStatus.Internal
     public static method xiniStructured(int, int): java.util.function.Function<de.splatgames.aether.nodes.parse.Parser, XiniGrammar>
+    public static method xiniStructured(int, int, int): java.util.function.Function<de.splatgames.aether.nodes.parse.Parser, XiniGrammar>
     public static method xiniWhenHeaderAllows(int, int): java.util.function.Function<de.splatgames.aether.nodes.parse.Parser, XiniGrammar>
+    public static method xiniWhenHeaderAllows(int, int, int): java.util.function.Function<de.splatgames.aether.nodes.parse.Parser, XiniGrammar>
 
 experimental public record de.splatgames.aether.xini.syntax.profile.LexicalRules @ApiStatus.Experimental
     component blankCharacters
@@ -999,6 +1004,8 @@ experimental public enum de.splatgames.aether.xini.syntax.view.condition.Conditi
     constant ELIF
     constant ELSE
     constant ENDIF
+    constant ELIFDEF
+    constant ELIFNDEF
     public static method valueOf(java.lang.String): ConditionalDirectiveView$Form
     public static method values(): ConditionalDirectiveView$Form[]
 

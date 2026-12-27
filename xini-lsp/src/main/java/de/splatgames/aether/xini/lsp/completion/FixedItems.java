@@ -83,6 +83,10 @@ final class FixedItems {
             }
         }
         kinds.addAll(ANYWHERE);
+        if (caret.versionOneOne()) {
+            kinds.add(kinds.indexOf(XiniKind.KW_ELSE), XiniKind.KW_ELIFDEF);
+            kinds.add(kinds.indexOf(XiniKind.KW_ELSE), XiniKind.KW_ELIFNDEF);
+        }
         final List<CompletionItem> items = new ArrayList<>(kinds.size());
         for (final XiniKind kind : kinds) {
             final String word = String.valueOf(kind.spec().fixedText());

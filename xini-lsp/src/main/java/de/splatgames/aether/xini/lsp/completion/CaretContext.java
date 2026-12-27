@@ -90,11 +90,12 @@ sealed interface CaretContext {
      * @param firstLine whether the line may hold the version marker
      * @param module whether another line names the module already
      * @param scripts whether another line sets the script mode already
+     * @param versionOneOne whether the file declares language version 1.1 or newer
      * @author Erik Pförtner
      * @since 0.2.0
      */
     record DirectiveName(@NotNull TextRange word, boolean header, boolean firstLine, boolean module,
-                         boolean scripts) implements CaretContext {
+                         boolean scripts, boolean versionOneOne) implements CaretContext {
 
         /**
          * Rejects a missing component.

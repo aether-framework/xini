@@ -183,7 +183,7 @@ public final class XiniLanguage {
     @NotNull
     private static final XiniLanguage XINI_DEFAULT = new XiniLanguage(
             XiniLevel.XINI, XiniParseOptions.defaults(),
-            buildXini(SyntaxLimits.defaults(), ScriptStructure.OPAQUE, false));
+            buildXini(SyntaxLimits.defaults(), ScriptStructure.OPAQUE, false, 0));
 
     /**
      * Shared structured XINI-level language with default limits.
@@ -191,7 +191,7 @@ public final class XiniLanguage {
     @NotNull
     private static final XiniLanguage XINI_STRUCTURED = new XiniLanguage(
             XiniLevel.XINI, XiniParseOptions.defaults().withScriptStructure(ScriptStructure.STRUCTURED),
-            buildXini(SyntaxLimits.defaults(), ScriptStructure.STRUCTURED, false));
+            buildXini(SyntaxLimits.defaults(), ScriptStructure.STRUCTURED, false, 0));
 
     /**
      * Shared header-selected XINI-level language with default limits.
@@ -199,10 +199,11 @@ public final class XiniLanguage {
     @NotNull
     private static final XiniLanguage XINI_WHEN_HEADER_ALLOWS = new XiniLanguage(
             XiniLevel.XINI, XiniParseOptions.defaults().withScriptStructure(ScriptStructure.WHEN_HEADER_ALLOWS),
-            buildXini(SyntaxLimits.defaults(), ScriptStructure.WHEN_HEADER_ALLOWS, false));
+            buildXini(SyntaxLimits.defaults(), ScriptStructure.WHEN_HEADER_ALLOWS, false, 0));
 
     /**
-     * Shared default-limit XINI-level language with documentation comments for each script structure by ordinal.
+     * Shared default-limit XINI-level language of version 1.1, with documentation comments, for each script structure
+     * by ordinal.
      */
     @NotNull
     private static final XiniLanguage[] XINI_DOCS = createDocs();
@@ -213,7 +214,8 @@ public final class XiniLanguage {
     @NotNull
     private static final XiniLanguage XINI_LIBRARY = new XiniLanguage(
             XiniLevel.XINI,
-            XiniParseOptions.defaults().withScriptStructure(ScriptStructure.STRUCTURED).withDocComments(true),
+            XiniParseOptions.defaults().withScriptStructure(ScriptStructure.STRUCTURED).withDocComments(true)
+                    .withVersionMinor(1),
             buildLibrary(SyntaxLimits.defaults()));
 
     /**
@@ -313,7 +315,7 @@ public final class XiniLanguage {
         if (checked.equals(XiniParseOptions.defaults())) {
             return XINI_DEFAULT;
         }
-        if (checked.limits().equals(SyntaxLimits.defaults())) {
+        if (checked.limits().equals(SyntaxLimits.defaults()) && checked.docComments() == (checked.versionMinor() > 0)) {
             final XiniLanguage shared = checked.docComments()
                     ? XINI_DOCS[checked.scriptStructure().ordinal()]
                     : switch (checked.scriptStructure()) {
@@ -325,7 +327,7 @@ public final class XiniLanguage {
                     : new XiniLanguage(XiniLevel.XINI, checked, shared.language);
         }
         return new XiniLanguage(XiniLevel.XINI, checked,
-                buildXini(checked.limits(), checked.scriptStructure(), checked.docComments()));
+                buildXini(checked.limits(), checked.scriptStructure(), checked.docComments(), checked.versionMinor()));
     }
 
     /**
@@ -573,8 +575,9 @@ public final class XiniLanguage {
         final XiniLanguage[] result = new XiniLanguage[structures.length];
         for (final ScriptStructure structure : structures) {
             result[structure.ordinal()] = new XiniLanguage(XiniLevel.XINI,
-                    XiniParseOptions.defaults().withScriptStructure(structure).withDocComments(true),
-                    buildXini(SyntaxLimits.defaults(), structure, true));
+                    XiniParseOptions.defaults().withScriptStructure(structure).withDocComments(true)
+                            .withVersionMinor(1),
+                    buildXini(SyntaxLimits.defaults(), structure, true, 1));
         }
         return result;
     }
@@ -605,20 +608,21 @@ public final class XiniLanguage {
      * @param limits bounded frontend limits
      * @param structure script-body representation
      * @param docs whether documentation comments are recognized
+     * @param minor minor language version whose additions the grammar accepts
      * @return the configured immutable framework language
      */
     @NotNull
     private static Language buildXini(@NotNull final SyntaxLimits limits,
                                       @NotNull final ScriptStructure structure,
-                                      final boolean docs) {
+                                      final boolean docs, final int minor) {
         final Function<Parser, XiniGrammar> grammar =
                 switch (structure) {
                     case OPAQUE -> XiniGrammar.xini(
-                            limits.maxConditionalNesting(), limits.maxConditionNesting());
+                            limits.maxConditionalNesting(), limits.maxConditionNesting(), minor);
                     case STRUCTURED -> XiniGrammar.xiniStructured(
-                            limits.maxConditionalNesting(), limits.maxConditionNesting());
+                            limits.maxConditionalNesting(), limits.maxConditionNesting(), minor);
                     case WHEN_HEADER_ALLOWS -> XiniGrammar.xiniWhenHeaderAllows(
-                            limits.maxConditionalNesting(), limits.maxConditionNesting());
+                            limits.maxConditionalNesting(), limits.maxConditionNesting(), minor);
                 };
         return buildXini(limits, docs ? XiniLexer.xiniDocs() : XiniLexer.xini(), grammar);
     }

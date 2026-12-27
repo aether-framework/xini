@@ -78,6 +78,11 @@ final class LineContext {
     private final boolean library;
 
     /**
+     * Minor language version whose additions the source may use.
+     */
+    private final int minor;
+
+    /**
      * Significant position at which the current line began.
      */
     private int lineStart;
@@ -119,7 +124,7 @@ final class LineContext {
      * @throws NullPointerException if {@code parser} is {@code null}
      */
     LineContext(@NotNull final Parser parser) {
-        this(parser, false);
+        this(parser, false, 0);
     }
 
     /**
@@ -127,13 +132,24 @@ final class LineContext {
      *
      * @param parser parser to observe and report through
      * @param library whether the source belongs to the standard library
+     * @param minor minor language version whose additions the source may use
      * @throws NullPointerException if {@code parser} is {@code null}
      */
-    LineContext(@NotNull final Parser parser, final boolean library) {
+    LineContext(@NotNull final Parser parser, final boolean library, final int minor) {
         this.parser = Objects.requireNonNull(parser, "parser");
         this.library = library;
+        this.minor = minor;
         this.lineStart = parser.position();
         this.reportedAt = -1;
+    }
+
+    /**
+     * Tells whether the source may use the additions of language version 1.1.
+     *
+     * @return whether the minor version is at least {@code 1}
+     */
+    boolean versionOneOne() {
+        return this.minor >= 1;
     }
 
     /**

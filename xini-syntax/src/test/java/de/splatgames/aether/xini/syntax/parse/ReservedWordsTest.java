@@ -84,6 +84,35 @@ final class ReservedWordsTest {
     }
 
     /**
+     * Turns the three scoping words into guiding words at language version 1.1 and leaves every other word alone.
+     */
+    @Test
+    @DisplayName("version 1.1 reports priv, crate and static with guidance")
+    void versionOneOneGuidesScopingWords() {
+        assertThat(ReservedWords.SPELLINGS_GUIDING_FROM_1_1).containsExactly("priv", "crate", "static");
+        for (final String spelling : List.of("priv", "crate", "static")) {
+            final TokenBuffer tokens = tokens(spelling);
+            final int index = wordIndex(tokens, spelling);
+            assertThat(ReservedWords.classify(tokens, index, false)).as(spelling).isEqualTo(ReservedWords.LATER);
+            assertThat(ReservedWords.classify(tokens, index, true)).as(spelling).isEqualTo(ReservedWords.GUIDING);
+        }
+        for (final String spelling : List.of("trait", "action", "on")) {
+            final TokenBuffer tokens = tokens(spelling);
+            assertThat(ReservedWords.classify(tokens, wordIndex(tokens, spelling), true)).as(spelling)
+                    .isEqualTo(ReservedWords.LATER);
+        }
+        final TokenBuffer guiding = tokens("null");
+        assertThat(ReservedWords.classify(guiding, wordIndex(guiding, "null"), true)).isEqualTo(ReservedWords.GUIDING);
+        final TokenBuffer plain = tokens("plain");
+        assertThat(ReservedWords.classify(plain, wordIndex(plain, "plain"), true)).isEqualTo(ReservedWords.NONE);
+        assertThat(ReservedWords.help("priv")).isEqualTo("items are private unless marked `pub`; remove `priv`");
+        assertThat(ReservedWords.help("crate"))
+                .isEqualTo("XINI has no crates; a named file is the unit: write `app.base::Name`");
+        assertThat(ReservedWords.help("static"))
+                .isEqualTo("write `const` for a constant; XINI has no mutable global state");
+    }
+
+    /**
      * Verifies every near miss remains an ordinary identifier rather than a case-insensitive or prefix match.
      */
     @Test
