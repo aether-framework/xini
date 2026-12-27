@@ -129,7 +129,7 @@ class NestedListBindTest {
     void nestedListsBindEveryElementOfASingleList(@org.jetbrains.annotations.NotNull final Class<?> element) {
         assertAll(
                 () -> assertThat(JavaTarget.of(element)).as("a single list binds %s", element).isNotNull(),
-                () -> assertThat(ComponentShape.scalarCodec(element)).as("a nested list binds %s", element)
+                () -> assertThat(ComponentShape.scalarCodec(element, false)).as("a nested list binds %s", element)
                         .isNotNull());
     }
 

@@ -29,7 +29,8 @@ import java.util.Objects;
  * Reads one element of a nested list with the same conversion that a single list uses.
  *
  * <p>The codec takes every class that {@link de.splatgames.aether.xini.internal.read.JavaTarget#of} knows, so that a
- * list of lists binds every element type that a list binds. It is used for list elements only.
+ * list of lists binds every element type that a list binds. It is used for the elements of nested collections, in
+ * record binding and in reads through a type token.
  *
  * @param <T> element type
  * @author Erik Pförtner
@@ -44,13 +45,21 @@ final class TargetCodec<T> implements XiniCodec<T> {
     private final Class<T> type;
 
     /**
-     * Creates the codec.
-     *
-     * @param type element class that has a Java target
-     * @throws NullPointerException if {@code type} is {@code null}
+     * Kind of read, which decides the fallbacks and the remedies a failure names.
      */
-    TargetCodec(@NotNull final Class<T> type) {
+    @NotNull
+    private final NodeAccess.Element element;
+
+    /**
+     * Creates one element codec.
+     *
+     * @param type element class
+     * @param element kind of read
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    TargetCodec(@NotNull final Class<T> type, @NotNull final NodeAccess.Element element) {
         this.type = Objects.requireNonNull(type, "type");
+        this.element = Objects.requireNonNull(element, "element");
     }
 
     /**
@@ -66,7 +75,7 @@ final class TargetCodec<T> implements XiniCodec<T> {
     public T decode(@NotNull final XiniNode node) {
         Objects.requireNonNull(node, "node");
         if (node instanceof final NodeAccess access) {
-            return access.read(this.type, false);
+            return access.readElement(this.type, this.element);
         }
         throw new XiniDecodeException("built-in codecs decode only nodes created by XINI");
     }

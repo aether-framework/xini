@@ -84,6 +84,57 @@ public final class TypedReads {
     }
 
     /**
+     * Applies the strict string rule to the outcome of a string read: a key declared with another type than
+     * {@code string} or {@code string?} is a type mismatch, whatever text its value has.
+     *
+     * <p>A key without a declared type, an absent value and a computed value are left as they are.
+     *
+     * @param <T> result type of the read
+     * @param located resolved entry
+     * @param outcome outcome of the ordinary read
+     * @return the outcome, or a type mismatch that names the strict option and another accessor
+     * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    public static <T> ReadOutcome<T> declaredStringOnly(@NotNull final EntryRead located,
+                                                        @NotNull final ReadOutcome<T> outcome) {
+        final XiniType declared = located.declaredType();
+        if (declared == null || XiniType.STRING.equals(declared.nonOptional())
+                || outcome instanceof ReadOutcome.Absent<T> || outcome instanceof ReadOutcome.Computed<T>) {
+            return outcome;
+        }
+        final String accessor = accessorOf(declared.nonOptional());
+        return new ReadOutcome.Fault<>(XiniAccessCodes.TYPE_MISMATCH, "string", declared.name(), "", false,
+                accessor == null
+                        ? "`strictStrings()` is set; `getString` reads only strings"
+                        : "`strictStrings()` is set; read it with `" + accessor + "` or `lenient().getString`");
+    }
+
+    /**
+     * Names the getter that reads a value of a declared scalar type.
+     *
+     * @param type declared type without the optional marker
+     * @return the getter name, or {@code null} when the type has no getter of its own
+     */
+    @Nullable
+    private static String accessorOf(@NotNull final XiniType type) {
+        return switch (type.kind()) {
+            case BOOLEAN -> "getBoolean";
+            case INTEGER -> XiniType.BIGINT.equals(type) ? "getBigInt" : XiniType.LONG.equals(type)
+                    ? "getLong" : "getInt";
+            case FLOAT -> XiniType.FLOAT.equals(type) ? "getFloat" : "getDouble";
+            case DECIMAL -> "getDecimal";
+            case DURATION -> "getDuration";
+            case SIZE -> "getSize";
+            case QUANTITY -> "getQuantity";
+            case TEMPORAL -> XiniType.DATE.equals(type) ? "getDate" : XiniType.TIME.equals(type) ? "getTime"
+                    : XiniType.OFFSET_DATETIME.equals(type) ? "getOffsetDateTime" : "getDateTime";
+            case TEXT, PERIOD, LIST, MAP, STRUCT, TYPED, SCRIPT, SECRET -> null;
+        };
+    }
+
+    /**
      * Reads one scalar target.
      *
      * @param <T> result type

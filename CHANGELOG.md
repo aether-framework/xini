@@ -365,6 +365,22 @@ change what is marked experimental; each such change is listed here with the ste
   `BuiltInType` names a built-in type that the script writes without its path, which the written file must not hide
   with a unit of the same name. `CheckType.isPrimitiveName` and `CheckType.name(Function, Predicate)` are experimental.
   
+☕ **The Java API**
+
+- `get(path, new XiniTypeToken<List<List<Integer>>>() {})` and `find` read nested lists and maps, with an outer
+  `Optional` for a key that may be absent. A mismatch names the element, such as `matrix[1][0]`, and a type that cannot
+  be read, such as a wildcard, is refused when the token is made. Records bind nested `List` and `Map` components too.
+- A `size` binds to a `long` or `Long` component, and to the elements of a `List<Long>` or `Map<String, Long>`, nested
+  ones too, in bytes, as `getSize` reads it. A `long` inside the list or map of a `XiniTypeToken` reads a `size` in the
+  same way; a single value, such as `getLong`, does not. A `duration` still needs a `Duration` component.
+- `BindOptions.defaults().relaxedEnums()` binds `very-fast` and `Very_Fast` to `VERY_FAST`, as `lenient().getEnum`
+  reads them. Without it, the error of such a binding now names this option instead of `lenient()`.
+- `XiniSchema.scope("app")` checks only the keys below `app`, so `UnknownKeys.WARN` no longer reports the sections of
+  a shared file that other parts of the application own.
+- `Xini.loader().strictStrings()` makes `getString` and `findString` refuse a key declared with another type than
+  `string`, such as `port: int`, with `XINI5001`. Undeclared text and `lenient().getString` are read as before. It is
+  off unless you switch it on.
+
 ### 🐛 Fixed
 
 - On Windows a rename in the editor missed the keys in a file behind an `#include` inside an inactive `#if` block,

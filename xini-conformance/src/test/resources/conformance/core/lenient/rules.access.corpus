@@ -707,3 +707,99 @@ x List<int> mismatch | mismatch
 x List<string> mismatch | mismatch
 x Map<string, int> mismatch | mismatch
 warning XINI1024 2:5
+===
+value-23
+:ok
+===
+#xini 1
+x = very-fast
+---
+x boolean mismatch | unparsable
+x i8 mismatch | unparsable
+x i16 mismatch | unparsable
+x int mismatch | unparsable
+x long mismatch | unparsable
+x u8 mismatch | unparsable
+x u16 mismatch | unparsable
+x u32 mismatch | unparsable
+x u64 mismatch | unparsable
+x bigint mismatch | unparsable
+x float mismatch | unparsable
+x double mismatch | unparsable
+x decimal mismatch | unparsable
+x char mismatch | unparsable
+x string String "very-fast" | String "very-fast"
+x duration mismatch | unparsable
+x period mismatch | unparsable
+x size mismatch | unparsable
+x date mismatch | unparsable
+x time mismatch | unparsable
+x datetime mismatch | unparsable
+x offsetdatetime mismatch | unparsable
+x List<int> mismatch | mismatch
+x List<string> mismatch | mismatch
+x Map<string, int> mismatch | mismatch
+===
+value-24
+:ok
+===
+#xini 1
+x = Very_Fast
+---
+x boolean mismatch | unparsable
+x i8 mismatch | unparsable
+x i16 mismatch | unparsable
+x int mismatch | unparsable
+x long mismatch | unparsable
+x u8 mismatch | unparsable
+x u16 mismatch | unparsable
+x u32 mismatch | unparsable
+x u64 mismatch | unparsable
+x bigint mismatch | unparsable
+x float mismatch | unparsable
+x double mismatch | unparsable
+x decimal mismatch | unparsable
+x char mismatch | unparsable
+x string String "Very_Fast" | String "Very_Fast"
+x duration mismatch | unparsable
+x period mismatch | unparsable
+x size mismatch | unparsable
+x date mismatch | unparsable
+x time mismatch | unparsable
+x datetime mismatch | unparsable
+x offsetdatetime mismatch | unparsable
+x List<int> mismatch | mismatch
+x List<string> mismatch | mismatch
+x Map<string, int> mismatch | mismatch
+===
+value-25
+:ok
+===
+#xini 1
+x = veryfast
+---
+x boolean mismatch | unparsable
+x i8 mismatch | unparsable
+x i16 mismatch | unparsable
+x int mismatch | unparsable
+x long mismatch | unparsable
+x u8 mismatch | unparsable
+x u16 mismatch | unparsable
+x u32 mismatch | unparsable
+x u64 mismatch | unparsable
+x bigint mismatch | unparsable
+x float mismatch | unparsable
+x double mismatch | unparsable
+x decimal mismatch | unparsable
+x char mismatch | unparsable
+x string String "veryfast" | String "veryfast"
+x duration mismatch | unparsable
+x period mismatch | unparsable
+x size mismatch | unparsable
+x date mismatch | unparsable
+x time mismatch | unparsable
+x datetime mismatch | unparsable
+x offsetdatetime mismatch | unparsable
+x List<int> mismatch | mismatch
+x List<string> mismatch | mismatch
+x Map<string, int> mismatch | mismatch
