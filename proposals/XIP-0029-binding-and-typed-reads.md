@@ -6,7 +6,7 @@
 | Title | Binding and typed reads |
 | Project | Kabuki |
 | Author | Erik Pförtner |
-| Status | Draft |
+| Status | Accepted |
 | Target | 0.2.0 |
 | Language level | none |
 | Created | 2026-12-17 |
@@ -297,9 +297,11 @@ The parts are Java API; the facade's tests specify them, and one conformance gro
 
 ## Open questions
 
-1. **`duration` to `long`.** Default: no; a codec chooses the unit. Spring binds `Duration` only to `Duration`.
-2. **Strict strings by default in 1.0.** Default: keep opt-in in 0.x and decide with the API review before 1.0.
-3. **Interface binding.** Default: not in 0.2.0. If wanted, an annotation processor is preferred, because it needs
-   no reflection at run time; it would be a module of its own with its own proposal.
-4. **Map keys other than `String`.** Default: `Map<String, V>` only, as today; enum keys could follow.
-5. **Fold B into `size` getters.** `getSize` already returns `long`; nothing else is needed. Default: as designed.
+None. The questions of the draft are settled:
+
+- **`duration` to `long`.** No; a codec chooses the unit. Spring binds `Duration` only to `Duration`.
+- **Strict strings by default in 1.0.** Opt-in in 0.x; the API review before 1.0 decides the default.
+- **Interface binding.** Not in 0.2.0. If wanted, an annotation processor is preferred, because it needs no reflection
+  at run time; it would be a module of its own with its own proposal.
+- **Map keys other than `String`.** `Map<String, V>` only, as today; enum keys could follow.
+- **Fold B into `size` getters.** As designed: `getSize` already returns `long`; nothing else is needed.

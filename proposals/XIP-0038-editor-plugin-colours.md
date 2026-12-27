@@ -6,7 +6,7 @@
 | Title | Editor plugin colours |
 | Project | Kanna |
 | Author | Erik Pförtner |
-| Status | Draft |
+| Status | Accepted |
 | Target | 0.2.0 |
 | Language level | none |
 | Created | 2026-12-17 |
@@ -285,10 +285,11 @@ scopes.
 
 ## Open questions
 
-1. **Struct literal shorthand.** `Zone { name }` names a field and reads a local. Default: a `variable` token (blue),
-   like the pattern shorthand, because the name is what the reader must find.
-2. **Directives.** Not covered by a rule. Default: the scheme's annotation colour, as in 0.1.0.
-3. **Scalar type names after XIP-0001.** If the prelude also declares `string` or `int` as types, they could become
-   purple. Default: they stay red; only generic and library types become purple.
-4. **A second bundled scheme.** Default: none; only "GitHub Dark (Material)" is the owner's scheme.
-5. **VS Code colours for the owner's rules.** Default: documented as a customization block, not applied.
+None. The questions of the draft are settled:
+
+- **Struct literal shorthand.** `Zone { name }` names a field and reads a local. It is a `variable` token (blue), like
+  the pattern shorthand, because the name is what the reader must find.
+- **Directives.** The scheme's annotation colour, as in 0.1.0.
+- **Scalar type names after XIP-0001.** They stay red; only generic and library types become purple.
+- **A second bundled scheme.** None; only "GitHub Dark (Material)" is the owner's scheme.
+- **VS Code colours for the owner's rules.** Documented as a customization block, not applied.

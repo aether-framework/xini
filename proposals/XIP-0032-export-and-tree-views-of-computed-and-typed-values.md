@@ -6,7 +6,7 @@
 | Title | Export and tree views of computed and typed values |
 | Project | Kabuki |
 | Author | Erik Pförtner |
-| Status | Draft |
+| Status | Accepted |
 | Target | 0.2.0 |
 | Language level | none |
 | Created | 2026-12-17 |
@@ -172,9 +172,8 @@ of XIP-0001's open question 12.
 ### Command line
 
 `xini export --format xini` gains `--computed source`, the command-line form of part C, beside the existing
-`--omit-computed`. It needs script mode `text`, which the command line does not grant; until a grant option exists
-(the command-line proposal decides), `--computed source` reports `XINI4102` for every computed key, as the API does
-under `deny`.
+`--omit-computed`. It needs script mode `text`, and the command line never grants scripts (XIP-0041), so
+`--computed source` reports `XINI4102` for every computed key, as the API does under `deny`.
 
 ### Language server
 
@@ -182,13 +181,13 @@ None.
 
 ### Diagnostics
 
-The number is provisional.
-
 | Code | Severity | Message | Help |
 |---|---|---|---|
-| `XINI4106` | error | the script of `{path}` refers to module `{module}`, which a flattened file cannot hold; or: `{name}` is declared in `{file}` and in `{file}` | "export with `Computed.EVALUATE` or `OMIT`, or move the item into this file" |
+| `XINI4106` | error | the script of `{path}` cannot be written as source: `{reason}` | "export with `Computed.EVALUATE` to write the values, with `Computed.OMIT` to leave the key out, or keep the file itself" |
 
-`XINI4106` is declared in `XiniExportCodes` of `xini-store`, after `XINI4105`.
+`{reason}` names what the script takes from files that the export does not carry, for example the module it refers
+to, or a name and the two files that declare it. `XINI4106` is declared in `XiniExportCodes` of `xini-store`, after
+`XINI4105`.
 
 ## Versioning
 
@@ -208,7 +207,7 @@ Three outputs change; each change is listed for the release notes:
   did not load.
 
 Additions: two overloads on `XiniSection` (`@ApiStatus.NonExtendable`), which break no implementer. japicmp against
-0.1.0 reports no incompatible change. `INI-1` is untouched: its mapping is the reference, and part A brings the tree
+0.1.1 reports no incompatible change. `INI-1` is untouched: its mapping is the reference, and part A brings the tree
 view in line with it. The conformance expectation `export/ini-file` already pins the string form.
 
 ## Security
@@ -262,11 +261,12 @@ view in line with it. The conformance expectation `export/ini-file` already pins
 
 ## Open questions
 
-1. **Part A in 0.1.x.** It is close to a defect. Default: change it in 0.2.0 with the release note, not in a patch
-   release, because it changes the result of a stable method.
-2. **`entry(path).value()` of INI-level text.** Default: stays classified, documented. The alternative, returning
-   `Text`, would make the typed model less useful for hosts that inspect it.
-3. **The command-line grant for `--computed source`.** Default: decided by the command-line proposal; until then the
-   option reports `XINI4102`.
-4. **Code number.** Default: `XINI4106`; a number taken when this is built moves to the next free one of the export
-   range.
+None. The questions of the draft are settled:
+
+- **Part A in 0.1.x.** Changed in 0.2.0 with the release note, not in a patch release, because it changes the result
+  of a stable method.
+- **`entry(path).value()` of INI-level text.** Stays classified, documented. Returning `Text` would make the typed
+  model less useful for hosts that inspect it.
+- **The command-line grant for `--computed source`.** The command line grants no scripts (XIP-0041), so the option
+  reports `XINI4102`.
+- **Code number.** `XINI4106`.
