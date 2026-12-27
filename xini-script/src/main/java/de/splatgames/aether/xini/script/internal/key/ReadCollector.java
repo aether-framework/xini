@@ -572,10 +572,10 @@ public final class ReadCollector {
         final boolean root = XiniKind.of(names.getFirst().kind()) == XiniKind.ROOT;
         final String name = ScriptIdentifiers.normalize(names.getFirst().text());
         final String moduleText = String.join(".", qualifier.stream().map(SyntaxToken::text).toList());
-        if (ScriptModuleNames.isReserved(moduleText) || ModuleName.check(moduleText) != null) {
+        final ModuleName module = ScriptModuleNames.isReserved(moduleText) ? null : ModuleName.lookup(moduleText);
+        if (module == null) {
             return;
         }
-        final ModuleName module = ModuleName.of(moduleText);
         if (!root && qualifier.size() == 1
                 && this.isType(ScriptIdentifiers.normalize(qualifier.getFirst().text()), module)) {
             return;

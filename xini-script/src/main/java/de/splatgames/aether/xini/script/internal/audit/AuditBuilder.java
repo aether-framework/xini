@@ -719,7 +719,7 @@ public final class AuditBuilder {
                 case DENIED -> AuditedInclude.Outcome.DENIED;
                 case CYCLE -> AuditedInclude.Outcome.CYCLE;
                 case INVALID_REQUEST, RESERVED_SCHEME, UNREADABLE, MALFORMED, FILE_TOO_LARGE, TOO_DEEP, TOO_MANY_FILES,
-                     TOTAL_TOO_LARGE -> AuditedInclude.Outcome.FAILED;
+                     TOTAL_TOO_LARGE, LIBRARY_DAMAGED -> AuditedInclude.Outcome.FAILED;
             };
         };
     }

@@ -297,7 +297,10 @@ public final class GraphLoad {
                     throw new IllegalStateException("a load failure has no canonical target");
                 }
                 final LoadGate.Refusal refusal = gate.refusal(target);
-                if (refusal == LoadGate.Refusal.FILES) {
+                if (gate.isDamaged(target)) {
+                    converted = IncludeEdgeInfo.Failure.LIBRARY_DAMAGED;
+                    factCode = null;
+                } else if (refusal == LoadGate.Refusal.FILES) {
                     converted = IncludeEdgeInfo.Failure.TOO_MANY_FILES;
                     factCode = null;
                 } else if (refusal == LoadGate.Refusal.TOTAL) {

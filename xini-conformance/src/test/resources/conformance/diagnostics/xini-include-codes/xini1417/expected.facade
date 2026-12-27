@@ -1,2 +1,2 @@
 error XINI1417 mem:/input.xini:2:10-2:29
-  help: rename the file or use a relative path
+  help: rename the file or use a relative path\nthe standard library needs `#xini 1.1`

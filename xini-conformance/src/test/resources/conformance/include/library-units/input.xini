@@ -1,0 +1,3 @@
+#xini 1.1
+#include 'xini:units'
+width: xini.units::Length = 3m

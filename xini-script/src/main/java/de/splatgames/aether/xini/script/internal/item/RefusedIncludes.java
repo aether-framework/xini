@@ -25,6 +25,7 @@ import de.splatgames.aether.nodes.syntax.SyntaxElement;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.model.condition.ActiveItems;
+import de.splatgames.aether.xini.model.library.LibraryModules;
 import de.splatgames.aether.xini.model.load.IncludeEdgeInfo;
 import de.splatgames.aether.xini.model.load.IncludePathCheck;
 import de.splatgames.aether.xini.model.load.XiniDocument;
@@ -203,6 +204,11 @@ public final class RefusedIncludes {
             return;
         }
         final String written = decode(path);
+        if (written != null && LibraryModules.isAvailable(document.detection())
+                && written.startsWith(LibraryModules.SCHEME + ':')
+                && isLibraryModule(written.substring(LibraryModules.SCHEME.length() + 1))) {
+            return;
+        }
         final boolean reserved = written != null && isReserved(written);
         if (written == null
                 || !reserved && !(XiniResolvers.checkIncludePath(written) instanceof IncludePathCheck.Rejected)) {
@@ -214,6 +220,17 @@ public final class RefusedIncludes {
         rows.add(new AuditedInclude(image.resource(), offset, position.line() + 1, position.column() + 1, written,
                 written, directive.isOptional(), AuditedInclude.Outcome.FAILED, null,
                 reserved ? IncludeEdgeInfo.Failure.RESERVED_SCHEME : IncludeEdgeInfo.Failure.INVALID_REQUEST));
+    }
+
+    /**
+     * Reports whether a module id names a module of the standard library that a file at version 1.1 includes, or one
+     * that is always loaded and whose include is only a warning.
+     *
+     * @param id the text after {@code xini:}
+     * @return {@code true} for a module the include reader accepts
+     */
+    private static boolean isLibraryModule(@NotNull final String id) {
+        return LibraryModules.isIncludable(id) || LibraryModules.isAlwaysLoaded(id);
     }
 
     /**

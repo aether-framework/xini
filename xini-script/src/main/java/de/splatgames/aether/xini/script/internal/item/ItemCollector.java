@@ -420,7 +420,9 @@ public final class ItemCollector {
             this.addPreludeUse(view, moduleSpan, nameToken);
             return;
         }
-        if (ModuleName.check(moduleText) != null || ScriptModuleNames.isReserved(moduleText)) {
+        // The namespace xini is reserved for the standard library, whose included modules a script may import from.
+        final ModuleName module = ScriptModuleNames.isReserved(moduleText) ? null : ModuleName.lookup(moduleText);
+        if (module == null) {
             this.moduleNotVisible(moduleSpan, moduleText);
             return;
         }
@@ -430,7 +432,7 @@ public final class ItemCollector {
         if (!this.bindImport(local, alias == null ? nameToken.span() : alias.span())) {
             return;
         }
-        this.uses.add(new ScriptItems.UseItem(ModuleName.of(moduleText), moduleSpan, Name.of(name), nameToken.span(),
+        this.uses.add(new ScriptItems.UseItem(module, moduleSpan, Name.of(name), nameToken.span(),
                 Name.of(local), alias == null ? null : alias.span(), view.syntax().span()));
     }
 

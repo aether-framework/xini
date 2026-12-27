@@ -1102,10 +1102,10 @@ request keeps the rules of 0.1.0. The cases:
   graph and count against no budget (see The prelude module).
 - **Origin.** A library module has the origin `OriginKind.LIBRARY`. It is never a write target and is never saved. The
   audit lists an included library module once among `XiniAudit.files()`: `name()` is its identity, `path()` is `null`,
-  `contentHash()` is the SHA-256 hash of its text, or for a module of several parts the hash of one line
-  `<part> <SHA-256 of its text in hexadecimal>` per part in reading order, each ended by U+000A; `module()` is its
-  module name or `null` for a preset. The intrinsic modules are not listed: they are part of XINI, like the type table,
-  and listing them would change the audit of every 0.1.0 file.
+  `contentHash()` is the SHA-256 hash of the text that was parsed: a module of several parts is read as one text, its
+  parts joined in reading order, the header lines of every part after the first left out and an empty line between
+  two parts; `module()` is its module name or `null` for a preset. The intrinsic modules are not listed: they are
+  part of XINI, like the type table, and listing them would change the audit of every 0.1.0 file.
 - **Module texts include only the library.** A library module includes other modules with `xini:` requests only. A
   build test parses every module and fails on any other request; because the texts are compiled constants checked
   by their hash, no load can meet a library module that breaks the rule, and the condition has no diagnostic.
@@ -1702,7 +1702,7 @@ gives to their topic.
 | `XINI1419` | includes | unknown include prefix `{prefix}:` | "a host registers prefixes with `XiniLoader.Builder.includePrefix`"; the case and URL helps of the request table |
 | `XINI1420` | includes | malformed standard library request `{text}` | "write `xini:` and a module id in lower case, without an extension"; for a part: "include the module: `xini:{id}`" |
 | `XINI1421` | includes | standard library module `xini:{id}` failed its integrity check | "the XINI jar is damaged; replace it" |
-| `XINI1422` | includes | `xini:{id}` is always loaded; the include does nothing (lint `prelude-include`, warning) | "remove the include"; for a capability module: "declare `extern {id}` instead" |
+| `XINI1422` | includes | `xini:{id}` is always loaded; the include does nothing (lint `prelude-include`, warning) | for the prelude: "the prelude is always visible; remove the include"; for a capability module: "remove the include; declare `extern {id}` instead" |
 | `XINI2814` | script lints | `{name}` hides the check function `xini.prelude::{name}` (lint `shadowed-check`, warning) | "rename it, or call `xini.prelude::{name}` where the check is meant" |
 | `XINI3029` | execution | computed value of `{path}` does not satisfy `{facet}` of `{type}` (masked for a `secret` key as `XINI1143`) | the facet as declared |
 | `XINI7160` | command line | `{file}` has errors and was not migrated | "run `xini check {file}`" |

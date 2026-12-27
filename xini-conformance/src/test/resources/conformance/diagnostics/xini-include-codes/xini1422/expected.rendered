@@ -1,0 +1,7 @@
+warning[XINI1422]: `xini:prelude` is always loaded; the include does nothing
+ --> mem:/input.xini:2:10
+  |
+2 | #include 'xini:prelude'
+  |          ^^^^^^^^^^^^^^
+  |
+  | = help: the prelude is always visible; remove the include

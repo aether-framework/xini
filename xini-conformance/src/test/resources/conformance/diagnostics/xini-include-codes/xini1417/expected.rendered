@@ -5,3 +5,4 @@ error[XINI1417]: the include prefix `xini:` is reserved for the XINI standard li
   |          ^^^^^^^^^^^^^^^^^^^
   |
   | = help: rename the file or use a relative path
+  | = help: the standard library needs `#xini 1.1`

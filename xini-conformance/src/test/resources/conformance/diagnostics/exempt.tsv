@@ -7,6 +7,7 @@ XINI0122	none	the documentation check does not resolve links to members of scrip
 XINI0128	none	lint missing-docs is allowed by default and no public entry point sets a lint level
 XINI0030	none	the lexers take every character outside scripts, so the framework lexer error this code renames is never raised
 XINI1413	none	needs a file system that ignores case; on a case-sensitive one the include is not found and XINI1403 is raised
+XINI1421	none	the compiled texts of the standard library carry their own hashes; only a damaged XINI jar fails the check, which LibraryModulesTest in xini-model proves on altered parts
 XINI2511	none	lint undeclared-key-read is allowed by default and no public entry point sets a lint level
 XINI3014	none	no script function writes output and nothing charges the output limit, so no script reaches it
 XINI3016	none	cancellation comes from another thread of the host while a script runs, which no file can request

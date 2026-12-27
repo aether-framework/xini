@@ -101,7 +101,11 @@ final class GraphReports {
                             edge.detail() == null ? "the resolver refused the request" : edge.detail())));
             case RESERVED_SCHEME -> Diagnostic.builder(XiniIncludeCodes.RESERVED_SCHEME,
                     XiniIncludeCodes.RESERVED_SCHEME.message())
-                    .help("rename the file or use a relative path");
+                    .help("rename the file or use a relative path")
+                    .help("the standard library needs `#xini 1.1`");
+            case LIBRARY_DAMAGED -> Diagnostic.builder(XiniIncludeCodes.LIBRARY_INTEGRITY,
+                    XiniIncludeCodes.LIBRARY_INTEGRITY.message(Arg.code("module", edge.written())))
+                    .help("the XINI jar is damaged; replace it");
             case NOT_FOUND -> Diagnostic.builder(XiniIncludeCodes.INCLUDE_NOT_FOUND,
                     XiniIncludeCodes.INCLUDE_NOT_FOUND.message(path))
                     .help("write `#include?` when the file may be absent");

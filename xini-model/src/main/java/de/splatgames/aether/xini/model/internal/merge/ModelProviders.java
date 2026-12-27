@@ -428,11 +428,11 @@ public final class ModelProviders {
      */
     private static boolean exportsType(@NotNull final QueryContext context, @NotNull final FileKey key,
                                        @NotNull final String module, @NotNull final String name) {
-        if (ModuleName.check(module) != null) {
+        final ModuleName lookup = ModuleName.lookup(module);
+        if (lookup == null) {
             return false;
         }
-        final NameableQuantities.Module target =
-                context.get(ModelQueries.NAMEABLE_QUANTITIES, key).module(ModuleName.of(module));
+        final NameableQuantities.Module target = context.get(ModelQueries.NAMEABLE_QUANTITIES, key).module(lookup);
         if (target == null) {
             return false;
         }
@@ -494,8 +494,8 @@ public final class ModelProviders {
         final String module = leaf.module();
         final String name = Normalizer.normalize(leaf.name(), Normalizer.Form.NFC);
         if (module != null) {
-            final NameableQuantities.Module target = ModuleName.check(module) != null ? null
-                    : quantities.module(ModuleName.of(module));
+            final ModuleName lookup = ModuleName.lookup(module);
+            final NameableQuantities.Module target = lookup == null ? null : quantities.module(lookup);
             if (target == null || target.find(leaf.name()) != null) {
                 return null;
             }

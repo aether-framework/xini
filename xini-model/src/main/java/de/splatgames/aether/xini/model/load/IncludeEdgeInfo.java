@@ -432,6 +432,13 @@ public final class IncludeEdgeInfo {
         /**
          * The target starts with the reserved prefix {@code xini:}; reported as {@code XINI1417}.
          */
-        RESERVED_SCHEME
+        RESERVED_SCHEME,
+        /**
+         * The target is a module of the standard library that failed its integrity check; reported as
+         * {@code XINI1421}.
+         *
+         * @since 0.2.0
+         */
+        LIBRARY_DAMAGED
     }
 }

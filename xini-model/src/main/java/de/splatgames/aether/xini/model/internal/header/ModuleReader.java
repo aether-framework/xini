@@ -25,6 +25,8 @@ import de.splatgames.aether.nodes.syntax.SyntaxTraversal;
 import de.splatgames.aether.xini.model.header.ModuleName;
 import de.splatgames.aether.xini.model.header.XiniHeader;
 import de.splatgames.aether.xini.model.load.XiniDocument;
+import de.splatgames.aether.xini.model.source.OriginKind;
+import de.splatgames.aether.xini.model.source.XiniFileImage;
 import de.splatgames.aether.xini.syntax.XiniLevel;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.FileView;
@@ -119,6 +121,9 @@ public final class ModuleReader {
                 return header;
             }
             final ModuleName.Violation violation = ModuleName.check(token.text());
+            if (violation == ModuleName.Violation.RESERVED && isLibrary(document)) {
+                return header.withModuleName(Objects.requireNonNull(ModuleName.lookup(token.text())), token.span());
+            }
             if (violation == ModuleName.Violation.RESERVED) {
                 ModuleReports.reservedName(diagnostics, token);
                 return header;
@@ -130,6 +135,18 @@ public final class ModuleReader {
             return header.withModuleName(ModuleName.of(token.text()), token.span());
         }
         return header;
+    }
+
+    /**
+     * Reports whether a document is a module of the standard library, which alone declares a name in the reserved
+     * namespace.
+     *
+     * @param document parsed document
+     * @return {@code true} for a document read from the standard library
+     */
+    private static boolean isLibrary(@NotNull final XiniDocument document) {
+        final XiniFileImage image = document.image();
+        return image != null && image.origin() == OriginKind.LIBRARY;
     }
 
     /**

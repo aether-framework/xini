@@ -693,7 +693,7 @@ final class PathTyping {
             owner = this.resolution(null, ownerName, XiniNamespace.TYPE);
         } else if (!qualifier.isEmpty() && names.size() == 2) {
             final String moduleText = String.join(".", qualifier.stream().map(SyntaxToken::text).toList());
-            final ModuleName module = ModuleName.check(moduleText) == null ? ModuleName.of(moduleText) : null;
+            final ModuleName module = ModuleName.lookup(moduleText);
             if (module == null || this.environment.scopes().module(this.environment.file(), module) == null) {
                 return null;
             }
@@ -914,7 +914,7 @@ final class PathTyping {
             }
         }
         final String moduleText = String.join(".", qualifier.stream().map(SyntaxToken::text).toList());
-        final ModuleName module = ModuleName.check(moduleText) == null ? ModuleName.of(moduleText) : null;
+        final ModuleName module = ModuleName.lookup(moduleText);
         final String builtIn = qualifier.size() != 1 || names.size() != 1 ? null
                 : PreludeNames.typeBeforeModule(this.environment.scopes(), this.environment.file(), first, module);
         if (builtIn != null) {

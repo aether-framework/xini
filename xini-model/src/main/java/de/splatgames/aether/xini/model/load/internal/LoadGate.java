@@ -23,18 +23,24 @@ import de.splatgames.aether.nodes.source.load.LoadResult;
 import de.splatgames.aether.nodes.source.resource.ResourceLookup;
 import de.splatgames.aether.nodes.source.resource.ResourceResolver;
 import de.splatgames.aether.nodes.source.resource.ResourceSnapshot;
+import de.splatgames.aether.nodes.source.text.SourceText;
+import de.splatgames.aether.xini.model.library.LibraryModules;
 import de.splatgames.aether.xini.model.load.LoadLimits;
 import de.splatgames.aether.xini.model.load.XiniResolvers;
 import de.splatgames.aether.xini.model.source.FileRead;
+import de.splatgames.aether.xini.model.source.OriginKind;
 import de.splatgames.aether.xini.model.source.XiniFileImage;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Blocking;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 
 /**
@@ -86,6 +92,10 @@ public final class LoadGate implements ResourceResolver {
     @NotNull
     private final Map<ResourceId, FileRead.Failed> failures = new HashMap<>();
     /**
+     * Library modules that failed their integrity check.
+     */
+    private final Set<ResourceId> damaged = new HashSet<>();
+    /**
      * Number of admitted files, including the root.
      */
     private int files = 1;
@@ -132,6 +142,13 @@ public final class LoadGate implements ResourceResolver {
     @Blocking
     @Override
     public ResourceLookup resolve(@NotNull final String request, @Nullable final ResourceId base) {
+        Objects.requireNonNull(request, "request");
+        if (request.startsWith(LibraryModules.SCHEME + ':')) {
+            final String id = request.substring(LibraryModules.SCHEME.length() + 1);
+            if (LibraryModules.isIncludable(id)) {
+                return new ResourceLookup.Found(LibraryModules.resource(id));
+            }
+        }
         return this.resources.resolve(request, base);
     }
 
@@ -162,10 +179,23 @@ public final class LoadGate implements ResourceResolver {
             return this.refuse(resource, Refusal.TOTAL, this.limits.maxTotalBytes());
         }
 
-        final XiniFileImage seed = this.seeded.apply(resource);
+        final String library = LibraryModules.moduleOf(resource);
+        final XiniFileImage seed = library != null ? null : this.seeded.apply(resource);
         final LoadResult result;
         final XiniFileImage image;
-        if (seed != null) {
+        if (library != null) {
+            if (!LibraryModules.isIntact(library)) {
+                final LoadProblem problem = new LoadProblem(resource.canonical(), LoadProblem.Kind.IO, -1,
+                        "the standard library failed its integrity check");
+                final LoadResult damaged = new LoadResult.Failed(problem, null);
+                this.damaged.add(resource);
+                this.answers.put(resource, damaged);
+                return damaged;
+            }
+            result = new LoadResult.Loaded(SourceText.of(resource.canonical(), LibraryModules.text(library)),
+                    StandardCharsets.UTF_8, false);
+            image = XiniFileImage.ofText(resource, OriginKind.LIBRARY, (LoadResult.Loaded) result);
+        } else if (seed != null) {
             if (!seed.resource().equals(resource)) {
                 return this.failImage(resource, seed, LoadProblem.Kind.IO,
                         "seeded file identity does not match the requested file", -1);
@@ -237,6 +267,18 @@ public final class LoadGate implements ResourceResolver {
     @Nullable
     public FileRead.Failed failure(@NotNull final ResourceId resource) {
         return this.failures.get(Objects.requireNonNull(resource, "resource"));
+    }
+
+    /**
+     * Reports whether a target is a library module that failed its integrity check.
+     *
+     * @param resource canonical target identity
+     * @return {@code true} for a damaged library module
+     * @throws NullPointerException if {@code resource} is {@code null}
+     * @since 0.2.0
+     */
+    public boolean isDamaged(@NotNull final ResourceId resource) {
+        return this.damaged.contains(Objects.requireNonNull(resource, "resource"));
     }
 
     /**
