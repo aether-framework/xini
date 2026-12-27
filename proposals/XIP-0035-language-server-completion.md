@@ -16,7 +16,7 @@
 
 The XINI language server gains completion and signature help: directives, section and key names, types, modifiers,
 units after a number on a quantity key, script items and `self.`/`root.` paths are offered where they may stand.
-Completion is read-only analysis of the same load the editor already builds, never runs a script and hides nothing
+Completion is read-only analysis of the same load the editor already builds and never runs a script. It hides nothing
 beside `secret`, because the file is open in the editor. It is planned for 0.2.0 together with Aether Nodes 0.2.0, which
 adds the slots for completion and signature help that the framework lacks today.
 
@@ -230,9 +230,8 @@ A local hides an item of the same name, and an item hides a built-in function. I
 function is offered as `xini.prelude::name`. A file of version 1.0 is not offered what version 1.1 added.
 
 A function writes its name and `()`, with the caret between them when it has parameters, and only its name when `(`
-already follows. Where `::` already follows, only names that a path can start with are offered. A `mut fn` is offered
-only where the language allows a call of it. On the left side of an assignment the server offers only what can be
-assigned.
+already follows. Where `::` already follows, only names that a path can start with are offered. A `mut fn` is offered only where the language allows a call of it. On the left side of an assignment the
+server offers only what can be assigned.
 
 | Caret | Items |
 |---|---|

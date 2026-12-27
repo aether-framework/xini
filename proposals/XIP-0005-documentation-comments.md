@@ -229,8 +229,7 @@ its doc comment, in the order written.
   other than `#define` after it ("a directive takes no doc comment"); the end of the file or of a body; a line inside
   a multi-line list or map value ("an element of a value takes no doc comment; document the key that holds it"); a
   `///` before `#module` or another header line ("document the file with `//!`"). Each such line is an error at
-  version 1.0 as well, so no file that loads in 0.1.0 meets this code (a bare `///` line in a list is read by the parser
-  and rejected by the load with `XINI1011`).
+  version 1.0 as well, so no file that loads in 0.1.0 meets this code (a bare `///` line in a list is read by the parser and rejected by the load with `XINI1011`).
 - **One member per line.** A unit, a variant or a facet that has a doc comment stands alone on the line after it,
   with its trailing comma. A second member on that line is `XINI0102` with the help "put `{name}` on its own line
   after the doc comment". A doc comment never applies to one of several names without saying which.
