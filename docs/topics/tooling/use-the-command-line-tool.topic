@@ -70,7 +70,9 @@
             no option writes their values.</p>
         <p>A key whose value is a script fails its file with
             <a href="save-and-export-diagnostics.topic" anchor="XINI4100"><code>XINI4100</code></a>. Add
-            <code>--omit-computed</code> to leave such keys out. A file with errors is not written, and the other
+            <code>--omit-computed</code> or <code>--computed omit</code> to leave such keys out. The command line runs
+            no script, so <code>--computed source</code> fails such a file too, with one
+            <a href="save-and-export-diagnostics.topic" anchor="XINI4102"><code>XINI4102</code></a> per key. A file with errors is not written, and the other
             files are still exported.</p>
         <warning>
             <p>An export removes the files that earlier exports wrote to the same directory and this one does not.

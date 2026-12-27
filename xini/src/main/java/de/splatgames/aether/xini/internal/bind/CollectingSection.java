@@ -47,6 +47,7 @@ import de.splatgames.aether.xini.read.XiniResult;
 import de.splatgames.aether.xini.schema.UnknownKeys;
 import de.splatgames.aether.xini.schema.XiniKey;
 import de.splatgames.aether.xini.schema.XiniSchema;
+import de.splatgames.aether.xini.store.export.XiniExport;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -1494,6 +1495,34 @@ public final class CollectingSection implements XiniSection, SchemaTarget {
     @Override
     public Map<String, Object> toTree() {
         return this.collect(() -> this.delegate.toTree(), () -> Map.of());
+    }
+
+    /**
+     * Delegates while collecting facade access failures for the active mapper.
+     *
+     * @param computed how computed keys appear
+     * @return delegated value or a type-correct collecting placeholder
+     * @throws NullPointerException if {@code computed} is {@code null}
+     */
+    @NotNull
+    @Override
+    public Map<String, Object> toMap(@NotNull final XiniExport.Computed computed) {
+        Objects.requireNonNull(computed, "computed");
+        return this.collect(() -> this.delegate.toMap(computed), () -> Map.of());
+    }
+
+    /**
+     * Delegates while collecting facade access failures for the active mapper.
+     *
+     * @param computed how computed keys appear
+     * @return delegated value or a type-correct collecting placeholder
+     * @throws NullPointerException if {@code computed} is {@code null}
+     */
+    @NotNull
+    @Override
+    public Map<String, Object> toTree(@NotNull final XiniExport.Computed computed) {
+        Objects.requireNonNull(computed, "computed");
+        return this.collect(() -> this.delegate.toTree(computed), () -> Map.of());
     }
 
     /**

@@ -20,6 +20,7 @@ import de.splatgames.aether.nodes.json.Json;
 import de.splatgames.aether.xini.Xini;
 import de.splatgames.aether.xini.XiniDiagnostic;
 import de.splatgames.aether.xini.read.XiniEntry;
+import de.splatgames.aether.xini.exception.XiniException;
 import de.splatgames.aether.xini.exception.XiniExportException;
 import de.splatgames.aether.xini.load.XiniLoadResult;
 import de.splatgames.aether.xini.load.XiniLoader;
@@ -104,19 +105,87 @@ final class ExportCaseSubject implements CaseSubject {
      * Exports the case in one format.
      *
      * @param subject case and parsed manifest
-     * @param kind {@code json} or {@code flat}
+     * <p>Besides the two export formats a case may expect {@code tree}, one line per top-level entry of
+     * {@link XiniSnapshot#toTree(XiniExport.Computed)} under the manifest's {@code computed} option, and
+     * {@code values}, one line per listed key with the {@code toString()} of its {@link XiniSnapshot#getValue(String)}.
+     * A refused view is {@code refused <code>} lines; a refused value is {@code <key> refused <code>}.
+     *
+     * @param subject case and parsed manifest
+     * @param kind {@code json}, {@code flat}, {@code tree} or {@code values}
      * @return the exported text, or the refusal lines
      * @throws AssertionError if the kind is not produced by export cases or the input does not load
      */
     @NotNull
     @Override
     public String snapshot(@NotNull final ConformanceCase subject, @NotNull final String kind) {
-        final XiniExport base = switch (kind) {
-            case "json" -> XiniExport.json();
-            case "flat" -> XiniExport.flatXini();
+        return switch (kind) {
+            case "json" -> export(config(subject), options(XiniExport.json(), subject.manifest().export()));
+            case "flat" -> export(config(subject), options(XiniExport.flatXini(), subject.manifest().export()));
+            case "tree" -> tree(config(subject), subject.manifest().export());
+            case "values" -> values(config(subject));
             default -> throw new AssertionError(subject.name() + ": export cases do not produce kind '" + kind + "'");
         };
-        return export(config(subject), options(base, subject.manifest().export()));
+    }
+
+    /**
+     * Renders the tree view of a snapshot, one line per top-level entry.
+     *
+     * @param snapshot loaded snapshot
+     * @param options the manifest's export options, of which only {@code computed} applies
+     * @return the lines, or the refusal lines of the view
+     */
+    @NotNull
+    private static String tree(@NotNull final XiniSnapshot snapshot, @NotNull final Map<String, String> options) {
+        final String computed = options.get("computed");
+        final XiniExport.Computed policy = computed == null ? XiniExport.Computed.EVALUATE
+                : XiniExport.Computed.valueOf(computed.toUpperCase(Locale.ROOT));
+        final Map<String, Object> tree;
+        try {
+            tree = snapshot.toTree(policy);
+        } catch (final XiniException exception) {
+            return refusals("", exception);
+        }
+        final StringBuilder text = new StringBuilder();
+        for (final Map.Entry<String, Object> entry : tree.entrySet()) {
+            text.append(entry.getKey()).append(" = ").append(entry.getValue()).append('\n');
+        }
+        return text.toString();
+    }
+
+    /**
+     * Renders the display text of every listed value of a snapshot.
+     *
+     * @param snapshot loaded snapshot
+     * @return one line per key
+     */
+    @NotNull
+    private static String values(@NotNull final XiniSnapshot snapshot) {
+        final StringBuilder text = new StringBuilder();
+        for (final String key : snapshot.keys()) {
+            try {
+                final String shown = snapshot.getValue(key).toString();
+                text.append(key).append(" = ").append(shown).append('\n');
+            } catch (final XiniException exception) {
+                text.append(refusals(key + " ", exception));
+            }
+        }
+        return text.toString();
+    }
+
+    /**
+     * Renders the codes of a refusal, one line per diagnostic.
+     *
+     * @param prefix text before each line
+     * @param exception the refusal
+     * @return the lines
+     */
+    @NotNull
+    private static String refusals(@NotNull final String prefix, @NotNull final XiniException exception) {
+        final StringBuilder text = new StringBuilder();
+        for (final XiniDiagnostic diagnostic : exception.diagnostics()) {
+            text.append(prefix).append("refused ").append(diagnostic.code()).append('\n');
+        }
+        return text.toString();
     }
 
     /**
@@ -152,9 +221,11 @@ final class ExportCaseSubject implements CaseSubject {
             return;
         }
         final XiniSnapshot snapshot = config(subject);
-        final String json = export(snapshot, options(XiniExport.json(), subject.manifest().export()));
-        if (!json.startsWith("refused ")) {
-            Json.parse(json);
+        if (!"source".equals(subject.manifest().export().get("computed"))) {
+            final String json = export(snapshot, options(XiniExport.json(), subject.manifest().export()));
+            if (!json.startsWith("refused ")) {
+                Json.parse(json);
+            }
         }
         final String flat = export(snapshot, reloadable(subject.manifest().export()));
         assertReloads(subject, flat);

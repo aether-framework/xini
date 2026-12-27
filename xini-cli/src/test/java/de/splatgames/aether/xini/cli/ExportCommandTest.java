@@ -88,6 +88,67 @@ class ExportCommandTest {
     }
 
     @Test
+    @DisplayName("--computed source reports XINI4102 for every computed key, because the command line grants no script")
+    void computedSourceIsDeniedByTheCommandLine(@TempDir @NotNull final Path directory) throws IOException {
+        Files.writeString(directory.resolve("a.xini"),
+                "#xini 1\n#scripts allow\nk = ${ 1 + 1 }\nx = 7\nm = ${ 2 }\n");
+        Files.writeString(directory.resolve("b.xini"), "#xini 1\nx = 7\n");
+        final CliRun run = CliRun.run(directory, "export", "--format", "xini", "--computed", "source", "-o", "out",
+                "a.xini");
+        final CliRun plain = CliRun.run(directory, "export", "--format", "xini", "--computed", "source", "-o", "plain",
+                "b.xini");
+        assertAll(
+                () -> assertThat(run.status()).isEqualTo(1),
+                () -> assertThat(run.err().split("error\\[XINI4102]", -1)).hasSize(3),
+                () -> assertThat(run.err()).contains("source of `k`").contains("source of `m`"),
+                () -> assertThat(directory.resolve("out/a.xini")).doesNotExist(),
+                () -> assertThat(plain.status()).isZero(),
+                () -> assertThat(Xini.parse(Files.readString(directory.resolve("plain/b.xini"))).getInt("x"))
+                        .isEqualTo(7));
+    }
+
+    @Test
+    @DisplayName("--computed source masks a secret computed key instead of refusing it, and shows no secret")
+    void computedSourceMasksSecretKeys(@TempDir @NotNull final Path directory) throws IOException {
+        Files.writeString(directory.resolve("a.xini"),
+                "#xini 1\n#scripts allow\nsecret k: string = ${ \"HUSH\" + \"MARK\" }\nx = 7\n");
+        final CliRun run = CliRun.run(directory, "export", "--format", "xini", "--computed", "source", "-o", "out",
+                "a.xini");
+        assertAll(
+                () -> assertThat(run.status()).isZero(),
+                () -> assertThat(run.err() + run.out()).doesNotContain("HUSH"),
+                () -> assertThat(Files.readString(directory.resolve("out/a.xini"))).contains("secret k = \"***\"")
+                        .contains("x: int = 7").doesNotContain("HUSH"));
+    }
+
+    @Test
+    @DisplayName("--computed source with --format json is refused with XINI7111 before anything is written")
+    void computedSourceNeedsFlatXini(@TempDir @NotNull final Path directory) throws IOException {
+        Files.writeString(directory.resolve("a.xini"), "#xini 1\nx = 7\n");
+        final CliRun run = CliRun.run(directory, "export", "--format", "json", "--computed", "source", "-o", "out",
+                "a.xini");
+        assertAll(
+                () -> assertThat(run.status()).isEqualTo(2),
+                () -> assertThat(run.err()).contains("XINI7111").contains("`--computed`").contains("`source`"),
+                () -> assertThat(directory.resolve("out")).doesNotExist());
+    }
+
+    @Test
+    @DisplayName("--computed omit equals --omit-computed, and the two options together are a usage error")
+    void computedOmitAndTheFlagConflict(@TempDir @NotNull final Path directory) throws IOException {
+        Files.writeString(directory.resolve("a.xini"), "#xini 1\n#scripts allow\nk = ${ 1 + 1 }\nx = 7\n");
+        final CliRun omitted = CliRun.run(directory, "export", "--format", "json", "--computed", "omit", "-o", "out",
+                "a.xini");
+        final CliRun both = CliRun.run(directory, "export", "--format", "json", "--computed", "omit",
+                "--omit-computed", "-o", "both", "a.xini");
+        assertAll(
+                () -> assertThat(omitted.status()).isZero(),
+                () -> assertThat(Files.readString(directory.resolve("out/a.json"))).isEqualTo("{\n  \"x\": 7\n}\n"),
+                () -> assertThat(both.status()).isEqualTo(2),
+                () -> assertThat(directory.resolve("both")).doesNotExist());
+    }
+
+    @Test
     @DisplayName("a unit with load errors writes no output and exits 1; the other units are still exported")
     void unitWithErrorsIsSkipped(@TempDir @NotNull final Path directory) throws IOException {
         Files.writeString(directory.resolve("a.xini"), "#xini 1\n[broken\n");

@@ -33,7 +33,8 @@ import java.util.Objects;
  * JSON or as one flattened XINI file.
  *
  * <p>The load denies scripts, as {@code check} does, so the export of a computed key fails with {@code XINI4100}
- * unless {@code --omit-computed} leaves such keys out. Secret values are always masked or left out; the text the
+ * unless {@code --omit-computed} or {@code --computed omit} leaves such keys out, and {@code --computed source}
+ * reports {@code XINI4102} for each. Secret values are always masked or left out; the text the
  * store writes is the only text of the file that reaches the output, and diagnostics come from the facade's already
  * masked projection. A unit whose load reports an error, or whose export fails, writes nothing and fails; the other
  * units of the run are exported all the same.
@@ -78,8 +79,7 @@ final class ExportCompiler {
         final ExportFormat format = context.options().get(XiniDriver.FORMAT);
         final XiniExport options = format.options()
                 .withSecrets(context.options().get(XiniDriver.SECRETS).policy())
-                .withComputed(context.options().get(XiniDriver.OMIT_COMPUTED)
-                        ? XiniExport.Computed.OMIT : XiniExport.Computed.EVALUATE);
+                .withComputed(ExportComputed.policy(context.options()));
         final String text;
         try {
             text = result.config().snapshot().export(options);

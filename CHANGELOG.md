@@ -391,6 +391,13 @@ change what is marked experimental; each such change is listed here with the ste
 - `Xini.loader().strictStrings()` makes `getString` and `findString` refuse a key declared with another type than
   `string`, such as `port: int`, with `XINI5001`. Undeclared text and `lenient().getString` are read as before. It is
   off unless you switch it on.
+- `toMap(XiniExport.Computed)` and `toTree(XiniExport.Computed)` list a configuration without running its scripts:
+  `OMIT` leaves computed keys out in every script mode, `SOURCE` shows each as its script, `${ ... }`, under script
+  mode `text` or `allow`, and `EVALUATE` is `toMap()` and `toTree()`. A `secret` computed key stays `***` in all
+  three.
+- `xini export --computed evaluate|source|omit` chooses what happens to computed keys. The command line runs no script,
+  so `source` reports `XINI4102` for each computed key, and with `--format json` it is refused with `XINI7111` before
+  anything is written. `--computed omit` is `--omit-computed`.
 
 ### 🐛 Fixed
 
@@ -445,6 +452,10 @@ change what is marked experimental; each such change is listed here with the ste
   with the last release, 0.1.1, and fails on a binary or source incompatible change of API that is not marked
   experimental or internal. Code that uses only stable API of 0.1.1 compiles and links against 0.2.0 unchanged.
 - A minor release can add permitted subtypes to `XiniValue`, so a `switch` over a value needs a `default` branch.
+- `toString()` of a `XiniValue` is the value as it would stand in a file: `50`, `"a"`, `[1, 2]`, `{a = 1}`, `5s`,
+  `64MiB`, cut after 256 characters, where it used to be a description such as `Int[int 50]`. A secret is still `***`,
+  and a script shows its length and place, `${ <23 characters at a.xini:6:12> }`, never its
+  source. Code that parsed the old form has to read the value through `text()` or its accessors instead.
 - The messages you meet most often name your mistake in plain words, in the editors and on the command line:
   "`cuont` is not defined", "`8080` is a string, but `port` needs `int`", "variable `x` is never used", "`x` cannot be
   changed: it is declared without `mut`", "missing `:` or `=` before the key". No code changed. Code that compares

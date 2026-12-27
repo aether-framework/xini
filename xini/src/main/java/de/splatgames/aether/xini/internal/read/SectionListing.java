@@ -20,6 +20,7 @@ import de.splatgames.aether.xini.internal.script.ComputedReads;
 import de.splatgames.aether.xini.internal.state.PublishedState;
 import de.splatgames.aether.xini.model.header.ScriptMode;
 import de.splatgames.aether.xini.model.path.XiniPath;
+import de.splatgames.aether.xini.model.value.ScriptText;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -84,20 +85,27 @@ public final class SectionListing {
     private final boolean pending;
 
     /**
+     * Whether a computed read converts to its script text as a string rather than to its value.
+     */
+    private final boolean sources;
+
+    /**
      * Stores one complete classified listing.
      *
      * @param reads listed reads
      * @param relativePaths relative paths parallel to the reads
      * @param denied denied absolute paths
      * @param pending whether a listed computed read still waits for its evaluation
+     * @param sources whether a computed read converts to its script text as a string
      */
     private SectionListing(@NotNull final List<EntryRead> reads,
                            @NotNull final List<XiniPath> relativePaths,
-                           @NotNull final List<XiniPath> denied, final boolean pending) {
+                           @NotNull final List<XiniPath> denied, final boolean pending, final boolean sources) {
         this.reads = List.copyOf(reads);
         this.relativePaths = List.copyOf(relativePaths);
         this.denied = List.copyOf(denied);
         this.pending = pending;
+        this.sources = sources;
     }
 
     /**
@@ -136,7 +144,7 @@ public final class SectionListing {
                 denied.add(read.path());
             }
         }
-        return new SectionListing(reads, relativePaths, denied, pending);
+        return new SectionListing(reads, relativePaths, denied, pending, false);
     }
 
     /**
@@ -167,7 +175,45 @@ public final class SectionListing {
                 paths.add(this.relativePaths.get(index));
             }
         }
-        return new SectionListing(kept, paths, this.denied, false);
+        return new SectionListing(kept, paths, this.denied, false, false);
+    }
+
+    /**
+     * Returns this listing without its computed reads, so that it converts without evaluating or denying anything.
+     *
+     * <p>A section that only computed keys made exist drops out of the tree with them: the tree is built from the
+     * kept paths alone.
+     *
+     * @return a new listing over the reads that are not computed
+     */
+    @NotNull
+    public SectionListing withoutComputed() {
+        final List<EntryRead> kept = new ArrayList<>(this.reads.size());
+        final List<XiniPath> paths = new ArrayList<>(this.reads.size());
+        for (int index = 0; index < this.reads.size(); index++) {
+            if (this.reads.get(index).kind() != EntryRead.Kind.COMPUTED) {
+                kept.add(this.reads.get(index));
+                paths.add(this.relativePaths.get(index));
+            }
+        }
+        return new SectionListing(kept, paths, List.of(), false, false);
+    }
+
+    /**
+     * Returns this listing with every computed read shown as its script text instead of its value.
+     *
+     * <p>Nothing is evaluated. The script of a computed read becomes a {@code String} written as in the file,
+     * {@code ${ ... }}; a secret computed read stays its masked value, because its script is as secret as its result.
+     *
+     * @return a new listing that converts computed reads to their script text
+     * @throws IllegalStateException if {@link #denied()} is non-empty: script mode {@code deny} keeps no script text
+     */
+    @NotNull
+    public SectionListing withSources() {
+        if (!this.denied.isEmpty()) {
+            throw new IllegalStateException("computed keys under script mode deny keep no script text");
+        }
+        return new SectionListing(this.reads, this.relativePaths, List.of(), false, true);
     }
 
     /**
@@ -249,7 +295,7 @@ public final class SectionListing {
         this.requireReadable();
         final LinkedHashMap<String, Object> result = new LinkedHashMap<>();
         for (int index = 0; index < this.reads.size(); index++) {
-            result.put(this.relativePaths.get(index).toString(), plainValue(this.reads.get(index)));
+            result.put(this.relativePaths.get(index).toString(), this.plainValue(this.reads.get(index)));
         }
         return Collections.unmodifiableMap(result);
     }
@@ -270,7 +316,7 @@ public final class SectionListing {
         final Node root = new Node();
         for (int index = 0; index < this.reads.size(); index++) {
             final XiniPath relative = this.relativePaths.get(index);
-            final Object value = treeValue(plainValue(this.reads.get(index)));
+            final Object value = treeValue(this.plainValue(this.reads.get(index)));
             Node node = root;
             for (int segment = 0; segment < relative.length() - 1; segment++) {
                 final String key = segmentKey(relative.segments().get(segment));
@@ -307,12 +353,15 @@ public final class SectionListing {
      * <p>An undeclared INI-level value stays the text the file holds, as the export shows it: an INI file maps
      * every section and key to a string, so a listing does not classify it as a number or a flag.
      *
+     * <p>A computed read is its script text object, or under {@link #withSources()} its script written as in the file;
+     * a secret computed read stays masked either way.
+     *
      * @param read value or text-mode computed read
-     * @return immutable Java carrier, masked secret, or script text object
+     * @return immutable Java carrier, masked secret, script text object or script string
      * @throws IllegalStateException if the read is absent
      */
     @NotNull
-    private static Object plainValue(@NotNull final EntryRead read) {
+    private Object plainValue(@NotNull final EntryRead read) {
         return switch (read.kind()) {
             case VALUE -> read.isIniLevel() && read.declaredType() == null
                     ? read.value().toJava() : TypedReads.value(read).toJava();
@@ -321,7 +370,8 @@ public final class SectionListing {
                 if (value instanceof XiniValue.Secret) {
                     yield value;
                 }
-                yield ((XiniValue.Script) value).script();
+                final ScriptText script = ((XiniValue.Script) value).script();
+                yield this.sources ? "${" + script.source() + "}" : script;
             }
             case ABSENT -> throw new IllegalStateException("an absent entry cannot be listed");
         };

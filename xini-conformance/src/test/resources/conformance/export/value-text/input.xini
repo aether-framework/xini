@@ -1,0 +1,9 @@
+#xini 1
+i: int = 0x32
+s = "a"
+l = [1, 2]
+m = {a = 1}
+t: duration = 5s
+z: size = 64MiB
+d: date = 2026-12-17
+secret p = "QZJVWKQZJVWK"

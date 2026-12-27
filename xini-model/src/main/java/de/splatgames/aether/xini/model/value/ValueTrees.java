@@ -67,6 +67,11 @@ final class ValueTrees {
     }
 
     /**
+     * Number of UTF-16 units after which {@link #display} cuts a literal.
+     */
+    static final int DISPLAY_LIMIT = 256;
+
+    /**
      * Returns cached depth for a composite or zero for a scalar.
      *
      * @param value the value to inspect
@@ -160,18 +165,65 @@ final class ValueTrees {
      * @throws NullPointerException if an argument is {@code null}
      */
     static void appendLiteral(@NotNull final StringBuilder out, @NotNull final XiniValue value) {
+        appendLiteral(out, value, false, Integer.MAX_VALUE);
+    }
+
+    /**
+     * Returns the bounded XINI literal that {@link XiniValue#toString()} shows.
+     *
+     * <p>The literal is the text the value would have in a file: source spelling where the value has one, quoted text,
+     * bracketed lists, braced maps. A masked value is {@link XiniValue#MASK}. A script never
+     * shows its source, which may hold a secret literal: it is {@code ${ <n characters at file:line:column> }}. The
+     * walk stops once the text passes {@value #DISPLAY_LIMIT} UTF-16 units, so a large value costs no more than its
+     * first units; a longer literal is cut there, without splitting a surrogate pair, and ends with {@code ...}.
+     *
+     * @param value the value to show
+     * @return the literal, at most {@value #DISPLAY_LIMIT} UTF-16 units followed by {@code ...} when cut
+     * @throws NullPointerException if {@code value} is {@code null}
+     */
+    @NotNull
+    static String display(@NotNull final XiniValue value) {
+        final StringBuilder out = new StringBuilder();
+        appendLiteral(out, value, true, DISPLAY_LIMIT);
+        if (out.length() <= DISPLAY_LIMIT) {
+            return out.toString();
+        }
+        int end = DISPLAY_LIMIT;
+        if (Character.isHighSurrogate(out.charAt(end - 1))) {
+            end--;
+        }
+        return out.substring(0, end) + "...";
+    }
+
+    /**
+     * Appends a literal iteratively, either exactly or in the masked and bounded form of {@link #display}.
+     *
+     * @param out destination builder
+     * @param value root value
+     * @param display whether scripts show only their length and location
+     * @param limit length after which the walk stops; the builder may hold one item more than it
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    private static void appendLiteral(@NotNull final StringBuilder out, @NotNull final XiniValue value,
+                                      final boolean display, final int limit) {
         Objects.requireNonNull(out, "out");
         Objects.requireNonNull(value, "value");
         final ArrayDeque<Object> pending = new ArrayDeque<>();
         pending.push(value);
-        while (!pending.isEmpty()) {
+        while (!pending.isEmpty() && out.length() <= limit) {
             final Object item = pending.pop();
             if (item instanceof String text) {
                 out.append(text);
                 continue;
             }
             final XiniValue current = (XiniValue) item;
-            if (current instanceof XiniValue.Text text) {
+            if (display && current instanceof XiniValue.Secret) {
+                out.append(XiniValue.MASK);
+            } else if (display && current instanceof XiniValue.Script script) {
+                out.append("${ <").append(script.script().source().length()).append(" characters at ")
+                        .append(preview(script.script().file())).append(':').append(script.script().line())
+                        .append(':').append(script.script().column()).append("> }");
+            } else if (current instanceof XiniValue.Text text) {
                 QuotedText.appendQuoted(out, text.value());
             } else if (current instanceof XiniValue.Typed typed) {
                 QuotedText.appendQuoted(out, typed.value());
@@ -270,37 +322,6 @@ final class ValueTrees {
             }
         }
         return results.pop();
-    }
-
-    /**
-     * Builds a bounded scalar description without recursively rendering held data.
-     *
-     * @param scalar a non-composite, non-secret value
-     * @return simple carrier name, type name and at most 64 UTF-16 units of text
-     * @throws NullPointerException if {@code scalar} is {@code null}
-     */
-    @NotNull
-    static String describe(@NotNull final XiniValue scalar) {
-        Objects.requireNonNull(scalar, "scalar");
-        final String text;
-        if (scalar instanceof XiniValue.Typed typed) {
-            text = typed.value();
-        } else if (scalar instanceof XiniValue.Text value) {
-            text = value.value();
-        } else {
-            text = scalar.text();
-        }
-        final String bounded;
-        if (text.length() <= 64) {
-            bounded = text;
-        } else {
-            int end = 64;
-            if (Character.isHighSurrogate(text.charAt(end - 1))) {
-                end--;
-            }
-            bounded = text.substring(0, end) + "...";
-        }
-        return scalar.getClass().getSimpleName() + "[" + preview(scalar.type().name()) + " " + bounded + "]";
     }
 
     /**

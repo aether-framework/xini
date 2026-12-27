@@ -120,6 +120,11 @@ Map<String, Object> toTree(@NotNull XiniExport.Computed computed);
 script text as a string; the no-argument form keeps returning the `ScriptText` object, as documented. A `secret`
 computed key is `***` in every form, as today.
 
+Both overloads are `default` methods, so the change stays additive for japicmp. The default answers `EVALUATE` with
+the no-argument form and throws `UnsupportedOperationException` for `OMIT` and `SOURCE`; every section the library
+returns overrides them. `SOURCE` under `allow` evaluates nothing either. `SOURCE` under `deny` fails with the same
+aggregated `XINI5004` as `EVALUATE`, one diagnostic per denied computed key.
+
 ### C. A flattened export with sources loads again
 
 With `Computed.SOURCE`, a flattened export keeps, in the order of the files, every item that a kept script can call
@@ -143,12 +148,20 @@ also compares what each name resolves to.
 
 With `EVALUATE` and `OMIT`, functions, checks and blocks are left out as today: the output holds values only.
 
+**As built in 0.2.0.** The flattened export does not carry items yet. A key whose script names a script item (`fn`,
+`const`, `struct`, `enum`) is refused with `XINI4106`, because the written file would not load again; a key whose
+script names only built-in functions, host functions and other keys is written. Carrying the items, as described
+above, is left for a later release.
+
 ### D. `XiniValue.toString()`
 
 `toString()` of every `XiniValue` returns the text the value would have in a XINI file: `50`, `"a"`, `[1, 2]`,
 `{a = 1}`, `5s`, `64MiB`, `2026-12-17`. A secret is `***`, as today. A script value is
 `${ <23 characters at a.xini:6:12> }`; it never shows source text, because the source of a `secret` computed key is
 itself secret. The record accessors and `text()` are unchanged.
+
+A value read from a file shows its source spelling, such as `0x32`. The text is bounded: after 256 UTF-16 units it
+is cut, without splitting a surrogate pair, and ends with `...`, so a large value costs no more than its first units.
 
 ### E. The `$map` wrapper
 
@@ -174,6 +187,10 @@ of XIP-0001's open question 12.
 `xini export --format xini` gains `--computed source`, the command-line form of part C, beside the existing
 `--omit-computed`. It needs script mode `text`, and the command line never grants scripts (XIP-0041), so
 `--computed source` reports `XINI4102` for every computed key, as the API does under `deny`.
+
+The option is `--computed evaluate|source|omit`, default `evaluate`; `--computed omit` is `--omit-computed`, and the
+two are not given together. JSON has no form for a script, so `--format json --computed source` is refused with
+`XINI7111` before the run writes anything.
 
 ### Language server
 
@@ -227,7 +244,7 @@ view in line with it. The conformance expectation `export/ini-file` already pins
 | Group / case | Expectation |
 |---|---|
 | `export/ini-file` | unchanged: `{"top":"1","s":{"k":"v"}}` |
-| `export/ini-tree` (new, API runner) | `toTree()` of the same input gives strings; `getInt("top")` gives 1 |
+| `export/ini-tree` (new, API runner) | `toTree()` of the same input gives strings; `getValue` stays classified, so `top` shows as `1` |
 | `export/computed-omit-tree` | under `deny`, `toTree(OMIT)` leaves out the computed key and evaluates nothing |
 | `export/computed-source-tree` | under `text`, `toTree(SOURCE)` gives `"${ self.twice(self.base) }"` |
 | `export/computed-source-reload` | the flattened `SOURCE` export of the file above contains `fn twice` and loads to the same values |
