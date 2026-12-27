@@ -201,6 +201,11 @@ public final class LiveConfig extends ReadView implements XiniConfig {
     private volatile boolean calling;
 
     /**
+     * {@link System#nanoTime()} of the start of the running writing function, meaningful while {@link #calling}.
+     */
+    private volatile long callingSince;
+
+    /**
      * Whether the checks of a change of this configuration run, guarded by {@link #writer}.
      *
      * <p>The thread that runs the checks holds the writer lock meanwhile, so a change that takes the lock while this
@@ -1756,6 +1761,7 @@ public final class LiveConfig extends ReadView implements XiniConfig {
             Thread.currentThread().interrupt();
             return ScriptCalls.Written.refused(CallFailures.lockCancelled(function));
         }
+        this.callingSince = System.nanoTime();
         this.calling = true;
         try {
             final PublishedState state = this.current.state();
@@ -1804,7 +1810,7 @@ public final class LiveConfig extends ReadView implements XiniConfig {
      * the transaction in the order the function made them. Nothing is checked and nothing is published here: the
      * edit runs the checks once and publishes everything when it commits. A call that failed, a write the files
      * refuse and a write over a bound leave the transaction as it was before the call. A change of the configuration
-     * that a function of the host makes on the calling thread while the call runs is refused, as outside an edit.
+     * or of the transaction that a function of the host makes on the calling thread while the function runs is refused.
      *
      * @param transaction the open transaction the call joins
      * @param run runs the function against the state it is given
@@ -1817,6 +1823,9 @@ public final class LiveConfig extends ReadView implements XiniConfig {
                                           @NotNull final Function<PublishedState, ScriptOutcome> run) {
         final PublishedState state = transaction.writableState();
         final boolean outer = this.calling;
+        if (!outer) {
+            this.callingSince = System.nanoTime();
+        }
         this.calling = true;
         try {
             final ScriptOutcome outcome = run.apply(state);
@@ -1846,8 +1855,9 @@ public final class LiveConfig extends ReadView implements XiniConfig {
      * publish, so nothing may commit while either runs. A thread that waits for the lock while a writing function
      * holds it for longer than a quarter of the script deadline, or than a request of an executor that bounds its
      * requests itself, gives up, so a function of the host that hands a
-     * change to another thread and waits for it ends by a failure and does not block for good. Every other holder is
-     * waited for.
+     * change to another thread and waits for it ends by a failure and does not block for good. The time counted is that
+     * of the one running call, so an edit that holds the lock for long and makes short calls fails no waiter. Every
+     * other holder is waited for.
      *
      * @throws IllegalStateException if the calling thread runs a writing function or the checks of this
      *                               configuration, or waited too long for a writing function
@@ -1869,7 +1879,8 @@ public final class LiveConfig extends ReadView implements XiniConfig {
                         interrupted = true;
                         continue;
                     }
-                    if (this.calling) {
+                    // the time of the call, not of this wait: an edit may hold the lock long between short calls
+                    if (this.calling && System.nanoTime() - this.callingSince >= bound) {
                         throw new IllegalStateException("a writing function of this configuration did not end within "
                                 + (request == null ? "a quarter of its deadline" : request)
                                 + "; change the configuration after the call returned");

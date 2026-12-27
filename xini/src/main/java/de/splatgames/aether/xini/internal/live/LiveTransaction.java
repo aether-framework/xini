@@ -51,6 +51,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 /**
  * Implements one thread-confined edit workspace and its explicit-target views.
@@ -75,6 +76,13 @@ public final class LiveTransaction extends ReadView implements XiniTransaction {
      */
     @NotNull
     private static final String ROLLED_BACK_MESSAGE = "the transaction was rolled back";
+
+    /**
+     * Exact message for a change attempted while a function called through the transaction runs.
+     */
+    @NotNull
+    private static final String CALLING_MESSAGE = "a transaction cannot be changed while a function called through"
+            + " it runs, such as a mut fn; change it after the call returned";
 
     /**
      * Owning live configuration.
@@ -147,6 +155,11 @@ public final class LiveTransaction extends ReadView implements XiniTransaction {
     private boolean rolledBack;
 
     /**
+     * Whether a function called through this transaction runs, meaningful on the primary object.
+     */
+    private boolean calling;
+
+    /**
      * Creates one outer transaction.
      *
      * @param config owning configuration
@@ -167,6 +180,7 @@ public final class LiveTransaction extends ReadView implements XiniTransaction {
         this.thrown = Collections.newSetFromMap(new IdentityHashMap<>());
         this.open = true;
         this.rolledBack = false;
+        this.calling = false;
     }
 
     /**
@@ -191,6 +205,7 @@ public final class LiveTransaction extends ReadView implements XiniTransaction {
         this.thrown = Set.of();
         this.open = false;
         this.rolledBack = false;
+        this.calling = false;
     }
 
     /**
@@ -545,7 +560,7 @@ public final class LiveTransaction extends ReadView implements XiniTransaction {
      */
     @Override
     public void rollback() {
-        this.checkReadable();
+        this.checkWritableNow();
         this.primary().rolledBack = true;
     }
 
@@ -789,9 +804,50 @@ public final class LiveTransaction extends ReadView implements XiniTransaction {
      * @throws IllegalStateException if the live state or a documented bound forbids the operation
      */
     private void checkWritable() {
-        this.checkReadable();
+        this.checkWritableNow();
         if (this.primary().rolledBack) {
             throw new IllegalStateException(ROLLED_BACK_MESSAGE);
+        }
+    }
+
+    /**
+     * Enforces confinement and refuses a change while a function called through the transaction runs.
+     *
+     * @throws IllegalStateException if called from another thread, after the callback, or during such a call
+     */
+    private void checkWritableNow() {
+        this.checkReadable();
+        if (this.primary().calling) {
+            throw new IllegalStateException(CALLING_MESSAGE);
+        }
+    }
+
+    /**
+     * Runs one function called through this transaction.
+     *
+     * <p>Until it returns, every change of the transaction and every further call through it is refused, so that only
+     * a function of the host could try either, and a failed call leaves the transaction as it was.
+     *
+     * @param <T> type of the result
+     * @param call the call
+     * @return what the call returned
+     * @throws IllegalStateException if a call through this transaction runs already, or the transaction is not
+     *                               usable by this thread
+     * @since 0.2.0
+     */
+    @NotNull
+    public <T> T whileCalling(@NotNull final Supplier<T> call) {
+        this.checkReadable();
+        final LiveTransaction primary = this.primary();
+        if (primary.calling) {
+            throw new IllegalStateException("a function cannot be called through a transaction while another function"
+                    + " called through it runs; call it after the call returned");
+        }
+        primary.calling = true;
+        try {
+            return call.get();
+        } finally {
+            primary.calling = false;
         }
     }
 

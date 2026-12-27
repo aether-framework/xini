@@ -135,4 +135,61 @@ final class ScriptHostHandleTest {
         assertThat(assertThatExceptionOfType(XiniTypeException.class)
                 .isThrownBy(() -> twice.call(Long.class, 1L)).actual().code()).isEqualTo("XINI5005");
     }
+
+    @Test
+    @DisplayName("a function made secret, or no longer secret, is XINI5013 and the message says secret")
+    void secrecyChanged() {
+        final String plain = "#xini 1\n#scripts allow\n[s]\nsecret token: string = hunter2\n"
+                + "fn tok(x: string) -> string = \"plain\" + x\n";
+        final String secret = plain.replace("fn tok", "secret fn tok").replace("\"plain\"", "self.token");
+        for (final List<String> direction : List.of(List.of(plain, secret), List.of(secret, plain))) {
+            final XiniMemoryFiles files = XiniMemoryFiles.of(Map.of("app.xini", direction.get(0)));
+            final XiniConfig config = load(files);
+            final XiniFunction tok = config.function("s.tok");
+            assertThat(tok.isCurrent()).isTrue();
+
+            files.put("app.xini", direction.get(1));
+            config.reload();
+
+            assertThat(tok.isCurrent()).isFalse();
+            final XiniTypeException changed = assertThatExceptionOfType(XiniTypeException.class)
+                    .isThrownBy(() -> tok.call(String.class, "a")).actual();
+            assertThat(changed.code()).isEqualTo("XINI5013");
+            assertThat(changed.getMessage()).contains("secret fn(string) -> string")
+                    .doesNotContain("hunter2");
+            assertThat(tok.tryCall("a").diagnostics().getFirst().code()).isEqualTo("XINI5013");
+            assertThat(tok.renew().isCurrent()).isTrue();
+        }
+    }
+
+    @Test
+    @DisplayName("a changed result type is XINI5013 also for call(Class), not a refusal of the old result type")
+    void resultTypeChanged() {
+        final String unit = "#xini 1\n#scripts allow\n[s]\nfn f() {}\n";
+        final XiniMemoryFiles files = XiniMemoryFiles.of(Map.of("app.xini", unit));
+        final XiniConfig config = load(files);
+        final XiniFunction f = config.function("s.f");
+
+        files.put("app.xini", unit.replace("fn f() {}", "fn f() -> int = 1"));
+        config.reload();
+
+        assertThat(assertThatExceptionOfType(XiniTypeException.class)
+                .isThrownBy(() -> f.call(Integer.class)).actual().code()).isEqualTo("XINI5013");
+    }
+
+    @Test
+    @DisplayName("a reload of the same declared and quantity types keeps the handle current")
+    void sameDeclaredTypes() {
+        final String file = "#xini 1\n#scripts allow\nscript {\n  enum Mode { Fast, Slow }\n}\n[s]\n"
+                + "fn pick(m: Mode, s: size) -> size = s\n";
+        final XiniMemoryFiles files = XiniMemoryFiles.of(Map.of("app.xini", file));
+        final XiniConfig config = load(files);
+        final XiniFunction pick = config.function("s.pick");
+
+        files.put("app.xini", file + "extra: int = 1\n");
+        config.reload();
+
+        assertThat(config.getInt("s.extra")).isEqualTo(1);
+        assertThat(pick.isCurrent()).isTrue();
+    }
 }

@@ -67,7 +67,8 @@ public interface XiniTransaction extends XiniLiveSection {
      * that fails leaves the transaction as it was before the call; the callback may catch the failure and continue.
      * {@link #rollback()} drops the writes of calls with the others. The handle is confined to the callback's
      * thread and lifetime, like the transaction; a handle of the configuration itself refuses a {@code mut fn}
-     * inside the edit.
+     * inside the edit. While a call of a transaction's handle runs, a function of the host can neither change the
+     * transaction, {@link #rollback()} included, nor call through it; each is {@link IllegalStateException} to it.
      *
      * <!-- @formatter:off -->
      * {@snippet lang=java id=scriptHostEdit :
@@ -108,7 +109,8 @@ public interface XiniTransaction extends XiniLiveSection {
      * <p>Repeated rollback is harmless. Candidate reads remain available until the callback returns, but every later
      * write through this transaction or its views fails.
      *
-     * @throws IllegalStateException if called from another thread or after the callback
+     * @throws IllegalStateException if called from another thread, after the callback, or by a function of the host
+     *                               while a function called through the transaction runs
      */
     void rollback();
 }

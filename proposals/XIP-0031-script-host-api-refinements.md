@@ -99,6 +99,12 @@ Rules:
 - A failure of a call through a transaction's handle that escapes the callback is a failure of the transaction:
   `tryEdit` returns it as its result.
 - `rollback()` drops the writes of joined calls with the others.
+- While a call through a transaction's handle runs, a function of the host can neither change the transaction,
+  `rollback()` included, nor call through it: both are `IllegalStateException`, which fails the call with `XINI3018`
+  if it escapes. The same holds for a call from inside an evaluation of the configuration on its thread. A call that
+  fails therefore leaves the transaction as before it, whatever the host function tried.
+- Another thread that waits to change the configuration gives up only when one call runs for a quarter of the script
+  deadline, not for the time the edit holds the lock between calls.
 
 ### B. Changed signatures
 
@@ -111,6 +117,7 @@ instead of `XINI5005`. `XINI5005` keeps its meaning: the key is not a function. 
  * Tells whether the function at the path still has the signature of this handle.
  *
  * @return {@code false} when the key is gone, no longer a function, or has another signature
+ * @throws IllegalStateException for a handle of a transaction used on another thread or after the callback
  */
 @ApiStatus.Experimental
 boolean isCurrent();
@@ -129,7 +136,10 @@ XiniFunction renew();
 
 The signature a handle depends on is the parameter types, the result type and whether the function writes or is
 secret. Parameter names are not part of it: Java passes arguments by position, so a renamed parameter keeps a handle
-current. A handle of a transaction renews into the same transaction.
+current. A handle of a transaction renews into the same transaction. A function is secret when it is declared
+`secret` or reads a secret; `XINI5013` writes `secret ` before the signature of a secret one. A handle of a
+transaction outside its thread or callback does not answer: `isCurrent()` and `renew()` throw, as `function(path)`
+does there, since `false` would claim a change of the signature.
 
 Silent re-binding, which the open question of 0.1.0 offered, is rejected: a call with `(int)` arguments against a
 function that now takes `(long, string)` would either fail later with a worse error or, worse, succeed with a

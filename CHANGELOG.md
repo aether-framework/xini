@@ -394,6 +394,7 @@ change what is marked experimental; each such change is listed here with the ste
 - Inside `edit`, `tx.function("pool.resize")` calls a `mut fn` as part of the edit: its writes are visible to the rest
   of the callback, the checks run once when the edit commits, and everything is published as one change of cause
   `EDIT`, or nothing on `rollback()`. A call that fails leaves the transaction as it was, and the callback can go on.
+  A function of the host cannot change the transaction or call through it while such a call runs.
 - A function handle tells with `isCurrent()` whether the function at its path still has the signature it was made
   for, and `renew()` gives a handle with the current one.
 
@@ -454,6 +455,10 @@ change what is marked experimental; each such change is listed here with the ste
   `XINI5013`, which names both signatures, instead of `XINI5005` "is not a function". Code that catches
   `XiniTypeException` keeps working; code that compares the code needs `XINI5013`. A changed body or a renamed
   parameter keeps the handle working.
+- A failure of a call through a transaction's handle, of a pure `fn` too, that leaves the callback is now returned by
+  `tryEdit` as its result instead of being thrown.
+- A function of the host that calls a function while its own thread evaluates the configuration gets
+  `IllegalStateException` instead of the internal error `XINI5011`.
 - A handle of the configuration that calls a `mut fn` inside `edit` is still refused with `IllegalStateException`; the
   message now names `tx.function(path)`. A `mut fn` called through the transaction's handle, refused before, now runs.
 - The messages you meet most often name your mistake in plain words, in the editors and on the command line:

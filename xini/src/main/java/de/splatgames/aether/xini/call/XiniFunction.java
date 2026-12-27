@@ -71,7 +71,14 @@ import java.util.List;
  * configuration called there is refused with {@link IllegalStateException}, and so is a change, a save or a reload of
  * the configuration that a function of the host makes on the thread that runs the call: nothing commits while the
  * call runs. A function of the host that
- * changes the configuration on another thread waits until the call ended, and the call ends by its deadline.
+ * changes the configuration on another thread waits until the call ended, and the call ends by its deadline. A waiter
+ * that sees one call run for a quarter of that deadline gives up with {@link IllegalStateException}; the time an edit
+ * holds the lock between its calls does not count.
+ *
+ * <p>While a call of a transaction's handle runs, a function of the host can neither change the transaction,
+ * {@code rollback()} included, nor call through it, and no function can be called from inside an evaluation of its
+ * own configuration on the thread of that evaluation; both are {@link IllegalStateException} to the host function,
+ * which fails the call with {@code XINI3018} if it lets the exception escape.
  *
  * <!-- @formatter:off -->
  * {@snippet lang=java id=scriptHostWrite :
@@ -109,8 +116,10 @@ import java.util.List;
  * makes a current handle. A changed body keeps the handle current: the body is looked up at each call.
  *
  * <h2>Thread safety</h2>
- * Handles are thread-safe. A handle of a live configuration calls the state current at each call; a handle of a
- * snapshot calls the snapshot's state.
+ * A handle of a configuration or of a snapshot is thread-safe: the former calls the state current at each call, the
+ * latter the snapshot's state. A handle of a transaction is confined to the thread and the lifetime of the edit
+ * callback, like the transaction: every method that reads the function, {@link #isCurrent()} and {@link #renew()}
+ * included, throws {@link IllegalStateException} on another thread or after the callback.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -168,7 +177,9 @@ public interface XiniFunction {
      * @throws XiniScriptFailedException for a returned {@code Err}, a trap, a limit, a failed check, a refused write
      *                                    or a writer lock not taken in time
      * @throws IllegalStateException if a writing function is called inside {@link XiniConfig#edit} through a handle
-     *                               of the configuration rather than of the transaction
+     *                               of the configuration rather than of the transaction, by a function of the host that
+     *                               calls while its own thread evaluates the configuration, or for a handle of a
+     *                               transaction outside its thread or callback
      */
     @NotNull
     @Blocking
@@ -188,7 +199,9 @@ public interface XiniFunction {
      * @throws XiniScriptFailedException for a returned {@code Err}, a trap, a limit, a failed check, a refused write
      *                                    or a writer lock not taken in time
      * @throws IllegalStateException if a writing function is called inside {@link XiniConfig#edit} through a handle
-     *                               of the configuration rather than of the transaction
+     *                               of the configuration rather than of the transaction, by a function of the host that
+     *                               calls while its own thread evaluates the configuration, or for a handle of a
+     *                               transaction outside its thread or callback
      */
     @Nullable
     @Blocking
@@ -201,7 +214,9 @@ public interface XiniFunction {
      * @return the outcome; every refusal and failure {@link #call(Object...)} would throw is a result with errors
      * @throws NullPointerException if the argument array is {@code null}
      * @throws IllegalStateException if a writing function is called inside {@link XiniConfig#edit} through a handle
-     *                               of the configuration rather than of the transaction
+     *                               of the configuration rather than of the transaction, by a function of the host that
+     *                               calls while its own thread evaluates the configuration, or for a handle of a
+     *                               transaction outside its thread or callback
      */
     @NotNull
     @Blocking
@@ -218,8 +233,9 @@ public interface XiniFunction {
      *
      * @return {@code false} when the key is gone, no longer a function, its file no longer runs scripts, or the
      *         function has another signature
-     * @throws UnsupportedOperationException never for a handle of a configuration; the default body exists only so
-     *                                       that adding the method breaks no compiled code
+     * @throws IllegalStateException for a handle of a transaction used on another thread or after the callback
+     * @throws UnsupportedOperationException by the default body only, which no handle of XINI uses; it exists so that
+     *                                       adding the method breaks no compiled code
      * @since 0.2.0
      */
     @ApiStatus.Experimental
@@ -255,8 +271,9 @@ public interface XiniFunction {
      * @throws XiniTypeException {@code XINI5005} if the path defines no function, {@code XINI5006} if its new
      *                           signature cannot cross to Java
      * @throws XiniScriptDeniedException {@code XINI5004} if the defining file no longer runs its scripts
-     * @throws UnsupportedOperationException never for a handle of a configuration; the default body exists only so
-     *                                       that adding the method breaks no compiled code
+     * @throws IllegalStateException for a handle of a transaction used on another thread or after the callback
+     * @throws UnsupportedOperationException by the default body only, which no handle of XINI uses; it exists so that
+     *                                       adding the method breaks no compiled code
      * @since 0.2.0
      */
     @NotNull
