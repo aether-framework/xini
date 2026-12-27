@@ -27,6 +27,7 @@ import de.splatgames.aether.xini.exception.XiniMissingKeyException;
 import de.splatgames.aether.xini.exception.XiniScriptDeniedException;
 import de.splatgames.aether.xini.exception.XiniScriptFailedException;
 import de.splatgames.aether.xini.exception.XiniTypeException;
+import de.splatgames.aether.xini.internal.bind.TypeTokenReads;
 import de.splatgames.aether.xini.live.XiniSnapshot;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.value.ScriptText;
@@ -53,6 +54,7 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Provides presence tests and typed access over one configuration view.
@@ -1521,6 +1523,64 @@ public interface XiniSection {
      */
     @Nullable
     <T> T find(@NotNull final String path, @NotNull final Class<T> type);
+
+    /**
+     * Reads a required value as the generic type a token captures, for example a list of lists.
+     *
+     * <p>A token over a plain class reads exactly as {@link #get(String, Class)}. A collection type reads every element
+     * with the rules of the flat getters; an element that does not match is {@code XINI5001} naming the element's
+     * path, for example {@code s.matrix[1][0]}, and an element of a {@code secret} key is masked there as everywhere.
+     * A token whose outermost type is {@code Optional} returns {@code Optional.empty()} for an absent value instead of
+     * failing. The accepted types are listed on {@link XiniTypeToken}.
+     * <!-- @formatter:off -->
+     * {@snippet lang=java id=readTypeToken :
+     * final XiniConfig config = Xini.parse("#xini 1\n[s]\nmatrix: List<List<int>> = [[1], [2, 3]]\n");
+     * final List<List<Integer>> matrix = config.get("s.matrix", new XiniTypeToken<List<List<Integer>>>() { });
+     * return matrix;
+     * }
+     * <!-- @formatter:on -->
+     *
+     * @param <T> captured type
+     * @param path dotted path relative to this view; empty for the view itself
+     * @param type token of the requested type
+     * @return converted value
+     * @throws NullPointerException if {@code path} or {@code type} is {@code null}
+     * @throws IllegalArgumentException if {@code path} is malformed, or no getter reads the innermost class
+     * @throws XiniMissingKeyException with {@code XINI5000} for absence, unless the outermost type is
+     *                                 {@code Optional}
+     * @throws XiniTypeException with {@code XINI5001}, {@code XINI5002}, {@code XINI5003}, or {@code XINI5007}, as
+     *                           applicable to the value or one of its elements
+     * @throws XiniScriptDeniedException with {@code XINI5004} for a computed value
+     * @throws XiniScriptFailedException if the script of a computed value fails
+     * @since 0.2.0
+     */
+    @NotNull
+    default <T> T get(@NotNull final String path, @NotNull final XiniTypeToken<T> type) {
+        return Objects.requireNonNull(TypeTokenReads.read(this, path, type, true), "read");
+    }
+
+    /**
+     * Finds a value as the generic type a token captures.
+     *
+     * <p>Reads as {@link #get(String, XiniTypeToken)} and returns {@code null} for an absent value; a token whose
+     * outermost type is {@code Optional} returns {@code Optional.empty()} instead.
+     *
+     * @param <T> captured type
+     * @param path dotted path relative to this view; empty for the view itself
+     * @param type token of the requested type
+     * @return converted value, or {@code null} for absence
+     * @throws NullPointerException if {@code path} or {@code type} is {@code null}
+     * @throws IllegalArgumentException if {@code path} is malformed, or no getter reads the innermost class
+     * @throws XiniTypeException with {@code XINI5001}, {@code XINI5002}, {@code XINI5003}, or {@code XINI5007}, as
+     *                           applicable to the value or one of its elements
+     * @throws XiniScriptDeniedException with {@code XINI5004} for a computed value
+     * @throws XiniScriptFailedException if the script of a computed value fails
+     * @since 0.2.0
+     */
+    @Nullable
+    default <T> T find(@NotNull final String path, @NotNull final XiniTypeToken<T> type) {
+        return TypeTokenReads.read(this, path, type, false);
+    }
 
     /**
      * Reads a required value as a supported Java scalar or record class.

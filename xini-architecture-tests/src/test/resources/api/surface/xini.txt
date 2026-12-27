@@ -71,6 +71,7 @@ stable public interface de.splatgames.aether.xini.XiniSection @ApiStatus.NonExte
     public method exists(): boolean
     public method find<T>(de.splatgames.aether.xini.model.path.XiniPath, java.lang.Class<T>): @Nullable T
     public method find<T>(de.splatgames.aether.xini.schema.XiniKey<T>): @Nullable T
+    public default method find<T>(java.lang.String, XiniTypeToken<T>): @Nullable T
     public method find<T>(java.lang.String, de.splatgames.aether.xini.bind.XiniCodec<T>): @Nullable T
     public method find<T>(java.lang.String, java.lang.Class<T>): @Nullable T
     public method findBigInt(java.lang.String): @Nullable java.math.BigInteger
@@ -99,6 +100,7 @@ stable public interface de.splatgames.aether.xini.XiniSection @ApiStatus.NonExte
     public method get<T>(de.splatgames.aether.xini.model.path.XiniPath, java.lang.Class<T>, T): T
     public method get<T>(de.splatgames.aether.xini.schema.XiniKey<T>): T
     public method get<T>(de.splatgames.aether.xini.schema.XiniKey<T>, T): T
+    public default method get<T>(java.lang.String, XiniTypeToken<T>): T
     public method get<T>(java.lang.String, de.splatgames.aether.xini.bind.XiniCodec<T>): T
     public method get<T>(java.lang.String, de.splatgames.aether.xini.bind.XiniCodec<T>, T): T
     public method get<T>(java.lang.String, java.lang.Class<T>): T
@@ -167,6 +169,11 @@ stable public interface de.splatgames.aether.xini.XiniSection @ApiStatus.NonExte
     public method tryBind<T extends java.lang.Record>(java.lang.Class<T>, de.splatgames.aether.xini.bind.BindOptions): de.splatgames.aether.xini.read.XiniResult<T>
     public method tryGet<T>(java.lang.String, java.lang.Class<T>): de.splatgames.aether.xini.read.XiniResult<T>
     public method tryMap<T>(de.splatgames.aether.xini.bind.XiniMapper<T>): de.splatgames.aether.xini.read.XiniResult<T>
+
+stable public abstract class de.splatgames.aether.xini.XiniTypeToken<T>
+    protected constructor()
+    public method toString(): java.lang.String
+    public final method type(): java.lang.reflect.Type
 
 experimental public interface de.splatgames.aether.xini.audit.XiniAudit @ApiStatus.Experimental @ApiStatus.NonExtendable
     public method analysisDiagnostics(): java.util.List<de.splatgames.aether.xini.XiniDiagnostic>
@@ -372,7 +379,9 @@ stable public final class de.splatgames.aether.xini.bind.BindOptions
     public method ignoresUnknownKeys(): boolean
     public method isStrict(): boolean
     public method lookup(): java.lang.invoke.MethodHandles$Lookup
+    public method relaxedEnums(): BindOptions
     public method relaxedNames(): boolean
+    public method relaxesEnums(): boolean
     public method strict(): BindOptions
     public method toString(): java.lang.String
     public method withCodec<T>(java.lang.Class<T>, XiniCodec<T>): BindOptions
@@ -995,6 +1004,8 @@ stable public final class de.splatgames.aether.xini.schema.XiniSchema
     public method nest(java.lang.String, XiniSchema): XiniSchema
     public static method of(XiniKey<?>...): XiniSchema
     public method openPrefixes(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
+    public method scope(java.lang.String...): XiniSchema
+    public method scopePrefixes(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
     public method toString(): java.lang.String
     public method toTemplate(): java.lang.String
     public method validate(de.splatgames.aether.xini.XiniSection): de.splatgames.aether.xini.read.XiniResult<de.splatgames.aether.xini.XiniSection>

@@ -256,7 +256,33 @@ public final class AccessFailures {
                                                  @Nullable final ResolvedEntry entry,
                                     @NotNull final XiniPath base, @NotNull final XiniPath path,
                                     @NotNull final String operation, @NotNull final ReadOutcome.Fault<?> fault) {
-        return typeFaultDiagnostic(state, entry, null, base, path, operation, fault);
+        return typeFaultDiagnostic(state, entry, null, base, path, operation, fault, false);
+    }
+
+    /**
+     * Builds the positioned diagnostic for a typed conversion fault met while binding a record.
+     *
+     * <p>It equals {@link #typeFaultDiagnostic(PublishedState, ResolvedEntry, XiniPath, XiniPath, String,
+     * ReadOutcome.Fault)} except for an enum spelling that the lenient rule would match: binding has no lenient
+     * accessor, so the help names the binding option that applies the rule.
+     *
+     * @param state published state
+     * @param entry resolved entry that supplied the value, or {@code null} for an in-memory insertion
+     * @param base absolute path of the view
+     * @param path requested absolute path
+     * @param operation complete binding operation
+     * @param fault value-free conversion fault
+     * @return one positioned error diagnostic
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if the path or fault kind is invalid
+     */
+    @NotNull
+    public static Diagnostic bindingFaultDiagnostic(@NotNull final PublishedState state,
+                                                    @Nullable final ResolvedEntry entry,
+                                                    @NotNull final XiniPath base, @NotNull final XiniPath path,
+                                                    @NotNull final String operation,
+                                                    @NotNull final ReadOutcome.Fault<?> fault) {
+        return typeFaultDiagnostic(state, entry, null, base, path, operation, fault, true);
     }
 
     /**
@@ -279,7 +305,7 @@ public final class AccessFailures {
         Objects.requireNonNull(resource, "resource");
         final String origin = "the value is the result of a function defined in " + definingFile(state, resource);
         return Failure.of(DiagnosticList.of(List.of(typeFaultDiagnostic(
-                state, null, origin, XiniPath.root(), path, operation, fault))), state.plan());
+                state, null, origin, XiniPath.root(), path, operation, fault, false))), state.plan());
     }
 
     /**
@@ -293,6 +319,7 @@ public final class AccessFailures {
      * @param path requested absolute path
      * @param operation accessor name or complete binding operation
      * @param fault value-free conversion fault
+     * @param binding whether a record binding met the fault, which words the help of an enum spelling differently
      * @return one error diagnostic
      * @throws NullPointerException if an argument is {@code null}
      * @throws IllegalArgumentException if the path or fault kind is invalid
@@ -303,7 +330,8 @@ public final class AccessFailures {
                                                   @Nullable final String origin,
                                                   @NotNull final XiniPath base, @NotNull final XiniPath path,
                                                   @NotNull final String operation,
-                                                  @NotNull final ReadOutcome.Fault<?> fault) {
+                                                  @NotNull final ReadOutcome.Fault<?> fault,
+                                                  final boolean binding) {
         Objects.requireNonNull(state, "state");
         Objects.requireNonNull(base, "base");
         Objects.requireNonNull(path, "path");
@@ -341,8 +369,14 @@ public final class AccessFailures {
                 ? atBuilder : atBuilder.note(detail);
         final Diagnostic.Builder listingBuilder = listing == null
                 ? detailBuilder : detailBuilder.help("constants: " + listing);
-        final Diagnostic.Builder complete = fault.lenientReads()
-                ? listingBuilder.help("the lenient accessor reads this value: `lenient()`") : listingBuilder;
+        final Diagnostic.Builder complete;
+        if (!fault.lenientReads()) {
+            complete = listingBuilder;
+        } else if (binding && fault.code() == XiniAccessCodes.ENUM_CONSTANT_UNKNOWN) {
+            complete = listingBuilder.help("`BindOptions.relaxedEnums()` accepts this spelling");
+        } else {
+            complete = listingBuilder.help("the lenient accessor reads this value: `lenient()`");
+        }
         final String advice = quantityHelp(state, path, fault);
         return (advice == null ? complete : complete.help(advice)).build();
     }

@@ -44,13 +44,30 @@ final class TargetCodec<T> implements XiniCodec<T> {
     private final Class<T> type;
 
     /**
-     * Creates the codec.
+     * Whether the lenient conversion rule applies, which binding uses for enums under relaxed enum matching.
+     */
+    private final boolean lenient;
+
+    /**
+     * Creates one strict element codec.
      *
-     * @param type element class that has a Java target
+     * @param type element class
      * @throws NullPointerException if {@code type} is {@code null}
      */
     TargetCodec(@NotNull final Class<T> type) {
+        this(type, false);
+    }
+
+    /**
+     * Creates one element codec.
+     *
+     * @param type element class
+     * @param lenient whether the lenient conversion rule applies
+     * @throws NullPointerException if {@code type} is {@code null}
+     */
+    TargetCodec(@NotNull final Class<T> type, final boolean lenient) {
         this.type = Objects.requireNonNull(type, "type");
+        this.lenient = lenient;
     }
 
     /**
@@ -66,7 +83,7 @@ final class TargetCodec<T> implements XiniCodec<T> {
     public T decode(@NotNull final XiniNode node) {
         Objects.requireNonNull(node, "node");
         if (node instanceof final NodeAccess access) {
-            return access.read(this.type, false);
+            return access.read(this.type, this.lenient);
         }
         throw new XiniDecodeException("built-in codecs decode only nodes created by XINI");
     }

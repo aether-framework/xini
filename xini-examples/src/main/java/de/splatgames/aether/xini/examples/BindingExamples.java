@@ -18,6 +18,7 @@ package de.splatgames.aether.xini.examples;
 
 import de.splatgames.aether.xini.Xini;
 import de.splatgames.aether.xini.XiniConfig;
+import de.splatgames.aether.xini.XiniTypeToken;
 import de.splatgames.aether.xini.read.XiniResult;
 import de.splatgames.aether.xini.bind.BindOptions;
 import de.splatgames.aether.xini.bind.XiniCodec;
@@ -150,6 +151,66 @@ public final class BindingExamples {
         return server.port();
         // @end
         // @formatter:on
+    }
+
+    /**
+     * Reads a list of lists through a type token.
+     *
+     * @return the rows of the matrix
+     */
+    @NotNull
+    public static List<List<Integer>> readTypeToken() {
+        // @formatter:off
+        // @start region="readTypeToken"
+        final XiniConfig config = Xini.parse("#xini 1\n[s]\nmatrix: List<List<int>> = [[1], [2, 3]]\n");
+        final List<List<Integer>> matrix = config.get("s.matrix", new XiniTypeToken<List<List<Integer>>>() { });
+        return matrix;
+        // @end
+        // @formatter:on
+    }
+
+    /**
+     * Binds an enum spelled in kebab case with relaxed enum matching.
+     *
+     * @return the bound mode
+     */
+    @NotNull
+    public static Speed bindRelaxedEnums() {
+        // @formatter:off
+        // @start region="bindRelaxedEnums"
+        final XiniConfig config = Xini.parse("#xini 1\n[game]\nmode = very-fast\n");
+        final Game game = config.section("game")
+                .bind(Game.class, BindOptions.defaults().relaxedEnums());
+        return game.mode();
+        // @end
+        // @formatter:on
+    }
+
+    /**
+     * Speed of a game, spelled in kebab case in the file.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    public enum Speed {
+        /**
+         * The fast speed, written {@code very-fast}.
+         */
+        VERY_FAST,
+        /**
+         * The slow speed.
+         */
+        SLOW
+    }
+
+    /**
+     * Game settings with an enum component.
+     *
+     * @param mode the speed
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    public record Game(@NotNull Speed mode) {
     }
 
     // @formatter:off

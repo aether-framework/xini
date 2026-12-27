@@ -30,6 +30,7 @@ import de.splatgames.aether.xini.internal.bridge.NodeAccess;
 import de.splatgames.aether.xini.internal.failure.AccessFailures;
 import de.splatgames.aether.xini.internal.failure.Bounded;
 import de.splatgames.aether.xini.internal.failure.Failure;
+import de.splatgames.aether.xini.internal.quantity.QuantityRecords;
 import de.splatgames.aether.xini.internal.read.EntryRead;
 import de.splatgames.aether.xini.internal.read.JavaTarget;
 import de.splatgames.aether.xini.internal.read.ReadOutcome;
@@ -252,6 +253,17 @@ final class NodeView implements XiniNode, NodeAccess {
     @Override
     public XiniPath path() {
         return this.path;
+    }
+
+    /**
+     * Returns the quantity records the loader of the read state registered, which a token read of record elements
+     * needs and only meets while it decodes.
+     *
+     * @return quantity records of the bound state
+     */
+    @NotNull
+    QuantityRecords quantityRecords() {
+        return this.session.state().quantityRecords();
     }
 
     /**

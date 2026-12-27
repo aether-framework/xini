@@ -67,4 +67,14 @@ class BindingExamplesTest {
         final String rendered = (String) result.get(2);
         assertTrue(rendered.contains("looked for `tls` in section `server`"), rendered);
     }
+
+    @Test
+    void readsTheTypeTokenExample() {
+        assertEquals(List.of(List.of(1), List.of(2, 3)), BindingExamples.readTypeToken());
+    }
+
+    @Test
+    void bindsTheRelaxedEnumExample() {
+        assertEquals(BindingExamples.Speed.VERY_FAST, BindingExamples.bindRelaxedEnums());
+    }
 }
