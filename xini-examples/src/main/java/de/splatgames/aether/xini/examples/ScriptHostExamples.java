@@ -20,6 +20,7 @@ import de.splatgames.aether.xini.Xini;
 import de.splatgames.aether.xini.call.XiniCallResult;
 import de.splatgames.aether.xini.XiniConfig;
 import de.splatgames.aether.xini.call.XiniFunction;
+import de.splatgames.aether.xini.load.XiniMemoryFiles;
 import de.splatgames.aether.xini.load.XiniSource;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.value.XiniValue;
@@ -29,7 +30,9 @@ import de.splatgames.aether.xini.script.type.FunctionResultType;
 import de.splatgames.aether.xini.script.type.HostSignature;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Provides compiled examples of functions in a configuration file that the application calls.
@@ -95,6 +98,59 @@ public final class ScriptHostExamples {
         final int old = resize.call(Integer.class, 32);
         final XiniCallResult tooBig = resize.tryCall(99);
         return List.of(old, config.getInt("pool.size"), tooBig.diagnostics().getFirst().code());
+        // @end
+        // @formatter:on
+    }
+
+    /**
+     * Calls a writing function through the handle of an edit's transaction, so that its write and the edit's own
+     * write are checked and published together.
+     *
+     * @return the size the function replaced and the size after the edit
+     */
+    @NotNull
+    @SuppressWarnings("StringConcatToTextBlock")
+    public static List<Object> scriptHostEdit() {
+        // @formatter:off
+        // @start region="scriptHostEdit"
+        final ScriptPolicy policy = ScriptPolicy.allow().allowWritesBelow("pool").build();
+        final XiniConfig config = Xini.loader().scripts(policy).build().load(XiniSource.text("app.xini",
+                "#xini 1\n#scripts allow\n[pool]\nsize: int = 8\nmax: int = 64\n"
+                        + "mut fn resize(n: int) -> int {\n  let old = self.size;\n  self.size = n;\n  old\n}\n"
+                        + "check bounds = self.size <= self.max\n"));
+        final List<Object> seen = new ArrayList<>();
+        config.edit(tx -> {
+            tx.set("pool.max", 100);
+            seen.add(tx.function("pool.resize").call(Integer.class, 90));
+        });
+        seen.add(config.getInt("pool.size"));
+        return seen;
+        // @end
+        // @formatter:on
+    }
+
+    /**
+     * Calls a function whose parameters a reload changed, first through the old handle and then through a renewed
+     * one.
+     *
+     * @return the code of the refused call and the result of the call through the renewed handle
+     */
+    @NotNull
+    @SuppressWarnings("StringConcatToTextBlock")
+    public static List<Object> scriptHostRenew() {
+        // @formatter:off
+        // @start region="scriptHostRenew"
+        final XiniMemoryFiles files = XiniMemoryFiles.of(Map.of("app.xini",
+                "#xini 1\n#scripts allow\n[retry]\nfn delay(attempt: long) -> long = attempt * 100\n"));
+        final XiniConfig config = Xini.loader().scripts(ScriptPolicy.allow().build()).build()
+                .load(XiniSource.memory(files, "app.xini"));
+        final XiniFunction delay = config.function("retry.delay");
+        files.put("app.xini", "#xini 1\n#scripts allow\n[retry]\n"
+                + "fn delay(attempt: long, base: long) -> long = attempt * base\n");
+        config.reload();
+        final String refused = delay.tryCall(3L).diagnostics().getFirst().code();
+        final XiniFunction current = delay.isCurrent() ? delay : delay.renew();
+        return List.of(refused, current.call(Long.class, 3L, 50L));
         // @end
         // @formatter:on
     }

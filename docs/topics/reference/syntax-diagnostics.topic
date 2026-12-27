@@ -7,7 +7,7 @@
     <show-structure for="chapter" depth="1"/>
     <link-summary id="summary">Syntax diagnostics from XINI0001 to XINI2118: what each code means and what to do when it appears.</link-summary>
     <web-summary rel="summary"/>
-    <p>The chapters explain 102 codes from <code>XINI0001</code> to <code>XINI2118</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <p>The chapters explain 103 codes from <code>XINI0001</code> to <code>XINI2118</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
     <chapter title="XINI0001: unsupported XINI version" id="XINI0001">
         <secondary-label ref="error"/>
         <p>An unsupported XINI version appears in the <code>#xini</code> marker, so the library cannot select the requested language rules. The file contributes nothing to the load or snapshot instead of being interpreted under a different version.</p>

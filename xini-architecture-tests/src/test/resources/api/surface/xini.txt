@@ -462,9 +462,11 @@ experimental public final class de.splatgames.aether.xini.call.XiniCallResult @A
 experimental public interface de.splatgames.aether.xini.call.XiniFunction @ApiStatus.Experimental @ApiStatus.NonExtendable
     public method call<T>(java.lang.Class<T>, java.lang.Object...): T
     public method call(java.lang.Object...): @Nullable de.splatgames.aether.xini.model.value.XiniValue
+    public default method isCurrent(): boolean @ApiStatus.Experimental
     public method isWriting(): boolean
     public method parameterTypes(): java.util.List<de.splatgames.aether.xini.model.type.XiniType>
     public method path(): de.splatgames.aether.xini.model.path.XiniPath
+    public default method renew(): XiniFunction @ApiStatus.Experimental
     public method resultType(): de.splatgames.aether.xini.script.type.FunctionResultType
     public method tryCall(java.lang.Object...): XiniCallResult
 
@@ -481,6 +483,7 @@ stable public enum de.splatgames.aether.xini.diagnostic.XiniAccessCodes implemen
     constant WRITE_NOT_ALLOWED
     constant REPORT_LIMIT_REACHED
     constant INTERNAL_ERROR
+    constant SIGNATURE_CHANGED
     public method space(): de.splatgames.aether.nodes.diagnostic.code.CodeSpace
     public method spec(): de.splatgames.aether.nodes.diagnostic.code.CodeSpec
     public method toString(): java.lang.String
@@ -594,6 +597,7 @@ stable public enum de.splatgames.aether.xini.edit.XiniSaveResult$Status
     public static method values(): XiniSaveResult$Status[]
 
 stable public interface de.splatgames.aether.xini.edit.XiniTransaction extends de.splatgames.aether.xini.live.XiniLiveSection @ApiStatus.NonExtendable
+    public method function(java.lang.String): de.splatgames.aether.xini.call.XiniFunction @ApiStatus.Experimental
     public method into(de.splatgames.aether.xini.model.XiniFile): XiniTransaction
     public method rollback(): void
 

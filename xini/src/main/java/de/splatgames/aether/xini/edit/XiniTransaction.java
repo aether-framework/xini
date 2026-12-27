@@ -17,6 +17,7 @@
 package de.splatgames.aether.xini.edit;
 
 import de.splatgames.aether.xini.XiniConfig;
+import de.splatgames.aether.xini.call.XiniFunction;
 import de.splatgames.aether.xini.exception.XiniWriteException;
 import de.splatgames.aether.xini.live.XiniLiveSection;
 import de.splatgames.aether.xini.model.XiniFile;
@@ -53,6 +54,53 @@ public interface XiniTransaction extends XiniLiveSection {
      */
     @NotNull
     XiniTransaction into(@NotNull final XiniFile file);
+
+    /**
+     * Returns a handle that calls a function against this transaction's candidate state.
+     *
+     * <p>A pure {@code fn} reads the candidate state, the transaction's earlier writes included. A {@code mut fn}
+     * writes into the transaction: its writes are visible to later reads of the callback and are published with the
+     * edit as one change of cause {@link de.splatgames.aether.xini.event.XiniChange.Cause#EDIT}, or not at all. The
+     * call takes no lock of its own, keeps its own step budget and deadline, and is refused with {@code XINI5009}
+     * before anything runs when the host did not grant the keys it writes. Checks run once, when the edit commits,
+     * over the result of every write of the callback, so a call may leave a state that a later write repairs. A call
+     * that fails leaves the transaction as it was before the call; the callback may catch the failure and continue.
+     * {@link #rollback()} drops the writes of calls with the others. The handle is confined to the callback's
+     * thread and lifetime, like the transaction; a handle of the configuration itself refuses a {@code mut fn}
+     * inside the edit.
+     *
+     * <!-- @formatter:off -->
+     * {@snippet lang=java id=scriptHostEdit :
+     * final ScriptPolicy policy = ScriptPolicy.allow().allowWritesBelow("pool").build();
+     * final XiniConfig config = Xini.loader().scripts(policy).build().load(XiniSource.text("app.xini",
+     *         "#xini 1\n#scripts allow\n[pool]\nsize: int = 8\nmax: int = 64\n"
+     *                 + "mut fn resize(n: int) -> int {\n  let old = self.size;\n  self.size = n;\n  old\n}\n"
+     *                 + "check bounds = self.size <= self.max\n"));
+     * final List<Object> seen = new ArrayList<>();
+     * config.edit(tx -> {
+     *     tx.set("pool.max", 100);
+     *     seen.add(tx.function("pool.resize").call(Integer.class, 90));
+     * });
+     * seen.add(config.getInt("pool.size"));
+     * return seen;
+     * }
+     * <!-- @formatter:on -->
+     *
+     * @param path dotted path relative to this view
+     * @return a handle bound to this transaction
+     * @throws NullPointerException if {@code path} is {@code null}
+     * @throws IllegalArgumentException if the path is malformed
+     * @throws IllegalStateException if called from another thread or after the callback
+     * @throws de.splatgames.aether.xini.exception.XiniMissingKeyException if nothing is defined at the path
+     * @throws de.splatgames.aether.xini.exception.XiniTypeException {@code XINI5005} if the path defines no function
+     * @throws de.splatgames.aether.xini.exception.XiniScriptDeniedException {@code XINI5004} if the defining file
+     *         does not run its scripts
+     * @since 0.2.0
+     */
+    @Override
+    @NotNull
+    @ApiStatus.Experimental
+    XiniFunction function(@NotNull final String path);
 
     /**
      * Marks this transaction so its callback publishes no changes.

@@ -95,7 +95,9 @@ Rules:
   write is `XINI5009` before anything runs.
 - The change is published with the cause `EDIT`, not `SCRIPT`: one edit, one change, whatever wrote it.
 - A handle of the configuration (not of the transaction) called inside an edit stays `IllegalStateException`; its
-  message names the remedy: "inside `edit`, call `tx.function(path)`".
+  message names the remedy: "inside edit, call tx.function(path)".
+- A failure of a call through a transaction's handle that escapes the callback is a failure of the transaction:
+  `tryEdit` returns it as its result.
 - `rollback()` drops the writes of joined calls with the others.
 
 ### B. Changed signatures
@@ -124,6 +126,10 @@ boolean isCurrent();
 @ApiStatus.Experimental
 XiniFunction renew();
 ```
+
+The signature a handle depends on is the parameter types, the result type and whether the function writes or is
+secret. Parameter names are not part of it: Java passes arguments by position, so a renamed parameter keeps a handle
+current. A handle of a transaction renews into the same transaction.
 
 Silent re-binding, which the open question of 0.1.0 offered, is rejected: a call with `(int)` arguments against a
 function that now takes `(long, string)` would either fail later with a worse error or, worse, succeed with a
@@ -247,7 +253,7 @@ it is promoted in 0.2.0 with these changes in place.
 | Test or case | Expectation |
 |---|---|
 | `ScriptHostEditTest.joinsTransaction` | `tx.set("pool.max", 100)` then `tx.function("pool.resize").call(90)` publishes one change with cause `EDIT` |
-| `ScriptHostEditTest.checksAtCommit` | a joined call that breaks a check fails the edit with `XINI3022`, nothing published |
+| `ScriptHostEditTest.checksAtCommit` | a joined call that breaks a check fails the edit with `XINI4010`, as every edit whose result breaks a check does; nothing published |
 | `ScriptHostEditTest.failedCallKeepsTransaction` | a trapping call inside the callback leaves earlier writes, and the callback can continue |
 | `ScriptHostEditTest.outerHandleRefused` | a configuration handle inside `edit` is `IllegalStateException` naming `tx.function` |
 | `ScriptHostHandleTest.signatureChanged` | after `replaceScript` with other parameter types, `call` is `XINI5013`, `isCurrent()` is false, `renew()` works |

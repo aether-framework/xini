@@ -7,7 +7,7 @@
     <show-structure for="chapter" depth="1"/>
     <link-summary id="summary">Java API diagnostics from XINI4010 to XINI5063: what each code means and what to do when it appears.</link-summary>
     <web-summary rel="summary"/>
-    <p>The chapters explain 30 codes from <code>XINI4010</code> to <code>XINI5063</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <p>The chapters explain 31 codes from <code>XINI4010</code> to <code>XINI5063</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
     <chapter title="XINI4010: change refused by checks" id="XINI4010">
         <secondary-label ref="error"/>
         <p>A change was made to a configuration whose scripts run, and after it at least one <code>check</code> of the file was false or failed. The change is rolled back: no value changes, no listener hears of it, and the configuration stays as it was before the call.</p>
@@ -94,7 +94,7 @@ port = 8080
     </chapter>
     <chapter title="XINI5005: key that is not a function" id="XINI5005">
         <secondary-label ref="error"/>
-        <p><code>function(path)</code> makes a handle that calls a function key, so the key must be defined with <code>fn</code> or <code>mut fn</code>. A plain value, a computed value, a check and a section are no functions. A handle of a live configuration also reports this code when a later state defines the function with another signature than the one the handle was made for.</p>
+        <p><code>function(path)</code> makes a handle that calls a function key, so the key must be defined with <code>fn</code> or <code>mut fn</code>. A plain value, a computed value, a check and a section are no functions. A handle of a live configuration also reports this code when a later state defines a value instead of the function at its path; a function that only changed its signature is <code>XINI5013</code>.</p>
         <p>For example, <code>config.function("pool.size")</code> is invalid when the file contains <code>size: int = 4</code>. Read the key with a getter, or define <code>fn size() -&gt; int = 4</code> and call that.</p>
     </chapter>
     <chapter title="XINI5006: arguments that do not fit the function" id="XINI5006">
@@ -125,6 +125,11 @@ port = 8080
     <chapter title="XINI5011: internal error" id="XINI5011">
         <secondary-label ref="bug"/>
         <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="XINI5013: function whose signature changed since the handle" id="XINI5013">
+        <secondary-label ref="error"/>
+        <p>A function handle fixes the parameter types and the result type of its function when it is made. After a reload or a change that gives the function other parameter or result types, or makes it writing, read-only, secret or not secret, the handle refuses every call. The call is refused before anything runs. A changed body or a renamed parameter keeps the handle working.</p>
+        <p>For example, a handle made for <code>fn delay(attempt: long) -&gt; long</code> refuses <code>call(3L)</code> once the file declares <code>fn delay(attempt: long, base: long) -&gt; long</code>. Ask <code>isCurrent()</code> before a call, and get a current handle with <code>renew()</code> or <code>function(path)</code>, then pass the arguments of the new signature.</p>
     </chapter>
     <chapter title="XINI5050: type that cannot be bound" id="XINI5050">
         <secondary-label ref="error"/>

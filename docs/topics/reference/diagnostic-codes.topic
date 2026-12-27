@@ -359,6 +359,7 @@
             <tr><td><a href="java-api-diagnostics.topic" anchor="XINI5009"><code>XINI5009</code></a></td><td>Error</td><td>writing function that may not write</td><td><a href="java-api-diagnostics.topic"/></td></tr>
             <tr><td><a href="java-api-diagnostics.topic" anchor="XINI5010"><code>XINI5010</code></a></td><td>Info</td><td>diagnostics left out after the report limit</td><td><a href="java-api-diagnostics.topic"/></td></tr>
             <tr><td><a href="java-api-diagnostics.topic" anchor="XINI5011"><code>XINI5011</code></a></td><td>Bug</td><td>internal error</td><td><a href="java-api-diagnostics.topic"/></td></tr>
+            <tr><td><a href="java-api-diagnostics.topic" anchor="XINI5013"><code>XINI5013</code></a></td><td>Error</td><td>function whose signature changed since the handle</td><td><a href="java-api-diagnostics.topic"/></td></tr>
             <tr><td><a href="java-api-diagnostics.topic" anchor="XINI5050"><code>XINI5050</code></a></td><td>Error</td><td>type that cannot be bound</td><td><a href="java-api-diagnostics.topic"/></td></tr>
             <tr><td><a href="java-api-diagnostics.topic" anchor="XINI5051"><code>XINI5051</code></a></td><td>Error</td><td>record component without a key</td><td><a href="java-api-diagnostics.topic"/></td></tr>
             <tr><td><a href="java-api-diagnostics.topic" anchor="XINI5052"><code>XINI5052</code></a></td><td>Error</td><td>two keys for one record component</td><td><a href="java-api-diagnostics.topic"/></td></tr>

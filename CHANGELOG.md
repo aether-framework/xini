@@ -391,6 +391,11 @@ change what is marked experimental; each such change is listed here with the ste
 - `Xini.loader().strictStrings()` makes `getString` and `findString` refuse a key declared with another type than
   `string`, such as `port: int`, with `XINI5001`. Undeclared text and `lenient().getString` are read as before. It is
   off unless you switch it on.
+- Inside `edit`, `tx.function("pool.resize")` calls a `mut fn` as part of the edit: its writes are visible to the rest
+  of the callback, the checks run once when the edit commits, and everything is published as one change of cause
+  `EDIT`, or nothing on `rollback()`. A call that fails leaves the transaction as it was, and the callback can go on.
+- A function handle tells with `isCurrent()` whether the function at its path still has the signature it was made
+  for, and `renew()` gives a handle with the current one.
 
 ### 🐛 Fixed
 
@@ -445,6 +450,12 @@ change what is marked experimental; each such change is listed here with the ste
   with the last release, 0.1.1, and fails on a binary or source incompatible change of API that is not marked
   experimental or internal. Code that uses only stable API of 0.1.1 compiles and links against 0.2.0 unchanged.
 - A minor release can add permitted subtypes to `XiniValue`, so a `switch` over a value needs a `default` branch.
+- A call through a function handle whose function changed its parameter or result types fails with the new code
+  `XINI5013`, which names both signatures, instead of `XINI5005` "is not a function". Code that catches
+  `XiniTypeException` keeps working; code that compares the code needs `XINI5013`. A changed body or a renamed
+  parameter keeps the handle working.
+- A handle of the configuration that calls a `mut fn` inside `edit` is still refused with `IllegalStateException`; the
+  message now names `tx.function(path)`. A `mut fn` called through the transaction's handle, refused before, now runs.
 - The messages you meet most often name your mistake in plain words, in the editors and on the command line:
   "`cuont` is not defined", "`8080` is a string, but `port` needs `int`", "variable `x` is never used", "`x` cannot be
   changed: it is declared without `mut`", "missing `:` or `=` before the key". No code changed. Code that compares

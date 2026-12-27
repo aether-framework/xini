@@ -6,6 +6,7 @@ member de.splatgames.aether.xini.XiniConfig#document()Lde/splatgames/aether/xini
 member de.splatgames.aether.xini.XiniConfig#document(Lde/splatgames/aether/xini/model/XiniFile;)Lde/splatgames/aether/xini/model/load/XiniDocument;
 member de.splatgames.aether.xini.XiniConfig#saveDocument(Lde/splatgames/aether/xini/model/load/XiniDocument;)V
 member de.splatgames.aether.xini.XiniSection#function(Ljava/lang/String;)Lde/splatgames/aether/xini/call/XiniFunction;
+member de.splatgames.aether.xini.edit.XiniTransaction#function(Ljava/lang/String;)Lde/splatgames/aether/xini/call/XiniFunction;
 member de.splatgames.aether.xini.exception.XiniScriptFailedException#failure()Lde/splatgames/aether/xini/runtime/ScriptFailure;
 member de.splatgames.aether.xini.load.XiniLoader#audit(Lde/splatgames/aether/xini/load/XiniSource;)Lde/splatgames/aether/xini/audit/XiniAudit;
 member de.splatgames.aether.xini.load.XiniLoader#audit(Ljava/nio/file/Path;)Lde/splatgames/aether/xini/audit/XiniAudit;
