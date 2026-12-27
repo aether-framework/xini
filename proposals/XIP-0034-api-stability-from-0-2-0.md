@@ -113,7 +113,8 @@ The baseline is resolved like any dependency, from the local Maven repository or
 build asks a remote repository for an unpublished version holds: the baseline is always a published release. After
 each release the baseline moves to it (`0.2.0` for 0.3.0), so every release is compared with the one before, and the
 listings of that release replace those in `xini-architecture-tests/src/test/resources/api/baseline`, which
-`PromotionRuleTest` reads.
+`PromotionRuleTest` reads. A module first released in the version being built has no baseline: it skips the comparison
+and names that version in `aether.api.firstRelease`.
 
 The surface pins (`ApiSurfaceGoldenTest`) stay. They show every change of the API, stable or experimental, as a
 reviewed diff, and catch what japicmp does not: a new permitted subtype, a changed annotation, a changed constant.
@@ -200,7 +201,7 @@ The change is a build rule; it is specified by tests and the gate, not by confor
 | `ExperimentalApiTest` | unchanged: marks equal `experimental.txt`, excludes present, skips only for all-experimental modules |
 | `ApiSurfaceGoldenTest` | the promoted formatter types are listed as `stable` |
 | `FacadeSignatureTest` | unchanged: no Aether Nodes type in a stable facade signature |
-| `PromotionRuleTest` (new) | a type that loses its mark has the declaration it was released with, and each of its stable members existed in the baseline with the same signature (rule 1, checked against the listings of the baseline release in `api/baseline`) |
+| `PromotionRuleTest` (new) | an element that loses its mark existed in the baseline with the same signature, and a promoted type keeps every released member (rule 1, checked against the listings of the baseline release in `api/baseline`) |
 
 ## Alternatives
 

@@ -192,7 +192,8 @@ the behaviour in plain English. A helper whose logic is not obvious gets a comme
 - **Records** only for small, stable values (a component added later breaks callers of the canonical constructor).
   Values that will grow are final classes with builders or `with*` copies.
 - **Sealed types** only for sums that stay closed forever. A XINI sealed type's permitted set is frozen from its
-  first release; adding a subtype breaks users' exhaustive switches.
+  first release; adding a subtype breaks users' exhaustive switches. The one exception is a type whose JavaDoc
+  announces from the start of the promise that minor releases may add subtypes, as `XiniValue` does.
 - **Interfaces users consume but must not implement:** `@ApiStatus.NonExtendable`. Pure callback SPIs that users
   implement but never call: `@ApiStatus.OverrideOnly`. A method added to a user-implemented interface is a `default`
   method, after deliberate review.
@@ -491,10 +492,14 @@ test sources, all tests, the conformance suite, the architecture tests, and the 
 The profile `api-compatibility` runs japicmp: it compares the jar of every published module with the release that
 `aether.api.baseline.version` names, always the newest one, and fails on a binary or source incompatible change.
 Elements marked `@ApiStatus.Experimental` or `@ApiStatus.Internal` and the `internal` packages are left out, and so is
-every module that sets `japicmp.skip`. A new abstract method in a stable interface is source incompatible even when the
+every module that sets `japicmp.skip`. japicmp reads the mark on a package, a class, a member and the directly
+declaring class, not on a class further out. `ExperimentalApiTest` therefore requires every accessible nested type of a
+marked type to carry the mark itself. A module first released in the version being built sets `japicmp.skip` and
+`aether.api.firstRelease` with that version; `.github/RELEASING.md` has the steps. A patch release changes no API, which
+`PromotionRuleTest` checks against the baseline listings. A new abstract method in a stable interface is source incompatible even when the
 interface is `@ApiStatus.NonExtendable`; give it a default body. After each release the baseline property moves to
-it, and `PromotionRuleTest` gets the listings of that release in
-`xini-architecture-tests/src/test/resources/api/baseline`.
+it, and `python3 build-config/release/render-api-baseline.py` writes the listings of that release, which
+`PromotionRuleTest` reads, to `xini-architecture-tests/src/test/resources/api/baseline`.
 
 The gate takes about ten minutes, longer on a small machine. There is no time limit to meet. The workflows carry wide
 bounds that only end a hang, and no test is split, weakened or removed to make a hosted run faster.

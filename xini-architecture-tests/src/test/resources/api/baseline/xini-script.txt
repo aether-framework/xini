@@ -1,5 +1,5 @@
 # Public and protected API of xini-script in release 0.1.1, the baseline of the API check. Generated from the released jar, never edited.
-# After each release: unpack its jars into <module>/target/classes beside copies of the POMs and render them as ApiSurfaceGoldenTest renders the build.
+# After each release, run: python3 build-config/release/render-api-baseline.py
 
 experimental public record de.splatgames.aether.xini.script.CheckedScript @ApiStatus.Experimental
     component definition

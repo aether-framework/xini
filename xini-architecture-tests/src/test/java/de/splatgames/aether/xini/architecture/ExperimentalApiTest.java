@@ -81,6 +81,16 @@ class ExperimentalApiTest {
             "xini-architecture-tests/src/test/resources/api/experimental.txt";
 
     /**
+     * Module POM property that names the version that releases the module for the first time.
+     */
+    private static final String FIRST_RELEASE_PROPERTY = "aether.api.firstRelease";
+
+    /**
+     * Repository-relative directory of the listings of the baseline release.
+     */
+    private static final String BASELINE_DIRECTORY = "xini-architecture-tests/src/test/resources/api/baseline";
+
+    /**
      * Annotation exclusion expected in japicmp configuration.
      */
     private static final String EXPERIMENTAL_EXCLUDE =
@@ -132,6 +142,8 @@ class ExperimentalApiTest {
                 expectedSkipped.add(module);
             }
         }
+        final NewModules newModules = newModules(repository);
+        expectedSkipped.addAll(newModules.modules());
         final Set<String> actualSkipped = new LinkedHashSet<>();
         for (final String module : repository.existingModules()) {
             final Pom pom = Pom.read(repository.moduleDirectory(module).resolve("pom.xml"));
@@ -140,9 +152,55 @@ class ExperimentalApiTest {
             }
         }
 
+        assertThat(newModules.findings()).isEmpty();
         assertThat(exclusionViolations(rootText)).isEmpty();
         assertThat(rootSkipViolations(repository.rootPom())).isEmpty();
         assertThat(skipViolations(expectedSkipped, actualSkipped)).isEmpty();
+    }
+
+    /**
+     * Returns the modules that are first released in the version being built.
+     *
+     * @param repository repository to inspect
+     * @return the modules and what is wrong with their marks
+     */
+    @NotNull
+    static NewModules newModules(@NotNull final Repository repository) {
+        final String version = Objects.requireNonNullElse(repository.rootPom().version(), "")
+                .replace("-SNAPSHOT", "");
+        final Set<String> modules = new LinkedHashSet<>();
+        final List<String> findings = new ArrayList<>();
+        for (final String module : repository.existingModules()) {
+            final Pom pom = Pom.read(repository.moduleDirectory(module).resolve("pom.xml"));
+            final String first = pom.property(FIRST_RELEASE_PROPERTY);
+            if (first == null) {
+                continue;
+            }
+            if (Files.isRegularFile(repository.root().resolve(BASELINE_DIRECTORY).resolve(module + ".txt"))) {
+                findings.add(module + ": was released already, it has a baseline listing; remove "
+                        + FIRST_RELEASE_PROPERTY + " and japicmp.skip");
+            } else if (!first.equals(version)
+                    || first.equals(repository.rootPom().property("aether.api.baseline.version"))) {
+                findings.add(module + ": " + FIRST_RELEASE_PROPERTY + " is " + first
+                        + ", not the version being built, " + version + "; remove it and japicmp.skip");
+            } else if (!"true".equals(pom.property("japicmp.skip"))) {
+                findings.add(module + ": a module new in this version must set <japicmp.skip>true</japicmp.skip>");
+            } else {
+                modules.add(module);
+            }
+        }
+        return new NewModules(modules, findings);
+    }
+
+    /**
+     * Modules that have no release to compare with.
+     *
+     * @param modules modules rightly marked as new
+     * @param findings marks that must be removed or completed
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record NewModules(@NotNull Set<String> modules, @NotNull List<String> findings) {
     }
 
     /**
@@ -453,6 +511,71 @@ class ExperimentalApiTest {
             assertThat(rootSkipViolations(repository.rootPom()))
                     .containsExactly("root POM must not set <japicmp.skip>true</japicmp.skip>");
         }
+
+        @Test
+        @DisplayName("accepts a module first released in the current version")
+        void acceptsANewModule() {
+            final Repository repository = this.releasing("new", "0.2.0", "<japicmp.skip>true</japicmp.skip>");
+
+            assertThat(newModules(repository)).isEqualTo(new NewModules(Set.of("xini-store"), List.of()));
+        }
+
+        @Test
+        @DisplayName("reports a new-module mark on a released, outdated or compared module")
+        void reportsAWrongNewModuleMark() {
+            assertThat(newModules(this.releasing("old", "0.1.0", "<japicmp.skip>true</japicmp.skip>")).findings())
+                    .containsExactly("xini-store: aether.api.firstRelease is 0.1.0, not the version being built, "
+                            + "0.2.0; remove it and japicmp.skip");
+            assertThat(newModules(this.releasing("compared", "0.2.0", "")).findings())
+                    .containsExactly("xini-store: a module new in this version must set "
+                            + "<japicmp.skip>true</japicmp.skip>");
+            final Repository released = SyntheticRepository.in(this.directory.resolve("released"))
+                    .rootPomExtra(VERSIONS)
+                    .module("xini-store")
+                    .file("xini-store/pom.xml", storePom("<japicmp.skip>true</japicmp.skip>", "0.2.0"))
+                    .file("xini-architecture-tests/src/test/resources/api/baseline/xini-store.txt", "# listing\n")
+                    .build();
+            assertThat(newModules(released).findings())
+                    .containsExactly("xini-store: was released already, it has a baseline listing; remove "
+                            + "aether.api.firstRelease and japicmp.skip");
+        }
+
+        /**
+         * Builds a synthetic repository with one module that carries a new-module mark.
+         *
+         * @param name unique test directory name
+         * @param firstRelease value of the mark
+         * @param skip further properties of the module
+         * @return repository of version {@code 0.2.0-SNAPSHOT} compared with {@code 0.1.1}
+         */
+        @NotNull
+        private Repository releasing(@NotNull final String name, @NotNull final String firstRelease,
+                                     @NotNull final String skip) {
+            return SyntheticRepository.in(this.directory.resolve(name))
+                    .rootPomExtra(VERSIONS)
+                    .module("xini-store")
+                    .file("xini-store/pom.xml", storePom(skip, firstRelease))
+                    .build();
+        }
+
+        /**
+         * Creates a module POM with a new-module mark.
+         *
+         * @param skip further properties of the module
+         * @param firstRelease value of the mark
+         * @return complete module POM XML
+         */
+        @NotNull
+        private static String storePom(@NotNull final String skip, @NotNull final String firstRelease) {
+            return "<project><artifactId>xini-store</artifactId><properties>" + skip + "<aether.api.firstRelease>"
+                    + firstRelease + "</aether.api.firstRelease></properties></project>";
+        }
+
+        /**
+         * Version and baseline of the synthetic repositories.
+         */
+        private static final String VERSIONS = "<version>0.2.0-SNAPSHOT</version>"
+                + "<properties><aether.api.baseline.version>0.1.1</aether.api.baseline.version></properties>";
 
         @Test
         @DisplayName("reports missing and surplus module skips")
