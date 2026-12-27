@@ -118,3 +118,20 @@ jobs:
           name: test-reports-${{ matrix.os }}
           path: '**/target/surefire-reports*/**'
           retention-days: 7
+
+  # ---------------------------------------------------------------------------------------------
+  # The proposals: every file in proposals/ follows the form of proposals/README.md, and the index
+  # matches the headers. The check uses the Python standard library only.
+  # ---------------------------------------------------------------------------------------------
+  proposals:
+    name: Proposals
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the proposals
+        run: |
+          python3 build-config/proposals/check-proposals.py --self-test
+          python3 build-config/proposals/check-proposals.py

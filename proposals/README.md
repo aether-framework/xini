@@ -381,11 +381,11 @@ row in the same commit.
 | [0020](XIP-0020-user-type-forms-tuple-structs-and-explicit-discriminants.md) | User type forms: tuple structs and explicit discriminants | Origami | Draft | unscheduled |
 | [0026](XIP-0026-quantity-types-second-step.md) | Quantity types, second step | Origami | Draft | unscheduled |
 | [0043](XIP-0043-value-objects-on-the-data-level.md) | Value objects on the data level | Origami | Draft | 0.3.0 |
-| [0002](XIP-0002-unsafe.md) | Unsafe | Samurai | Draft | 0.2.0 |
-| [0003](XIP-0003-feature-lifecycle.md) | Feature lifecycle | Samurai | Draft | 0.2.0 |
+| [0002](XIP-0002-unsafe.md) | Unsafe | Samurai | Accepted | 0.2.0 |
+| [0003](XIP-0003-feature-lifecycle.md) | Feature lifecycle | Samurai | Accepted | 0.2.0 |
 | [0004](XIP-0004-attributes.md) | Attributes | Samurai | Accepted | 0.2.0 |
 | [0025](XIP-0025-bounded-expression-tier.md) | Bounded expression tier | Samurai | Draft | unscheduled |
-| [0027](XIP-0027-review-of-the-reserved-words.md) | Review of the reserved words | Samurai | Draft | 0.2.0 |
+| [0027](XIP-0027-review-of-the-reserved-words.md) | Review of the reserved words | Samurai | Accepted | 0.2.0 |
 | [0008](XIP-0008-section-structure-forms.md) | Section structure forms | Kanji | Draft | unscheduled |
 | [0009](XIP-0009-value-write-forms.md) | Value write forms | Kanji | Draft | unscheduled |
 | [0010](XIP-0010-schemas-in-files.md) | Schemas in files | Kanji | Draft | 0.3.0 |
@@ -398,17 +398,17 @@ row in the same commit.
 | [0023](XIP-0023-script-writes-beyond-static-targets.md) | Script writes beyond static targets | Kabuki | Draft | unscheduled |
 | [0024](XIP-0024-host-interop-host-types-and-system-properties.md) | Host interop: host types and system properties | Kabuki | Draft | unscheduled |
 | [0028](XIP-0028-hot-reload-file-watching.md) | Hot reload: file watching | Kabuki | Draft | 0.3.0 |
-| [0029](XIP-0029-binding-and-typed-reads.md) | Binding and typed reads | Kabuki | Draft | 0.2.0 |
+| [0029](XIP-0029-binding-and-typed-reads.md) | Binding and typed reads | Kabuki | Accepted | 0.2.0 |
 | [0030](XIP-0030-loader-and-limits-configuration.md) | Loader and limits configuration | Kabuki | Draft | unscheduled |
-| [0031](XIP-0031-script-host-api-refinements.md) | Script host API refinements | Kabuki | Draft | 0.2.0 |
-| [0032](XIP-0032-export-and-tree-views-of-computed-and-typed-values.md) | Export and tree views of computed and typed values | Kabuki | Draft | 0.2.0 |
+| [0031](XIP-0031-script-host-api-refinements.md) | Script host API refinements | Kabuki | Accepted | 0.2.0 |
+| [0032](XIP-0032-export-and-tree-views-of-computed-and-typed-values.md) | Export and tree views of computed and typed values | Kabuki | Accepted | 0.2.0 |
 | [0033](XIP-0033-adapters-to-the-framework-kits.md) | Adapters to the framework kits | Kabuki | Draft | unscheduled |
-| [0034](XIP-0034-api-stability-from-0-2-0.md) | API stability from 0.2.0 | Kabuki | Draft | 0.2.0 |
-| [0035](XIP-0035-language-server-completion.md) | Language server completion | Kanna | Draft | 0.2.0 |
-| [0036](XIP-0036-language-server-editing-assistance.md) | Language server editing assistance | Kanna | Draft | 0.2.0 |
+| [0034](XIP-0034-api-stability-from-0-2-0.md) | API stability from 0.2.0 | Kabuki | Accepted | 0.2.0 |
+| [0035](XIP-0035-language-server-completion.md) | Language server completion | Kanna | Accepted | 0.2.0 |
+| [0036](XIP-0036-language-server-editing-assistance.md) | Language server editing assistance | Kanna | Accepted | 0.2.0 |
 | [0037](XIP-0037-language-server-analysis-settings.md) | Language server analysis settings | Kanna | Draft | unscheduled |
-| [0038](XIP-0038-editor-plugin-colours.md) | Editor plugin colours | Kanna | Draft | 0.2.0 |
+| [0038](XIP-0038-editor-plugin-colours.md) | Editor plugin colours | Kanna | Accepted | 0.2.0 |
 | [0039](XIP-0039-editor-plugin-publication.md) | Editor plugin publication | Kanna | Draft | unscheduled |
 | [0040](XIP-0040-maven-plugin-for-xini.md) | Maven plugin for XINI | Kanna | Draft | unscheduled |
-| [0041](XIP-0041-command-line-refinements.md) | Command-line refinements | Kanna | Draft | 0.2.0 |
-| [0042](XIP-0042-the-xip-process.md) | The XIP process | Kaizen | Draft | 0.2.0 |
+| [0041](XIP-0041-command-line-refinements.md) | Command-line refinements | Kanna | Accepted | 0.2.0 |
+| [0042](XIP-0042-the-xip-process.md) | The XIP process | Kaizen | Accepted | 0.2.0 |

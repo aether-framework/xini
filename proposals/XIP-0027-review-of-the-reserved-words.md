@@ -6,7 +6,7 @@
 | Title | Review of the reserved words |
 | Project | Samurai |
 | Author | Erik Pförtner |
-| Status | Draft |
+| Status | Accepted |
 | Target | 0.2.0 |
 | Language level | `#xini 1.1` |
 | Created | 2026-12-17 |
@@ -178,8 +178,6 @@ Code and the lexer of the IntelliJ plugin read the word lists of the version a f
 
 ### Diagnostics
 
-The number is provisional; another proposal may take it first.
-
 | Code | Severity | Message | Help |
 |---|---|---|---|
 | `XINI0242` | error | `{name}` is not a XINI directive | per directive, as in the table above |
@@ -264,13 +262,12 @@ notes list. `INI-1` is untouched: an INI-level file has no scripts and no direct
 
 ## Open questions
 
-1. **`try` for a `try` block.** Rust's unstable `try { ... }` block collects `?` inside an expression. Default:
-   guiding; a later proposal may claim it, which the rule allows (a guiding word gains a meaning only through a
-   proposal).
-2. **Any word after `.`** Default: no; the help points to the quoted segment. Revisit if users ask.
-3. **`on` as a contextual word.** XIP-0022 claims `on` for `on change` and makes it contextual, as recommended here,
-   because `on` is a common key name. Default: follow XIP-0022.
-4. **`yield` for generators later.** XIP-0019 rejects generators. Default: guiding; a later proposal that wants
-   generators may claim it, as the rule allows.
-5. **Code number.** Default: `XINI0242`; a number taken when this is built moves to the next free one of the
-   directive block.
+None. The questions of the draft are settled:
+
+- **`try` for a `try` block.** Guiding; a later proposal may claim it, which the rule allows (a guiding word gains a
+  meaning only through a proposal).
+- **Any word after `.`** No; the help points to the quoted segment. Revisit if users ask.
+- **`on` as a contextual word.** Follow XIP-0022, which claims `on` for `on change` and makes it contextual, because
+  `on` is a common key name.
+- **`yield` for generators later.** Guiding; a later proposal that wants generators may claim it, as the rule allows.
+- **Code number.** `XINI0242`.
