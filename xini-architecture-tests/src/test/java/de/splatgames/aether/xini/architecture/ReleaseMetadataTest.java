@@ -20,6 +20,7 @@ import de.splatgames.aether.xini.architecture.support.ModuleMap;
 import de.splatgames.aether.xini.architecture.support.Pom;
 import de.splatgames.aether.xini.architecture.support.Repository;
 import de.splatgames.aether.xini.architecture.support.SyntheticRepository;
+import de.splatgames.aether.xini.syntax.lifecycle.ReleaseLine;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
@@ -73,6 +74,20 @@ class ReleaseMetadataTest {
     @DisplayName("every published POM carries complete Maven publication metadata")
     void everyPublishedPomIsCompleteForPublication() {
         assertThat(publicationMetadataViolations(Repository.current())).isEmpty();
+    }
+
+    /**
+     * Verifies that the committed release line of the feature lifecycle names the line of the project version.
+     *
+     * @since 0.2.0
+     */
+    @Test
+    @DisplayName("the committed release line is the line of the project version")
+    void releaseLineFollowsTheProjectVersion() {
+        final String version = Repository.current().rootPom().version();
+        final String[] parts = version.split("[.-]", -1);
+        assertThat(parts.length).as("project version %s", version).isGreaterThanOrEqualTo(2);
+        assertThat(ReleaseLine.CURRENT).isEqualTo(parts[0] + "." + parts[1]);
     }
 
     @Test

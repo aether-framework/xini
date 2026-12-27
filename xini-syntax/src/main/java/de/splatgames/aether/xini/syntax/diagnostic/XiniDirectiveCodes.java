@@ -69,6 +69,61 @@ public enum XiniDirectiveCodes implements CodeDeclaration {
             "{name} is reserved and has no function in language version 1")),
 
     /**
+     * Reports a {@code #feature} line that names a feature this release does not know.
+     *
+     * @since 0.2.0
+     */
+    UNKNOWN_FEATURE(CodeSpec.of("XINI0223", Severity.ERROR, "unknown feature", "unknown feature {name}")),
+
+    /**
+     * Reports a {@code #feature} line written for another release line than the running one.
+     *
+     * @since 0.2.0
+     */
+    OTHER_RELEASE_LINE(CodeSpec.of("XINI0224", Severity.ERROR, "`#feature` line for another release line",
+            "this `#feature` line is for XINI {line}; this is XINI {release}")),
+
+    /**
+     * Reports a {@code #feature} line whose stage word differs from the stage the feature has.
+     *
+     * @since 0.2.0
+     */
+    WRONG_FEATURE_STAGE(CodeSpec.of("XINI0225", Severity.ERROR, "feature requested at the wrong stage",
+            "{name} is a {actual} feature in XINI {line}, not {written}")),
+
+    /**
+     * Reports a {@code #feature} line that names a withdrawn or removed feature.
+     *
+     * @since 0.2.0
+     */
+    RETIRED_FEATURE(CodeSpec.of("XINI0226", Severity.ERROR, "withdrawn or removed feature",
+            "feature {name} was {end} in XINI {line}: {reason}")),
+
+    /**
+     * Reports a {@code #feature} line that names a stable or deprecated feature, which needs no request.
+     *
+     * @since 0.2.0
+     */
+    STABLE_FEATURE(CodeSpec.of("XINI0227", Severity.ERROR, "`#feature` line for a stable feature",
+            "feature {name} is stable since XINI {line} and needs no `#feature` line")),
+
+    /**
+     * Reports a form of an experimental or preview feature that is not enabled for its file.
+     *
+     * @since 0.2.0
+     */
+    FEATURE_NOT_ENABLED(CodeSpec.of("XINI0228", Severity.ERROR, "feature that is not enabled",
+            "{form} needs {stage} feature {name}, which is not enabled for this file")),
+
+    /**
+     * Reports each {@code #feature} line beyond the thirty-second of one file.
+     *
+     * @since 0.2.0
+     */
+    TOO_MANY_FEATURES(CodeSpec.of("XINI0229", Severity.ERROR, "too many `#feature` lines",
+            "more than 32 `#feature` lines in one file")),
+
+    /**
      * Warns when an ordinary comment closely resembles a recognized directive.
      */
     DIRECTIVE_NEAR_MISS(CodeSpec.of("XINI0230", Severity.WARNING, "comment that looks like a directive",

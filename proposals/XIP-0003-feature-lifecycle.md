@@ -187,9 +187,10 @@ API can add, change or remove an entry. Each entry holds:
 | reason | for withdrawn, removed and deprecated: one sentence, and the successor feature if there is one |
 | history | the stage and release line of each earlier step |
 
-The **running release line** is a constant that the build writes into `xini-syntax` as compiled code, not a
-resource; the loader, the checker, the command line and the language server read it from there. Each other XINI
-module carries its own compiled release line. `XiniLoader.Builder.build()` compares them and throws
+The **running release line** is a committed constant in `xini-syntax` (`ReleaseLine.CURRENT`), compiled code, not a
+resource, and a build test pins it to the first two numbers of the project version; the loader, the checker, the
+command line and the language server read it from there. Each other XINI module carries its own compiled release
+line. `XiniLoader.Builder.build()` compares them and throws
 `IllegalStateException` naming the modules when they differ, so a class path that mixes two release lines (for
 example after Maven version mediation) fails before any file is read.
 
@@ -286,7 +287,7 @@ load. Failure 7 is a warning, and the file loads with the feature off: a form of
 lowers the mode and the load goes on.
 
 ```
-error[XINI0224]: this `#feature` line is for XINI 0.3; this is XINI 0.4.0
+error[XINI0224]: this `#feature` line is for XINI 0.3; this is XINI 0.4
  --> app.xini:2:1
   |
 2 | #feature preview syntax.tables for 0.3
@@ -1006,18 +1007,18 @@ directive never accepts `unsafe` as a stage, and an `unsafe` marking never enabl
   touch a `secret` key is not accepted for preview until its conformance group proves the masking.
 - **Supply chain.** The feature table and the running release line are compiled constants, not resources, so no
   file, resource or jar placed before XINI on the class path can add a feature, change a stage or pretend another
-  release line; a class path that mixes release lines fails at `build()`. The conformance suite installs its test
-  table through an entry point in an internal package of `xini-syntax`. It is not API, takes no input from a file or
-  a resource, and the public API cannot reach it; host code that calls an internal package already runs with full
-  authority in its own process, so it gains nothing a file could use.
+  release line; a class path that mixes release lines fails at `build()`. The conformance suite selects its test
+  table, `FeatureTable.conformance()`, a fixed constant marked `@ApiStatus.Internal`. It takes no input from a file
+  or a resource, cannot be changed, and no public loading API installs it; host code that calls internal API
+  already runs with full authority in its own process, so it gains nothing a file could use.
 - **Includes.** A grant applies per load, to the whole load graph. An included file can use an enabled feature if
   it requests it. A host that includes files from untrusted places should enable no feature for that load; there is
   no grant per directory or per include.
 
 ## Conformance
 
-The lifecycle cases run against a test feature table, installed by the conformance runner through the internal entry
-point of Security. It holds `test.preview`, `test.experimental`, `test.stable` (version 1.1), `test.deprecated`,
+The lifecycle cases run against a test feature table, the fixed internal constant `FeatureTable.conformance()` of
+Security. It holds `test.preview`, `test.experimental`, `test.stable` (version 1.1), `test.deprecated`,
 `test.withdrawn` (successor `test.preview`) and `test.removed` (removed from major version 2), a running release line
 `9.9`, the 8xxx test code `XINI8999`, and a recognisable test form for `test.preview` that the stable
 grammar rejects. The area `test` never appears in a shipped table.

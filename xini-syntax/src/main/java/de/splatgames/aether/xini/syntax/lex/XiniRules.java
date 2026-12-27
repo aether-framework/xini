@@ -427,8 +427,31 @@ final class XiniRules implements LevelRules {
                         TextEdit.replace(place, name)));
             }
             cx.report(builder.build());
+        } else if (this.docs) {
+            this.featureAlias(cx, end);
         }
         return XiniKind.HASH_COMMENT;
+    }
+
+    /**
+     * Warns on a {@code #experimental} line, which from language version 1.1 is meant as a feature request.
+     *
+     * <p>The warning names {@code #feature} and carries no fix: the request needs a feature name and a release line
+     * that only the author knows.
+     *
+     * @param cx active lexer context
+     * @param end exclusive physical-line end
+     */
+    private void featureAlias(@NotNull final LexContext cx, final int end) {
+        final int wordEnd = DirectiveNames.featureAliasEnd(cx.text(), cx.tokenStart(), end);
+        if (wordEnd < 0) {
+            return;
+        }
+        cx.report(Diagnostic.builder(XiniDirectiveCodes.DIRECTIVE_NEAR_MISS,
+                        XiniDirectiveCodes.DIRECTIVE_NEAR_MISS.message(Arg.code("name", "#feature")))
+                .primary(cx.unit().span(cx.tokenStart(), wordEnd), null)
+                .help("write `#feature experimental <name> for <release line>`")
+                .build());
     }
 
     /**

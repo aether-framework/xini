@@ -264,6 +264,14 @@ change what is marked experimental; each such change is listed here with the ste
 
 📝 **Language**
 
+- A file can ask for an unfinished language feature in its header with `#feature preview <name> for <release line>`
+  or `#feature experimental <name> for <release line>`, such as `#feature preview units.nautical for 0.3`. The line
+  names the release line it was written for, so a file meets no silent change when XINI moves on: another line is
+  `XINI0224`, an unknown name `XINI0223` with a close name as help, and a line that does not have the four words names
+  what is missing (`XINI0220`). A feature line stands in the header, outside conditional groups, once per name, and at
+  most 32 times. This release ships no unfinished feature yet, so every request names an unknown feature for now.
+  `#preview` stays reserved and its help shows the `#feature` line; in a file with `#xini 1.1`, a comment line
+  `#experimental ...` warns that `#feature` was meant (`XINI0230`).
 - A module can have several files. Its `module.xini` names the module with `#module` and lists its other files
   with `#include`; each of them says the same `#module` line. The files of a module see each other's names without
   `pub`, and every file of it offers its `pub` items to other files as `m::name`: functions, constants, types, enums,

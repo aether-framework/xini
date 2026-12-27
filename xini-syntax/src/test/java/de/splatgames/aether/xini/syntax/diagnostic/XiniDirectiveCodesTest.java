@@ -50,15 +50,21 @@ final class XiniDirectiveCodesTest {
     void declaresDirectiveDiagnostics() {
         assertAll(
                 () -> assertThat(XiniDirectiveCodes.values()).extracting(XiniDirectiveCodes::id)
-                        .containsExactly("XINI0210", "XINI0211", "XINI0212", "XINI0220", "XINI0221", "XINI0230",
+                        .containsExactly("XINI0210", "XINI0211", "XINI0212", "XINI0220", "XINI0221", "XINI0223",
+                                "XINI0224", "XINI0225", "XINI0226", "XINI0227", "XINI0228", "XINI0229", "XINI0230",
                                 "XINI0240", "XINI0242"),
                 () -> assertThat(XiniDirectiveCodes.values()).extracting(XiniDirectiveCodes::defaultSeverity)
                         .containsExactly(Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.ERROR,
-                                Severity.ERROR, Severity.WARNING, Severity.ERROR, Severity.ERROR),
+                                Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.ERROR,
+                                Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.WARNING, Severity.ERROR,
+                                Severity.ERROR),
                 () -> assertThat(XiniDirectiveCodes.values()).extracting(XiniDirectiveCodes::summary)
                         .containsExactly("header directive in the body",
                                 "unconditional directive in a conditional group", "directive given twice",
-                                "malformed directive", "reserved directive name",
+                                "malformed directive", "reserved directive name", "unknown feature",
+                                "`#feature` line for another release line", "feature requested at the wrong stage",
+                                "withdrawn or removed feature", "`#feature` line for a stable feature",
+                                "feature that is not enabled", "too many `#feature` lines",
                                 "comment that looks like a directive", "unknown script mode",
                                 "directive that XINI does not have"),
                 () -> assertThat(XiniDirectiveCodes.values())
@@ -83,6 +89,11 @@ final class XiniDirectiveCodesTest {
                 () -> assertThat(XiniDirectiveCodes.DIRECTIVE_NEAR_MISS.message(
                         Arg.code("name", "#include")).toPlainString())
                         .isEqualTo("this line is a comment; did you mean the directive `#include`?"),
+                () -> assertThat(XiniDirectiveCodes.FEATURE_NOT_ENABLED.message(Arg.code("form", "1nmi"),
+                        Arg.text("stage", "preview"), Arg.code("name", "units.nautical")).toPlainString())
+                        .isEqualTo("`1nmi` needs preview feature `units.nautical`, which is not enabled for this file"),
+                () -> assertThat(XiniDirectiveCodes.TOO_MANY_FEATURES.message().toPlainString())
+                        .isEqualTo("more than 32 `#feature` lines in one file"),
                 () -> assertThat(XiniDirectiveCodes.UNKNOWN_SCRIPT_MODE.message(
                         Arg.code("word", "maybe")).toPlainString())
                         .isEqualTo("unknown script mode `maybe`; expected `deny`, `text` or `allow`"));

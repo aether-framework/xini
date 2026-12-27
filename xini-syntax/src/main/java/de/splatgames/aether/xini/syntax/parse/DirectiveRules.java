@@ -28,9 +28,15 @@ import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniDirectiveCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniPreprocessSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
+import de.splatgames.aether.xini.syntax.internal.FeatureNames;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import de.splatgames.aether.xini.syntax.lifecycle.FeatureTable;
+import de.splatgames.aether.xini.syntax.lifecycle.XiniFeatureStage;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -50,6 +56,41 @@ final class DirectiveRules extends ParserBase<XiniKind> {
     @NotNull
     private static final MessageTemplate LIFECYCLE_RESERVED =
             MessageTemplate.of("the directive {name} is reserved for a later XINI version");
+
+    /**
+     * Largest number of {@code #feature} lines one file may have.
+     */
+    private static final int MAX_FEATURE_LINES = 32;
+
+    /**
+     * Reason of a {@code #feature} line without a valid stage word.
+     */
+    @NotNull
+    private static final String FEATURE_STAGE = "expected `preview` or `experimental`";
+
+    /**
+     * Reason of a {@code #feature} line without a valid feature name.
+     */
+    @NotNull
+    private static final String FEATURE_NAME = "expected a feature name such as `units.nautical`";
+
+    /**
+     * Reason of a {@code #feature} line without {@code for} and a release line.
+     */
+    @NotNull
+    private static final String FEATURE_FOR = "expected `for` and a release line such as `0.3`";
+
+    /**
+     * Reason of a {@code #feature} line that names a release instead of a release line.
+     */
+    @NotNull
+    private static final String FEATURE_RELEASE = "name the release line `0.3`, not the release `0.3.1`";
+
+    /**
+     * Reason of a {@code #feature} line with text after its release line.
+     */
+    @NotNull
+    private static final String FEATURE_TRAILING = "unexpected text after the release line";
 
     /**
      * Shared physical-line and diagnostic state.
@@ -82,6 +123,33 @@ final class DirectiveRules extends ParserBase<XiniKind> {
      * Whether the most recently parsed line was a direct, valid {@code #scripts allow} request.
      */
     private boolean acceptedAllow;
+
+    /**
+     * Feature table the {@code #feature} lines are checked against.
+     */
+    @NotNull
+    private final FeatureTable features = FeatureTable.shipped();
+
+    /**
+     * Number of {@code #feature} lines in header position seen so far.
+     */
+    private int featureLines;
+
+    /**
+     * Raw keyword index of the first well-formed request of each feature name.
+     */
+    @NotNull
+    private final Map<String, Integer> requested = new HashMap<>();
+
+    /**
+     * Major language version the marker declares; {@code 1} until a valid marker is seen.
+     */
+    private int markerMajor = 1;
+
+    /**
+     * Minor language version the marker declares; {@code 0} until a valid marker is seen.
+     */
+    private int markerMinor;
 
     /**
      * Creates directive rules over one event parser.
@@ -216,7 +284,8 @@ final class DirectiveRules extends ParserBase<XiniKind> {
                     .build();
             this.line.report(diagnostic);
             quiet = true;
-        } else if ((keyword == XiniKind.KW_MODULE || keyword == XiniKind.KW_SCRIPTS) && this.groupDepth > 0) {
+        } else if ((keyword == XiniKind.KW_MODULE || keyword == XiniKind.KW_SCRIPTS
+                || keyword == XiniKind.KW_FEATURE) && this.groupDepth > 0) {
             this.line.report(XiniDirectiveCodes.DIRECTIVE_IN_GROUP, XiniDirectiveCodes.DIRECTIVE_IN_GROUP.message(
                     Arg.code("name", keyword.spec().fixedText())), keywordSpan);
             quiet = true;
@@ -225,6 +294,13 @@ final class DirectiveRules extends ParserBase<XiniKind> {
             quiet = true;
         } else if (keyword == XiniKind.KW_SCRIPTS && this.firstScripts >= 0) {
             this.repeated(keyword, keywordSpan, this.firstScripts);
+            quiet = true;
+        } else if (keyword == XiniKind.KW_FEATURE && ++this.featureLines > MAX_FEATURE_LINES) {
+            this.line.report(Diagnostic.builder(XiniDirectiveCodes.TOO_MANY_FEATURES,
+                            XiniDirectiveCodes.TOO_MANY_FEATURES.message())
+                    .label(Label.primary(keywordSpan))
+                    .help("remove the lines of features this file does not use")
+                    .build());
             quiet = true;
         }
 
@@ -237,6 +313,9 @@ final class DirectiveRules extends ParserBase<XiniKind> {
         this.bump();
         final XiniKind nodeKind = switch (keyword) {
             case KW_XINI -> {
+                if (keywordIndex == markerIndex) {
+                    this.marker();
+                }
                 this.consumePlain();
                 this.rest(keyword,"unexpected text after the version", true);
                 yield XiniKind.XINI_DIRECTIVE;
@@ -253,6 +332,10 @@ final class DirectiveRules extends ParserBase<XiniKind> {
             case KW_SCRIPTS -> {
                 this.scripts(keyword, keywordSpan, quiet);
                 yield XiniKind.SCRIPTS_DIRECTIVE;
+            }
+            case KW_FEATURE -> {
+                this.feature(keyword, keywordIndex, keywordSpan, quiet);
+                yield XiniKind.FEATURE_DIRECTIVE;
             }
             case KW_DEFINE -> {
                 this.oneAny(keyword, keywordSpan, "expected a symbol name", quiet);
@@ -341,6 +424,119 @@ final class DirectiveRules extends ParserBase<XiniKind> {
         this.bump();
         this.acceptedAllow = !quiet && word.equals("allow") && !this.line.onLine();
         this.rest(keyword,"unexpected text after the script mode", quiet);
+    }
+
+    /**
+     * Records the language version of the marker line when its argument is a plain version number.
+     *
+     * <p>Only the {@code #feature} checks read it, to compare the version a feature needs with the one the file
+     * declares. A malformed marker keeps version 1.0; its own diagnostic comes from level detection.
+     */
+    private void marker() {
+        if (!this.line.onLine() || !this.plain() || this.current() != XiniKind.DIRECTIVE_ARGUMENT) {
+            return;
+        }
+        final String version = this.line.text(this.line.index());
+        if (FeatureNames.isReleaseLine(version)) {
+            this.markerMajor = FeatureNames.major(version);
+            this.markerMinor = FeatureNames.minor(version);
+        } else if (FeatureNames.isReleaseLine(version + ".0")) {
+            this.markerMajor = FeatureNames.major(version + ".0");
+            this.markerMinor = 0;
+        }
+    }
+
+    /**
+     * Parses the four words of a feature request and checks the request against the feature table.
+     *
+     * <p>The grammar is {@code #feature <stage> <name> for <release line>}. The first word that does not fit ends the
+     * line in an error child with one of five fixed reasons, so a malformed line requests nothing. A well-formed line
+     * outside a placement report is checked for a repeated name and then against the table, of which only the first
+     * failure is reported.
+     *
+     * @param keyword feature keyword
+     * @param keywordIndex raw index of the keyword
+     * @param keywordSpan keyword span
+     * @param quiet whether a placement report already owns the line
+     */
+    private void feature(@NotNull final XiniKind keyword, final int keywordIndex, @NotNull final Span keywordSpan,
+                         final boolean quiet) {
+        if (!this.line.onLine()) {
+            this.missing(keyword, keywordSpan, FEATURE_STAGE, quiet);
+            return;
+        }
+        final String stage = this.word();
+        if (!"preview".equals(stage) && !"experimental".equals(stage)) {
+            this.rest(keyword, FEATURE_STAGE, quiet);
+            return;
+        }
+        this.bump();
+        if (!this.line.onLine()) {
+            this.missing(keyword, keywordSpan, FEATURE_NAME, quiet);
+            return;
+        }
+        final String name = this.word();
+        if (name == null || !FeatureNames.isName(name)) {
+            this.rest(keyword, FEATURE_NAME, quiet);
+            return;
+        }
+        this.bump();
+        if (!this.line.onLine()) {
+            this.missing(keyword, keywordSpan, FEATURE_FOR, quiet);
+            return;
+        }
+        if (!"for".equals(this.word())) {
+            this.rest(keyword, FEATURE_FOR, quiet);
+            return;
+        }
+        this.bump();
+        if (!this.line.onLine()) {
+            this.missing(keyword, keywordSpan, FEATURE_FOR, quiet);
+            return;
+        }
+        final String release = this.word();
+        if (release == null || !FeatureNames.isReleaseLine(release)) {
+            this.rest(keyword, release != null && FeatureNames.isRelease(release) ? FEATURE_RELEASE : FEATURE_FOR,
+                    quiet);
+            return;
+        }
+        final Span span = keywordSpan.cover(this.line.span(this.line.index()));
+        this.bump();
+        if (this.line.onLine()) {
+            this.rest(keyword, FEATURE_TRAILING, quiet);
+            return;
+        }
+        if (quiet) {
+            return;
+        }
+        final Integer first = this.requested.putIfAbsent(name, keywordIndex);
+        if (first != null) {
+            this.line.report(Diagnostic.builder(XiniDirectiveCodes.REPEATED_DIRECTIVE,
+                            XiniDirectiveCodes.REPEATED_DIRECTIVE.message(Arg.code("name", name)))
+                    .label(Label.primary(span))
+                    .secondary(this.line.span(first), "first given here")
+                    .build());
+            return;
+        }
+        final Diagnostic failure = FeatureLines.check(this.features, "preview".equals(stage)
+                        ? XiniFeatureStage.PREVIEW : XiniFeatureStage.EXPERIMENTAL, name, release, this.markerMajor,
+                this.markerMinor, span);
+        if (failure != null) {
+            this.line.report(failure);
+        }
+    }
+
+    /**
+     * Returns the text of the current token when it is a plain bare word.
+     *
+     * @return the word, or {@code null} for a string, a flagged token or another token kind
+     */
+    @Nullable
+    private String word() {
+        if (!this.plain() || this.current() != XiniKind.DIRECTIVE_ARGUMENT) {
+            return null;
+        }
+        return this.line.text(this.line.index());
     }
 
     /**
@@ -472,10 +668,10 @@ final class DirectiveRules extends ParserBase<XiniKind> {
      * @param span keyword span
      */
     private void reserved(@NotNull final XiniKind keyword, @NotNull final Span span) {
-        final boolean lifecycle = keyword == XiniKind.KW_FEATURE || keyword == XiniKind.KW_PREVIEW
-                || keyword == XiniKind.KW_UNSAFE;
+        final boolean lifecycle = keyword == XiniKind.KW_PREVIEW || keyword == XiniKind.KW_UNSAFE;
         final String help = switch (keyword) {
-            case KW_FEATURE, KW_PREVIEW, KW_UNSAFE -> "remove the line; this XINI version does not support it";
+            case KW_PREVIEW -> "write `#feature preview <name> for <release line>`";
+            case KW_UNSAFE -> "remove the line; this XINI version does not support it";
             case KW_ELIFDEF -> "write `#elif defined(NAME)`";
             case KW_ELIFNDEF -> "write `#elif !defined(NAME)`";
             case KW_OPEN -> "there is no file-level grant in language version 1; put `open` before a section header";
@@ -544,7 +740,7 @@ final class DirectiveRules extends ParserBase<XiniKind> {
      */
     private static boolean isHeaderOnly(@NotNull final XiniKind kind) {
         return switch (kind) {
-            case KW_MODULE, KW_SCRIPTS, KW_INCLUDE, KW_INCLUDE_OPTIONAL, KW_DEFINE, KW_UNDEF -> true;
+            case KW_MODULE, KW_SCRIPTS, KW_FEATURE, KW_INCLUDE, KW_INCLUDE_OPTIONAL, KW_DEFINE, KW_UNDEF -> true;
             default -> false;
         };
     }
@@ -558,7 +754,7 @@ final class DirectiveRules extends ParserBase<XiniKind> {
     private static boolean isReserved(@NotNull final XiniKind kind) {
         return switch (kind) {
             case KW_ELIFDEF, KW_ELIFNDEF, KW_OPEN, KW_PRAGMA, KW_ONCE, KW_REQUIRE, KW_SCHEMA, KW_STRICT,
-                 KW_FEATURE, KW_PREVIEW, KW_UNSAFE -> true;
+                 KW_PREVIEW, KW_UNSAFE -> true;
             default -> false;
         };
     }

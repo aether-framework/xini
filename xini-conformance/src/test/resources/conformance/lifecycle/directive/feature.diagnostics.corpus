@@ -1,0 +1,222 @@
+===
+no-stage
+:error
+===
+#xini 1
+#feature
+---
+error XINI0220 2:1
+===
+stage-unknown
+:error
+===
+#xini 1
+#feature stable units.nautical for 0.2
+---
+error XINI0220 2:10
+===
+stage-upper-case
+:error
+===
+#xini 1
+#feature Preview units.nautical for 0.2
+---
+error XINI0220 2:10
+===
+no-name
+:error
+===
+#xini 1
+#feature preview
+---
+error XINI0220 2:1
+===
+name-without-area
+:error
+===
+#xini 1
+#feature preview nautical for 0.2
+---
+error XINI0220 2:18
+===
+name-upper-case
+:error
+===
+#xini 1
+#feature preview Units.Nautical for 0.2
+---
+error XINI0220 2:18
+===
+name-three-parts
+:error
+===
+#xini 1
+#feature preview units.nautical.miles for 0.2
+---
+error XINI0220 2:18
+===
+name-quoted
+:error
+===
+#xini 1
+#feature preview "units.nautical" for 0.2
+---
+error XINI0220 2:18
+===
+no-for
+:error
+===
+#xini 1
+#feature preview units.nautical
+---
+error XINI0220 2:1
+===
+other-word-for-for
+:error
+===
+#xini 1
+#feature preview units.nautical in 0.2
+---
+error XINI0220 2:33
+===
+no-release-line
+:error
+===
+#xini 1
+#feature preview units.nautical for
+---
+error XINI0220 2:1
+===
+release-instead-of-line
+:error
+===
+#xini 1
+#feature preview units.nautical for 0.2.1
+---
+error XINI0220 2:37
+===
+trailing-text
+:error
+===
+#xini 1
+#feature preview units.nautical for 0.2 now
+---
+error XINI0220 2:41
+===
+trailing-comment-is-fine
+:error
+===
+#xini 1
+#feature preview units.nautical for 0.2 ; why
+---
+error XINI0223 2:1
+===
+unknown-name
+:error
+===
+#xini 1
+#feature preview units.nautical for 0.2
+[s]
+k = 1
+---
+error XINI0223 2:1
+===
+older-line-unknown-name
+:error
+===
+#xini 1
+#feature experimental units.nautical for 0.1
+---
+error XINI0223 2:1
+===
+newer-line
+:error
+===
+#xini 1
+#feature experimental units.nautical for 0.3
+---
+error XINI0224 2:1
+===
+much-newer-line
+:error
+===
+#xini 1
+#feature preview units.nautical for 1.0
+---
+error XINI0224 2:1
+===
+after-body
+:error
+===
+#xini 1
+[s]
+#feature preview units.nautical for 0.3
+---
+error XINI0210 3:1
+===
+in-conditional-group
+:error
+===
+#xini 1
+#if defined(A)
+#feature preview units.nautical for 0.3
+#endif
+---
+error XINI0211 3:1
+===
+same-name-twice
+:error
+===
+#xini 1
+#feature preview units.nautical for 0.3
+#feature experimental units.nautical for 0.3
+---
+error XINI0224 2:1
+error XINI0212 3:1
+===
+malformed-name-twice-is-not-repeated
+:error
+===
+#xini 1
+#feature preview units for 0.3
+#feature preview units for 0.3
+---
+error XINI0220 2:18
+error XINI0220 3:18
+===
+preview-stays-reserved
+:error
+===
+#xini 1
+#preview units.nautical
+---
+error XINI0221 2:1
+===
+experimental-near-miss-at-1-1
+:ok
+===
+#xini 1.1
+#experimental units.nautical
+---
+warning XINI0230 2:1
+===
+experimental-plain-comment-at-1-0
+:ok
+===
+#xini 1
+#experimental units.nautical
+---
+===
+experimental-guarded-at-1-1
+:ok
+===
+#xini 1.1
+#experimental: on
+---
+===
+experimental-longer-word-at-1-1
+:ok
+===
+#xini 1.1
+#experimentally on
+---

@@ -50,7 +50,7 @@ final class ConformanceLayoutTest {
         assertThat(ConformanceLayout.GROUPS).containsExactly(
                 "ini-1", "profile-windows", "profile-configparser", "profile-matrix", "level", "migrate", "core",
                 "header", "include", "safety", "named", "override", "preprocess", "script", "prelude", "security",
-                "limits", "diagnostics", "save", "export", "tooling");
+                "limits", "diagnostics", "save", "export", "tooling", "lifecycle");
     }
 
     @Test

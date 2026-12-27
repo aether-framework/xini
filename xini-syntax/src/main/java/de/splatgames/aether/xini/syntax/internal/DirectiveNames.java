@@ -226,6 +226,34 @@ public final class DirectiveNames {
     }
 
     /**
+     * Returns the end of a {@code #experimental} line start, the old spelling of a feature request.
+     *
+     * <p>From language version 1.1 the lexer warns on such a line and names {@code #feature}, because the stage word
+     * {@code experimental} belongs behind that directive. The word must be written in lower case and end at a blank
+     * or the line end, and the comment guard applies as for every near miss.
+     *
+     * @param text complete source text or another containing character sequence
+     * @param hash offset of the number sign
+     * @param end exclusive physical-line end
+     * @return offset behind the word, or {@link #NONE} when the line does not start with {@code #experimental}
+     * @throws NullPointerException if {@code text} is {@code null}
+     * @throws IndexOutOfBoundsException if {@code 0 <= hash < end <= text.length()} does not hold
+     * @throws IllegalArgumentException if {@code text.charAt(hash)} is not a number sign
+     * @since 0.2.0
+     */
+    @Contract(pure = true)
+    public static int featureAliasEnd(@NotNull final CharSequence text, final int hash, final int end) {
+        validate(text, hash, end);
+        final Scan scan = scan(text, hash, end);
+        final int wordEnd = scan.wordEnd();
+        if (scan.tooLong() || !"experimental".contentEquals(text.subSequence(hash + 1, wordEnd))
+                || wordEnd < end && !isBlank(text.charAt(wordEnd)) || !guarded(text, wordEnd, end)) {
+            return NONE;
+        }
+        return wordEnd;
+    }
+
+    /**
      * Returns the exclusive source end of the near-miss word that would receive a warning.
      *
      * @param text complete source text or another containing character sequence

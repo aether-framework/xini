@@ -163,7 +163,7 @@ public final class XiniNodeFormatter implements NodeFormatter {
             case IF_BRANCH, ELIF_BRANCH, ELSE_BRANCH -> this.branch(node, context);
             case XINI_DIRECTIVE, MODULE_DIRECTIVE, INCLUDE_DIRECTIVE, SCRIPTS_DIRECTIVE,
                     DEFINE_DIRECTIVE, UNDEF_DIRECTIVE, ERROR_DIRECTIVE, WARNING_DIRECTIVE,
-                    REGION_DIRECTIVE, ENDREGION_DIRECTIVE, RESERVED_DIRECTIVE,
+                    REGION_DIRECTIVE, ENDREGION_DIRECTIVE, RESERVED_DIRECTIVE, FEATURE_DIRECTIVE,
                     IF_DIRECTIVE, ELIF_DIRECTIVE, ELSE_DIRECTIVE, ENDIF_DIRECTIVE ->
                     this.directive(node, context, kind);
             case CONDITION -> this.condition(node, context);

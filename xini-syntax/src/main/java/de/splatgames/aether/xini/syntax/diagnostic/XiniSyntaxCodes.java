@@ -91,6 +91,15 @@ public enum XiniSyntaxCodes implements CodeDeclaration {
             "{member} needs language version {n}; this file declares {m}")),
 
     /**
+     * Warns about a deprecated feature that a file still uses.
+     *
+     * @since 0.2.0
+     */
+    DEPRECATED_FEATURE(CodeSpec.of("XINI0009", Severity.WARNING, "deprecated feature",
+            "{name} is deprecated since XINI {line}: {reason}"),
+            new LintInfo("deprecated-feature", LintLevel.WARN, null)),
+
+    /**
      * Reports source bytes that are malformed in the selected character set.
      */
     MALFORMED_INPUT(CodeSpec.of("XINI0010", Severity.ERROR, "malformed encoded input",

@@ -69,6 +69,7 @@ public final class XiniCodeSpace {
             .range(5_000, 5_999, "API access and binding")
             .range(6_000, 6_999, "isolation")
             .range(7_000, 7_999, "formatter, command line, language server")
+            .range(8_000, 8_999, "unfinished features")
             .build();
 
     /**
