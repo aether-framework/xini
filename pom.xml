@@ -153,8 +153,8 @@
         <plugin.cyclonedx.version>2.9.3</plugin.cyclonedx.version>
         <plugin.shade.version>3.6.2</plugin.shade.version>
 
-        <!-- Compatibility baseline recorded by the release profiles. -->
-        <aether.api.baseline.version>0.1.0</aether.api.baseline.version>
+        <!-- The release the profile api-compatibility compares with: always the newest published release. -->
+        <aether.api.baseline.version>0.1.1</aether.api.baseline.version>
 
         <!-- Switches -->
         <javadoc.skip>false</javadoc.skip>
@@ -402,16 +402,18 @@
                         <parameter>
                             <onlyModified>true</onlyModified>
                             <accessModifier>protected</accessModifier>
-                            <breakBuildOnBinaryIncompatibleModifications>false</breakBuildOnBinaryIncompatibleModifications>
+                            <breakBuildOnBinaryIncompatibleModifications>true</breakBuildOnBinaryIncompatibleModifications>
+                            <breakBuildOnSourceIncompatibleModifications>true</breakBuildOnSourceIncompatibleModifications>
                             <ignoreMissingClassesByRegularExpressions>
                                 <ignoreMissingClassesByRegularExpression>
                                     de\.splatgames\.aether\.(xini|nodes)\..*
                                 </ignoreMissingClassesByRegularExpression>
                             </ignoreMissingClassesByRegularExpressions>
-                            <!-- Unstable API is omitted until its annotation is removed at promotion. -->
+                            <!-- Unstable API is omitted until its annotation is removed at promotion; internal packages always. -->
                             <excludes>
                                 <exclude>@org.jetbrains.annotations.ApiStatus$Experimental</exclude>
                                 <exclude>@org.jetbrains.annotations.ApiStatus$Internal</exclude>
+                                <exclude>de.splatgames.aether.xini.*internal*</exclude>
                             </excludes>
                         </parameter>
                     </configuration>
@@ -694,7 +696,8 @@
             </build>
         </profile>
 
-        <!-- Prepared for 0.2.0; compares against the released 0.1.0 baseline and reports changes. -->
+        <!-- The API check of the gate, CI and the release build: compares each published jar with the release
+             aether.api.baseline.version names and fails on binary or source incompatible changes of stable API. -->
         <profile>
             <id>api-compatibility</id>
             <build>

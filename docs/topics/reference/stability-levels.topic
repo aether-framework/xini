@@ -128,20 +128,24 @@
             <code>scripts(ScriptMode)</code>, <code>scriptsBelow</code> and <code>scriptsForModule</code> are stable.</note>
     </chapter>
     <chapter title="Compatibility between releases" id="compatibility">
-        <p>Three guards protect the stable API. Each one covers a different change.</p>
+        <p>The following rules protect the stable API. Each one covers a different change.</p>
         <deflist>
             <def title="API listings" id="api-listings">
                 The public and protected API of every module is pinned in a reviewed listing. A change of a stable
                 signature fails the build until the listing is reviewed.
             </def>
             <def title="Frozen sealed types and enums" id="frozen-types">
-                The permitted subtypes of <code>XiniValue</code> and <code>XiniConversion.Outcome</code> are fixed in
-                order, and the frozen enums keep their constants in order. A <code>switch</code> over one of them stays
-                exhaustive after an upgrade.
+                The permitted subtypes of <code>XiniConversion.Outcome</code> are fixed in order, and the frozen enums
+                keep their constants in order. A <code>switch</code> over one of them stays exhaustive after an upgrade.
             </def>
-            <def title="Binary comparison" id="binary-comparison">
-                Every release after %version% compares each stable module with its %version% jar for binary changes.
-                Experimental and internal API is left out, and so is <code>xini-lsp</code>.
+            <def title="Growing sealed type" id="growing-types">
+                A minor release can add permitted subtypes to <code>XiniValue</code>. The existing subtypes stay, in
+                their order. A <code>switch</code> over a value needs a <code>default</code> branch.
+            </def>
+            <def title="Binary and source comparison" id="binary-comparison">
+                Every build of a pull request and of a release compares each published module with the jar of the last
+                release and fails on a binary or source incompatible change. Experimental and internal API is left
+                out, and so is <code>xini-lsp</code>.
             </def>
         </deflist>
         <p>The following table names the stable enums by what an upgrade does to their constants.</p>

@@ -57,7 +57,9 @@ import java.util.Objects;
  * }
  * <!-- @formatter:on -->
  *
- * <h2>Closed value set</h2>
+ * <h2>Value set</h2>
+ * The permitted subtypes are the value carriers of this version. A later minor release may add permitted subtypes, so
+ * a {@code switch} over a value keeps a {@code default} branch.
  * <!-- @formatter:off -->
  * {@snippet lang=java id=valueSwitch :
  * return switch (value) {
@@ -78,6 +80,7 @@ import java.util.Objects;
  *     case XiniValue.Typed item -> item.value();
  *     case XiniValue.Script item -> item.text();
  *     case XiniValue.Secret item -> item.text();
+ *     default -> value.text();
  * };
  * }
  * <!-- @formatter:on -->

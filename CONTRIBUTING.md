@@ -28,12 +28,14 @@ The enforcer checks the JDK and Maven and stops the build on an older version. I
 ```bash
 git clone https://github.com/aether-framework/xini.git
 cd xini
-mvn -B clean verify
+mvn -B clean verify -Papi-compatibility
 ```
 
 That is **the gate**. It runs the enforcer, Checkstyle, the compiler with Error Prone and Aether Style Guard (main and
-test sources), every module's tests, the architecture tests and the JavaDoc build that resolves every `{@link}`. It
-takes about ten minutes, longer on a small machine; there is no time limit to meet.
+test sources), every module's tests, the architecture tests and the JavaDoc build that resolves every `{@link}`. The
+profile `api-compatibility` compares the API of every published module with the last release and fails on a binary or
+source incompatible change of API that is neither experimental nor internal. It takes about ten minutes, longer on a
+small machine; there is no time limit to meet.
 
 ---
 
@@ -45,7 +47,7 @@ Run less than the gate after every change:
 | --- | --- |
 | Code in one module | `mvn -B -pl <module> -am verify` |
 | Imports or formatting | `mvn -B validate` |
-| Anything, before you push | `mvn -B clean verify` |
+| Anything, before you push | `mvn -B clean verify -Papi-compatibility` |
 
 ---
 
@@ -123,7 +125,7 @@ While the version starts with `0.`, a minor release may change the API and a pat
 1. **Open an issue first** for anything larger than a fix.
 2. **Write the change and the test that fails without it.** Revert the fix, watch the test fail, put it back.
 3. **Document it.**
-4. **Run the gate:** `mvn -B clean verify`.
+4. **Run the gate:** `mvn -B clean verify -Papi-compatibility`.
 5. **Sign off your commits** (`git commit -s`), certifying the [DCO](DCO).
 6. **Open the pull request** and fill in the template.
 
