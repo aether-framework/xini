@@ -176,9 +176,11 @@
             reads those scripts without running them, and reports no such finding.</p>
     </chapter>
     <chapter title="Reserved directive names" id="reserved">
-        <p>Eleven names have no function in language version 1 and are
-            <a href="syntax-diagnostics.topic" anchor="XINI0221"><code>XINI0221</code></a> errors, in the header and in
-            the body. The table gives the replacement that the rendered help names.</p>
+        <p>Eleven names have no function in language version 1 and are errors, in the header and in the body.
+            <code>#once</code> and <code>#pragma</code> are
+            <a href="syntax-diagnostics.topic" anchor="XINI0242"><code>XINI0242</code></a>: no version gives them a
+            function. The others are <a href="syntax-diagnostics.topic" anchor="XINI0221"><code>XINI0221</code></a>.
+            The table gives the replacement that the rendered help names.</p>
         <table>
             <tr>
                 <td>You wrote</td>

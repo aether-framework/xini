@@ -879,10 +879,12 @@ final class ScriptContext {
             this.report(Diagnostic.builder(XiniScriptSyntaxCodes.RESERVED_FOR_LATER,
                             XiniScriptSyntaxCodes.RESERVED_FOR_LATER.message(Arg.code("word", spelling)))
                     .label(Label.primary(this.line.span(rawIndex)))
-                    .help(this.quotedSegmentHelp(tokens, rawIndex, spelling))
+                    .help(this.quotedSegmentHelp(rawIndex, spelling))
                     .build());
         } else {
-            this.report(ReservedWords.report(spelling, this.line.span(rawIndex)));
+            final Diagnostic guiding = ReservedWords.report(spelling, this.line.span(rawIndex));
+            final String quoted = this.quotedSegment(rawIndex, spelling);
+            this.report(quoted == null ? guiding : guiding.toBuilder().help(quoted).build());
         }
         return true;
     }
@@ -890,14 +892,33 @@ final class ScriptContext {
     /**
      * Builds the repair guidance for a reserved spelling, naming the quoted form when it follows a dotted receiver.
      *
-     * @param tokens token input
      * @param rawIndex raw index of the reserved word
      * @param spelling the reserved spelling
      * @return help text
      */
     @NotNull
-    private String quotedSegmentHelp(@NotNull final TokenInput tokens, final int rawIndex,
-                                     @NotNull final String spelling) {
+    private String quotedSegmentHelp(final int rawIndex, @NotNull final String spelling) {
+        final String quoted = this.quotedSegment(rawIndex, spelling);
+        return quoted != null ? quoted : "write a different name, or a quoted segment for a key";
+    }
+
+    /**
+     * Names the quoted form of a word that is not a name where it ends a dotted path, such as {@code self.on}.
+     *
+     * <p>The path is repeated as written, segment by segment, and only while every segment before the word is a plain
+     * word joined to its dot. A key named like a reserved word is reached through the quoted segment, so the help
+     * shows {@code write self."on"}. The path never holds a value, only names.
+     *
+     * @param rawIndex raw index of the word
+     * @param spelling the word as written
+     * @return the help, or {@code null} when the word does not end a plain dotted path
+     * @throws NullPointerException if {@code spelling} is {@code null}
+     * @since 0.2.0
+     */
+    @Nullable
+    String quotedSegment(final int rawIndex, @NotNull final String spelling) {
+        Objects.requireNonNull(spelling, "spelling");
+        final TokenInput tokens = this.parser.tokens();
         final StringBuilder receiver = new StringBuilder();
         int dot = rawIndex - 1;
         while (dot >= 1 && tokens.textEquals(dot, ".")
@@ -905,15 +926,12 @@ final class ScriptContext {
             final String segment = tokens.text(dot - 1).toString();
             if (segment.isEmpty() || !segment.chars().allMatch(
                     character -> Character.isLetterOrDigit(character) || character == '_')) {
-                return "write a different name, or a quoted segment for a key";
+                return null;
             }
             receiver.insert(0, receiver.length() == 0 ? segment : segment + ".");
             dot -= 2;
         }
-        if (receiver.length() > 0) {
-            return "write " + receiver + ".\"" + spelling + "\"";
-        }
-        return "write a different name, or a quoted segment for a key";
+        return receiver.length() > 0 ? "write " + receiver + ".\"" + spelling + "\"" : null;
     }
 
     /**

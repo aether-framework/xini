@@ -1,0 +1,9 @@
+#xini 1
+#scripts allow
+[relay]
+on = 1
+type = 2
+class = 3
+a: int = ${ self.on }
+b: int = ${ self.type }
+c: int = ${ root.relay.class }

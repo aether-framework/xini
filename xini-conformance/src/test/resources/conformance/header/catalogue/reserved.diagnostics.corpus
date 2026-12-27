@@ -21,7 +21,7 @@ once
 #xini 1
 #once
 ---
-error XINI0221 2:1
+error XINI0242 2:1
 ===
 require
 :error
@@ -53,7 +53,7 @@ pragma-call
 #xini 1
 #pragma(x)
 ---
-error XINI0221 2:1
+error XINI0242 2:1
 ===
 pragma-once
 :error
@@ -61,7 +61,7 @@ pragma-once
 #xini 1
 #pragma once
 ---
-error XINI0221 2:1
+error XINI0242 2:1
 ===
 elifdef
 :error

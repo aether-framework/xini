@@ -79,7 +79,18 @@ public enum XiniDirectiveCodes implements CodeDeclaration {
      * Reports an unsupported bare word in a scripts directive.
      */
     UNKNOWN_SCRIPT_MODE(CodeSpec.of("XINI0240", Severity.ERROR, "unknown script mode",
-            "unknown script mode {word}; expected `deny`, `text` or `allow`"));
+            "unknown script mode {word}; expected `deny`, `text` or `allow`")),
+
+    /**
+     * Reports a directive name from another language that XINI keeps only to explain what to write instead.
+     *
+     * <p>{@code #pragma} and {@code #once} are guard lines of C-like languages. No language version gives them a
+     * function, because every file is loaded once per load graph.
+     *
+     * @since 0.2.0
+     */
+    NOT_A_XINI_DIRECTIVE(CodeSpec.of("XINI0242", Severity.ERROR, "directive that XINI does not have",
+            "{name} is not a XINI directive"));
 
     /**
      * Immutable declaration metadata.

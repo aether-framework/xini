@@ -245,8 +245,7 @@
             <tr id="reserved-script-words">
                 <td>Script words</td>
                 <td>Inside a script: <code>trait</code>, <code>where</code>, <code>dyn</code>, <code>mod</code>, <code>static</code>,
-                    <code>async</code>, <code>await</code>, <code>yield</code>, <code>macro</code>, <code>try</code>, <code>catch</code>,
-                    <code>throw</code>, <code>hook</code>, <code>on</code>, <code>action</code>, <code>priv</code> and <code>crate</code></td>
+                    <code>macro</code>, <code>hook</code>, <code>on</code>, <code>action</code>, <code>priv</code> and <code>crate</code></td>
                 <td><a href="syntax-diagnostics.topic" anchor="XINI2105"><code>XINI2105</code></a></td>
             </tr>
             <tr id="reserved-sections">

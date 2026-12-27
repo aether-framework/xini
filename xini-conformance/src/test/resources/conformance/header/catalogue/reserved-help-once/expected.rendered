@@ -1,4 +1,4 @@
-error[XINI0221]: #once is reserved and has no function in language version 1
+error[XINI0242]: #once is not a XINI directive
  --> mem:/input.xini:2:1
   |
 2 | #once

@@ -48,11 +48,10 @@ final class ReservedWordsTest {
     @DisplayName("reserved spelling inventories are complete and disjoint")
     void inventoriesAreComplete() {
         assertThat(ReservedWords.SPELLINGS_LATER).containsExactly(
-                "trait", "where", "dyn", "mod", "static", "async", "await", "yield", "macro",
-                "try", "catch", "throw", "hook", "on", "action", "priv", "crate");
+                "trait", "where", "dyn", "mod", "static", "macro", "hook", "on", "action", "priv", "crate");
         assertThat(ReservedWords.SPELLINGS_GUIDING).containsExactly(
                 "null", "nil", "var", "val", "new", "class", "interface", "void", "ref", "move",
-                "unsafe", "byte", "short");
+                "unsafe", "byte", "short", "async", "await", "yield", "try", "catch", "throw");
         assertThat(ReservedWords.SPELLINGS_LATER)
                 .doesNotContainAnyElementsOf(ReservedWords.SPELLINGS_GUIDING);
     }

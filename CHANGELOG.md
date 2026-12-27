@@ -458,6 +458,14 @@ change what is marked experimental; each such change is listed here with the ste
   title, text and address.
 - An expression inside a text whose bracket or quote is missing, as in `"\{name"`, is an error in a conditional branch
   that is left out too, like every other unclosed bracket.
+- The script words `async`, `await`, `try`, `catch`, `throw` and `yield` are no longer "reserved for a later version"
+  (`XINI2105`): they are `XINI2106`, and the help says what to write instead, such as "errors are values: `?` passes
+  an `Err` on, `match` handles it" for `try`. The words stay errors in every language version. Code that matches
+  `XINI2105` for them sees `XINI2106`.
+- A word that is not a name behind a dot, as in `self.type` or `self.class`, is answered with the quoted segment that
+  reads a key of that name, `write self."type"`, for keywords and the words above as well, not only for reserved words.
+- `#pragma` and `#once` are reported as `XINI0242` "`#pragma` is not a XINI directive" instead of `XINI0221`, with the
+  same help: every file is loaded once per load graph, so no guard is needed.
 - An attribute written `#[...]` or `#![...]` inside a script is reported as a reserved attribute (`XINI0052`) over the
   whole attribute, like outside a script, and no longer as a number sign (`XINI2004`). The item behind it is read
   normally, so no follow-up errors appear. A single `#` in a script is still `XINI2004`.

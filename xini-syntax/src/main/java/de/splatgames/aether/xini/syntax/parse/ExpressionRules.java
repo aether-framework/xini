@@ -1537,7 +1537,7 @@ final class ExpressionRules extends ParserBase<XiniKind> {
         if (!accepted) {
             final Marker error = receiver.precede();
             this.bump();
-            this.context.expected("a name", reserved ? QUOTED_SEGMENT_HELP : null);
+            this.context.expected("a name", reserved ? this.quotedSegmentHelp(name) : null);
             return new PostfixResult(this.complete(error, XiniKind.ERROR), false, false);
         }
 
@@ -1859,6 +1859,21 @@ final class ExpressionRules extends ParserBase<XiniKind> {
     private CompletedMarker unexpectedPrimary(@NotNull final String expected, @Nullable final String help) {
         this.context.expected(Objects.requireNonNull(expected, "expected"), help);
         return this.complete(this.open(), XiniKind.ERROR);
+    }
+
+    /**
+     * Returns repair guidance for a keyword that stands where a field name follows a dot.
+     *
+     * <p>A path such as {@code self.type} is answered with {@code write self."type"}; a receiver that is not a plain
+     * dotted path gets the general guidance.
+     *
+     * @param name raw index of the keyword
+     * @return quoted-segment guidance
+     */
+    @NotNull
+    private String quotedSegmentHelp(final int name) {
+        final String quoted = this.context.quotedSegment(name, this.parser().tokens().text(name).toString());
+        return quoted != null ? quoted : QUOTED_SEGMENT_HELP;
     }
 
     /**

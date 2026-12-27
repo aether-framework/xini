@@ -114,10 +114,13 @@ guiding word at the same time; nothing changes for it here.
 
 ### The help after `.`
 
-When a word that is not a valid name follows `.` in a path that starts at `self`, `super`, `root` or a module path,
-the error gains the help "write the quoted segment `self."on"`", with the path as written. This applies to all three
-classes, `self.type` included. The help is added in every language version, because it only explains an error that
-already exists.
+When a word that is not a valid name follows `.` at the end of a plain dotted path, the error gains the help
+`write self."on"`, with the path as written. The parser does not know yet whether the path starts at a key or at a
+local, so every receiver made of plain words joined by dots gets the help; a receiver with a quoted or computed
+segment gets the general help "write a different name, or a quoted segment for a key". This applies to all three
+classes, `self.type` included: a core word keeps `XINI2100`, a reserved word `XINI2105`, and a guiding word keeps its
+own help and gains this one as a second. The help is added in every language version, because it only explains an
+error that already exists.
 
 Field names of user structs are not affected: `struct P { on: int }` stays `XINI2105`. A struct field is a script
 name, not a key, and its author can choose another one.

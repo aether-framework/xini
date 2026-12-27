@@ -307,7 +307,7 @@ let-async
 #scripts allow
 x = ${ let async = 1; 0 }
 ---
-error XINI2105 3:12
+error XINI2106 3:12
 ===
 let-await
 :error
@@ -316,7 +316,7 @@ let-await
 #scripts allow
 x = ${ let await = 1; 0 }
 ---
-error XINI2105 3:12
+error XINI2106 3:12
 ===
 let-yield
 :error
@@ -325,7 +325,7 @@ let-yield
 #scripts allow
 x = ${ let yield = 1; 0 }
 ---
-error XINI2105 3:12
+error XINI2106 3:12
 ===
 let-macro
 :error
@@ -343,7 +343,7 @@ let-try
 #scripts allow
 x = ${ let try = 1; 0 }
 ---
-error XINI2105 3:12
+error XINI2106 3:12
 ===
 let-catch
 :error
@@ -352,7 +352,7 @@ let-catch
 #scripts allow
 x = ${ let catch = 1; 0 }
 ---
-error XINI2105 3:12
+error XINI2106 3:12
 ===
 let-throw
 :error
@@ -361,7 +361,7 @@ let-throw
 #scripts allow
 x = ${ let throw = 1; 0 }
 ---
-error XINI2105 3:12
+error XINI2106 3:12
 ===
 let-hook
 :error

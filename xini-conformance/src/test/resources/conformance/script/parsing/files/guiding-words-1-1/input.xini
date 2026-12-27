@@ -1,0 +1,8 @@
+#xini 1.1
+#scripts allow
+a = ${ let async = 1; 0 }
+b = ${ let await = 1; 0 }
+c = ${ let try = 1; 0 }
+d = ${ let catch = 1; 0 }
+e = ${ let throw = 1; 0 }
+f = ${ let yield = 1; 0 }
