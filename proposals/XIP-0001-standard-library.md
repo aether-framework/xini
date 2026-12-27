@@ -267,16 +267,8 @@ stdlib/
     network/       port.xini  host.xini  url.xini
     numeric/       percent.xini
     version/       semver.xini
-  checks/
-    module.xini
-    network/       ports.xini
-    numeric/       ordered.xini
-    collections/   non_empty.xini
-  units/
-    module.xini
-    measure/       length.xini  mass.xini
-    transfer/      data_rate.xini  byte_rate.xini
-    numeric/       ratio.xini
+  checks/          module.xini  rules.xini
+  units/           module.xini  length.xini  mass.xini  rate.xini  ratio.xini
   temperature/
     module.xini
     scales/        celsius.xini  fahrenheit.xini  kelvin.xini
@@ -1182,7 +1174,7 @@ script {
 | `ordered(low, high)` | `Ok(())`, or `Err("{low} is above {high}")` when `low > high` |
 | `non_empty(values)` | `Ok(())`; `Err("the list is empty")` for an empty list; else `Err("element {i} is empty")` for the first empty element, counted from 0 |
 
-The module includes nothing.
+The module includes nothing. Its four functions stand in one part, `xini:checks/rules`.
 
 **`xini:http_server`**, edition 1.1:
 
@@ -1244,7 +1236,9 @@ the preset.
 The following two modules build on the core like the others, but are not essential. `xini:units` is kept for
 `Ratio`, on which `xini.types::Percent` is built; `xini:temperature` is a nice-to-have.
 
-**`xini:units`.** All base types are `long`. Factors are exact whole numbers of the base unit.
+**`xini:units`.** All base types are `long`. Factors are exact whole numbers of the base unit. In the library each
+type stands in a part of its own, one unit per line, and every type and unit carries a `///` comment; the parser of
+library files reads these lines as it does in a file with `#xini 1.1`. The block below shows the declarations only.
 
 ```xini
 #xini 1.1

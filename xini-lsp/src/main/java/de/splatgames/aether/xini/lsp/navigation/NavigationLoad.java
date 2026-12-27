@@ -1270,8 +1270,8 @@ final class NavigationLoad implements AutoCloseable {
     }
 
     /**
-     * Describes a declaration of the standard library: its head as declared, its documentation and the version that
-     * added it.
+     * Describes a declaration of the standard library: its signature, its documentation and the version that added
+     * it.
      *
      * @param context context of the request
      * @param declaration the declaration
@@ -1285,7 +1285,7 @@ final class NavigationLoad implements AutoCloseable {
         if (part == null) {
             return null;
         }
-        final String head = LibraryDoc.head(part.text(), declaration.range());
+        final String head = SourceLibrary.signature(LibraryDoc.head(part.text(), declaration.range()));
         return LibraryMarkdown.page(kind(head), head, LibraryDoc.of(part.text(), declaration.range()), minor,
                 declaration.source(), HoverPages.place(context, declaration), name -> {
                     final BuiltinDeclaration type = BuiltinSignatures.standard().typeDeclaration(name);

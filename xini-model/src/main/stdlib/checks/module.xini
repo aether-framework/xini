@@ -1,0 +1,21 @@
+#xini 1.1
+#module xini.checks
+#scripts allow
+#![stable(version = "1.1")]
+//! Ready-made conditions for the `check` entries of a file.
+//!
+//! Begin with `unprivileged` for a port that a service can open without special rights, or with `distinct_ports` for
+//! ports that must not collide. `ordered` and `non_empty` cover two other mistakes that a configuration often has.
+//!
+//! A file uses the module with the line `#include 'xini:checks'` and calls a function with its path, as in
+//! `check admin = xini.checks::unprivileged(self.admin_port)`. The module is part of XINI: it is never read from the
+//! disk, and a file or a host cannot change it. Its functions are written in XINI on top of the prelude, take plain
+//! values and change nothing.
+//!
+//! A check is script code, so it runs only when the file requests `#scripts allow` and the host grants it, both to the
+//! file and to this module, whose name is `xini.checks`. A function that answers with a [Result] gives a reason that
+//! the error of the check shows.
+//!
+//! Every function here arrived with language version 1.1.
+//!
+//! @author Erik Pförtner

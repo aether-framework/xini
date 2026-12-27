@@ -374,6 +374,10 @@ final class XiniRules implements LevelRules {
         }
         final XiniKind kind;
         if (cx.peek(2) == '!') {
+            // A library file documents itself in its header only, where the caller has already taken the line.
+            if (this.library) {
+                return null;
+            }
             kind = XiniKind.INNER_DOC_LINE;
         } else if (cx.peek(2) == '/' && cx.peek(3) != '/') {
             kind = XiniKind.DOC_LINE;

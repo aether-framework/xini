@@ -110,7 +110,7 @@ class LibraryDeclarationsTest {
     /**
      * Modules whose declarations have their bodies in Java.
      */
-    private static final Set<String> INTRINSIC_MODULES = Set.of("prelude", "clock", "env", "random");
+    private static final Set<String> INTRINSIC_MODULES = LibraryDeclarations.INTRINSIC_MODULES;
 
     /**
      * Functions that state no cost, because the reviewed list has no row for them.
@@ -122,9 +122,14 @@ class LibraryDeclarationsTest {
      * Part of every receiver, type and free function. A capability stands for all its functions.
      */
     private static final Map<String, String> HOMES = homes("""
+            xini:checks/rules = checks
             xini:clock/time = clock
             xini:env/variables = env
             xini:random/numbers = random
+            xini:units/length = Length
+            xini:units/mass = Mass
+            xini:units/rate = ByteRate DataRate
+            xini:units/ratio = Ratio
             xini:prelude/collections/list = List
             xini:prelude/collections/map = Map
             xini:prelude/config/section = Section
@@ -334,9 +339,9 @@ class LibraryDeclarationsTest {
     private static String owner(@NotNull final Declared declared) {
         final String id = declared.id();
         return switch (declared.kind()) {
-            case METHOD, CONSTANT, VARIANT -> id.substring(0, id.lastIndexOf('.'));
+            case METHOD, CONSTANT, VARIANT, UNIT -> id.substring(0, id.lastIndexOf('.'));
             case FUNCTION -> id.contains("::") ? id.substring(0, id.indexOf("::")) : id;
-            case TYPE, ALIAS, ENUM -> id;
+            case TYPE, ALIAS, ENUM, QUANTITY -> id;
         };
     }
 
@@ -602,6 +607,12 @@ class LibraryDeclarationsTest {
                 }
                 continue;
             }
+            if (!INTRINSIC_MODULES.contains(declared.part().module())) {
+                if (stated != null) {
+                    report(findings, comment, "is written in XINI, whose steps count as they run, and states a cost");
+                }
+                continue;
+            }
             final String row = rows.get(id);
             if (row != null) {
                 final String expected = row.replaceFirst("^steps: ", "steps ")
@@ -733,7 +744,8 @@ class LibraryDeclarationsTest {
         for (final LibraryComment comment : LibraryComment.read(parts, LibraryDeclarations.read(parts))) {
             final Declared declared = comment.declared();
             final String place = comment.part().resource().canonical();
-            if (declared != null && declared.kind() != Kind.ALIAS && comment.doc().examples().isEmpty()) {
+            if (declared != null && declared.kind() != Kind.ALIAS && declared.kind() != Kind.UNIT
+                    && comment.doc().examples().isEmpty()) {
                 report(findings, comment, "has no example");
             }
             for (final Line line : comment.lines()) {

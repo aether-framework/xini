@@ -70,7 +70,8 @@ public final class LibraryExampleCode {
      * Tells whether code calls a declaration.
      *
      * @param kind kind of the declaration
-     * @param id id of the declaration, as {@code prelude.min}, {@code List.push}, {@code clock::now}
+     * @param id id of the declaration, as {@code prelude.min}, {@code List.push}, {@code clock::now}; a function of a
+     *        module that is written in XINI may be called with the path {@code xini.checks::ordered}
      * @param code the code of an example, as {@link #of(String)} returns it
      * @return whether it holds a call of a function or a method of that name, or the constant behind {@code ::}
      * @throws NullPointerException if an argument is {@code null}
@@ -83,7 +84,7 @@ public final class LibraryExampleCode {
         final String call = Pattern.quote(name) + "\\s*(?:<[^()]*>)?\\s*\\(";
         final String pattern = switch (kind) {
             case FUNCTION -> id.contains("::")
-                    ? "(?<![\\w.:])" + Pattern.quote(id.substring(0, id.indexOf("::"))) + "::" + call
+                    ? "(?<![\\w.:])(?:xini\\.)?" + Pattern.quote(id.substring(0, id.indexOf("::"))) + "::" + call
                     : "(?<![\\w.:])" + call;
             case METHOD -> "\\.\\s*" + call;
             case CONSTANT -> "::" + Pattern.quote(name) + "(?!\\w)";

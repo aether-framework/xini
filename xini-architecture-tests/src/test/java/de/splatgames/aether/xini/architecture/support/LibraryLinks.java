@@ -76,7 +76,8 @@ public final class LibraryLinks {
      * What each written kind stands for.
      */
     private static final Map<String, Set<Kind>> KINDS = Map.of(
-            "type", Set.of(Kind.TYPE, Kind.ALIAS, Kind.ENUM),
+            "type", Set.of(Kind.TYPE, Kind.ALIAS, Kind.ENUM, Kind.QUANTITY),
+            "unit", Set.of(Kind.UNIT),
             "variant", Set.of(Kind.VARIANT),
             "fn", Set.of(Kind.FUNCTION),
             "method", Set.of(Kind.METHOD),

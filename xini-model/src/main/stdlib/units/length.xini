@@ -1,0 +1,44 @@
+#xini 1.1
+#module xini.units
+//! Lengths, from nanometres to miles.
+//!
+//! @author Erik Pförtner
+
+/// A length, such as the width of a page, the reach of a sensor or the run of a cable.
+///
+/// Every value is a whole number of nanometres, so metric and imperial units mix exactly: `1inch` is `25.4mm` and `1ft`
+/// is `30.48cm`. The base type is [long], which reaches a little over 9 million kilometres. A length can be negative.
+///
+/// The inch is `inch` and not `in`, because `in` is a word of scripts.
+///
+/// ```
+/// #xini 1.1
+/// #include 'xini:units'
+///
+/// [printer]
+/// width: xini.units::Length = 210mm
+/// height: xini.units::Length = 297mm
+/// margin: xini.units::Length = 0.5inch
+/// ```
+pub unit Length {
+    /// One nanometre, the base unit.
+    nm = 1,
+    /// One micrometre, 1,000 nanometres.
+    um = 1000nm,
+    /// One millimetre, 1,000 micrometres.
+    mm = 1000um,
+    /// One centimetre, 10 millimetres.
+    cm = 10mm,
+    /// One metre, 1,000 millimetres.
+    m = 1000mm,
+    /// One kilometre, 1,000 metres.
+    km = 1000m,
+    /// One inch, exactly 25.4 millimetres.
+    inch = 25400000nm,
+    /// One foot, 12 inches.
+    ft = 12inch,
+    /// One yard, 3 feet.
+    yd = 3ft,
+    /// One mile, 1,760 yards or 1,609.344 metres.
+    mi = 1760yd
+}
