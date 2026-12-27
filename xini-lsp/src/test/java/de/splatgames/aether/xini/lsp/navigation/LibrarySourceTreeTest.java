@@ -110,7 +110,7 @@ final class LibrarySourceTreeTest {
         try (Stream<Path> walk = Files.walk(TREE.toRealPath())) {
             files = walk.filter(path -> path.toString().endsWith(".xini")).sorted().toList();
         }
-        assertThat(files).hasSize(35);
+        assertThat(files).hasSize(42);
         for (final Path file : files) {
             final String relative = TREE.toRealPath().relativize(file).toString().replace('\\', '/');
             final String name = "xini:" + relative.replace(".xini", "");
@@ -137,6 +137,18 @@ final class LibrarySourceTreeTest {
                             .isEqualTo(ADDRESS.matcher(hover(shipped, names.start(1))).replaceAll("]()"));
                 }
             }
+        }
+    }
+
+    @Test
+    @DisplayName("a module written in XINI describes its functions in its own text")
+    void writtenModuleDescribesItsFunctions() {
+        final String text = text("xini:checks/rules");
+        try (XiniAnalysis fixture = open("xini:checks/rules", text, new MapFileLoader())) {
+            assertThat(hover(fixture, text.indexOf("fn distinct_ports") + 3))
+                    .startsWith("xini:checks › rules\n\n```xini\npub fn distinct_ports(ports: List<int>)")
+                    .contains("Tells whether every port of a list occurs once.");
+            assertThat(codes(fixture)).isEmpty();
         }
     }
 

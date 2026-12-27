@@ -212,7 +212,8 @@ public final class XiniLanguage {
      */
     @NotNull
     private static final XiniLanguage XINI_LIBRARY = new XiniLanguage(
-            XiniLevel.XINI, XiniParseOptions.defaults().withScriptStructure(ScriptStructure.STRUCTURED),
+            XiniLevel.XINI,
+            XiniParseOptions.defaults().withScriptStructure(ScriptStructure.STRUCTURED).withDocComments(true),
             buildLibrary(SyntaxLimits.defaults()));
 
     /**
@@ -330,7 +331,9 @@ public final class XiniLanguage {
     /**
      * Returns the shared language for the files of the standard library.
      *
-     * <p>It parses like {@link #xini(XiniParseOptions)} with default limits and structured scripts, and additionally
+     * <p>It parses like {@link #xini(XiniParseOptions)} with default limits, structured scripts and documentation
+     * comments, so that {@code ///} lines describe the units and keys of a library file as they do in a file with
+     * {@code #xini 1.1}, and additionally
      * accepts the forms that only library files use: {@code #[name]} and {@code #[name(key = "text")]} before a
      * declaration, type parameters with bounds on functions, implementations, types and enumerations, a {@code where}
      * clause behind a function head, functions without a body, types without a right side, constants without a value,

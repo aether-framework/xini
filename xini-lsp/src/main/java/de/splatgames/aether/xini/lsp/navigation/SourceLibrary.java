@@ -286,8 +286,8 @@ final class SourceLibrary implements LibraryNames {
      * Cuts a declaration down to its signature, so that a hover shows what the declaration is and never what it does.
      *
      * <p>A function loses its body, and a constant its value. A type, an enum and a struct keep what they are written
-     * with, because the variants and the fields are their signature. The shipped texts have no bodies and no values,
-     * so the hover of a shipped declaration is not changed by this.
+     * with, because the variants and the fields are their signature. The hover of a shipped declaration is cut the
+     * same way, so that a module written in XINI shows the same page from the jar and from its source tree.
      *
      * @param head the declaration as written, without its comments and attributes
      * @return the signature

@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -43,6 +44,8 @@ class LibraryTextsTest {
     void ordersTheParts() {
         assertThat(LibraryTexts.parts()).extracting(part -> part.module() + " " + part.resource().canonical())
                 .containsExactly(
+                        "checks xini:checks/module",
+                        "checks xini:checks/rules",
                         "clock xini:clock/module",
                         "clock xini:clock/time",
                         "env xini:env/module",
@@ -77,7 +80,12 @@ class LibraryTextsTest {
                         "prelude xini:prelude/text/string",
                         "prelude xini:prelude/text/uri",
                         "random xini:random/module",
-                        "random xini:random/numbers");
+                        "random xini:random/numbers",
+                        "units xini:units/module",
+                        "units xini:units/length",
+                        "units xini:units/mass",
+                        "units xini:units/rate",
+                        "units xini:units/ratio");
     }
 
     @Test
@@ -101,7 +109,9 @@ class LibraryTextsTest {
                 "#![stable(version = \"1.7\")]");
 
         assertThat(LibraryTexts.parts()).allSatisfy(part -> {
-            assertThat(LibraryTexts.moduleMinor(part)).isZero();
+            // the modules written in XINI arrived with version 1.1, the intrinsic ones with 1.0
+            assertThat(LibraryTexts.moduleMinor(part)).as(part.module())
+                    .isEqualTo(Set.of("checks", "units").contains(part.module()) ? 1 : 0);
             assertThat(LibraryDoc.file(part.text()).authors())
                     .contains(new LibraryDoc.Author("Erik Pförtner", null));
         });

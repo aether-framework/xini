@@ -186,6 +186,30 @@ final class LibraryParseTest {
     }
 
     /**
+     * Reads documentation lines before a quantity type, its units and a key of a library file.
+     */
+    @Test
+    @DisplayName("documentation lines describe the units and keys of a library file")
+    void documentationLines() {
+        final String source = "#xini 1.1\n#module xini.sample\n//! Sample.\n\n/// A length.\npub unit Length {\n"
+                + "    /// The base.\n    nm = 1,\n    /// A micrometre.\n    um = 1000nm\n}\n\n/// A key.\nk = 1\n";
+
+        assertThat(ScriptParseSupport.library(source).diagnostics()).isEmpty();
+        assertThat(ScriptParseSupport.library(source).tree().text()).isEqualTo(source);
+    }
+
+    /**
+     * Keeps a file documentation line below the header of a library file the error of an ordinary file.
+     */
+    @Test
+    @DisplayName("a //! line below the header of a library file stays an error")
+    void innerDocLineBelowHeader() {
+        final String source = "#xini 1.1\n#module xini.sample\n//! Sample.\n\nk = 1\n//! Late.\nj = 2\n";
+
+        assertThat(ScriptParseSupport.library(source).diagnostics()).isNotEmpty();
+    }
+
+    /**
      * Reports a file attribute that is not one complete line as an ordinary file does.
      *
      * @param line header line

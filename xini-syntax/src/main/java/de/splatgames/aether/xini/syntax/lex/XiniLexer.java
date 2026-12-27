@@ -188,10 +188,10 @@ public final class XiniLexer implements EnumLexer<XiniKind> {
     private static final XiniLexer DOCS_LEXER = new XiniLexer(false, true, new XiniLexer(false, true, null));
 
     /**
-     * Identity-stable XINI-level lexer that also accepts the forms of library files.
+     * Identity-stable XINI-level lexer that also accepts the forms of library files and documentation comments.
      */
     @NotNull
-    private static final XiniLexer LIBRARY_LEXER = new XiniLexer(true, false, null);
+    private static final XiniLexer LIBRARY_LEXER = new XiniLexer(true, true, null);
 
     /**
      * Loader profile represented by an INI-level instance, or {@code null} at XINI level.
@@ -305,7 +305,8 @@ public final class XiniLexer implements EnumLexer<XiniKind> {
     /**
      * Returns the shared XINI-level lexer for the files of the standard library.
      *
-     * <p>Outside the forms below it scans exactly like {@link #xini()}. In a script, {@code #} directly before
+     * <p>Outside the forms below it scans exactly like {@link #xiniDocs()}, except that a {@code //!} line below the
+     * header is no documentation line and stays the error of an ordinary file. In a script, {@code #} directly before
      * {@code [} is one {@link XiniKind#HASH} token. Before the first section or key, a line that starts with
      * {@code //!} is a line comment and a line that starts with {@code #![} is a hash comment without a diagnostic.
      *

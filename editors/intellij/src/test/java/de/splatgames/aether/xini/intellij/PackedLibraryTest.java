@@ -60,13 +60,13 @@ class PackedLibraryTest {
     private static final Pattern LINK = Pattern.compile("psi_element://([^#\"]++)#([0-9]++)");
 
     @Test
-    @DisplayName("lists the four modules, each with its place")
+    @DisplayName("lists the six modules, each with its place")
     void listsModules() {
         final List<XiniLibrary.Module> modules = XiniLibrary.modules();
 
-        assertEquals(List.of("xini:prelude", "xini:clock", "xini:env", "xini:random"),
+        assertEquals(List.of("xini:prelude", "xini:checks", "xini:clock", "xini:env", "xini:random", "xini:units"),
                 modules.stream().map(XiniLibrary.Module::name).toList());
-        assertEquals(List.of("prelude", "clock", "env", "random"),
+        assertEquals(List.of("prelude", "checks", "clock", "env", "random", "units"),
                 modules.stream().map(XiniLibrary.Module::path).toList());
         for (final XiniLibrary.Module module : modules) {
             assertTrue(module.version().matches("\\d+\\.\\d+\\.\\d+(-.+)?"), module.toString());
@@ -78,7 +78,7 @@ class PackedLibraryTest {
     void everyTextHasAnIndex() throws Exception {
         final List<String> addresses = addresses();
 
-        assertEquals(35, addresses.size(), addresses.toString());
+        assertEquals(42, addresses.size(), addresses.toString());
         for (final String address : addresses) {
             final XiniLibraryIndex index = XiniLibraryIndex.of(address);
             assertNotNull(index, address);
