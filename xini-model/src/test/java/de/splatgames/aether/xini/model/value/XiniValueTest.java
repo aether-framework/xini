@@ -18,10 +18,12 @@ package de.splatgames.aether.xini.model.value;
 
 import de.splatgames.aether.xini.model.support.ProcessorTime;
 import de.splatgames.aether.xini.model.type.XiniType;
+import com.sun.management.ThreadMXBean;
 import de.splatgames.aether.xini.model.type.XiniValueKind;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.lang.management.ManagementFactory;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.time.Duration;
@@ -35,6 +37,7 @@ import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.List;
@@ -395,6 +398,51 @@ class XiniValueTest {
                         .allSatisfy(value -> assertThat(value.sourceText()).isNull()),
                 () -> assertThat(large.toString().length()).isEqualTo(259),
                 () -> assertThat(large.toString()).startsWith("\"xxx").endsWith("x..."));
+    }
+
+    @Test
+    @DisplayName("toString of a large value does work bounded by the shown length, not by the value")
+    void toStringOfALargeValueDoesBoundedWork() {
+        final String big = "x".repeat(10_000_000);
+        final XiniValue element = XiniValue.of(1);
+        final Map<String, XiniValue> entries = new LinkedHashMap<>();
+        for (int index = 0; index < 500_000; index++) {
+            entries.put("k" + index, element);
+        }
+        final List<XiniValue> values = List.of(
+                XiniValue.of(big),
+                new XiniValue.Typed(XiniType.named("T"), big, null),
+                new XiniValue.Int(BigInteger.ONE, XiniType.INT, false, big),
+                XiniValue.of(Collections.nCopies(1_000_000, element)),
+                XiniValue.of(entries),
+                XiniValue.of(Map.of(big, element)),
+                new XiniValue.Struct(XiniType.named("T"), big, List.of()),
+                new XiniValue.Struct(XiniType.named("T"), "V", Collections.nCopies(1_000_000, element)));
+        final ThreadMXBean threads = (ThreadMXBean) ManagementFactory.getThreadMXBean();
+        // one first call, so that class loading is not counted
+        assertThat(XiniValue.of(List.of(XiniValue.of(Map.of("a", element)))).toString()).isNotEmpty();
+        for (final XiniValue value : values) {
+            final long before = threads.getCurrentThreadAllocatedBytes();
+            final String shown = value.toString();
+            final long allocated = threads.getCurrentThreadAllocatedBytes() - before;
+            assertThat(shown).hasSizeLessThanOrEqualTo(259).endsWith("...");
+            assertThat(allocated).as("bytes allocated for %s", value.getClass().getSimpleName())
+                    .isLessThan(100_000L);
+        }
+    }
+
+    @Test
+    @DisplayName("toString cuts a long literal between escapes, never inside one")
+    void toStringNeverCutsInsideAnEscape() {
+        for (int padding = 244; padding <= 258; padding++) {
+            final String run = "x".repeat(padding);
+            assertThat(XiniValue.of(run + "\u0001".repeat(10)).toString())
+                    .as("padding %d", padding)
+                    .matches("\"x+(\\\\u\\{1})*\\.\\.\\.");
+            assertThat(XiniValue.of(run + "\n".repeat(10)).toString())
+                    .as("padding %d", padding)
+                    .matches("\"x+(\\\\n)*\\.\\.\\.");
+        }
     }
 
     @Test

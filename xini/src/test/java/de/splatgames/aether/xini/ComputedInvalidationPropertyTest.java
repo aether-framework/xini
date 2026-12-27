@@ -91,8 +91,8 @@ final class ComputedInvalidationPropertyTest {
         final Map<String, Integer> values = new LinkedHashMap<>(Map.of("x0", 1, "x1", 2, "x2", 3, "x3", 4));
         final XiniConfig warm = load(text(values));
         final List<Consumer<XiniConfig>> steps = new ArrayList<>();
-        assertThat(readAll(warm)).containsExactly("p.sum=Int[int 3]", "p.d=Int[long 3]", "p.e=Int[long -1]",
-                "p.h=Bool[boolean true]", "p.k=Int[int 4]", "p.c=Int[long 3]");
+        assertThat(readAll(warm)).containsExactly("p.sum=3", "p.d=3", "p.e=-1",
+                "p.h=true", "p.k=4", "p.c=3");
         final String loaded = text(values);
         for (int step = 0; step < STEPS; step++) {
             final String key = DATA.get(random.nextInt(DATA.size()));

@@ -78,7 +78,7 @@ class ComputedListingsTest {
         assertAll(
                 () -> assertThat(evaluate.code()).isEqualTo("XINI5004"),
                 () -> assertThat(source.code()).isEqualTo("XINI5004"),
-                () -> assertThat(source.getMessage()).contains("`x`"));
+                () -> assertThat(source.getMessage()).contains("`x`").contains("toTree(SOURCE)"));
     }
 
     @Test
@@ -125,12 +125,84 @@ class ComputedListingsTest {
     }
 
     @Test
+    @DisplayName("source masks every computed key of a text mode load that declares a secret key")
+    void sourceMasksScriptsThatMayReadASecretKey() {
+        assertMasked(load(ScriptMode.TEXT, """
+                #xini 1
+                #scripts text
+                secret pw: string = "hunter2"
+                d = ${ self.pw == "hunter2" }
+                e = ${ self.d && "hunter2" == "x" }
+                plain = 1
+                """));
+    }
+
+    @Test
+    @DisplayName("source masks every computed key of a text mode load that declares a secret function")
+    void sourceMasksScriptsThatMayReadASecretFunction() {
+        assertMasked(load(ScriptMode.TEXT, """
+                #xini 1
+                #scripts text
+                secret fn token() -> string = "x"
+                d = ${ self.token() == "hunter2" }
+                plain = 1
+                """));
+    }
+
+    @Test
+    @DisplayName("the flattened export applies the secrets option to a script source that may read a secret")
+    void exportedSourceFollowsTheSecretsOption() {
+        final XiniConfig config = load(ScriptMode.TEXT,
+                "#xini 1\n#scripts text\nsecret pw: string = \"hunter2\"\nd = ${ self.pw == \"hunter2\" }\n");
+        final XiniExport source = XiniExport.flatXini().withComputed(XiniExport.Computed.SOURCE);
+        assertAll(
+                () -> assertThat(config.snapshot().export(source)).contains("d = \"***\"").doesNotContain("hunter2"),
+                () -> assertThat(config.snapshot().export(source.withSecrets(XiniExport.Secrets.OMIT)))
+                        .doesNotContain("d = ").doesNotContain("hunter2"),
+                () -> assertThat(config.snapshot().export(source.withSecrets(XiniExport.Secrets.REVEAL)))
+                        .contains("d = ${ self.pw == \"hunter2\" }"));
+    }
+
+    @Test
+    @DisplayName("a section view from outside the library answers evaluate and refuses the other options")
+    void foreignSectionSupportsOnlyEvaluate() {
+        final XiniSection foreign = new ForeignSection(Xini.parse("#xini 1\na = 1\n"));
+        assertAll(
+                () -> assertThat(foreign.toMap(XiniExport.Computed.EVALUATE)).isEqualTo(foreign.toMap()),
+                () -> assertThat(foreign.toTree(XiniExport.Computed.EVALUATE)).isEqualTo(foreign.toTree()),
+                () -> assertThatThrownBy(() -> foreign.toMap(XiniExport.Computed.OMIT))
+                        .isInstanceOf(UnsupportedOperationException.class),
+                () -> assertThatThrownBy(() -> foreign.toTree(XiniExport.Computed.SOURCE))
+                        .isInstanceOf(UnsupportedOperationException.class),
+                () -> assertThatThrownBy(() -> foreign.toMap(null)).isInstanceOf(NullPointerException.class),
+                () -> assertThatThrownBy(() -> foreign.toTree(null)).isInstanceOf(NullPointerException.class));
+    }
+
+    @Test
     @DisplayName("a null option is rejected")
     void nullOptionIsRejected() {
         final XiniConfig config = Xini.parse("#xini 1\na = 1\n");
         assertAll(
                 () -> assertThatThrownBy(() -> config.toMap(null)).isInstanceOf(NullPointerException.class),
                 () -> assertThatThrownBy(() -> config.toTree(null)).isInstanceOf(NullPointerException.class));
+    }
+
+    /**
+     * Asserts that no source view of a loaded configuration shows the word a secret holds.
+     *
+     * @param config configuration with a computed key {@code d}
+     */
+    private static void assertMasked(@NotNull final XiniConfig config) {
+        final Map<String, Object> flat = config.toMap(XiniExport.Computed.SOURCE);
+        final Map<String, Object> tree = config.toTree(XiniExport.Computed.SOURCE);
+        final String exported = config.snapshot()
+                .export(XiniExport.flatXini().withComputed(XiniExport.Computed.SOURCE));
+        assertAll(
+                () -> assertThat(flat.get("d")).isInstanceOf(XiniValue.Secret.class),
+                () -> assertThat(flat.get("plain")).hasToString("1"),
+                () -> assertThat(flat.toString()).contains("d=***").doesNotContain("hunter2"),
+                () -> assertThat(tree.toString()).contains("d=***").doesNotContain("hunter2"),
+                () -> assertThat(exported).doesNotContain("hunter2"));
     }
 
     /**

@@ -2142,11 +2142,11 @@ public abstract class ReadView implements XiniSection, SchemaTarget {
         return switch (computed) {
             case OMIT -> listing.withoutComputed();
             case SOURCE -> {
-                this.requireListingValues(state, listing, operation);
-                yield listing.withSources();
+                this.requireListingValues(state, listing, operation + "(SOURCE)");
+                yield listing.withSources(state.writesSecret());
             }
             case EVALUATE -> {
-                this.requireListingValues(state, listing, operation);
+                this.requireListingValues(state, listing, operation + "(EVALUATE)");
                 yield this.evaluated(state, listing, operation);
             }
         };

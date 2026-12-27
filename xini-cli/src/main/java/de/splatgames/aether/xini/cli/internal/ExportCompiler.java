@@ -17,6 +17,7 @@
 
 package de.splatgames.aether.xini.cli.internal;
 
+import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.driver.build.UnitContext;
 import de.splatgames.aether.nodes.driver.build.UnitResult;
 import de.splatgames.aether.nodes.driver.output.OutputPath;
@@ -71,6 +72,11 @@ final class ExportCompiler {
         Objects.requireNonNull(context, "context");
         Objects.requireNonNull(working, "working");
         context.cancellation().checkCancelled();
+        final Diagnostic refusal = ExportComputed.refusal(context.options());
+        if (refusal != null) {
+            context.diagnostics().emit(refusal);
+            return UnitResult.none();
+        }
         final XiniLoadResult result = CheckCompiler.load(context, working);
         CheckCompiler.emit(context, working, result.diagnostics());
         if (result.hasErrors()) {

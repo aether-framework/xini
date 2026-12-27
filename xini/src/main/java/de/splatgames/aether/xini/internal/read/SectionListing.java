@@ -90,6 +90,11 @@ public final class SectionListing {
     private final boolean sources;
 
     /**
+     * Whether the load declares something secret, which a script that was not analysed may read.
+     */
+    private final boolean secretsWritten;
+
+    /**
      * Stores one complete classified listing.
      *
      * @param reads listed reads
@@ -97,15 +102,18 @@ public final class SectionListing {
      * @param denied denied absolute paths
      * @param pending whether a listed computed read still waits for its evaluation
      * @param sources whether a computed read converts to its script text as a string
+     * @param secretsWritten whether the load declares something secret
      */
     private SectionListing(@NotNull final List<EntryRead> reads,
                            @NotNull final List<XiniPath> relativePaths,
-                           @NotNull final List<XiniPath> denied, final boolean pending, final boolean sources) {
+                           @NotNull final List<XiniPath> denied, final boolean pending, final boolean sources,
+                           final boolean secretsWritten) {
         this.reads = List.copyOf(reads);
         this.relativePaths = List.copyOf(relativePaths);
         this.denied = List.copyOf(denied);
         this.pending = pending;
         this.sources = sources;
+        this.secretsWritten = secretsWritten;
     }
 
     /**
@@ -144,7 +152,7 @@ public final class SectionListing {
                 denied.add(read.path());
             }
         }
-        return new SectionListing(reads, relativePaths, denied, pending, false);
+        return new SectionListing(reads, relativePaths, denied, pending, false, false);
     }
 
     /**
@@ -175,7 +183,7 @@ public final class SectionListing {
                 paths.add(this.relativePaths.get(index));
             }
         }
-        return new SectionListing(kept, paths, this.denied, false, false);
+        return new SectionListing(kept, paths, this.denied, false, false, false);
     }
 
     /**
@@ -196,7 +204,7 @@ public final class SectionListing {
                 paths.add(this.relativePaths.get(index));
             }
         }
-        return new SectionListing(kept, paths, List.of(), false, false);
+        return new SectionListing(kept, paths, List.of(), false, false, false);
     }
 
     /**
@@ -204,16 +212,20 @@ public final class SectionListing {
      *
      * <p>Nothing is evaluated. The script of a computed read becomes a {@code String} written as in the file,
      * {@code ${ ... }}; a secret computed read stays its masked value, because its script is as secret as its result.
+     * A script that reads a secret is secret as well. A file whose scripts run is refused at load unless such a key
+     * is declared {@code secret}; a file under script mode {@code text} is not analysed, so each of its scripts
+     * becomes a masked value once the load declares anything secret.
      *
+     * @param secretsWritten whether a file of the load writes {@code secret}
      * @return a new listing that converts computed reads to their script text
      * @throws IllegalStateException if {@link #denied()} is non-empty: script mode {@code deny} keeps no script text
      */
     @NotNull
-    public SectionListing withSources() {
+    public SectionListing withSources(final boolean secretsWritten) {
         if (!this.denied.isEmpty()) {
             throw new IllegalStateException("computed keys under script mode deny keep no script text");
         }
-        return new SectionListing(this.reads, this.relativePaths, List.of(), false, true);
+        return new SectionListing(this.reads, this.relativePaths, List.of(), false, true, secretsWritten);
     }
 
     /**
@@ -353,8 +365,8 @@ public final class SectionListing {
      * <p>An undeclared INI-level value stays the text the file holds, as the export shows it: an INI file maps
      * every section and key to a string, so a listing does not classify it as a number or a flag.
      *
-     * <p>A computed read is its script text object, or under {@link #withSources()} its script written as in the file;
-     * a secret computed read stays masked either way.
+     * <p>A computed read is its script text object, or under {@link #withSources(boolean)} its script written as in
+     * the file; a secret computed read stays masked either way, and so does a script that may read a secret.
      *
      * @param read value or text-mode computed read
      * @return immutable Java carrier, masked secret, script text object or script string
@@ -369,6 +381,10 @@ public final class SectionListing {
                 final XiniValue value = read.value();
                 if (value instanceof XiniValue.Secret) {
                     yield value;
+                }
+                if (this.sources && this.secretsWritten && Objects.requireNonNull(read.entry(), "computed entry")
+                        .origin().file().scriptMode() != ScriptMode.ALLOW) {
+                    yield XiniValue.secret(value);
                 }
                 final ScriptText script = ((XiniValue.Script) value).script();
                 yield this.sources ? "${" + script.source() + "}" : script;

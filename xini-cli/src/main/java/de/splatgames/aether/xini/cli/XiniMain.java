@@ -30,6 +30,7 @@ import de.splatgames.aether.nodes.driver.ExitCode;
 import de.splatgames.aether.nodes.driver.cli.ArgumentFileExpander;
 import de.splatgames.aether.nodes.driver.cli.ExpandedArguments;
 import de.splatgames.aether.nodes.driver.cli.ParseOutcome;
+import de.splatgames.aether.nodes.driver.cli.ParsedOptions;
 import de.splatgames.aether.nodes.source.SourceMap;
 import de.splatgames.aether.xini.Xini;
 import de.splatgames.aether.xini.cli.diagnostic.XiniCliCodes;
@@ -161,6 +162,11 @@ public final class XiniMain {
         if (driverArguments != null) {
             final boolean export = isExport(arguments);
             final Path working = Path.of("").toAbsolutePath();
+            if (export && refused(driverArguments, working, System.err)) {
+                System.err.flush();
+                System.exit(ExitCode.USAGE.code());
+                return;
+            }
             final InputGuard.Guarded guarded = guard(export, driverArguments, working, System.err);
             if (export && collides(guarded, working, System.err)) {
                 System.err.flush();
@@ -226,6 +232,9 @@ public final class XiniMain {
         }
         final boolean export = isExport(arguments);
         final Path working = workingDirectory.toAbsolutePath();
+        if (export && refused(driverArguments, working, err)) {
+            return ExitCode.USAGE.code();
+        }
         final InputGuard.Guarded guarded = guard(export, driverArguments, working, err);
         if (export && collides(guarded, working, err)) {
             return ExitCode.USAGE.code();
@@ -244,8 +253,64 @@ public final class XiniMain {
     }
 
     /**
-     * Reports the units of an export run whose outputs would have the same name, or an option combination the export
-     * refuses before it starts.
+     * Reports an option combination that the export refuses before it reads a file.
+     *
+     * <p>Arguments that do not parse are left to the driver, which reports them.
+     *
+     * @param driverArguments the arguments of the export
+     * @param working absolute working directory
+     * @param err destination of the report
+     * @return {@code true} when the combination was reported and the run must not start
+     * @throws UncheckedIOException if the destination rejects the text
+     */
+    @Blocking
+    private static boolean refused(@NotNull final List<String> driverArguments,
+                                   @NotNull final Path working,
+                                   @NotNull final Appendable err) {
+        final ParsedOptions options = exportOptions(driverArguments, working);
+        final Diagnostic refusal = options == null ? null : ExportComputed.refusal(options);
+        if (refusal == null) {
+            return false;
+        }
+        report(List.of(refusal), err);
+        return true;
+    }
+
+    /**
+     * Parses the arguments of an export, argument files included.
+     *
+     * @param arguments the arguments after {@code export}
+     * @param working absolute working directory
+     * @return the options, or {@code null} when the arguments do not parse
+     */
+    @Nullable
+    @Blocking
+    private static ParsedOptions exportOptions(@NotNull final List<String> arguments, @NotNull final Path working) {
+        final ExpandedArguments expanded = ArgumentFileExpander.expand(arguments, working, Map.of(), null,
+                Cancellation.NONE);
+        return XiniDriver.exportOptions().parse(expanded) instanceof final ParseOutcome.Parsed parsed
+                ? parsed.options() : null;
+    }
+
+    /**
+     * Writes diagnostics of the command line itself, one line each.
+     *
+     * @param diagnostics the diagnostics
+     * @param err destination of the report
+     * @throws UncheckedIOException if the destination rejects the text
+     */
+    private static void report(@NotNull final List<Diagnostic> diagnostics, @NotNull final Appendable err) {
+        try {
+            for (final Diagnostic diagnostic : diagnostics) {
+                ShortRenderer.standard().render(diagnostic, SourceMap.create(), err);
+            }
+        } catch (final IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
+    }
+
+    /**
+     * Reports the units of an export run whose outputs would have the same name.
      *
      * <p>Arguments that do not parse are left to the driver, which reports them.
      *
@@ -263,21 +328,12 @@ public final class XiniMain {
         if (arguments == null) {
             return false;
         }
-        final ExpandedArguments expanded = ArgumentFileExpander.expand(arguments, working, Map.of(), null,
-                Cancellation.NONE);
-        if (!(XiniDriver.exportOptions().parse(expanded) instanceof final ParseOutcome.Parsed parsed)) {
+        final ParsedOptions options = exportOptions(arguments, working);
+        if (options == null) {
             return false;
         }
-        final Diagnostic refusal = ExportComputed.refusal(parsed.options());
-        final List<Diagnostic> collisions = refusal != null ? List.of(refusal)
-                : OutputCollisions.find(parsed.options(), working);
-        try {
-            for (final Diagnostic collision : collisions) {
-                ShortRenderer.standard().render(collision, SourceMap.create(), err);
-            }
-        } catch (final IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        final List<Diagnostic> collisions = OutputCollisions.find(options, working);
+        report(collisions, err);
         return !collisions.isEmpty();
     }
 

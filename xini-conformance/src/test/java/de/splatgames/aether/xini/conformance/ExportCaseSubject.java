@@ -104,7 +104,6 @@ final class ExportCaseSubject implements CaseSubject {
     /**
      * Exports the case in one format.
      *
-     * @param subject case and parsed manifest
      * <p>Besides the two export formats a case may expect {@code tree}, one line per top-level entry of
      * {@link XiniSnapshot#toTree(XiniExport.Computed)} under the manifest's {@code computed} option, and
      * {@code values}, one line per listed key with the {@code toString()} of its {@link XiniSnapshot#getValue(String)}.

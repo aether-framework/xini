@@ -36,8 +36,8 @@ import java.util.Objects;
  * {@link #UNKNOWN_ERROR_CODE} and {@link #UNKNOWN_WARNING_CODE} when the loader emits a code the command line has no
  * declaration for; such a diagnostic carries the loader's identifier and its already safe message, nothing else.
  * {@code format} reports {@link #NOT_FORMATTED} to {@link #WRITE_FAILED}; {@code export} reports
- * {@link #OUTPUT_COLLISION} and {@link #INPUT_IN_OUTPUT} before its driver starts; {@code migrate} reports
- * {@link #BAD_OPTION_VALUE} and
+ * {@link #OUTPUT_COLLISION}, {@link #INPUT_IN_OUTPUT} and, for {@code --computed source} with {@code --format json},
+ * {@link #BAD_OPTION_VALUE} before its driver starts; {@code migrate} reports {@link #BAD_OPTION_VALUE} and
  * {@link #ALREADY_XINI} to {@link #MIGRATION_MISMATCH}. A file named in a message is shown relative to the working
  * directory, with control and format characters replaced.
  *

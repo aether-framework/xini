@@ -16,7 +16,10 @@
 
 package de.splatgames.aether.xini.cli;
 
+import de.splatgames.aether.nodes.driver.DriverInvocation;
+import de.splatgames.aether.nodes.driver.ExitCode;
 import de.splatgames.aether.xini.Xini;
+import de.splatgames.aether.xini.cli.internal.XiniDriver;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -131,6 +134,37 @@ class ExportCommandTest {
                 () -> assertThat(run.status()).isEqualTo(2),
                 () -> assertThat(run.err()).contains("XINI7111").contains("`--computed`").contains("`source`"),
                 () -> assertThat(directory.resolve("out")).doesNotExist());
+    }
+
+    @Test
+    @DisplayName("XINI7111 is reported although no input can be handed to the driver")
+    void computedSourceIsRefusedForMalformedInputsToo(@TempDir @NotNull final Path directory) throws IOException {
+        Files.write(directory.resolve("bad.xini"), new byte[] {'a', ' ', '=', ' ', (byte) 0xff, '\n'});
+        final CliRun run = CliRun.run(directory, "export", "--format", "json", "--computed", "source", "-o", "out",
+                "bad.xini");
+        assertAll(
+                () -> assertThat(run.status()).isEqualTo(2),
+                () -> assertThat(run.err()).contains("XINI7111"),
+                () -> assertThat(directory.resolve("out")).doesNotExist());
+    }
+
+    @Test
+    @DisplayName("the export driver run on its own reports XINI7111 for json with --computed source")
+    void exportDriverReportsTheRefusedCombination(@TempDir @NotNull final Path directory) throws IOException {
+        Files.writeString(directory.resolve("a.xini"), "#xini 1\nx = 7\n");
+        final StringBuilder err = new StringBuilder();
+        final ExitCode exit = XiniDriver.createExport()
+                .run(DriverInvocation.builder(List.of("--format", "json", "--computed", "source", "-o", "out",
+                                "a.xini"))
+                        .workingDirectory(directory)
+                        .stdout(new StringBuilder())
+                        .stderr(err)
+                        .build())
+                .exitCode();
+        assertAll(
+                () -> assertThat(exit).isEqualTo(ExitCode.COMPILATION_FAILED),
+                () -> assertThat(err.toString()).contains("XINI7111").doesNotContain("IllegalArgument"),
+                () -> assertThat(directory.resolve("out/a.json")).doesNotExist());
     }
 
     @Test

@@ -1,3 +1,3 @@
 base = 2
-d = ${ self.base * 2 }
+d = ***
 k = ***

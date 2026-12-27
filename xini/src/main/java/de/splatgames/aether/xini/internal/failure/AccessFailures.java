@@ -964,12 +964,12 @@ public final class AccessFailures {
      * Formats a no-argument listing operation for its view.
      *
      * @param base absolute path of the view
-     * @param operation operation name
+     * @param operation operation name, followed by its argument in parentheses when the listing has one
      * @return bounded value-free note text
      */
     @NotNull
     private static String readByListing(@NotNull final XiniPath base, @NotNull final String operation) {
-        return "read by " + operation + "()" + sectionSuffix(base);
+        return "read by " + operation + (operation.endsWith(")") ? "" : "()") + sectionSuffix(base);
     }
 
     /**

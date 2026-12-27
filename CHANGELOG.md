@@ -395,9 +395,15 @@ change what is marked experimental; each such change is listed here with the ste
   `OMIT` leaves computed keys out in every script mode, `SOURCE` shows each as its script, `${ ... }`, under script
   mode `text` or `allow`, and `EVALUATE` is `toMap()` and `toTree()`. A `secret` computed key stays `***` in all
   three.
+- Source listings mask computed keys that read a secret. Under script mode `text` no script is analysed, so once a
+  load declares anything `secret`, `SOURCE` shows every computed key of such a file as `***`. The flattened export
+  with `Computed.SOURCE` does the same, as its `Secrets` option says.
 - `xini export --computed evaluate|source|omit` chooses what happens to computed keys. The command line runs no script,
   so `source` reports `XINI4102` for each computed key, and with `--format json` it is refused with `XINI7111` before
   anything is written. `--computed omit` is `--omit-computed`.
+- Not in this release: a flattened export does not carry functions, constants, structs or enums, so a key whose
+  script names one is refused with `XINI4106`; the conformance cases for reloading such exports and for library
+  presets in an export are not there yet either.
 
 ### 🐛 Fixed
 
