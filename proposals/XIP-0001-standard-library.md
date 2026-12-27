@@ -1732,8 +1732,7 @@ is declared by `XiniSyntaxCodes` of `xini-syntax`, the enum of the version block
 types. The existing codes keep their meaning; only the texts of `XINI0001`, `XINI1131` and `XINI1417` gain the parts
 named above.
 
-`XINI3027` and `XINI3028` are not free: 0.1.0 uses the first, and XIP-0002 intends the second. Any other number that is
-taken when this is built moves to the next free number of the same block, with the message above.
+`XINI3027` and `XINI3028` are not free: 0.1.0 uses the first, and XIP-0002 intends the second.
 
 ## Versioning
 
