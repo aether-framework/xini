@@ -439,7 +439,10 @@ final class FormattingChecks {
         final VirtualFile second = this.open("commit-broken.xini", broken).getVirtualFile();
         final VirtualFile closed = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(path);
         final List<String> shown = this.commit(List.of(first, second, closed));
-        this.expectNow("a commit formats an open file first", first, GOOD);
+        // The notifications name the reason when the server's answer was not taken.
+        final String formatted = LibraryIdeCheck.read(
+                () -> FileDocumentManager.getInstance().getDocument(first).getText());
+        this.check.expect("a commit formats an open file first", GOOD.equals(formatted), formatted + " " + shown);
         this.expectNow("a commit keeps a list without its bracket", second, "#xini 1.1\nport = [1   2\nz = 3\n");
         this.expectNow("a commit formats a closed file first", closed, GOOD);
         this.check.expect("a commit names the file that is formatted only in part", LibraryIdeCheck.await(5,
