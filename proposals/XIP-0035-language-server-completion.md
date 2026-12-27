@@ -6,7 +6,7 @@
 | Title | Language server completion |
 | Project | Kanna |
 | Author | Erik Pförtner |
-| Status | Draft |
+| Status | Accepted |
 | Target | 0.2.0 |
 | Language level | none |
 | Created | 2026-12-17 |
@@ -16,14 +16,14 @@
 
 The XINI language server gains completion and signature help: directives, section and key names, types, modifiers,
 units after a number on a quantity key, script items and `self.`/`root.` paths are offered where they may stand.
-Completion is read-only analysis of the same load the editor already builds and never runs a script. It hides nothing
-beside `secret`, because the file is open in the editor. It is planned for 0.2.0 together with Aether Nodes 0.2.0, which
-adds the slots for completion and signature help that the framework lacks today.
+Completion is read-only analysis of the same load the editor already builds, never runs a script and hides nothing
+beside `secret`, because the file is open in the editor. It is built in 0.2.0 on the completion and signature-help
+slots that Aether Nodes 0.2.0 adds.
 
 ## Motivation
 
-The 0.1.0 server answers hover, definition, references, document symbols, folding, links, semantic tokens and
-formatting (`XiniLanguageFeatures.builder`, `xini-lsp`). It offers nothing while the user types. This file loads
+The 0.1.0 server answered hover, definition, references, document symbols, folding, links, semantic tokens and
+formatting (`XiniLanguageFeatures.builder`, `xini-lsp`). It offered nothing while the user typed. This file loads
 as shown and reports one error:
 
 ```xini
@@ -50,11 +50,12 @@ Four gaps follow from this:
 - **Every other editor feature waits for the same slot.** XIP-0001, XIP-0003, XIP-0004 and XIP-0005 each describe
   completion entries of their own and defer them to this slot.
 
-The framework is the reason the gap exists. `LanguageFeatures.Builder` in `aether-nodes-ide` registers file
-extensions, syntax, a restartable lexer, diagnostics, highlighting, semantic highlighting, custom highlight kinds,
-folding, symbols, links, hover, definition, references and formatting. It has no completion and no signature-help
-provider, and the Aether Nodes `LanguageServer` serves neither request. Its builder has a `rawRequest` hook; XINI does
-not build features on it, because a second protocol layer inside XINI would duplicate what the framework owns.
+The framework was the reason the gap existed. In Aether Nodes 0.1.0, `LanguageFeatures.Builder` in
+`aether-nodes-ide` registered file extensions, syntax, a restartable lexer, diagnostics, highlighting, semantic
+highlighting, custom highlight kinds, folding, symbols, links, hover, definition, references and formatting. It had no
+completion and no signature-help provider, and the Aether Nodes `LanguageServer` served neither request. Its builder
+has a `rawRequest` hook; XINI does not build features on it, because a second protocol layer inside XINI would
+duplicate what the framework owns.
 
 ## Design
 
@@ -75,33 +76,30 @@ on a private hook.
 
 ### The framework slot
 
-The shape below is what XINI needs from Aether Nodes. The framework decides its exact names and form under its own
-rules; this proposal only fixes the behaviour that XINI relies on.
+The shape below is the one Aether Nodes 0.2.0 provides, in short. The framework owns its names and form; this
+proposal fixes only the behaviour that XINI relies on.
 
 ```java
-@FunctionalInterface
 public interface CompletionProvider {
     /** Items at an inclusive caret offset; never null, empty when nothing applies. */
     @NotNull
     CompletionList complete(@NotNull FeatureContext context, int offset, @NotNull CompletionTrigger trigger);
 
-    /** Fills documentation and detail of one item lazily; returns the item unchanged by default. */
-    @NotNull
-    default CompletionItem resolve(@NotNull FeatureContext context, @NotNull CompletionItem item) {
-        return item;
-    }
+    /** Documentation and detail of one item, resolved lazily from the data the item carries; null for none. */
+    @Nullable
+    default CompletionDetails resolve(@NotNull FeatureContext context, @NotNull String data) { ... }
 }
 
-@FunctionalInterface
 public interface SignatureHelpProvider {
     /** The signatures of the call around the caret, or null outside every call. */
     @Nullable
-    SignatureHelp signatureHelp(@NotNull FeatureContext context, int offset);
+    SignatureHelp signatureHelp(@NotNull FeatureContext context, int offset, @NotNull SignatureHelpTrigger trigger);
 }
 
 // LanguageFeatures.Builder
-Builder completion(@NotNull CompletionProvider provider, @NotNull Set<Character> triggerCharacters);
-Builder signatureHelp(@NotNull SignatureHelpProvider provider, @NotNull Set<Character> triggerCharacters);
+Builder completion(@NotNull CompletionProvider provider, @NotNull Set<Character> triggers);
+Builder signatureHelp(@NotNull SignatureHelpProvider provider, @NotNull Set<Character> triggers,
+                      @NotNull Set<Character> retriggers);
 ```
 
 The behaviour XINI relies on:
@@ -115,20 +113,20 @@ The behaviour XINI relies on:
 ### Where completion applies
 
 Completion is computed from the syntax tree of the current text and the editor load. A position that lies inside a
-comment or a string literal gets no items. A position inside an inactive
-conditional branch gets the data-level items of its context, but no item derived from the load, because the load
-does not see that branch.
+comment or a string literal gets no items. A position inside an inactive conditional branch gets the data-level items
+of its context, but no item derived from the load, because the load does not see that branch.
 
 | Context | Trigger | Items |
 |---|---|---|
-| `#` at the start of a header line | `#`, typing | the directives the file's level allows in this release |
+| `#` at the start of a line | typing | the directives the file's level allows in this release at that place |
 | after `#scripts ` | typing | `deny`, `text`, `allow` |
 | after `#xini ` | typing | the language versions this release reads |
 | inside the quotes of `#include` and `#include?` | `'`, `"`, `/` | see [Include paths](#include-paths), then `xini:` and the library modules once XIP-0001 is built |
 | after `#if`, `#elif`, `#ifdef`, `#ifndef` | typing | the symbols the load sees: built-ins of the platform and the editor's `xini.symbols.*` |
 | inside `[` of a section header | `[`, `.` | the section names of the load, path segment by segment |
-| at the start of a key line | typing | the modifiers that may stand there, then key names of the section (see below) |
-| after `:` of a key | `:`, typing | the built-in types, `List<...>`, `Map<...>`, the quantity types and type aliases visible in the file |
+| at the start of a key line | typing | key names of the section, then the modifiers that may stand there (see below) |
+| after `=` of a key of type `bool` or of an enum type | `=`, blank | `true` and `false`, or the variants of the enum |
+| after `:` of a key, after `<` of a type | `:`, `<`, typing | the built-in types, `List<...>`, `Map<...>`, the quantity types and type aliases visible in the file |
 | after a number in the value of a key of a quantity type | typing | the units of the key's declared type |
 | inside `${ }`, a `script { }` block, a `fn` body or a `check` | typing | locals, parameters, items, keywords of the expression grammar |
 | after `self.` or `root.` | `.` | key and section names along the path |
@@ -139,15 +137,18 @@ Each row is specified in detail below.
 
 #### Directives
 
-At the start of a line in the header, `#` offers each directive that the file's level may use in this release:
+At the start of a line in the header, a `#` offers each directive that the file's level may use in this release:
 `#xini`, `#module`, `#include`, `#include?`, `#scripts`, `#define`, `#undef`, the conditional directives `#if`,
 `#ifdef`, `#ifndef`, `#elif`, `#elifdef`, `#elifndef`, `#else`, `#endif`, the diagnostics `#error` and `#warning`,
 and `#region` and `#endregion`. A directive that the lexer knows but this release reserves (`#open`, `#pragma`,
 `#once`, `#require`, `#schema`, `#strict`, `#feature`, `#preview`, `#unsafe` today) is not offered. A reserved
 directive becomes an item in the release in which its proposal is built. After the header, only the directives that
-may stand in the body are offered. An INI-level file gets no directive items.
+may stand in the body are offered. `#module` and `#scripts` are not offered once another line of the file has them.
+An INI-level file gets no directive items.
 
-Each item carries the directive's one-line summary as detail. `#xini` is offered only on line 1.
+Each item carries the directive's one-line summary as detail. `#xini` is offered only on line 1. `#` is no trigger
+character: it starts a comment as often as a directive, and a client that opened a list behind every `#` would take
+the next Enter as the choice of the first item. The directives are offered as the user types the name, or on request.
 
 #### Include paths
 
@@ -172,10 +173,12 @@ detail.
 
 At the start of a key line, the server offers:
 
-1. the modifiers that may stand before a key, in the order the language defines them: `read-only`, `volatile`,
-   `secret`, `final`, `open`, `override`, `deprecated`, `required`, `local`;
-2. after `override`, the keys of the same section that an included file declares and this file does not declare yet;
-3. the keys of the same section that another occurrence of the section in the load declares.
+1. the keys of the same section that the load declares elsewhere: in another occurrence of the section, or in an
+   included file. A key that an included file declares and that therefore needs `override` writes `override` itself
+   in front of the key; after a written `override` these keys come first;
+2. the modifiers that may stand before a key and are not written yet, in the order the language defines them:
+   `read-only`, `volatile`, `secret`, `final`, `open`, `override`, `deprecated`, `required`, `local`. Behind the dot
+   of a dotted key no modifier is offered.
 
 A key item shows the key's declared type as detail (`Ticks`, `int`, `List<string>`) and, for a `secret` key, the
 detail `secret <type>`. No key item ever carries a value.
@@ -208,8 +211,9 @@ and the server does not guess a type from the spelling. The same rule applies to
 
 #### Scripts
 
-Inside a script the place of the caret decides what the server offers. A file that does not say `#scripts allow` gets
-nothing there, because nothing in its scripts is checked.
+Inside a script the place of the caret decides what the server offers. A file that does not say `#scripts allow`, or
+says `deny` or `text`, gets the same help as one that does: the editor analyses its scripts as it would analyse them
+for a run, and the help runs nothing.
 
 At a free place, where a value can start, the groups come in this order. Inside a group the items that fit the
 expected type come first, then the names in alphabetical order, upper and lower case mixed.
@@ -230,8 +234,15 @@ A local hides an item of the same name, and an item hides a built-in function. I
 function is offered as `xini.prelude::name`. A file of version 1.0 is not offered what version 1.1 added.
 
 A function writes its name and `()`, with the caret between them when it has parameters, and only its name when `(`
-already follows. Where `::` already follows, only names that a path can start with are offered. A `mut fn` is offered only where the language allows a call of it. On the left side of an assignment the
-server offers only what can be assigned.
+already follows. Where `::` already follows, only names that a path can start with are offered. A `mut fn` is offered
+only where the language allows a call of it. On the left side of an assignment the server offers only what can be
+assigned.
+
+Beside the words `for`, `while`, `if`, `match`, `fn`, `struct`, `enum` and `impl` the server offers the frame of the
+construct as a second item, for example `for … in … { }`. A frame leaves its gaps empty, places the caret in the first
+and writes its further lines with the indentation and the line end of the document. Inside an `impl` block the frame
+of `fn` takes `self`. A frame is offered only where nothing but closing braces follows on the line and the next line
+does not open a block, so that it never stands twice next to what is already written.
 
 | Caret | Items |
 |---|---|
@@ -255,12 +266,13 @@ the checker does not know. An item that is accepted never leads to an error abou
 
 Inside the parentheses of a call in a script, signature help shows the signature of the called `fn`, `extern fn` or
 built-in, highlights the active parameter and shows its documentation once XIP-0005 is built. A method of a user
-`impl` block shows its receiver as `self`. Triggers are `(` and `,`.
+`impl` block shows its receiver as `self`. Triggers are `(` and `,`; `)` asks again, so that the help of an outer call
+returns when an inner one closes.
 
 #### Documentation in items
 
-An item's detail is one line. Its documentation is resolved lazily through `completionItem/resolve` and is plain text
-in 0.2.0, the form hover uses. When XIP-0005 is built, the documentation becomes the Markdown of the `///` comment.
+An item's detail is one line. Its documentation is resolved lazily through `completionItem/resolve` and is Markdown,
+the form hover uses. When XIP-0005 is built, the documentation includes the text of the `///` comment.
 
 #### Ordering and bounds
 
@@ -303,10 +315,11 @@ None. Completion is an editor feature.
 
 ### Language server
 
-The server advertises `completionProvider` with the trigger characters `#`, `[`, `.`, `:`, `'`, `"`, `/` and
-`resolveProvider: true`, and `signatureHelpProvider` with `(` and `,`. Both editor plugins need no change: the VS Code
-client and the IntelliJ LSP client request completion when the server advertises it. The plugin documentation drops
-the sentence that completion is missing.
+The server advertises `completionProvider` with the trigger characters `[`, `.`, `:`, `<`, `/`, `'`, `"`, `@`, `=`
+and the blank and `resolveProvider: true`, and `signatureHelpProvider` with `(` and `,` and the retrigger character
+`)`. Behind `=` and a blank the server answers only at the value of a key and returns an empty list elsewhere. Both
+editor plugins need no change: the VS Code client and the IntelliJ LSP client request completion when the server
+advertises it. The plugin documentation drops the sentence that completion is missing.
 
 ### Diagnostics
 
@@ -395,10 +408,12 @@ time at 5,000 and 10,000 lines.
 
 ## Open questions
 
-1. **Snippet insertion.** Items could insert a snippet (`[${1:name}]`, `#include '${1}'`). Default: plain text in
-   0.2.0; snippets only for closing brackets, once the framework item supports them.
-2. **Keys of other open files.** A key that another open document declares in the same section, without an include
-   between them. Default: not offered; only the load counts.
-3. **Item bound.** Default: 500, or the framework's bound when that is lower.
-4. **Fuzzy matching.** Default: the client filters; the server sends filter text equal to the label.
-5. **Order of modifiers.** Default: the order the language defines; an alternative is frequency in the workspace.
+None. The questions of the draft are settled:
+
+- **Snippet insertion.** Items insert plain text, except the frames of constructs in scripts described in
+  [Scripts](#scripts), which leave their gaps empty and place the caret in the first.
+- **Keys of other open files.** A key that another open document declares in the same section, without an include
+  between them, is not offered; only the load counts.
+- **Item bound.** 500, or the framework's bound when that is lower.
+- **Fuzzy matching.** The client filters.
+- **Order of modifiers.** The order the language defines.

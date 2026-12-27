@@ -6,7 +6,7 @@
 | Title | Export and tree views of computed and typed values |
 | Project | Kabuki |
 | Author | Erik Pförtner |
-| Status | Draft |
+| Status | Accepted |
 | Target | 0.2.0 |
 | Language level | none |
 | Created | 2026-12-17 |
@@ -262,11 +262,12 @@ view in line with it. The conformance expectation `export/ini-file` already pins
 
 ## Open questions
 
-1. **Part A in 0.1.x.** It is close to a defect. Default: change it in 0.2.0 with the release note, not in a patch
-   release, because it changes the result of a stable method.
-2. **`entry(path).value()` of INI-level text.** Default: stays classified, documented. The alternative, returning
-   `Text`, would make the typed model less useful for hosts that inspect it.
-3. **The command-line grant for `--computed source`.** Default: decided by the command-line proposal; until then the
-   option reports `XINI4102`.
-4. **Code number.** Default: `XINI4106`; a number taken when this is built moves to the next free one of the export
-   range.
+None. The questions of the draft are settled:
+
+- **Part A in 0.1.x.** Changed in 0.2.0 with the release note, not in a patch release, because it changes the result
+  of a stable method.
+- **`entry(path).value()` of INI-level text.** Stays classified, documented. Returning `Text` would make the typed
+  model less useful for hosts that inspect it.
+- **The command-line grant for `--computed source`.** The command line grants no scripts (XIP-0041), so the option
+  reports `XINI4102`.
+- **Code number.** `XINI4106`; a number taken when this is built moves to the next free one of the export range.

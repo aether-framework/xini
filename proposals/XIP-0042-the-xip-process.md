@@ -6,7 +6,7 @@
 | Title | The XIP process |
 | Project | Kaizen |
 | Author | Erik Pförtner |
-| Status | Draft |
+| Status | Accepted |
 | Target | 0.2.0 |
 | Language level | none |
 | Created | 2026-12-17 |
@@ -29,13 +29,13 @@ number or the same diagnostic code.
 
 Today the form is defined and checked, but parts of the process exist only as practice:
 
-- The rules live in `proposals/README.md` and are enforced by `build-config/proposals/check-proposals.py`. Nothing runs
-  the check automatically: it is not part of the Maven gate.
+- The rules live in `proposals/README.md` and are enforced by `build-config/proposals/check-proposals.py`. Before
+  this proposal nothing ran the check automatically: it is not part of the Maven gate.
 - Several proposals add diagnostic codes in the same blocks at the same time (`XINI7100`-`7199` alone is claimed by
   XIP-0001, XIP-0002, XIP-0005 and XIP-0041). Each says its numbers are provisional; no rule says when a number
   becomes final or which proposal wins.
 - The `Issues` header field reads `none yet` everywhere. The step from a proposal to an issue that people outside can
-  comment on is not described. Nothing leaves the machine before the first release.
+  comment on is not described, although the proposals are public with the repository since the first release.
 - The owner may build a proposal tool of his own later. The folder is the interim, and nothing says what a tool must
   keep.
 
@@ -142,7 +142,8 @@ topic, and says that the numbers are provisional.
 
 ### From proposal to issue (new)
 
-Nothing leaves the machine before the first release. After it, the owner publishes:
+The proposals are public with the repository since the first release, 0.1.0. Issues are the owner's step; he
+publishes:
 
 1. One issue per proposal that is to be discussed in public, or several for a proposal that the owner splits (the
    standard library is planned as several issues). Each issue links the proposal file; the proposal's `Issues` field
@@ -198,8 +199,8 @@ No `#xini` level is involved. Each proposal states its own level in its header.
 
 Every proposal is written to the form and checked before it is committed; the only findings allowed in between are
 index rows, which are added once a batch of drafts written in parallel is complete. The new rules (automatic check,
-`codes`, replacement note) apply from the change that adds them; the `codes` rule finds nothing today, because no
-proposal is `Accepted`. `INI-1` is untouched.
+`codes`, replacement note) apply from the change that adds them; the `codes` rule compares the proposals that are
+`Accepted` or `Implemented` at that time. `INI-1` is untouched.
 
 ## Security
 
@@ -222,8 +223,8 @@ breaks it in the way the rule detects, and requires exactly that finding. The ne
   by a check, and drafts written in parallel drift without one.
 - **More states** (`Deferred`, `Superseded`, `Final` as in other processes). Rejected: `Target: unscheduled` covers
   "deferred", and `Withdrawn` with a replacement line covers "superseded".
-- **Discussion in issues only, no files.** Rejected: an issue thread is not a specification, and the proposals exist
-  long before anything is published.
+- **Discussion in issues only, no files.** Rejected: an issue thread is not a specification, and a proposal is
+  written and checked before its issue is opened.
 - **A Java architecture test instead of the script.** Rejected: it would duplicate the script's rules.
 - **Do nothing.** The form holds as long as authors remember to run the check, and code numbers collide at the moment
   two proposals are accepted.
@@ -249,10 +250,12 @@ breaks it in the way the rule detects, and requires exactly that finding. The ne
 
 ## Open questions
 
-1. **Where the check runs.** Default: in the build of every pull request.
-2. **The `codes` rule.** Default: compares `Accepted` and `Implemented` proposals only.
-3. **Issues per proposal.** Default: one issue per proposal, more where the owner splits it.
-4. **Proposal tool.** Default: none in 0.2.0; the folder stays the record until the owner's tool exists.
-5. **Proposals on the documentation site.** Default: not published there; the repository renders them.
-6. **Replacement line.** Default: the first sentence of the replaced proposal's Summary names the replacement. This
-   counts against the three-sentence limit.
+None. The questions of the draft are settled:
+
+- **Where the check runs.** In the build of every pull request.
+- **The `codes` rule.** Compares `Accepted` and `Implemented` proposals only.
+- **Issues per proposal.** One issue per proposal, more where the owner splits it.
+- **Proposal tool.** None in 0.2.0; the folder stays the record until the owner's tool exists.
+- **Proposals on the documentation site.** Not published there; the repository renders them.
+- **Replacement line.** The first sentence of the replaced proposal's Summary names the replacement. This counts
+  against the three-sentence limit.

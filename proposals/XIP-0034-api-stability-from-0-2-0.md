@@ -6,7 +6,7 @@
 | Title | API stability from 0.2.0 |
 | Project | Kabuki |
 | Author | Erik Pförtner |
-| Status | Draft |
+| Status | Accepted |
 | Target | 0.2.0 |
 | Language level | none |
 | Created | 2026-12-17 |
@@ -222,12 +222,14 @@ The change is a build rule; it is specified by tests and the gate, not by confor
 
 ## Open questions
 
-1. **Promote the formatter in 0.2.0.** Default: yes, subject to rule 2. The owner may keep it experimental.
-2. **Script host in 0.3.0.** Default: promoted in 0.3.0 if XIP-0031 lands in 0.2.0 unchanged afterwards.
-3. **Sealed `XiniValue`.** XIP-0001 may need a new value kind for data-level `enum`. Default: `XiniValue`'s JavaDoc
-   states in 0.2.0 that it may gain permitted subtypes in a minor release and that a `switch` keeps a `default`
-   branch, before the gate freezes it.
-4. **Baseline after 0.2.0.** Default: always the previous minor release. Comparing with 0.1.0 forever would let a
-   0.3.0 addition be removed in 0.4.0 unnoticed.
-5. **Source incompatibility.** Default: breaks the build, as binary incompatibility does. A change such as a new
-   checked exception on a stable method is as disruptive for users as a removed method.
+None. The questions of the draft are settled:
+
+- **Promote the formatter in 0.2.0.** Yes, subject to rule 2.
+- **Script host in 0.3.0.** Promoted in 0.3.0 if XIP-0031 lands in 0.2.0 unchanged afterwards.
+- **Sealed `XiniValue`.** `XiniValue`'s JavaDoc states in 0.2.0 that it may gain permitted subtypes in a minor release
+  and that a `switch` keeps a `default` branch, before the gate freezes it; XIP-0001 may need a new value kind for a
+  data-level `enum`.
+- **Baseline after 0.2.0.** Always the previous minor release. Comparing with 0.1.0 forever would let a 0.3.0 addition
+  be removed in 0.4.0 unnoticed.
+- **Source incompatibility.** Breaks the build, as binary incompatibility does. A change such as a new checked
+  exception on a stable method is as disruptive for users as a removed method.

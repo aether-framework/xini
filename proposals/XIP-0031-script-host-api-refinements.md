@@ -6,7 +6,7 @@
 | Title | Script host API refinements |
 | Project | Kabuki |
 | Author | Erik Pförtner |
-| Status | Draft |
+| Status | Accepted |
 | Target | 0.2.0 |
 | Language level | none |
 | Created | 2026-12-17 |
@@ -283,11 +283,12 @@ it is promoted in 0.2.0 with these changes in place.
 
 ## Open questions
 
-1. **Checks per joined call.** Default: once at commit. Running them per call would refuse an intermediate state the
-   callback is about to repair, which is the problem this solves.
-2. **Cause of a joined write.** Default: `EDIT`. A listener that must know that a script wrote reads the changed paths.
-3. **Default output limit.** Default: 65,536 UTF-16 units per evaluation.
-4. **`debug` at load.** Default: load-time evaluations (constants, checks) reach the sink like any other. A host that
-   does not want load output installs the sink after the first load with `toBuilder()`.
-5. **Code number.** Default: `XINI5013`; a number taken when this is built moves to the next free one of the access
-   range.
+None. The questions of the draft are settled:
+
+- **Checks per joined call.** Once at commit. Running them per call would refuse an intermediate state the callback is
+  about to repair, which is the problem this solves.
+- **Cause of a joined write.** `EDIT`. A listener that must know that a script wrote reads the changed paths.
+- **Default output limit.** 65,536 UTF-16 units per evaluation.
+- **`debug` at load.** Load-time evaluations (constants, checks) reach the sink like any other. A host that does not
+  want load output installs the sink after the first load with `toBuilder()`.
+- **Code number.** `XINI5013`; a number taken when this is built moves to the next free one of the access range.

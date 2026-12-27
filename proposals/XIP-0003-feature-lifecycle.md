@@ -6,7 +6,7 @@
 | Title | Feature lifecycle |
 | Project | Samurai |
 | Author | Erik Pförtner |
-| Status | Draft |
+| Status | Accepted |
 | Target | 0.2.0 |
 | Language level | `#xini 1` |
 | Created | 2026-12-17 |
@@ -1157,11 +1157,13 @@ retired number is declared again; fuzz targets with every feature off and with e
 
 ## Open questions
 
-1. **Marking inside the XINI language.** Answered by XIP-0004: stage attributes in the module texts, from which the
-   member table is generated; `@FeatureStage` covers the Java side.
-2. **Recognition budget.** Default: at most the first 8 tokens of a node the stable grammar rejected. A feature that
-   needs more keeps the stable error until it is enabled.
-3. **Code numbers.** XIP-0001 and XIP-0002 add codes to the same blocks. While `syntax.unsafe` is preview, XIP-0002
-   takes `XINI8000`-`XINI8008`; `XINI0222` is only the permanent number it intends at stabilization, and `XINI0230`,
-   `XINI0240` and `XINI0241` are taken today. Default: the numbers above; a number taken when this is built moves to the
-   next free number of the same block, with the messages above.
+None. The questions of the draft are settled:
+
+- **Marking inside the XINI language.** Answered by XIP-0004: stage attributes in the module texts, from which the
+  member table is generated; `@FeatureStage` covers the Java side.
+- **Recognition budget.** At most the first 8 tokens of a node the stable grammar rejected. A feature that needs more
+  keeps the stable error until it is enabled.
+- **Code numbers.** While `syntax.unsafe` is preview, XIP-0002 takes `XINI8000`-`XINI8008`; `XINI0222` is only the
+  permanent number it intends at stabilization, and `XINI0230`, `XINI0240` and `XINI0241` are taken today. The numbers
+  above hold; a number taken when this is built moves to the next free number of the same block, with the messages
+  above.

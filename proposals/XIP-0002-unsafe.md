@@ -6,7 +6,7 @@
 | Title | Unsafe |
 | Project | Samurai |
 | Author | Erik Pförtner |
-| Status | Draft |
+| Status | Accepted |
 | Target | 0.2.0 |
 | Language level | `#xini 1.1` |
 | Created | 2026-12-17 |
@@ -1144,9 +1144,10 @@ No existing `INI-1` case changes.
 
 ## Open questions
 
-1. **A reason at the use.** Clippy's restriction lint asks for a `// SAFETY:` comment on each block. Default: no
-   reason at the opt-in, which keeps "a mark has a reason, an opt-in has none"; a later lint may ask for a comment
-   before a block or a key.
-2. **Code numbers.** Other proposals add codes at the same time. Default: the 8xxx numbers above while the feature
-   is preview, and the permanent numbers listed in Diagnostics at stabilization; a number taken when this is built
-   moves to the next free number of the same block, with the messages above.
+None. The questions of the draft are settled:
+
+- **A reason at the use.** No reason at the opt-in, which keeps "a mark has a reason, an opt-in has none"; a later lint
+  may ask for a comment before a block or a key.
+- **Code numbers.** The 8xxx numbers above while the feature is preview, and the permanent numbers listed in
+  Diagnostics at stabilization; a number taken when this is built moves to the next free number of the same block,
+  with the messages above.

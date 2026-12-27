@@ -6,7 +6,7 @@
 | Title | Command-line refinements |
 | Project | Kanna |
 | Author | Erik Pförtner |
-| Status | Draft |
+| Status | Accepted |
 | Target | 0.2.0 |
 | Language level | none |
 | Created | 2026-12-17 |
@@ -14,9 +14,9 @@
 
 ## Summary
 
-The `xini` command line gets one rule for the glyphs of diagnostic boxes with a `--glyphs` option, a `--scripts=check`
-option that type-checks scripts without running them, an `--ini` opt-in and a `--verbose` summary for `format`, and
-`migrate -o -` writing to standard output. The command line still never grants `allow` or `text`. Three decisions of
+The `xini` command line gets one rule for the glyphs of diagnostic boxes with a `--glyphs` option, an `--ini` opt-in
+and a `--verbose` summary for `format`, and `migrate -o -` writing to standard output, while `xini check` analyses
+scripts statically and never runs them, with no option that grants `allow` or `text`. Three decisions of
 0.1.0 about files that are not valid UTF-8 are revisited and resolved by one change of Aether Nodes.
 
 ## Motivation
@@ -60,9 +60,9 @@ the ASCII form, which a reader at a terminal never sees. There is no option to c
 
 ### Scripts in `check`
 
-`xini check` loads every file with scripts denied (`CheckCompiler.load`). A file that requests `allow` therefore gets
-`XINI0241` "scripts of ... requested `allow` and run as `deny`" and `XINI2015`, and none of its script checks run. This
-file passes `xini check` with two warnings, although its script is wrong:
+A check that loads every file with scripts denied reports, for a file that requests `allow`, `XINI0241` "scripts of
+... requested `allow` and run as `deny`" and `XINI2015`, and none of its script checks run. Such a check passes this
+file with two warnings, although its script is wrong:
 
 ```xini
 #xini 1
@@ -100,7 +100,7 @@ marked for revision:
 ### Overview
 
 Five changes. The glyph rule and the UTF-8 handling need changes of Aether Nodes, made there under its own rules;
-the other three are changes of `xini-cli` alone.
+the static script analysis of `check` and the changes of `format` and `migrate` are changes of `xini-cli` alone.
 
 ### Glyphs of diagnostic boxes
 
@@ -119,23 +119,26 @@ The detection and the option belong to the Aether Nodes driver, because it owns 
 options; `--glyphs` becomes one of its standard options. XINI adds it to the option sets of `check` and `export` in
 `XiniDriver`. Colour keeps its own option, `--color`, and its own rule.
 
-### `--scripts` for `check`
+### Static script analysis in `check`
 
-`xini check --scripts=deny|check`, default `deny`:
+`xini check` analyses the scripts of every file statically and never runs them. It needs no option for this and has
+none:
 
-- `deny` is the 0.1.0 behaviour.
-- `check` runs the static script checks (parse, resolution, types, reads, capabilities declared) of every file that
-  requests `#scripts allow`, as a host with the ceiling `allow` would, and runs no script. Computed keys stay
-  unevaluated, so their values are not checked against their declared types beyond what the static checks prove.
-  `XINI0241` is not reported for these files, because the run does not pretend to be a host.
+- `check` reports the findings of the analysis load of `XiniLoader.audit`. That load treats every file as granted the
+  scripts it requests, runs nothing, and reports the static script checks (parse, resolution, types, reads,
+  capabilities declared): the `pool.size` file above fails with `XINI2302`.
+- Computed keys stay unevaluated, so their values are not checked against their declared types beyond what the static
+  checks prove, and a `check` that would fail only when it runs, such as a division by zero, is not reported.
+- `XINI0241` and `XINI2015` are not reported, because the run does not pretend to be a host and reports no finding
+  about a missing host grant.
 
-`--scripts=allow` and `--scripts=text` are refused with `XINI7130`. The command line never grants execution: it is
-not the host application, it does not know the host functions and capabilities, and a command that runs
+No option of `check` grants execution. `--scripts`, in every spelling and with every value, is an unknown option and
+fails with the framework's `AN0800` and status 2, like `--allow-scripts`. The command line never grants execution: it
+is not the host application, it does not know the host functions and capabilities, and a command that runs
 configuration code on a developer's or a build machine is the ambient authority that XINI's script rule excludes.
 
-`check` needs the model to analyse scripts without granting them. XIP-0037 defines that load option for the editor;
-whichever proposal is built first adds it, and both use it. `export` keeps scripts denied and takes no `--scripts`
-option; a computed key still fails its file with `XINI4100` unless `--omit-computed` (XIP-0032 revisits export).
+`export` keeps scripts denied and takes no option about scripts; a computed key still fails its file with `XINI4100`
+unless `--omit-computed` (XIP-0032 revisits export).
 
 ### `format --ini` and `--verbose`
 
@@ -164,7 +167,7 @@ None.
 
 ### Meaning
 
-None. No option changes what a file means; `--scripts=check` adds findings, never values.
+None. No option changes what a file means; the static script analysis of `check` adds findings, never values.
 
 ### Java API
 
@@ -175,7 +178,6 @@ None. `XiniMain.run` keeps its signature; its JavaDoc describes the glyph rule.
 | Command | Option | Values | Default |
 |---|---|---|---|
 | `check`, `export` | `--glyphs` | `auto`, `unicode`, `ascii` | `auto` |
-| `check` | `--scripts` | `deny`, `check` | `deny` |
 | `format` | `--ini` | flag | off |
 | `format` | `--verbose`, `-v` | flag | off |
 | `migrate` | `-o -` | standard output | - |
@@ -189,14 +191,8 @@ None.
 
 ### Diagnostics
 
-| Code | Severity | Message | Help |
-|---|---|---|---|
-| `XINI7130` | error | the command line does not grant scripts: `--scripts={value}` | "use `--scripts=check` to check scripts without running them; the host application grants execution" |
-
-A wrong value of `--glyphs` or `--scripts` other than `allow` and `text` is the existing `XINI7111`. The number
-`XINI7130` is provisional: other proposals claim numbers in `XINI7100`-`7199` at the same time (`XINI7120`,
-`XINI7160`-`7163`, `XINI7170`-`7172` among them). A number that is taken when this is built moves to the next free
-number of the block.
+None new. A wrong value of `--glyphs` is the existing `XINI7111`. An option that grants scripts does not exist, so its
+refusal is the framework's `AN0800` for an unknown option and needs no code of XINI.
 
 ## Versioning
 
@@ -209,26 +205,27 @@ No `#xini` level is involved. The options read files of every level the release 
   and `--glyphs=unicode` restores the 0.1.0 output.
 - **`migrate -o -`** no longer creates a file named `-`.
 - **`format`** output is unchanged without the new flags.
-- **`check`** without `--scripts` is unchanged.
+- **`check`** reports the static findings of scripts in files that request `allow`, where a load with scripts denied
+  reported `XINI0241` and `XINI2015` instead. A file with a wrong script fails the check with status 1.
 
 `INI-1` is untouched: `format` without `--ini` keeps INI-level files byte for byte, and `--ini` is the formatter's
 existing INI-level mode, whose output loads to the same mapping.
 
 ## Security
 
-- **Authority.** The command line grants no script execution, now stated as a rule with its own refusal.
-  `--scripts=check` runs no code from the file.
+- **Authority.** The command line grants no script execution and has no option for it; `--scripts` is an unknown
+  option. The static analysis of `check` runs no code from the file.
 - **Secrets.** Every new output masks `secret` values as `check` does; `migrate -o -` prints the migrated file, which
   holds what the input held and nothing more, as the file written today does. The UTF-8 change removes byte quoting
   at its source instead of filtering it.
-- **Limits.** `--scripts=check` adds static checks under the existing limits of a load.
+- **Limits.** The static script analysis of `check` runs under the existing limits of a load.
 - **Supply chain.** None.
 
 ## Conformance
 
 - `tooling/cli/glyphs`: `auto` in process gives ASCII; `unicode` and `ascii` force their sets.
-- `tooling/cli/scripts-check`: the `pool.size` file reports `XINI2302` with `--scripts=check` and only warnings
-  without; `--scripts=allow` is `XINI7130` with status 2.
+- `tooling/cli/scripts-check`: the `pool.size` file reports `XINI2302` and status 1, runs nothing, and reports neither
+  `XINI0241` nor `XINI2015`; `--scripts=allow` and `--scripts=check` are `AN0800` with status 2.
 - `tooling/format/ini-opt-in`: an INI-level file is kept without `--ini` and formatted with it; the formatted file
   loads to the same mapping.
 - `tooling/format/verbose`: the list and the count line.
@@ -244,9 +241,12 @@ existing INI-level mode, whose output loads to the same mapping.
   output are pipes, and the in-process call could not match it without guessing.
 - **`--scripts=allow` with a warning.** Rejected: the rule is that the host grants; a command-line grant would make
   every developer machine a host by default.
+- **`--scripts=deny|check` with its own refusal of `allow` and `text`.** Rejected: an option whose only useful value
+  is the static analysis makes the right behaviour opt-in, and a refusal code of its own documents a grant that does
+  not exist. `check` analyses always, and the unknown option is refused like any other.
 - **Summary line always.** Rejected: silence on success is what scripts and build tools expect.
-- **Do nothing.** The documentation keeps showing what readers do not see, `check` keeps passing wrong scripts, and
-  `-o -` keeps writing a file named `-`.
+- **Do nothing.** The documentation keeps showing what readers do not see, a check with scripts denied passes wrong
+  scripts, and `-o -` keeps writing a file named `-`.
 
 ## Prior art
 
@@ -266,11 +266,13 @@ existing INI-level mode, whose output loads to the same mapping.
 
 ## Open questions
 
-1. **Glyphs at a terminal with a UTF-8 charset that renders badly** (an old Windows console font). Default: Unicode;
-   `--glyphs=ascii` or the environment's charset decides otherwise.
-2. **`--scripts=check` for files that request `text` or nothing.** Default: not checked; XIP-0037's `always` is the
-   editor's answer, and the command line follows the file's request.
-3. **`--glyphs` for `explain`.** Default: not needed; `explain` prints no boxes.
-4. **Dependency on Aether Nodes.** Glyph detection and unquoted malformed reports are framework changes. Default: if
-   they are not in Aether Nodes 0.2.0, those two parts move with them; the other three are built in 0.2.0.
-5. **Code number.** `XINI7130` is provisional.
+None. The questions of the draft are settled:
+
+- **Glyphs at a terminal with a UTF-8 charset that renders badly** (an old Windows console font). Unicode;
+  `--glyphs=ascii` or the environment's charset decides otherwise.
+- **Scripts of files that request `text` or nothing.** `check` has no option about scripts; it reports what the
+  analysis load of the audit reports for the mode each file requests. XIP-0037's `always` is the editor's answer.
+- **`--glyphs` for `explain`.** Not needed; `explain` prints no boxes.
+- **Dependency on Aether Nodes.** Glyph detection and unquoted malformed reports are framework changes. If they are not
+  in Aether Nodes 0.2.0, those two parts move with them; the changes of `format` and `migrate` are built in 0.2.0.
+- **Code number.** None is needed: an option that grants scripts does not exist, and `AN0800` refuses it.
