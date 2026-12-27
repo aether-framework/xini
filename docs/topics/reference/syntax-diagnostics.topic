@@ -234,7 +234,7 @@ port = 8080
     <chapter title="XINI0230: comment that looks like a directive" id="XINI0230">
         <secondary-label ref="warning"/>
         <p>A comment closely resembles a recognized directive name, or joins the exact name to an invalid following character, and remains inert. This warning helps find typographical mistakes and missing separating blanks without turning arbitrary number-sign comments into executable language constructs.</p>
-        <p>Only directives that have a function in the file's language version are suggested. Reserved names without a function are never offered; their exact spelling is reported as XINI0221.</p>
+        <p>Only directives that have a function in the file's language version are suggested. Reserved names without a function are never offered; their exact spelling is reported as XINI0221, and that of <code>#pragma</code> and <code>#once</code> as XINI0242.</p>
         <p>Use the suggested canonical spelling when the line is intended to be a directive. Otherwise rewrite the comment so its first word is not directive-shaped, or configure the lint policy to allow this warning.</p>
         <code-block lang="plain text"><![CDATA[#includes 'base.xini']]></code-block>
     </chapter>

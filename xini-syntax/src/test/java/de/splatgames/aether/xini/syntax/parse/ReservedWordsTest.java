@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.xini.syntax.parse;
 
+import de.splatgames.aether.nodes.diagnostic.NoteKind;
 import de.splatgames.aether.nodes.lex.GrammarBugPolicy;
 import de.splatgames.aether.nodes.lex.LexOptions;
 import de.splatgames.aether.nodes.lex.TokenBuffer;
@@ -191,6 +192,54 @@ final class ReservedWordsTest {
 
         assertThat(parsed.diagnostics()).extracting(value -> value.substring(0, 8)).containsExactly(
                 "XINI2106", "XINI2106", "XINI2106", "XINI2107");
+    }
+
+    /**
+     * Gives the general help wherever the text before the dot is not a plain dotted path, so that no help names a
+     * path that the file does not have.
+     */
+    @Test
+    @DisplayName("a receiver that is not a plain dotted path gets the general help")
+    void generalHelpForOtherReceivers() {
+        for (final String body : List.of("1.type", "1e3.on", "1.class", "a::b.type", "a::b.on", "a::b.c.type",
+                "true.on", "x .b.on", "f().type", "a[0].b?.on")) {
+            final ScriptParseSupport.Parsed parsed = ScriptParseSupport.parse("x = ${ " + body + " }\n");
+            assertThat(helps(parsed)).as(body)
+                    .isNotEmpty()
+                    .noneMatch(help -> help.matches("write \\S*\\.\".*"));
+        }
+        for (final String body : List.of("self.on", "root.relay.type", "self.a.class")) {
+            final ScriptParseSupport.Parsed parsed = ScriptParseSupport.parse("x = ${ " + body + " }\n");
+            assertThat(helps(parsed)).as(body)
+                    .anyMatch(help -> help.startsWith("write " + body.substring(0, body.lastIndexOf('.')) + ".\""));
+        }
+    }
+
+    /**
+     * Pins one general help for a core word and for a reserved word.
+     */
+    @Test
+    @DisplayName("core and reserved words share one general help")
+    void oneGeneralHelp() {
+        for (final String body : List.of("1.type", "1.on")) {
+            final ScriptParseSupport.Parsed parsed = ScriptParseSupport.parse("x = ${ " + body + " }\n");
+            assertThat(helps(parsed)).as(body).contains("write a different name, or a quoted segment for a key");
+        }
+    }
+
+    /**
+     * Returns the text of every help that a parse reported, in report order.
+     *
+     * @param parsed completed fixture
+     * @return help texts
+     */
+    @NotNull
+    private static List<String> helps(@NotNull final ScriptParseSupport.Parsed parsed) {
+        return parsed.reported().stream()
+                .flatMap(diagnostic -> diagnostic.notes().stream())
+                .filter(note -> note.kind() == NoteKind.HELP)
+                .map(note -> note.message().toPlainString())
+                .toList();
     }
 
     /**

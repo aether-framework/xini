@@ -1,0 +1,31 @@
+error[XINI2100]: expected a name, found `type`
+ --> mem:/input.xini:3:10
+  |
+3 | a = ${ 1.type }
+  |          ^^^^
+  |
+  | = help: write a different name, or a quoted segment for a key
+
+error[XINI2105]: on is reserved for a later version of XINI
+ --> mem:/input.xini:4:12
+  |
+4 | b = ${ 1e3.on }
+  |            ^^
+  |
+  | = help: write a different name, or a quoted segment for a key
+
+error[XINI2100]: expected a name, found `type`
+ --> mem:/input.xini:5:13
+  |
+5 | c = ${ a::b.type }
+  |             ^^^^
+  |
+  | = help: write a different name, or a quoted segment for a key
+
+error[XINI2209]: no field or method on on type double
+ --> mem:/input.xini:4:12
+  |
+4 | b = ${ 1e3.on }
+  |            ^^
+
+error: aborting due to 4 previous errors

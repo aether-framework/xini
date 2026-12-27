@@ -102,6 +102,8 @@ final class XiniDirectiveCodesTest {
                 () -> assertThat(XiniCodeSpace.SPACE.explanation(XiniDirectiveCodes.MALFORMED_DIRECTIVE))
                         .contains("```text\n#include base.xini\n```"),
                 () -> assertThat(XiniCodeSpace.SPACE.explanation(XiniDirectiveCodes.RESERVED_DIRECTIVE))
+                        .contains("```text\n#strict\n```"),
+                () -> assertThat(XiniCodeSpace.SPACE.explanation(XiniDirectiveCodes.NOT_A_XINI_DIRECTIVE))
                         .contains("```text\n#pragma once\n```"),
                 () -> assertThat(XiniCodeSpace.SPACE.explanation(XiniDirectiveCodes.DIRECTIVE_NEAR_MISS))
                         .contains("```text\n#includes 'base.xini'\n```"),

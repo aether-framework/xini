@@ -128,6 +128,7 @@ stable public enum de.splatgames.aether.xini.syntax.diagnostic.XiniDirectiveCode
     constant RESERVED_DIRECTIVE
     constant DIRECTIVE_NEAR_MISS
     constant UNKNOWN_SCRIPT_MODE
+    constant NOT_A_XINI_DIRECTIVE
     public method lint(): @Nullable de.splatgames.aether.nodes.diagnostic.code.LintInfo
     public method space(): de.splatgames.aether.nodes.diagnostic.code.CodeSpace
     public method spec(): de.splatgames.aether.nodes.diagnostic.code.CodeSpec

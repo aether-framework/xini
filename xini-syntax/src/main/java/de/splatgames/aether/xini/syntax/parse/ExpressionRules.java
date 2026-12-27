@@ -67,12 +67,6 @@ final class ExpressionRules extends ParserBase<XiniKind> {
     static final int POSTFIX_LEVEL = 13;
 
     /**
-     * Repair guidance for names whose spelling is reserved by script syntax.
-     */
-    private static final String QUOTED_SEGMENT_HELP =
-            "a key named like a reserved word is written as a quoted segment";
-
-    /**
      * Highest precedence used by prefix operators.
      */
     static final int PREFIX_LEVEL = 12;
@@ -1873,7 +1867,7 @@ final class ExpressionRules extends ParserBase<XiniKind> {
     @NotNull
     private String quotedSegmentHelp(final int name) {
         final String quoted = this.context.quotedSegment(name, this.parser().tokens().text(name).toString());
-        return quoted != null ? quoted : QUOTED_SEGMENT_HELP;
+        return quoted != null ? quoted : ScriptContext.GENERAL_QUOTED_SEGMENT_HELP;
     }
 
     /**
@@ -1884,7 +1878,7 @@ final class ExpressionRules extends ParserBase<XiniKind> {
      */
     @Nullable
     private String reservedNameHelp(@NotNull final XiniKind kind) {
-        return XiniKindSets.SCRIPT_KEYWORDS.contains(kind.kind()) ? QUOTED_SEGMENT_HELP : null;
+        return XiniKindSets.SCRIPT_KEYWORDS.contains(kind.kind()) ? ScriptContext.GENERAL_QUOTED_SEGMENT_HELP : null;
     }
 
     /**

@@ -60,6 +60,11 @@ final class ScriptContext {
     static final String LINE_END = "at the end of the line";
 
     /**
+     * General help for a word that is not a name where no dotted path can be repeated.
+     */
+    static final String GENERAL_QUOTED_SEGMENT_HELP = "write a different name, or a quoted segment for a key";
+
+    /**
      * Place of a body that a function lacks.
      */
     static final String FUNCTION_HEADER = "after the function header";
@@ -899,15 +904,17 @@ final class ScriptContext {
     @NotNull
     private String quotedSegmentHelp(final int rawIndex, @NotNull final String spelling) {
         final String quoted = this.quotedSegment(rawIndex, spelling);
-        return quoted != null ? quoted : "write a different name, or a quoted segment for a key";
+        return quoted != null ? quoted : GENERAL_QUOTED_SEGMENT_HELP;
     }
 
     /**
      * Names the quoted form of a word that is not a name where it ends a dotted path, such as {@code self.on}.
      *
      * <p>The path is repeated as written, segment by segment, and only while every segment before the word is a plain
-     * word joined to its dot. A key named like a reserved word is reached through the quoted segment, so the help
-     * shows {@code write self."on"}. The path never holds a value, only names.
+     * word joined to its dot. A number, {@code true}, {@code false} or a path continued by {@code ::} or by a dot
+     * that stands apart is no such path, because the help would name something that the file does not say. A key named
+     * like a reserved word is reached through the quoted segment, so the help shows {@code write self."on"}. The path
+     * never holds a value, only names.
      *
      * @param rawIndex raw index of the word
      * @param spelling the word as written
@@ -924,14 +931,28 @@ final class ScriptContext {
         while (dot >= 1 && tokens.textEquals(dot, ".")
                 && (tokens.flags(dot) & TokenFlags.JOINT_WITH_NEXT) != 0) {
             final String segment = tokens.text(dot - 1).toString();
-            if (segment.isEmpty() || !segment.chars().allMatch(
-                    character -> Character.isLetterOrDigit(character) || character == '_')) {
+            if (!isPathWord(segment)) {
                 return null;
             }
             receiver.insert(0, receiver.length() == 0 ? segment : segment + ".");
             dot -= 2;
         }
+        if (dot >= 0 && (tokens.textEquals(dot, ".") || tokens.textEquals(dot, "::"))) {
+            return null;
+        }
         return receiver.length() > 0 ? "write " + receiver + ".\"" + spelling + "\"" : null;
+    }
+
+    /**
+     * Tells whether a token can be a segment of a dotted path: a name or keyword, not a number or a truth value.
+     *
+     * @param segment token text
+     * @return {@code true} for a word that starts with a letter or an underscore and is no truth value
+     */
+    private static boolean isPathWord(@NotNull final String segment) {
+        return !segment.isEmpty() && !Character.isDigit(segment.charAt(0))
+                && !"true".equals(segment) && !"false".equals(segment)
+                && segment.chars().allMatch(character -> Character.isLetterOrDigit(character) || character == '_');
     }
 
     /**
