@@ -45,7 +45,8 @@ class XiniAccessCodesTest {
                 new CodeRange(5_000, 5_004, "typed access"),
                 new CodeRange(5_005, 5_006, "function calls"),
                 new CodeRange(5_007, 5_009, "enum and computed access, writing functions"),
-                new CodeRange(5_010, 5_011, "report limits and internal diagnostics"));
+                new CodeRange(5_010, 5_011, "report limits and internal diagnostics"),
+                new CodeRange(5_013, 5_013, "function handles"));
     }
 
     @Test
@@ -64,14 +65,16 @@ class XiniAccessCodesTest {
                         XiniAccessCodes.NOT_COMPUTED,
                         XiniAccessCodes.WRITE_NOT_ALLOWED,
                         XiniAccessCodes.REPORT_LIMIT_REACHED,
-                        XiniAccessCodes.INTERNAL_ERROR),
+                        XiniAccessCodes.INTERNAL_ERROR,
+                        XiniAccessCodes.SIGNATURE_CHANGED),
                 () -> assertThat(XiniAccessCodes.values()).extracting(XiniAccessCodes::id)
                         .containsExactly("XINI5000", "XINI5001", "XINI5002", "XINI5003", "XINI5004", "XINI5005",
-                                "XINI5006", "XINI5007", "XINI5008", "XINI5009", "XINI5010", "XINI5011"),
+                                "XINI5006", "XINI5007", "XINI5008", "XINI5009", "XINI5010", "XINI5011",
+                                "XINI5013"),
                 () -> assertThat(XiniAccessCodes.values()).extracting(XiniAccessCodes::defaultSeverity)
                         .containsExactly(Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.ERROR,
                                 Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.ERROR,
-                                Severity.ERROR, Severity.INFO, Severity.BUG),
+                                Severity.ERROR, Severity.INFO, Severity.BUG, Severity.ERROR),
                 () -> assertThat(XiniAccessCodes.NOT_A_FUNCTION.message(Arg.code("path", "a.b")).toPlainString())
                         .isEqualTo("`a.b` is not a function"),
                 () -> assertThat(XiniAccessCodes.CALL_ARGUMENTS.message(

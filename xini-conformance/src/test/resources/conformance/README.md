@@ -150,8 +150,9 @@ difference is reported too. Diagnostics are XINI's own and are not compared.
 - `access` is an optional non-empty array of at most 64 typed reads for `diagnostics/` cases, each `{"get": "<kind>",
   "path": "<dotted path>"}` with the typed getter `bool`, `double`, `duration`, `int`, `list`, `long`, `size`,
   `string` or `enum` (as `TimeUnit`), `lenient-int` for the lenient view, `function` to look up a function, `call` to
-  call it without arguments, `snapshot-call` to call it on a snapshot, or `script-text` for a computed key's source. A
-  `host` with grants loads through a script policy whose granted host functions fail when called.
+  call it without arguments, `snapshot-call` to call it on a snapshot, `changed-call` to take a handle, reload the
+  configuration with the root replaced by the case's `changed.xini` and call the handle without arguments, or
+  `script-text` for a computed key's source. A `host` with grants loads through a script policy whose granted host functions fail when called.
 - `cli` is an optional non-empty array of at most 64 command-line arguments for `diagnostics/` cases.
 
 Available snapshot kinds depend on the runner. Reference-profile byte cases use `model` and `diagnostics` for ok cases

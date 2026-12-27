@@ -87,11 +87,12 @@ record CaseManifest(@NotNull XiniLevel level,
 
     /**
      * Getter names an access entry may call, each naming one typed getter of the facade, or one read of a function, a
-     * script text or a lenient view.
+     * script text or a lenient view; {@code changed-call} calls a handle after the root was replaced by the case's
+     * {@code changed.xini} and reloaded.
      */
     static final @Unmodifiable List<String> GETTERS =
-            List.of("bool", "call", "double", "duration", "enum", "function", "int", "lenient-int", "list", "long",
-                    "script-text", "size", "snapshot-call", "string");
+            List.of("bool", "call", "changed-call", "double", "duration", "enum", "function", "int", "lenient-int",
+                    "list", "long", "script-text", "size", "snapshot-call", "string");
 
     /**
      * Largest number of typed reads or command-line arguments one case may name.
