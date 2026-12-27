@@ -48,6 +48,8 @@ final class LibraryPartIndex {
     static @Unmodifiable List<LibraryPart> parts() {
         // @formatter:off
         return List.of(
+                part("checks", "xini:checks/module", ChecksTexts.moduleText()),
+                part("checks", "xini:checks/rules", ChecksTexts.rulesText()),
                 part("clock", "xini:clock/module", ClockTexts.moduleText()),
                 part("clock", "xini:clock/time", ClockTexts.timeText()),
                 part("env", "xini:env/module", EnvTexts.moduleText()),
@@ -82,7 +84,12 @@ final class LibraryPartIndex {
                 part("prelude", "xini:prelude/text/string", PreludeTextTexts.stringText()),
                 part("prelude", "xini:prelude/text/uri", PreludeTextTexts.uriText()),
                 part("random", "xini:random/module", RandomTexts.moduleText()),
-                part("random", "xini:random/numbers", RandomTexts.numbersText()));
+                part("random", "xini:random/numbers", RandomTexts.numbersText()),
+                part("units", "xini:units/module", UnitsTexts.moduleText()),
+                part("units", "xini:units/length", UnitsTexts.lengthText()),
+                part("units", "xini:units/mass", UnitsTexts.massText()),
+                part("units", "xini:units/rate", UnitsTexts.rateText()),
+                part("units", "xini:units/ratio", UnitsTexts.ratioText()));
         // @formatter:on
     }
 

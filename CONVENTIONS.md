@@ -192,7 +192,8 @@ the behaviour in plain English. A helper whose logic is not obvious gets a comme
 - **Records** only for small, stable values (a component added later breaks callers of the canonical constructor).
   Values that will grow are final classes with builders or `with*` copies.
 - **Sealed types** only for sums that stay closed forever. A XINI sealed type's permitted set is frozen from its
-  first release; adding a subtype breaks users' exhaustive switches.
+  first release; adding a subtype breaks users' exhaustive switches. The one exception is a type whose JavaDoc
+  announces from the start of the promise that minor releases may add subtypes, as `XiniValue` does.
 - **Interfaces users consume but must not implement:** `@ApiStatus.NonExtendable`. Pure callback SPIs that users
   implement but never call: `@ApiStatus.OverrideOnly`. A method added to a user-implemented interface is a `default`
   method, after deliberate review.
@@ -409,7 +410,7 @@ the enums of two or three modules. Every enum lives in the `diagnostic` package 
 | Range | Topic | Enums (module) |
 | --- | --- | --- |
 | `XINI0001`-`0099` | levels, lexical structure, entry syntax | `XiniSyntaxCodes` (`xini-syntax`) |
-| `XINI0100`-`0199` | documentation comments | `XiniDocSyntaxCodes` (`xini-syntax`) |
+| `XINI0100`-`0199` | documentation comments | `XiniDocSyntaxCodes` (`xini-syntax`), `XiniDocCodes` (`xini-model`) |
 | `XINI0200`-`0249` | header and directive recognition | `XiniDirectiveCodes` (`xini-syntax`); `XiniHeaderCodes` (`xini-model`) for what needs the host grant or the load graph |
 | `XINI1000`-`1099` | values and literals | `XiniValueSyntaxCodes` (`xini-syntax`) for malformed strings, lists and maps; `XiniValueCodes` (`xini-model`) for classification, element typing and the literal lints; it also declares `XINI1011` (a bare-text element of a list or map: only the model classifies literals, so only the model can tell text from a value) and the lint `XINI1032` (a unit-shaped value on an untyped key) |
 | `XINI1100`-`1199` | types and conversion, quantity types | `XiniTypeSyntaxCodes` (`xini-syntax`) for malformed type syntax, for a malformed unit declaration (`XINI1120`) and for a unit declaration behind the first section header (`XINI1131`, raised from the tree, also in an inactive conditional branch); `XiniTypeCodes` (`xini-model`) for the rest, with the other codes of quantity types, `XINI1121`-`1130` and `XINI1132` |
@@ -480,13 +481,25 @@ lock file lives in the architecture tests.
 From the project directory, the one that holds the parent `pom.xml`:
 
 ```
-mvn -B clean verify
+mvn -B clean verify -Papi-compatibility
 ```
 
 It runs the enforcer (Java and Maven minimums, dependency convergence, banned dependencies), Checkstyle (license
 header, line length, imports, no module descriptors), compilation with Error Prone and Aether Style Guard on main and
 test sources, all tests, the conformance suite, the architecture tests, and the JavaDoc build with
 `doclint=all,-missing` that resolves every `{@link}` and snippet.
+
+The profile `api-compatibility` runs japicmp: it compares the jar of every published module with the release that
+`aether.api.baseline.version` names, always the newest one, and fails on a binary or source incompatible change.
+Elements marked `@ApiStatus.Experimental` or `@ApiStatus.Internal` and the `internal` packages are left out, and so is
+every module that sets `japicmp.skip`. japicmp reads the mark on a package, a class, a member and the directly
+declaring class, not on a class further out. `ExperimentalApiTest` therefore requires every accessible nested type of a
+marked type to carry the mark itself. A module first released in the version being built sets `japicmp.skip` and
+`aether.api.firstRelease` with that version; `.github/RELEASING.md` has the steps. A patch release changes no API, which
+`PromotionRuleTest` checks against the baseline listings. A new abstract method in a stable interface is source incompatible even when the
+interface is `@ApiStatus.NonExtendable`; give it a default body. After each release the baseline property moves to
+it, and `python3 build-config/release/render-api-baseline.py` writes the listings of that release, which
+`PromotionRuleTest` reads, to `xini-architecture-tests/src/test/resources/api/baseline`.
 
 The gate takes about ten minutes, longer on a small machine. There is no time limit to meet. The workflows carry wide
 bounds that only end a hang, and no test is split, weakened or removed to make a hosted run faster.

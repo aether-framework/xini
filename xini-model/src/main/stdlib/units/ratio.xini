@@ -1,0 +1,25 @@
+#xini 1.1
+#module xini.units
+//! Ratios, in percent and in basis points.
+//!
+//! @author Erik Pförtner
+
+/// A share or a change, such as a discount, a growth or the load of a machine.
+///
+/// Every value is a whole number of basis points, the hundredth of a percent: `12.5pct` is `1250bp`. The base type is
+/// [long], and a ratio has no bounds: `150pct` and `-20pct` are ratios.
+///
+/// ```
+/// #xini 1.1
+/// #include 'xini:units'
+///
+/// [pricing]
+/// discount: xini.units::Ratio = 12.5pct
+/// fee: xini.units::Ratio = 30bp
+/// ```
+pub unit Ratio {
+    /// One basis point, the base unit, which is a hundredth of a percent.
+    bp = 1,
+    /// One percent, 100 basis points.
+    pct = 100bp
+}

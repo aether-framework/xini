@@ -116,6 +116,7 @@ class LibraryExamplesTest {
         assertThat(outcome.findings()).isEmpty();
         assertThat(outcome.evaluated()).isGreaterThan(200);
         assertThat(outcome.analysed()).isEqualTo(6);
+        assertThat(outcome.included()).as("examples of the modules that a file includes").isEqualTo(9);
         assertThat(outcome.skipped()).as("only the examples of a pending built-in wait")
                 .containsExactlyInAnyOrderElementsOf(waiting(pending.entries().stream()
                         .map(ListingFile.Entry::text).toList()));
@@ -147,6 +148,7 @@ class LibraryExamplesTest {
         final Findings findings = Findings.create();
         int evaluated = 0;
         int analysed = 0;
+        int included = 0;
         final List<String> skipped = new ArrayList<>();
         final List<Declared> declared = LibraryDeclarations.read(parts);
         for (final LibraryComment comment : LibraryComment.read(parts, declared)) {
@@ -158,7 +160,9 @@ class LibraryExamplesTest {
                         id -> id.startsWith(subject + '.') && LibraryExampleCode.uses(kindOf(id, declared), id, code));
                 final String place = comment.part().resource().canonical();
                 final int line = LibraryComment.lineAt(comment.part(), example.range().start()) + 1;
-                if (waits) {
+                if (!LibraryDeclarations.INTRINSIC_MODULES.contains(comment.part().module())) {
+                    included++;
+                } else if (waits) {
                     skipped.add(subject);
                 } else if (comment.part().module().equals("prelude")) {
                     evaluated++;
@@ -169,7 +173,7 @@ class LibraryExamplesTest {
                 }
             }
         }
-        return new Outcome(findings.list(), evaluated, analysed, skipped);
+        return new Outcome(findings.list(), evaluated, analysed, skipped, included);
     }
 
     /**
@@ -285,11 +289,12 @@ class LibraryExamplesTest {
      * @param evaluated number of evaluated examples
      * @param analysed number of examples that were only type-checked
      * @param skipped ids of the declarations whose examples wait for an implementation
+     * @param included number of examples of modules that a file includes, which {@link LibraryModulesTest} runs
      * @author Erik Pförtner
      * @since 0.2.0
      */
     private record Outcome(@NotNull List<String> findings, int evaluated, int analysed,
-                           @NotNull List<String> skipped) {
+                           @NotNull List<String> skipped, int included) {
     }
 
     /**
@@ -307,7 +312,7 @@ class LibraryExamplesTest {
             final List<LibraryPart> parts = library("prelude",
                     "a = ${ 1 + 1 } # 2\nb: long = ${ 3L } # 3L\n[other]\na = ${ \"x\" } # \"x\"");
 
-            assertThat(run(parts, Set.of())).isEqualTo(new Outcome(List.of(), 1, 0, List.of()));
+            assertThat(run(parts, Set.of())).isEqualTo(new Outcome(List.of(), 1, 0, List.of(), 0));
         }
 
         @Test
@@ -339,9 +344,9 @@ class LibraryExamplesTest {
         @DisplayName("a capability example is type-checked without its grant and never run")
         void analysesCapabilities() {
             assertThat(run(library("clock", "a = ${ clock::now() }\nscript { extern clock; }"), Set.of()))
-                    .isEqualTo(new Outcome(List.of(), 0, 1, List.of()));
+                    .isEqualTo(new Outcome(List.of(), 0, 1, List.of(), 0));
             assertThat(run(library("clock", "n: int = 0\na = ${ 1 / self.n }"), Set.of()))
-                    .isEqualTo(new Outcome(List.of(), 0, 1, List.of()));
+                    .isEqualTo(new Outcome(List.of(), 0, 1, List.of(), 0));
             assertThat(run(library("clock", "a = ${ 1 + true }"), Set.of()).findings())
                     .singleElement().asString().startsWith("xini:clock:11: XINI2");
         }
@@ -351,18 +356,18 @@ class LibraryExamplesTest {
         void skipsPendingExamples() {
             final List<LibraryPart> parts = library("prelude", "a = ${ 1 } # 2");
 
-            assertThat(run(parts, Set.of("T"))).isEqualTo(new Outcome(List.of(), 0, 0, List.of("T")));
+            assertThat(run(parts, Set.of("T"))).isEqualTo(new Outcome(List.of(), 0, 0, List.of("T"), 0));
             assertThat(run(parts, Set.of("T.f")).findings()).as("a type of a pending member").hasSize(1);
             assertThat(run(parts, Set.of("Text")).findings()).hasSize(1);
             assertThat(run(library("prelude", "a = ${ 1.f() } # 2"), Set.of("T.f")))
-                    .isEqualTo(new Outcome(List.of(), 0, 0, List.of("T")));
+                    .isEqualTo(new Outcome(List.of(), 0, 0, List.of("T"), 0));
         }
 
         @Test
         @DisplayName("a key, a comment or a call of another name is no call of a pending member")
         void readsOnlyCode() {
             assertThat(run(library("prelude", "f = 1\n# 1.f()\na = ${ 1 } # 1"), Set.of("T.f")))
-                    .isEqualTo(new Outcome(List.of(), 1, 0, List.of()));
+                    .isEqualTo(new Outcome(List.of(), 1, 0, List.of(), 0));
             assertThat(run(library("prelude", "a = ${ 1.fx() } # 1"), Set.of("T.f")).skipped()).isEmpty();
         }
 
@@ -370,7 +375,7 @@ class LibraryExamplesTest {
         @DisplayName("a section header with a comment starts its section")
         void readsHeadersWithComments() {
             assertThat(run(library("prelude", "a = ${ 1 } # 1\n[other] # second\na = ${ 2 } # 2"), Set.of()))
-                    .isEqualTo(new Outcome(List.of(), 1, 0, List.of()));
+                    .isEqualTo(new Outcome(List.of(), 1, 0, List.of(), 0));
         }
 
         @Test

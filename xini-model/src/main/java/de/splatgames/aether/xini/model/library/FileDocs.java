@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.xini.model.library;
 
+import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.nodes.syntax.SyntaxTree;
@@ -137,6 +138,77 @@ public final class FileDocs {
     }
 
     /**
+     * Reads every doc comment of a file with its lines, its tags and the token it documents.
+     *
+     * <p>The file doc comes first when the file has one; its target is {@code null}. Then follows each run of
+     * {@code ///} lines that no blank line separates from the token below it, in the order of the file. A run at the
+     * end of the file documents nothing and is left out, as the parser reports it. The tags include the lines that
+     * begin like a tag and are none, so that a checker can name them.
+     *
+     * @param tree tree of the file
+     * @param cancellation token observed once per token
+     * @return the doc comments in the order of the file
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    public static @Unmodifiable List<Comment> comments(@NotNull final SyntaxTree tree,
+                                                       @NotNull final Cancellation cancellation) {
+        Objects.requireNonNull(tree, "tree");
+        Objects.requireNonNull(cancellation, "cancellation");
+        final List<Comment> result = new ArrayList<>();
+        final List<LibraryDocReader.Line> header = new ArrayList<>();
+        read(tree, header, new HashSet<>());
+        if (!header.isEmpty()) {
+            result.add(comment(header, null));
+        }
+        for (final SyntaxToken token : tree.root().descendantTokens()) {
+            cancellation.checkCancelled();
+            final List<LibraryDocReader.Line> lines = new ArrayList<>();
+            boolean emptyLine = true;
+            int offset = token.fullRange().start();
+            for (final SyntaxTrivia trivia : token.leadingTrivia()) {
+                final int start = offset;
+                offset += trivia.text().length();
+                final XiniKind kind = XiniKind.of(trivia.kind());
+                if (kind == XiniKind.NEWLINE) {
+                    if (emptyLine) {
+                        lines.clear();
+                    }
+                    emptyLine = true;
+                } else if (kind != XiniKind.WHITESPACE) {
+                    emptyLine = false;
+                    if (kind == XiniKind.DOC_LINE || kind == XiniKind.DOC_COMMENT) {
+                        lines.add(line(trivia, start));
+                    }
+                }
+            }
+            if (!lines.isEmpty() && XiniKind.of(token.kind()) != XiniKind.EOF) {
+                result.add(comment(lines, token));
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    /**
+     * Builds one doc comment from its lines.
+     *
+     * @param lines lines in the order written
+     * @param target documented token, or {@code null} for the file doc
+     * @return the comment
+     */
+    @NotNull
+    private static Comment comment(@NotNull final List<LibraryDocReader.Line> lines,
+                                   @Nullable final SyntaxToken target) {
+        final List<Line> shown = new ArrayList<>(lines.size());
+        final Set<Integer> code = LibraryDocReader.codeLines(lines);
+        for (final LibraryDocReader.Line line : lines) {
+            shown.add(new Line(line.text(), line.start(), code.contains(line.start())));
+        }
+        return new Comment(LibraryDocReader.read(lines), shown, LibraryDocReader.scan(lines), target);
+    }
+
+    /**
      * Collects the lines of the doc comment of a file.
      *
      * @param tree tree of the file
@@ -192,5 +264,55 @@ public final class FileDocs {
         final int content = blank ? MARK_LENGTH + 1 : MARK_LENGTH;
         return new LibraryDocReader.Line(text.substring(content), start + content,
                 start + text.length());
+    }
+
+    /**
+     * One doc comment of a file.
+     *
+     * @param doc the comment split into description, examples and tags
+     * @param lines the lines without their marks, in the order written
+     * @param tags the tag lines and the lines that begin like a tag and are none, with ranges in the file
+     * @param target the first token of the documented declaration, or {@code null} for the file doc
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    @ApiStatus.Internal
+    public record Comment(@NotNull LibraryDoc doc, @NotNull @Unmodifiable List<Line> lines,
+                          @NotNull @Unmodifiable List<LibraryDoc.Tag> tags, @Nullable SyntaxToken target) {
+
+        /**
+         * Copies the lists.
+         *
+         * @throws NullPointerException if a component other than {@code target}, or an element, is {@code null}
+         */
+        @SuppressWarnings("RequireJavadocComplete")
+        public Comment {
+            Objects.requireNonNull(doc, "doc");
+            lines = List.copyOf(Objects.requireNonNull(lines, "lines"));
+            tags = List.copyOf(Objects.requireNonNull(tags, "tags"));
+        }
+    }
+
+    /**
+     * One line of a doc comment.
+     *
+     * @param text the line without its mark and the one blank behind it
+     * @param start offset of {@code text} in the file
+     * @param code whether the line belongs to a fenced code block, as a fence or inside one
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    @ApiStatus.Internal
+    public record Line(@NotNull String text, int start, boolean code) {
+
+        /**
+         * Rejects a missing text.
+         *
+         * @throws NullPointerException if {@code text} is {@code null}
+         */
+        @SuppressWarnings("RequireJavadocComplete")
+        public Line {
+            Objects.requireNonNull(text, "text");
+        }
     }
 }

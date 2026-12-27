@@ -65,7 +65,8 @@ final class DirectiveWordSweepTest {
             "ENDREGION_DIRECTIVE keyword", "a region only groups lines for an editor to fold",
             "ERROR_DIRECTIVE keyword", "the diagnostic of the line shows what the directive says",
             "WARNING_DIRECTIVE keyword", "the diagnostic of the line shows what the directive says",
-            "RESERVED_DIRECTIVE keyword", "the diagnostic of the line says that the name is reserved");
+            "RESERVED_DIRECTIVE keyword",
+            "the diagnostic of the line says that the name is reserved, or that XINI has no such directive");
 
     /**
      * Cases whose file is refused as a whole, so that no word of it is answered: a language version this build does

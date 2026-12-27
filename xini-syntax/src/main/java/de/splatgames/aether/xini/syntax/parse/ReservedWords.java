@@ -60,8 +60,7 @@ final class ReservedWords {
      */
     @NotNull
     static final List<String> SPELLINGS_LATER = List.of(
-            "trait", "where", "dyn", "mod", "static", "async", "await", "yield", "macro",
-            "try", "catch", "throw", "hook", "on", "action", "priv", "crate");
+            "trait", "where", "dyn", "mod", "static", "macro", "hook", "on", "action", "priv", "crate");
 
     /**
      * Canonical guiding spellings in language-reference order.
@@ -69,7 +68,7 @@ final class ReservedWords {
     @NotNull
     static final List<String> SPELLINGS_GUIDING = List.of(
             "null", "nil", "var", "val", "new", "class", "interface", "void", "ref", "move",
-            "unsafe", "byte", "short");
+            "unsafe", "byte", "short", "async", "await", "yield", "try", "catch", "throw");
 
     /**
      * Words of other languages that begin a function. They stay ordinary names everywhere else.
@@ -117,11 +116,10 @@ final class ReservedWords {
         return switch (length) {
             case 2 -> tokens.textEquals(index, "on") ? LATER : NONE;
             case 3 -> {
-                final boolean later = tokens.textEquals(index, "dyn") || tokens.textEquals(index, "mod")
-                        || tokens.textEquals(index, "try");
+                final boolean later = tokens.textEquals(index, "dyn") || tokens.textEquals(index, "mod");
                 final boolean guiding = tokens.textEquals(index, "nil") || tokens.textEquals(index, "var")
                         || tokens.textEquals(index, "val") || tokens.textEquals(index, "new")
-                        || tokens.textEquals(index, "ref");
+                        || tokens.textEquals(index, "ref") || tokens.textEquals(index, "try");
                 yield later ? LATER : guiding ? GUIDING : NONE;
             }
             case 4 -> {
@@ -132,11 +130,11 @@ final class ReservedWords {
             }
             case 5 -> {
                 final boolean later = tokens.textEquals(index, "trait") || tokens.textEquals(index, "where")
+                        || tokens.textEquals(index, "macro") || tokens.textEquals(index, "crate");
+                final boolean guiding = tokens.textEquals(index, "class") || tokens.textEquals(index, "short")
                         || tokens.textEquals(index, "async") || tokens.textEquals(index, "await")
-                        || tokens.textEquals(index, "yield") || tokens.textEquals(index, "macro")
-                        || tokens.textEquals(index, "catch") || tokens.textEquals(index, "throw")
-                        || tokens.textEquals(index, "crate");
-                final boolean guiding = tokens.textEquals(index, "class") || tokens.textEquals(index, "short");
+                        || tokens.textEquals(index, "yield") || tokens.textEquals(index, "catch")
+                        || tokens.textEquals(index, "throw");
                 yield later ? LATER : guiding ? GUIDING : NONE;
             }
             case 6 -> {
@@ -231,6 +229,11 @@ final class ReservedWords {
             case "ref", "move", "unsafe", "&", "*" ->
                     "XINI has value semantics; no reference is needed here";
             case "byte", "short" -> "write `i8` / `i16` (or `u8` for raw bytes)";
+            case "async", "await" -> "scripts run synchronously inside a read; there is nothing to wait for";
+            case "try" -> "errors are values: `?` passes an `Err` on, `match` handles it";
+            case "catch" -> "a trap cannot be caught; return `Err(e)` and match on the `Result`";
+            case "throw" -> "return `Err(e)`; a check fails by returning `false`";
+            case "yield" -> "build a `List` and return it";
             case "function", "def", "func" -> "write `fn`";
             case "elif", "elseif" -> "write `else if`";
             case "switch" -> "write `match`, with arms like `1 => 2`";

@@ -104,7 +104,7 @@ final class XiniLanguageXiniParseTest {
                 """);
 
         assertThat(parse.diagnostics()).extracting(diagnostic -> diagnostic.code().id())
-                .containsExactly("XINI0212", "XINI0220", "XINI0240", "XINI0221");
+                .containsExactly("XINI0212", "XINI0220", "XINI0240", "XINI0242");
         assertThat(parse.tree().text()).isEqualTo("""
                 #module a
                 #module b

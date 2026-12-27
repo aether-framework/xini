@@ -6,7 +6,7 @@
 | Title | Language server editing assistance |
 | Project | Kanna |
 | Author | Erik Pförtner |
-| Status | Draft |
+| Status | Accepted |
 | Target | 0.2.0 |
 | Language level | none |
 | Created | 2026-12-17 |
@@ -16,15 +16,15 @@
 
 The XINI language server gains code actions with quick fixes, rename, inlay hints and a request for the overrides of a
 key, and definition and hover reach the last sites that answer nothing today, such as directives, attributes and `_`.
-Every feature is a view of the editor load and runs no script. The editor shows the open file anyway, so no feature
-hides or shortens anything beside a `secret` key. All of it is planned for 0.2.0 with the slots of Aether Nodes 0.2.0;
-semantic-token deltas follow later.
+Every feature is a view of the editor load, runs no script and hides or shortens nothing beside a `secret` key,
+because the editor shows the open file anyway. All of it is built in 0.2.0 on the slots of Aether Nodes 0.2.0, and
+semantic-token deltas follow later for VS Code only.
 
 ## Motivation
 
-The 0.1.0 server publishes diagnostics but cannot repair them. `HostDiagnostics` in `xini-lsp` drops the suggestions
-and the payload of every model diagnostic, because "the editor offers no code actions for XINI yet". This file loads
-with two errors, and each names its repair in its help:
+The 0.1.0 server published diagnostics but could not repair them. `HostDiagnostics` in `xini-lsp` dropped the
+suggestions and the payload of every model diagnostic, because "the editor offers no code actions for XINI yet". This
+file loads with two errors, and each names its repair in its help:
 
 ```xini
 #xini 1
@@ -36,9 +36,9 @@ mode: strng = "x"
 ```
 
 Line 5 is `XINI2501` "no key or section `world.respwn`" with the help "`world.respawn` exists"; line 6 is `XINI1100`
-"unknown type `strng`" with the help "did you mean `string`?". The editor shows both messages and offers no fix.
+"unknown type `strng`" with the help "did you mean `string`?". The 0.1.0 editor showed both messages and offered no fix.
 
-Other gaps of today, each visible in `xini-lsp`:
+Other gaps of 0.1.0, each visible in `xini-lsp` of that release:
 
 - **Rename.** Renaming a `fn`, a local or a unit is a text search by hand. References already find every site.
 - **Definition stops at a few sites.** It answers for keys, sections, include paths, script items, locals, parameters,
@@ -49,9 +49,9 @@ Other gaps of today, each visible in `xini-lsp`:
 - **Inlay hints.** A `let` without a type and a unit literal (`5minute` in `Ticks`) say nothing about what they become.
 - **Semantic tokens** are sent in full on every change; a large file resends every token.
 
-The Aether Nodes IDE layer of 0.1.0 has no slot for code actions, rename or inlay hints (`LanguageFeatures.Builder`
-registers hover, definition, references, links, symbols, folding, highlighting and formatting). Aether Nodes 0.2.0 adds
-them. XINI does not build standard requests on the raw-request hook of the framework server.
+The Aether Nodes IDE layer of 0.1.0 had no slot for code actions, rename or inlay hints (`LanguageFeatures.Builder`
+registered hover, definition, references, links, symbols, folding, highlighting and formatting). Aether Nodes 0.2.0
+adds them. XINI does not build standard requests on the raw-request hook of the framework server.
 
 ## Design
 
@@ -65,7 +65,7 @@ request for overrides need no new slot and come first.
 |---|---|
 | hover and definition for the missing sites, overrides of a key | 0.2.0, first |
 | code actions with quick fixes, rename, inlay hints | 0.2.0, with the slots of Aether Nodes 0.2.0 |
-| semantic-token deltas | later |
+| semantic-token deltas | later, for VS Code only; IntelliJ IDEA asks for full lists |
 
 ### Code actions and quick fixes
 
@@ -76,10 +76,18 @@ request for overrides need no new slot and come first.
 - The quick fixes that other proposals name are registered here: XIP-0001 (raise the header), XIP-0003 (`#feature`
   lines), XIP-0004 (`@name` to `#[name]`), XIP-0005 (doc comments).
 - **Rules no quick fix breaks.** No quick fix inserts `unsafe`, except the one case that XIP-0002 names. No quick fix
-  writes a symbol grant or a host grant into the editor settings. A quick fix works beside a
-  `secret` key like beside any other key.
+  writes a symbol grant or a host grant into the editor settings. A quick fix works beside a `secret` key like beside
+  any other key.
 - A quick fix is *preferred* only when its result is certain: the replacement is exact and not merely similar, and it
-  cannot change what the file is allowed to do. Exactly the preferred fixes are part of the fix-all action.
+  cannot change what the file is allowed to do. A fix for text in a branch that is not active is never preferred,
+  because that text was never checked with the values it is written for. Exactly the preferred fixes are part of the
+  fix-all action of VS Code; IntelliJ IDEA has no fix-all action for a language server.
+- **Fixes that need a load.** Whether a removal keeps the rest of the file as it is, or whether the conversion that
+  replaces a cast exists, takes a load of the changed text in memory. The server offers such a fix only after that load
+  has shown it, when the caret stands at the diagnostic. One request checks at most eight changes; a check begins only
+  while it can end within 200 ms of the start, the first three within 500 ms, and the very first always runs. In a file
+  of more than 4,000 lines no change is checked. The results are kept until the workspace changes, so the next request
+  at the same place goes on where this one stopped. What is not checked is not offered.
 - Source actions: "format document" (the existing formatter) and "sort keys of this section" are not offered; sorting
   changes the meaning of duplicate keys.
 
@@ -93,8 +101,9 @@ author, so this fix differs from every other one:
 - It is never preferred and never part of a fix-all action. It has the kind `quickfix.scripts.allow`, so that an editor
   or a user can filter it.
 - It is offered for the one file whose diagnostic was asked about, and it edits only that file.
-- It is not offered for `#scripts deny` or `#scripts text`: there the author has already decided. The editor
-  does not know what the host will grant, which is why the title says it.
+- It is not offered for `#scripts deny`, for `#scripts text` or in an INI-level file: there the author has already
+  decided, or the file has no header. The editor does not know what the host will grant, which is why the title says
+  it.
 - It changes the text and nothing else. The editor analyses the scripts of the file as before and still runs none.
 
 What the server enforces and what it cannot:
@@ -142,13 +151,14 @@ A hint stands only where it tells something new:
   argument whose name contains the name of the parameter (`max_count` for `count`) still shows none;
 - the inferred type after a `let` without an annotation, unless the value shows it: `let n = 3`, `let p = Point { .. }`
   and `let m = Mode::Fast` show none, `let n = twice(3)` shows `: int`. A calculation shows its type only with operands
-  of one literal type and a result of that type, so `1 + 2L` and `5sec / 1t` have a hint. The setting `xini.inlayHints.types` switches it;
+  of one literal type and a result of that type, so `1 + 2L` and `5sec / 1t` have a hint. The setting
+  `xini.inlayHints.types` switches it;
 - a unit literal in the base unit of its type (`5minute` in `Ticks` shows `= 6000 t`), off unless
   `xini.inlayHints.units` is `true`.
 
-A call or a `let` with a syntax error shows none. A call shows no names when it has too few or too many arguments, or when
-its function is declared twice. The hints do not depend on `#scripts`, because the editor runs no script. No inlay hint
-shows a value read from a key.
+A call or a `let` with a syntax error shows none. A call shows no names when it has too few or too many arguments, or
+when its function is declared twice. The hints do not depend on `#scripts`, because the editor runs no script. No inlay
+hint shows a value read from a key.
 
 ### Hover and definition for the missing sites
 
@@ -221,8 +231,8 @@ relation, one step down, for every LSP client.
 ### Semantic-token deltas
 
 Deltas are not part of 0.2.0. When the framework serves `textDocument/semanticTokens/full/delta`, XINI needs no change
-of its own: the provider keeps producing full token lists, and the framework computes the delta. IntelliJ IDEA 2026.2
-asks for full lists only, so today the gain would be limited to VS Code.
+of its own: the provider keeps producing full token lists, and the framework computes the delta. IntelliJ IDEA asks
+for full lists only and gets no deltas; the gain is limited to VS Code.
 
 ### Syntax
 
@@ -230,7 +240,9 @@ None.
 
 ### Meaning
 
-None. Every feature reads the editor load; only an applied edit changes a file, and the user applies it.
+None. Every feature reads the editor load; only an applied edit changes a file, and the user applies it. Hover,
+definition, rename and inlay hints in a script answer whether or not the file requests `#scripts allow`: the editor
+analyses the scripts as it would for a run, and runs none.
 
 ### Java API
 
@@ -242,10 +254,11 @@ None.
 
 ### Language server
 
-As above. The server advertises `codeActionProvider` with the kinds `quickfix` and `source.fixAll`, `renameProvider` with
-`prepareProvider`, `inlayHintProvider` and the experimental capability of the overrides request. Code actions and hover
-are answered in less than 50 ms in a document of 5,000 lines once the load is warm; the overrides request has the same
-target when no file on disk has to be searched.
+As above. The server advertises `codeActionProvider` with the kinds `quickfix` and `source.fixAll`, `renameProvider`
+with `prepareProvider`, `inlayHintProvider` and the experimental capability of the overrides request. Code actions and
+hover are answered in less than 50 ms in a document of 5,000 lines once the load is warm; the overrides request has
+the same target when no file on disk has to be searched. A fix that needs a load of the changed text has the time
+bounds of [Code actions and quick fixes](#code-actions-and-quick-fixes) instead.
 
 ### Diagnostics
 
@@ -278,15 +291,14 @@ untouched: an INI-level file gets no quick fix that changes its level, and no re
 ## Conformance
 
 `tooling/quick-fix` (one case per fix: input, diagnostic code, expected edited file), `tooling/rename` (sites renamed
-across two files; a key over three layers; a key in an INI file, in an inactive branch or as a text refused; a collision
-refused), `tooling/inlay` (types, unit literals,
-parameter names), `tooling/hover-sites` and `tooling/definition-sites` (the sites of the
-table).
+across two files; a key over three layers; a key in an INI file, in an inactive branch or as a text refused; a
+collision refused), `tooling/inlay` (types, unit literals, parameter names), `tooling/hover-sites` and
+`tooling/definition-sites` (the sites of the table).
 
 - `quick-fix/scripts-allow`: the directive is written below `#xini`, the action is not preferred, and its title names
   the host.
-- `quick-fix/scripts-allow-not-offered`: none for `#scripts deny`, for `#scripts text`, for an INI-level file and for a
-  request of the kind `source.fixAll`.
+- `quick-fix/scripts-denied`, `quick-fix/scripts-as-text` and `quick-fix/scripts-in-ini`: no fix for `#scripts deny`,
+  for `#scripts text` and in an INI-level file. A language-server test covers a request of the kind `source.fixAll`.
 - `overrides/chain`: three files, seen from the lowest, the middle and the highest one.
 - `overrides/two-roots`: two files override the same base key and do not include each other.
 - `overrides/not-in-chain`: a `local` key, a branch not taken and a rejected override.
@@ -298,8 +310,8 @@ table).
 
 - **Raw-request hook.** Rejected for the reason of XIP-0035: the framework owns the protocol.
 - **Refuse to rename keys and sections.** The host's code reads them by name, and a rename that cannot see the host can
-  leave the application broken while the files look consistent. Rejected: a person who renames a key by hand has the same
-  problem and misses files as well. The answer names the risk instead.
+  leave the application broken while the files look consistent. Rejected: a person who renames a key by hand has the
+  same problem and misses files as well. The answer names the risk instead.
 - **Value inlay hints** (the effective value of an overridden key). Rejected: hover already shows the value.
 - **Overrides through a standard request.** `textDocument/implementation` has the right direction upwards only, and
   IntelliJ IDEA does not send it. The type hierarchy answers for one key at a time and calls keys types.
@@ -326,9 +338,10 @@ table).
 
 ## Open questions
 
-1. **Parameter-name hints.** Default: on for calls with two or more parameters; a setting `xini.inlayHints.*` could
-   switch each kind off.
+None. The questions of the draft are settled:
 
-Decided: IntelliJ IDEA sends a request of a language's own only through LSP4J classes, which it ships itself. One class
-of the plugin uses them for the overrides. The plugin bundles nothing and gets no dependency, and XINI itself still does
-not use LSP4J.
+- **Parameter-name hints.** On for calls with two or more parameters, in front of literals by default; the settings
+  `xini.inlayHints.*` switch each kind.
+- **A request of XINI's own in IntelliJ IDEA.** IntelliJ IDEA sends a request of a language's own only through LSP4J
+  classes, which it ships itself. One class of the plugin uses them for the overrides. The plugin bundles nothing and
+  gets no dependency, and XINI itself still does not use LSP4J.

@@ -694,6 +694,26 @@ public interface XiniLoader {
         Builder lenientOverrides(final boolean lenient);
 
         /**
+         * Makes {@code getString} refuse a key whose declared type is not {@code string}.
+         *
+         * <p>Without this option {@code getString} returns the text of any value that has one. With it,
+         * {@code getString} and {@code findString} of a configuration, a section or a snapshot refuse a key declared
+         * with a type annotation other than {@code string} or {@code string?}, and fail with {@code XINI5001}; a
+         * fallback does not replace a refused value. A key without a declared type is read as before, so the reads of
+         * an {@code INI}-level file never change. {@code lenient().getString}, binding, {@code get} with a class and
+         * the list and map accessors are not affected. The option cannot be taken back on one builder.
+         *
+         * @return this builder
+         * @throws UnsupportedOperationException if the implementation does not support the option
+         * @since 0.2.0
+         */
+        @NotNull
+        @Contract("-> this")
+        default Builder strictStrings() {
+            throw new UnsupportedOperationException("this loader builder does not support strictStrings()");
+        }
+
+        /**
          * Registers an application record for the quantities of one named type.
          *
          * <p>The record has exactly one component of type {@code byte}, {@code short}, {@code int}, {@code long} or
@@ -799,6 +819,33 @@ public interface XiniLoader {
         @NotNull
         @Contract("_ -> this")
         Builder unknownKeys(@NotNull final UnknownKeys handling);
+
+        /**
+         * Selects whether a load checks the documentation of its files.
+         *
+         * <p>The default is {@code false}: a load reads doc comments only as far as their placement, which is syntax,
+         * and reports none of {@code XINI0120} to {@code XINI0128}. With {@code true}, a load whose language checks
+         * report no error also checks the doc comments of every file at version {@code 1.1} or later: links, tags,
+         * examples, limits and secrets. Its warnings join the result, and documentation that repeats the value of a
+         * {@code secret} key fails the load with {@code XINI0127}. The check loads no example and runs nothing.
+         *
+         * <p>The builders of this library all implement the check. A builder from elsewhere that does not override it
+         * returns itself for {@code false} and refuses {@code true}, so that no load leaves out the check of secrets
+         * without a word.
+         *
+         * @param check whether to check the documentation
+         * @return this builder
+         * @throws UnsupportedOperationException if {@code check} is {@code true} and the builder cannot check
+         * @since 0.2.0
+         */
+        @NotNull
+        @Contract("_ -> this")
+        default Builder checkDocumentation(final boolean check) {
+            if (check) {
+                throw new UnsupportedOperationException("this builder cannot check documentation");
+            }
+            return this;
+        }
 
         /**
          * Builds an immutable loader from copied settings.

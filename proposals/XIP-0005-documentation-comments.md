@@ -229,7 +229,8 @@ its doc comment, in the order written.
   other than `#define` after it ("a directive takes no doc comment"); the end of the file or of a body; a line inside
   a multi-line list or map value ("an element of a value takes no doc comment; document the key that holds it"); a
   `///` before `#module` or another header line ("document the file with `//!`"). Each such line is an error at
-  version 1.0 as well, so no file that loads in 0.1.0 meets this code (a bare `///` line in a list is read by the parser and rejected by the load with `XINI1011`).
+  version 1.0 as well, so no file that loads in 0.1.0 meets this code (a bare `///` line in a list is read by the
+  parser and rejected by the load with `XINI1011`).
 - **One member per line.** A unit, a variant or a facet that has a doc comment stands alone on the line after it,
   with its trailing comma. A second member on that line is `XINI0102` with the help "put `{name}` on its own line
   after the doc comment". A doc comment never applies to one of several names without saying which.
@@ -437,7 +438,10 @@ pub type Port: u16 {
   it.
 - **A secret's value in a doc text is an error.** The documentation check compares every doc text of a load with the
   literal value, as written and as read, of every `secret` key of that load whose value has at least 4 Unicode scalar
-  values. A match is `XINI0127`, an error that no lint level lowers, labelled at the doc line. The message names the
+  values. The two are compared in their letters and digits of one case, and a match begins and ends at a word boundary
+  of the doc text, where a word is a run of letters and digits: blanks and separators inside a value change nothing,
+  and the value `test` is not found in `latest`, nor `1_234` in `12345`. A match is `XINI0127`, an error that no lint
+  level lowers, labelled at the doc line. The message names the
   key's path, never the value, and the excerpt shows the matched characters as `***`. Shorter values are not compared:
   a secret `on` would match every doc that says "on". A computed value is not compared; the file does not hold it.
 - **The generated site and the Java views mask.** They show no doc text that repeats a secret value, whether or not the
@@ -493,6 +497,21 @@ the lint is enabled, reports missing docs.
 - every unit, variant, facet, field and method of a `pub` member without one.
 
 Keys and sections are not reported: a module is not required to document every key it sets.
+
+**What the check does today.** The check is built in steps, and this one covers the text of the comments:
+
+- `xini check` runs it on every file it checks, and a host load runs it when it asks with `checkDocumentation(true)`.
+  It runs after the language checks and only when they report no error, since a load with errors has no model that
+  links could resolve against. The language server does not run it yet.
+- Tags, example options, the `#xini` marker of an example, the limits and secret values are checked as above.
+  Examples are not loaded yet, so `XINI0125` reports only an example without a marker.
+- A link resolves when it names a key, a section or a module of the load: `[server.port]`, `[key@server.port]`,
+  `[module@app.db]`. A dotted target that names none of them is `XINI0120`, and one that names more than one is
+  `XINI0121`. A link to a member of script code, such as `[Ticks]` or `[xini.units::Ratio]`, is not resolved yet and
+  reports nothing, so `XINI0122` is not raised.
+- `XINI0103` is not reported yet. `-A` and `-D` of `xini check` lower or raise the lints that the check reports, but
+  no option or attribute turns on a lint that is allowed by default: `-W missing-docs` has no effect yet, and
+  `XINI0128` is not reported.
 
 ### Java API
 
@@ -721,11 +740,11 @@ maintainer's approval of the row:
 | `XINI0121` | lint `ambiguous-doc-link`, warn | `{target}` names {kinds} | "write `{kind}@{target}`" for each kind |
 | `XINI0122` | lint `private-doc-link`, warn | the doc of `pub` member `{member}` links to `{target}`, which other files cannot see | "make `{target}` `pub`, or remove the link" |
 | `XINI0123` | lint `unknown-doc-tag`, warn | unknown tag `@{tag}`; or: unknown example option `{option}` | "did you mean `@{close}`?"; for `@type`, `@unit`, `@default`, `@deprecated`, `@example` the place the fact lives (see Tags); the options `ignore` and `fails=XINInnnn` |
-| `XINI0124` | lint `invalid-doc-tag`, warn | `@{tag}` {detail} | per detail: "`{name}` is no parameter of `{target}`", "given twice", "`{target}` has no return type", "applies to {kinds}", "`{code}` is no XINI code", "at most 64 characters", "has no name", "the address is an `https` or `http` URL in angle brackets", "an example stands in the description, before the first tag" |
+| `XINI0124` | lint `invalid-doc-tag`, warn | `@{tag}` {detail} | the detail is one of "`{name}` is no parameter of `{target}`", "is given twice", "names `{name}` twice", "`{target}` has no return type", "applies to {kinds}", "`{code}` is no XINI code", "names no code", "holds at most 64 characters", "has no name", "gives its address as an `https` or `http` URL in angle brackets", "names one person twice", "holds an example"; for the last the help "an example stands in the description, before the first tag" |
 | `XINI0125` | lint `broken-doc-example`, warn | example {n} of `{target}` {detail} | per detail: "does not load" with its diagnostics as notes; "loads, but `fails={code}` expects an error"; "fails with {codes}, not {code}"; "an example is a file; begin it with `#xini 1.1`" |
 | `XINI0126` | warning | the documentation of `{target}` exceeds {limit} | "split the text, or move examples to the module's file doc" |
 | `XINI0127` | error | the documentation contains the value of secret key `{path}` | "remove the value; documentation shows a secret as `***`" |
-| `XINI0128` | lint `missing-docs`, allow | `{member}` has no documentation; or: module `{module}` has no file doc | "add `///` lines before it"; for a module: "add `//!` lines to the header" |
+| `XINI0128` | lint `missing-docs`, allow | `{member}` has no documentation, for a module its name | "add `///` lines before it"; for a module: "add `//!` lines to the header" |
 | `XINI7170` | error | documentation was not written: {n} errors | "run `xini check` on the files named above" |
 | `XINI7171` | warning | `{file}` is read at INI level and has no documentation | "convert it with `xini migrate {file}`" |
 | `XINI7172` | error | `{dir}` was not written by `xini doc` | "choose an empty directory, or one an earlier `xini doc` wrote" |

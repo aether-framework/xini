@@ -67,12 +67,6 @@ final class ExpressionRules extends ParserBase<XiniKind> {
     static final int POSTFIX_LEVEL = 13;
 
     /**
-     * Repair guidance for names whose spelling is reserved by script syntax.
-     */
-    private static final String QUOTED_SEGMENT_HELP =
-            "a key named like a reserved word is written as a quoted segment";
-
-    /**
      * Highest precedence used by prefix operators.
      */
     static final int PREFIX_LEVEL = 12;
@@ -1537,7 +1531,7 @@ final class ExpressionRules extends ParserBase<XiniKind> {
         if (!accepted) {
             final Marker error = receiver.precede();
             this.bump();
-            this.context.expected("a name", reserved ? QUOTED_SEGMENT_HELP : null);
+            this.context.expected("a name", reserved ? this.quotedSegmentHelp(name) : null);
             return new PostfixResult(this.complete(error, XiniKind.ERROR), false, false);
         }
 
@@ -1862,6 +1856,21 @@ final class ExpressionRules extends ParserBase<XiniKind> {
     }
 
     /**
+     * Returns repair guidance for a keyword that stands where a field name follows a dot.
+     *
+     * <p>A path such as {@code self.type} is answered with {@code write self."type"}; a receiver that is not a plain
+     * dotted path gets the general guidance.
+     *
+     * @param name raw index of the keyword
+     * @return quoted-segment guidance
+     */
+    @NotNull
+    private String quotedSegmentHelp(final int name) {
+        final String quoted = this.context.quotedSegment(name, this.parser().tokens().text(name).toString());
+        return quoted != null ? quoted : ScriptContext.GENERAL_QUOTED_SEGMENT_HELP;
+    }
+
+    /**
      * Returns repair guidance when a rejected name token is a reserved word.
      *
      * @param kind rejected name-token kind
@@ -1869,7 +1878,7 @@ final class ExpressionRules extends ParserBase<XiniKind> {
      */
     @Nullable
     private String reservedNameHelp(@NotNull final XiniKind kind) {
-        return XiniKindSets.SCRIPT_KEYWORDS.contains(kind.kind()) ? QUOTED_SEGMENT_HELP : null;
+        return XiniKindSets.SCRIPT_KEYWORDS.contains(kind.kind()) ? ScriptContext.GENERAL_QUOTED_SEGMENT_HELP : null;
     }
 
     /**

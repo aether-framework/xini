@@ -95,7 +95,7 @@ public final class ValueExamples {
     }
 
     /**
-     * Demonstrates exhaustive dispatch over the sealed value set.
+     * Demonstrates dispatch over the sealed value set, which later minor releases may extend.
      *
      * @param value the value to describe
      * @return a kind-specific description
@@ -122,6 +122,7 @@ public final class ValueExamples {
             case XiniValue.Typed item -> item.value();
             case XiniValue.Script item -> item.text();
             case XiniValue.Secret item -> item.text();
+            default -> value.text();
         };
         // @end
         // @formatter:on

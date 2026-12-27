@@ -1,0 +1,35 @@
+#xini 1.1
+#module xini.units
+//! Masses, from micrograms to tonnes.
+//!
+//! @author Erik Pförtner
+
+/// A mass, such as the weight of a parcel, the load of a shelf or the dose of an ingredient.
+///
+/// Every value is a whole number of micrograms. The base type is [long], which reaches a little over 9 million tonnes.
+/// A mass can be negative.
+///
+/// The pound is exact, 453.59237 grams. There is no ounce, because one ounce is no whole number of micrograms.
+///
+/// ```
+/// #xini 1.1
+/// #include 'xini:units'
+///
+/// [shipping]
+/// max_parcel: xini.units::Mass = 31.5kg
+/// letter_limit: xini.units::Mass = 500g
+/// ```
+pub unit Mass {
+    /// One microgram, the base unit.
+    ug = 1,
+    /// One milligram, 1,000 micrograms.
+    mg = 1000ug,
+    /// One gram, 1,000 milligrams.
+    g = 1000mg,
+    /// One kilogram, 1,000 grams.
+    kg = 1000g,
+    /// One tonne, 1,000 kilograms.
+    t = 1000kg,
+    /// One pound, exactly 453.59237 grams.
+    lb = 453592370ug
+}

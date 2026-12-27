@@ -2341,8 +2341,11 @@ public abstract class ReadView implements XiniSection, SchemaTarget {
         final PublishedState state = this.state();
         final XiniPath absolute = this.base.resolve(path);
         final EntryRead located = this.evaluated(state, this.locate(state, path, absolute), operation);
-        return finish(state, located, this.base, absolute, path, operation,
-                TypedReads.read(located, target, TypedReads.Shape.SCALAR, lenient), required);
+        ReadOutcome<T> outcome = TypedReads.read(located, target, TypedReads.Shape.SCALAR, lenient);
+        if (state.strictStrings() && ("getString".equals(operation) || "findString".equals(operation))) {
+            outcome = TypedReads.declaredStringOnly(located, outcome);
+        }
+        return finish(state, located, this.base, absolute, path, operation, outcome, required);
     }
 
     /**

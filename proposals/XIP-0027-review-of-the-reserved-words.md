@@ -6,7 +6,7 @@
 | Title | Review of the reserved words |
 | Project | Samurai |
 | Author | Erik Pförtner |
-| Status | Draft |
+| Status | Accepted |
 | Target | 0.2.0 |
 | Language level | `#xini 1.1` |
 | Created | 2026-12-17 |
@@ -114,10 +114,14 @@ guiding word at the same time; nothing changes for it here.
 
 ### The help after `.`
 
-When a word that is not a valid name follows `.` in a path that starts at `self`, `super`, `root` or a module path,
-the error gains the help "write the quoted segment `self."on"`", with the path as written. This applies to all three
-classes, `self.type` included. The help is added in every language version, because it only explains an error that
-already exists.
+When a word that is not a valid name follows `.` at the end of a plain dotted path, the error gains the help
+`write self."on"`, with the path as written. The parser does not know yet whether the path starts at a key or at a
+local, so every receiver made of plain words joined by dots gets the help. A receiver with a quoted or computed
+segment, a number, `true` or `false`, or a path written with `::` gets the general help "write a different name, or a
+quoted segment for a key". This applies to all three
+classes, `self.type` included: a core word keeps `XINI2100`, a reserved word `XINI2105`, and a guiding word keeps its
+own help and gains this one as a second. The help is added in every language version, because it only explains an
+error that already exists.
 
 Field names of user structs are not affected: `struct P { on: int }` stays `XINI2105`. A struct field is a script
 name, not a key, and its author can choose another one.
@@ -178,8 +182,6 @@ Code and the lexer of the IntelliJ plugin read the word lists of the version a f
 
 ### Diagnostics
 
-The number is provisional; another proposal may take it first.
-
 | Code | Severity | Message | Help |
 |---|---|---|---|
 | `XINI0242` | error | `{name}` is not a XINI directive | per directive, as in the table above |
@@ -226,12 +228,13 @@ notes list. `INI-1` is untouched: an INI-level file has no scripts and no direct
 |---|---|
 | `script/parsing/reserved-words.diagnostics.corpus` | changed rows as listed under Compatibility |
 | `script/parsing/guiding-words` | `async`, `await`, `try`, `catch`, `throw`, `yield` as a name are `XINI2106` with their helps, in `#xini 1` and `#xini 1.1` |
-| `script/parsing/reserved-claimed` | each claimed word stays `XINI2105` |
+| `script/parsing/reserved-words.diagnostics.corpus` | each claimed word, and `priv`, `crate` and `static`, stays `XINI2105` in `#xini 1` |
 | `script/access/quoted-segment-help` | `self.on`, `self.type`, `self.class` give their code plus the help naming `self."on"` |
 | `script/access/quoted-segment` | `self."on"` and `root.relay."type"` read the keys |
 | `preprocess/elifdef` | `#elifdef` and `#elifndef` select the right branch at 1.1; in a `#xini 1` file they are `XINI0221` with the version help |
 | `header/catalogue/reserved-help-pragma`, `reserved-help-once` | changed to `XINI0242` with the unchanged help |
-| `script/parsing/as-cast` | `1 as long` stays `XINI2107`; `use a::B as C;` loads |
+| `script/parsing/special-forms.diagnostics.corpus` (`as-cast`) | `1 as long` stays `XINI2107` |
+| `script/quantity/types/files/use-renamed` | `use app.game::Ticks as GT;` loads |
 
 ## Alternatives
 
@@ -264,13 +267,12 @@ notes list. `INI-1` is untouched: an INI-level file has no scripts and no direct
 
 ## Open questions
 
-1. **`try` for a `try` block.** Rust's unstable `try { ... }` block collects `?` inside an expression. Default:
-   guiding; a later proposal may claim it, which the rule allows (a guiding word gains a meaning only through a
-   proposal).
-2. **Any word after `.`** Default: no; the help points to the quoted segment. Revisit if users ask.
-3. **`on` as a contextual word.** XIP-0022 claims `on` for `on change` and makes it contextual, as recommended here,
-   because `on` is a common key name. Default: follow XIP-0022.
-4. **`yield` for generators later.** XIP-0019 rejects generators. Default: guiding; a later proposal that wants
-   generators may claim it, as the rule allows.
-5. **Code number.** Default: `XINI0242`; a number taken when this is built moves to the next free one of the
-   directive block.
+None. The questions of the draft are settled:
+
+- **`try` for a `try` block.** Guiding; a later proposal may claim it, which the rule allows (a guiding word gains a
+  meaning only through a proposal).
+- **Any word after `.`** No; the help points to the quoted segment. Revisit if users ask.
+- **`on` as a contextual word.** Follow XIP-0022, which claims `on` for `on change` and makes it contextual, because
+  `on` is a common key name.
+- **`yield` for generators later.** Guiding; a later proposal that wants generators may claim it, as the rule allows.
+- **Code number.** `XINI0242`.

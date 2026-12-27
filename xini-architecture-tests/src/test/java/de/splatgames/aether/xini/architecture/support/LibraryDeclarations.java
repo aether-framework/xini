@@ -38,6 +38,8 @@ import de.splatgames.aether.xini.syntax.view.script.declaration.ParamListView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.ParamView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.ScriptItemView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.TypeAliasDeclView;
+import de.splatgames.aether.xini.syntax.view.unit.UnitDeclarationView;
+import de.splatgames.aether.xini.syntax.view.unit.UnitEntryView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.TypeParamListView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.TypeParamListView.TypeParam;
 import de.splatgames.aether.xini.syntax.view.script.declaration.VariantView;
@@ -69,6 +71,12 @@ import java.util.stream.Collectors;
  * @since 0.2.0
  */
 public final class LibraryDeclarations {
+
+    /**
+     * Modules whose declarations have their bodies in Java. They are always loaded, and their rows form the signature
+     * table; every other module is written in XINI and reached by an include.
+     */
+    public static final Set<String> INTRINSIC_MODULES = Set.of("prelude", "clock", "env", "random");
 
     /**
      * Module whose names need no path.
@@ -148,8 +156,13 @@ public final class LibraryDeclarations {
             return;
         }
         for (final SyntaxNode child : root.syntax().children()) {
+            if (UnitDeclarationView.TYPE.accepts(child.kind()) && !this.intrinsicModule()) {
+                this.quantity(new UnitDeclarationView(child));
+                continue;
+            }
             if (!ScriptBlockView.TYPE.accepts(child.kind())) {
-                throw this.refused(child, "a library file holds only script blocks");
+                throw this.refused(child, "a library file holds only script blocks, and unit declarations outside the "
+                        + "intrinsic modules");
             }
             final ItemBlockBodyView body = ItemBlockBodyView.find(new ScriptBlockView(child));
             if (body != null) {
@@ -179,7 +192,13 @@ public final class LibraryDeclarations {
      * @param function the declaration
      */
     private void function(@NotNull final FnDeclView function) {
-        this.requireNoBody(function);
+        final boolean intrinsic = function.libraryAttributes().stream().map(LibraryAttributeView::nameToken)
+                .anyMatch(token -> token != null && "intrinsic".equals(token.text()));
+        if (intrinsic || this.intrinsicModule()) {
+            this.requireNoBody(function);
+        } else if (function.block() == null && function.expression() == null) {
+            throw this.refused(function.syntax(), "a function of a module that is written in XINI has a body");
+        }
         final SyntaxToken name = this.name(function.nameToken(), function.syntax());
         final ParamListView parameters = function.parameters();
         if (parameters != null && parameters.selfToken() != null) {
@@ -209,6 +228,35 @@ public final class LibraryDeclarations {
         }
         this.add(name.text(), Kind.ALIAS, name.text() + " = " + this.render(named), type.syntax(), name, minor,
                 type.libraryAttributes());
+    }
+
+    /**
+     * Reads a quantity type and its units.
+     *
+     * <p>The type has the version of its module; a unit has the version of its type.
+     *
+     * @param type the declaration
+     */
+    private void quantity(@NotNull final UnitDeclarationView type) {
+        final SyntaxToken name = this.name(type.nameToken(), type.syntax());
+        if (!type.isWellFormed() || !type.isPublic()) {
+            throw this.refused(type.syntax(), "a quantity type of the library is public and well formed");
+        }
+        this.add(name.text(), Kind.QUANTITY, name.text(), type.syntax(), name, 0, List.of());
+        for (final UnitEntryView entry : type.entries()) {
+            final SyntaxToken unit = this.name(entry.nameToken(), entry.syntax());
+            final String id = name.text() + '.' + unit.text();
+            this.add(id, Kind.UNIT, id + " = " + entry.factor(), entry.syntax(), unit, 0, List.of());
+        }
+    }
+
+    /**
+     * Tells whether the part being read belongs to a module whose declarations have their bodies in Java.
+     *
+     * @return whether the module is intrinsic
+     */
+    private boolean intrinsicModule() {
+        return INTRINSIC_MODULES.contains(this.part.module());
     }
 
     /**
@@ -403,7 +451,7 @@ public final class LibraryDeclarations {
                      @NotNull final List<LibraryAttributeView> attributes) {
         final int end = syntax.range().end();
         final char last = this.part.text().charAt(end - 1);
-        if (last != ';' && last != '}') {
+        if (kind != Kind.UNIT && last != ';' && last != '}') {
             throw this.refused(syntax, "a declaration ends in `;` or `}`");
         }
         final boolean intrinsic = attributes.stream().map(LibraryAttributeView::nameToken)
@@ -523,7 +571,7 @@ public final class LibraryDeclarations {
      */
     public enum Kind {
         /**
-         * A free function of the prelude or of a capability.
+         * A free function of the prelude, of a capability or of a module that is written in XINI.
          */
         FUNCTION,
         /**
@@ -549,7 +597,15 @@ public final class LibraryDeclarations {
         /**
          * A variant of an enum.
          */
-        VARIANT
+        VARIANT,
+        /**
+         * A quantity type, declared with {@code unit} at the top of a part.
+         */
+        QUANTITY,
+        /**
+         * A unit of a quantity type, such as {@code Length.km}.
+         */
+        UNIT
     }
 
     /**

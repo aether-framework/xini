@@ -277,6 +277,12 @@ change what is marked experimental; each such change is listed here with the ste
   that documentation comments need `#xini 1.1`.
 - A `///` line that documents nothing is the error `XINI0100`, a `//!` line below the header, behind a `///` line or
   inside an `#if` is `XINI0101`, and a `///` line above two unit members on one line is `XINI0102`.
+- `xini check` checks documentation comments, and a host does so with `XiniLoader.Builder.checkDocumentation(true)`;
+  an ordinary load does not. It warns about an unknown tag such as `@returns` (`XINI0123`), a tag given twice or in the
+  wrong place (`XINI0124`), an example that does not begin with `#xini` (`XINI0125`), a link such as `[server.prot]`
+  that names no key, section or module (`XINI0120`) or names more than one (`XINI0121`), and documentation beyond its
+  limits (`XINI0126`). Documentation that repeats the value of a `secret` key is the error `XINI0127`. Links to script
+  items are not checked yet, and examples are not loaded yet.
 - The formatter indents documentation lines like the line they describe. When an edit through the Java API removes a key, its
   `///` lines go with it, whatever the comment policy says. The formatter leaves a unit list with a misplaced `///` line
   as it is.
@@ -285,6 +291,11 @@ change what is marked experimental; each such change is listed here with the ste
   gets the new warning `XINI1306`, also across files and in files of every version: the keys of the section stay
   readable in every export. Write `secret [db]` to mask them too. A build with `--werror` can fail because of it;
   `-A secret-key-section` switches it off.
+- The standard library has two modules written in XINI: `xini:units` with the quantity types `Length`, `Mass`,
+  `DataRate`, `ByteRate` and `Ratio`, and `xini:checks` with the functions `unprivileged`, `distinct_ports`,
+  `ordered` and `non_empty` for `check` entries. Their numbers are `int`, so a key of another integer type is passed
+  as `self.port.to<int>()`. Every type, unit and function is documented. A file cannot include
+  them yet: `#include 'xini:units'` stays the error `XINI1417` until library includes arrive.
 
 📜 **Scripts**
 
@@ -365,6 +376,22 @@ change what is marked experimental; each such change is listed here with the ste
   `BuiltInType` names a built-in type that the script writes without its path, which the written file must not hide
   with a unit of the same name. `CheckType.isPrimitiveName` and `CheckType.name(Function, Predicate)` are experimental.
   
+☕ **The Java API**
+
+- `get(path, new XiniTypeToken<List<List<Integer>>>() {})` and `find` read nested lists and maps, with an outer
+  `Optional` for a key that may be absent. A mismatch names the element, such as `matrix[1][0]`, and a type that cannot
+  be read, such as a wildcard, is refused when the token is made. Records bind nested `List` and `Map` components too.
+- A `size` binds to a `long` or `Long` component, and to the elements of a `List<Long>` or `Map<String, Long>`, nested
+  ones too, in bytes, as `getSize` reads it. A `long` inside the list or map of a `XiniTypeToken` reads a `size` in the
+  same way; a single value, such as `getLong`, does not. A `duration` still needs a `Duration` component.
+- `BindOptions.defaults().relaxedEnums()` binds `very-fast` and `Very_Fast` to `VERY_FAST`, as `lenient().getEnum`
+  reads them. Without it, the error of such a binding now names this option instead of `lenient()`.
+- `XiniSchema.scope("app")` checks only the keys below `app`, so `UnknownKeys.WARN` no longer reports the sections of
+  a shared file that other parts of the application own.
+- `Xini.loader().strictStrings()` makes `getString` and `findString` refuse a key declared with another type than
+  `string`, such as `port: int`, with `XINI5001`. Undeclared text and `lenient().getString` are read as before. It is
+  off unless you switch it on.
+
 ### 🐛 Fixed
 
 - On Windows a rename in the editor missed the keys in a file behind an `#include` inside an inactive `#if` block,
@@ -414,6 +441,10 @@ change what is marked experimental; each such change is listed here with the ste
 
 ### 🔄 Changed
 
+- Stable API is now held to its word: every build of a pull request and of a release compares each published module
+  with the last release, 0.1.1, and fails on a binary or source incompatible change of API that is not marked
+  experimental or internal. Code that uses only stable API of 0.1.1 compiles and links against 0.2.0 unchanged.
+- A minor release can add permitted subtypes to `XiniValue`, so a `switch` over a value needs a `default` branch.
 - The messages you meet most often name your mistake in plain words, in the editors and on the command line:
   "`cuont` is not defined", "`8080` is a string, but `port` needs `int`", "variable `x` is never used", "`x` cannot be
   changed: it is declared without `mut`", "missing `:` or `=` before the key". No code changed. Code that compares
@@ -458,6 +489,14 @@ change what is marked experimental; each such change is listed here with the ste
   title, text and address.
 - An expression inside a text whose bracket or quote is missing, as in `"\{name"`, is an error in a conditional branch
   that is left out too, like every other unclosed bracket.
+- The script words `async`, `await`, `try`, `catch`, `throw` and `yield` are no longer "reserved for a later version"
+  (`XINI2105`): they are `XINI2106`, and the help says what to write instead, such as "errors are values: `?` passes
+  an `Err` on, `match` handles it" for `try`. The words stay errors in every language version. Code that matches
+  `XINI2105` for them sees `XINI2106`.
+- A word that is not a name behind a dot, as in `self.type` or `self.class`, is answered with the quoted segment that
+  reads a key of that name, `write self."type"`, for keywords and the words above as well, not only for reserved words.
+- `#pragma` and `#once` are reported as `XINI0242` "`#pragma` is not a XINI directive" instead of `XINI0221`, with the
+  same help: every file is loaded once per load graph, so no guard is needed.
 - An attribute written `#[...]` or `#![...]` inside a script is reported as a reserved attribute (`XINI0052`) over the
   whole attribute, like outside a script, and no longer as a number sign (`XINI2004`). The item behind it is read
   normally, so no follow-up errors appear. A single `#` in a script is still `XINI2004`.

@@ -85,6 +85,8 @@ class CheckSecretTest {
         fixtures.put("script.xini", "#xini 1\n#scripts allow\nsecret k = ${ \"" + MARKER + "\" + 1 }\n");
         fixtures.put("typed.xini", "#xini 1\n#scripts allow\nsecret k: int = ${ \"" + MARKER + "\" }\n");
         fixtures.put("doc.xini", "#xini 1.1\n/// pw " + MARKER + "\n\nsecret token = " + MARKER + "\n");
+        fixtures.put("repeated.xini",
+                "#xini 1.1\n#scripts allow\n/// pw " + MARKER + "\nsecret token = \"" + MARKER + "\"\na = ${ 1 }\n");
         for (final Map.Entry<String, String> fixture : fixtures.entrySet()) {
             Files.writeString(directory.resolve(fixture.getKey()), fixture.getValue());
         }
@@ -105,11 +107,14 @@ class CheckSecretTest {
                 final CliRun run = CliRun.run(directory, args.toArray(String[]::new));
                 final String written = Files.exists(report) ? Files.readString(report) : "";
                 assertSecretAbsent(name + " " + form, run.out() + "\n" + run.err() + "\n" + written);
+                if (name.equals("repeated.xini") && (form.contains("json") || form.contains("sarif"))) {
+                    assertThat(run.out() + run.err() + written).as(name + " " + form).contains("XINI0127");
+                }
                 checked.add(name + " " + form + " " + run.status());
             }
         }
         // The script fixtures only warn that their scripts will not run; the warning's line holds the secret.
-        assertThat(checked).hasSize(9 * FORMS.size()).allMatch(entry -> !entry.endsWith(" 0")
+        assertThat(checked).hasSize(10 * FORMS.size()).allMatch(entry -> !entry.endsWith(" 0")
                 || entry.contains("--print-plan") || entry.startsWith("script.xini ")
                 || entry.startsWith("typed.xini "));
     }

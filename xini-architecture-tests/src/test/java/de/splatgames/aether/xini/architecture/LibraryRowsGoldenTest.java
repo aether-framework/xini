@@ -136,7 +136,9 @@ class LibraryRowsGoldenTest {
     @DisplayName("the generated rows equal the declarations")
     void generatedRowsAreCurrent() {
         final Repository repository = Repository.current();
-        final List<Declared> declared = LibraryDeclarations.read(LibrarySources.read(repository));
+        // Only the intrinsic modules are always loaded; a module written in XINI is reached by an include.
+        final List<Declared> declared = LibraryDeclarations.read(LibrarySources.read(repository)).stream()
+                .filter(each -> LibraryDeclarations.INTRINSIC_MODULES.contains(each.part().module())).toList();
         assertThat(declared).as("declarations below " + LibrarySources.DIRECTORY).isNotEmpty();
         final String source = HEAD + rows(declared) + TAIL;
         try {
@@ -173,7 +175,9 @@ class LibraryRowsGoldenTest {
         assertThat(declared).extracting(Declared::kind).contains(Kind.TYPE, Kind.ALIAS, Kind.ENUM, Kind.VARIANT);
         for (final Declared one : declared) {
             for (final Declared two : declared) {
-                final boolean nested = two.kind() == Kind.VARIANT || one.kind() == Kind.VARIANT;
+                // a variant lies inside its enum and a unit inside its quantity type
+                final boolean nested = two.kind() == Kind.VARIANT || one.kind() == Kind.VARIANT
+                        || two.kind() == Kind.UNIT || one.kind() == Kind.UNIT;
                 if (one != two && one.part() == two.part() && !nested) {
                     assertThat(one.range().start() >= two.range().end() || two.range().start() >= one.range().end())
                             .as(one.id() + " and " + two.id()).isTrue();
@@ -290,6 +294,8 @@ class LibraryRowsGoldenTest {
             case ALIAS -> "alias";
             case ENUM -> "enum";
             case VARIANT -> "variant";
+            case QUANTITY, UNIT -> throw new AssertionError(declaration.id() + " belongs to a module that is written "
+                    + "in XINI and has no row");
         };
     }
 

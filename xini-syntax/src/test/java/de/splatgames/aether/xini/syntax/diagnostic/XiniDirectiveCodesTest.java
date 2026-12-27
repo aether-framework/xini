@@ -51,15 +51,16 @@ final class XiniDirectiveCodesTest {
         assertAll(
                 () -> assertThat(XiniDirectiveCodes.values()).extracting(XiniDirectiveCodes::id)
                         .containsExactly("XINI0210", "XINI0211", "XINI0212", "XINI0220", "XINI0221", "XINI0230",
-                                "XINI0240"),
+                                "XINI0240", "XINI0242"),
                 () -> assertThat(XiniDirectiveCodes.values()).extracting(XiniDirectiveCodes::defaultSeverity)
                         .containsExactly(Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.ERROR,
-                                Severity.ERROR, Severity.WARNING, Severity.ERROR),
+                                Severity.ERROR, Severity.WARNING, Severity.ERROR, Severity.ERROR),
                 () -> assertThat(XiniDirectiveCodes.values()).extracting(XiniDirectiveCodes::summary)
                         .containsExactly("header directive in the body",
                                 "unconditional directive in a conditional group", "directive given twice",
                                 "malformed directive", "reserved directive name",
-                                "comment that looks like a directive", "unknown script mode"),
+                                "comment that looks like a directive", "unknown script mode",
+                                "directive that XINI does not have"),
                 () -> assertThat(XiniDirectiveCodes.values())
                         .allSatisfy(code -> assertThat(code).hasToString(code.id())),
                 () -> assertThat(XiniDirectiveCodes.DIRECTIVE_NEAR_MISS.lint().name()).isEqualTo("directive-near-miss"),
@@ -68,6 +69,8 @@ final class XiniDirectiveCodesTest {
                 () -> assertThat(XiniDirectiveCodes.MISPLACED_DIRECTIVE.message(Arg.code("name", "#include"))
                         .toPlainString())
                         .isEqualTo("`#include` must stand in the header, before the first section or key"),
+                () -> assertThat(XiniDirectiveCodes.NOT_A_XINI_DIRECTIVE.message(Arg.code("name", "#pragma"))
+                        .toPlainString()).isEqualTo("`#pragma` is not a XINI directive"),
                 () -> assertThat(XiniDirectiveCodes.DIRECTIVE_IN_GROUP.message(Arg.code("name", "#module"))
                         .toPlainString()).isEqualTo("`#module` must not stand inside a conditional group"),
                 () -> assertThat(XiniDirectiveCodes.REPEATED_DIRECTIVE.message(Arg.code("name", "#module"))
@@ -99,6 +102,8 @@ final class XiniDirectiveCodesTest {
                 () -> assertThat(XiniCodeSpace.SPACE.explanation(XiniDirectiveCodes.MALFORMED_DIRECTIVE))
                         .contains("```text\n#include base.xini\n```"),
                 () -> assertThat(XiniCodeSpace.SPACE.explanation(XiniDirectiveCodes.RESERVED_DIRECTIVE))
+                        .contains("```text\n#strict\n```"),
+                () -> assertThat(XiniCodeSpace.SPACE.explanation(XiniDirectiveCodes.NOT_A_XINI_DIRECTIVE))
                         .contains("```text\n#pragma once\n```"),
                 () -> assertThat(XiniCodeSpace.SPACE.explanation(XiniDirectiveCodes.DIRECTIVE_NEAR_MISS))
                         .contains("```text\n#includes 'base.xini'\n```"),

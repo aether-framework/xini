@@ -359,6 +359,9 @@ public final class SchemaCheck {
             if (index % CANCELLATION_INTERVAL == 0) {
                 cancellation.checkCancelled();
             }
+            if (!inScope(schema.scopePrefixes(), listing.relativePaths().get(index))) {
+                continue;
+            }
             final XiniPath path = view.base().resolve(listing.relativePaths().get(index));
             if (claimed(path, view.base(), declared, sectionClaims, open)) {
                 continue;
@@ -373,6 +376,25 @@ public final class SchemaCheck {
             final ResolvedEntry entry = Objects.requireNonNull(listing.reads().get(index).entry(), "listed entry");
             result.add(SchemaFailures.unknown(entry, path, suggestion, handling == UnknownKeys.ERROR));
         }
+    }
+
+    /**
+     * Reports whether a relative path lies strictly below one scope prefix; a schema without a scope checks every path.
+     *
+     * @param scope scope prefixes, empty for none
+     * @param path relative listed path
+     * @return whether the path is checked
+     */
+    private static boolean inScope(@NotNull final List<XiniPath> scope, @NotNull final XiniPath path) {
+        if (scope.isEmpty()) {
+            return true;
+        }
+        for (final XiniPath prefix : scope) {
+            if (path.length() > prefix.length() && path.startsWith(prefix)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

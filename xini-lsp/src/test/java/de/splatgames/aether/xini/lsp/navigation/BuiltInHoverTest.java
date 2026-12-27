@@ -29,6 +29,7 @@ import de.splatgames.aether.xini.lsp.internal.LibraryDocuments;
 import de.splatgames.aether.xini.model.library.LibraryDoc;
 import de.splatgames.aether.xini.model.library.LibraryPart;
 import de.splatgames.aether.xini.model.library.LibraryTexts;
+import de.splatgames.aether.xini.script.type.BuiltinDeclaration;
 import de.splatgames.aether.xini.script.type.BuiltinSignature;
 import de.splatgames.aether.xini.script.type.BuiltinSignatures;
 import org.jetbrains.annotations.NotNull;
@@ -39,6 +40,7 @@ import org.junit.jupiter.api.Timeout;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -169,6 +171,22 @@ final class BuiltInHoverTest {
     }
 
     @Test
+    @DisplayName("a bare name of a module written in XINI is not the library module of the same name")
+    void bareWrittenModuleNameShowsNoLibraryPage() {
+        for (final String module : List.of("checks", "units")) {
+            for (final String script : List.of("a = ${ " + module + "::unprivileged(80) }",
+                    "script { extern " + module + "; }")) {
+                final String text = "#xini 1.1\n#scripts allow\n" + script + "\n";
+                try (XiniAnalysis fixture = open(text)) {
+                    final Hover hover = hover(fixture, text.indexOf(module) + 1);
+                    assertThat(hover == null ? "" : hover.contents().value()).as(script)
+                            .doesNotContain("#module xini." + module);
+                }
+            }
+        }
+    }
+
+    @Test
     @DisplayName("a key whose value a script computes says so")
     void keyOfAScript() {
         final String text = "#xini 1\n#scripts allow\na = ${ max(1, 2) }\n";
@@ -177,6 +195,23 @@ final class BuiltInHoverTest {
             assertThat(hover).isNotNull();
             assertThat(hover.contents().kind()).isEqualTo(MarkupKind.MARKDOWN);
             assertThat(hover.contents().value()).contains("\n**Value:** computed by a script\n");
+        }
+    }
+
+    @Test
+    @DisplayName("cutting a declaration to its signature changes no head of an intrinsic of the library")
+    void signatureKeepsEveryShippedHead() {
+        final List<BuiltinDeclaration> declarations = new ArrayList<>();
+        BuiltinSignatures.standard().all().forEach(signature -> declarations.add(signature.declaration()));
+        BuiltinSignatures.standard().preludeNames().stream()
+                .map(name -> BuiltinSignatures.standard().typeDeclaration(name)).filter(Objects::nonNull)
+                .forEach(declarations::add);
+        assertThat(declarations).hasSizeGreaterThan(100);
+        for (final BuiltinDeclaration declaration : declarations) {
+            final LibraryPart part = LibraryTexts.find(declaration.source());
+            assertThat(part).isNotNull();
+            final String head = LibraryDoc.head(part.text(), declaration.range());
+            assertThat(SourceLibrary.signature(head)).isEqualTo(head);
         }
     }
 

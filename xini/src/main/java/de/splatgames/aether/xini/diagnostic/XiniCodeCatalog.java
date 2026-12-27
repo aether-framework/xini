@@ -18,6 +18,7 @@ package de.splatgames.aether.xini.diagnostic;
 
 import de.splatgames.aether.nodes.diagnostic.code.CodeRegistry;
 import de.splatgames.aether.nodes.diagnostic.code.DiagnosticCode;
+import de.splatgames.aether.xini.model.diagnostic.XiniDocCodes;
 import de.splatgames.aether.xini.model.diagnostic.XiniHeaderCodes;
 import de.splatgames.aether.xini.model.diagnostic.XiniIncludeCodes;
 import de.splatgames.aether.xini.model.diagnostic.XiniModifierCodes;
@@ -150,6 +151,7 @@ public final class XiniCodeCatalog {
             codes.addAll(List.of(XiniScriptSyntaxCodes.values()));
             codes.addAll(List.of(XiniTypeSyntaxCodes.values()));
             codes.addAll(List.of(XiniValueSyntaxCodes.values()));
+            codes.addAll(List.of(XiniDocCodes.values()));
             codes.addAll(List.of(XiniHeaderCodes.values()));
             codes.addAll(List.of(XiniIncludeCodes.values()));
             codes.addAll(List.of(XiniModifierCodes.values()));

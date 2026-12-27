@@ -76,6 +76,28 @@ some minutes.
 
 Merge `main` back into `develop` and set the next `-SNAPSHOT` version there.
 
+Once the release is on Maven Central, move the API baseline to it: set `aether.api.baseline.version` in the root
+`pom.xml` to the released version and run `python3 build-config/release/render-api-baseline.py`. It writes the listings
+in `xini-architecture-tests/src/test/resources/api/baseline`, which `PromotionRuleTest` reads, anew from the released
+jars. The profile `api-compatibility` then compares every later build with this release.
+
+A module that the release published for the first time has a baseline now: remove `japicmp.skip` and
+`aether.api.firstRelease` from its POM. The build fails until both are gone.
+
+### A new published module
+
+A module that was never released has no jar to compare with. Its POM says so with two properties, where the second
+names the version being built without `-SNAPSHOT`:
+
+```xml
+<japicmp.skip>true</japicmp.skip>
+<aether.api.firstRelease>0.2.0</aether.api.firstRelease>
+```
+
+The comparison of that module is skipped, so no build asks Maven Central for a version that is not there.
+`ExperimentalApiTest` accepts the two properties only while the module has no baseline listing and the version is the
+one named.
+
 ---
 
 ## If something goes wrong

@@ -80,8 +80,9 @@ final class LibraryExportTest {
         }
         final String version = XiniServer.SERVER_VERSION;
         assertThat(files.get("xini-library/modules.txt")).isEqualTo("xini:prelude\t" + version + "\tprelude\n"
+                + "xini:checks\t" + version + "\tchecks\n"
                 + "xini:clock\t" + version + "\tclock\nxini:env\t" + version + "\tenv\n"
-                + "xini:random\t" + version + "\trandom\n");
+                + "xini:random\t" + version + "\trandom\nxini:units\t" + version + "\tunits\n");
     }
 
     @Test

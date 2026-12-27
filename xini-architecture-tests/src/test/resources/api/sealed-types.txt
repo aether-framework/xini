@@ -1,3 +1,4 @@
 # Stable sealed API: binary name = permitted names in declaration order, relative to the package. Written by hand.
+# XiniValue may gain permitted subtypes; FrozenApiTest keeps the pinned ones.
 de.splatgames.aether.xini.model.value.XiniConversion$Outcome = XiniConversion$Converted, XiniConversion$Mismatch, XiniConversion$OutOfRange, XiniConversion$Unparsable
 de.splatgames.aether.xini.model.value.XiniValue = XiniValue$Bool, XiniValue$Int, XiniValue$Real, XiniValue$Decimal, XiniValue$Text, XiniValue$DurationValue, XiniValue$PeriodValue, XiniValue$Size, XiniValue$Quantity, XiniValue$Temporal, XiniValue$ListValue, XiniValue$MapValue, XiniValue$Struct, XiniValue$Typed, XiniValue$Script, XiniValue$Secret

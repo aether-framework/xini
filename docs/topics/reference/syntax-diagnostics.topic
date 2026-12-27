@@ -229,12 +229,12 @@ port = 8080
         <p>A reserved directive name belongs to the language vocabulary but has no function in language version 1. Reserving it prevents an ordinary comment from silently changing meaning when a later version assigns the name.</p>
         <p>The names <code>#feature</code>, <code>#preview</code> and <code>#unsafe</code> are reserved for a feature lifecycle and an unsafe opt-in that arrive in a later version. Remove the line; this version does not support it. For the other reserved names, use the specific alternative shown by the diagnostic help.</p>
         <p>To keep a reserved line as an ordinary comment, add a blank after the number sign. Reserved lines do not define configuration data. At INI level the line is a comment and is never reported.</p>
-        <code-block lang="plain text"><![CDATA[#pragma once]]></code-block>
+        <code-block lang="plain text"><![CDATA[#strict]]></code-block>
     </chapter>
     <chapter title="XINI0230: comment that looks like a directive" id="XINI0230">
         <secondary-label ref="warning"/>
         <p>A comment closely resembles a recognized directive name, or joins the exact name to an invalid following character, and remains inert. This warning helps find typographical mistakes and missing separating blanks without turning arbitrary number-sign comments into executable language constructs.</p>
-        <p>Only directives that have a function in the file's language version are suggested. Reserved names without a function are never offered; their exact spelling is reported as XINI0221.</p>
+        <p>Only directives that have a function in the file's language version are suggested. Reserved names without a function are never offered; their exact spelling is reported as XINI0221, and that of <code>#pragma</code> and <code>#once</code> as XINI0242.</p>
         <p>Use the suggested canonical spelling when the line is intended to be a directive. Otherwise rewrite the comment so its first word is not directive-shaped, or configure the lint policy to allow this warning.</p>
         <code-block lang="plain text"><![CDATA[#includes 'base.xini']]></code-block>
     </chapter>
@@ -243,6 +243,12 @@ port = 8080
         <p>An unknown script mode cannot select how computed configuration is handled. Language version 1 accepts only the bare words <code>deny</code>, <code>text</code> and <code>allow</code>, with lower-case spelling.</p>
         <p>Choose <code>deny</code> to prevent execution, <code>text</code> to expose script source as text through the appropriate API, or <code>allow</code> to request execution subject to the host grant. A quoted word is malformed directive syntax rather than a mode.</p>
         <code-block lang="plain text"><![CDATA[#scripts maybe]]></code-block>
+    </chapter>
+    <chapter title="XINI0242: directive that XINI does not have" id="XINI0242">
+        <secondary-label ref="error"/>
+        <p>The line names a directive of another language that XINI does not have. <code>#pragma</code> and <code>#once</code> guard a C header against being read twice. XINI needs no guard: every file is loaded once per load graph, however often it is included, so no language version gives these names a function.</p>
+        <p>Remove the line. To keep it as an ordinary comment, add a blank after the number sign. At INI level the line is a comment and is never reported.</p>
+        <code-block lang="plain text"><![CDATA[#pragma once]]></code-block>
     </chapter>
     <chapter title="XINI1000: string is not closed" id="XINI1000">
         <secondary-label ref="error"/>
@@ -617,6 +623,7 @@ script { struct DisplayValue { text: string } }]]></code-block>
     <chapter title="XINI2106: word that XINI does not use" id="XINI2106">
         <secondary-label ref="error"/>
         <p>This word is not used by the XINI script language. It commonly comes from another programming language and has a direct XINI spelling or construct. The help below the error names it.</p>
+        <p>The words are <code>null</code>, <code>nil</code>, <code>var</code>, <code>val</code>, <code>new</code>, <code>class</code>, <code>interface</code>, <code>void</code>, <code>ref</code>, <code>move</code>, <code>unsafe</code>, <code>byte</code> and <code>short</code>, and <code>async</code>, <code>await</code>, <code>try</code>, <code>catch</code>, <code>throw</code> and <code>yield</code>: scripts run synchronously inside a read, errors are values that <code>?</code> passes on and <code>match</code> handles, and a sequence is built as a <code>List</code>. Behind a dot, as in <code>self.class</code>, the help also names the quoted segment <code>self."class"</code> that reads a key of that name.</p>
         <p>The word is read as what it means, so that nothing else is reported for the same place: <code>var</code> and <code>val</code> as <code>let mut</code> (in front of a tuple as <code>let</code>), <code>function</code>, <code>def</code> and <code>func</code> in front of a name with parameters as <code>fn</code>, <code>elif</code> and <code>elseif</code> as <code>else if</code>, and <code>switch</code> as <code>match</code>. The file still does not load until the word is replaced.</p>
         <p>Names that deliberately match one of these spellings must be changed when they are script identifiers. A quoted configuration-key segment is still available when the spelling belongs to data rather than code.</p>
         <code-block lang="ini"><![CDATA[script {

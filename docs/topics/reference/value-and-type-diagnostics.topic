@@ -5,9 +5,91 @@
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="value-and-type-diagnostics" title="Value and type diagnostics">
     <show-structure for="chapter" depth="1"/>
-    <link-summary id="summary">Value and type diagnostics from XINI1011 to XINI2813: what each code means and what to do when it appears.</link-summary>
+    <link-summary id="summary">Value and type diagnostics from XINI0120 to XINI2813: what each code means and what to do when it appears.</link-summary>
     <web-summary rel="summary"/>
-    <p>The chapters explain 56 codes from <code>XINI1011</code> to <code>XINI2813</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <p>The chapters explain 66 codes from <code>XINI0120</code> to <code>XINI2813</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <chapter title="XINI0120: unresolved doc link" id="XINI0120">
+        <secondary-label ref="warning"/>
+        <p>A link in a doc comment names nothing in the load, or its destination is neither a declaration nor a web or mail address. A reader who follows it lands nowhere.</p>
+        <p>A link to a declaration is written <code>[server.port]</code>, <code>[key@server.port]</code> or <code>[text](server.port)</code>; a link to a page is an absolute <code>https</code>, <code>http</code> or <code>mailto</code> address. Correct the name, take the one the help offers, or write the text without brackets. Allow the <code>broken-doc-link</code> lint when the target lies outside the load on purpose.</p>
+        <code-block lang="plain text"><![CDATA[#xini 1.1
+[server]
+/// Falls back to [server.prot].
+port = 8080]]></code-block>
+    </chapter>
+    <chapter title="XINI0121: ambiguous doc link" id="XINI0121">
+        <secondary-label ref="warning"/>
+        <p>A link in a doc comment names declarations of more than one kind, such as a module and a section with the same name. The link goes nowhere, because it cannot tell which one is meant.</p>
+        <p>Put the kind before the name: <code>[module@app.db]</code>, <code>[section@app.db]</code> or <code>[key@app.db]</code>.</p>
+        <code-block lang="plain text"><![CDATA[#xini 1.1
+#module app.db
+//! See [app.db].
+[app.db]
+url = 'jdbc:h2:mem:']]></code-block>
+    </chapter>
+    <chapter title="XINI0122: doc link to a member other files cannot see" id="XINI0122">
+        <secondary-label ref="warning"/>
+        <p>The doc comment of a <code>pub</code> member links to a member that other files cannot see. A reader of the member's documentation in another file cannot follow the link, because the target is declared without <code>pub</code> and stays inside its own file.</p>
+        <p>Make the target <code>pub</code>, or remove the link.</p>
+        <code-block lang="plain text"><![CDATA[#xini 1.1
+#module acme.net
+/// Counts in [Base].
+pub unit Ticks: long { t = 1 }
+unit Base: long { b = 1 }]]></code-block>
+    </chapter>
+    <chapter title="XINI0123: unknown doc tag" id="XINI0123">
+        <secondary-label ref="warning"/>
+        <p>A doc comment uses an unknown tag, one that does not exist, or an example names an option that does not exist. The line is shown as text and means nothing to the tools.</p>
+        <p>The tags are <code>@param</code>, <code>@return</code>, <code>@trap</code>, <code>@see</code>, <code>@since</code> and <code>@author</code>. What a declaration says itself has no tag: its type annotation states the type and unit, its value is the default, <code>deprecated("...")</code> deprecates it, and a fenced <code>xini</code> block is an example. The options of an example are <code>ignore</code> and <code>fails=XINInnnn</code>.</p>
+        <code-block lang="plain text"><![CDATA[#xini 1.1
+/// The port.
+/// @default 8080
+port = 8080]]></code-block>
+    </chapter>
+    <chapter title="XINI0124: invalid doc tag" id="XINI0124">
+        <secondary-label ref="warning"/>
+        <p>A tag of a doc comment is invalid because it breaks its rule: it is given twice where it may stand once, it names no parameter or no code, it applies to another kind of declaration, its text is too long, or it holds an example. The line is shown as text and tools take nothing from it.</p>
+        <p><code>@return</code> and <code>@since</code> stand once, <code>@since</code> holds at most 64 characters, <code>@param</code> and <code>@return</code> belong to functions, <code>@trap</code> names a code such as <code>XINI3001</code>, <code>@author</code> names a person with an optional <code>https</code> or <code>http</code> address in angle brackets, and an example stands in the description before the first tag.</p>
+        <code-block lang="plain text"><![CDATA[#xini 1.1
+/// The port.
+/// @since 0.2
+/// @since 0.3
+port = 8080]]></code-block>
+    </chapter>
+    <chapter title="XINI0125: broken doc example" id="XINI0125">
+        <secondary-label ref="warning"/>
+        <p>An example in a doc comment is not a complete file. An example is a fenced code block whose info string is <code>xini</code>, <code>xini</code> with options, or empty, and it begins with a <code>#xini</code> line, so that a reader can copy it as it stands.</p>
+        <p>Begin the example with <code>#xini 1.1</code>, or mark a block that is no XINI with another info string such as <code>text</code>.</p>
+        <code-block lang="plain text"><![CDATA[#xini 1.1
+/// The port.
+///
+/// ~~~xini
+/// #xini 1.1
+/// port = 8443
+/// ~~~
+port = 8080]]></code-block>
+    </chapter>
+    <chapter title="XINI0126: documentation beyond its limit" id="XINI0126">
+        <secondary-label ref="warning"/>
+        <p>The documentation of one declaration exceeds a limit: 16,384 characters of text, 16 examples, 256 links or 64 tags. Links beyond the 256th, examples beyond the 16th and tags beyond the 64th are not checked. A text over the length limit is still checked.</p>
+        <p>Split the text, or move examples to the file doc of the module.</p>
+    </chapter>
+    <chapter title="XINI0127: secret value in documentation" id="XINI0127">
+        <secondary-label ref="error"/>
+        <p>A doc comment contains the value of a <code>secret</code> key of the load. Documentation is shown in places where a secret must never appear, so the documentation check refuses it. The message names the key and never the value.</p>
+        <p>Remove the value from the documentation; tools show the default of a secret key as <code>***</code>. Values of fewer than four characters are not compared. Letters and digits are compared without case, so spacing, separators and emphasis do not hide a value. A value is found only as whole words: the value <code>test</code> is not found in <code>latest</code>. A value the file computes is not compared, as the file does not hold it.</p>
+        <code-block lang="plain text"><![CDATA[#xini 1.1
+/// Use `***` here.
+secret password = '***']]></code-block>
+    </chapter>
+    <chapter title="XINI0128: missing documentation" id="XINI0128">
+        <secondary-label ref="warning"/>
+        <p>A named module, a file with <code>#module</code>, has no file doc. The lint <code>missing-docs</code> is allowed by default and reports only when it is enabled. A reader who opens the module then learns nothing about what it is for.</p>
+        <p>Add <code>//!</code> lines to the header of the module.</p>
+        <code-block lang="plain text"><![CDATA[#xini 1.1
+#module acme.net
+port = 8080]]></code-block>
+    </chapter>
     <chapter title="XINI1011: bare text in a list or map" id="XINI1011">
         <secondary-label ref="error"/>
         <p>Bare text cannot be an element of a list or map. Every composite element must be a quoted string, a nested list or map, or a recognized literal. This keeps a composite stable when new literal forms are considered.</p>
@@ -257,16 +339,12 @@ y: app.base::Lives = 1hp]]></code-block>
     </chapter>
     <chapter title="XINI1133: quantity type declared in two files of one module" id="XINI1133">
         <secondary-label ref="error"/>
-        <p>Two files of one module declare a quantity type of the same name. The files of a module share one namespace: each of them names the types of the others without a qualifier, and other files reach the public ones as <code>module::Name</code>. The declaration that comes first in the order of the module's files keeps the name: <code>module.xini</code> first, then the files it includes, in the order of its <code>#include</code> lines. The later one is reported where it stands, together with the first.</p>
-        <p>Remove one of the declarations or give it another name. A type without <code>pub</code> counts as well.</p>
-        <code-block lang="plain text"><![CDATA[; shop/module.xini
+        <p>The files of a module share one namespace, so a quantity type name may be declared only once in the whole module. A module of several files is a <code>module.xini</code> with its <code>#module</code> line and the files of the same module that it includes. The first declaration in the order of the module's files owns the name: the <code>module.xini</code> first, then its parts in the order of its <code>#include</code> lines. A later declaration of the same name in another file of the module is reported where it stands, with the first declaration as the second place.</p>
+        <p>Remove one of the declarations or give it a distinct name. A type without <code>pub</code> counts too: the other files of the module can name it without a qualifier, so it would hide or be hidden by the other one.</p>
+        <code-block lang="plain text"><![CDATA[#xini 1
 #module shop
 #include 'units.xini'
-unit Money { eur = 1 }
-
-; shop/units.xini
-#module shop
-unit Money { cent = 1 }]]></code-block>
+unit Money { eur = 1 }]]></code-block>
     </chapter>
     <chapter title="XINI1201: key defined twice in one file" id="XINI1201">
         <secondary-label ref="error"/>
