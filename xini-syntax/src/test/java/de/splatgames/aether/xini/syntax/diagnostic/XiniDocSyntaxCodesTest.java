@@ -47,12 +47,13 @@ final class XiniDocSyntaxCodesTest {
     @DisplayName("documentation diagnostics have stable ids, summaries and explanations")
     void declaresDiagnostics() {
         assertThat(XiniDocSyntaxCodes.values()).extracting(XiniDocSyntaxCodes::id)
-                .containsExactly("XINI0100", "XINI0101", "XINI0102");
+                .containsExactly("XINI0100", "XINI0101", "XINI0102", "XINI0103");
         assertThat(XiniDocSyntaxCodes.values()).extracting(XiniDocSyntaxCodes::defaultSeverity)
-                .containsOnly(Severity.ERROR);
+                .containsExactly(Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.WARNING);
         assertThat(XiniDocSyntaxCodes.values()).extracting(XiniDocSyntaxCodes::summary)
                 .containsExactly("doc comment without a declaration", "file doc outside the header",
-                        "doc comment before several units on one line");
+                        "doc comment before several units on one line",
+                        "doc comment in script code without a target");
         assertThat(XiniDocSyntaxCodes.SHARED_DOC_LINE.message(Arg.code("name", "km")).toPlainString())
                 .isEqualTo("a doc comment documents one member, and `km` shares its line");
         for (final XiniDocSyntaxCodes code : XiniDocSyntaxCodes.values()) {
