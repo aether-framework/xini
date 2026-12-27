@@ -487,7 +487,7 @@ public final class RecordBinder {
     }
 
     /**
-     * Takes the payload out of a secret wrapper for a type test; the payload never leaves this class.
+     * Takes the payload out of a secret wrapper for a type test; the payload never leaves the binder.
      *
      * @param value stored value
      * @return the payload of a secret, else the value

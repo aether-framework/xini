@@ -44,7 +44,7 @@ import java.lang.reflect.Type;
  *   getter does;</li>
  *   <li>{@code List<E>} and {@code Map<String, V>} of accepted types, nested to a depth of 16 collections; the
  *   innermost class is an enum, a class with a typed getter, or a record the loader registers for a quantity
- *   type;</li>
+ *   type, raw if it is generic. A {@code long} inside a collection also reads a {@code size}, in bytes;</li>
  *   <li>{@code Optional<E>} as the outermost type only: {@link XiniSection#get(String, XiniTypeToken)} returns
  *   {@code Optional.empty()} for an absent key instead of failing.</li>
  * </ul>
@@ -52,6 +52,9 @@ import java.lang.reflect.Type;
  * {@code Optional} inside a collection, another parameterized type, or more than 16 nested collections are refused
  * with {@link IllegalArgumentException} when the token is made. A subclass that gives no type argument, or that is not
  * a direct subclass of the token, is refused with {@link IllegalStateException}.
+ *
+ * <h2>Equality</h2>
+ * <p>A token has no value equality: two tokens over one type are not equal. Compare {@link #type()} instead.
  *
  * <h2>Thread safety</h2>
  * <p>A token is immutable and thread-safe; one instance may be kept in a constant and reused for every read.

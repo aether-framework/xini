@@ -18,6 +18,7 @@ package de.splatgames.aether.xini;
 
 import de.splatgames.aether.xini.exception.XiniMissingKeyException;
 import de.splatgames.aether.xini.exception.XiniTypeException;
+import de.splatgames.aether.xini.load.XiniSource;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -138,6 +139,86 @@ class TypeTokenReadTest {
     void capturesTheType() {
         assertThat(new XiniTypeToken<List<String>>() { }.type().getTypeName())
                 .isEqualTo("java.util.List<java.lang.String>");
+    }
+
+    @Test
+    @DisplayName("a failed nested read names no remedy that a token read does not have")
+    void nestedFaultsNameNoMissingRemedy() {
+        final XiniSection s = Xini.parse("#xini 1\n[s]\nm = [[\"very-fast\"]]\nn = [[\"8\"]]\n").section("s");
+        assertAll(
+                () -> assertThatThrownBy(() -> s.get("m", new XiniTypeToken<List<List<Shade>>>() { }))
+                        .isInstanceOfSatisfying(XiniTypeException.class, failure -> assertThat(failure.render())
+                                .contains("XINI5007").doesNotContain("lenient").doesNotContain("relaxedEnums")),
+                () -> assertThatThrownBy(() -> s.get("n", new XiniTypeToken<List<List<Integer>>>() { }))
+                        .isInstanceOfSatisfying(XiniTypeException.class, failure -> assertThat(failure.render())
+                                .contains("XINI5001").doesNotContain("lenient")));
+    }
+
+    @Test
+    @DisplayName("sizes read as long inside a token's collections, a single long read as get(path, Long.class) does")
+    void nestedSizesReadAsLong() {
+        final XiniSection s = Xini.parse("#xini 1\n[s]\nm = [[1KiB], [2KiB]]\nt = {a = [1KiB]}\nc = 1KiB\n")
+                .section("s");
+        assertAll(
+                () -> assertThat(s.get("m", new XiniTypeToken<List<List<Long>>>() { }))
+                        .isEqualTo(List.of(List.of(1_024L), List.of(2_048L))),
+                () -> assertThat(s.get("t", new XiniTypeToken<Map<String, List<Long>>>() { }))
+                        .isEqualTo(Map.of("a", List.of(1_024L))),
+                () -> assertThatThrownBy(() -> s.get("c", new XiniTypeToken<Long>() { }))
+                        .isInstanceOf(XiniTypeException.class));
+    }
+
+    @Test
+    @DisplayName("a token over a raw generic class reads exactly as the class getter does")
+    void rawGenericClassReadsLikeTheGetter() {
+        final XiniConfig config = Xini.loader().quantity("Ticks", Counted.class).build()
+                .load(XiniSource.text("app.xini", "#xini 1\nunit Ticks: i64 { t = 1 }\n[s]\nd: Ticks = 5t\n"
+                        + "ds: List<Ticks> = [5t]\n"));
+        final XiniSection s = config.section("s");
+        assertAll(
+                () -> assertThat(s.get("d", rawCounted())).isEqualTo(s.get("d", Counted.class)),
+                () -> assertThat(s.get("ds", new XiniTypeToken<List<Counted>>() { })).hasSize(1));
+    }
+
+    @Test
+    @DisplayName("tokens have no value equality")
+    void tokensHaveIdentityEquality() {
+        assertThat(new XiniTypeToken<List<String>>() { }).isNotEqualTo(new XiniTypeToken<List<String>>() { });
+    }
+
+    /**
+     * Makes a token over a raw generic class.
+     *
+     * @return token for {@code Counted}
+     */
+    @NotNull
+    @SuppressWarnings("rawtypes")
+    private static XiniTypeToken<Counted> rawCounted() {
+        return new XiniTypeToken<Counted>() { };
+    }
+
+    /**
+     * Enum read through tokens.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    enum Shade {
+        /**
+         * The constant.
+         */
+        VERY_FAST
+    }
+
+    /**
+     * Generic quantity record.
+     *
+     * @param count number of units
+     * @param <A> unused type argument
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    public record Counted<A>(long count) {
     }
 
     /**

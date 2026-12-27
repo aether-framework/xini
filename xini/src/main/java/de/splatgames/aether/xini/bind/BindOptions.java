@@ -177,7 +177,7 @@ public final class BindOptions {
      * {@code veryfast} does not. The rule applies to enum components, to enums inside {@code Optional}, and to enum
      * list elements and map values, nested ones included. A text that matches two constants is {@code XINI5007}
      * naming both. Without this option the exact constant name is required, and the help of {@code XINI5007} names
-     * this method. An explicit codec for the enum class is not affected.
+     * {@code relaxedEnums()}. An explicit codec for the enum class is not affected.
      * <!-- @formatter:off -->
      * {@snippet lang=java id=bindRelaxedEnums :
      * final XiniConfig config = Xini.parse("#xini 1\n[game]\nmode = very-fast\n");

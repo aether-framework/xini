@@ -126,6 +126,11 @@ public final class PublishedState {
     private final QuantityRecords quantityRecords;
 
     /**
+     * Whether {@code getString} refuses a key declared with another type than string.
+     */
+    private final boolean strictStrings;
+
+    /**
      * Scripts of this publication.
      */
     @NotNull
@@ -250,7 +255,7 @@ public final class PublishedState {
                            @NotNull final ScriptState scripts) {
         this(snapshot, diagnostics, sources, plan, evaluator, live,
                 Objects.requireNonNull(plan, "plan").show(Objects.requireNonNull(diagnostics, "diagnostics")),
-                revision, null, null, quantityRecords, scripts);
+                revision, null, null, quantityRecords, scripts, false);
     }
 
     /**
@@ -268,6 +273,7 @@ public final class PublishedState {
      * @param declaredQuantities already-collected quantity types, or {@code null}
      * @param quantityRecords quantity records the loader registered
      * @param scripts scripts of the publication
+     * @param strictStrings whether {@code getString} refuses a key declared with another type
      * @throws NullPointerException if a required reference argument is {@code null}
      * @throws IllegalArgumentException if {@code revision} is below one or diagnostics contain an error
      */
@@ -282,7 +288,9 @@ public final class PublishedState {
                            @Nullable final KeyIndex keyIndex,
                            @Nullable final DeclaredQuantities declaredQuantities,
                            @NotNull final QuantityRecords quantityRecords,
-                           @NotNull final ScriptState scripts) {
+                           @NotNull final ScriptState scripts,
+                           final boolean strictStrings) {
+        this.strictStrings = strictStrings;
         this.snapshot = Objects.requireNonNull(snapshot, "snapshot");
         this.diagnostics = Objects.requireNonNull(diagnostics, "diagnostics");
         this.sources = Objects.requireNonNull(sources, "sources");
@@ -323,7 +331,8 @@ public final class PublishedState {
         }
         return new PublishedState(this.snapshot, this.diagnostics, this.sources, this.plan, this.evaluator,
                 replacement, this.warnings, this.revision + 1L, this.keyIndex,
-                this.declaredQuantities, this.quantityRecords, this.relayered(replacement));
+                this.declaredQuantities, this.quantityRecords, this.relayered(replacement),
+                this.strictStrings);
     }
 
     /**
@@ -343,7 +352,8 @@ public final class PublishedState {
                                      @NotNull final LiveLayer replacement) {
         return new PublishedState(this.snapshot, this.diagnostics, this.sources, this.plan, this.evaluator,
                 Objects.requireNonNull(replacement, "replacement"), this.warnings, number, this.keyIndex,
-                this.declaredQuantities, this.quantityRecords, this.relayered(replacement));
+                this.declaredQuantities, this.quantityRecords, this.relayered(replacement),
+                this.strictStrings);
     }
 
     /**
@@ -360,7 +370,34 @@ public final class PublishedState {
     public PublishedState withScripts(@NotNull final ScriptState replacement) {
         return new PublishedState(this.snapshot, this.diagnostics, this.sources, this.plan, this.evaluator, this.live,
                 this.warnings, this.revision, this.keyIndex, this.declaredQuantities, this.quantityRecords,
-                Objects.requireNonNull(replacement, "replacement"));
+                Objects.requireNonNull(replacement, "replacement"), this.strictStrings);
+    }
+
+    /**
+     * Returns this publication with the strict string reads of the loader switched on or off.
+     *
+     * @param strict whether {@code getString} refuses a key declared with another type than string
+     * @return this state when nothing changes, otherwise a state with the same values and revision
+     * @since 0.2.0
+     */
+    @NotNull
+    public PublishedState withStrictStrings(final boolean strict) {
+        if (strict == this.strictStrings) {
+            return this;
+        }
+        return new PublishedState(this.snapshot, this.diagnostics, this.sources, this.plan, this.evaluator, this.live,
+                this.warnings, this.revision, this.keyIndex, this.declaredQuantities, this.quantityRecords,
+                this.scripts, strict);
+    }
+
+    /**
+     * Reports whether {@code getString} refuses a key declared with another type than string.
+     *
+     * @return the strict string reads flag
+     * @since 0.2.0
+     */
+    public boolean strictStrings() {
+        return this.strictStrings;
     }
 
     /**

@@ -429,7 +429,8 @@ public final class LoadSession {
         final PublishedState loaded = new PublishedState(snapshot, diagnostics, graph.sources(), plan, evaluator,
                 settings.quantityRecords(), revision, Objects.requireNonNullElseGet(checks.state(),
                         () -> LoadRuntime.scriptState(evaluator, key, snapshot, live, settings,
-                                () -> runsScripts(evaluator, key, snapshot, Cancellation.NONE))));
+                                () -> runsScripts(evaluator, key, snapshot, Cancellation.NONE))))
+                .withStrictStrings(settings.strictStrings());
         return LoadOutcome.loaded(live.isEmpty() ? loaded : loaded.continuing(revision, live));
     }
 
@@ -475,7 +476,7 @@ public final class LoadSession {
         final ScriptState scripts = LoadRuntime.carried(previous, evaluator, key, snapshot, settings, firstError);
         return new PublishedState(snapshot, diagnostics, graph.sources(),
                 RenderPlan.of(graph, evaluator, key, diagnostics, Cancellation.NONE), evaluator,
-                settings.quantityRecords(), revision, scripts);
+                settings.quantityRecords(), revision, scripts).withStrictStrings(settings.strictStrings());
     }
 
     /**
@@ -565,7 +566,7 @@ public final class LoadSession {
             final RenderPlan provisionalPlan = RenderPlan.of(graph, evaluator, key, language, cancellation);
             final PublishedState provisional = new PublishedState(
                     snapshot, language, graph.sources(), provisionalPlan, evaluator, settings.quantityRecords(),
-                    revision);
+                    revision).withStrictStrings(settings.strictStrings());
             merged.addAll(Objects.requireNonNull(
                     validator.validate(provisional, cancellation), "validator diagnostics"));
         }

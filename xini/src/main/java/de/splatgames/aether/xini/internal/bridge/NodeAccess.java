@@ -51,6 +51,44 @@ public interface NodeAccess {
     <T> T read(@NotNull final Class<T> type, final boolean size);
 
     /**
+     * Reads the node as one element of a nested collection.
+     *
+     * <p>The strict conversion runs first. Only when it fails, a size is read as bytes for a {@code long} target, and,
+     * under {@link Element#RELAXED_BINDING}, an enum spelling is matched with the lenient rule.
+     *
+     * @param <T> result type
+     * @param type exact target class
+     * @param element kind of read, which decides the remedies a failure names
+     * @return converted value
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws RuntimeException if the node cannot be read
+     * @since 0.2.0
+     */
+    @NotNull
+    <T> T readElement(@NotNull final Class<T> type, @NotNull final Element element);
+
+    /**
+     * Kind of an element read inside a nested collection.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    enum Element {
+        /**
+         * A read through a type token. It has no lenient accessor and no options, so a failure names neither.
+         */
+        TOKEN,
+        /**
+         * Record binding. A failure names the remedy that binding names for a component.
+         */
+        BINDING,
+        /**
+         * Record binding with relaxed enum matching.
+         */
+        RELAXED_BINDING
+    }
+
+    /**
      * Reads a quantity of one named type, as a strict quantity getter reads it.
      *
      * <p>A value of another quantity type is a type mismatch that names both types; any other value fails as

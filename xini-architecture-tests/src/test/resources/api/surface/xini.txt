@@ -855,6 +855,7 @@ stable public interface de.splatgames.aether.xini.load.XiniLoader$Builder @ApiSt
     public method scripts(de.splatgames.aether.xini.runtime.host.ScriptPolicy): XiniLoader$Builder @ApiStatus.Experimental
     public method scriptsBelow(java.nio.file.Path, de.splatgames.aether.xini.model.header.ScriptMode): XiniLoader$Builder
     public method scriptsForModule(java.lang.String, de.splatgames.aether.xini.model.header.ScriptMode): XiniLoader$Builder
+    public default method strictStrings(): XiniLoader$Builder
     public method tryLoad(XiniSource): XiniLoadResult
     public method tryLoad(java.nio.file.Path): XiniLoadResult
     public method unknownKeys(de.splatgames.aether.xini.schema.UnknownKeys): XiniLoader$Builder

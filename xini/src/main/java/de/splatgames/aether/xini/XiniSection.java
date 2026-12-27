@@ -367,7 +367,10 @@ public interface XiniSection {
      *
      * <p>A scalar value, whatever its type, gives its canonical text: {@code "8080"} for an integer, {@code "30s"} for
      * a duration. A list or a map has no single text and is refused with {@code XINI5001}, as any other read of
-     * the wrong type is. A section is no value; it is reported as a missing key.
+     * the wrong type is. A section is no value; it is reported as a missing key. A loader with
+     * {@link de.splatgames.aether.xini.load.XiniLoader.Builder#strictStrings()} also refuses, with
+     * {@code XINI5001}, a key declared with another type than {@code string} or {@code string?}, here and in
+     * {@link #findString(String)}.
      *
      * @param path dotted path relative to this view; empty for the view itself
      * @return decoded string view

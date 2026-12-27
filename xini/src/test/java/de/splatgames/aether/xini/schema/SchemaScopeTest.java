@@ -90,4 +90,14 @@ class SchemaScopeTest {
         assertThat(XiniSchema.of().scopePrefixes()).isEqualTo(List.of());
         assertThat(XiniSchema.of().toString()).isEqualTo("XiniSchema[0 keys, 0 open prefixes]");
     }
+
+    @Test
+    @DisplayName("A second scope() replaces the first and refuses declared keys outside the new one.")
+    void secondScopeReplaces() {
+        final XiniSchema first = XiniSchema.of(XiniKey.ofInt("app.port")).scope("app");
+        assertThat(first.scope("app", "plugin").scope("app").scopePrefixes()).hasSize(1);
+        assertThatThrownBy(() -> first.scope("plugin"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("the declared key `app.port` lies outside every scope prefix");
+    }
 }

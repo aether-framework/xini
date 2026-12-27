@@ -202,6 +202,11 @@ public final class LoadSettings {
     private final boolean lenientOverrides;
 
     /**
+     * Whether {@code getString} refuses a key declared with another type.
+     */
+    private final boolean strictStrings;
+
+    /**
      * Executor that delivers change notifications, or null to deliver on the publishing thread.
      */
     @Nullable
@@ -261,6 +266,7 @@ public final class LoadSettings {
      * @param moduleGrants module ceilings
      * @param writePolicy persistent live-write target policy
      * @param lenientOverrides override leniency flag
+     * @param strictStrings strict string reads flag
      * @param listenerExecutor change-notification executor or null
      * @param saveOptions options of saves that name none themselves
      * @param quantityRecords quantity records the host registered
@@ -282,6 +288,7 @@ public final class LoadSettings {
                          @NotNull final Map<Path, ScriptMode> directoryGrants,
                          @NotNull final SortedMap<String, ScriptMode> moduleGrants,
                          @NotNull final XiniWritePolicy writePolicy, final boolean lenientOverrides,
+                         final boolean strictStrings,
                          @Nullable final Executor listenerExecutor,
                          @NotNull final XiniSaveOptions saveOptions,
                          @NotNull final QuantityRecords quantityRecords,
@@ -309,6 +316,7 @@ public final class LoadSettings {
         this.moduleGrants = moduleGrants;
         this.writePolicy = Objects.requireNonNull(writePolicy, "writePolicy");
         this.lenientOverrides = lenientOverrides;
+        this.strictStrings = strictStrings;
         this.listenerExecutor = listenerExecutor;
         this.saveOptions = Objects.requireNonNull(saveOptions, "saveOptions");
         this.quantityRecords = Objects.requireNonNull(quantityRecords, "quantityRecords");
@@ -329,7 +337,7 @@ public final class LoadSettings {
                 XiniProfile.INI_1, false, SyntaxLimits.defaults(), LoadLimits.defaults(), ScriptLimits.defaults(),
                 100, true, null, List.of(), List.of(), List.of(), XiniSymbols.builder().build(), List.of(),
                 ScriptHost.DEFAULT, Map.of(), Collections.emptySortedMap(), XiniWritePolicy.definingFile(), false,
-                null, XiniSaveOptions.defaults(), QuantityRecords.empty(), List.of(), Cancellation.NONE, null);
+                false, null, XiniSaveOptions.defaults(), QuantityRecords.empty(), List.of(), Cancellation.NONE, null);
     }
 
     /**
@@ -392,7 +400,8 @@ public final class LoadSettings {
                 this.markerRequired, this.syntaxLimits, this.loadLimits, this.scriptLimits, this.maxErrors,
                 this.followsLinks, this.jail, this.allowedRoots, this.memorySets, this.classpathMembers,
                 this.hostSymbols, this.environmentNames, this.scriptFallback, this.directoryGrants,
-                this.moduleGrants, this.writePolicy, this.lenientOverrides, this.listenerExecutor, this.saveOptions,
+                this.moduleGrants, this.writePolicy, this.lenientOverrides, this.strictStrings,
+                this.listenerExecutor, this.saveOptions,
                 this.quantityRecords, List.copyOf(Objects.requireNonNull(resolvers, "resolvers")),
                 Objects.requireNonNull(cancellation, "cancellation"), changes);
     }
@@ -412,7 +421,8 @@ public final class LoadSettings {
                 this.markerRequired, this.syntaxLimits, this.loadLimits, this.scriptLimits, this.maxErrors,
                 this.followsLinks, this.jail, this.allowedRoots, this.memorySets, this.classpathMembers,
                 this.hostSymbols, this.environmentNames, this.scriptFallback, this.directoryGrants,
-                this.moduleGrants, this.writePolicy, this.lenientOverrides, this.listenerExecutor, this.saveOptions,
+                this.moduleGrants, this.writePolicy, this.lenientOverrides, this.strictStrings,
+                this.listenerExecutor, this.saveOptions,
                 this.quantityRecords.with(Objects.requireNonNull(record, "record")), this.hostResolvers,
                 this.hostCancellation, this.hostChanges);
     }
@@ -1109,6 +1119,7 @@ public final class LoadSettings {
                 this.followsLinks, this.jail, this.allowedRoots, this.memorySets, this.classpathMembers,
                 this.hostSymbols, this.environmentNames, this.scriptFallback, this.directoryGrants,
                 this.moduleGrants, Objects.requireNonNull(policy, "policy"), this.lenientOverrides,
+                this.strictStrings,
                 this.listenerExecutor, this.saveOptions, this.quantityRecords, this.hostResolvers,
                 this.hostCancellation, this.hostChanges);
     }
@@ -1127,7 +1138,7 @@ public final class LoadSettings {
                 this.markerRequired, this.syntaxLimits, this.loadLimits, this.scriptLimits, this.maxErrors,
                 this.followsLinks, this.jail, this.allowedRoots, this.memorySets, this.classpathMembers,
                 this.hostSymbols, this.environmentNames, this.scriptFallback, this.directoryGrants,
-                this.moduleGrants, this.writePolicy, this.lenientOverrides,
+                this.moduleGrants, this.writePolicy, this.lenientOverrides, this.strictStrings,
                 Objects.requireNonNull(executor, "executor"), this.saveOptions, this.quantityRecords,
                 this.hostResolvers, this.hostCancellation, this.hostChanges);
     }
@@ -1146,10 +1157,38 @@ public final class LoadSettings {
                 this.markerRequired, this.syntaxLimits, this.loadLimits, this.scriptLimits, this.maxErrors,
                 this.followsLinks, this.jail, this.allowedRoots, this.memorySets, this.classpathMembers,
                 this.hostSymbols, this.environmentNames, this.scriptFallback, this.directoryGrants,
-                this.moduleGrants, this.writePolicy, this.lenientOverrides,
+                this.moduleGrants, this.writePolicy, this.lenientOverrides, this.strictStrings,
                 this.listenerExecutor,
                 Objects.requireNonNull(options, "options"), this.quantityRecords, this.hostResolvers,
                 this.hostCancellation, this.hostChanges);
+    }
+
+    /**
+     * Reports whether {@code getString} refuses a key declared with another type.
+     *
+     * @return the strict string reads flag
+     * @since 0.2.0
+     */
+    @Contract(pure = true)
+    public boolean strictStrings() {
+        return this.strictStrings;
+    }
+
+    /**
+     * Returns a copy whose {@code getString} refuses a key declared with another type.
+     *
+     * @return a new immutable setting value
+     * @since 0.2.0
+     */
+    @NotNull
+    @Contract(value = "-> new", pure = true)
+    public LoadSettings withStrictStrings() {
+        return new LoadSettings(this.charset, this.iniSectionSeparator, this.forcedLevel, this.profile,
+                this.markerRequired, this.syntaxLimits, this.loadLimits, this.scriptLimits, this.maxErrors,
+                this.followsLinks, this.jail, this.allowedRoots, this.memorySets, this.classpathMembers,
+                this.hostSymbols, this.environmentNames, this.scriptFallback, this.directoryGrants,
+                this.moduleGrants, this.writePolicy, this.lenientOverrides, true, this.listenerExecutor,
+                this.saveOptions, this.quantityRecords, this.hostResolvers, this.hostCancellation, this.hostChanges);
     }
 
     /**
@@ -1245,8 +1284,8 @@ public final class LoadSettings {
                               @NotNull final SortedMap<String, ScriptMode> modules, final boolean lenient) {
         return new LoadSettings(charset, separator, level, profile, marker, syntax, load, script, errors, links,
                 jail, roots, memory, classpath, symbols, environment, fallback, directories, modules,
-                this.writePolicy, lenient, this.listenerExecutor, this.saveOptions, this.quantityRecords,
-                this.hostResolvers, this.hostCancellation, this.hostChanges);
+                this.writePolicy, lenient, this.strictStrings, this.listenerExecutor, this.saveOptions,
+                this.quantityRecords, this.hostResolvers, this.hostCancellation, this.hostChanges);
     }
 
     /**
@@ -1285,7 +1324,8 @@ public final class LoadSettings {
                 && this.hostResolvers.equals(that.hostResolvers)
                 && this.hostCancellation == that.hostCancellation
                 && Objects.equals(this.hostChanges, that.hostChanges)
-                && this.lenientOverrides == that.lenientOverrides && this.charset.equals(that.charset)
+                && this.lenientOverrides == that.lenientOverrides && this.strictStrings == that.strictStrings
+                && this.charset.equals(that.charset)
                 && this.forcedLevel == that.forcedLevel && this.profile == that.profile
                 && this.syntaxLimits.equals(that.syntaxLimits) && this.loadLimits.equals(that.loadLimits)
                 && this.scriptLimits.equals(that.scriptLimits) && Objects.equals(this.jail, that.jail)
@@ -1327,6 +1367,7 @@ public final class LoadSettings {
         result = 31 * result + grantHash(this.moduleGrants);
         result = 31 * result + this.writePolicy.toString().hashCode();
         result = 31 * result + Boolean.hashCode(this.lenientOverrides);
+        result = 31 * result + Boolean.hashCode(this.strictStrings);
         result = 31 * result + Boolean.hashCode(this.listenerExecutor != null);
         result = 31 * result + this.quantityRecords.hashCode();
         result = 31 * result + this.hostResolvers.size();
@@ -1367,7 +1408,8 @@ public final class LoadSettings {
                 + ", environment=" + nameSummary(this.environmentNames) + ", scripts="
                 + this.scriptFallback + ", scriptsBelow=" + this.directoryGrants.size()
                 + ", scriptsForModule=" + this.moduleGrants.size() + ", writePolicy=" + this.writePolicy
-                + ", lenientOverrides=" + this.lenientOverrides + ", listenerExecutor="
+                + ", lenientOverrides=" + this.lenientOverrides + ", strictStrings=" + this.strictStrings
+                + ", listenerExecutor="
                 + (this.listenerExecutor == null ? "delivering thread" : "custom")
                 + ", saveOptions=" + this.saveOptions + ", quantityRecords=" + this.quantityRecords.all().size()
                 + ", hostResolvers=" + this.hostResolvers.size() + ", hostCancellation="

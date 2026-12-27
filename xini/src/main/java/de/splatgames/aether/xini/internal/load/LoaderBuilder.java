@@ -559,6 +559,19 @@ public final class LoaderBuilder implements XiniLoader.Builder {
     }
 
     /**
+     * {@inheritDoc}
+     *
+     * @return this builder
+     * @since 0.2.0
+     */
+    @NotNull
+    @Override
+    public XiniLoader.Builder strictStrings() {
+        this.settings = this.settings.withStrictStrings();
+        return this;
+    }
+
+    /**
      * Registers a record, reached with the public lookup, for one quantity type.
      *
      * @param <T> record type

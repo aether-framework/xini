@@ -20,6 +20,7 @@ import de.splatgames.aether.xini.XiniSection;
 import de.splatgames.aether.xini.bind.BindOptions;
 import de.splatgames.aether.xini.bind.XiniCodec;
 import de.splatgames.aether.xini.bind.XiniCodecs;
+import de.splatgames.aether.xini.internal.bridge.NodeAccess;
 import de.splatgames.aether.xini.internal.read.JavaTarget;
 import de.splatgames.aether.xini.internal.quantity.QuantityRecord;
 import de.splatgames.aether.xini.internal.quantity.QuantityRecords;
@@ -378,8 +379,8 @@ final class ComponentShape {
 
     /**
      * Composes the codec of an inner collection type: lists and maps with string keys, nested to
-     * {@link TypeCodecs#MAX_DEPTH} levels, whose innermost class is a scalar, an enum or a class with a registered or
-     * quantity codec.
+     * whose innermost class is a scalar, an enum or a class with a registered or quantity codec. The nesting bound of
+     * type tokens does not apply: the type is written by the application.
      *
      * @param type the inner {@code List<...>} or {@code Map<String, ...>} type
      * @param options binding options
@@ -397,31 +398,19 @@ final class ComponentShape {
 
     /**
      * Returns the codec of a class that a single list binds as its element, so that a list of lists binds the same
-     * classes.
-     *
-     * @param type element class
-     * @return codec, or {@code null} when the class has no Java target
-     */
-    @Nullable
-    static XiniCodec<?> scalarCodec(@NotNull final Class<?> type) {
-        return scalarCodec(type, false);
-    }
-
-    /**
-     * Returns the codec of a class that a single list binds as its element, matching enum constants with the lenient
-     * rule when binding relaxes enums.
+     * classes; enum constants match with the lenient rule after the strict one when binding relaxes enums.
      *
      * @param type element class
      * @param relaxedEnums whether an enum spelling may follow the lenient rule
      * @return codec, or {@code null} when the class has no Java target
      */
     @Nullable
-    @SuppressWarnings({"rawtypes", "unchecked"})
     static XiniCodec<?> scalarCodec(@NotNull final Class<?> type, final boolean relaxedEnums) {
-        if (type.isEnum()) {
-            return relaxedEnums ? new TargetCodec<>(type, true) : XiniCodecs.enumOf((Class) type);
+        if (JavaTarget.of(type) == null) {
+            return null;
         }
-        return JavaTarget.of(type) == null ? null : new TargetCodec<>(type);
+        return new TargetCodec<>(type, type.isEnum() && relaxedEnums
+                ? NodeAccess.Element.RELAXED_BINDING : NodeAccess.Element.BINDING);
     }
 
     /**

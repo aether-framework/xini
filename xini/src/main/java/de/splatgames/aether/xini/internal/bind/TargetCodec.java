@@ -29,7 +29,8 @@ import java.util.Objects;
  * Reads one element of a nested list with the same conversion that a single list uses.
  *
  * <p>The codec takes every class that {@link de.splatgames.aether.xini.internal.read.JavaTarget#of} knows, so that a
- * list of lists binds every element type that a list binds. It is used for list elements only.
+ * list of lists binds every element type that a list binds. It is used for the elements of nested collections, in
+ * record binding and in reads through a type token.
  *
  * @param <T> element type
  * @author Erik Pförtner
@@ -44,30 +45,21 @@ final class TargetCodec<T> implements XiniCodec<T> {
     private final Class<T> type;
 
     /**
-     * Whether the lenient conversion rule applies, which binding uses for enums under relaxed enum matching.
+     * Kind of read, which decides the fallbacks and the remedies a failure names.
      */
-    private final boolean lenient;
-
-    /**
-     * Creates one strict element codec.
-     *
-     * @param type element class
-     * @throws NullPointerException if {@code type} is {@code null}
-     */
-    TargetCodec(@NotNull final Class<T> type) {
-        this(type, false);
-    }
+    @NotNull
+    private final NodeAccess.Element element;
 
     /**
      * Creates one element codec.
      *
      * @param type element class
-     * @param lenient whether the lenient conversion rule applies
-     * @throws NullPointerException if {@code type} is {@code null}
+     * @param element kind of read
+     * @throws NullPointerException if an argument is {@code null}
      */
-    TargetCodec(@NotNull final Class<T> type, final boolean lenient) {
+    TargetCodec(@NotNull final Class<T> type, @NotNull final NodeAccess.Element element) {
         this.type = Objects.requireNonNull(type, "type");
-        this.lenient = lenient;
+        this.element = Objects.requireNonNull(element, "element");
     }
 
     /**
@@ -83,7 +75,7 @@ final class TargetCodec<T> implements XiniCodec<T> {
     public T decode(@NotNull final XiniNode node) {
         Objects.requireNonNull(node, "node");
         if (node instanceof final NodeAccess access) {
-            return access.read(this.type, this.lenient);
+            return access.readElement(this.type, this.element);
         }
         throw new XiniDecodeException("built-in codecs decode only nodes created by XINI");
     }

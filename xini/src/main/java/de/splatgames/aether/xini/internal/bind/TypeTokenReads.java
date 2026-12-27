@@ -19,10 +19,10 @@ package de.splatgames.aether.xini.internal.bind;
 import de.splatgames.aether.xini.XiniSection;
 import de.splatgames.aether.xini.XiniTypeToken;
 import de.splatgames.aether.xini.bind.XiniCodec;
-import de.splatgames.aether.xini.bind.XiniCodecs;
 import de.splatgames.aether.xini.bind.XiniDecodeException;
 import de.splatgames.aether.xini.bind.XiniNode;
 import de.splatgames.aether.xini.bind.XiniNodeWriter;
+import de.splatgames.aether.xini.internal.bridge.NodeAccess;
 import de.splatgames.aether.xini.internal.read.JavaTarget;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -105,13 +105,9 @@ public final class TypeTokenReads {
      * @return codec, or {@code null} when no class getter reads the class
      */
     @Nullable
-    @SuppressWarnings({"rawtypes", "unchecked"})
     private static XiniCodec<?> leaf(@NotNull final Class<?> type) {
-        if (type.isEnum()) {
-            return XiniCodecs.enumOf((Class) type);
-        }
         if (JavaTarget.of(type) != null) {
-            return new TargetCodec<>(type);
+            return new TargetCodec<>(type, NodeAccess.Element.TOKEN);
         }
         return type.isRecord() ? new RegisteredLeaf<>(type) : null;
     }

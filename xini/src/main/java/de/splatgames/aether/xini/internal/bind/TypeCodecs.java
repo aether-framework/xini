@@ -34,12 +34,14 @@ import java.util.function.Function;
  * Checks generic Java types that a read or a binding accepts and composes their codecs.
  *
  * <p>An accepted type is a chain: {@code List<E>} and {@code Map<String, V>} wrap one inner type each, and the chain
- * ends in a class without type parameters. {@code Optional<E>} may stand only at the outermost place of a type token,
- * where it maps absence; inside a collection an absent element has no meaning. Type variables, wildcards, generic
- * arrays, raw collections and other parameterized types are refused, because none of them names one conversion.
+ * ends in a class. {@code Optional<E>} may stand only at the outermost place of a type token, where it maps absence;
+ * inside a collection an absent element has no meaning. Type variables, wildcards, generic arrays and raw collections
+ * are refused, because none of them names one conversion.
  *
- * <p>Because the chain has one inner type per level, both the check and the composition are loops bounded by
- * {@link #MAX_DEPTH} collections, which lies below the binder's record depth.
+ * <p>A type token is stricter than binding: it has at most {@link #MAX_DEPTH} collections, its collections end in no
+ * generic class other than a record, and it takes no other parameterized type. Binding takes the codec registered for
+ * the raw class of the innermost type and bounds no nesting, because the application wrote the record. Both walk the
+ * chain in a loop.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -47,7 +49,7 @@ import java.util.function.Function;
 public final class TypeCodecs {
 
     /**
-     * Maximum number of nested collections in one type.
+     * Maximum number of nested collections in the type of a token.
      */
     public static final int MAX_DEPTH = 16;
 
@@ -140,8 +142,10 @@ public final class TypeCodecs {
         int depth = 0;
         while (true) {
             if (current instanceof final Class<?> leaf) {
+                // A token over a plain class reads as the class getter does, and binding takes a codec for any
+                // class; only inside a token's collections must a generic class be a record.
                 if (leaf == List.class || leaf == Map.class || leaf == Optional.class
-                        || leaf.getTypeParameters().length > 0) {
+                        || token && depth > 0 && leaf.getTypeParameters().length > 0 && !leaf.isRecord()) {
                     return "the raw class `" + leaf.getName() + "` names no element type";
                 }
                 chain.add(leaf);
@@ -168,10 +172,13 @@ public final class TypeCodecs {
                 chain.add(Map.class);
                 depth++;
                 current = arguments[1];
+            } else if (!token && raw instanceof final Class<?> generic) {
+                chain.add(generic);
+                return null;
             } else {
                 return "only `List`, `Map` and `Optional` may carry type arguments";
             }
-            if (depth > MAX_DEPTH) {
+            if (token && depth > MAX_DEPTH) {
                 return "more than " + MAX_DEPTH + " nested collections";
             }
             outermost = false;
