@@ -8,25 +8,6 @@ change what is marked experimental; each such change is listed here with the ste
 
 ## [Unreleased]
 
-### 🐛 Fixed
-
-📄 **Language**
-
-- A `.ini` file, or a file with another name or none, whose first line starts with `#xini` but gives no version,
-  such as `#xini rocks`, loads at INI level with the warning `XINI0004`, as an INI file must. It used to be read as
-  XINI and to fail with `XINI0002`. In a `.xini` file, and wherever a digit follows as in `#xini 1.`, it is still an
-  error. `xini migrate` turns such a line into the comment `# xini rocks`, and the editor still completes the version
-  there.
-- A file with many `#experimental` comments and a long first line no longer takes many seconds to parse.
-- One parse shows at most 100,000 errors and 100,000 warnings; a file with more errors still fails.
-- The messages for `#elifdef`, `#elifndef` and an unknown feature no longer name a command that does not exist or
-  say that language version 1 has no such directive.
-
-### ⚠️ Deprecated
-
-- `XiniLanguage.VERSION_MAJOR` and `VERSION_MINOR`: a caller's compiler copies their value into the caller. Use
-  `XiniLanguage.versionMajor()` and `versionMinor()`.
-
 ### ✨ Added
 
 🖊️ **Editors**
@@ -469,7 +450,26 @@ change what is marked experimental; each such change is listed here with the ste
   script names one is refused with `XINI4106`; the conformance cases for reloading such exports and for library
   presets in an export are not there yet either.
 
+### ⚠️ Deprecated
+
+- `XiniLanguage.VERSION_MAJOR` and `VERSION_MINOR`: a caller's compiler copies their value into the caller. Use
+  `XiniLanguage.versionMajor()` and `versionMinor()`.
+
 ### 🐛 Fixed
+
+📄 **Language**
+
+- A `.ini` file, or a file with another name or none, whose first line starts with `#xini` but gives no version,
+  such as `#xini rocks`, loads at INI level with the warning `XINI0004`, as an INI file must. It used to be read as
+  XINI and to fail with `XINI0002`. In a `.xini` file, and wherever a digit follows as in `#xini 1.`, it is still an
+  error. `xini migrate` turns such a line into the comment `# xini rocks`, and the editor still completes the version
+  there.
+- A file with many `#experimental` comments and a long first line no longer takes many seconds to parse.
+- One parse shows at most 100,000 errors and 100,000 warnings; a file with more errors still fails.
+- The messages for `#elifdef`, `#elifndef` and an unknown feature no longer name a command that does not exist or
+  say that language version 1 has no such directive.
+
+☕ **The Java API, loading and saving**
 
 - Two saves of one file at the same time in one program could both report `WRITTEN` while the changes of one were
   lost. Saves of one file now take turns, and the later one answers `CONFLICT`. Other programs are not held back.
@@ -493,6 +493,7 @@ change what is marked experimental; each such change is listed here with the ste
   U+2029, U+2060, U+3164 and U+FEFF. The joiners U+200C and U+200D stay allowed. Remove the character from the path and
   from the file name.
 - A link that leads out of the allowed roots is reported under its own name, not under the name of its target.
+
 🖊️ **Editors**
 
 - A change on the disk to a file that has nothing to do with a request no longer ends Find Usages, Rename or the list

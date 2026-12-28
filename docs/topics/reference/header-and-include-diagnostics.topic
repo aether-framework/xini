@@ -7,7 +7,7 @@
     <show-structure for="chapter" depth="1"/>
     <link-summary id="summary">Header and include diagnostics from XINI0241 to XINI1731: what each code means and what to do when it appears.</link-summary>
     <web-summary rel="summary"/>
-    <p>The chapters explain 46 codes from <code>XINI0241</code> to <code>XINI1731</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <p>The chapters explain 51 codes from <code>XINI0241</code> to <code>XINI1731</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
     <chapter title="XINI0241: script mode below the request" id="XINI0241">
         <secondary-label ref="info"/>
         <p>This code carries information and needs no action.</p>
@@ -102,6 +102,39 @@
         <code-block lang="plain text"><![CDATA[#xini 1
 #include 'xini:std/net.xini']]></code-block>
         <p>Rename the file or use a relative path, for example <code>#include 'std/net.xini'</code>.</p>
+    </chapter>
+    <chapter title="XINI1418: unknown standard library module" id="XINI1418">
+        <secondary-label ref="error"/>
+        <p>A file at version 1.1 includes <code>xini:</code> and a module id that names no module of the standard library. The library is part of XINI and its list of modules is fixed, so nothing is looked up: no file, no class-path resource and no resolver of the host is asked. An optional include (<code>#include?</code>) reports the same error, because a misspelled module is not a missing file.</p>
+        <code-block lang="plain text"><![CDATA[#xini 1.1
+#include 'xini:unit']]></code-block>
+        <p>Check the spelling of the module, for example <code>#include 'xini:units'</code>. The modules a file can include are <code>xini:checks</code> and <code>xini:units</code>.</p>
+    </chapter>
+    <chapter title="XINI1419: unknown include prefix" id="XINI1419">
+        <secondary-label ref="error"/>
+        <p>A file at version 1.1 includes a request that starts with a prefix and a colon, such as <code>acme:db/base.xini</code>, and nothing knows that prefix. The only prefix is <code>xini:</code>, for the standard library; an application cannot register another one in this version. The request is never read as a path, and an optional include reports the same error.</p>
+        <code-block lang="plain text"><![CDATA[#xini 1.1
+#include 'acme:db/base.xini']]></code-block>
+        <p>Include the file by a relative path. Prefixes are lower case, and an include request is not a URL: <code>https://example.org/x.xini</code> is refused the same way.</p>
+    </chapter>
+    <chapter title="XINI1420: malformed standard library request" id="XINI1420">
+        <secondary-label ref="error"/>
+        <p>A file at version 1.1 includes a request that starts with <code>xini:</code> in some case, but the rest is not the id of a module: it has an extension, a slash, a prefix in upper case, or nothing at all. A part of a module, such as <code>xini:prelude/core/display</code>, is not addressable either; a file always includes the whole module.</p>
+        <code-block lang="plain text"><![CDATA[#xini 1.1
+#include 'xini:units.xini']]></code-block>
+        <p>Write <code>xini:</code> and the module id in lower case, without an extension, for example <code>#include 'xini:units'</code>.</p>
+    </chapter>
+    <chapter title="XINI1421: standard library module failed its integrity check" id="XINI1421">
+        <secondary-label ref="error"/>
+        <p>A module of the standard library failed its integrity check. Its text is compiled into the XINI jar together with a SHA-256 hash, and the text read at run time no longer has that hash. The jar has been altered or damaged, for example by a broken repackaging step. The load fails; XINI tries no other copy of the module.</p>
+        <p>Replace the XINI jar with a verified copy of the release.</p>
+    </chapter>
+    <chapter title="XINI1422: include of a module that is always loaded" id="XINI1422">
+        <secondary-label ref="warning"/>
+        <p>A file includes a module of the standard library that every file sees already: the prelude or one of the capability modules <code>xini:clock</code>, <code>xini:random</code> and <code>xini:env</code>. The include does nothing.</p>
+        <code-block lang="plain text"><![CDATA[#xini 1.1
+#include 'xini:prelude']]></code-block>
+        <p>Remove the include. A file reaches a capability with an <code>extern</code> declaration, not with an include. The warning is the lint <code>prelude-include</code>.</p>
     </chapter>
     <chapter title="XINI1500: invalid module name" id="XINI1500">
         <secondary-label ref="error"/>

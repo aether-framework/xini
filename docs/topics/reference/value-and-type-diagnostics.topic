@@ -77,7 +77,7 @@ port = 8080]]></code-block>
     <chapter title="XINI0127: secret value in documentation" id="XINI0127">
         <secondary-label ref="error"/>
         <p>A doc comment contains the value of a <code>secret</code> key of the load. Documentation is shown in places where a secret must never appear, so the documentation check refuses it. The message names the key and never the value.</p>
-        <p>Remove the value from the documentation; tools show the default of a secret key as <code>***</code>. Values of fewer than four characters are not compared, nor are values with fewer than two letters and digits. Letters and digits are compared without case, so spacing, separators and emphasis do not hide a value. A value is found only as whole words: the value <code>test</code> is not found in <code>latest</code>. A value the file computes is not compared, as the file does not hold it.</p>
+        <p>Remove the value from the documentation; tools show the default of a secret key as <code>***</code>. Values of fewer than four characters are not compared. Letters and digits are compared without case, so spacing, separators and emphasis do not hide a value. A value is found only as whole words: the value <code>test</code> is not found in <code>latest</code>. A value the file computes is not compared, as the file does not hold it.</p>
         <code-block lang="plain text"><![CDATA[#xini 1.1
 /// Use `***` here.
 secret password = '***']]></code-block>

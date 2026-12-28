@@ -7,7 +7,7 @@
     <show-structure for="chapter" depth="1"/>
     <link-summary id="summary">Syntax diagnostics from XINI0001 to XINI2118: what each code means and what to do when it appears.</link-summary>
     <web-summary rel="summary"/>
-    <p>The chapters explain 112 codes from <code>XINI0001</code> to <code>XINI2118</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <p>The chapters explain 113 codes from <code>XINI0001</code> to <code>XINI2118</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
     <chapter title="XINI0001: unsupported XINI version" id="XINI0001">
         <secondary-label ref="error"/>
         <p>An unsupported XINI version appears in the <code>#xini</code> marker, so the library cannot select the requested language rules. The file contributes nothing to the load or snapshot instead of being interpreted under a different version.</p>
@@ -16,7 +16,7 @@
     </chapter>
     <chapter title="XINI0002: malformed `#xini` marker" id="XINI0002">
         <secondary-label ref="error"/>
-        <p>A malformed <code>#xini</code> marker does not contain one valid version and nothing else. The loader cannot use that line to select a language version. This is an error in a file that is read at XINI level; in a file that is not named <code>.xini</code> a first line that gives no version, such as <code>#xini rocks</code>, is an ordinary comment and gets the warning <a href="syntax-diagnostics.topic" anchor="XINI0004"><code>XINI0004</code></a>.</p>
+        <p>A malformed <code>#xini</code> marker does not contain one valid version and nothing else. The loader cannot use that line to select a language version. This is an error in a file that is read at XINI level; in a file that is not named <code>.xini</code> a first line that gives no version, such as <code>#xini rocks</code>, is an ordinary comment and gets the warning <code>XINI0004</code>.</p>
         <p>Write a major version with an optional minor version, and remove every other token from the marker line. The corrected marker then selects the requested supported language level.</p>
         <code-block lang="plain text"><![CDATA[#xini one]]></code-block>
     </chapter>
@@ -558,7 +558,7 @@ workers = 4]]></code-block>
   8080,
 #endif
 ]]]></code-block>
-        <p>Move the directive outside the brackets, for example by writing the whole declaration in each branch. For a comment, put a blank behind the <code>#</code>. A line with the name of any other directive is a comment there. The error stays an error in a branch that is left out.</p>
+        <p>Move the directive outside the brackets, for example by writing the whole declaration in each branch. For a comment, put a blank behind the <code>#</code>. A line with the name of any other directive is a comment there.</p>
     </chapter>
     <chapter title="XINI1720: invalid condition" id="XINI1720">
         <secondary-label ref="error"/>
