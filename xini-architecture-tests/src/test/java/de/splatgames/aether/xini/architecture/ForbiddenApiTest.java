@@ -1736,6 +1736,7 @@ class ForbiddenApiTest {
                             """)
                     .file(prefix + "diagnostic/D.java", """
                             package de.splatgames.aether.xini.runtime.diagnostic;
+                            import java.io.Serial;
                             public class D { ClassLoader loader; }
                             """)
                     .file(prefix + "internal/SharedEvaluator.java", """
@@ -1747,6 +1748,7 @@ class ForbiddenApiTest {
             assertThat(scan(repository).scriptConfinement())
                     .anyMatch(finding -> finding.startsWith(prefix + "R.java"))
                     .anyMatch(finding -> finding.startsWith(prefix + "diagnostic/D.java"))
+                    .noneMatch(finding -> finding.contains("java.io"))
                     .anyMatch(finding -> finding.startsWith(prefix + "internal/SharedEvaluator.java"));
         }
 
