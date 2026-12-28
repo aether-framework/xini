@@ -54,14 +54,14 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class SaveFiles implements XiniFileStore {
 
     /**
-     * Store of every path that is not made up here.
-     */
-    /**
      * Made-up directory of storage that several configurations share.
      */
     @NotNull
     private static final String SHARED = "xini-memory";
 
+    /**
+     * Store of every path that is not made up here.
+     */
     @NotNull
     private final XiniFileStore disk;
 

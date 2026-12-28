@@ -46,6 +46,7 @@ import de.splatgames.aether.xini.store.io.XiniFileStore;
 import de.splatgames.aether.xini.syntax.LevelDetection;
 import de.splatgames.aether.xini.syntax.XiniLanguage;
 import de.splatgames.aether.xini.syntax.XiniParse;
+import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
 import org.jetbrains.annotations.Blocking;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -160,7 +161,7 @@ final class FileFormatter {
                 .toList();
         if (!broken.isEmpty()) {
             final List<XiniDiagnostic> reported = ownErrors(file, broken);
-            if (!reported.isEmpty()) {
+            if (!reported.isEmpty() && !refusedForMarker(parse, reported, cancellation)) {
                 final FileNames names = new FileNames(working);
                 return new Outcome(ExitCode.COMPILATION_FAILED,
                         shortForm(reported, diagnostic -> shownFile(names, diagnostic, name)));
@@ -207,6 +208,27 @@ final class FileFormatter {
         final LevelDetection detection = XiniLanguage.detectLevel(unit.text(), options.forcedLevel(), unit.name());
         return XiniLanguage.of(detection.level(), options.parseOptions().forVersion(detection))
                 .parse(unit, cancellation);
+    }
+
+    /**
+     * Reports whether the only errors are about a misplaced marker and the formatter refuses the file because its
+     * layout would make that line the marker. The formatter's refusal then names the reason.
+     *
+     * @param parse the parse of the file
+     * @param reported the errors of the file, not empty
+     * @param cancellation the cancellation polled by the formatter
+     * @return whether the formatter's refusal replaces the errors
+     */
+    private static boolean refusedForMarker(@NotNull final XiniParse parse,
+                                            @NotNull final List<XiniDiagnostic> reported,
+                                            @NotNull final Cancellation cancellation) {
+        if (!reported.stream()
+                .allMatch(diagnostic -> XiniSyntaxCodes.MISPLACED_MARKER.id().equals(diagnostic.code()))) {
+            return false;
+        }
+        return XiniFormatter.create().format(parse, cancellation).diagnostics().stream()
+                .anyMatch(diagnostic -> diagnostic.code() != null
+                        && XiniFormatCodes.MARKER_POSITION.id().equals(diagnostic.code().id()));
     }
 
     /**

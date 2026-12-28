@@ -196,6 +196,30 @@ class FormatCommandTest {
     }
 
     @Test
+    @DisplayName("a marker that layout would move into place is the reason, not only an error")
+    void markerRefusalIsNamed(@TempDir @NotNull final Path directory) throws IOException {
+        final String text = "\n#xini 1\nk = 1\n";
+        Files.writeString(directory.resolve("a.xini"), text);
+        final CliRun run = CliRun.run(directory, "format", "a.xini");
+        assertAll(
+                () -> assertThat(run.status()).as(run.err()).isEqualTo(1),
+                () -> assertThat(run.err()).contains("warning[XINI7005]").doesNotContain("XINI0003"),
+                () -> assertThat(Files.readString(directory.resolve("a.xini"))).isEqualTo(text));
+    }
+
+    @Test
+    @DisplayName("another error beside a misplaced marker is still reported")
+    void errorBesideMisplacedMarkerIsReported(@TempDir @NotNull final Path directory) throws IOException {
+        final String text = "\n#xini 1\n@@@\n";
+        Files.writeString(directory.resolve("a.xini"), text);
+        final CliRun run = CliRun.run(directory, "format", "a.xini");
+        assertAll(
+                () -> assertThat(run.status()).as(run.err()).isEqualTo(1),
+                () -> assertThat(run.err()).contains("error[XINI0003]").contains("error[XINI0050]"),
+                () -> assertThat(Files.readString(directory.resolve("a.xini"))).isEqualTo(text));
+    }
+
+    @Test
     @DisplayName("a syntax error message keeps the value of a secret key to itself")
     void syntaxErrorHidesSecrets(@TempDir @NotNull final Path directory) throws IOException {
         Files.writeString(directory.resolve("a.xini"), "#xini 1\nsecret list = [1, \"hunter2\",\n");

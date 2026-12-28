@@ -76,14 +76,14 @@ public final class XiniMemoryFiles {
     private final ConcurrentHashMap<String, Integer> writes;
 
     /**
-     * Creates an empty set.
-     */
-    /**
      * Tells the storage of this set apart from that of every other set.
      */
     @NotNull
     private final String identity;
 
+    /**
+     * Creates an empty set.
+     */
     private XiniMemoryFiles() {
         this.identity = UUID.randomUUID().toString();
         this.files = new ConcurrentHashMap<>();

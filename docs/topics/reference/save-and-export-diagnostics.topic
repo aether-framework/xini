@@ -119,7 +119,7 @@
     </chapter>
     <chapter title="XINI4044: includes do not work from the destination" id="XINI4044">
         <secondary-label ref="error"/>
-        <p>The configuration was to be written to another directory, and from there its includes would not work as they did when it was loaded. A relative include of the main file would fail or read another file. Without a jail, only files below the directory of the main file and below the granted roots may be included, so an include of a file in the old directory would be refused by the next load. Nothing was written.</p>
+        <p>The save targets another directory, and from there its includes would not work as they did when it was loaded. A relative include of the main file would fail or read another file. Without a jail, only files below the directory of the main file and below the granted roots may be included, so an include of a file in the old directory would be refused by the next load. Nothing was written.</p>
         <p>Save beside the loaded file or above the included files, or grant the directory of the included files with an allowed root.</p>
     </chapter>
     <chapter title="XINI4100: computed keys cannot be evaluated under their script mode" id="XINI4100">

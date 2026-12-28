@@ -1,4 +1,5 @@
 #xini 1
-[a]
-k = [1
-  other=2
+#if false
+@@@
+#endif
+k = 1
