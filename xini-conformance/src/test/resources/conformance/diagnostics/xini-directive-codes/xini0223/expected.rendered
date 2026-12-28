@@ -4,4 +4,4 @@ error[XINI0223]: unknown feature `units.nautical`
 2 | #feature preview units.nautical for 0.2
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   |
-  | = help: `xini features` lists the features of this release
+  | = help: only a feature that this release lists can be named; check the spelling

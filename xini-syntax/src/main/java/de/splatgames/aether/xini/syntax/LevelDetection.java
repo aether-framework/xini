@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.syntax;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.Label;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.diagnostic.message.Message;
 import de.splatgames.aether.nodes.source.SourceId;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
@@ -58,7 +59,7 @@ public final class LevelDetection {
          */
         FORCED,
         /**
-         * A marker candidate selected XINI level.
+         * A well-formed marker, or a malformed one in a file named {@code .xini}, selected XINI level.
          */
         MARKER,
         /**
@@ -242,7 +243,8 @@ public final class LevelDetection {
      * Builds the level-resolution diagnostic associated with the marker state.
      *
      * <p>The source id must identify the text that was scanned. A supported marker normally produces no diagnostic.
-     * Unsupported and malformed markers are errors at XINI level; any marker candidate is an informational ignored
+     * Unsupported and malformed markers are errors at XINI level. A malformed marker that did not select XINI level
+     * is an ordinary comment and gets the warning {@code XINI0004}. Any marker candidate is an informational ignored
      * marker under a forced INI level.
      *
      * @param unit source unit that owns the scanned text
@@ -263,13 +265,19 @@ public final class LevelDetection {
             return List.of(Diagnostic.builder(XiniSyntaxCodes.UNSUPPORTED_VERSION,
                             XiniSyntaxCodes.UNSUPPORTED_VERSION.message(
                                     Arg.code("version", version),
-                                    Arg.code("max", XiniLanguage.VERSION_MAJOR + "." + XiniLanguage.VERSION_MINOR)))
+                                    Arg.code("max", XiniLanguage.versionMajor() + "." + XiniLanguage.versionMinor())))
                     .label(Label.primary(span)).build());
         }
         if (this.level == XiniLevel.XINI && this.marker == MarkerState.MALFORMED) {
             return List.of(Diagnostic.builder(XiniSyntaxCodes.MALFORMED_MARKER,
                             XiniSyntaxCodes.MALFORMED_MARKER.message(Arg.text("problem", problem(
                                     Objects.requireNonNull(this.markerFault, "markerFault")))))
+                    .label(Label.primary(span)).build());
+        }
+        if (this.marker == MarkerState.MALFORMED && this.reason != Reason.FORCED) {
+            return List.of(Diagnostic.builder(XiniSyntaxCodes.MARKER_IS_COMMENT,
+                            Message.text("this `#xini` line is read as a comment: " + problem(
+                                    Objects.requireNonNull(this.markerFault, "markerFault"))))
                     .label(Label.primary(span)).build());
         }
         if (this.level == XiniLevel.INI && this.reason == Reason.FORCED) {

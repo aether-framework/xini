@@ -1,2 +1,2 @@
 error XINI0223 mem:/input.xini:2:1-2:40
-  help: `xini features` lists the features of this release
+  help: only a feature that this release lists can be named; check the spelling

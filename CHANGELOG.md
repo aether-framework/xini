@@ -8,6 +8,23 @@ change what is marked experimental; each such change is listed here with the ste
 
 ## [Unreleased]
 
+### 🐛 Fixed
+
+📄 **Language**
+
+- A `.ini` file, or a file with another name or none, whose first line is a malformed `#xini` comment such as
+  `#xini rocks` loads at INI level with the warning `XINI0004`, as an INI file must. It used to be read as XINI and to
+  fail with `XINI0002`. In a `.xini` file it is still an error.
+- A file with many `#experimental` comments and a long first line no longer takes many seconds to parse.
+- One parse shows at most 100,000 errors and 100,000 warnings; a file with more errors still fails.
+- The messages for `#elifdef`, `#elifndef` and an unknown feature no longer name a command that does not exist or
+  say that language version 1 has no such directive.
+
+### ⚠️ Deprecated
+
+- `XiniLanguage.VERSION_MAJOR` and `VERSION_MINOR`: a caller's compiler copies their value into the caller. Use
+  `XiniLanguage.versionMajor()` and `versionMinor()`.
+
 ### ✨ Added
 
 🖊️ **Editors**

@@ -32,10 +32,12 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 /**
  * Verifies how a {@code #feature} line is parsed, placed and checked against the shipped feature table.
@@ -106,7 +108,7 @@ final class FeatureDirectiveParseTest {
         assertThat(parse.diagnostics().get(0).message().toPlainString())
                 .isEqualTo("unknown feature `units.nautical`");
         assertThat(helps(parse.diagnostics().get(0)))
-                .containsExactly("`xini features` lists the features of this release");
+                .containsExactly("only a feature that this release lists can be named; check the spelling");
         assertThat(parse.diagnostics().get(0).anchorSpan().start()).isEqualTo(8);
         assertThat(parse.diagnostics().get(0).anchorSpan().end()).isEqualTo(47);
     }
@@ -189,6 +191,44 @@ final class FeatureDirectiveParseTest {
         assertThat(ids(XiniLanguage.library().parse(unit("#xini 1.1\n#experimental units.nautical\n"))))
                 .contains("XINI0230");
         assertThat(ids(parse("#xini 1.1\n#experimental: on\n#experimentally\n"))).isEmpty();
+    }
+
+    /**
+     * Verifies that the warning stands where a directive can stand: at the head of a line, outside values and scripts.
+     */
+    @Test
+    @DisplayName("#experimental is reported between entries and not inside a value or a script")
+    void experimentalPlacement() {
+        assertThat(ids(parse("#xini 1.1\n[s]\nk=1\n  #experimental a\n[t]\n#experimental b\n")))
+                .containsExactly("XINI0230", "XINI0230");
+        assertThat(ids(parse("#xini 1.1\nk = [1,\n#experimental a\n 2]\n"))).doesNotContain("XINI0230");
+        assertThat(ids(parse("#xini 1.1\nscript {\n#experimental a\n}\n"))).doesNotContain("XINI0230");
+    }
+
+    /**
+     * Verifies that many {@code #experimental} lines behind a long first line do not scan that line again for each of
+     * them.
+     */
+    @Test
+    @DisplayName("#experimental lines behind a long first line parse in linear time")
+    void experimentalNearMissIsLinear() {
+        final String text = "#!" + "x".repeat(1_000_000) + "\n#xini 1.1\n" + "#experimental foo\n".repeat(20_000);
+
+        final XiniParse parsed = assertTimeoutPreemptively(Duration.ofSeconds(10), () -> parse(text));
+
+        assertThat(parsed.diagnostics()).hasSize(20_000)
+                .allSatisfy(diagnostic -> assertThat(diagnostic.code().id()).isEqualTo("XINI0230"));
+    }
+
+    /**
+     * Verifies that the reserved directives of version 1.1 say from which version they have a function.
+     */
+    @Test
+    @DisplayName("#elifdef before 1.1 names the version from which it has a function")
+    void elifdefNamesItsVersion() {
+        assertThat(parse("#xini 1\n#ifdef A\n#elifdef B\n#endif\n").diagnostics())
+                .extracting(diagnostic -> diagnostic.message().toPlainString())
+                .containsExactly("`#elifdef` is reserved and has no function before language version 1.1");
     }
 
     /**

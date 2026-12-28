@@ -83,7 +83,7 @@ public final class XiniParseOptions {
      * @param limits frontend limits
      * @param scriptStructure script-body representation
      * @param docComments whether XINI-level files may carry documentation comments
-     * @param versionMinor minor language version, from {@code 0} through {@link XiniLanguage#VERSION_MINOR}
+     * @param versionMinor minor language version, from {@code 0} through {@link XiniLanguage#versionMinor()}
      */
     private XiniParseOptions(@NotNull final XiniProfile profile,
                              @NotNull final SyntaxLimits limits,
@@ -226,7 +226,7 @@ public final class XiniParseOptions {
      * {@code crate} and {@code static} words with guidance in scripts. A newer minor version only adds: text that is
      * valid at an older one keeps its meaning. INI-level files ignore the setting.
      *
-     * @return the minor version, from {@code 0} through {@link XiniLanguage#VERSION_MINOR}
+     * @return the minor version, from {@code 0} through {@link XiniLanguage#versionMinor()}
      * @since 0.2.0
      */
     @Contract(pure = true)
@@ -239,7 +239,7 @@ public final class XiniParseOptions {
      *
      * <p>A caller that parses a file by its own marker uses {@link #forVersion} instead.
      *
-     * @param minor minor language version, from {@code 0} through {@link XiniLanguage#VERSION_MINOR}
+     * @param minor minor language version, from {@code 0} through {@link XiniLanguage#versionMinor()}
      * @return these options when nothing changes, otherwise a new immutable option set
      * @throws IllegalArgumentException if {@code minor} lies outside the supported versions
      * @since 0.2.0
@@ -247,8 +247,8 @@ public final class XiniParseOptions {
     @NotNull
     @Contract(pure = true)
     public XiniParseOptions withVersionMinor(final int minor) {
-        if (minor < 0 || minor > XiniLanguage.VERSION_MINOR) {
-            throw new IllegalArgumentException("minor version must be in [0, " + XiniLanguage.VERSION_MINOR + "]: "
+        if (minor < 0 || minor > XiniLanguage.versionMinor()) {
+            throw new IllegalArgumentException("minor version must be in [0, " + XiniLanguage.versionMinor() + "]: "
                     + minor);
         }
         return this.versionMinor == minor ? this
@@ -274,7 +274,7 @@ public final class XiniParseOptions {
         final boolean newer = detection.level() == XiniLevel.XINI
                 && detection.marker() == LevelDetection.MarkerState.VALID
                 && (detection.markerMajor() > 1 || detection.markerMajor() == 1 && detection.markerMinor() >= 1);
-        final int minor = newer ? Math.min(Math.max(detection.markerMinor(), 1), XiniLanguage.VERSION_MINOR) : 0;
+        final int minor = newer ? Math.min(Math.max(detection.markerMinor(), 1), XiniLanguage.versionMinor()) : 0;
         return this.withDocComments(newer).withVersionMinor(minor);
     }
 

@@ -23,6 +23,7 @@ import de.splatgames.aether.nodes.diagnostic.DiagnosticList;
 import de.splatgames.aether.nodes.diagnostic.Label;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
+import de.splatgames.aether.nodes.kind.SyntaxKind;
 import de.splatgames.aether.nodes.lex.LexOptions;
 import de.splatgames.aether.nodes.lex.TokenBuffer;
 import de.splatgames.aether.nodes.parse.InputStatus;
@@ -30,6 +31,8 @@ import de.splatgames.aether.nodes.parse.ParseOptions;
 import de.splatgames.aether.nodes.parse.Parser;
 import de.splatgames.aether.nodes.source.SourceUnit;
 import de.splatgames.aether.nodes.source.text.SourceText;
+import de.splatgames.aether.nodes.source.text.TextRange;
+import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxTree;
 import de.splatgames.aether.nodes.syntax.TriviaPolicy;
 import de.splatgames.aether.xini.syntax.diagnostic.MissingPieces;
@@ -42,6 +45,7 @@ import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniTypeSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniValueSyntaxCodes;
+import de.splatgames.aether.xini.syntax.internal.DirectiveNames;
 import de.splatgames.aether.xini.syntax.internal.LanguageVersion;
 import de.splatgames.aether.xini.syntax.internal.MarkerScan;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
@@ -54,6 +58,8 @@ import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
@@ -161,13 +167,26 @@ public final class XiniLanguage {
 
     /**
      * Newest supported marker major version.
+     *
+     * @deprecated use {@link #versionMajor()}; a caller compiled against 0.1.x has this value copied into its own class
+     *             file and keeps seeing it on a newer library
      */
-    public static final int VERSION_MAJOR = LanguageVersion.MAJOR;
+    @Deprecated(since = "0.2.0")
+    public static final int VERSION_MAJOR = versionMajor();
 
     /**
      * Newest supported marker minor version.
+     *
+     * @deprecated use {@link #versionMinor()}; a caller compiled against 0.1.x has this value copied into its own class
+     *             file and keeps seeing it on a newer library
      */
-    public static final int VERSION_MINOR = LanguageVersion.MINOR;
+    @Deprecated(since = "0.2.0")
+    public static final int VERSION_MINOR = versionMinor();
+
+    /**
+     * Number of errors, and separately of warnings, that one parse shows.
+     */
+    private static final int DIAGNOSTIC_LIMIT = 100_000;
 
     /**
      * Number of tokens between cancellation polls in the marker-comment pass.
@@ -259,6 +278,30 @@ public final class XiniLanguage {
         this.level = level;
         this.options = options;
         this.language = language;
+    }
+
+    /**
+     * Returns the newest marker major version that this library supports.
+     *
+     * <p>The value belongs to the library that runs, unlike a constant, which a caller's compiler copies.
+     *
+     * @return the newest supported major version
+     * @since 0.2.0
+     */
+    @Contract(pure = true)
+    public static int versionMajor() {
+        return LanguageVersion.MAJOR;
+    }
+
+    /**
+     * Returns the newest marker minor version that this library supports.
+     *
+     * @return the newest supported minor version of {@link #versionMajor()}
+     * @since 0.2.0
+     */
+    @Contract(pure = true)
+    public static int versionMinor() {
+        return LanguageVersion.MINOR;
     }
 
     /**
@@ -409,8 +452,11 @@ public final class XiniLanguage {
     /**
      * Resolves the language level from an explicit choice, marker and optional file name.
      *
-     * <p>The marker is scanned even when a forced level wins, so the result can explain an ignored marker. Extension
-     * matching folds ASCII {@code A}-{@code Z} only; locale-sensitive Unicode folds do not match.
+     * <p>A forced level wins. A well-formed marker selects XINI level, also when its version is not supported. A
+     * malformed marker selects it only in a file named {@code .xini}; elsewhere the line is the comment it is in an INI
+     * file. Without a marker that selects it, the extension decides, and INI level is the default. The marker is
+     * scanned even when a forced level wins, so the result can explain an ignored marker. Extension matching folds
+     * ASCII {@code A}-{@code Z} only; locale-sensitive Unicode folds do not match.
      *
      * @param text decoded source text
      * @param forced explicit host level, or {@code null}
@@ -443,7 +489,7 @@ public final class XiniLanguage {
             end = candidate.end();
             if (major < 0) {
                 state = LevelDetection.MarkerState.MALFORMED;
-            } else if (major > VERSION_MAJOR || (major == VERSION_MAJOR && minor > VERSION_MINOR)) {
+            } else if (major > versionMajor() || (major == versionMajor() && minor > versionMinor())) {
                 state = LevelDetection.MarkerState.UNSUPPORTED;
             } else {
                 state = LevelDetection.MarkerState.VALID;
@@ -454,7 +500,8 @@ public final class XiniLanguage {
         if (forced != null) {
             level = forced;
             reason = LevelDetection.Reason.FORCED;
-        } else if (candidate != null) {
+        } else if (candidate != null
+                && (state != LevelDetection.MarkerState.MALFORMED || hasExtension(name, ".xini"))) {
             level = XiniLevel.XINI;
             reason = LevelDetection.Reason.MARKER;
         } else if (hasExtension(name, ".xini")) {
@@ -526,8 +573,9 @@ public final class XiniLanguage {
      * Parses one caller-owned source unit with explicit cancellation.
      *
      * <p>Malformed text returns a tree and diagnostics. Diagnostics are sorted by location with emission order retained
-     * for ties and are not capped by the syntax layer. The result also classifies complete, empty, open-ended and
-     * invalid input according to {@link XiniParse#status()}.
+     * for ties. A parse shows at most 100000 errors and 100000 warnings, the first in that order; further ones are
+     * replaced by one error {@code AN1101} or one warning {@code AN1102} at the end of the text. The result also
+     * classifies complete, empty, open-ended and invalid input according to {@link XiniParse#status()}.
      *
      * @param unit source unit to parse
      * @param cancellation cancellation source checked throughout the operation
@@ -546,8 +594,11 @@ public final class XiniLanguage {
         final SyntaxTree tree = this.language.parse(tokens, raw, cancellation);
         if (this.level == XiniLevel.INI) {
             this.reportMarkerComments(unit, tokens, raw, cancellation);
-        } else if (this.options.docComments()) {
-            DocPlacement.check(tokens, tree, raw, cancellation);
+        } else {
+            if (this.options.docComments()) {
+                DocPlacement.check(tokens, tree, raw, cancellation);
+            }
+            reportFeatureAlias(unit, tokens, tree, raw, cancellation);
         }
         final DiagnosticList rawList = raw.finish();
         final InputStatus status = InputClassifier.classify(
@@ -557,8 +608,8 @@ public final class XiniLanguage {
                 this.language.parseOptions().maxEvents(), rewritten, cancellation);
         final DiagnosticList diagnostics = RecoveryReports.settle(
                 rewritten.finish().sortedByLocation(), unit, tokens, cancellation);
-        return new XiniParse(this, unit, tree,
-                MissingPieces.placed(diagnostics, unit.text().asString(), cancellation), status);
+        final DiagnosticList placed = MissingPieces.placed(diagnostics, unit.text().asString(), cancellation);
+        return new XiniParse(this, unit, tree, this.limited(placed, unit), status);
     }
 
     /**
@@ -726,6 +777,109 @@ public final class XiniLanguage {
                 .withFuel(limits.maxParserFuel())
                 .withMaxNesting(limits.maxNesting())
                 .withRepeatedErrorThreshold(limits.maxRepeatedErrors());
+    }
+
+    /**
+     * Warns on each {@code #experimental} line of a file whose marker names version 1.1 or later, the first versions
+     * in which {@code #feature} exists.
+     *
+     * <p>The marker is read once per parse: it stands at the start of the text, and reading it again for every comment
+     * would cost the length of the first line each time. A line counts when the comment is its first content and it
+     * stands neither in a value nor in a script, the places where a directive can stand. The warning carries no fix,
+     * because the request needs a feature name and a release line that only the author knows.
+     *
+     * @param unit parsed source unit
+     * @param tokens complete token buffer
+     * @param tree parsed tree of the unit
+     * @param diagnostics open diagnostic collector
+     * @param cancellation cancellation source
+     */
+    private static void reportFeatureAlias(@NotNull final SourceUnit unit,
+                                           @NotNull final TokenBuffer tokens,
+                                           @NotNull final SyntaxTree tree,
+                                           @NotNull final Diagnostics diagnostics,
+                                           @NotNull final Cancellation cancellation) {
+        final SourceText source = unit.text();
+        final String text = source.asString();
+        final MarkerScan.Marker marker = MarkerScan.find(text, source.bomLength() == 0);
+        if (marker == null || marker.major() < 1 || marker.major() == 1 && marker.minor() < 1) {
+            return;
+        }
+        final List<TextRange> enclosed = new ArrayList<>();
+        for (final SyntaxNode node : tree.root().descendants()) {
+            final SyntaxKind kind = node.kind();
+            if (XiniKind.of(kind) == XiniKind.ENTRY || XiniKind.of(kind) == XiniKind.SCRIPT_BLOCK) {
+                enclosed.add(node.range());
+            }
+        }
+        int range = 0;
+        for (int index = 0; index < tokens.size(); index++) {
+            if (index % MARKER_POLL_INTERVAL == 0) {
+                cancellation.checkCancelled();
+            }
+            if (XiniKind.of(tokens.kind(index)) != XiniKind.HASH_COMMENT) {
+                continue;
+            }
+            final int start = tokens.start(index);
+            final int wordEnd = DirectiveNames.featureAliasEnd(text, start, tokens.end(index));
+            if (wordEnd < 0 || !startsLine(text, start)) {
+                continue;
+            }
+            while (range < enclosed.size() && enclosed.get(range).end() <= start) {
+                range++;
+            }
+            if (range < enclosed.size() && enclosed.get(range).start() < start) {
+                continue;
+            }
+            diagnostics.emit(Diagnostic.builder(XiniDirectiveCodes.DIRECTIVE_NEAR_MISS,
+                            XiniDirectiveCodes.DIRECTIVE_NEAR_MISS.message(Arg.code("name", "#feature")))
+                    .primary(unit.span(start, wordEnd), null)
+                    .help("write `#feature experimental <name> for <release line>`")
+                    .build());
+        }
+    }
+
+    /**
+     * Tells whether only blanks stand between the start of the line and an offset.
+     *
+     * @param text decoded source text
+     * @param offset offset inside the line
+     * @return whether the offset is the first content of its line
+     */
+    private static boolean startsLine(@NotNull final String text, final int offset) {
+        int cursor = offset - 1;
+        while (cursor >= 0 && (text.charAt(cursor) == ' ' || text.charAt(cursor) == '\t'
+                || text.charAt(cursor) == 0xFEFF)) {
+            cursor--;
+        }
+        return cursor < 0 || text.charAt(cursor) == '\n' || text.charAt(cursor) == '\r';
+    }
+
+    /**
+     * Holds a diagnostic list to the number of errors and warnings that a parse shows.
+     *
+     * @param diagnostics complete list in the order in which it is shown
+     * @param unit parsed source unit, at whose end the reports about the left out ones are placed
+     * @return the list itself when it is within the bounds, otherwise its beginning and the reports of the framework
+     *         about what is left out
+     */
+    @NotNull
+    private DiagnosticList limited(@NotNull final DiagnosticList diagnostics,
+                                   @NotNull final SourceUnit unit) {
+        if (diagnostics.size() <= DIAGNOSTIC_LIMIT) {
+            return diagnostics;
+        }
+        final Diagnostics bounded = Diagnostics.create(this.language.newDiagnostics().policy().toBuilder()
+                .errorLimit(DIAGNOSTIC_LIMIT)
+                .warningLimit(DIAGNOSTIC_LIMIT)
+                .build());
+        bounded.emitAll(diagnostics);
+        // every diagnostic of a parse has a place, and the callers rely on it
+        final int end = unit.text().length();
+        return DiagnosticList.of(bounded.finish().stream()
+                .map(diagnostic -> diagnostic.anchorSpan() != null
+                        ? diagnostic : diagnostic.withLabel(Label.primary(unit.span(end, end))))
+                .toList());
     }
 
     /**

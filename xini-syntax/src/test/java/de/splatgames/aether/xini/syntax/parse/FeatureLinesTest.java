@@ -117,7 +117,8 @@ final class FeatureLinesTest {
         assertThat(describe(check(XiniFeatureStage.PREVIEW, "test.preveiw", "9.8", 1, 0))).containsExactly(
                 "XINI0223", "unknown feature `test.preveiw`", "did you mean `test.preview`?");
         assertThat(describe(check(XiniFeatureStage.PREVIEW, "units.nautical", "9.9", 1, 0))).containsExactly(
-                "XINI0223", "unknown feature `units.nautical`", "`xini features` lists the features of this release");
+                "XINI0223", "unknown feature `units.nautical`", 
+                "only a feature that this release lists can be named; check the spelling");
         assertThat(describe(check(XiniFeatureStage.EXPERIMENTAL, "test.preview", "9.9", 1, 0))).containsExactly(
                 "XINI0225", "`test.preview` is a preview feature in XINI 9.9, not experimental",
                 "write `#feature preview test.preview for 9.9`");

@@ -67,7 +67,7 @@
             <tr><td>You wrote</td><td>Result</td><td>Case</td></tr>
             <tr><td><code>#xini 1</code>, <code>#xini 1.0</code>, <code>#xini 1.1</code></td><td>Valid marker</td><td><code>level/marker-xini</code>, <code>level/version-1-0</code>, <code>level/version-1-1</code>, <code>level/version-blanks</code></td></tr>
             <tr id="unsupported-version"><td><code>#xini 2</code>, <code>#xini 1.4</code>, <code>#xini 9999</code></td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI0001"><code>XINI0001</code></a>, unsupported version</td><td><code>level/version-2</code>, <code>level/version-1-4</code>, <code>level/version-1-9</code>, <code>level/version-9999</code></td></tr>
-            <tr id="malformed-marker"><td><code>#xini</code>, <code>#xini 0</code>, <code>#xini 01</code>, <code>#xini 10000</code>, <code>#xini 1 ; comment</code></td><td>Error <a href="syntax-diagnostics.topic" anchor="XINI0002"><code>XINI0002</code></a>, malformed</td><td><code>level/version-bare</code>, <code>level/version-0</code>, <code>level/version-01</code>, <code>level/marker-version-10000</code>, <code>level/version-trailing-comment</code></td></tr>
+            <tr id="malformed-marker"><td><code>#xini</code>, <code>#xini 0</code>, <code>#xini 01</code>, <code>#xini 10000</code>, <code>#xini 1 ; comment</code></td><td>Malformed: error <a href="syntax-diagnostics.topic" anchor="XINI0002"><code>XINI0002</code></a> in a <code>.xini</code> file, otherwise a comment with warning <a href="syntax-diagnostics.topic" anchor="XINI0004"><code>XINI0004</code></a></td><td><code>level/version-bare</code>, <code>level/version-0</code>, <code>level/version-01</code>, <code>level/marker-version-10000</code>, <code>level/version-trailing-comment</code></td></tr>
             <tr><td><code>#xini=1</code>, <code>#xini: 1</code>, <code>#xinifoo</code></td><td>No marker</td><td><code>level/marker-equals-xini</code>, <code>level/marker-colon-xini</code>, <code>level/marker-glued-word</code></td></tr>
             <tr><td><code>#XINI 1</code>, <code>#xini1</code></td><td>No marker, warning <a href="syntax-diagnostics.topic" anchor="XINI0230"><code>XINI0230</code></a></td><td><code>level/upper-case-marker</code>, <code>level/marker-glued-one</code></td></tr>
             <tr><td><code># xini 1</code>, <code>#xini = 1</code> in an INI file</td><td>Comment, no diagnostic</td><td><code>level/hash-blank-marker-ini</code>, <code>level/marker-equals-ini</code></td></tr>
@@ -82,6 +82,13 @@
             <code>level/version-1-dot</code>, <code>level/version-one</code>, <code>level/marker-plus</code>,
             <code>level/marker-paren</code>, <code>level/marker-nbsp</code> and <code>level/marker-sub</code>. A
             malformed or unsupported marker never adds <code>XINI0005</code>.
+        </p>
+        <p>
+            Only a well-formed marker selects the XINI level on its own. A file named <code>.ini</code>, or with another
+            name or none, whose first line is a malformed <code>#xini</code> line stays at INI level, because that line
+            is a comment there (<code>level/malformed-marker-word-ini</code>,
+            <code>level/malformed-marker-no-extension</code>). An unsupported version such as <code>#xini 2</code> still
+            selects the XINI level and is an error.
         </p>
     </chapter>
     <chapter title="Version 1.1" id="version-1-1">
