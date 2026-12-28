@@ -16,6 +16,10 @@
 
 package de.splatgames.aether.xini.model.load;
 
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+import java.util.concurrent.TimeUnit;
+import java.time.Duration;
 import de.splatgames.aether.nodes.control.CancelledException;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.load.LoadProblem;
@@ -716,6 +720,27 @@ class XiniResolversClasspathTest {
                 this.delivered.addAndGet(count);
             }
             return count;
+        }
+    }
+
+    @Test
+    @DisplayName("a named pipe in a class-path directory is refused unopened")
+    void namedPipeInADirectory() throws IOException, InterruptedException {
+        final Path directory = this.temporary.resolve("pipes");
+        final Path pipe = Files.createDirectories(directory.resolve("cfg")).resolve("pipe.xini");
+        assumeTrue(pipe.getFileSystem().supportedFileAttributeViews().contains("posix"), "named pipes need POSIX");
+        final Process process = new ProcessBuilder("mkfifo", pipe.toString()).start();
+        assertThat(process.waitFor(10, TimeUnit.SECONDS)).isTrue();
+        assertThat(process.exitValue()).isZero();
+
+        try (URLClassLoader loader = new URLClassLoader(new URL[]{directory.toUri().toURL()}, null)) {
+            final FileRead read = assertTimeoutPreemptively(Duration.ofSeconds(30), () -> {
+                final ResourceResolver resolver = XiniResolvers.classpath(loader, "cfg", decoder(64));
+                final ResourceId found = ((ResourceLookup.Found) resolver.resolve("pipe.xini", null)).resource();
+                return XiniResolvers.read(XiniResolvers.snapshot(resolver), found);
+            });
+
+            assertThat(((FileRead.Failed) read).problem().detail()).isEqualTo("not a regular file");
         }
     }
 }

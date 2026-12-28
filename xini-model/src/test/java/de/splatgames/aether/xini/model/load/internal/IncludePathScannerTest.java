@@ -38,6 +38,12 @@ import static org.junit.jupiter.api.Assertions.assertAll;
  */
 class IncludePathScannerTest {
 
+    /**
+     * A file name holding an emoji flag tag sequence.
+     */
+    @NotNull
+    private static final String TAG_FLAG = "\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc7f.xini";
+
     @ParameterizedTest(name = "{0} -> {1}")
     @MethodSource("acceptedPaths")
     @DisplayName("accepted paths normalize platform-independently")
@@ -175,6 +181,10 @@ class IncludePathScannerTest {
                 Arguments.of("a~b.xini", "a~b.xini", IncludePathCheck.Form.RELATIVE, false),
                 Arguments.of("a\u00a0b.xini", "a\u00a0b.xini", IncludePathCheck.Form.RELATIVE, false),
                 Arguments.of("a\u200c\u200db.xini", "a\u200c\u200db.xini", IncludePathCheck.Form.RELATIVE, false),
+                Arguments.of("a\u180eb.xini", "a\u180eb.xini", IncludePathCheck.Form.RELATIVE, false),
+                Arguments.of("a\u0600b.xini", "a\u0600b.xini", IncludePathCheck.Form.RELATIVE, false),
+                Arguments.of("a\ud80d\udc30b.xini", "a\ud80d\udc30b.xini", IncludePathCheck.Form.RELATIVE, false),
+                Arguments.of(TAG_FLAG, TAG_FLAG, IncludePathCheck.Form.RELATIVE, false),
                 Arguments.of("a!#%&'()+,;=@^_-b.xini", "a!#%&'()+,;=@^_-b.xini",
                         IncludePathCheck.Form.RELATIVE, false),
                 Arguments.of(".hidden", ".hidden", IncludePathCheck.Form.RELATIVE, false),
@@ -207,17 +217,43 @@ class IncludePathScannerTest {
                         "control character in include path"),
                 Arguments.of("a\u0085b", IncludePathCheck.Rule.CONTROL_CHARACTER,
                         "control character in include path"),
-                Arguments.of("a\u202Eb", IncludePathCheck.Rule.CONTROL_CHARACTER,
+                Arguments.of("a\u202Ab", IncludePathCheck.Rule.CONTROL_CHARACTER,
                         "invisible formatting character in include path"),
-                Arguments.of("a\u200Bb", IncludePathCheck.Rule.CONTROL_CHARACTER,
+                Arguments.of("a\u202Eb", IncludePathCheck.Rule.CONTROL_CHARACTER,
                         "invisible formatting character in include path"),
                 Arguments.of("a\u2066b", IncludePathCheck.Rule.CONTROL_CHARACTER,
                         "invisible formatting character in include path"),
+                Arguments.of("a\u2069b", IncludePathCheck.Rule.CONTROL_CHARACTER,
+                        "invisible formatting character in include path"),
+                Arguments.of("a\u200Eb", IncludePathCheck.Rule.CONTROL_CHARACTER,
+                        "invisible formatting character in include path"),
                 Arguments.of("a\u200Fb", IncludePathCheck.Rule.CONTROL_CHARACTER,
+                        "invisible formatting character in include path"),
+                Arguments.of("a\u061Cb", IncludePathCheck.Rule.CONTROL_CHARACTER,
+                        "invisible formatting character in include path"),
+                Arguments.of("a\u200Bb", IncludePathCheck.Rule.CONTROL_CHARACTER,
+                        "invisible formatting character in include path"),
+                Arguments.of("a\u2060b", IncludePathCheck.Rule.CONTROL_CHARACTER,
                         "invisible formatting character in include path"),
                 Arguments.of("a\uFEFFb", IncludePathCheck.Rule.CONTROL_CHARACTER,
                         "invisible formatting character in include path"),
+                Arguments.of("a\u00ADb", IncludePathCheck.Rule.CONTROL_CHARACTER,
+                        "invisible formatting character in include path"),
+                Arguments.of("a\u034Fb", IncludePathCheck.Rule.CONTROL_CHARACTER,
+                        "invisible formatting character in include path"),
+                Arguments.of("a\u3164b", IncludePathCheck.Rule.CONTROL_CHARACTER,
+                        "invisible formatting character in include path"),
+                Arguments.of("a\u115Fb", IncludePathCheck.Rule.CONTROL_CHARACTER,
+                        "invisible formatting character in include path"),
+                Arguments.of("a\u1160b", IncludePathCheck.Rule.CONTROL_CHARACTER,
+                        "invisible formatting character in include path"),
+                Arguments.of("a\u180Bb", IncludePathCheck.Rule.CONTROL_CHARACTER,
+                        "invisible formatting character in include path"),
+                Arguments.of("a\u180Db", IncludePathCheck.Rule.CONTROL_CHARACTER,
+                        "invisible formatting character in include path"),
                 Arguments.of("a\u2028b", IncludePathCheck.Rule.CONTROL_CHARACTER,
+                        "invisible formatting character in include path"),
+                Arguments.of("a\u2029b", IncludePathCheck.Rule.CONTROL_CHARACTER,
                         "invisible formatting character in include path"),
                 Arguments.of("a\u009fb", IncludePathCheck.Rule.CONTROL_CHARACTER,
                         "control character in include path"),

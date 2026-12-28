@@ -38,8 +38,8 @@ import org.jetbrains.annotations.Range;
  * Instances are immutable and thread-safe.
  *
  * <p>The modules of the standard library that a file includes with {@code xini:} count toward neither
- * {@link #maxFiles()} nor a byte limit: their text is fixed and part of XINI. Their include directives count toward
- * the include depth and the number of include requests like any other.
+ * {@link #maxFiles()} nor a byte limit nor {@link #maxIncludeDepth()}: their text is fixed and part of XINI. An include
+ * directive that names one still counts toward the number of include requests, which bounds the work of a load.
  *
  * @author Erik Pförtner
  * @since 0.1.0

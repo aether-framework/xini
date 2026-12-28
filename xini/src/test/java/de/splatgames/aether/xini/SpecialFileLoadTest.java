@@ -130,4 +130,45 @@ class SpecialFileLoadTest {
         assertThat(Xini.loader().root(root).limits(none).tryLoad(library).codes()).isEmpty();
         assertThat(Xini.loader().root(root).limits(none).tryLoad(both).codes()).containsExactly("XINI1407");
     }
+
+    @Test
+    @DisplayName("the standard library counts toward no include depth limit")
+    void libraryBelowTheDepthLimit(@TempDir @NotNull final Path directory) throws IOException {
+        final Path root = directory.toRealPath();
+        Files.writeString(root.resolve("h.xini"), "#xini 1.1\n#include 'xini:units'\n");
+        final Path main = Files.writeString(root.resolve("main.xini"), "#xini 1.1\n#include 'h.xini'\n");
+
+        assertThat(Xini.loader().root(root).limits(XiniLimits.defaults().withMaxIncludeDepth(1)).tryLoad(main).codes())
+                .isEmpty();
+    }
+
+    @Test
+    @DisplayName("a file refused below the depth limit still loads from a shallower include")
+    void refusedDeepLoadsShallow(@TempDir @NotNull final Path directory) throws IOException {
+        final Path root = directory.toRealPath();
+        Files.writeString(root.resolve("c.xini"), "#xini 1\nc = 3\n");
+        Files.writeString(root.resolve("a.xini"), "#xini 1\n#include 'c.xini'\n");
+        final Path main = Files.writeString(root.resolve("main.xini"),
+                "#xini 1\n#include 'a.xini'\n#include 'c.xini'\n");
+
+        final XiniLoadResult result = Xini.loader().root(root)
+                .limits(XiniLimits.defaults().withMaxIncludeDepth(1)).tryLoad(main);
+
+        assertThat(result.codes()).containsExactly("XINI1407");
+        assertThat(result.render()).contains("a.xini:2:10").doesNotContain("main.xini:3:10");
+    }
+
+    @Test
+    @DisplayName("at depth zero the includes keep their source order")
+    void depthZeroKeepsTheSourceOrder(@TempDir @NotNull final Path directory) throws IOException {
+        final Path root = directory.toRealPath();
+        Files.writeString(root.resolve("b.xini"), "b = 2\n");
+        final Path main = Files.writeString(root.resolve("main.xini"),
+                "#xini 1.1\n#include 'b.xini'\n#include 'xini:units'\n#include 'b.xini'\n");
+
+        final XiniLoadResult result = Xini.loader().root(root)
+                .limits(XiniLimits.defaults().withMaxIncludeDepth(0)).tryLoad(main);
+
+        assertThat(result.codes()).containsExactly("XINI1407", "XINI1407");
+    }
 }

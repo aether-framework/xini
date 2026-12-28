@@ -165,19 +165,21 @@ public final class IncludePathScanner {
     }
 
     /**
-     * Reports whether a code point changes how a path is displayed without being visible itself.
+     * Reports a character that is not seen in a path or changes the order in which the path is shown.
      *
-     * <p>Bidirectional controls and zero-width characters let a path be shown as another one than is loaded. The
-     * zero-width joiner and non-joiner are accepted, because scripts such as Persian and emoji sequences need them
-     * in ordinary file names. Line and paragraph separators are rejected with the format characters.
+     * <p>This is a list, not a Unicode category: the category of format characters also holds visible marks, such as
+     * the Arabic number signs, and characters that ordinary words and emoji need. The list is: the bidirectional
+     * controls U+061C, U+200E, U+200F, U+202A to U+202E and U+2066 to U+2069; and the blank or invisible characters
+     * U+00AD, U+034F, U+115F, U+1160, U+180B to U+180D, U+200B, U+2028, U+2029, U+2060, U+3164 and U+FEFF. The joiners
+     * U+200C and U+200D are not in it, so two paths that differ only in a joiner still look alike.
      *
-     * @param codePoint the code point
-     * @return {@code true} for a format character other than the two joiners, or a line or paragraph separator
+     * @param codePoint the character
+     * @return {@code true} for a character of the list
      */
     private static boolean isInvisible(final int codePoint) {
-        return switch (Character.getType(codePoint)) {
-            case Character.FORMAT -> codePoint != 0x200C && codePoint != 0x200D;
-            case Character.LINE_SEPARATOR, Character.PARAGRAPH_SEPARATOR -> true;
+        return switch (codePoint) {
+            case 0x00AD, 0x034F, 0x061C, 0x115F, 0x1160, 0x180B, 0x180C, 0x180D, 0x200B, 0x200E, 0x200F, 0x2028, 0x2029,
+                 0x202A, 0x202B, 0x202C, 0x202D, 0x202E, 0x2060, 0x2066, 0x2067, 0x2068, 0x2069, 0x3164, 0xFEFF -> true;
             default -> false;
         };
     }
