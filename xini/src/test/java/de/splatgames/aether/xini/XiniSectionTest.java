@@ -16,6 +16,10 @@
 
 package de.splatgames.aether.xini;
 
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.DisplayName;
+import de.splatgames.aether.xini.exception.XiniBindException;
+import de.splatgames.aether.xini.bind.BindOptions;
 import de.splatgames.aether.xini.exception.XiniMissingKeyException;
 import de.splatgames.aether.xini.load.XiniSource;
 import org.junit.jupiter.api.Test;
@@ -140,5 +144,26 @@ class XiniSectionTest {
                 () -> assertThat(config.getString("a")).isEqualTo("one"),
                 () -> assertThat(config.getString("b")).isEqualTo("two"),
                 () -> assertThat(config.getString("c")).isEqualTo(marker));
+    }
+    @Test
+    @DisplayName("bind with a path and options reads the subsection with those options")
+    void bindWithPathAndOptionsReadsTheSubsection() {
+        final XiniConfig config = Xini.parse("#xini 1\n[server]\nhost = a\nprot = 1\n");
+
+        assertAll(
+                () -> assertThat(config.bind("server", HostOnly.class, BindOptions.defaults()).host())
+                        .isEqualTo("a"),
+                () -> assertThatThrownBy(() -> config.bind("server", HostOnly.class,
+                        BindOptions.defaults().strict())).isInstanceOf(XiniBindException.class));
+    }
+
+    /**
+     * Binding target with one component.
+     *
+     * @param host host name
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    public record HostOnly(@NotNull String host) {
     }
 }

@@ -267,4 +267,20 @@ class XiniLoaderBuilderTest {
         assertThat(summary).contains("symbols=").contains("environment=[REGION]")
                 .doesNotContain("never-print-this");
     }
+    @Test
+    @DisplayName("define and defines agree on char, short and byte symbols")
+    void defineAndDefinesAgreeOnCharShortAndByte() {
+        final String text = "#xini 1\n#if MODE == \"p\" && SHORT == 1 && BYTE == 2\nok = true\n"
+                + "#else\nok = false\n#endif\n";
+
+        final XiniConfig defined = Xini.loader().define("MODE", 'p').define("SHORT", (short) 1)
+                .define("BYTE", (byte) 2).load(XiniSource.text("app.xini", text));
+        final XiniConfig mapped = Xini.loader()
+                .defines(Map.of("MODE", 'p', "SHORT", (short) 1, "BYTE", (byte) 2))
+                .load(XiniSource.text("app.xini", text));
+
+        assertAll(
+                () -> assertThat(defined.getBoolean("ok")).isTrue(),
+                () -> assertThat(mapped.getBoolean("ok")).isTrue());
+    }
 }

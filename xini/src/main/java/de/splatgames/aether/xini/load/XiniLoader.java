@@ -407,6 +407,25 @@ public interface XiniLoader {
         Builder define(@NotNull final String name, @NotNull final String value);
 
         /**
+         * Defines a host string symbol of one character.
+         *
+         * <p>This is {@link #define(String, String)} of {@code String.valueOf(value)}: a {@code char} never becomes an
+         * integer symbol.
+         *
+         * @param name valid condition symbol name
+         * @param value character; an unpaired surrogate is refused
+         * @return this builder
+         * @throws NullPointerException if {@code name} is {@code null}
+         * @throws IllegalArgumentException if the name is invalid or the value is malformed UTF-16
+         * @since 0.2.0
+         */
+        @NotNull
+        @Contract("_, _ -> this")
+        default Builder define(@NotNull final String name, final char value) {
+            return this.define(name, String.valueOf(value));
+        }
+
+        /**
          * Defines a host integer symbol.
          *
          * @param name valid condition symbol name
@@ -435,7 +454,9 @@ public interface XiniLoader {
         /**
          * Defines a map of host symbols atomically.
          *
-         * <p>Accepted values are {@link String}, {@link Long}, {@link Integer} and {@link Boolean}. Every entry is
+         * <p>Accepted values are {@link String}, {@link Character}, {@link Long}, {@link Integer}, {@link Short},
+         * {@link Byte} and {@link Boolean}, each defining the symbol as the {@code define} overload for it does: a
+         * character is a string, and the four integer types are integers. Every entry is
          * validated before any definition is changed. Later entries and later calls replace earlier definitions.
          *
          * @param symbols symbol names mapped to supported non-null values

@@ -77,6 +77,24 @@ class ListenerExecutorTest {
     }
 
     @Test
+    @DisplayName("waiting changes are not limited and none is dropped while the task has not run")
+    void waitingChangesAreNotLimited() {
+        final List<Runnable> tasks = new ArrayList<>();
+        final XiniConfig config = load(tasks::add);
+        final AtomicInteger seen = new AtomicInteger();
+        config.onChange(change -> seen.incrementAndGet());
+
+        for (int value = 2; value < 5_002; value++) {
+            config.set("a", value);
+        }
+        tasks.getFirst().run();
+
+        assertAll(
+                () -> assertThat(tasks).hasSize(1),
+                () -> assertThat(seen).hasValue(5_000));
+    }
+
+    @Test
     @DisplayName("without listeners nothing is submitted")
     void nothingIsSubmittedWithoutListeners() {
         final List<Runnable> tasks = new ArrayList<>();

@@ -234,6 +234,10 @@ public final class XiniResult<T> {
     /**
      * Renders a bounded diagnostic prefix with the requested presentation.
      *
+     * <p>A result is bounded as a whole: a rendering longer than 8192 UTF-16 units is cut and ends with
+     * {@code " ..."}. {@link XiniException#render(XiniRender)} is bounded only by
+     * {@link XiniRender#maxDiagnostics()}; use {@link #diagnostics()} to see every diagnostic of a long report.
+     *
      * @param options immutable rendering options
      * @return safe rendering, or an empty string when there are no diagnostics
      * @throws NullPointerException if {@code options} is {@code null}
@@ -262,6 +266,9 @@ public final class XiniResult<T> {
 
     /**
      * Returns the successful value or rethrows the captured exception instance.
+     *
+     * <p>A failed result holds one exception, and every call, from any thread, throws that same instance. Its stack
+     * trace therefore records where the failed operation ran, not where this method was called.
      *
      * @return non-null successful value
      * @throws XiniException the exact captured instance on failure

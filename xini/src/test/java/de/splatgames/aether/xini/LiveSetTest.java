@@ -308,6 +308,25 @@ class LiveSetTest {
                 () -> assertThat(config.snapshot().revision()).isEqualTo(revision));
     }
 
+    @Test
+    @DisplayName("a char is written as a one-character string, never as its code")
+    void charIsWrittenAsAOneCharacterString() {
+        final XiniConfig config = config();
+
+        config.set("server.motd", 'x');
+        config.set("server.added", 'y');
+        config.edit(tx -> tx.set("server.inside", 'z'));
+
+        assertAll(
+                () -> assertThat(config.getString("server.motd")).isEqualTo("x"),
+                () -> assertThat(config.getString("server.added")).isEqualTo("y"),
+                () -> assertThat(config.getString("server.inside")).isEqualTo("z"),
+                () -> assertThatThrownBy(() -> config.set("server.port", 'p'))
+                        .isInstanceOf(XiniTypeException.class)
+                        .extracting(failure -> ((XiniTypeException) failure).code()).isEqualTo("XINI4001"),
+                () -> assertThat(config.getInt("server.port")).isEqualTo(8080));
+    }
+
     /**
      * Creates the standard live-write fixture.
      *

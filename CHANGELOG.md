@@ -417,6 +417,7 @@ change what is marked experimental; each such change is listed here with the ste
   `IncludeEdgeInfo.Failure.LIBRARY_DAMAGED` an include that failed the integrity check, with
   `UNKNOWN_LIBRARY_MODULE`, `MALFORMED_LIBRARY_REQUEST` and `UNKNOWN_PREFIX` for a refused prefixed include in an
   audit. All break an exhaustive `switch` over their enum; add a case for each.
+- `bind(path, type, options)` binds a subsection with options.
 - `get(path, new XiniTypeToken<List<List<Integer>>>() {})` and `find` read nested lists and maps, with an outer
   `Optional` for a key that may be absent. A mismatch names the element, such as `matrix[1][0]`, and a type that cannot
   be read, such as a wildcard, is refused when the token is made. Records bind nested `List` and `Map` components too.
@@ -452,6 +453,10 @@ change what is marked experimental; each such change is listed here with the ste
 
 ### 🐛 Fixed
 
+- `config.set("key", 'x')` wrote the number `120`, and `define("MODE", 'p')` defined the number `112`. A `char` is
+  the one-character text now, in both and in `XiniSymbols.builder()`; pass `(int) c` for the number. `defines(Map)`
+  accepts `Character`, `Short` and `Byte`, as `define` does. Code compiled against 0.1.1 behaves as before until it
+  is compiled again.
 - On Windows a rename in the editor missed the keys in a file behind an `#include` inside an inactive `#if` block,
   and the message about a file that cannot be read named it by its address instead of its path, such as `C:\conf\a.xini`.
 - The value of a key that names a variant, such as `High` in `level: Level = High`, was a plain value in the editors.
