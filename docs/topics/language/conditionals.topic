@@ -24,6 +24,11 @@
             <def title="#elif CONDITION" id="elif">
                 <p>Adds a branch that is tested only when no earlier branch of the group was taken.</p>
             </def>
+            <def title="#elifdef NAME, #elifndef NAME" id="elifdef">
+                <p>Add a branch like <code>#elif defined(NAME)</code> and <code>#elif !defined(NAME)</code>. They need
+                    <code>#xini 1.1</code>; in a <code>#xini 1</code> file they are
+                    <a href="syntax-diagnostics.topic" anchor="XINI0221"><code>XINI0221</code></a>.</p>
+            </def>
             <def title="#else" id="else">
                 <p>Adds the last branch, active when no earlier branch was taken. It takes no argument.</p>
             </def>
@@ -65,7 +70,7 @@
                 <td><a href="syntax-diagnostics.topic" anchor="XINI1713"><code>XINI1713</code></a></td>
             </tr>
             <tr>
-                <td><code>#if</code>, <code>#ifdef</code>, <code>#ifndef</code> or <code>#elif</code> without its argument</td>
+                <td><code>#if</code>, <code>#ifdef</code>, <code>#ifndef</code>, <code>#elif</code>, <code>#elifdef</code> or <code>#elifndef</code> without its argument</td>
                 <td><a href="syntax-diagnostics.topic" anchor="XINI1714"><code>XINI1714</code></a></td>
             </tr>
             <tr>

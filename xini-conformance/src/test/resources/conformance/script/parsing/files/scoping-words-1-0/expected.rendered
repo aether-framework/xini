@@ -1,0 +1,41 @@
+error[XINI2105]: priv is reserved for a later version of XINI
+ --> mem:/input.xini:3:12
+  |
+3 | a = ${ let priv = 1; 0 }
+  |            ^^^^
+  |
+  | = help: write a different name, or a quoted segment for a key
+
+error[XINI2105]: crate is reserved for a later version of XINI
+ --> mem:/input.xini:4:12
+  |
+4 | b = ${ let crate = 1; 0 }
+  |            ^^^^^
+  |
+  | = help: write a different name, or a quoted segment for a key
+
+error[XINI2105]: static is reserved for a later version of XINI
+ --> mem:/input.xini:5:12
+  |
+5 | c = ${ let static = 1; 0 }
+  |            ^^^^^^
+  |
+  | = help: write a different name, or a quoted segment for a key
+
+error[XINI2105]: static is reserved for a later version of XINI
+ --> mem:/input.xini:7:5
+  |
+7 |     static LIMIT: int = 3;
+  |     ^^^^^^
+  |
+  | = help: write a different name, or a quoted segment for a key
+
+error[XINI2105]: priv is reserved for a later version of XINI
+ --> mem:/input.xini:8:5
+  |
+8 |     priv fn f() -> int { 1 }
+  |     ^^^^
+  |
+  | = help: write a different name, or a quoted segment for a key
+
+error: aborting due to 5 previous errors

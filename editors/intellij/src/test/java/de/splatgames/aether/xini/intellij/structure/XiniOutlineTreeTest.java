@@ -114,6 +114,20 @@ class XiniOutlineTreeTest {
     }
 
     @Test
+    @DisplayName("a declaration in an elifdef or elifndef branch carries its directive")
+    void elifdefBranches() {
+        assertEquals(List.of("url (#elifdef TEST)", "url (#elifndef DEV)"), outline("""
+                #xini 1.1
+                #ifdef DEV
+                #elifdef TEST
+                url = 1
+                #elifndef DEV
+                url = 2
+                #endif
+                """));
+    }
+
+    @Test
     @DisplayName("branches are no level of their own, and a declaration in one carries its directive")
     void branches() {
         assertEquals(List.of("url (#if DEV)", "url (#elif TEST)", "url (#else)", "db", " a (#if DEV)",

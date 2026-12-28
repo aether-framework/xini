@@ -147,6 +147,16 @@ final class DirectiveSitesTest {
         }
     }
 
+    @ParameterizedTest
+    @DisplayName("a symbol in an elifdef branch goes to its directive like one in an ifdef")
+    @ValueSource(strings = {"#if false\n#elifdef |FAST\n#endif\n", "#ifdef X\n#elifndef |FAST\n#else\n#endif\n"})
+    void symbolUseInElifdef(@NotNull final String lines) {
+        try (Fixture fixture = Fixture.of("#xini 1.1\n#define FAST\n" + lines)) {
+            assertThat(fixture.hover()).isEqualTo("```xini\nFAST: bool = true\n```\n\n*a.xini, line 2*");
+            assertThat(fixture.targets()).containsExactly("a.xini 18-22");
+        }
+    }
+
     @Test
     @DisplayName("a symbol of the host or the language says so and has no definition")
     void symbolWithoutDirective() {

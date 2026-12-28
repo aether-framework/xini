@@ -189,11 +189,11 @@ API can add, change or remove an entry. Each entry holds:
 
 The **running release line** is committed code in `xini-syntax` (`ReleaseLine.current()`), compiled code, not a
 resource. It is a method and not a `static final` constant, which the compiler would copy into every class that reads
-it; the release lines of the other modules follow the same rule. A build test pins it to the first two numbers of the project version; the loader, the checker, the
-command line and the language server read it from there. Each other XINI module carries its own compiled release
-line. `XiniLoader.Builder.build()` compares them and throws
-`IllegalStateException` naming the modules when they differ, so a class path that mixes two release lines (for
-example after Maven version mediation) fails before any file is read.
+it; the release lines of the other modules follow the same rule. A build test pins it to the first two numbers of the
+project version; the loader, the checker, the command line and the language server read it from there. Each other XINI
+module carries its own compiled release line. `XiniLoader.Builder.build()` compares them and throws
+`IllegalStateException` naming the modules when they differ, so a class path that mixes two release lines (for example
+after Maven version mediation) fails before any file is read.
 
 The table of 0.2.0 holds the features that accepted XIPs bring in at a stage other than stable: `syntax.unsafe` of
 XIP-0002 and `syntax.attributes` of XIP-0004, both at preview. When those are not ready, 0.2.0 ships the lifecycle with

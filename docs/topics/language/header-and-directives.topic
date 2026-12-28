@@ -189,12 +189,12 @@
             </tr>
             <tr>
                 <td><code>#elifdef NAME</code></td>
-                <td><code>#elif defined(NAME)</code></td>
+                <td><code>#elif defined(NAME)</code>, or declare <code>#xini 1.1</code></td>
                 <td><code>reserved-help-elifdef</code></td>
             </tr>
             <tr>
                 <td><code>#elifndef NAME</code></td>
-                <td><code>#elif !defined(NAME)</code></td>
+                <td><code>#elif !defined(NAME)</code>, or declare <code>#xini 1.1</code></td>
                 <td><code>reserved-help-elifndef</code></td>
             </tr>
             <tr>

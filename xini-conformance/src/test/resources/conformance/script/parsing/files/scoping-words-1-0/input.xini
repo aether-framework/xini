@@ -1,0 +1,9 @@
+#xini 1
+#scripts allow
+a = ${ let priv = 1; 0 }
+b = ${ let crate = 1; 0 }
+c = ${ let static = 1; 0 }
+script {
+    static LIMIT: int = 3;
+    priv fn f() -> int { 1 }
+}

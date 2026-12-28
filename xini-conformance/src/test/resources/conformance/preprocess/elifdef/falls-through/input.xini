@@ -1,0 +1,16 @@
+#xini 1.1
+#define PRESENT
+#if false
+a = 1
+#elifdef MISSING
+a = 2
+#elifndef PRESENT
+a = 3
+#else
+a = 4
+#endif
+#ifndef PRESENT
+b = 1
+#elifdef PRESENT
+b = 2
+#endif

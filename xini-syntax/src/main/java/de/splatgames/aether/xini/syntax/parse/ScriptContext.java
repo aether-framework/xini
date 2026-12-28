@@ -874,7 +874,7 @@ final class ScriptContext {
     boolean reportReserved(final int rawIndex) {
         this.requireActive();
         final TokenInput tokens = this.parser.tokens();
-        final int classification = ReservedWords.classify(tokens, rawIndex);
+        final int classification = ReservedWords.classify(tokens, rawIndex, this.line.versionOneOne());
         if (classification == ReservedWords.NONE
                 || (tokens.flags(rawIndex) & (TokenFlags.MALFORMED | TokenFlags.UNTERMINATED)) != 0) {
             return false;

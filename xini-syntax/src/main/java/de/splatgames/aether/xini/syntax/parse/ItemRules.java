@@ -198,19 +198,20 @@ final class ItemRules extends ParserBase<XiniKind> {
      * @param maxConditionalNesting maximum number of open conditional groups
      * @param maxConditionNesting maximum parenthesis and prefix nesting in a condition
      * @param scriptMode one of the package script-mode constants
+     * @param minor minor language version whose additions the source may use
      * @param features table the {@code #feature} lines are checked against
      * @throws NullPointerException if a reference argument is {@code null}
      * @throws IllegalArgumentException if {@code scriptMode} is not a declared mode
      */
     ItemRules(@NotNull final Parser parser, final int maxConditionalNesting, final int maxConditionNesting,
-              final int scriptMode, @NotNull final FeatureTable features) {
+              final int scriptMode, final int minor, @NotNull final FeatureTable features) {
         super(Objects.requireNonNull(parser, "parser"), XiniKind.KINDS);
         if (scriptMode < SCRIPTS_OPAQUE || scriptMode > SCRIPTS_LIBRARY) {
             throw new IllegalArgumentException("unknown script mode: " + scriptMode);
         }
         this.maxConditionalNesting = maxConditionalNesting;
         this.scriptMode = scriptMode;
-        this.line = new LineContext(parser, scriptMode == SCRIPTS_LIBRARY);
+        this.line = new LineContext(parser, scriptMode == SCRIPTS_LIBRARY, minor);
         this.types = new TypeRules(parser, this.line);
         this.scripts = new ScriptFormRules(parser, this.line);
         this.values = new ValueRules(parser, this.line, this.scripts);
@@ -249,7 +250,7 @@ final class ItemRules extends ParserBase<XiniKind> {
                     this.rejectHeaderRequest();
                 }
                 this.opener(index);
-            } else if (isCloser(kind)) {
+            } else if (this.isCloser(kind)) {
                 if (this.depth > 0 && this.skipped == 0) {
                     this.closer(index, kind);
                 } else {
@@ -739,11 +740,15 @@ final class ItemRules extends ParserBase<XiniKind> {
     /**
      * Tests conditional branch and closer keywords.
      *
+     * <p>{@code #elifdef} and {@code #elifndef} continue a group from language version 1.1 on; below it they are
+     * reserved directives.
+     *
      * @param kind token kind
      * @return whether the token continues or closes a group
      */
-    private static boolean isCloser(@NotNull final XiniKind kind) {
-        return kind == XiniKind.KW_ELIF || kind == XiniKind.KW_ELSE || kind == XiniKind.KW_ENDIF;
+    private boolean isCloser(@NotNull final XiniKind kind) {
+        return kind == XiniKind.KW_ELIF || kind == XiniKind.KW_ELSE || kind == XiniKind.KW_ENDIF
+                || (kind == XiniKind.KW_ELIFDEF || kind == XiniKind.KW_ELIFNDEF) && this.line.versionOneOne();
     }
 
     /**

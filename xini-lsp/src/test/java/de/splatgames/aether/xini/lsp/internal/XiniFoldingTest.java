@@ -71,6 +71,23 @@ final class XiniFoldingTest {
     }
 
     /**
+     * Verifies that the branches of language version 1.1 fold like an {@code #elif}.
+     */
+    @Test
+    @DisplayName("elifdef and elifndef branches fold like an elif")
+    void elifdefBranchesFold() {
+        final String text = "#xini 1.1\n#ifdef A\na = 1\n#elifdef B\nb = 2\n#elifndef C\nc = 3\n#else\nd = 4\n#endif\n";
+        final List<FoldingRange> ranges = folds("file:///elifdef.xini", text);
+
+        assertFoldStartsAt(ranges, text.indexOf("#ifdef"), FoldingKind.OTHER);
+        assertFoldStartsAt(ranges, text.indexOf("#elifdef"), FoldingKind.OTHER);
+        assertFoldStartsAt(ranges, text.indexOf("#elifndef"), FoldingKind.OTHER);
+        assertFoldStartsAt(ranges, text.indexOf("#else"), FoldingKind.OTHER);
+        assertThat(ranges).hasSize(5);
+        assertNoCollapsedText(ranges);
+    }
+
+    /**
      * Verifies global nested region pairing while stray and unclosed boundaries produce no fold.
      */
     @Test

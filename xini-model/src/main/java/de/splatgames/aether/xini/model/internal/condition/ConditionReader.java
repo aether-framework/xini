@@ -241,6 +241,17 @@ public final class ConditionReader {
     }
 
     /**
+     * Tells whether a directive form tests one symbol instead of a condition.
+     *
+     * @param form directive form
+     * @return whether the form is {@code #ifdef}, {@code #ifndef}, {@code #elifdef} or {@code #elifndef}
+     */
+    private static boolean isSymbolForm(@NotNull final ConditionalDirectiveView.Form form) {
+        return form == ConditionalDirectiveView.Form.IFDEF || form == ConditionalDirectiveView.Form.IFNDEF
+                || form == ConditionalDirectiveView.Form.ELIFDEF || form == ConditionalDirectiveView.Form.ELIFNDEF;
+    }
+
+    /**
      * Decides every branch of one group before any branch body is visited.
      *
      * <p>Static validation uses the symbols present at the group's opener for every condition. A definition in a branch
@@ -274,7 +285,7 @@ public final class ConditionReader {
             cancellation.checkCancelled();
             final ConditionalDirectiveView directive = Objects.requireNonNull(branch.directive(), "directive");
             final ConditionalDirectiveView.Form form = Objects.requireNonNull(directive.form(), "form");
-            if (form == ConditionalDirectiveView.Form.IFDEF || form == ConditionalDirectiveView.Form.IFNDEF) {
+            if (isSymbolForm(form)) {
                 final SyntaxToken token = directive.symbol();
                 if (token == null || !token.kind().equals(XiniKind.DIRECTIVE_ARGUMENT.kind())
                         || !de.splatgames.aether.xini.model.condition.XiniSymbols.isValidName(token.text())) {
@@ -306,10 +317,11 @@ public final class ConditionReader {
             final ConditionalDirectiveView directive = Objects.requireNonNull(branch.directive(), "directive");
             final ConditionalDirectiveView.Form form = Objects.requireNonNull(directive.form(), "form");
             final ConditionEvaluator.Verdict verdict;
-            if (form == ConditionalDirectiveView.Form.IFDEF || form == ConditionalDirectiveView.Form.IFNDEF) {
+            if (isSymbolForm(form)) {
                 final String name = Objects.requireNonNull(directive.symbol(), "symbol").text();
                 final boolean defined = symbols.isDefined(name);
-                verdict = defined == (form == ConditionalDirectiveView.Form.IFDEF)
+                verdict = defined == (form == ConditionalDirectiveView.Form.IFDEF
+                        || form == ConditionalDirectiveView.Form.ELIFDEF)
                         ? ConditionEvaluator.Verdict.TRUE : ConditionEvaluator.Verdict.FALSE;
             } else if (form == ConditionalDirectiveView.Form.ELSE) {
                 verdict = ConditionEvaluator.Verdict.TRUE;

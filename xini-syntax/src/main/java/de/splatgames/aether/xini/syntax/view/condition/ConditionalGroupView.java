@@ -146,7 +146,9 @@ public record ConditionalGroupView(@NotNull SyntaxNode syntax) implements AstVie
                 return false;
             }
             if (branch.branchKind() == ConditionalBranchView.Kind.ELIF
-                    && (sawElse || form != ConditionalDirectiveView.Form.ELIF)) {
+                    && (sawElse || form != ConditionalDirectiveView.Form.ELIF
+                    && form != ConditionalDirectiveView.Form.ELIFDEF
+                    && form != ConditionalDirectiveView.Form.ELIFNDEF)) {
                 return false;
             }
             if (branch.branchKind() == ConditionalBranchView.Kind.ELSE) {

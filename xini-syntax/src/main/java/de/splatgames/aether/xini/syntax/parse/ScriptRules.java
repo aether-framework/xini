@@ -899,7 +899,7 @@ final class ScriptRules extends ParserBase<XiniKind> {
         if (function != null) {
             return this.functionDeclaration(declaration, false);
         }
-        if (ReservedWords.classify(this.parser().tokens(), unit) == ReservedWords.LATER
+        if (ReservedWords.startsReservedItem(this.parser().tokens(), unit)
                 || this.context.wordAt(unit, BORROWED_ITEMS) != null) {
             this.context.reportReserved(unit);
             this.skipItem();

@@ -1,0 +1,41 @@
+error[XINI2106]: priv is not part of XINI script
+ --> mem:/input.xini:3:12
+  |
+3 | a = ${ let priv = 1; 0 }
+  |            ^^^^
+  |
+  | = help: items are private unless marked `pub`; remove `priv`
+
+error[XINI2106]: crate is not part of XINI script
+ --> mem:/input.xini:4:12
+  |
+4 | b = ${ let crate = 1; 0 }
+  |            ^^^^^
+  |
+  | = help: XINI has no crates; a named file is the unit: write `app.base::Name`
+
+error[XINI2106]: static is not part of XINI script
+ --> mem:/input.xini:5:12
+  |
+5 | c = ${ let static = 1; 0 }
+  |            ^^^^^^
+  |
+  | = help: write `const` for a constant; XINI has no mutable global state
+
+error[XINI2106]: static is not part of XINI script
+ --> mem:/input.xini:7:5
+  |
+7 |     static LIMIT: int = 3;
+  |     ^^^^^^
+  |
+  | = help: write `const` for a constant; XINI has no mutable global state
+
+error[XINI2106]: priv is not part of XINI script
+ --> mem:/input.xini:8:5
+  |
+8 |     priv fn f() -> int { 1 }
+  |     ^^^^
+  |
+  | = help: items are private unless marked `pub`; remove `priv`
+
+error: aborting due to 5 previous errors

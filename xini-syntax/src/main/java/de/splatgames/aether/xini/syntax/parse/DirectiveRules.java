@@ -145,16 +145,6 @@ final class DirectiveRules extends ParserBase<XiniKind> {
     private final Map<String, Integer> requested = new HashMap<>();
 
     /**
-     * Major language version the marker declares; {@code 1} until a valid marker is seen.
-     */
-    private int markerMajor = 1;
-
-    /**
-     * Minor language version the marker declares; {@code 0} until a valid marker is seen.
-     */
-    private int markerMinor;
-
-    /**
      * Creates directive rules over one event parser.
      *
      * @param parser parser to drive
@@ -215,7 +205,7 @@ final class DirectiveRules extends ParserBase<XiniKind> {
                 }
                 nodeKind = keyword == XiniKind.KW_IF ? XiniKind.IF_DIRECTIVE : XiniKind.ELIF_DIRECTIVE;
             }
-            case KW_IFDEF, KW_IFNDEF -> {
+            case KW_IFDEF, KW_IFNDEF, KW_ELIFDEF, KW_ELIFNDEF -> {
                 if (!this.line.onLine()) {
                     this.needs(keyword, keywordSpan, "symbol name", quiet);
                 } else if (this.plain()) {
@@ -224,7 +214,8 @@ final class DirectiveRules extends ParserBase<XiniKind> {
                 } else {
                     this.rest(keyword, "expected a symbol name", quiet);
                 }
-                nodeKind = XiniKind.IF_DIRECTIVE;
+                nodeKind = keyword == XiniKind.KW_IFDEF || keyword == XiniKind.KW_IFNDEF
+                        ? XiniKind.IF_DIRECTIVE : XiniKind.ELIF_DIRECTIVE;
             }
             case KW_ELSE -> {
                 this.rest(keyword, "`#else` takes no argument", quiet);
@@ -277,7 +268,7 @@ final class DirectiveRules extends ParserBase<XiniKind> {
             this.line.report(XiniSyntaxCodes.MISPLACED_MARKER,
                     XiniSyntaxCodes.MISPLACED_MARKER.message(), keywordSpan);
             quiet = true;
-        } else if (isReserved(keyword)) {
+        } else if (this.isReserved(keyword)) {
             this.reserved(keyword, keywordSpan);
             quiet = true;
         } else if (boundary >= 0 && keywordIndex > boundary && isHeaderOnly(keyword)) {
@@ -318,8 +309,9 @@ final class DirectiveRules extends ParserBase<XiniKind> {
         this.bump();
         final XiniKind nodeKind = switch (keyword) {
             case KW_XINI -> {
-                if (keywordIndex == markerIndex) {
-                    this.marker();
+                if (keywordIndex == markerIndex && this.line.onLine() && this.plain()
+                        && this.current() == XiniKind.DIRECTIVE_ARGUMENT) {
+                    this.line.declaredVersion(this.line.text(this.line.index()));
                 }
                 this.consumePlain();
                 this.rest(keyword,"unexpected text after the version", true);
@@ -432,26 +424,6 @@ final class DirectiveRules extends ParserBase<XiniKind> {
     }
 
     /**
-     * Records the language version of the marker line when its argument is a plain version number.
-     *
-     * <p>Only the {@code #feature} checks read it, to compare the version a feature needs with the one the file
-     * declares. A malformed marker keeps version 1.0; its own diagnostic comes from level detection.
-     */
-    private void marker() {
-        if (!this.line.onLine() || !this.plain() || this.current() != XiniKind.DIRECTIVE_ARGUMENT) {
-            return;
-        }
-        final String version = this.line.text(this.line.index());
-        if (FeatureNames.isReleaseLine(version)) {
-            this.markerMajor = FeatureNames.major(version);
-            this.markerMinor = FeatureNames.minor(version);
-        } else if (FeatureNames.isReleaseLine(version + ".0")) {
-            this.markerMajor = FeatureNames.major(version + ".0");
-            this.markerMinor = 0;
-        }
-    }
-
-    /**
      * Chooses the reason for a fourth word that is not a release line.
      *
      * <p>A comment needs a blank before its {@code ;} or {@code #}, so a word such as {@code 0.3;why} is judged by the
@@ -547,9 +519,10 @@ final class DirectiveRules extends ParserBase<XiniKind> {
                     .build());
             return;
         }
-        final Diagnostic failure = FeatureLines.check(this.features, "preview".equals(stage)
-                        ? XiniFeatureStage.PREVIEW : XiniFeatureStage.EXPERIMENTAL, name, release, this.markerMajor,
-                this.markerMinor, span);
+        final XiniFeatureStage written = "preview".equals(stage)
+                ? XiniFeatureStage.PREVIEW : XiniFeatureStage.EXPERIMENTAL;
+        final Diagnostic failure = FeatureLines.check(this.features, written, name, release,
+                this.line.declaredMajor(), this.line.declaredMinor(), span);
         if (failure != null) {
             this.line.report(failure);
         }
@@ -701,8 +674,8 @@ final class DirectiveRules extends ParserBase<XiniKind> {
         final String help = switch (keyword) {
             case KW_PREVIEW -> "write `#feature preview <name> for <release line>`";
             case KW_UNSAFE -> "remove the line; this XINI version does not support it";
-            case KW_ELIFDEF -> "write `#elif defined(NAME)`";
-            case KW_ELIFNDEF -> "write `#elif !defined(NAME)`";
+            case KW_ELIFDEF -> "write `#elif defined(NAME)`" + this.orDeclareVersion();
+            case KW_ELIFNDEF -> "write `#elif !defined(NAME)`" + this.orDeclareVersion();
             case KW_OPEN -> "there is no file-level grant in language version 1; put `open` before a section header";
             case KW_PRAGMA, KW_ONCE -> "every file is loaded once per load graph; no guard is needed";
             default -> "reserved for a later language version";
@@ -725,6 +698,17 @@ final class DirectiveRules extends ParserBase<XiniKind> {
                 .help(help)
                 .build();
         this.line.report(diagnostic);
+    }
+
+    /**
+     * Returns the second half of the help for a directive of version 1.1, which a file of a newer version does not
+     * get, because its unsupported version is reported already.
+     *
+     * @return the text behind the first half of the help, possibly empty
+     */
+    @NotNull
+    private String orDeclareVersion() {
+        return this.line.declaresNewerVersion() ? "" : " or declare `#xini 1.1`";
     }
 
     /**
@@ -775,15 +759,18 @@ final class DirectiveRules extends ParserBase<XiniKind> {
     }
 
     /**
-     * Tests names reserved without a language-version-1 function.
+     * Tests names reserved without a function in the language version of the source.
+     *
+     * <p>{@code #elifdef} and {@code #elifndef} have one from version 1.1 on; the item rules then parse them as
+     * branches and they never arrive here.
      *
      * @param kind keyword kind
      * @return whether the keyword has no function
      */
-    private static boolean isReserved(@NotNull final XiniKind kind) {
+    private boolean isReserved(@NotNull final XiniKind kind) {
         return switch (kind) {
-            case KW_ELIFDEF, KW_ELIFNDEF, KW_OPEN, KW_PRAGMA, KW_ONCE, KW_REQUIRE, KW_SCHEMA, KW_STRICT,
-                 KW_PREVIEW, KW_UNSAFE -> true;
+            case KW_ELIFDEF, KW_ELIFNDEF -> !this.line.versionOneOne();
+            case KW_OPEN, KW_PRAGMA, KW_ONCE, KW_REQUIRE, KW_SCHEMA, KW_STRICT, KW_PREVIEW, KW_UNSAFE -> true;
             default -> false;
         };
     }
