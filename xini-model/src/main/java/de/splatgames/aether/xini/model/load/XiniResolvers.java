@@ -270,9 +270,12 @@ public final class XiniResolvers {
      *
      * <p>The file's identity is {@code mem:/} followed by the name, and a request without an including file finds it
      * under its name. The member answers no include. In a {@link #chain(List) chain} the relative includes of this
-     * file are resolved by the other members in configured order, relative to the directory of the name; those members
-     * are the places the host chose for it. The name follows the rules of {@link #memory(Map, SourceLoader)} and the
-     * array is copied before the method returns.
+     * file are resolved, relative to the directory of the name, by the one include member of the chain: the one memory
+     * member, class-path member or host resolver besides the file-system members, which never answer them. With
+     * several such members each of these includes is denied, so even an {@code #include?} is reported rather than
+     * skipped; the host then loads the file from the member it belongs to. Two standalone members of one chain never
+     * reach each other's file, and neither counts as an include member. The name follows the rules of
+     * {@link #memory(Map, SourceLoader)} and the array is copied before the method returns.
      *
      * @param name the normalized file name
      * @param bytes the exact encoded bytes
@@ -318,17 +321,25 @@ public final class XiniResolvers {
      * Combines resolver members in precedence order.
      *
      * <p>A request without an including file, the root of a load, is asked of the members in order; the first found
-     * or denied answer wins and absences are collected. A relative include is resolved only by the first XINI member
-     * that holds the including file: a file-system file's include is looked up on disk, a memory file's in its own set,
-     * a class-path file's below its own prefix. When that member does not have the file, the include is absent, so an
-     * {@code #include?} is skipped and an {@code #include} is reported as missing; no later member answers in its
-     * place. The relative includes of a {@link #standalone(String, byte[], SourceLoader) standalone} file are asked of
-     * the other members in order, and those of a file that only a host resolver supplied are asked of the host
-     * resolvers in order. Absolute requests are asked of every member that can name a file-system location.
+     * or denied answer wins and absences are collected. The chain remembers which member resolved each file and reads
+     * the file from that member only. A relative include is resolved only by the member that supplied the including
+     * file: a file-system file's include is looked up on disk, a memory file's in its own set, a class-path file's
+     * through its own loader below its own prefix. For a file the chain did not resolve itself, the owner is the first
+     * XINI member that actually has it: a class-path member whose loader has the resource, a file-system member whose
+     * granted root contains the path, a memory member whose set has the name. When the owner does not have the
+     * include, the include is absent, so an {@code #include?} is skipped and an {@code #include} is reported as
+     * missing; no later member answers in its place. The includes of a file that no XINI member has, whatever the
+     * scheme of its identity, are asked of the host resolvers in order. The relative includes of a
+     * {@link #standalone(String, byte[], SourceLoader) standalone} file follow the one-member rule described there.
+     * Absolute requests are asked of every member that can name a file-system location.
      *
-     * <p>A host that wants one include to come from several places says so: it loads a standalone root whose includes
-     * the members answer in order, or it supplies one host resolver that implements that search for the identities it
-     * hands out.
+     * <p>When a second member resolves an identity that another member already supplied in the same chain, the lookup
+     * is denied rather than reading either file, because one identity names one file in a load. A chain built here and
+     * used outside {@link #snapshot(ResourceResolver)} keeps remembering across lookups; each snapshot starts with a
+     * fresh record.
+     *
+     * <p>A host that wants one include to come from several places supplies one host resolver that implements that
+     * search for the identities it hands out.
      *
      * <p>Nested XINI chains are flattened in place. An empty list returns the shared deny-all resolver and one member
      * is returned unchanged. A resource snapshot cannot be embedded because one load owns exactly one outer snapshot.

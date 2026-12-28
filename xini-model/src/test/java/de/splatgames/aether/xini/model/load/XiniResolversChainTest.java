@@ -24,6 +24,7 @@ import de.splatgames.aether.nodes.source.resource.ResourceLookup;
 import de.splatgames.aether.nodes.source.resource.ResourcePolicy;
 import de.splatgames.aether.nodes.source.resource.ResourceResolver;
 import de.splatgames.aether.nodes.source.resource.ResourceResolvers;
+import de.splatgames.aether.nodes.source.resource.ResourceSnapshot;
 import de.splatgames.aether.nodes.source.resource.SymlinkPolicy;
 import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.xini.model.source.FileRead;
@@ -216,25 +217,138 @@ class XiniResolversChainTest {
     }
 
     @Test
-    @DisplayName("a standalone file resolves its includes through the other members in order")
-    void standaloneIncluderSearchesMembersInOrder() {
+    @DisplayName("text takes its includes from the one include member; the disk and other text do not count")
+    void standaloneIncluderUsesItsOnePlace() throws IOException {
+        final Path root = Files.createDirectories(this.temporary.resolve("disk")).toRealPath();
+        Files.writeString(root.resolve("db.xini"), "disk");
         final ResourceResolver text = XiniResolvers.standalone("root.xini", new byte[]{'r'}, decoder());
-        final ResourceResolver first = XiniResolvers.memory(Map.of("db.xini", new byte[]{'d'}), decoder());
-        final AtomicInteger hostCalls = new AtomicInteger();
-        final FakeResolver host = new FakeResolver(new ResourceLookup.Found(ResourceId.parse("host:/extra.xini")),
-                loaded("host"), hostCalls);
-        final ResourceResolver chain = XiniResolvers.chain(List.of(text, first, host));
+        final ResourceResolver other = XiniResolvers.standalone("other.xini", new byte[]{'o'}, decoder());
+        final ResourceResolver set = XiniResolvers.memory(Map.of("db.xini", new byte[]{'d'}), decoder());
+        final ResourceResolver chain = XiniResolvers.chain(List.of(text, other, fileSystem(root), set));
         final ResourceId base = ResourceId.parse("mem:/root.xini");
 
         assertAll(
                 () -> assertThat(chain.resolve("root.xini", null)).isEqualTo(new ResourceLookup.Found(base)),
                 () -> assertThat(chain.resolve("db.xini", base))
                         .isEqualTo(new ResourceLookup.Found(ResourceId.parse("mem:/db.xini"))),
-                () -> assertThat(chain.resolve("extra.xini", base))
-                        .isEqualTo(new ResourceLookup.Found(ResourceId.parse("host:/extra.xini"))),
+                () -> assertThat(chain.resolve("nothere.xini", base))
+                        .isEqualTo(new ResourceLookup.NotFound(List.of("mem:/nothere.xini"))),
+                () -> assertThat(chain.resolve("other.xini", base))
+                        .isEqualTo(new ResourceLookup.NotFound(List.of("mem:/other.xini"))),
                 () -> assertThat(chain.resolve("extra.xini", ResourceId.parse("mem:/db.xini")))
-                        .isEqualTo(new ResourceLookup.NotFound(List.of("mem:/extra.xini"))),
-                () -> assertThat(hostCalls).hasValue(1));
+                        .isEqualTo(new ResourceLookup.NotFound(List.of("mem:/extra.xini"))));
+    }
+
+    @Test
+    @DisplayName("text with several include members refuses its includes and asks none of them")
+    void standaloneIncluderWithSeveralPlacesIsRefused() {
+        final ResourceResolver text = XiniResolvers.standalone("root.xini", new byte[]{'r'}, decoder());
+        final ResourceResolver set = XiniResolvers.memory(Map.of("db.xini", new byte[]{'d'}), decoder());
+        final AtomicInteger hostCalls = new AtomicInteger();
+        final FakeResolver host = new FakeResolver(new ResourceLookup.Found(ResourceId.parse("host:/db.xini")),
+                loaded("host"), hostCalls);
+        final ResourceResolver chain = XiniResolvers.chain(List.of(text, set, host));
+        final ResourceLookup lookup = chain.resolve("db.xini", ResourceId.parse("mem:/root.xini"));
+
+        assertAll(
+                () -> assertThat(lookup).isEqualTo(new ResourceLookup.Denied(
+                        "the root has no place of its own and the loader has several places for its includes")),
+                () -> assertThat(hostCalls).hasValue(0));
+    }
+
+    @Test
+    @DisplayName("two class loaders below one prefix: the loader that has the includer answers its includes")
+    void classLoadersSharingOnePrefixKeepTheirFiles() throws IOException {
+        final Path empty = Files.createDirectories(this.temporary.resolve("first/p/sub"));
+        final Path full = Files.createDirectories(this.temporary.resolve("second/p"));
+        Files.writeString(full.resolve("x.xini"), "x");
+        Files.writeString(full.resolve("y.xini"), "y");
+        final Path nested = Files.createDirectories(this.temporary.resolve("third/p/sub"));
+        Files.writeString(nested.resolve("z.xini"), "z");
+        Files.writeString(nested.resolve("w.xini"), "w");
+        try (URLClassLoader first = loader(this.temporary.resolve("first"));
+             URLClassLoader second = loader(this.temporary.resolve("second"));
+             URLClassLoader third = loader(this.temporary.resolve("third"))) {
+            final ResourceResolver chain = XiniResolvers.chain(List.of(
+                    XiniResolvers.classpath(first, "p", decoder()),
+                    XiniResolvers.classpath(second, "p", decoder()),
+                    XiniResolvers.classpath(third, "p/sub", decoder())));
+            final ResourceSnapshot snapshot = XiniResolvers.snapshot(chain);
+            final ResourceId x = ResourceId.parse("classpath:/p/x.xini");
+            final ResourceId y = ResourceId.parse("classpath:/p/y.xini");
+            final ResourceId z = ResourceId.parse("classpath:/p/sub/z.xini");
+
+            assertAll(
+                    () -> assertThat(empty).isDirectory(),
+                    () -> assertThat(chain.resolve("y.xini", x)).isEqualTo(new ResourceLookup.Found(y)),
+                    () -> assertThat(chain.resolve("w.xini", z))
+                            .isEqualTo(new ResourceLookup.Found(ResourceId.parse("classpath:/p/sub/w.xini"))),
+                    () -> assertThat(snapshot.resolve("x.xini", null)).isEqualTo(new ResourceLookup.Found(x)),
+                    () -> assertThat(snapshot.resolve("y.xini", x)).isEqualTo(new ResourceLookup.Found(y)),
+                    () -> assertThat(((FileRead.Loaded) XiniResolvers.read(snapshot, y)).image().text().asString())
+                            .isEqualTo("y"));
+        }
+    }
+
+    @Test
+    @DisplayName("a host that hands out file and class-path identities answers their includes")
+    void hostIdentitiesInXiniSchemesReachTheHost() throws IOException {
+        final Path root = Files.createDirectories(this.temporary.resolve("granted")).toRealPath();
+        final Path outside = Files.writeString(this.temporary.resolve("hosted.xini"), "hosted");
+        Files.createDirectories(this.temporary.resolve("classes/p"));
+        try (URLClassLoader classes = loader(this.temporary.resolve("classes"))) {
+            final AtomicInteger hostCalls = new AtomicInteger();
+            final ResourceId answer = ResourceId.parse("host:/next.xini");
+            final ResourceResolver chain = XiniResolvers.chain(List.of(fileSystem(root),
+                    XiniResolvers.classpath(classes, "p", decoder()),
+                    new FakeResolver(new ResourceLookup.Found(answer), loaded("host"), hostCalls)));
+
+            assertAll(
+                    () -> assertThat(chain.resolve("next.xini", ResourceId.file(outside)))
+                            .isEqualTo(new ResourceLookup.Found(answer)),
+                    () -> assertThat(chain.resolve("next.xini", ResourceId.parse("classpath:/p/hosted.xini")))
+                            .isEqualTo(new ResourceLookup.Found(answer)),
+                    () -> assertThat(hostCalls).hasValue(2));
+        }
+    }
+
+    @Test
+    @DisplayName("a file is read from the memory set that resolved it, not from an earlier set of the same name")
+    void fileIsReadFromTheMemberThatResolvedIt() {
+        final ResourceResolver first = XiniResolvers.memory(
+                Map.of("a.xini", "FROM-M1".getBytes(StandardCharsets.UTF_8)), decoder());
+        final ResourceResolver second = XiniResolvers.memory(Map.of(
+                "a.xini", "FROM-M2".getBytes(StandardCharsets.UTF_8),
+                "c.xini", "c".getBytes(StandardCharsets.UTF_8)), decoder());
+        final ResourceSnapshot snapshot = XiniResolvers.snapshot(XiniResolvers.chain(List.of(first, second)));
+        final ResourceId c = ResourceId.parse("mem:/c.xini");
+        final ResourceId a = ResourceId.parse("mem:/a.xini");
+
+        assertAll(
+                () -> assertThat(snapshot.resolve("c.xini", null)).isEqualTo(new ResourceLookup.Found(c)),
+                () -> assertThat(snapshot.resolve("a.xini", c)).isEqualTo(new ResourceLookup.Found(a)),
+                () -> assertThat(((FileRead.Loaded) XiniResolvers.read(snapshot, a)).image().text().asString())
+                        .isEqualTo("FROM-M2"));
+    }
+
+    @Test
+    @DisplayName("a second member that answers an identity another member supplied is refused")
+    void secondMemberOfOneIdentityIsRefused() {
+        final ResourceResolver text = XiniResolvers.standalone("root.xini", new byte[]{'R'}, decoder());
+        final ResourceResolver set = XiniResolvers.memory(Map.of(
+                "root.xini", "M3ROOT".getBytes(StandardCharsets.UTF_8),
+                "sub.xini", "s".getBytes(StandardCharsets.UTF_8)), decoder());
+        final ResourceSnapshot snapshot = XiniResolvers.snapshot(XiniResolvers.chain(List.of(text, set)));
+        final ResourceId root = ResourceId.parse("mem:/root.xini");
+        final ResourceId sub = ResourceId.parse("mem:/sub.xini");
+
+        assertAll(
+                () -> assertThat(snapshot.resolve("root.xini", null)).isEqualTo(new ResourceLookup.Found(root)),
+                () -> assertThat(snapshot.resolve("sub.xini", root)).isEqualTo(new ResourceLookup.Found(sub)),
+                () -> assertThat(snapshot.resolve("root.xini", sub)).isEqualTo(new ResourceLookup.Denied(
+                        "another member of the loader already supplies a file of this name")),
+                () -> assertThat(((FileRead.Loaded) XiniResolvers.read(snapshot, root)).image().text().asString())
+                        .isEqualTo("R"));
     }
 
     @Test
@@ -357,6 +471,18 @@ class XiniResolversChainTest {
                 .symlinks(SymlinkPolicy.FOLLOW_WITHIN_ROOTS)
                 .loader(decoder())
                 .build());
+    }
+
+    /**
+     * Creates a class loader over one directory and no parent.
+     *
+     * @param directory the class-path directory
+     * @return the loader, which the caller closes
+     * @throws IOException if the directory has no URL
+     */
+    @NotNull
+    private static URLClassLoader loader(@NotNull final Path directory) throws IOException {
+        return new URLClassLoader(new URL[]{directory.toUri().toURL()}, null);
     }
 
     /**

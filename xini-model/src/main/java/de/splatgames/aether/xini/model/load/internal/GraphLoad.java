@@ -290,6 +290,9 @@ public final class GraphLoad {
                 final ResourceLookup replay = options.resources().resolve(edge.request(), includer);
                 if (replay instanceof final ResourceLookup.Denied denied) {
                     detail = cleanDetail(denied.reason());
+                    if (ChainResolver.isAmbiguity(denied.reason())) {
+                        converted = IncludeEdgeInfo.Failure.AMBIGUOUS;
+                    }
                 }
             }
             case INVALID_REQUEST -> {

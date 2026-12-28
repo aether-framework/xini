@@ -157,6 +157,33 @@ public final class FileSystemSource implements RawSource {
     }
 
     /**
+     * Reports whether an identity names a file below one of the granted roots.
+     *
+     * <p>Every {@code file:} identity has this scheme, also one a host resolver hands out, so the scheme alone does not
+     * make a file this member's. A file below a granted root is; a path outside them is this member's only when the
+     * sandbox admits it, as it admits the target of a permitted link. A member without roots holds every file identity.
+     *
+     * @param resource the identity to classify
+     * @return {@code true} for a file identity this member's sandbox grants
+     * @throws NullPointerException if {@code resource} is {@code null}
+     * @since 0.2.0
+     */
+    @Override
+    public boolean holds(@NotNull final ResourceId resource) {
+        if (!this.owns(resource)) {
+            return false;
+        }
+        if (this.roots.isEmpty()) {
+            return true;
+        }
+        final Path path = resource.toPath();
+        if (path != null && this.roots.stream().anyMatch(path::startsWith)) {
+            return true;
+        }
+        return this.resolver.resolve(resource.canonical(), null) instanceof ResourceLookup.Found;
+    }
+
+    /**
      * Delegates sandboxed resolution.
      *
      * <p>An absolute request below a spelling of a granted directory is passed on below the real path of that

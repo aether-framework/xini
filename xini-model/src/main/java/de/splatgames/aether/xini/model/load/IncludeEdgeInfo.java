@@ -460,7 +460,13 @@ public final class IncludeEdgeInfo {
          *
          * @since 0.2.0
          */
-        UNKNOWN_PREFIX;
+        UNKNOWN_PREFIX,
+        /**
+         * The target could come from more than one member of the loader; reported as {@code XINI1423}.
+         *
+         * @since 0.2.0
+         */
+        AMBIGUOUS;
 
         /**
          * Reports whether a file at version 1.1 reads a written path as a prefixed request.

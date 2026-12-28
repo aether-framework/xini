@@ -285,7 +285,7 @@ public final class LoadSession {
         } else if (root.isResolved()) {
             rootMember = root.resolver();
         } else if (root.isRootOnly()) {
-            // text has no place of its own: its includes are answered by the members the host configured, in order
+            // text has no place of its own: the one include member the host configured answers its includes
             final byte[] text = Objects.requireNonNull(root.bytes().apply(root.name()), "root text");
             rootMember = XiniResolvers.standalone(root.name(), text, rootDecoder);
         } else {

@@ -94,6 +94,89 @@ class IncludeOwnerTest {
         assertThat(result.diagnostics()).extracting(XiniDiagnostic::code).containsExactly("XINI1403");
     }
 
+    @Test
+    @DisplayName("text skips an optional include that its one include member does not have")
+    void textSkipsAnOptionalIncludeItsOneMemberLacks() {
+        final XiniConfig config = loader().load(XiniSource.text("main.xini",
+                "#xini 1\n#include? 'cache.xini'\n#include 'db.xini'\n"));
+
+        assertAll(
+                () -> assertThat(config.getInt("pool")).isEqualTo(8),
+                () -> assertThat(config.has("size")).isFalse());
+    }
+
+    @Test
+    @DisplayName("text is refused when several members could answer its includes, optional ones as well")
+    void textWithSeveralMembersIsRefused() {
+        final XiniLoader loader = Xini.loader()
+                .files(XiniMemoryFiles.of(Map.of("db.xini", "#xini 1\npool = 8\n")))
+                .files(XiniMemoryFiles.of(Map.of("cache.xini", "#xini 1\nsize = 2\n")))
+                .build();
+
+        final XiniLoadResult required = loader.tryLoad(XiniSource.text("main.xini", "#xini 1\n#include 'db.xini'\n"));
+        final XiniLoadResult optional = loader.tryLoad(XiniSource.text("main.xini",
+                "#xini 1\n#include? 'nowhere.xini'\n"));
+
+        assertAll(
+                () -> assertThat(required.diagnostics()).extracting(XiniDiagnostic::code).containsExactly("XINI1423"),
+                () -> assertThat(required.diagnostics().getFirst().message()).contains("db.xini"),
+                () -> assertThat(optional.diagnostics()).extracting(XiniDiagnostic::code).containsExactly("XINI1423"));
+    }
+
+    @Test
+    @DisplayName("a resource root does not take a missing include from a memory set")
+    void resourceRootDoesNotReachMemorySet() {
+        final XiniLoadResult result = Xini.loader()
+                .files(XiniMemoryFiles.of(Map.of("host-only.xini", "hostKey = 1\n")))
+                .build()
+                .tryLoad(XiniSource.resource(Xini.class, "include-owner-root.xini"));
+
+        assertThat(result.diagnostics()).extracting(XiniDiagnostic::code).containsExactly("XINI1403");
+    }
+
+    @Test
+    @DisplayName("an optional include missing in the memory set of its file is skipped")
+    void optionalIncludeMissingInItsSetIsSkipped() {
+        final XiniConfig config = Xini.loader()
+                .files(XiniMemoryFiles.of(Map.of("db.xini", "#xini 1\npool = 8\n")))
+                .build()
+                .load(XiniSource.memory(XiniMemoryFiles.of(Map.of("app.xini",
+                        "#xini 1\n#include? 'db.xini'\nown = 1\n")), "app.xini"));
+
+        assertAll(
+                () -> assertThat(config.getInt("own")).isEqualTo(1),
+                () -> assertThat(config.has("pool")).isFalse());
+    }
+
+    @Test
+    @DisplayName("a name that two memory sets have is read from the set of the including file")
+    void nameInTwoSetsIsReadFromTheSetOfItsIncluder() {
+        final XiniMemoryFiles first = XiniMemoryFiles.of(Map.of(
+                "app.xini", "#xini 1\n#include 'db.xini'\n",
+                "db.xini", "#xini 1\npool = 8\n"));
+        final XiniMemoryFiles second = XiniMemoryFiles.of(Map.of(
+                "app.xini", "#xini 1\n#include 'db.xini'\n",
+                "db.xini", "#xini 1\npool = 9\n"));
+
+        final XiniConfig fromFirst = Xini.loader().files(second).build().load(XiniSource.memory(first, "app.xini"));
+        final XiniConfig fromSecond = Xini.loader().files(first).build().load(XiniSource.memory(second, "app.xini"));
+
+        assertAll(
+                () -> assertThat(fromFirst.getInt("pool")).isEqualTo(8),
+                () -> assertThat(fromSecond.getInt("pool")).isEqualTo(9));
+    }
+
+    @Test
+    @DisplayName("a memory-set file that names the text root does not reach the text")
+    void memorySetFileDoesNotReachTheTextRoot() {
+        final XiniLoadResult result = Xini.loader()
+                .files(XiniMemoryFiles.of(Map.of("db.xini", "#xini 1\n#include 'main.xini'\npool = 8\n")))
+                .build()
+                .tryLoad(XiniSource.text("main.xini", "#xini 1\n#include 'db.xini'\n"));
+
+        assertThat(result.diagnostics()).extracting(XiniDiagnostic::code).containsExactly("XINI1403");
+    }
+
     /**
      * Builds a loader rooted at the temporary directory with one memory set that has {@code db.xini}.
      *

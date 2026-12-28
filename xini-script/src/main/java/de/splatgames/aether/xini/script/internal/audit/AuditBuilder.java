@@ -720,7 +720,7 @@ public final class AuditBuilder {
                 case CYCLE -> AuditedInclude.Outcome.CYCLE;
                 case INVALID_REQUEST, RESERVED_SCHEME, UNREADABLE, MALFORMED, FILE_TOO_LARGE, TOO_DEEP, TOO_MANY_FILES,
                      TOTAL_TOO_LARGE, LIBRARY_DAMAGED, UNKNOWN_LIBRARY_MODULE, MALFORMED_LIBRARY_REQUEST,
-                     UNKNOWN_PREFIX ->
+                     UNKNOWN_PREFIX, AMBIGUOUS ->
                         AuditedInclude.Outcome.FAILED;
             };
         };
