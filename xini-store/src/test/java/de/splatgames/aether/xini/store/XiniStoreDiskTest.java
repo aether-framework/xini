@@ -224,7 +224,8 @@ class XiniStoreDiskTest {
             }
         })).build();
 
-        try (ExecutorService threads = Executors.newFixedThreadPool(2)) {
+        final ExecutorService threads = Executors.newFixedThreadPool(2);
+        try {
             final Future<SaveResult> one = threads.submit(() -> slow.save(first, XiniSaveOptions.defaults()));
             assertThat(replacing.await(10, TimeUnit.SECONDS)).isTrue();
             final Future<SaveResult> two = threads.submit(() -> {
@@ -240,6 +241,8 @@ class XiniStoreDiskTest {
             assertThat(two.get(10, TimeUnit.SECONDS).files().getFirst().status())
                     .isEqualTo(SaveResult.Status.CONFLICT);
             assertThat(Files.readString(file)).isEqualTo("#xini 1\nk = 2\n");
+        } finally {
+            stop(threads);
         }
     }
 
@@ -255,7 +258,8 @@ class XiniStoreDiskTest {
         final Path file = Files.writeString(this.temporary.resolve("app.xini"), text);
         final CyclicBarrier together = new CyclicBarrier(count);
         final List<Future<SaveResult.Status>> saves = new ArrayList<>();
-        try (ExecutorService threads = Executors.newFixedThreadPool(count)) {
+        final ExecutorService threads = Executors.newFixedThreadPool(count);
+        try {
             for (int index = 0; index < count; index++) {
                 final DiskState state = load(file);
                 final ChangeLog log = state.planner()
@@ -276,7 +280,20 @@ class XiniStoreDiskTest {
 
             assertThat(written).hasSize(1);
             assertThat(Files.readString(file).lines()).containsAll(written);
+        } finally {
+            stop(threads);
         }
+    }
+
+    /**
+     * Stops the threads of a test without waiting for them without bound.
+     *
+     * @param threads executor of the test
+     * @throws InterruptedException if the wait is interrupted
+     */
+    private static void stop(@NotNull final ExecutorService threads) throws InterruptedException {
+        threads.shutdownNow();
+        assertThat(threads.awaitTermination(30, TimeUnit.SECONDS)).isTrue();
     }
 
     /**

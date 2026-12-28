@@ -845,7 +845,8 @@ public final class LiveSaves {
      * @param state published state
      * @param file destination
      * @throws IllegalArgumentException if the destination is on another file system or is a file of the configuration
-     * @throws XiniSaveException if the loader would refuse the files, or the destination cannot be written
+     * @throws XiniSaveException if the loader would refuse the files, the includes would not work from the
+     * destination, or the destination cannot be written
      * @throws de.splatgames.aether.nodes.control.CancelledException if the thread is interrupted while waiting, or the
      * host token of the loader is cancelled before the file is written
      */
@@ -875,16 +876,18 @@ public final class LiveSaves {
     }
 
     /**
-     * Refuses a destination whose directory would give the root's relative includes another meaning.
+     * Refuses a destination from which the includes of the loaded files would not work as they did.
      *
-     * <p>The load check resolves includes beside the root as it was loaded. In another directory a required include
-     * fails or reads another file, and an optional one is dropped or added without a word.
+     * <p>The load check resolves includes beside the root as it was loaded. In another directory a relative include of
+     * the root fails or reads another file, and an optional one is dropped or added without a word. Without a jail the
+     * directory of the root is also the directory below which includes are allowed, so an absolute include into the
+     * old directory would be refused by the next load.
      *
      * @param state published state
      * @param plan planned root
      * @param target real destination
-     * @throws XiniSaveException with {@code XINI4035} if the root includes by a relative path and the directories
-     * differ
+     * @throws XiniSaveException with {@code XINI4044} if the directories differ and the root includes by a relative
+     * path, or a file of the configuration lies outside what a load of the destination would allow
      */
     @Blocking
     private void refuseMovedIncludes(@NotNull final PublishedState state, @NotNull final SavePlan plan,
@@ -892,23 +895,89 @@ public final class LiveSaves {
         final XiniSourceGraph graph = state.evaluator().get(XiniModelQueries.SOURCE_GRAPH, state.snapshot().load());
         final Path root = graph.rootResource().toPath();
         final Path directory = root == null ? null : this.identity(root).getParent();
-        if (directory != null && directory.equals(target.getParent())) {
+        final Path destination = target.getParent();
+        if (directory != null && directory.equals(destination)) {
             return;
         }
         for (final IncludeEdgeInfo edge : graph.edgesFrom(graph.rootResource())) {
             if (XiniResolvers.checkIncludePath(edge.written()) instanceof final IncludePathCheck.Accepted accepted
                     && accepted.form() == IncludePathCheck.Form.RELATIVE) {
-                final Diagnostic diagnostic = Diagnostic.builder(XiniSaveCodes.WRITE_FAILED,
-                                XiniSaveCodes.WRITE_FAILED.message(
-                                        Arg.code("file", Bounded.tail(String.valueOf(target.getFileName()))),
-                                        Arg.text("reason", "it lies in another directory than the loaded file, and '"
-                                                + Bounded.head(edge.written()) + "' is included relative to it")))
-                        .help("save beside the loaded file")
-                        .build();
-                final Failure failure = Failure.of(DiagnosticList.of(List.of(diagnostic)), state.plan());
-                throw Exceptions.save(failure, planned(state, plan));
+                throw this.moved(state, plan, target, "it lies in another directory than the loaded file, and '"
+                                + Bounded.head(edge.written()) + "' is included relative to it",
+                        "save beside the loaded file");
             }
         }
+        if (this.loader.settings().jail() != null || destination == null) {
+            // a jail allows the same files wherever the root lies
+            return;
+        }
+        final List<Path> allowed = new ArrayList<>();
+        allowed.add(destination);
+        for (final Path granted : this.loader.settings().allowedRoots()) {
+            allowed.add(this.identity(granted));
+        }
+        for (final XiniDocument document : documents(state)) {
+            final ResourceId includer = Objects.requireNonNull(document.image(), "image of a loaded file").resource();
+            final Path from = includer.toPath();
+            for (final IncludeEdgeInfo edge : graph.edgesFrom(includer)) {
+                if (XiniResolvers.checkIncludePath(edge.written()) instanceof final IncludePathCheck.Accepted accepted
+                        && accepted.form() != IncludePathCheck.Form.RELATIVE) {
+                    final Path base = from == null ? null : from.getParent();
+                    final Path written = Path.of(edge.written());
+                    this.requireAllowed(state, plan, target, allowed,
+                            base == null ? written : base.resolve(written), edge.written());
+                }
+            }
+            if (from != null && !includer.equals(graph.rootResource())) {
+                this.requireAllowed(state, plan, target, allowed, from, String.valueOf(from.getFileName()));
+            }
+        }
+    }
+
+    /**
+     * Refuses the destination if an included file lies below none of the roots a load of it would allow.
+     *
+     * @param state published state
+     * @param plan planned root
+     * @param target real destination
+     * @param allowed real roots of a load of the destination
+     * @param included included disk file
+     * @param name name of the file for the message
+     * @throws XiniSaveException with {@code XINI4044} if no root contains the file
+     */
+    @Blocking
+    private void requireAllowed(@NotNull final PublishedState state, @NotNull final SavePlan plan,
+                                @NotNull final Path target, @NotNull final List<Path> allowed,
+                                @NotNull final Path included, @NotNull final String name) {
+        final Path real = this.identity(included);
+        if (allowed.stream().noneMatch(real::startsWith)) {
+            throw this.moved(state, plan, target, "from its directory the included file '" + Bounded.tail(name)
+                    + "' is outside the allowed roots", "save above the included files, or allow their directory");
+        }
+    }
+
+    /**
+     * Describes a destination that was refused because of the includes.
+     *
+     * @param state published state
+     * @param plan planned root, which is not written
+     * @param target real destination
+     * @param reason what would not work
+     * @param help what to do instead
+     * @return the refusal
+     */
+    @NotNull
+    private XiniSaveException moved(@NotNull final PublishedState state, @NotNull final SavePlan plan,
+                                    @NotNull final Path target, @NotNull final String reason,
+                                    @NotNull final String help) {
+        final Diagnostic diagnostic = Diagnostic.builder(XiniSaveCodes.INCLUDES_NOT_MOVABLE,
+                        XiniSaveCodes.INCLUDES_NOT_MOVABLE.message(
+                                Arg.code("file", Bounded.tail(String.valueOf(target.getFileName()))),
+                                Arg.text("reason", reason)))
+                .help(help)
+                .build();
+        final Failure failure = Failure.of(DiagnosticList.of(List.of(diagnostic)), state.plan());
+        return Exceptions.save(failure, planned(state, plan));
     }
 
     /**

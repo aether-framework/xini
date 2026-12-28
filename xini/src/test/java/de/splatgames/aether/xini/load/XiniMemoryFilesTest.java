@@ -20,7 +20,9 @@ import de.splatgames.aether.xini.Xini;
 import de.splatgames.aether.xini.XiniConfig;
 import de.splatgames.aether.xini.edit.XiniSaveResult;
 import de.splatgames.aether.xini.exception.XiniLoadException;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -28,6 +30,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
@@ -213,5 +217,38 @@ class XiniMemoryFilesTest {
 
         assertThat(files.writeCount("app.xini")).isEqualTo(1);
         assertThat(files.writeCount("missing.xini")).isZero();
+    }
+
+    @Test
+    @Timeout(120)
+    @DisplayName("two configurations over one set of files never both write from the same content")
+    void savesOfTwoConfigurationsDoNotLoseChanges() throws Exception {
+        final ExecutorService threads = Executors.newFixedThreadPool(2);
+        try {
+            for (int round = 0; round < 500; round++) {
+                final XiniMemoryFiles files = XiniMemoryFiles.of(Map.of("app.xini", "a = 0\nb = 0\n"));
+                final XiniConfig first = Xini.loader().files(files).load(XiniSource.memory(files, "app.xini"));
+                final XiniConfig second = Xini.loader().files(files).load(XiniSource.memory(files, "app.xini"));
+                first.set("a", 1);
+                second.set("b", 1);
+                final CyclicBarrier start = new CyclicBarrier(2);
+                final Future<Boolean> one = threads.submit(() -> {
+                    start.await(10, TimeUnit.SECONDS);
+                    return first.trySave().codes().isEmpty();
+                });
+                final Future<Boolean> two = threads.submit(() -> {
+                    start.await(10, TimeUnit.SECONDS);
+                    return second.trySave().codes().isEmpty();
+                });
+                final boolean oneWritten = one.get(30, TimeUnit.SECONDS);
+                final boolean twoWritten = two.get(30, TimeUnit.SECONDS);
+                if (oneWritten && twoWritten) {
+                    assertThat(files.text("app.xini")).contains("a = 1", "b = 1");
+                }
+            }
+        } finally {
+            threads.shutdownNow();
+            assertThat(threads.awaitTermination(30, TimeUnit.SECONDS)).isTrue();
+        }
     }
 }

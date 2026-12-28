@@ -120,7 +120,13 @@ public enum XiniSaveCodes implements CodeDeclaration {
      */
     STILL_DEFINED_IN_INACTIVE_BRANCH(CodeSpec.of("XINI4043", Severity.INFO,
             "a removed key is still defined in an inactive branch",
-            "the removed key {path} is still defined in an inactive branch"));
+            "the removed key {path} is still defined in an inactive branch")),
+
+    /**
+     * Reports a destination from which the includes of the loaded files would not work as they did.
+     */
+    INCLUDES_NOT_MOVABLE(CodeSpec.of("XINI4044", Severity.ERROR, "includes do not work from the destination",
+            "{file} was not written: {reason}"));
 
     /**
      * Immutable declaration metadata.

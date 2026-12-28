@@ -101,13 +101,9 @@ public final class QuantityWrites {
         try {
             return containsRecord(value) ? convertRecords(state, path, value, into, maxNodes)
                     : JavaValueConversion.convert(value, maxNodes);
-        } catch (final IllegalArgumentException refused) {
+        } catch (final JavaValueConversion.UnpairedText refused) {
             // The value model refuses such text for every file; report it like other values no charset can hold.
-            final String message = refused.getMessage();
-            if (message != null && message.contains("unpaired surrogate")) {
-                throw unencodable(state, path, into);
-            }
-            throw refused;
+            throw unencodable(state, path, into);
         }
     }
 

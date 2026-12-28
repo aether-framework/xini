@@ -455,7 +455,7 @@ change what is marked experimental; each such change is listed here with the ste
 - Two saves of one file at the same time in one program could both report `WRITTEN` while the changes of one were
   lost. Saves of one file now take turns, and the later one answers `CONFLICT`. Other programs are not held back.
 - `saveTo` into another directory wrote a file whose relative `#include` did not resolve there, or resolved to another
-  file. It refuses now with `XINI4035`; save beside the loaded file.
+  file. It refuses now with `XINI4044`; save beside the loaded file.
 - Setting text that holds half of a surrogate pair threw a plain `IllegalArgumentException`. It is the write error
   `XINI4006` now.
 - With scripts in a worker process, a failure for a `secret` key that the application made itself, such as a worker

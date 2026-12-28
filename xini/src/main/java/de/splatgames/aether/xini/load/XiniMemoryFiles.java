@@ -27,7 +27,9 @@ import org.jetbrains.annotations.Range;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.Objects;
+import java.util.HexFormat;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -76,7 +78,14 @@ public final class XiniMemoryFiles {
     /**
      * Creates an empty set.
      */
+    /**
+     * Tells the storage of this set apart from that of every other set.
+     */
+    @NotNull
+    private final String identity;
+
     private XiniMemoryFiles() {
+        this.identity = UUID.randomUUID().toString();
         this.files = new ConcurrentHashMap<>();
         this.readOnly = ConcurrentHashMap.newKeySet();
         this.writes = new ConcurrentHashMap<>();
@@ -254,6 +263,13 @@ public final class XiniMemoryFiles {
     SaveFiles.Slot slot(@NotNull final String name) {
         Objects.requireNonNull(name, "name");
         return new SaveFiles.Slot() {
+
+            @NotNull
+            @Override
+            public String storage() {
+                return XiniMemoryFiles.this.identity + '-'
+                        + HexFormat.of().formatHex(name.getBytes(StandardCharsets.UTF_8));
+            }
 
             /**
              * Returns the bytes stored now.

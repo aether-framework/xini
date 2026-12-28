@@ -322,7 +322,7 @@ public final class CodeAllocations {
                         range(4_000, 4_009, "save, reload, export"),
                         range(4_012, 4_012, "save, reload, export")),
                 allocation("store.diagnostic.XiniSaveCodes", "store",
-                        range(4_031, 4_035, "save, reload, export"), range(4_037, 4_043, "save, reload, export")),
+                        range(4_031, 4_035, "save, reload, export"), range(4_037, 4_044, "save, reload, export")),
                 allocation("store.diagnostic.XiniExportCodes", "store",
                         range(4_100, 4_106, "save, reload, export")),
                 allocation("diagnostic.XiniCommitCodes", "",
