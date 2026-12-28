@@ -29,9 +29,11 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -206,8 +208,8 @@ public final class FileSystemSource implements RawSource {
     /**
      * Loads exact bytes through the sandbox and its bounded cancellation stream.
      *
-     * <p>Windows denies access when a directory is opened for reading, so a denied read of a directory gets the reason
-     * that other platforms give.
+     * <p>A resource that exists and is no regular file is refused before it is opened: opening a named pipe without a
+     * writer blocks in the operating system, where no cancellation reaches the read.
      *
      * @param resource the canonical file identity
      * @param cancellation the cooperative token
@@ -220,30 +222,40 @@ public final class FileSystemSource implements RawSource {
     public RawRead read(@NotNull final ResourceId resource, @NotNull final Cancellation cancellation) {
         Objects.requireNonNull(resource, "resource");
         Objects.requireNonNull(cancellation, "cancellation");
-        final RawRead read = ByteTransport.of(this.resolver.load(resource, cancellation));
-        return named(read, resource).renamed(displayName(read.name(), this.roots));
+        cancellation.checkCancelled();
+        final RawRead special = this.special(resource);
+        final RawRead read = special != null ? special : ByteTransport.of(this.resolver.load(resource, cancellation));
+        return read.renamed(displayName(read.name(), this.roots));
     }
 
     /**
-     * Replaces the reason of a denied read when the resource is a directory.
+     * Refuses a resource inside the sandbox that is no regular file, without opening it.
      *
-     * <p>Only a failure of the file system is looked at. A refusal by the sandbox has another reason and stays as it
-     * is, so nothing is learned about a path outside the granted roots.
+     * <p>The sandbox is asked before the refusal, so nothing is learned about a path outside the granted roots. The
+     * check and the later open are two steps; a file that is replaced between them is not covered.
      *
-     * @param read the outcome of the read
      * @param resource the canonical file identity
-     * @return the outcome, with the reason {@code is a directory} for a directory
+     * @return the refusal, or {@code null} when the sandbox has to read or refuse the resource itself
      */
-    @NotNull
-    private static RawRead named(@NotNull final RawRead read, @NotNull final ResourceId resource) {
-        final LoadProblem problem = read.problem();
-        if (problem == null || !"access denied".equals(problem.detail())) {
-            return read;
-        }
+    @Nullable
+    private RawRead special(@NotNull final ResourceId resource) {
         final Path path = resource.toPath();
-        return path == null || !Files.isDirectory(path) ? read
-                : RawRead.failed(new LoadProblem(problem.name(), problem.kind(), problem.byteOffset(),
-                        "is a directory"));
+        if (path == null || !this.owns(resource)) {
+            return null;
+        }
+        final BasicFileAttributes attributes;
+        try {
+            attributes = Files.readAttributes(path, BasicFileAttributes.class);
+        } catch (final IOException _) {
+            // The sandbox gives the reason for a file whose attributes cannot be read.
+            return null;
+        }
+        if (attributes.isRegularFile()
+                || !(this.resolver.resolve(resource.canonical(), null) instanceof ResourceLookup.Found)) {
+            return null;
+        }
+        return RawRead.failed(new LoadProblem(path.toString(), LoadProblem.Kind.IO, -1,
+                attributes.isDirectory() ? "is a directory" : "not a regular file"));
     }
 
     /**

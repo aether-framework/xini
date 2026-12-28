@@ -51,11 +51,13 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
+import de.splatgames.aether.nodes.preprocess.PreprocessCodes;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 
 /**
@@ -75,6 +77,12 @@ public final class GraphLoad {
      * Interval between cancellation checks in conversion loops.
      */
     private static final int CANCELLATION_INTERVAL = 1_024;
+
+    /**
+     * Wire ids with which the framework reports an exhausted budget.
+     */
+    @NotNull
+    private static final Set<String> BUDGET_CODES = Set.of("AN0600", "AN0601", "AN0602", "AN0603");
 
     /**
      * Prevents construction of the static adapter.
@@ -128,13 +136,14 @@ public final class GraphLoad {
                         (long) limits.maxFiles() + LibraryModules.includable().size()))
                 .withMaxUnitLength(Math.max(limits.maxFileBytes(), libraryLongest))
                 .withMaxTotalLength(hostTotal + Math.min(libraryTotal, Long.MAX_VALUE - hostTotal))
-                .withMaxIncludeDepth(Math.max(1, limits.maxIncludeDepth()));
+                // one more than the host grants, for a module of the standard library; the gate holds the host's limit
+                .withMaxIncludeDepth(limits.maxIncludeDepth() + 1);
         final SourceMap sources = SourceMap.create(sourceLimits);
         final SourceUnit rootUnit = sources.addRoot(root.text(), root.resource());
         final LoadGate gate = new LoadGate(options.resources(), limits, root.size(), seeded);
+        gate.root(root.resource());
         final List<XiniDocument> loadOrder = new ArrayList<>();
         final Map<Span, IncludeLine> lines = new HashMap<>();
-        final List<IncludeLine> depthZero = new ArrayList<>();
 
         final Diagnostics collector = Diagnostics.create();
         final Budget budget = Budget.create(
@@ -165,15 +174,11 @@ public final class GraphLoad {
                                 }
                                 final IncludeLine line = scanned.get(index);
                                 lines.put(line.path(), line);
-                                if (limits.maxIncludeDepth() == 0) {
-                                    depthZero.add(line);
-                                } else {
-                                    requests.add(new IncludeRequest(line.path(), line.request()));
-                                }
+                                requests.add(new IncludeRequest(line.path(), line.request()));
                             }
                             return new IncludeParse<>(document, requests);
                         })
-                .maxDepth(Math.max(1, limits.maxIncludeDepth()))
+                .maxDepth(limits.maxIncludeDepth() + 1)
                 .budget(budget)
                 .cancellation(cancellation)
                 .resolve(rootUnit, collector);
@@ -187,8 +192,8 @@ public final class GraphLoad {
         }
 
         final List<XiniDocument> documents = framework.nodes().stream().map(node -> node.value()).toList();
-        final List<IncludeEdgeInfo> edges = new ArrayList<>(framework.edges().size() + depthZero.size());
-        final List<EdgeFact> facts = new ArrayList<>(framework.edges().size() + depthZero.size());
+        final List<IncludeEdgeInfo> edges = new ArrayList<>(framework.edges().size());
+        final List<EdgeFact> facts = new ArrayList<>(framework.edges().size());
         for (int index = 0; index < framework.edges().size(); index++) {
             if ((index & (CANCELLATION_INTERVAL - 1)) == 0) {
                 cancellation.checkCancelled();
@@ -208,30 +213,17 @@ public final class GraphLoad {
             edges.add(converted.edge());
             facts.add(converted.fact());
         }
-        final boolean depthZeroBudgetExhausted = depthZero.size() > limits.maxIncludeRequests();
-        final int depthZeroProcessed = Math.min(depthZero.size(), limits.maxIncludeRequests());
-        for (int index = 0; index < depthZeroProcessed; index++) {
-            if ((index & (CANCELLATION_INTERVAL - 1)) == 0) {
-                cancellation.checkCancelled();
-            }
-            final IncludeLine line = depthZero.get(index);
-            final ResourceId includer = Objects.requireNonNull(
-                    sources.unit(line.path().unit()).resource(), "include directive resource");
-            edges.add(IncludeEdgeInfo.of(includer, line.path(), line.written(), line.request(), line.optional(),
-                    IncludeEdgeInfo.Outcome.FAILED, null, IncludeEdgeInfo.Failure.TOO_DEEP, null));
-            facts.add(new EdgeFact(null, null));
-        }
-
         Span requestLimitSite = null;
         String requestLimitCode = null;
         if (framework.budgetExhausted()) {
-            final Diagnostic diagnostic = frameworkDiagnostics.all().getLast();
+            final Diagnostic diagnostic = frameworkDiagnostics.all().stream()
+                    .filter(candidate -> candidate.code() != null && BUDGET_CODES.contains(candidate.code().id()))
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalStateException("an exhausted budget has no diagnostic"));
             requestLimitSite = diagnostic.anchorSpan();
             requestLimitCode = diagnostic.code() == null ? null : diagnostic.code().id();
-        } else if (depthZeroBudgetExhausted) {
-            requestLimitSite = depthZero.get(depthZeroProcessed).path();
         }
-        final boolean complete = !framework.budgetExhausted() && !depthZeroBudgetExhausted;
+        final boolean complete = !framework.budgetExhausted();
         final XiniSourceGraph graph = XiniSourceGraph.of(documents, edges, complete, sources);
         if (known != null) {
             known.replace(documents);
@@ -271,6 +263,13 @@ public final class GraphLoad {
         final IncludeFailure failure = graph.failure(request);
         if (failure == null) {
             throw new IllegalStateException("a failed framework edge has no failure classification");
+        }
+        final LoadGate.TooDeep tooDeep = gate.tooDeep(includer, edge.request());
+        if (tooDeep != null) {
+            return new EdgeConversion(IncludeEdgeInfo.of(includer, edge.directive(), line.written(), line.request(),
+                    line.optional(), IncludeEdgeInfo.Outcome.FAILED, tooDeep.target(), IncludeEdgeInfo.Failure.TOO_DEEP,
+                    null), new EdgeFact(null, tooDeep.target() == null
+                    ? null : PreprocessCodes.INCLUDE_DEPTH_EXCEEDED.id()));
         }
         final ResourceId target = edge.target();
         FileRead.Failed read = null;

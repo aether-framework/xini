@@ -96,6 +96,21 @@ public final class LoadGate implements ResourceResolver {
      */
     private final Set<ResourceId> damaged = new HashSet<>();
     /**
+     * Include depth of every file entered, the root at zero.
+     */
+    @NotNull
+    private final Map<ResourceId, Integer> depths = new HashMap<>();
+    /**
+     * Requests the include depth limit refused.
+     */
+    @NotNull
+    private final Map<Request, TooDeep> tooDeep = new HashMap<>();
+    /**
+     * File containing the request answered last, which is the one a following load enters.
+     */
+    @Nullable
+    private ResourceId includer;
+    /**
      * Number of admitted files, including the root.
      */
     private int files = 1;
@@ -131,9 +146,40 @@ public final class LoadGate implements ResourceResolver {
     }
 
     /**
+     * Records the file the load starts with, so that a request for it is answered like one for any file already
+     * entered.
+     *
+     * @param root identity of the root file
+     * @throws NullPointerException if {@code root} is {@code null}
+     * @since 0.2.0
+     */
+    void root(@NotNull final ResourceId root) {
+        this.depths.put(Objects.requireNonNull(root, "root"), 0);
+    }
+
+    /**
+     * Returns the file a request named when the include depth limit refused it.
+     *
+     * @param includer identity of the containing file
+     * @param request language-level request
+     * @return the refusal, or {@code null} when the depth limit did not refuse the request
+     * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
+     */
+    @Nullable
+    TooDeep tooDeep(@NotNull final ResourceId includer, @NotNull final String request) {
+        return this.tooDeep.get(new Request(Objects.requireNonNull(includer, "includer"),
+                Objects.requireNonNull(request, "request")));
+    }
+
+    /**
      * Answers a request for a module of the standard library itself and delegates every other request to the load
      * snapshot. A snapshot that answers with a {@code xini:} identity is refused, since only the standard library
      * holds that name.
+     *
+     * <p>The depth limit of the host is applied here, to every file but the modules of the standard library: a file at
+     * the limit is refused every include that would enter a new file. A cycle and a file already entered stay what
+     * they are. With a limit of zero the snapshot is not asked at all.
      *
      * @param request language-level request
      * @param base containing resource, or {@code null}
@@ -151,12 +197,37 @@ public final class LoadGate implements ResourceResolver {
                 return new ResourceLookup.Found(LibraryModules.resource(id));
             }
         }
-        final ResourceLookup answer = this.resources.resolve(request, base);
-        if (answer instanceof final ResourceLookup.Found found
-                && found.resource().canonical().startsWith(LibraryModules.SCHEME + ':')) {
-            return new ResourceLookup.Invalid(IncludeRouting.RESERVED_SCHEME);
+        final int depth = base == null ? 0 : this.depths.getOrDefault(base, 0);
+        final boolean atLimit = base != null && depth >= this.limits.maxIncludeDepth();
+        if (atLimit && this.limits.maxIncludeDepth() == 0 && !IncludeRouting.isReservedScheme(request)) {
+            return this.refuseDepth(base, request, null);
         }
+        final ResourceLookup answer = this.resources.resolve(request, base);
+        if (answer instanceof final ResourceLookup.Found found) {
+            if (found.resource().canonical().startsWith(LibraryModules.SCHEME + ':')) {
+                return new ResourceLookup.Invalid(IncludeRouting.RESERVED_SCHEME);
+            }
+            if (atLimit && !this.depths.containsKey(found.resource())) {
+                return this.refuseDepth(base, request, found.resource());
+            }
+        }
+        this.includer = base;
         return answer;
+    }
+
+    /**
+     * Records a request the depth limit refuses and answers it so that nothing is loaded.
+     *
+     * @param base containing resource
+     * @param request language-level request
+     * @param target file the request named, or {@code null} when the snapshot was not asked
+     * @return the answer for the traversal
+     */
+    @NotNull
+    private ResourceLookup refuseDepth(@NotNull final ResourceId base, @NotNull final String request,
+                                       @Nullable final ResourceId target) {
+        this.tooDeep.put(new Request(base, request), new TooDeep(target));
+        return new ResourceLookup.Invalid("the include depth limit is reached");
     }
 
     /**
@@ -226,6 +297,7 @@ public final class LoadGate implements ResourceResolver {
         }
         this.files++;
         this.total += image.size();
+        this.depths.put(resource, this.includer == null ? 1 : this.depths.getOrDefault(this.includer, 0) + 1);
         this.images.put(resource, image);
         this.answers.put(resource, result);
         return result;
@@ -360,5 +432,37 @@ public final class LoadGate implements ResourceResolver {
          * The target would exceed the total-byte limit.
          */
         TOTAL
+    }
+
+    /**
+     * Identifies one include request.
+     *
+     * @param includer identity of the containing file
+     * @param request language-level request
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Request(@NotNull ResourceId includer, @NotNull String request) {
+
+        /**
+         * Rejects null components.
+         *
+         * @throws NullPointerException if a component is {@code null}
+         */
+        @SuppressWarnings("RequireJavadocComplete")
+        private Request {
+            Objects.requireNonNull(includer, "includer");
+            Objects.requireNonNull(request, "request");
+        }
+    }
+
+    /**
+     * One request the include depth limit refused.
+     *
+     * @param target file the request named, or {@code null} when the snapshot was not asked
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record TooDeep(@Nullable ResourceId target) {
     }
 }

@@ -315,7 +315,9 @@ public final class LoadSession {
         if (root.isFile()) {
             final Path checkedRoot = Objects.requireNonNull(realRoot, "realRoot");
             request = checkedRoot.toUri().toString();
-            display = shownFile(checkedRoot, roots);
+            // a link that leaves the roots is named by its own path: the name of its target is not the caller's
+            display = roots.stream().anyMatch(checkedRoot::startsWith) ? shownFile(checkedRoot, roots)
+                    : shownFile(root.file().toAbsolutePath().normalize(), roots);
         } else if (root.isResource()) {
             request = root.name();
             final String prefix = root.resourceMember().prefix();

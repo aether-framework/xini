@@ -16,6 +16,10 @@
 
 package de.splatgames.aether.xini.store.io;
 
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+import java.util.concurrent.TimeUnit;
+import java.time.Duration;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -447,5 +451,21 @@ class ChangeProbeTest {
         private boolean closed() {
             return this.closed;
         }
+    }
+
+    @Test
+    @DisplayName("a named pipe is unreadable and never opened")
+    void namedPipe() throws IOException, InterruptedException {
+        final Path pipe = this.tempDir.resolve("app.ini");
+        assumeTrue(pipe.getFileSystem().supportedFileAttributeViews().contains("posix"), "named pipes need POSIX");
+        final Process process = new ProcessBuilder("mkfifo", pipe.toString()).start();
+        assertThat(process.waitFor(10, TimeUnit.SECONDS)).isTrue();
+        assertThat(process.exitValue()).isZero();
+
+        final ChangeProbe.Result result = assertTimeoutPreemptively(Duration.ofSeconds(30),
+                () -> ChangeProbe.of(XiniFileStore.disk()).check(pipe, FileFingerprint.of(new byte[0])));
+
+        assertThat(result.state()).isEqualTo(ChangeProbe.State.UNREADABLE);
+        assertThat(result.reason()).isEqualTo("not a regular file");
     }
 }
