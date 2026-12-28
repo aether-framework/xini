@@ -263,7 +263,7 @@ public final class LiteralClassifier {
             case XiniValue.Real item -> printReal(item);
             case XiniValue.DurationValue item -> UnitLiterals.DURATION.print(durationNanos(item.value()));
             case XiniValue.PeriodValue item -> new XiniValue.PeriodValue(item.value(), null).text();
-            case XiniValue.Size item -> UnitLiterals.SIZE.print(item.bytes());
+            case XiniValue.Size item -> UnitLiterals.SIZE.printLike(item.bytes(), item.sourceText());
             case XiniValue.Temporal item -> new XiniValue.Temporal(item.value(), item.type(), null).text();
             case XiniValue.Decimal decimal -> null;
             case XiniValue.Text text -> null;

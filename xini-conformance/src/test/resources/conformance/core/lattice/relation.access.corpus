@@ -209,7 +209,7 @@ r u64 mismatch | unparsable
 r bigint mismatch | unparsable
 r float mismatch | unparsable
 r double Double 0.1 | Double 0.1
-r decimal BigDecimal 0.1000000000000000055511151231257827021181583404541015625 | BigDecimal 0.1000000000000000055511151231257827021181583404541015625
+r decimal BigDecimal 0.1 | BigDecimal 0.1
 r char mismatch | unparsable
 r string String "0.1D" | String "0.1D"
 r duration mismatch | unparsable

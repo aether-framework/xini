@@ -10,9 +10,9 @@ final XiniQuantity delay = config.lenient().getQuantity("gameplay.delay", respaw
 final List<Object> read = List.of(
         respawn.count(),                                // 60, in base units
         respawn.toUnit("sec"),                          // 3
-        respawn.text(),                                 // 3sec
+        respawn.text(),                                 // 60t, as written
         config.getString("gameplay.grace"),             // 1minute30sec, as written
-        grace.text(),                                   // 90sec
+        grace.text(),                                   // 1minute30sec
         payday.count(),                                 // 12000
         rules.grace().count(),                          // 1800
         config.lenient().getLong("gameplay.respawn"),   // 60

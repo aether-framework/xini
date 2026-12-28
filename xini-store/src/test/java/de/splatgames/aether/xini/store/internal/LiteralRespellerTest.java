@@ -218,6 +218,30 @@ class LiteralRespellerTest {
     }
 
     /**
+     * Writes a value in the unit it carries when the unit of the old literal does not fit, also in a list.
+     */
+    @Test
+    void theUnitOfTheValueIsWritten() {
+        final XiniType mass = XiniType.quantity("Mass", XiniType.LONG, List.of(XiniUnit.of("ug", 1),
+                XiniUnit.of("g", 1_000_000), XiniUnit.of("kg", 1_000_000_000),
+                XiniUnit.of("lb", 453_592_370)));
+        final XiniValue grams = XiniValue.of(XiniQuantity.of(mass, 3_000, "g"));
+        final XiniType list = XiniType.listOf(mass);
+        final XiniValue two = new XiniValue.ListValue(List.of(XiniValue.of(XiniQuantity.of(mass, 2, "kg")), grams),
+                list, null);
+
+        assertAll(
+                () -> assertThat(LiteralRespeller.respell("2lb", grams, XiniLanguage.xini(), mass, TypeResolver.NONE,
+                        Cancellation.NONE).text()).isEqualTo("3000g"),
+                () -> assertThat(LiteralRespeller.respell(null, grams, XiniLanguage.xini(), mass, TypeResolver.NONE,
+                        Cancellation.NONE).text()).isEqualTo("3000g"),
+                () -> assertThat(LiteralRespeller.respell("[1kg]", two, XiniLanguage.xini(), list, TypeResolver.NONE,
+                        Cancellation.NONE).text()).isEqualTo("[2kg, 3000g]"),
+                () -> assertThat(LiteralRespeller.respell(null, two, XiniLanguage.xini(), list, TypeResolver.NONE,
+                        Cancellation.NONE).text()).isEqualTo("[2kg, 3000g]"));
+    }
+
+    /**
      * Respells an old literal to a count of a type with 20 ticks a second and 1,200 a minute.
      *
      * @param old prior literal

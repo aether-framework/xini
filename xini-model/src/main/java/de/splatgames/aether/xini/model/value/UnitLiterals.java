@@ -340,7 +340,7 @@ public final class UnitLiterals {
     /**
      * Prints one amount in the largest unit that divides the count exactly.
      *
-     * <p>Zero uses the base unit. The represented type's range is not checked.
+     * <p>The represented type's range is not checked.
      *
      * @param count the exact base-unit count
      * @return the canonical amount and unit without a separator
@@ -350,6 +350,27 @@ public final class UnitLiterals {
     @NotNull
     public String print(@NotNull final BigInteger count) {
         return this.table.print(Objects.requireNonNull(count, "count"));
+    }
+
+    /**
+     * Prints a count in the units of a literal it was written as.
+     *
+     * <p>The units of the literal are filled from the largest down. When a literal of these units is not available, or
+     * its units cannot spell the count exactly, the result is that of {@link #print(BigInteger)}.
+     *
+     * @param count the exact base-unit count
+     * @param written the literal the count was written as, or {@code null} when unknown
+     * @return an amount and unit, or several of them, that evaluate to the count
+     * @throws NullPointerException if {@code count} is {@code null}
+     * @throws IllegalStateException if the result needs a base unit and none is available
+     * @since 0.2.0
+     */
+    @NotNull
+    String printLike(@NotNull final BigInteger count, @Nullable final String written) {
+        Objects.requireNonNull(count, "count");
+        final List<String> units = UnitTable.writtenUnits(written);
+        final String inUnits = units.isEmpty() ? null : this.table.printIn(count, units);
+        return inUnits != null ? inUnits : this.print(count);
     }
 
     /**

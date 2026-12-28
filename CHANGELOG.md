@@ -473,6 +473,10 @@ change what is marked experimental; each such change is listed here with the ste
   point at the start of the statement or value instead of the exact character. The editor still marks the exact place.
 - A symbol in `#if` or `#elif` that is not a valid name, such as `#if DÉBUG`, is the error `XINI1700`, as it already was
   in `#ifdef`. Loading such a file ended in an internal error before.
+- Reading `0.1D`, `0.1F` or a key declared `float` or `double` as `decimal` gave the binary digits of the carrier,
+  such as `0.1000000000000000055511151231257827021181583404541015625`. It gives the written number, `0.1`.
+- The documentation check no longer compares a secret of which fewer than two letters and digits are left, so
+  `"!!!!a"` no longer reports every `a`.
 - A list in an inactive branch that mixes a value with a unit and one without, such as `[1, 5s]`, no longer ends the
   load in an internal error when another key follows it in the branch.
 - A misspelled field in a struct literal or a struct pattern is one error, `XINI2310` with the text "has no field", and no
@@ -522,6 +526,11 @@ change what is marked experimental; each such change is listed here with the ste
 
 - A missing input ends every command with status 3, where `check` and `export` ended with 2. A directory without a file
   to format ends `format` with status 2, as it already ended `check`.
+- A quantity or size is shown in the unit it was written or created with while that unit divides the count:
+  `XiniQuantity.text()`, `toString()` and `unit()`, exports and canonical text show `1000g` for a value read or made
+  as `1000g`, where 0.1.0 showed `1kg`, and `of(type, 10, "inch")` shows `10inch`. A compound literal keeps its units
+  when they spell the count. A value made from a plain count still uses the largest unit that holds it exactly.
+  Equality is unchanged, so equal quantities can show different texts.
 - Stable API is now held to its word: every build of a pull request and of a release compares each published module
   with the last release, 0.1.1, and fails on a binary or source incompatible change of API that is not marked
   experimental or internal. Code that uses only stable API of 0.1.1 compiles and links against 0.2.0 unchanged.

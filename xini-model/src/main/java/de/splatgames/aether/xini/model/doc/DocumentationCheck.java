@@ -209,6 +209,11 @@ public final class DocumentationCheck {
     private static final int MIN_SECRET = 4;
 
     /**
+     * Fewest letters and digits that have to be left of a compared secret.
+     */
+    private static final int MIN_LEFT = 2;
+
+    /**
      * Most names of one check that a close name is looked for, as each search reads every name of the load.
      */
     private static final int MAX_SUGGESTIONS = 32;
@@ -497,8 +502,10 @@ public final class DocumentationCheck {
         /**
          * Records the value of one definition of a secret key, as written and as read.
          *
-         * <p>A value shorter than four Unicode scalar values is not compared. A reference to a symbol is compared as
-         * read only, as the file writes the symbol's name in its place.
+         * <p>A value is not compared when it has fewer than four Unicode scalar values, or when fewer than two
+         * letters and digits are left of it after normalisation, which drops everything else: {@code "!!!!a"} would
+         * flag every word {@code a}. A reference to a symbol is compared as read only, as the file writes the symbol's
+         * name in its place.
          *
          * @param path key path
          * @param document file of the declaration
@@ -512,7 +519,9 @@ public final class DocumentationCheck {
             final String read = value != null && SecretPayloads.unmask(value) instanceof final XiniValue.Text text
                     ? text.value() : null;
             final String measured = read != null ? read : written;
-            if (measured.codePointCount(0, measured.length()) < MIN_SECRET) {
+            final String compared = SecretMatcher.normalized(measured);
+            if (measured.codePointCount(0, measured.length()) < MIN_SECRET
+                    || compared.codePointCount(0, compared.length()) < MIN_LEFT) {
                 return;
             }
             if (!written.startsWith("${")) {

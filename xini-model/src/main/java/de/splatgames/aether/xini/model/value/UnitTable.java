@@ -18,6 +18,7 @@ package de.splatgames.aether.xini.model.value;
 
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.type.XiniUnit;
+import de.splatgames.aether.xini.syntax.lex.UnitLiteralShape;
 import de.splatgames.aether.xini.model.type.XiniValueKind;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -319,6 +320,58 @@ final class UnitTable {
         Objects.requireNonNull(count, "count");
         final int index = largestExact(count);
         return count.divide(this.factors[index]).toString() + this.names[index];
+    }
+
+    /**
+     * Reads the unit names of a literal.
+     *
+     * @param literal a unit literal, or {@code null}
+     * @return the unit names in written order, empty when the text is no unit literal
+     */
+    @NotNull
+    static List<String> writtenUnits(@Nullable final String literal) {
+        final UnitLiteralShape shape = literal == null ? null : UnitLiteralShape.split(literal);
+        if (shape == null) {
+            return List.of();
+        }
+        final List<String> units = new ArrayList<>(shape.size());
+        for (int index = 0; index < shape.size(); index++) {
+            units.add(shape.unit(index));
+        }
+        return List.copyOf(units);
+    }
+
+    /**
+     * Prints a count in the units a literal was written with, filled from the largest down.
+     *
+     * <p>A count of zero is written in the smallest of the units.
+     *
+     * @param count the count in base units
+     * @param units unit names in descending-factor order, not empty
+     * @return the literal, or {@code null} when a unit is unknown here or the units cannot spell the count exactly
+     * @throws NullPointerException if {@code count} or {@code units} is {@code null}
+     */
+    @Nullable
+    String printIn(@NotNull final BigInteger count, @NotNull final List<String> units) {
+        Objects.requireNonNull(count, "count");
+        Objects.requireNonNull(units, "units");
+        final StringBuilder text = new StringBuilder(count.signum() < 0 ? "-" : "");
+        BigInteger remaining = count.abs();
+        for (final String unit : units) {
+            final int index = indexOf(unit);
+            if (index < 0) {
+                return null;
+            }
+            final BigInteger[] parts = remaining.divideAndRemainder(this.factors[index]);
+            if (parts[0].signum() != 0) {
+                text.append(parts[0]).append(unit);
+            }
+            remaining = parts[1];
+        }
+        if (remaining.signum() != 0) {
+            return null;
+        }
+        return count.signum() == 0 ? "0" + units.getLast() : text.toString();
     }
 
     /**

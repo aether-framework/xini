@@ -716,6 +716,10 @@ public interface XiniSection {
     /**
      * Reads a required decimal.
      *
+     * <p>A {@code float} or {@code double} value gives the number as the file writes it, without its suffix, also
+     * with more digits than the binary carrier holds. {@link #getDouble(String)} of the same key gives the carrier,
+     * so the two can differ.
+     *
      * @param path dotted path relative to this view; empty for the view itself
      * @return decimal value
      * @throws NullPointerException if {@code path} is null
