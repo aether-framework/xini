@@ -56,8 +56,8 @@ class XiniCodeSpaceTest {
     }
 
     @Test
-    @DisplayName("the seventeen topic ranges are allocated in order")
-    void rangesAreSeventeenTopicBlocks() {
+    @DisplayName("the eighteen topic ranges are allocated in order")
+    void rangesAreEighteenTopicBlocks() {
         assertThat(XiniCodeSpace.SPACE.ranges()).extracting(CodeRange::first, CodeRange::last).containsExactly(
                 org.assertj.core.groups.Tuple.tuple(1, 99),
                 org.assertj.core.groups.Tuple.tuple(100, 199),
@@ -75,14 +75,15 @@ class XiniCodeSpaceTest {
                 org.assertj.core.groups.Tuple.tuple(4_000, 4_999),
                 org.assertj.core.groups.Tuple.tuple(5_000, 5_999),
                 org.assertj.core.groups.Tuple.tuple(6_000, 6_999),
-                org.assertj.core.groups.Tuple.tuple(7_000, 7_999));
+                org.assertj.core.groups.Tuple.tuple(7_000, 7_999),
+                org.assertj.core.groups.Tuple.tuple(8_000, 8_999));
     }
 
     @Test
     @DisplayName("numbers in allocation gaps are rejected by the verifier")
     void gapsAreNotAllocated() {
         final List<Integer> gaps = List.of(
-                250, 999, 1_450, 1_499, 1_520, 1_599, 1_620, 1_699, 1_740, 1_999, 8_000, 9_999);
+                250, 999, 1_450, 1_499, 1_520, 1_599, 1_620, 1_699, 1_740, 1_999, 9_000, 9_999);
         for (final int number : gaps) {
             final String id = "XINI%04d".formatted(number);
             final List<String> problems = CodeSpaceVerifier.verify(
@@ -96,7 +97,7 @@ class XiniCodeSpaceTest {
     @Test
     @DisplayName("boundaries of allocation blocks pass the verifier range rule")
     void blockBoundariesAreAllocated() {
-        final List<Integer> boundaries = List.of(1, 99, 100, 199, 200, 249, 1_000, 1_739, 2_000, 7_999);
+        final List<Integer> boundaries = List.of(1, 99, 100, 199, 200, 249, 1_000, 1_739, 2_000, 7_999, 8_000, 8_999);
         for (final int number : boundaries) {
             final String id = "XINI%04d".formatted(number);
             final List<String> problems = CodeSpaceVerifier.verify(

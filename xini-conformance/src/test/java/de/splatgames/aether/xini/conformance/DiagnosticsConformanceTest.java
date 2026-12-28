@@ -116,6 +116,8 @@ final class DiagnosticsConformanceTest {
     private static final Set<String> ACCOMPANIED = Set.of(
             // The report limit cuts a report of several errors.
             "xini-access-codes/xini5010",
+            // The feature table of this release is empty, so every one of the 33 lines names an unknown feature.
+            "xini-directive-codes/xini0229",
             // A required declaration without a type has no value either.
             "xini-modifier-codes/xini1319",
             // A script opener inside a script leaves the outer expression without its operand.

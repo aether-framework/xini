@@ -19,6 +19,7 @@
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0006"><code>XINI0006</code></a></td><td>Error</td><td>missing `#xini` marker that the host requires</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0007"><code>XINI0007</code></a></td><td>Info</td><td>`#xini` marker ignored at a forced INI level</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0008"><code>XINI0008</code></a></td><td>Error</td><td>name that needs a later language version</td><td><a href="syntax-diagnostics.topic"/></td></tr>
+            <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0009"><code>XINI0009</code></a></td><td>Warning</td><td>deprecated feature</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0010"><code>XINI0010</code></a></td><td>Error</td><td>malformed encoded input</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0011"><code>XINI0011</code></a></td><td>Error</td><td>control character in source text</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0012"><code>XINI0012</code></a></td><td>Warning</td><td>trailing end-of-file character</td><td><a href="syntax-diagnostics.topic"/></td></tr>
@@ -45,6 +46,13 @@
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0212"><code>XINI0212</code></a></td><td>Error</td><td>directive given twice</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0220"><code>XINI0220</code></a></td><td>Error</td><td>malformed directive</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0221"><code>XINI0221</code></a></td><td>Error</td><td>reserved directive name</td><td><a href="syntax-diagnostics.topic"/></td></tr>
+            <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0223"><code>XINI0223</code></a></td><td>Error</td><td>unknown feature</td><td><a href="syntax-diagnostics.topic"/></td></tr>
+            <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0224"><code>XINI0224</code></a></td><td>Error</td><td>`#feature` line for another release line</td><td><a href="syntax-diagnostics.topic"/></td></tr>
+            <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0225"><code>XINI0225</code></a></td><td>Error</td><td>feature requested at the wrong stage</td><td><a href="syntax-diagnostics.topic"/></td></tr>
+            <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0226"><code>XINI0226</code></a></td><td>Error</td><td>withdrawn or removed feature</td><td><a href="syntax-diagnostics.topic"/></td></tr>
+            <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0227"><code>XINI0227</code></a></td><td>Error</td><td>`#feature` line for a stable feature</td><td><a href="syntax-diagnostics.topic"/></td></tr>
+            <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0228"><code>XINI0228</code></a></td><td>Error</td><td>feature that is not enabled</td><td><a href="syntax-diagnostics.topic"/></td></tr>
+            <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0229"><code>XINI0229</code></a></td><td>Error</td><td>too many `#feature` lines</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0230"><code>XINI0230</code></a></td><td>Warning</td><td>comment that looks like a directive</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0240"><code>XINI0240</code></a></td><td>Error</td><td>unknown script mode</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0242"><code>XINI0242</code></a></td><td>Error</td><td>directive that XINI does not have</td><td><a href="syntax-diagnostics.topic"/></td></tr>

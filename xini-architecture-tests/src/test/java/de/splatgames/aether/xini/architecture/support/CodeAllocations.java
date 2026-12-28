@@ -260,6 +260,7 @@ public final class CodeAllocations {
                 allocation("syntax.diagnostic.XiniDirectiveCodes", "syntax",
                         range(210, 212, "header and directive recognition"),
                         range(220, 221, "header and directive recognition"),
+                        range(223, 229, "header and directive recognition"),
                         range(230, 230, "header and directive recognition"),
                         range(240, 240, "header and directive recognition"),
                         range(242, 242, "header and directive recognition")),
@@ -373,7 +374,8 @@ public final class CodeAllocations {
                 block(7_100, 7_199, "command line", "xini-cli"),
                 block(7_200, 7_299, "language server", "xini-lsp"),
                 block(7_300, 7_999, "reserved for tooling"),
-                block(8_000, 8_999, "reserved: unfinished features"));
+                block(8_000, 8_999, "unfinished features", "xini-syntax", "xini-model", "xini-script", "xini-runtime",
+                        "xini", "xini-cli", "xini-lsp"));
     }
 
     /**

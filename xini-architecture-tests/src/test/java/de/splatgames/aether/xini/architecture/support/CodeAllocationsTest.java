@@ -41,9 +41,9 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 class CodeAllocationsTest {
 
     /**
-     * Category of the block reserved for unfinished features; the code space declares no range there.
+     * Category of the block of conditions of experimental and preview features.
      */
-    private static final String RESERVED_UNFINISHED = "reserved: unfinished features";
+    private static final String UNFINISHED = "unfinished features";
 
     @Test
     @DisplayName("the real allocation and topic tables are consistent")
@@ -60,12 +60,6 @@ class CodeAllocationsTest {
         }
         for (final CodeAllocations.TopicBlock block : blocks) {
             final CodeRange blockRange = block.range();
-            if (RESERVED_UNFINISHED.equals(blockRange.category()) && block.modules().isEmpty()) {
-                final boolean inSpace = XiniCodeSpace.SPACE.ranges().stream().anyMatch(spaceRange ->
-                        spaceRange.first() <= blockRange.last() && spaceRange.last() >= blockRange.first());
-                assertThat(inSpace).as("the reserved block %s is outside the code space", blockRange).isFalse();
-                continue;
-            }
             final boolean liesInSpaceRange = XiniCodeSpace.SPACE.ranges().stream().anyMatch(spaceRange ->
                     spaceRange.first() <= blockRange.first() && spaceRange.last() >= blockRange.last());
             assertThat(liesInSpaceRange).as("topic block %s lies in a code-space range", blockRange).isTrue();
@@ -106,10 +100,11 @@ class CodeAllocationsTest {
                         .containsExactly("xini-cli"),
                 () -> assertThat(Objects.requireNonNull(CodeAllocations.blockOf(7_300)).modules()).isEmpty(),
                 () -> assertThat(Objects.requireNonNull(CodeAllocations.blockOf(8_000)).range().category())
-                        .isEqualTo(RESERVED_UNFINISHED),
-                () -> assertThat(Objects.requireNonNull(CodeAllocations.blockOf(8_999)).modules()).isEmpty(),
-                () -> assertThat(CodeAllocations.all()).allSatisfy(allocation -> assertThat(allocation.ranges())
-                        .allSatisfy(range -> assertThat(range.first()).isLessThan(8_000))));
+                        .isEqualTo(UNFINISHED),
+                () -> assertThat(Objects.requireNonNull(CodeAllocations.blockOf(8_999)).modules())
+                        .containsExactlyInAnyOrder("xini-syntax", "xini-model", "xini-script", "xini-runtime", "xini",
+                                "xini-cli", "xini-lsp"),
+                () -> assertThat(CodeAllocations.blockOf(9_000)).isNull());
         assertThat(CodeAllocations.topicBlocks()).extracting(CodeAllocations.TopicBlock::modules)
                 .containsExactly(
                         Set.of("xini-syntax"),
@@ -132,7 +127,8 @@ class CodeAllocationsTest {
                         Set.of("xini-cli"),
                         Set.of("xini-lsp"),
                         Set.of(),
-                        Set.of());
+                        Set.of("xini-syntax", "xini-model", "xini-script", "xini-runtime", "xini", "xini-cli",
+                                "xini-lsp"));
     }
 
     @Test

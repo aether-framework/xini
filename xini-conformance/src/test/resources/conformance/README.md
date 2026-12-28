@@ -10,7 +10,7 @@ each input with all three; see [Loader profiles](#loader-profiles).
 
 The top-level groups, in runner order, are `ini-1`, `profile-windows`, `profile-configparser`, `profile-matrix`,
 `level`, `migrate`, `core`, `header`, `include`, `safety`, `named`, `override`, `preprocess`, `script`, `prelude`,
-`security`, `limits`, `diagnostics`, `save`, `export`, and `tooling`. A populated group always has a runner.
+`security`, `limits`, `diagnostics`, `save`, `export`, `tooling`, and `lifecycle`. A populated group always has a runner.
 
 The `ini-1/ok` axes are `comments`, `delimiter`, `quoting`, `global-keys`, `duplicate-keys`, `empty-sections`,
 `section-names`, `byte-order-mark`, `line-endings`, `end-of-file-character`, `empty-values`, `blank-characters`,

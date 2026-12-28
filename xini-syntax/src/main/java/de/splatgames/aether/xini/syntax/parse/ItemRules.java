@@ -33,6 +33,7 @@ import de.splatgames.aether.xini.syntax.diagnostic.XiniPathSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniPreprocessSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import de.splatgames.aether.xini.syntax.lifecycle.FeatureTable;
 import de.splatgames.aether.xini.syntax.kind.XiniKindSets;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -197,11 +198,12 @@ final class ItemRules extends ParserBase<XiniKind> {
      * @param maxConditionalNesting maximum number of open conditional groups
      * @param maxConditionNesting maximum parenthesis and prefix nesting in a condition
      * @param scriptMode one of the package script-mode constants
-     * @throws NullPointerException if {@code parser} is {@code null}
+     * @param features table the {@code #feature} lines are checked against
+     * @throws NullPointerException if a reference argument is {@code null}
      * @throws IllegalArgumentException if {@code scriptMode} is not a declared mode
      */
     ItemRules(@NotNull final Parser parser, final int maxConditionalNesting, final int maxConditionNesting,
-              final int scriptMode) {
+              final int scriptMode, @NotNull final FeatureTable features) {
         super(Objects.requireNonNull(parser, "parser"), XiniKind.KINDS);
         if (scriptMode < SCRIPTS_OPAQUE || scriptMode > SCRIPTS_LIBRARY) {
             throw new IllegalArgumentException("unknown script mode: " + scriptMode);
@@ -214,7 +216,7 @@ final class ItemRules extends ParserBase<XiniKind> {
         this.values = new ValueRules(parser, this.line, this.scripts);
         this.expressions = new ExpressionRules(parser, this.line, maxConditionNesting,
                 scriptMode == SCRIPTS_LIBRARY);
-        this.directives = new DirectiveRules(parser, this.line, this.expressions);
+        this.directives = new DirectiveRules(parser, this.line, this.expressions, features);
         if (scriptMode == SCRIPTS_STRUCTURED || scriptMode == SCRIPTS_LIBRARY) {
             this.scripts.structure(this.expressions);
             this.scriptModeDecided = true;

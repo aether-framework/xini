@@ -40,6 +40,7 @@ final class DirectiveViewTypes {
             ViewType.of(XiniKind.MODULE_DIRECTIVE.kind(), ModuleDirectiveView::new),
             ViewType.of(XiniKind.INCLUDE_DIRECTIVE.kind(), IncludeDirectiveView::new),
             ViewType.of(XiniKind.SCRIPTS_DIRECTIVE.kind(), ScriptsDirectiveView::new),
+            ViewType.of(XiniKind.FEATURE_DIRECTIVE.kind(), FeatureDirectiveView::new),
             ViewType.of(XiniKind.DEFINE_DIRECTIVE.kind(), DefineDirectiveView::new),
             ViewType.of(XiniKind.UNDEF_DIRECTIVE.kind(), UndefDirectiveView::new),
             ViewType.of(XiniKind.KINDS.setOf(XiniKind.ERROR_DIRECTIVE,

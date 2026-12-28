@@ -218,7 +218,7 @@
             </tr>
             <tr id="reserved-lifecycle">
                 <td>Reserved directive names</td>
-                <td><code>#elifdef</code>, <code>#elifndef</code>, <code>#feature</code>, <code>#once</code>, <code>#open</code>, <code>#pragma</code>, <code>#preview</code>, <code>#require</code>, <code>#schema</code>, <code>#strict</code>, <code>#unsafe</code></td>
+                <td><code>#elifdef</code>, <code>#elifndef</code>, <code>#once</code>, <code>#open</code>, <code>#pragma</code>, <code>#preview</code>, <code>#require</code>, <code>#schema</code>, <code>#strict</code>, <code>#unsafe</code></td>
                 <td><a href="syntax-diagnostics.topic" anchor="XINI0221"><code>XINI0221</code></a></td>
             </tr>
             <tr id="reserved-attribute">

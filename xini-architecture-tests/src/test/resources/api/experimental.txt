@@ -154,4 +154,7 @@ type de.splatgames.aether.xini.syntax.ScriptStructure
 type de.splatgames.aether.xini.syntax.XiniLanguage
 type de.splatgames.aether.xini.syntax.XiniParse
 type de.splatgames.aether.xini.syntax.XiniParseOptions
+type de.splatgames.aether.xini.syntax.lifecycle.FeatureTable
+type de.splatgames.aether.xini.syntax.lifecycle.ReleaseLine
+type de.splatgames.aether.xini.syntax.lifecycle.XiniFeature
 type de.splatgames.aether.xini.syntax.profile.LexicalRules

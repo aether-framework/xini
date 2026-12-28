@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.syntax.parse;
 import de.splatgames.aether.nodes.parse.Parser;
 import de.splatgames.aether.nodes.parse.grammar.ParserBase;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import de.splatgames.aether.xini.syntax.lifecycle.FeatureTable;
 import de.splatgames.aether.xini.syntax.profile.XiniProfile;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
@@ -88,7 +89,35 @@ public final class XiniGrammar extends ParserBase<XiniKind> {
                         final int condition, final int scriptMode) {
         super(Objects.requireNonNull(parser, "parser"), XiniKind.KINDS);
         this.iniItems = profile == null ? null : new IniItemRules(parser, profile);
-        this.xiniItems = profile == null ? new ItemRules(parser, conditional, condition, scriptMode) : null;
+        this.xiniItems = profile == null
+                ? new ItemRules(parser, conditional, condition, scriptMode, FeatureTable.shipped()) : null;
+    }
+
+    /**
+     * Creates a XINI grammar that checks {@code #feature} lines against a given table.
+     *
+     * @param features table the lines are checked against
+     * @param parser parser to drive
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    private XiniGrammar(@NotNull final FeatureTable features, @NotNull final Parser parser) {
+        super(Objects.requireNonNull(parser, "parser"), XiniKind.KINDS);
+        this.iniItems = null;
+        this.xiniItems = new ItemRules(parser, 64, 64, ItemRules.SCRIPTS_OPAQUE, features);
+    }
+
+    /**
+     * Returns a XINI grammar factory that checks {@code #feature} lines against a given table instead of the shipped
+     * one, so a test can reach the checks that the shipped table, which is empty, never reaches.
+     *
+     * @param features table the lines are checked against
+     * @return a factory that creates one grammar per parser
+     * @throws NullPointerException if {@code features} is {@code null}
+     */
+    @NotNull
+    static Function<Parser, XiniGrammar> xiniChecking(@NotNull final FeatureTable features) {
+        Objects.requireNonNull(features, "features");
+        return parser -> new XiniGrammar(features, parser);
     }
 
     /**

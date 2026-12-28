@@ -281,8 +281,8 @@ public final class UseSites {
      */
     private static boolean isHeaderDirective(@NotNull final SyntaxNode node) {
         return switch (XiniKind.of(node.kind())) {
-            case XINI_DIRECTIVE, MODULE_DIRECTIVE, INCLUDE_DIRECTIVE, SCRIPTS_DIRECTIVE, DEFINE_DIRECTIVE,
-                 UNDEF_DIRECTIVE -> true;
+            case XINI_DIRECTIVE, MODULE_DIRECTIVE, INCLUDE_DIRECTIVE, SCRIPTS_DIRECTIVE, FEATURE_DIRECTIVE,
+                 DEFINE_DIRECTIVE, UNDEF_DIRECTIVE -> true;
             default -> false;
         };
     }

@@ -264,6 +264,14 @@ change what is marked experimental; each such change is listed here with the ste
 
 📝 **Language**
 
+- A file can ask for an unfinished language feature in its header with `#feature preview <name> for <release line>`
+  or `#feature experimental <name> for <release line>`, such as `#feature preview units.nautical for 0.3`. The line
+  names the release line it was written for, so a file meets no silent change when XINI moves on: another line is
+  `XINI0224`, an unknown name `XINI0223` with a close name as help, and a line that does not have the four words names
+  what is missing (`XINI0220`). A feature line stands in the header, outside conditional groups, once per name, and at
+  most 32 times. This release ships no unfinished feature yet, so every request names an unknown feature for now.
+  `#preview` stays reserved and its help shows the `#feature` line; in a file with `#xini 1.1`, a comment line
+  `#experimental ...` warns that `#feature` was meant (`XINI0230`).
 - A module can have several files. Its `module.xini` names the module with `#module` and lists its other files
   with `#include`; each of them says the same `#module` line. The files of a module see each other's names without
   `pub`, and every file of it offers its `pub` items to other files as `m::name`: functions, constants, types, enums,
@@ -445,6 +453,9 @@ change what is marked experimental; each such change is listed here with the ste
   with the last release, 0.1.1, and fails on a binary or source incompatible change of API that is not marked
   experimental or internal. Code that uses only stable API of 0.1.1 compiles and links against 0.2.0 unchanged.
 - A minor release can add permitted subtypes to `XiniValue`, so a `switch` over a value needs a `default` branch.
+- A `#feature` line in a conditional group that is not active was the warning `XINI1716` and is now an error,
+  `XINI0211` in the header and `XINI0210` behind it, as a `#scripts` line is. Remove the line or move it into the
+  header, outside the group.
 - The messages you meet most often name your mistake in plain words, in the editors and on the command line:
   "`cuont` is not defined", "`8080` is a string, but `port` needs `int`", "variable `x` is never used", "`x` cannot be
   changed: it is declared without `mut`", "missing `:` or `=` before the key". No code changed. Code that compares
