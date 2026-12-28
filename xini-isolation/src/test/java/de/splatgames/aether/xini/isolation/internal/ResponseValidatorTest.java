@@ -160,6 +160,19 @@ final class ResponseValidatorTest {
     }
 
     /**
+     * A failure the host makes for a run without an answer is secret exactly for a secret key, as in process.
+     */
+    @Test
+    void hostMadeFailureOfASecretKeyIsSecret() {
+        final IsolatedExecutor executor = new IsolatedExecutor(fixtureProgram(), (request, options, sources, token) -> {
+            throw new IllegalStateException("closed");
+        }, Duration.ofSeconds(1L), Duration.ofSeconds(2L), false);
+
+        assertThat(executor.execute(T).single().isSecret()).isTrue();
+        assertThat(executor.execute(B).single().isSecret()).isFalse();
+    }
+
+    /**
      * A program without an image answers {@code XINI6007} for every target and sends nothing.
      */
     @Test

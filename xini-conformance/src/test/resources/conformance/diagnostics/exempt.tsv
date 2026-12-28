@@ -35,6 +35,7 @@ XINI4038	none	raised only when the values the store re-reads differ from those i
 XINI4039	none	needs a file system without atomic replacement and the in-place option, see AtomicFileWriterTest#rewritesInPlaceWhenAllowed
 XINI4041	none	needs a save of several files that fails after the first one, see XiniStoreTest#distinguishesCancellationBoundary
 XINI4042	none	needs the file to change on disk between load and save, see SaveOutcomeTest#overwritesAChangedFile
+XINI4044	none	needs saveTo into another directory, see SaveToTest#refusesAnAbsoluteIncludeIntoTheOldDirectory
 XINI4060	module	xini/src/test/java/de/splatgames/aether/xini/ReloadOutcomeTest.java#keepsEverythingOnFailure
 XINI4061	module	xini/src/test/java/de/splatgames/aether/xini/ReloadOutcomeTest.java#forgetsChangesByDefault
 XINI4062	module	xini/src/test/java/de/splatgames/aether/xini/DocumentChangesTest.java#refusesAChangeOnBothSides

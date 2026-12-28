@@ -144,6 +144,15 @@ final class FunctionHardeningTest {
     }
 
     @Test
+    @DisplayName("an argument with half a surrogate pair is refused and says so")
+    void refusesAnUnpairedSurrogateArgument() {
+        final XiniFunction twice = load(null).function("s.twice");
+
+        assertThat(refusal(twice, "\uD800")).isEqualTo("XINI5006");
+        assertThat(twice.tryCall("\uD800").render()).contains("surrogate").doesNotContain("found String");
+    }
+
+    @Test
     @DisplayName("the type name of a refusal is never empty, and the messages read as the specification words them")
     void messagesAreExact() {
         final XiniConfig config = load(null);

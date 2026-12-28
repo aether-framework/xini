@@ -27,6 +27,7 @@ import de.splatgames.aether.xini.exception.XiniMissingKeyException;
 import de.splatgames.aether.xini.exception.XiniScriptDeniedException;
 import de.splatgames.aether.xini.exception.XiniScriptFailedException;
 import de.splatgames.aether.xini.exception.XiniTypeException;
+import de.splatgames.aether.xini.internal.read.JavaValueConversion;
 import de.splatgames.aether.xini.internal.access.Exceptions;
 import de.splatgames.aether.xini.internal.bind.QuantityWrites;
 import de.splatgames.aether.xini.internal.failure.AccessFailures;
@@ -743,6 +744,9 @@ public final class FunctionCalls {
                             ? StructArguments.convert(state, table, resolver, (Record) argument, struct,
                             MAX_ARGUMENT_NODES)
                             : QuantityWrites.argument(state, argument, declared, MAX_ARGUMENT_NODES);
+                } catch (final JavaValueConversion.UnpairedText unpaired) {
+                    throw this.refused(state, "argument " + (index + 1) + " of `" + this.path
+                            + "` holds half of a surrogate pair");
                 } catch (final IllegalArgumentException | IllegalStateException | NullPointerException unsupported) {
                     throw this.refused(state, this.mismatch(index, declared, kindOf(argument)));
                 }

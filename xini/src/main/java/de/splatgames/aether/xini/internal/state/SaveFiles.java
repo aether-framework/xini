@@ -56,6 +56,12 @@ public final class SaveFiles implements XiniFileStore {
     /**
      * Store of every path that is not made up here.
      */
+    /**
+     * Made-up directory of storage that several configurations share.
+     */
+    @NotNull
+    private static final String SHARED = "xini-memory";
+
     @NotNull
     private final XiniFileStore disk;
 
@@ -112,8 +118,10 @@ public final class SaveFiles implements XiniFileStore {
         Objects.requireNonNull(slot, "slot");
         synchronized (this.paths) {
             final Path known = this.paths.get(resource);
-            final Path path = known == null
-                    ? this.directory.resolve(Integer.toString(this.paths.size())) : known;
+            final String storage = slot.storage();
+            final Path path = known != null ? known : storage == null
+                    ? this.directory.resolve(Integer.toString(this.paths.size()))
+                    : this.directory.resolveSibling(SHARED).resolve(storage);
             this.slots.put(path, slot);
             this.paths.put(resource, path);
         }
@@ -354,7 +362,8 @@ public final class SaveFiles implements XiniFileStore {
      * @throws NullPointerException if {@code file} is {@code null}
      */
     private boolean isMemory(@NotNull final Path file) {
-        return this.directory.equals(Objects.requireNonNull(file, "file").getParent());
+        final Path parent = Objects.requireNonNull(file, "file").getParent();
+        return this.directory.equals(parent) || this.directory.resolveSibling(SHARED).equals(parent);
     }
 
     /**
@@ -382,6 +391,16 @@ public final class SaveFiles implements XiniFileStore {
      * @since 0.1.0
      */
     public interface Slot {
+
+        /**
+         * Names the storage, so that saves of every configuration over it wait for each other.
+         *
+         * @return the name, a legal file name, or {@code null} for storage that one configuration holds alone
+         */
+        @Nullable
+        default String storage() {
+            return null;
+        }
 
         /**
          * Returns the current content.

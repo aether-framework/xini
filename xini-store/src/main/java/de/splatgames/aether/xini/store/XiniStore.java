@@ -40,6 +40,7 @@ import de.splatgames.aether.xini.model.type.TypeResolver;
 import de.splatgames.aether.xini.store.internal.EditedText;
 import de.splatgames.aether.xini.store.internal.Reencoding;
 import de.splatgames.aether.xini.store.internal.ReparseCheck;
+import de.splatgames.aether.xini.store.internal.TargetLocks;
 import de.splatgames.aether.xini.store.internal.TextChange;
 import de.splatgames.aether.xini.store.io.AtomicFileWriter;
 import de.splatgames.aether.xini.store.io.ChangeProbe;
@@ -92,8 +93,10 @@ import java.util.function.Function;
  * and saves the resulting plan. Atomic replacement is used unless an explicitly enabled fallback reports otherwise.
  *
  * <h2>Thread safety</h2>
- * Instances are immutable and thread-safe when the supplied store and path function are thread-safe. Concurrent calls
- * do not share mutable state. The caller serializes saves that target the same file.
+ * Instances are immutable and thread-safe when the supplied store and path function are thread-safe. Saves that target
+ * the same file, identified by its real path, run one after the other inside one class loader, over all instances: the
+ * check of a file and its replacement are one step for them, so the later save reports the conflict. Another process,
+ * or a host that writes the file itself, is not held back and can still be overwritten between check and replacement.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -558,6 +561,57 @@ public final class XiniStore {
             return new SaveResult(List.of(), List.of(), plan.diagnostics(), false);
         }
 
+        final List<Path> locked = new ArrayList<>();
+        for (final SavePlan.FilePlan file : plan.files()) {
+            if (file.isChanged()) {
+                locked.add(this.lockKey(Objects.requireNonNull(file.path(), "changed file plan path")));
+            }
+        }
+        try (TargetLocks.Held ignored = TargetLocks.acquire(locked, cancellation)) {
+            return this.saveLocked(plan, options, cancellation);
+        }
+    }
+
+    /**
+     * Names the lock of one target: its real path, or for a missing file the real directory and the file name.
+     *
+     * @param path store path
+     * @return key shared by every spelling of the file
+     */
+    @NotNull
+    @Blocking
+    private Path lockKey(@NotNull final Path path) {
+        try {
+            return this.fileStore.realPath(path);
+        } catch (final IOException missing) {
+            final Path absolute = path.toAbsolutePath().normalize();
+            final Path parent = absolute.getParent();
+            final Path name = absolute.getFileName();
+            if (parent == null || name == null) {
+                return absolute;
+            }
+            try {
+                return this.fileStore.realPath(parent).resolve(name);
+            } catch (final IOException unreachable) {
+                return absolute;
+            }
+        }
+    }
+
+    /**
+     * Checks and writes a plan that has changes, while the targets are locked.
+     *
+     * @param plan error-free plan with changes
+     * @param options conflict and writer policy
+     * @param cancellation cooperative cancellation token
+     * @return immutable per-file result
+     * @throws CancelledException if cancellation is observed before a file has been written
+     * @throws IllegalStateException if a successful writer reports another fingerprint
+     */
+    @NotNull
+    @Blocking
+    private SaveResult saveLocked(@NotNull final SavePlan plan, @NotNull final XiniSaveOptions options,
+                                  @NotNull final Cancellation cancellation) {
         final int count = plan.files().size();
         final SaveResult.FileResult[] outcomes = new SaveResult.FileResult[count];
         final Path[] targets = new Path[count];
@@ -692,7 +746,10 @@ public final class XiniStore {
                 .withRetries(options.retries())
                 .withInPlaceFallback(options.inPlaceFallback())
                 .withCancellation(cancellation::isCancelled);
-        final WriteOutcome outcome = writer.write(target, root.bytes());
+        final WriteOutcome outcome;
+        try (TargetLocks.Held ignored = TargetLocks.acquire(List.of(this.lockKey(target)), cancellation)) {
+            outcome = writer.write(target, root.bytes());
+        }
         if (outcome.status() == WriteOutcome.Status.FAILED && outcome.failure() == WriteOutcome.Failure.CANCELLED
                 && outcome.targetUntouched()) {
             throw CancelledException.shared();

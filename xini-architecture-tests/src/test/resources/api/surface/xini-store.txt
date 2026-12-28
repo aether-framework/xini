@@ -279,6 +279,7 @@ stable public enum de.splatgames.aether.xini.store.diagnostic.XiniSaveCodes impl
     constant SAVE_INCOMPLETE
     constant EXTERNAL_CHANGE_OVERWRITTEN
     constant STILL_DEFINED_IN_INACTIVE_BRANCH
+    constant INCLUDES_NOT_MOVABLE
     public method space(): de.splatgames.aether.nodes.diagnostic.code.CodeSpace
     public method spec(): de.splatgames.aether.nodes.diagnostic.code.CodeSpec
     public method toString(): java.lang.String

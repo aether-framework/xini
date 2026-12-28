@@ -40,7 +40,10 @@
         load: the type of each value, the secrecy of secret keys and the keys a function writes.</p>
     <chapter title="Know what a change costs" id="cost-of-a-change">
         <p>Your application keeps the answers of a worker until the configuration changes. After an edit, a save or a
-            reload, the first read of a computed key asks a worker again.</p>
+            reload, the first read of a computed key asks a worker again. A kept answer is returned even to a read with
+            stricter script limits, as inside the process.</p>
+        <p>A worker loads the files again for every request. Reading many computed keys one by one therefore costs more
+            per key the larger the configuration is.</p>
         <p>Every edit also runs all checks of the configuration again, each as one request to a worker. Inside the
             process only the checks that the edit reaches run. With 1,000 computed keys and 100 checks, expect about
             nine seconds for an edit.</p>
@@ -50,7 +53,8 @@
     <chapter title="Evaluate every key with the first read" id="evaluate-all">
         <p>With <code>evaluateAllAfterLoad(true)</code> on the builder, the first read waits for the other computed
             keys too. The wait ends after one wall time, even when some keys are not finished. Keys that were
-            finished by then keep their answers.</p>
+            finished by then keep their answers. The work does not run in the background: the first read returns only
+            then. Use it when you read many computed keys.</p>
     </chapter>
     <chapter title="Set the limits of the workers" id="worker-limits">
         <p>A worker has limits that a script inside the process cannot set aside: heap, metaspace and wall time. Set

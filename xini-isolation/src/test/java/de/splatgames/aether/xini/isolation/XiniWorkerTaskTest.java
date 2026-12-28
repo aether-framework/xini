@@ -39,11 +39,13 @@ import de.splatgames.aether.xini.model.header.ScriptMode;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.runtime.ExecutionRequest;
+import de.splatgames.aether.xini.runtime.ScriptExecutor;
 import de.splatgames.aether.xini.runtime.ScriptOutcome;
 import de.splatgames.aether.xini.runtime.host.ScriptPolicy;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Proxy;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -81,6 +83,24 @@ final class XiniWorkerTaskTest {
      * Included text.
      */
     private static final String PART_TEXT = "#xini 1\n[p]\nq = 7\n";
+
+    /**
+     * A target whose turn does not come is secret when its script is: the host rejects the whole answer otherwise.
+     */
+    @Test
+    void aTargetLeftWithoutTimeKeepsItsSecrecy() {
+        final ScriptExecutor unused = (ScriptExecutor) Proxy.newProxyInstance(ScriptExecutor.class.getClassLoader(),
+                new Class<?>[]{ScriptExecutor.class}, (proxy, method, arguments) -> {
+                    throw new AssertionError("no time is left to run");
+                });
+        final ExecutionRequest request = ExecutionRequest.evaluate(List.of(
+                XiniPath.parse("s.open"), XiniPath.parse("s.hidden")));
+
+        final List<ScriptOutcome> outcomes = XiniWorkerTask.each(unused, request, System.nanoTime() - 1L,
+                target -> target.equals(XiniPath.parse("s.hidden"))).outcomes();
+
+        assertThat(outcomes).extracting(ScriptOutcome::isSecret).containsExactly(false, true);
+    }
 
     /**
      * Evaluates the requested key, and returns a computed key it read as an extra answer.
