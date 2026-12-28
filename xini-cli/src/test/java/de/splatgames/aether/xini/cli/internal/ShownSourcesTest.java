@@ -99,6 +99,18 @@ class ShownSourcesTest {
         assertThat(span).containsExactly(new LineColumn(0, 3), new LineColumn(0, 4));
     }
 
+    @Test
+    @DisplayName("a masked line shorter than the real line is printed when its columns agree up to the diagnostic")
+    void shorterMaskedLineIsPrinted() {
+        final Pos position = new Pos(1, 8, 1, 10, "secret db =***");
+        final SourceMap sources = SourceMap.create();
+        final ShownSources shown = ShownSources.build(List.of(position), sources, Cancellation.NONE,
+                XiniDiagnostic::resource, _ -> "secret db = \"a much longer value\"");
+        final Span span = shown.span(position);
+        assertThat(span).isNotNull();
+        assertThat(sources.unit(span.unit()).text().asString()).isEqualTo("secret db =***");
+    }
+
     /**
      * Builds the synthetic span of a diagnostic over a real text.
      *

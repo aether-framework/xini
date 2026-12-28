@@ -88,15 +88,14 @@ class SourceLineTest {
     }
 
     @Test
-    @DisplayName("an astral secret is masked without changing the code-point length of the line")
-    void astralSecretKeepsCodePointLength() {
+    @DisplayName("an astral secret is masked with the same fixed placeholder as any other")
+    void astralSecretGetsTheFixedPlaceholder() {
         final XiniDiagnostic diagnostic = first(Xini.tryLoad(XiniSource.text(
                 "astral.xini", "secret password = \"😀aB3dE5fG7hJ9\"\n")));
         final String line = String.valueOf(diagnostic.sourceLine());
         assertAll(
                 () -> assertThat(diagnostic.sourceLine()).isNotNull(),
-                () -> assertThat(line.codePointCount(0, line.length())).isEqualTo(33),
-                () -> assertThat(line).startsWith("secret password ="),
+                () -> assertThat(line).isEqualTo("secret password =***"),
                 () -> assertThat(hasWindow(line, "aB3dE5fG7hJ9")).isFalse(),
                 () -> assertThat(line).doesNotContain("😀"));
     }

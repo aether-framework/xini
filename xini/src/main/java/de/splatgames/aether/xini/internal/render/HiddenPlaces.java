@@ -99,6 +99,9 @@ final class HiddenPlaces {
      * Returns a diagnostic whose places say nothing about the length of a literal. A suggested edit that touches such a
      * place is left out.
      *
+     * <p>{@link MaskShift#of} rebuilds a diagnostic with moved spans the same way; a change to the parts of a
+     * diagnostic belongs in both.
+     *
      * @param source diagnostic of a masked load
      * @return the diagnostic with every place moved
      * @throws NullPointerException if {@code source} is {@code null}
