@@ -22,6 +22,7 @@ v006 = 1KB
 v004 = size fixed size 0 | 0B
 v005 = size fixed size 1 | 1B
 v006 = size fixed size 1000 | 1KB
+warning XINI1033 4:8
 ===
 sizes-003
 :ok
@@ -70,6 +71,7 @@ v018 = 1_024KiB
 v016 = size fixed size 1 | 1.0B
 v017 = size fixed size 1 | 0.001KB
 v018 = size fixed size 1048576 | 1_024KiB
+warning XINI1033 3:8
 ===
 sizes-007
 :ok
@@ -202,3 +204,5 @@ v048 = -1kB
 v046 = text fixed string - | 10kb
 v047 = text fixed string - | 0.0001kB
 v048 = text fixed string - | -1kB
+warning XINI1024 2:8
+warning XINI1028 3:8

@@ -98,7 +98,7 @@ final class LibraryPartHashes {
                 Map.entry("xini:prelude/quantity/quantity",
                         "53f37473540ab3d62218724a2d7bd37fb561cd2c0ac4d0387bc0865bdf4f423a"),
                 Map.entry("xini:prelude/quantity/size",
-                        "76fb2cc1ca87551451b3d9746fb115b6a80ec8e0ebb6993b29d2a590df161561"),
+                        "8987611198c0fac49cff8d2709fc470d31a1061217c71585d1acdfef135264f9"),
                 Map.entry("xini:prelude/temporal/date",
                         "dbbea273e6d03626f0e0caa96bea9cfa0354fa292c97ef7bceb38d00948ec7d0"),
                 Map.entry("xini:prelude/temporal/datetime",
