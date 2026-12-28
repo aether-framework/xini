@@ -117,7 +117,7 @@ public final class BuiltinSignatures {
         for (final BuiltinRow row : rows) {
             switch (row.kind()) {
                 case FUNCTION, METHOD, CONSTANT -> sorted.add(SignatureParser.parse(row));
-                case TYPE, ALIAS, ENUM -> declare(this.types, row);
+                case TYPE, ALIAS, ENUM, NON_EXHAUSTIVE_ENUM -> declare(this.types, row);
                 case VARIANT -> {
                     declare(this.constructors, row);
                     if (row.text().startsWith("Option.") || row.text().startsWith("Result.")) {

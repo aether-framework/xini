@@ -96,7 +96,7 @@ class LibraryDeclarationsTest {
     /**
      * Attributes that the library knows.
      */
-    private static final Set<String> ATTRIBUTES = Set.of("intrinsic", "stable");
+    private static final Set<String> ATTRIBUTES = Set.of("intrinsic", "non_exhaustive", "stable");
 
     /**
      * Attribute in a line of code, outer or inner, with its name.

@@ -94,8 +94,8 @@ final class LibrarySourceCheck {
      * The attributes of the library and the names of the arguments each takes.
      */
     @NotNull
-    private static final Map<String, Set<String>> ATTRIBUTES = Map.of("intrinsic", Set.of(), "stable",
-            Set.of("version"));
+    private static final Map<String, Set<String>> ATTRIBUTES = Map.of("intrinsic", Set.of(), "non_exhaustive",
+            Set.of(), "stable", Set.of("version"));
 
     /**
      * The documentation tags of the library that need no check here.

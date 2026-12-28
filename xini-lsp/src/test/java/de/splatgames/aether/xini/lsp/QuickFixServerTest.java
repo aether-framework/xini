@@ -168,6 +168,24 @@ final class QuickFixServerTest {
                         n: int = 3
                         a = ${ text(self.n.to_string()) }
                         """),
+                new Fix("Add a '_' arm with 'todo()'", false, """
+                        script {
+                            fn kind(v: Value) -> int = match <|>v {
+                                Value::Bool(_) => 1, Value::Int(_) => 2, Value::UInt(_) => 3, Value::Float(_) => 4,
+                                Value::Char(_) => 5, Value::Text(_) => 6, Value::Duration(_) => 7, Value::Size(_) => 8,
+                                Value::List(_) => 9, Value::Map(_) => 10, Value::Other(_) => 11
+                            };
+                        }
+                        """, """
+                        script {
+                            fn kind(v: Value) -> int = match v {
+                                Value::Bool(_) => 1, Value::Int(_) => 2, Value::UInt(_) => 3, Value::Float(_) => 4,
+                                Value::Char(_) => 5, Value::Text(_) => 6, Value::Duration(_) => 7, Value::Size(_) => 8,
+                                Value::List(_) => 9, Value::Map(_) => 10, Value::Other(_) => 11,
+                                _ => todo()
+                            };
+                        }
+                        """),
                 new Fix("Add missing arms, each with 'todo()'", false, """
                         script {
                             enum Mode { Fast, Slow }

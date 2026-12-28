@@ -26,6 +26,7 @@ import de.splatgames.aether.nodes.syntax.SyntaxElement;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.nodes.syntax.view.AstView;
+import de.splatgames.aether.xini.model.library.LibraryModules;
 import de.splatgames.aether.xini.script.hir.BinaryOperator;
 import de.splatgames.aether.xini.script.hir.HirExpr;
 import de.splatgames.aether.xini.script.hir.HirFunction;
@@ -880,7 +881,8 @@ public final class TypeChecker {
     private BodyFinisher finisher() {
         return new BodyFinisher(this.inference, this.reports, this.scopes, this.deferred, this.discarded,
                 this.environment.types(), MatchChecker.create(this.environment.types(), this.reports, this.budget,
-                this.matches::missingArms),
+                this.matches::missingArms, this.environment.file().canonical().startsWith(LibraryModules.SCHEME + ':'),
+                at -> this.environment.isAllowed(PreludeNames.MISSING_CATCH_ALL, at)),
                 this.budget, at -> this.environment.minor() >= PreludeNames.RANKED_SINCE
                 && !this.environment.isAllowed(PreludeNames.SHADOWED_CHECK, at),
                 name -> this.environment.scopes().resolve(this.environment.file(), name, XiniNamespace.VALUE)

@@ -83,14 +83,15 @@ class XiniScriptCodesTest {
                         "XINI2320", "XINI2321", "XINI2322", "XINI2323", "XINI2324", "XINI2325", "XINI2401", "XINI2402",
                         "XINI2403",
                         "XINI2404",
-                        "XINI2405", "XINI2406", "XINI2407", "XINI2408", "XINI2501", "XINI2502", "XINI2503",
+                        "XINI2405", "XINI2406", "XINI2407", "XINI2408", "XINI2409", "XINI2501", "XINI2502", "XINI2503",
                         "XINI2504", "XINI2505", "XINI2506", "XINI2507", "XINI2510", "XINI2511", "XINI2512", "XINI2513",
                         "XINI2601", "XINI2602", "XINI2603", "XINI2604", "XINI2605", "XINI2606", "XINI2607",
                         "XINI2609", "XINI2610", "XINI2611", "XINI2612", "XINI2613", "XINI2614", "XINI2615",
                         "XINI2616", "XINI2617", "XINI2618", "XINI2619", "XINI2801", "XINI2802", "XINI2806",
                         "XINI2808", "XINI2811", "XINI2814");
         assertThat(XiniScriptCodes.values()).filteredOn(code -> code.lint() != null)
-                .containsExactly(XiniScriptCodes.UNDECLARED_KEY_READ, XiniScriptCodes.CHECK_FUNCTION_HIDDEN);
+                .containsExactly(XiniScriptCodes.MISSING_CATCH_ALL, XiniScriptCodes.UNDECLARED_KEY_READ,
+                        XiniScriptCodes.CHECK_FUNCTION_HIDDEN);
     }
 
     @Test

@@ -109,7 +109,9 @@ final class MatchTyping {
     /**
      * Builds the change that adds an arm for every missing case of a {@code match}.
      *
-     * <p>Each new arm stops with {@code todo()}, so that it hides no case that the author has not thought about.
+     * <p>Each new arm stops with {@code todo()}, so that it hides no case that the author has not thought about. A
+     * match that covers every case of today but none of the variants that later versions of the library add gets one
+     * arm {@code _}.
      *
      * @param match the checked expression
      * @param result its missing cases
@@ -121,6 +123,12 @@ final class MatchTyping {
         if (view == null || view.syntax().containsError() || result.moreWitnesses()
                 || !this.checker.meansLibrary(TODO)) {
             return null;
+        }
+        if (result.witnesses().isEmpty()) {
+            final List<MatchArmView> written = view.arms();
+            final TextEdit[] edits = AddedParts.edits(view.syntax(),
+                    written.isEmpty() ? null : written.getLast().syntax(), List.of(Witness.ANY + " => todo()"));
+            return edits == null ? null : TextFixes.likely("Add a `_` arm with `todo()`", edits);
         }
         final List<String> arms = new ArrayList<>();
         for (final String witness : result.witnesses()) {

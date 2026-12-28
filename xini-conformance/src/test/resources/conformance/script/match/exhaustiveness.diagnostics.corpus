@@ -181,3 +181,45 @@ range-on-string-only-literals
 v = ${ match 5 { "a" => 1, _ => 0 } }
 ---
 error XINI2405 4:18
+===
+value-without-catch-all
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+v = ${ match self.get("x") { Some(Value::Bool(_)) => 1, Some(Value::Int(_)) => 2, Some(Value::UInt(_)) => 3, Some(Value::Float(_)) => 4, Some(Value::Char(_)) => 5, Some(Value::Text(_)) => 6, Some(Value::Duration(_)) => 7, Some(Value::Size(_)) => 8, Some(Value::List(_)) => 9, Some(Value::Map(_)) => 10, Some(Value::Other(_)) => 11, None => 0 } }
+---
+warning XINI2409 4:14
+===
+value-with-catch-all
+:ok
+===
+#xini 1
+#scripts allow
+[a]
+v = ${ match self.get("x") { Some(Value::Bool(_)) => 1, Some(Value::Int(_)) => 2, Some(Value::UInt(_)) => 3, Some(Value::Float(_)) => 4, Some(Value::Char(_)) => 5, Some(Value::Text(_)) => 6, Some(Value::Duration(_)) => 7, Some(Value::Size(_)) => 8, Some(Value::List(_)) => 9, Some(Value::Map(_)) => 10, Some(Value::Other(_)) => 11, Some(_) => 12, None => 0 } }
+---
+===
+value-catch-all-silenced
+:ok
+===
+#xini 1
+#scripts allow
+script {
+    @allow("missing-catch-all")
+    fn kind(v: Value?) -> int = match v { Some(Value::Bool(_)) => 1, Some(Value::Int(_)) => 2, Some(Value::UInt(_)) => 3, Some(Value::Float(_)) => 4, Some(Value::Char(_)) => 5, Some(Value::Text(_)) => 6, Some(Value::Duration(_)) => 7, Some(Value::Size(_)) => 8, Some(Value::List(_)) => 9, Some(Value::Map(_)) => 10, Some(Value::Other(_)) => 11, None => 0 };
+}
+[a]
+v = ${ kind(self.get("x")) }
+---
+===
+value-missing-variant
+:error
+===
+#xini 1
+#scripts allow
+[a]
+v = ${ match self.get("x") { Some(Value::Bool(_)) => 1, None => 0 } }
+---
+error XINI2401 4:14

@@ -68,7 +68,7 @@ final class LibraryPartHashes {
                 Map.entry("xini:prelude/config/section",
                         "95534ab3742a0ccbe666bb6c445e08c6b0ac3a8d1025373d1070762e3f61d140"),
                 Map.entry("xini:prelude/config/value",
-                        "061369f9934dadbe6d22659301932d5374db34cbe846a23e94089e9808459d99"),
+                        "b597c0743d00b8553ba98ab3e410a3bd504b8611183cd1b88d9cca8c020207b2"),
                 Map.entry("xini:prelude/core/any",
                         "39741fcc9cc466c9d83cafa3f9be9354f1a5985c06e97153934f595ea9f505c9"),
                 Map.entry("xini:prelude/core/assertions",

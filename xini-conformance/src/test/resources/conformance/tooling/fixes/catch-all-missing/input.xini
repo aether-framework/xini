@@ -1,0 +1,22 @@
+#xini 1
+#scripts allow
+script {
+    fn kind(v: Value?) -> int = match v { Some(Value::Bool(_)) => 1, Some(Value::Int(_)) => 2, Some(Value::UInt(_)) => 3, Some(Value::Float(_)) => 4, Some(Value::Char(_)) => 5, Some(Value::Text(_)) => 6, Some(Value::Duration(_)) => 7, Some(Value::Size(_)) => 8, Some(Value::List(_)) => 9, Some(Value::Map(_)) => 10, Some(Value::Other(_)) => 11, None => 0 };
+    fn plain(v: Value) -> int = match v {
+        Value::Bool(_) => 1,
+        Value::Int(_) => 2,
+        Value::UInt(_) => 3,
+        Value::Float(_) => 4,
+        Value::Char(_) => 5,
+        Value::Text(_) => 6,
+        Value::Duration(_) => 7,
+        Value::Size(_) => 8,
+        Value::List(_) => 9,
+        Value::Map(_) => 10,
+        Value::Other(_) => 11,
+    };
+}
+a = ${ kind(root.s.get("n")) }
+b = ${ plain(root.s.get("n").unwrap()) }
+[s]
+n = 1

@@ -1341,6 +1341,26 @@ final class CheckReports {
     }
 
     /**
+     * Reports {@code XINI2409}, unless a level or an attribute silences it.
+     *
+     * @param span span of the scrutinee
+     * @param type name of the enum of the library that later versions extend
+     * @param witnesses the values that only later variants make, each in backticks
+     * @param fix the change that adds a catch-all arm, or {@code null}
+     */
+    void missingCatchAll(@NotNull final Span span, @NotNull final String type, @NotNull final String witnesses,
+                         @Nullable final Suggestion fix) {
+        if (this.diagnostics.isEnabled(XiniScriptCodes.MISSING_CATCH_ALL, span) && this.reserveWarning()) {
+            final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.MISSING_CATCH_ALL,
+                            XiniScriptCodes.MISSING_CATCH_ALL.message(Arg.text("type", "`" + type + "`"),
+                                    Arg.text("witnesses", this.masked ? "`" + XiniValue.MASK + "`" : witnesses)))
+                    .primary(this.mark(span), null);
+            this.offer(builder, Repair.of(null, fix));
+            this.emit(builder.build());
+        }
+    }
+
+    /**
      * Reports {@code XINI2402}.
      *
      * @param span span of the pattern

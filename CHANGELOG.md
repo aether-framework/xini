@@ -333,6 +333,10 @@ change what is marked experimental; each such change is listed here with the ste
 
 📜 **Scripts**
 
+- Later versions add variants to the script enum `Value`, such as one for dates. A `match` over a `Value` outside the
+  standard library that names every variant of today but has no `_` or `Some(_)` arm gets the warning `XINI2409`
+  (lint `missing-catch-all`), with the quick fix "Add a `_` arm with `todo()`"; `@allow("missing-catch-all")`
+  silences it. `Other` is no permanent home for any type. The standard library marks such enums `#[non_exhaustive]`.
 - `#xini 1.1` is accepted. In such a file every value has `to_string()` and `type_name()`. A file with `#xini 1` or
   `#xini 1.0` behaves as before: there the two methods are unknown, and the error suggests raising the header. Raise
   the header when a script needs them.
@@ -576,6 +580,8 @@ change what is marked experimental; each such change is listed here with the ste
 
 ### 🔄 Changed
 
+- A `match` over `Value` that lists all eleven variants without a catch-all arm, which 0.1.x accepted silently, now
+  warns with `XINI2409`; add `_ => ...` or `Some(_) => ...` to keep it working when `Value` gains variants.
 - A missing input ends every command with status 3, where `check` and `export` ended with 2. A directory without a file
   to format ends `format` with status 2, as it already ended `check`.
 - A quantity or size is shown in the unit it was written or created with while that unit divides the count:

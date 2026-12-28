@@ -30,6 +30,7 @@ import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.script.hir.HirExpr;
 import de.splatgames.aether.xini.script.hir.HirPattern;
 import de.splatgames.aether.xini.script.hir.LocalId;
+import de.splatgames.aether.xini.script.hir.ValueVariant;
 import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.CheckType;
@@ -425,6 +426,36 @@ class MatchCheckerTest {
                 MatchChecker.MAX_WORK)).isInstanceOf(CancelledException.class);
     }
 
+    @Test
+    @DisplayName("Value has a variant of later versions outside the library, which only a catch-all covers")
+    void valueGainsVariantsOutsideTheLibrary() {
+        final List<HirPattern> every = new ArrayList<>();
+        for (final ValueVariant variant : ValueVariant.values()) {
+            every.add(new HirPattern.DynamicValue(variant, any(variant.payload()), SPAN));
+        }
+        final List<HirPattern> wrapped = new ArrayList<>(every.stream().map(MatchCheckerTest::some).toList());
+        wrapped.add(none(CheckType.optionalOf(CheckType.VALUE)));
+        final List<HirPattern> caught = new ArrayList<>(every);
+        caught.add(any(CheckType.VALUE));
+
+        final MatchChecker.Result outside = later(CheckType.VALUE, every, false);
+        final MatchChecker.Result inside = later(CheckType.VALUE, every, true);
+        final MatchChecker.Result optional = later(CheckType.optionalOf(CheckType.VALUE), wrapped, false);
+        final MatchChecker.Result covered = later(CheckType.VALUE, caught, false);
+
+        assertThat(outside.witnesses()).isEmpty();
+        assertThat(outside.later()).containsExactly("_");
+        assertThat(inside.witnesses()).isEmpty();
+        assertThat(inside.later()).isEmpty();
+        assertThat(optional.witnesses()).isEmpty();
+        assertThat(optional.later()).containsExactly("Some(_)");
+        assertThat(covered.later()).isEmpty();
+        assertThat(covered.unreachable().isEmpty()).isTrue();
+        assertThat(later(CheckType.VALUE, caught, true).unreachable().get(every.size())).isTrue();
+        assertThat(codes(CheckType.VALUE, every)).containsExactly("XINI2409");
+        assertThat(codes(CheckType.VALUE, caught)).isEmpty();
+    }
+
     @NotNull
     private static XiniSymbol.Item item(@NotNull final String name, @NotNull final ItemKind kind) {
         return new XiniSymbol.Item(Name.of(name), kind, FILE);
@@ -451,6 +482,15 @@ class MatchCheckerTest {
     private static MatchChecker.Result analyse(@NotNull final CheckType type, @NotNull final HirPattern... arms) {
         final MatchChecker.Result result = MatchChecker.analyse(TYPES, budget(), type, List.of(arms), new BitSet(),
                 MatchChecker.MAX_WORK);
+        assertThat(result.complete()).isTrue();
+        return result;
+    }
+
+    @NotNull
+    private static MatchChecker.Result later(@NotNull final CheckType type, @NotNull final List<HirPattern> arms,
+                                             final boolean library) {
+        final MatchChecker.Result result = MatchChecker.analyse(TYPES, budget(), type, arms, new BitSet(),
+                MatchChecker.MAX_WORK, library);
         assertThat(result.complete()).isTrue();
         return result;
     }

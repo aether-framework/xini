@@ -53,6 +53,12 @@ final class BuiltinRows {
     @NotNull private static final @Unmodifiable Set<String> TYPE_NAMES = readTypeNames();
 
     /**
+     * Names of the enums that later versions extend.
+     */
+    @NotNull private static final @Unmodifiable Set<String> NON_EXHAUSTIVE = Set.copyOf(
+            of(BuiltinRow.Kind.NON_EXHAUSTIVE_ENUM).stream().map(BuiltinRow::name).toList());
+
+    /**
      * Rejects instantiation.
      *
      * @throws AssertionError always
@@ -71,7 +77,7 @@ final class BuiltinRows {
         final Set<String> names = new TreeSet<>();
         for (final BuiltinRow row : ROWS) {
             switch (row.kind()) {
-                case TYPE, ALIAS, ENUM -> names.add(row.name());
+                case TYPE, ALIAS, ENUM, NON_EXHAUSTIVE_ENUM -> names.add(row.name());
                 default -> {
                 }
             }
@@ -98,6 +104,17 @@ final class BuiltinRows {
      */
     static boolean isReserved(@NotNull final String name) {
         return TYPE_NAMES.contains(Objects.requireNonNull(name, "name")) && !NOT_RESERVED.contains(name);
+    }
+
+    /**
+     * Reports whether later versions add variants to an enum of the library.
+     *
+     * @param name the name of the enum
+     * @return {@code true} for an enum that its declaration marks {@code #[non_exhaustive]}
+     * @throws NullPointerException if {@code name} is {@code null}
+     */
+    static boolean isNonExhaustive(@NotNull final String name) {
+        return NON_EXHAUSTIVE.contains(Objects.requireNonNull(name, "name"));
     }
 
     /**
