@@ -498,10 +498,11 @@ change what is marked experimental; each such change is listed here with the ste
 
 ### 🔄 Changed
 
-- A line in a list or map that starts with the name of a directive, such as `#if` or `#define`, was read as a comment,
-  so a condition written there left nothing out. It is the error `XINI1717`; write a blank behind the `#` to keep it
-  as a comment. `#region` and `#endregion` stay comments. A list or map of a conditional group that lacks its closing
-  bracket now ends before the next `#elif`, `#else` or `#endif`.
+- A line between the brackets of a list, map or unit declaration that starts with `#if`, `#ifdef`, `#ifndef`, `#elif`,
+  `#elifdef`, `#elifndef`, `#else` or `#endif` was read as a comment, so a condition written there left nothing out.
+  It is the error `XINI1717`, in a branch that is left out too; write a blank behind the `#` to keep it as a comment.
+  Lines with other directive names stay comments. A list or map of a conditional group that lacks its closing bracket
+  now ends before the next `#elif`, `#else` or `#endif`.
 - `#elifdef` and `#elifndef` in a branch of a `#xini 1` file that is not active were the warning `XINI1716`, and the
   lines behind them were silently left out. They are the error `XINI0221` now.
 - Stable API is now held to its word: every build of a pull request and of a release compares each published module

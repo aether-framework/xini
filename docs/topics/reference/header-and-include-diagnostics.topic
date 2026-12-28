@@ -235,7 +235,7 @@ local factor = 2]]></code-block>
     </chapter>
     <chapter title="XINI1704: symbol value is not one literal" id="XINI1704">
         <secondary-label ref="error"/>
-        <p>A symbol value must be exactly one boolean, signed long, string, or raw string literal. Bare words, floating-point values, unit literals, multiple tokens, and macro replacement text are not supported in language version 1.</p>
+        <p>A symbol value must be exactly one boolean, signed long, string, or raw string literal. Bare words, floating-point values, unit literals, integers with a type suffix such as <code>5u8</code>, multiple tokens, and macro replacement text are not supported in language version 1.</p>
         <p>Replace the body with one supported literal or move richer data into an ordinary configuration entry. An omitted body is valid and defines the symbol as boolean <code>true</code>.</p>
         <code-block lang="plain text"><![CDATA[#xini 1
 #define PROFILE prod]]></code-block>

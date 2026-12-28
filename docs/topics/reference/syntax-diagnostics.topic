@@ -549,16 +549,16 @@ key = 1
 workers = 4]]></code-block>
         <p>Repeat the intended section header after <code>#endif</code>, or move the entry into every applicable branch so that its containing section is explicit in all outcomes.</p>
     </chapter>
-    <chapter title="XINI1717: directive inside a list or map" id="XINI1717">
+    <chapter title="XINI1717: conditional directive between brackets" id="XINI1717">
         <secondary-label ref="error"/>
-        <p>A line in a list or map starts with the name of a directive. Directives act on whole lines of the file, so the line would be read as a comment and the value would keep every element, including those a condition was written to leave out.</p>
+        <p>A line between the brackets of a list or the braces of a map or unit declaration starts with the name of a conditional directive: <code>#if</code>, <code>#ifdef</code>, <code>#ifndef</code>, <code>#elif</code>, <code>#elifdef</code>, <code>#elifndef</code>, <code>#else</code> or <code>#endif</code>. Directives act on whole lines of the file, so the line would be read as a comment and the value would keep every element, including those a condition was written to leave out.</p>
         <code-block lang="plain text"><![CDATA[ports = [
   80,
 #if debug
   8080,
 #endif
 ]]]></code-block>
-        <p>Move the directive out of the value, for example by writing the whole value in each branch. For a comment, put a blank behind the <code>#</code>. <code>#region</code> and <code>#endregion</code> only mark a fold and may stand in a value.</p>
+        <p>Move the directive outside the brackets, for example by writing the whole declaration in each branch. For a comment, put a blank behind the <code>#</code>. A line with the name of any other directive is a comment there. The error stays an error in a branch that is left out.</p>
     </chapter>
     <chapter title="XINI1720: invalid condition" id="XINI1720">
         <secondary-label ref="error"/>

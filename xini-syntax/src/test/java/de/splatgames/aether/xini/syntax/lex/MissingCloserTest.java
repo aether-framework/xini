@@ -19,12 +19,16 @@ package de.splatgames.aether.xini.syntax.lex;
 import de.splatgames.aether.nodes.lex.TokenBuffer;
 import de.splatgames.aether.nodes.lex.TokenStream;
 import de.splatgames.aether.nodes.lex.Tokenizer;
+import de.splatgames.aether.nodes.source.SourceUnit;
+import de.splatgames.aether.nodes.source.text.SourceText;
+import de.splatgames.aether.xini.syntax.XiniLanguage;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayList;
@@ -118,6 +122,37 @@ final class MissingCloserTest {
     @DisplayName("a list or map in a conditional group that never closes ends before the next branch")
     void cutsBeforeTheNextBranch(@NotNull final String source) {
         assertThat(cuts(source.replace("^", ""))).containsExactly(source.indexOf('^'));
+    }
+
+    /**
+     * Checks that only the directives that decide which lines are read are reported inside brackets.
+     *
+     * @param name directive name without its number sign
+     * @param reported whether a line with the name is an error
+     */
+    @ParameterizedTest
+    @CsvSource({"if,true", "ifdef,true", "ifndef,true", "elif,true", "elifdef,true", "elifndef,true", "else,true",
+            "endif,true", "define,false", "undef,false", "include,false", "warning,false", "error,false",
+            "region,false", "xini,false", "scripts,false", "pragma,false"})
+    @DisplayName("only conditional directives are reported inside a list, map or unit body")
+    void reportsOnlyConditionalDirectives(@NotNull final String name, final boolean reported) {
+        for (final String source : List.of("a = [1,\n#" + name + " X\n2]\n", "a = {k = 1,\n#" + name + " X\n}\n",
+                "unit Money {\n#" + name + " X\n}\n")) {
+            final List<String> codes = XiniLanguage.xini()
+                    .parse(SourceUnit.standalone(SourceText.of("test.xini", "#xini 1\n" + source)))
+                    .diagnostics().stream().map(diagnostic -> diagnostic.code().id()).toList();
+
+            assertThat(codes.contains("XINI1717")).as(source).isEqualTo(reported);
+        }
+    }
+
+    /**
+     * Checks that a closing bracket further down, although a stray one, keeps a form from ending before a branch.
+     */
+    @Test
+    @DisplayName("a stray closing bracket further down keeps the branch and end lines inside the list")
+    void strayCloserKeepsTheBranchInside() {
+        assertThat(cuts("#if A|a = [1,|#else|a = 2|#endif|z = x]|")).isEmpty();
     }
 
     /**

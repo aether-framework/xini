@@ -1197,26 +1197,26 @@ final class XiniRules implements LevelRules {
     }
 
     /**
-     * Reports a line in a list or map that starts with the name of a directive.
+     * Reports a line between brackets or braces that starts with the name of a conditional directive.
      *
      * <p>Directives act on whole lines of the file, so such a line does not act and stays a comment. Accepting it would
-     * keep what a condition was written to leave out.
+     * keep what a condition was written to leave out. Any other directive name changes no line
+     * that is read, so its line is a comment without a report.
      *
      * @param cx active lexer context behind a number-sign comment
      */
     private static void reportDirective(@NotNull final LexContext cx) {
         final String text = cx.text();
         final int index = DirectiveNames.recognize(text, cx.tokenStart(), cx.offset());
-        if (index == DirectiveNames.NONE || DirectiveNames.isFoldingMark(index)
-                || !startsLine(text, cx.tokenStart())) {
+        if (!DirectiveNames.isConditional(index) || !startsLine(text, cx.tokenStart())) {
             return;
         }
         final String name = "#" + DirectiveNames.spelling(index);
         cx.report(Diagnostic.builder(XiniPreprocessSyntaxCodes.DIRECTIVE_IN_VALUE,
                         XiniPreprocessSyntaxCodes.DIRECTIVE_IN_VALUE.message(Arg.code("name", name)))
                 .primary(cx.unit().span(cx.tokenStart(), cx.tokenStart() + name.length()), null)
-                .help("move the directive out of the value, for example write the whole value in each branch; "
-                        + "for a comment, put a blank behind the `#`")
+                .help("move the directive outside the brackets, for example write the whole declaration "
+                        + "in each branch; for a comment, put a blank behind the `#`")
                 .build());
     }
 

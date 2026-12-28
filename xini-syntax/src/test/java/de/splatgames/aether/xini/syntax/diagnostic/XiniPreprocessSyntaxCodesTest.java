@@ -59,7 +59,8 @@ final class XiniPreprocessSyntaxCodesTest {
                                 "conditional branch after the else branch", "conditional group is not closed",
                                 "conditional groups nested too deeply",
                                 "conditional directive without its argument", "entry in an undetermined section",
-                                "directive inside a list or map", "invalid condition", "condition nested too deeply"),
+                                "conditional directive between brackets", "invalid condition",
+                        "condition nested too deeply"),
                 () -> assertThat(XiniPreprocessSyntaxCodes.BRANCH_WITHOUT_OPENER
                         .message(Arg.code("name", "#endif")).toPlainString())
                         .isEqualTo("`#endif` without a matching `#if`"),

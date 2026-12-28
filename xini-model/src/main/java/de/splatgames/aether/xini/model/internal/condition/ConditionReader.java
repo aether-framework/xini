@@ -79,7 +79,8 @@ public final class ConditionReader {
             XiniPreprocessSyntaxCodes.UNCLOSED_GROUP.id(),
             XiniPreprocessSyntaxCodes.GROUPS_TOO_DEEP.id(),
             XiniPreprocessSyntaxCodes.UNDETERMINED_SECTION.id(),
-            XiniTypeSyntaxCodes.UNIT_DECLARATION_AFTER_SECTION.id());
+            XiniTypeSyntaxCodes.UNIT_DECLARATION_AFTER_SECTION.id(),
+            XiniPreprocessSyntaxCodes.DIRECTIVE_IN_VALUE.id());
 
     /**
      * Prevents construction of the static reader.

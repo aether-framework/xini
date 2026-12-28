@@ -255,11 +255,10 @@ public final class XiniFormatter {
                     List.of(), List.of(diagnostic));
         }
 
-        // the file does not load, and another layout would hide that such a directive starts a line; a file with a
-        // missing bracket is judged as a whole below
-        if (!hasUnclosedForm(parse, cancellation) && parse.diagnostics().stream()
+        // the file does not load, and another layout would hide that such a directive starts a line
+        if (parse.diagnostics().stream()
                 .anyMatch(diagnostic -> diagnostic.code() == XiniPreprocessSyntaxCodes.DIRECTIVE_IN_VALUE)) {
-            return keptWhole(parse, "a directive inside a list or map is left where it stands");
+            return keptWhole(parse, "a directive between brackets is left where it stands");
         }
 
         final String explicitSeparator = switch (this.options.lineEnding()) {

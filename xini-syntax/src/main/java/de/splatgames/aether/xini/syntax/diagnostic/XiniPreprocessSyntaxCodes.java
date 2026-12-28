@@ -75,8 +75,8 @@ public enum XiniPreprocessSyntaxCodes implements CodeDeclaration {
      *
      * @since 0.2.0
      */
-    DIRECTIVE_IN_VALUE(CodeSpec.of("XINI1717", Severity.ERROR, "directive inside a list or map",
-            "{name} cannot stand inside a list or map")),
+    DIRECTIVE_IN_VALUE(CodeSpec.of("XINI1717", Severity.ERROR, "conditional directive between brackets",
+            "{name} cannot stand between brackets or braces")),
 
     /**
      * Reports malformed or unsupported condition syntax.

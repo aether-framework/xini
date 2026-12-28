@@ -24,7 +24,8 @@ or tokens. `#macro`, the script word `macro` and `with` on include lines stay re
 A symbol of XINI 0.1.0 is a named, typed constant: `bool`, `long` or `string`, defined by the file, the host or a
 built-in. It is used in conditions, as the whole value `${NAME}`, and as a constant in scripts. Everything else is
 reserved so that macros remain possible later: a body that is not one literal is `XINI1704` ("a `#define` value must
-be `true`, `false`, an integer or a string; macros are not part of language version 1"), and `NAME(` is `XINI1705`.
+be `true`, `false`, an integer without a type suffix or a string; macros are not part of language version 1"),
+and `NAME(` is `XINI1705`.
 
 Two things cannot be said today without a script.
 

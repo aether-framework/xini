@@ -78,13 +78,15 @@
                 <td><a href="syntax-diagnostics.topic" anchor="XINI0220"><code>XINI0220</code></a></td>
             </tr>
             <tr>
-                <td>A directive other than <code>#region</code> and <code>#endregion</code> at the start of a line in a list or map</td>
+                <td>A conditional directive at the start of a line between the brackets of a list, map or unit declaration</td>
                 <td><a href="syntax-diagnostics.topic" anchor="XINI1717"><code>XINI1717</code></a></td>
             </tr>
         </table>
         <p>A list or map in a group that lacks its closing bracket ends before the next <code>#elif</code>,
-            <code>#elifdef</code>, <code>#elifndef</code>, <code>#else</code> or <code>#endif</code> line. The missing bracket is
-            an error in a branch that is left out too.</p>
+            <code>#elifdef</code>, <code>#elifndef</code>, <code>#else</code> or <code>#endif</code> line, also when that line
+            belongs to a group that was opened inside the list. The errors behind it can then be a consequence of the
+            missing bracket, so repair the first one. The missing bracket is an error in a branch that is left out too,
+            and so is a conditional directive between brackets.</p>
     </chapter>
 
     <chapter title="Where a group can stand" id="placement">
