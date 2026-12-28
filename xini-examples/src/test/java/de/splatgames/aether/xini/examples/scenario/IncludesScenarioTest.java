@@ -58,8 +58,10 @@ class IncludesScenarioTest {
     @Test
     @DisplayName("the scenario reads three files, saves the included one and refuses the resource")
     void scenario() throws IOException {
-        final Path root = ScenarioFiles.copy(this.tempDir, "includes", "app.xini", "conf.d/database.xini");
+        final Path root = ScenarioFiles.copy(this.tempDir, "includes", "app.xini", "defaults.xini",
+                "conf.d/database.xini");
         final byte[] app = Files.readAllBytes(root.resolve("app.xini"));
+        final byte[] defaults = Files.readAllBytes(root.resolve("defaults.xini"));
         final String database = Files.readString(root.resolve("conf.d/database.xini"), StandardCharsets.UTF_8);
         final int at = database.indexOf("pool = 8\n");
         assertEquals(at, database.lastIndexOf("pool = 8\n"), "the pool line is unique");
@@ -69,17 +71,19 @@ class IncludesScenarioTest {
         final List<Object> result = IncludesScenario.includes(root);
 
         assertEquals(List.of(9000, "0.0.0.0", List.of("app.main", "app.database", "app.defaults"),
-                XiniWritability.SOURCE_IS_RESOURCE, List.of(Path.of("conf.d", "database.xini")), "XINI4003"), result);
+                List.of(Path.of("conf.d", "database.xini")), XiniWritability.SOURCE_IS_RESOURCE, "XINI4003"), result);
         ScenarioFiles.assertNoMachinePath(result, root);
         assertTrue(Arrays.equals(app, Files.readAllBytes(root.resolve("app.xini"))), "app.xini unchanged");
         assertEquals(expected, Files.readString(root.resolve("conf.d/database.xini"), StandardCharsets.UTF_8));
-        assertFalse(Files.exists(root.resolve("defaults.xini")), "the resource is never written to disk");
+        assertTrue(Arrays.equals(defaults, Files.readAllBytes(root.resolve("defaults.xini"))),
+                "defaults.xini unchanged");
     }
 
     @Test
     @DisplayName("an absent optional include is silent, a present one is read")
     void optionalInclude() throws IOException {
-        final Path root = ScenarioFiles.copy(this.tempDir, "includes", "app.xini", "conf.d/database.xini");
+        final Path root = ScenarioFiles.copy(this.tempDir, "includes", "app.xini", "defaults.xini",
+                "conf.d/database.xini");
         final XiniLoadResult without = loader(root).tryLoad(root.resolve("app.xini"));
         assertEquals(List.of(), without.codes());
         assertEquals("0.0.0.0", without.configOrThrow().getString("server.host"));
@@ -162,13 +166,12 @@ class IncludesScenarioTest {
      * Builds the loader of the scenario for a root directory.
      *
      * @param root the jail
-     * @return a loader builder with the root, the class-path anchor and the depth limit of the scenario
+     * @return a loader builder with the root and the depth limit of the scenario
      */
     @NotNull
     private static XiniLoader.Builder loader(@NotNull final Path root) {
         return Xini.loader()
                 .root(root)
-                .resources(IncludesScenario.class)
                 .limits(XiniLimits.defaults().withMaxIncludeDepth(4));
     }
 }

@@ -195,7 +195,7 @@ regions/scenarioBinding.java	region	xini-examples/src/main/java/de/splatgames/ae
 regions/scenarioBindingTypes.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/scenario/BindingScenario.java	76	9	58
 regions/scenarioFunctions.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/scenario/FunctionsScenario.java	72	20	107
 regions/scenarioHello.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/scenario/HelloScenario.java	57	2	61
-regions/scenarioIncludes.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/scenario/IncludesScenario.java	68	23	102
+regions/scenarioIncludes.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/scenario/IncludesScenario.java	70	24	104
 regions/scenarioIsolation.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/scenario/IsolationScenario.java	70	20	110
 regions/scenarioIsolationTask.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/scenario/IsolatedRetryTask.java	40	10	111
 regions/scenarioIsolationTypes.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/scenario/IsolationScenario.java	96	2	43
@@ -204,8 +204,8 @@ regions/scenarioModesTypes.java	region	xini-examples/src/main/java/de/splatgames
 regions/scenarioMutation.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/scenario/MutationScenario.java	64	22	98
 regions/scenarioPlugin.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/scenario/PluginScenario.java	68	23	111
 regions/scenarioPluginTypes.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/scenario/PluginScenario.java	97	2	111
-regions/scenarioQuantities.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/scenario/GameplayScenario.java	90	24	106
-regions/scenarioQuantityTypes.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/scenario/GameplayScenario.java	45	5	97
+regions/scenarioQuantities.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/scenario/GameplayScenario.java	91	24	106
+regions/scenarioQuantityTypes.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/scenario/GameplayScenario.java	46	5	97
 regions/scenarioSchema.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/scenario/SchemaScenario.java	113	11	96
 regions/scenarioSchemaTypes.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/scenario/SchemaScenario.java	45	16	98
 regions/scenarioSections.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/scenario/SectionsScenario.java	63	16	101
@@ -366,7 +366,7 @@ samples/lg-header-include-in-body.xini	sample	xini-conformance/src/test/resource
 samples/lg-header-normal-header-defaults.xini	sample	xini-conformance/src/test/resources/conformance/header/catalogue/normal-header/defaults.xini	1	4	16
 samples/lg-header-normal-header-merged.txt	sample	xini-conformance/src/test/resources/conformance/header/catalogue/normal-header/expected.merged	1	3	47
 samples/lg-header-normal-header.xini	sample	xini-conformance/src/test/resources/conformance/header/catalogue/normal-header/input.xini	1	11	24
-samples/lg-header-reserved-help-elifdef-expected.txt	sample	xini-conformance/src/test/resources/conformance/header/catalogue/reserved-help-elifdef/expected.rendered	1	9	79
+samples/lg-header-reserved-help-elifdef-expected.txt	sample	xini-conformance/src/test/resources/conformance/header/catalogue/reserved-help-elifdef/expected.rendered	1	9	85
 samples/lg-header-reserved-help-elifdef.xini	sample	xini-conformance/src/test/resources/conformance/header/catalogue/reserved-help-elifdef/input.xini	1	2	14
 samples/lg-header-reserved-lifecycle-names-expected.txt	sample	xini-conformance/src/test/resources/conformance/ini-1/inert/reserved-lifecycle-names.model	1	1	8
 samples/lg-header-reserved-lifecycle-names.ini	sample	xini-conformance/src/test/resources/conformance/ini-1/inert/reserved-lifecycle-names.ini	1	6	21
