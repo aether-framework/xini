@@ -141,8 +141,8 @@
         <code-block lang="ini" src="samples/lg-quantities-several-amounts.xini"/>
         <p>The case sets the counts 1820, 2400, 7 and 0 and saves. The file after the save:</p>
         <code-block lang="plain text" src="samples/lg-quantities-several-amounts-expected.txt"/>
-        <p>Each key gets one amount in the largest unit that divides the count, and a count of 0 is written in the base unit. A single amount keeps its unit when the changed count is a whole multiple of that unit. Otherwise it takes the largest unit of the same family that fits, and the unit of the previous rule when none does. A comment after the value stays, as <code>single-amount-keeps-unit</code> shows.</p>
-        <p>Units form families, so that writing a value does not trade one system of measurement for another while its own can hold it, and "the largest unit" above means the largest one of a family. A unit belongs to the family of the largest smaller unit that divides it evenly: <code>mm</code> and <code>km</code> are one family, <code>inch</code> and <code>mi</code> another, and a size has a decimal and a binary family. A quantity whose written unit is unknown is printed in the family of its base unit, and an export keeps the family of the value as written. When no unit of the written family divides a changed count, the family of the base unit is used.</p>
+        <p>Each key gets one amount in the largest unit that divides the count, and a count of 0 is written in the base unit. A single amount keeps its unit when the changed count is a whole multiple of that unit, and otherwise falls back to the base unit. A comment after the value stays, as <code>single-amount-keeps-unit</code> shows.</p>
+        <p>A quantity that was read from a literal, or created in Java with a unit, carries that unit. Its text, an export and a save that does not keep the old unit use it while it spells the count: an export writes <code>254mm</code> as <code>254mm</code> and <code>1024KB</code> as <code>1024KB</code>, and a compound literal keeps its units. A value made from a plain count uses the largest unit that holds the count exactly.</p>
     </chapter>
 
     <seealso>

@@ -218,19 +218,27 @@ class LiteralRespellerTest {
     }
 
     /**
-     * Keeps the system of measurement of an old literal when its own unit does not fit the new count.
+     * Writes a value in the unit it carries when the unit of the old literal does not fit, also in a list.
      */
     @Test
-    void anotherUnitOfTheOldFamily() {
-        final XiniType length = XiniType.quantity("Length", XiniType.LONG, List.of(XiniUnit.of("nm", 1),
-                XiniUnit.of("mm", 1_000_000), XiniUnit.of("inch", 25_400_000), XiniUnit.of("ft", 304_800_000)));
+    void theUnitOfTheValueIsWritten() {
+        final XiniType mass = XiniType.quantity("Mass", XiniType.LONG, List.of(XiniUnit.of("ug", 1),
+                XiniUnit.of("g", 1_000_000), XiniUnit.of("kg", 1_000_000_000),
+                XiniUnit.of("lb", 453_592_370)));
+        final XiniValue grams = XiniValue.of(XiniQuantity.of(mass, 3_000, "g"));
+        final XiniType list = XiniType.listOf(mass);
+        final XiniValue two = new XiniValue.ListValue(List.of(XiniValue.of(XiniQuantity.of(mass, 2, "kg")), grams),
+                list, null);
 
-        assertThat(LiteralRespeller.respell("2ft", XiniValue.of(XiniQuantity.of(length, 18, "inch")),
-                XiniLanguage.xini(), length, TypeResolver.NONE, Cancellation.NONE))
-                .isEqualTo(new Spelling(SpellingStyle.KEPT, "18inch"));
-        assertThat(LiteralRespeller.respell("1ft2inch", XiniValue.of(XiniQuantity.of(length, 18, "inch")),
-                XiniLanguage.xini(), length, TypeResolver.NONE, Cancellation.NONE))
-                .isEqualTo(new Spelling(SpellingStyle.KEPT, "18inch"));
+        assertAll(
+                () -> assertThat(LiteralRespeller.respell("2lb", grams, XiniLanguage.xini(), mass, TypeResolver.NONE,
+                        Cancellation.NONE).text()).isEqualTo("3000g"),
+                () -> assertThat(LiteralRespeller.respell(null, grams, XiniLanguage.xini(), mass, TypeResolver.NONE,
+                        Cancellation.NONE).text()).isEqualTo("3000g"),
+                () -> assertThat(LiteralRespeller.respell("[1kg]", two, XiniLanguage.xini(), list, TypeResolver.NONE,
+                        Cancellation.NONE).text()).isEqualTo("[2kg, 3000g]"),
+                () -> assertThat(LiteralRespeller.respell(null, two, XiniLanguage.xini(), list, TypeResolver.NONE,
+                        Cancellation.NONE).text()).isEqualTo("[2kg, 3000g]"));
     }
 
     /**

@@ -76,9 +76,9 @@
     <chapter title="Choose the unit of a written quantity" id="unit-of-a-written-quantity">
         <p>The save writes a <tooltip term="quantity">quantity</tooltip> that you set as a literal in a
             <tooltip term="unit">unit</tooltip> of its type. A literal keeps its unit when the changed count is whole
-            in it, as <code>sec</code> for 80 ticks. Otherwise the save uses the largest unit of the same family that
-            holds the count exactly, so <code>inch</code> stays imperial and <code>mm</code> metric, and the base unit
-            for zero.
+            in it, as <code>sec</code> for 80 ticks. Otherwise the save uses the unit of the quantity you set, when it
+            has one that spells the count, and else the largest unit that holds the count exactly, the base unit for
+            zero.
             <a href="read-quantities-as-records.topic#write-a-quantity-back">Read quantities as records</a> shows
             the call.</p>
     </chapter>

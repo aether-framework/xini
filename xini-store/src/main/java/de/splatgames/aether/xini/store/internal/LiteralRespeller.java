@@ -168,10 +168,9 @@ public final class LiteralRespeller {
         } else if (value instanceof XiniValue.Quantity quantity) {
             final UnitLiterals literals = UnitLiterals.of(quantity.type());
             final BigInteger count = quantity.value().toBigInteger();
-            final String unquoted = old == null || enclosingQuote(old) == '\0'
-                    ? old : old.substring(1, old.length() - 1);
-            final String kept = unquoted == null ? null : styledCount(unquoted, literals, count);
-            content = kept == null ? literals.printLike(count, value.sourceText()) : kept;
+            final String kept = old == null ? null : styledCount(
+                    enclosingQuote(old) == '\0' ? old : old.substring(1, old.length() - 1), literals, count);
+            content = kept == null ? quantity.value().text() : kept;
         } else {
             content = LiteralClassifier.print(value);
         }
@@ -306,34 +305,24 @@ public final class LiteralRespeller {
     /**
      * Prints a count in the style of an old unit literal with one amount.
      *
-     * <p>The old unit stays when it divides the count, also when the old amount had a fraction; otherwise the largest
-     * exact unit of the old unit's family is used, and the canonical unit when that family has none. Regular groups
-     * of three digits in the old amount are kept in both cases. The parts of a compound literal are not rebuilt, so
-     * only the family of its first unit is kept, and a count of zero is written in the base unit.
+     * <p>The old unit stays when it divides the count, also when the old amount had a fraction; otherwise the canonical
+     * unit is used. Regular groups of three digits in the old amount are kept in both cases. A compound literal has no
+     * style to keep, since its parts are not rebuilt.
      *
      * @param old prior literal
      * @param literals units of the requested value's type
      * @param count requested count in base units
-     * @return old-style literal, or {@code null} when the old text is no unit literal of the type, or when nothing of
-     *         its style applies to the count
+     * @return old-style literal, or {@code null} when the old text is no literal of one amount in a unit of the type,
+     *         or when nothing of its style applies to the count
      */
     @Nullable
     private static String styledCount(@NotNull final String old, @NotNull final UnitLiterals literals,
                                       @NotNull final BigInteger count) {
         final UnitLiteralShape shape = UnitLiteralShape.split(old);
-        if (shape == null || literals.factor(shape.unit(0)) == null) {
+        if (shape == null || shape.size() != 1 || literals.factor(shape.unit(0)) == null) {
             return null;
         }
-        if (shape.size() != 1) {
-            final String related = count.signum() == 0 ? null : literals.printLike(count, old);
-            return related == null || related.equals(literals.print(count)) ? null : related;
-        }
-        String kept = literals.print(count, shape.unit(0));
-        if (kept == null) {
-            // Another unit of the same family keeps the system of measurement the old literal used.
-            final String related = literals.printLike(count, old);
-            kept = related.equals(literals.print(count)) ? null : related;
-        }
+        final String kept = literals.print(count, shape.unit(0));
         if (!isGroupedByThree(shape.amount(0))) {
             return kept;
         }
@@ -426,7 +415,7 @@ public final class LiteralRespeller {
             final BigInteger count = quantity.value().toBigInteger();
             final String kept = index < oldElements.length
                     ? styledCount(oldElements[index].strip(), literals, count) : null;
-            final String element = kept == null ? literals.print(count) : kept;
+            final String element = kept == null ? quantity.value().text() : kept;
             if (element == null) {
                 return null;
             }
@@ -450,8 +439,7 @@ public final class LiteralRespeller {
         return switch (value) {
             case XiniValue.Decimal decimal -> DecimalText.exact(decimal.value());
             case XiniValue.Text text -> StringSpelling.quoted(text.value());
-            case XiniValue.Quantity quantity -> UnitLiterals.of(quantity.type())
-                    .printLike(quantity.value().toBigInteger(), quantity.sourceText());
+            case XiniValue.Quantity quantity -> quantity.value().text();
             case XiniValue.Bool ignored -> null;
             case XiniValue.Int ignored -> null;
             case XiniValue.Real ignored -> null;

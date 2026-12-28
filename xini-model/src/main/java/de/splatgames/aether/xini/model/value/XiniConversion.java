@@ -701,7 +701,7 @@ public final class XiniConversion {
         if (requested.equals(XiniType.SIZE)) {
             return Long.valueOf(count.longValueExact());
         }
-        return XiniQuantity.of(requested, count);
+        return XiniQuantity.of(requested, count).writtenAs(canonical);
     }
 
     /**

@@ -462,9 +462,6 @@ change what is marked experimental; each such change is listed here with the ste
   in `#ifdef`. Loading such a file ended in an internal error before.
 - Reading `0.1D`, `0.1F` or a key declared `float` or `double` as `decimal` gave the binary digits of the carrier,
   such as `0.1000000000000000055511151231257827021181583404541015625`. It gives the written number, `0.1`.
-- Export and canonical text no longer switch the system of measurement: `254mm` was written as `10inch` and `1024KB`
-  as `1000KiB`. A quantity or size keeps the unit family it was written in, and `XiniQuantity.text()` and `unit()`
-  stay in the family of the base unit, so a count with metric base units is never shown in inches.
 - The documentation check no longer compares a secret of which fewer than two letters and digits are left, so
   `"!!!!a"` no longer reports every `a`.
 - A list in an inactive branch that mixes a value with a unit and one without, such as `[1, 5s]`, no longer ends the
@@ -506,6 +503,11 @@ change what is marked experimental; each such change is listed here with the ste
 
 ### 🔄 Changed
 
+- A quantity or size is shown in the unit it was written or created with while that unit divides the count:
+  `XiniQuantity.text()`, `toString()` and `unit()`, exports and canonical text show `1000g` for a value read or made
+  as `1000g`, where 0.1.0 showed `1kg`, and `of(type, 10, "inch")` shows `10inch`. A compound literal keeps its units
+  when they spell the count. A value made from a plain count still uses the largest unit that holds it exactly.
+  Equality is unchanged, so equal quantities can show different texts.
 - Stable API is now held to its word: every build of a pull request and of a release compares each published module
   with the last release, 0.1.1, and fails on a binary or source incompatible change of API that is not marked
   experimental or internal. Code that uses only stable API of 0.1.1 compiles and links against 0.2.0 unchanged.

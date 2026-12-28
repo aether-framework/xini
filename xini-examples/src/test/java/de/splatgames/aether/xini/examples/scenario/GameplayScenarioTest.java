@@ -56,7 +56,7 @@ class GameplayScenarioTest {
     void readsQuantities() {
         final Path root = ScenarioFiles.copy(this.tempDir, "gameplay", "game.xini");
         final List<Object> result = GameplayScenario.gameplay(root.resolve("game.xini"));
-        assertEquals(List.of(60L, 3L, "3sec", "1minute30sec", "90sec", 12_000L, 1_800L, 60L, 40L), result);
+        assertEquals(List.of(60L, 3L, "60t", "1minute30sec", "1minute30sec", 12_000L, 1_800L, 60L, 40L), result);
         ScenarioFiles.assertNoMachinePath(result, root);
     }
 

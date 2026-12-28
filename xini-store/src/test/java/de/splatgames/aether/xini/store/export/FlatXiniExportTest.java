@@ -77,8 +77,8 @@ class FlatXiniExportTest {
 
             root: int = 1
             secret pw: string = "hunter2"
-            delay: Ticks = 90sec
-            l: List<Ticks> = [1sec, 2sec]
+            delay: Ticks = 1minute30sec
+            l: List<Ticks> = [20t, 40t]
             o: int? = 1
             m: Map<string, List<int>> = {a = [1]}
             big: bigint = 123456789012345678901234567890
@@ -212,7 +212,7 @@ class FlatXiniExportTest {
     void listOfQuantities() {
         assertThat(flat("#xini 1\nunit Ticks: long { t = 1, sec = 20t }\nl: List<Ticks> = [20t, 40t]\n",
                 XiniExport.flatXini()))
-                .isEqualTo("#xini 1\n\nunit Ticks: long { t = 1, sec = 20 }\n\nl: List<Ticks> = [1sec, 2sec]\n");
+                .isEqualTo("#xini 1\n\nunit Ticks: long { t = 1, sec = 20 }\n\nl: List<Ticks> = [20t, 40t]\n");
     }
 
     @Test
@@ -251,8 +251,8 @@ class FlatXiniExportTest {
     }
 
     @Test
-    @DisplayName("an export keeps the unit family a quantity or size was written in")
-    void unitFamiliesAreKept() {
+    @DisplayName("an export keeps the unit a quantity or size was written in")
+    void writtenUnitsAreKept() {
         final String source = """
                 #xini 1
                 unit Length: long { nm = 1, um = 1000nm, mm = 1000um, cm = 10mm, m = 1000mm, inch = 25400000nm,
@@ -268,7 +268,7 @@ class FlatXiniExportTest {
         final String text = flat(source, XiniExport.flatXini());
 
         assertThat(text).contains("a: Length = 254mm\n", "b: Length = 3048mm\n", "c: Length = 10inch\n",
-                "d: Length = 0.5inch\n", "l: List<Length> = [10ft, 254mm]\n", "s: size = 1024KB\n",
+                "d: Length = 12700um\n", "l: List<Length> = [120inch, 254mm]\n", "s: size = 1024KB\n",
                 "t: size = 1000KiB\n");
         assertEquivalent(ExportFixtures.load(source), ExportFixtures.load(text));
         assertThat(flat(text, XiniExport.flatXini())).isEqualTo(text);

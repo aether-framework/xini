@@ -28,12 +28,13 @@ import java.util.List;
  * Reads and writes values of a quantity type that the file declares with units of its own.
  *
  * <p>{@code game.xini} declares {@code unit Ticks: long { t = 1, sec = 20t, minute = 60sec }} and three keys of that
- * type, plus an untyped {@code delay = 40t}. A quantity holds its type and a count in base units; its text is one
- * amount in the largest unit that holds the count exactly. Strict getters never read a quantity as a number and never
- * read untyped text as a quantity, both fail with {@code XINI5001}; the lenient view does both. The loader registers
- * the record {@link Ticks} for the type, so the record is read and written in place of the quantity, also as a
- * component of a bound record. Binding the section with {@code tryBind} warns with {@code XINI5053}, because
- * {@link Rules} has no component for {@code delay}. A written quantity is saved in its base unit.
+ * type, plus an untyped {@code delay = 40t}. A quantity holds its type and a count in base units; its text uses the
+ * units it was written with, and one made from a count the largest unit that holds the count exactly. Strict getters
+ * never read a quantity as a number and never read untyped text as a quantity, both fail with {@code XINI5001}; the
+ * lenient view does both. The loader registers the record {@link Ticks} for the type, so the record is read and
+ * written in place of the quantity, also as a component of a bound record. Binding the section with {@code tryBind}
+ * warns with {@code XINI5053}, because {@link Rules} has no component for {@code delay}. A written quantity is saved
+ * in its base unit.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -99,9 +100,9 @@ public final class GameplayScenario {
         final List<Object> read = List.of(
                 respawn.count(),                                // 60, in base units
                 respawn.toUnit("sec"),                          // 3
-                respawn.text(),                                 // 3sec
+                respawn.text(),                                 // 60t, as written
                 config.getString("gameplay.grace"),             // 1minute30sec, as written
-                grace.text(),                                   // 90sec
+                grace.text(),                                   // 1minute30sec
                 payday.count(),                                 // 12000
                 rules.grace().count(),                          // 1800
                 config.lenient().getLong("gameplay.respawn"),   // 60

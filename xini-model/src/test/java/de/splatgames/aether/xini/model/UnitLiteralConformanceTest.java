@@ -97,7 +97,7 @@ final class UnitLiteralConformanceTest {
         assertAll(
                 () -> assertQuantity(respawn, 60, "60t"),
                 () -> assertQuantity(grace, 1_800, "1minute30sec"),
-                () -> assertThat(grace.value().text()).isEqualTo("90sec"),
+                () -> assertThat(grace.value().text()).isEqualTo("1minute30sec"),
                 () -> assertQuantity(debt, -1_000, "-1_000t"),
                 () -> assertQuantity(none, 0, "0t"),
                 () -> assertQuantity(half, 10, "0.5sec"),

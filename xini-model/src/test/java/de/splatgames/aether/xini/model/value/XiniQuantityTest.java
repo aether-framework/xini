@@ -52,34 +52,55 @@ class XiniQuantityTest {
     }
 
     @Test
-    @DisplayName("canonical text stays in the unit family of the base unit")
-    void staysInTheFamilyOfTheBaseUnit() {
-        final XiniType length = XiniType.quantity("Length", XiniType.LONG, List.of(XiniUnit.of("nm", 1),
-                XiniUnit.of("um", 1_000), XiniUnit.of("mm", 1_000_000), XiniUnit.of("cm", 10_000_000),
-                XiniUnit.of("m", 1_000_000_000), XiniUnit.of("km", 1_000_000_000_000L),
-                XiniUnit.of("inch", 25_400_000), XiniUnit.of("ft", 304_800_000),
-                XiniUnit.of("yd", 914_400_000), XiniUnit.of("mi", 1_609_344_000_000L)));
+    @DisplayName("a quantity prints in the unit it was created or read with")
+    void printsTheWrittenUnit() {
+        final XiniType angle = angle();
+        final XiniType mass = mass();
+        final XiniType length = length();
         assertAll(
+                () -> assertThat(XiniQuantity.of(angle, 90, "deg").text()).isEqualTo("90deg"),
+                () -> assertThat(XiniQuantity.of(angle, 1, "deg").toString()).isEqualTo("1deg"),
+                () -> assertThat(XiniQuantity.of(angle, 1, "deg").unit().name()).isEqualTo("deg"),
+                () -> assertThat(XiniQuantity.parse(angle, "90deg").text()).isEqualTo("90deg"),
+                () -> assertThat(XiniQuantity.of(mass, 2, "lb").text()).isEqualTo("2lb"),
+                () -> assertThat(XiniQuantity.parse(mass, "2lb").text()).isEqualTo("2lb"),
+                () -> assertThat(XiniQuantity.tryParse(mass, "1000g").text()).isEqualTo("1000g"),
+                () -> assertThat(new XiniValue.Quantity(XiniQuantity.of(mass, 907_184_740L), "2lb").value().text())
+                        .isEqualTo("2lb"),
+                () -> assertThat(XiniQuantity.of(length, 1, "m").text()).isEqualTo("1m"),
+                () -> assertThat(XiniQuantity.of(length, 10, "inch").text()).isEqualTo("10inch"),
                 () -> assertThat(XiniQuantity.of(length, 254, "mm").text()).isEqualTo("254mm"),
-                () -> assertThat(XiniQuantity.of(length, 254, "mm").unit().name()).isEqualTo("mm"),
-                () -> assertThat(XiniQuantity.of(length, 254, "mm").toString()).isEqualTo("254mm"),
-                () -> assertThat(XiniQuantity.of(length, 3048, "mm").text()).isEqualTo("3048mm"),
-                () -> assertThat(XiniQuantity.of(length, 1609344, "mm").text()).isEqualTo("1609344mm"),
-                () -> assertThat(XiniQuantity.of(length, 10, "inch").text()).isEqualTo("254mm"),
-                () -> assertThat(XiniQuantity.of(length, 2000, "m").text()).isEqualTo("2km"));
+                () -> assertThat(XiniQuantity.of(length, 0, "inch").text()).isEqualTo("0inch"),
+                () -> assertThat(XiniQuantity.parse(length, "1ft2inch").text()).isEqualTo("1ft2inch"),
+                () -> assertThat(XiniQuantity.parse(length, "1.5ft").text()).isEqualTo("18inch"));
     }
 
     @Test
-    @DisplayName("a size keeps the family of the unit it was written in")
-    void sizesKeepTheirWrittenFamily() {
+    @DisplayName("a count without a written unit prints in the largest exact unit")
+    void printsTheLargestExactUnitWithoutAWrittenOne() {
+        final XiniType length = length();
+        final XiniQuantity inches = XiniQuantity.of(length, 10, "inch");
+        assertAll(
+                () -> assertThat(XiniQuantity.of(mass(), 907_184_740L).text()).isEqualTo("2lb"),
+                () -> assertThat(XiniQuantity.of(angle(), 324_000).text()).isEqualTo("90deg"),
+                () -> assertThat(XiniQuantity.of(length, 254_000_000L).text()).isEqualTo("10inch"),
+                () -> assertThat(inches.withCount(1_000_000_000L).text()).isEqualTo("1m"),
+                () -> assertThat(XiniQuantity.of(length, 0).text()).isEqualTo("0nm"),
+                () -> assertThat(inches).isEqualTo(XiniQuantity.of(length, 254, "mm"))
+                        .hasSameHashCodeAs(XiniQuantity.of(length, 254, "mm")));
+    }
+
+    @Test
+    @DisplayName("a size keeps the unit it was written in")
+    void sizesKeepTheirWrittenUnit() {
         assertAll(
                 () -> assertThat(printed("1024KB")).isEqualTo("1024KB"),
-                () -> assertThat(printed("2048KB")).isEqualTo("2048KB"),
                 () -> assertThat(printed("1000KiB")).isEqualTo("1000KiB"),
+                () -> assertThat(printed("1000MB")).isEqualTo("1000MB"),
+                () -> assertThat(printed("0KB")).isEqualTo("0KB"),
+                () -> assertThat(printed("0KiB")).isEqualTo("0KiB"),
                 () -> assertThat(printed("1.5KiB")).isEqualTo("1536B"),
-                () -> assertThat(printed("1000MB")).isEqualTo("1GB"),
-                () -> assertThat(printed("1000B")).isEqualTo("1KB"),
-                () -> assertThat(printed("1024B")).isEqualTo("1KiB"));
+                () -> assertThat(LiteralClassifier.print(XiniValue.ofSize(1_024))).isEqualTo("1KiB"));
     }
 
     /**
@@ -239,5 +260,34 @@ class XiniQuantityTest {
     private static XiniType ticks() {
         return XiniType.quantity("Ticks", XiniType.LONG,
                 List.of(XiniUnit.of("t", 1), XiniUnit.of("sec", 20), XiniUnit.of("minute", 1200)));
+    }
+
+    /**
+     * Returns an angle type whose units are not all multiples of each other.
+     */
+    @NotNull
+    private static XiniType angle() {
+        return XiniType.quantity("Angle", XiniType.LONG, List.of(XiniUnit.of("arcsec", 1),
+                XiniUnit.of("arcmin", 60), XiniUnit.of("grad", 3_240), XiniUnit.of("deg", 3_600)));
+    }
+
+    /**
+     * Returns a mass type with the pound beside the metric units.
+     */
+    @NotNull
+    private static XiniType mass() {
+        return XiniType.quantity("Mass", XiniType.LONG, List.of(XiniUnit.of("ug", 1), XiniUnit.of("mg", 1_000),
+                XiniUnit.of("g", 1_000_000), XiniUnit.of("kg", 1_000_000_000),
+                XiniUnit.of("lb", 453_592_370)));
+    }
+
+    /**
+     * Returns a length type with metric and imperial units over nanometres.
+     */
+    @NotNull
+    private static XiniType length() {
+        return XiniType.quantity("Length", XiniType.LONG, List.of(XiniUnit.of("nm", 1),
+                XiniUnit.of("mm", 1_000_000), XiniUnit.of("inch", 25_400_000), XiniUnit.of("ft", 304_800_000),
+                XiniUnit.of("m", 1_000_000_000)));
     }
 }

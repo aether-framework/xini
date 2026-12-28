@@ -32,7 +32,7 @@ delay offsetdatetime mismatch | unparsable
 delay List<int> mismatch | mismatch
 delay List<string> mismatch | mismatch
 delay Map<string, int> mismatch | mismatch
-delay Ticks mismatch | XiniQuantity 2sec
+delay Ticks mismatch | XiniQuantity 40t
 delay List<Ticks> mismatch | mismatch
 delay Map<string, Ticks> mismatch | mismatch
 delay Health mismatch | unparsable
@@ -73,7 +73,7 @@ x offsetdatetime mismatch | unparsable
 x List<int> mismatch | mismatch
 x List<string> mismatch | mismatch
 x Map<string, int> mismatch | mismatch
-x Ticks mismatch | XiniQuantity 2sec
+x Ticks mismatch | XiniQuantity 40t
 x List<Ticks> mismatch | mismatch
 x Map<string, Ticks> mismatch | mismatch
 x Health mismatch | unparsable
@@ -113,7 +113,7 @@ x offsetdatetime mismatch | unparsable
 x List<int> mismatch | mismatch
 x List<string> mismatch | mismatch
 x Map<string, int> mismatch | mismatch
-x Ticks mismatch | XiniQuantity 90sec
+x Ticks mismatch | XiniQuantity 1minute30sec
 x List<Ticks> mismatch | mismatch
 x Map<string, Ticks> mismatch | mismatch
 x Health mismatch | unparsable
@@ -353,7 +353,7 @@ x offsetdatetime mismatch | unparsable
 x List<int> mismatch | mismatch
 x List<string> mismatch | mismatch
 x Map<string, int> mismatch | mismatch
-x Ticks XiniQuantity 90sec | XiniQuantity 90sec
+x Ticks XiniQuantity 1minute30sec | XiniQuantity 1minute30sec
 x List<Ticks> mismatch | mismatch
 x Map<string, Ticks> mismatch | mismatch
 x Health mismatch | unparsable
@@ -394,7 +394,7 @@ x List<int> mismatch [0] | List [20, 40]
 x List<string> List ["20t", "2sec"] | List ["20t", "2sec"]
 x Map<string, int> mismatch | mismatch
 x Ticks mismatch | mismatch
-x List<Ticks> List [1sec, 2sec] | List [1sec, 2sec]
+x List<Ticks> List [20t, 2sec] | List [20t, 2sec]
 x Map<string, Ticks> mismatch | mismatch
 x Health mismatch | mismatch
 x List<Health> mismatch [0] | unparsable [0]

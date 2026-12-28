@@ -1078,12 +1078,15 @@ public sealed interface XiniValue
      */
     record Quantity(@NotNull XiniQuantity value, @Nullable String sourceText) implements XiniValue {
         /**
-         * Rejects a null quantity.
+         * Rejects a null quantity and lets the quantity remember the units of its source spelling.
          * @throws NullPointerException when {@code value} is null
          */
         @SuppressWarnings("RequireJavadocComplete")
         public Quantity {
             Objects.requireNonNull(value, "value");
+            if (sourceText != null) {
+                value = value.writtenAs(sourceText);
+            }
         }
         /**
          * Returns the quantity category.

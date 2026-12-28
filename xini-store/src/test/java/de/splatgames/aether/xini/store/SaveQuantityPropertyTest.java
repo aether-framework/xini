@@ -32,14 +32,10 @@ import java.io.InputStream;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Random;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertAll;
@@ -63,12 +59,6 @@ class SaveQuantityPropertyTest {
     @NotNull
     private static final String SEED_PREFIX = "/de/splatgames/aether/xini/store/"
             + "SavePropertyFuzzTestInputs/respelledQuantityKeepsTheCount/";
-
-    /**
-     * A unit name of the generated type.
-     */
-    @NotNull
-    private static final Pattern UNIT = Pattern.compile("u[a-d]");
 
     @Test
     @DisplayName("three hundred generated quantities are saved with the requested count")
@@ -165,81 +155,21 @@ class SaveQuantityPropertyTest {
         assertThat(new BigInteger(digits).multiply(sample.factors().get(unit))).as("%s", sample)
                 .isEqualTo(sample.newCount());
 
-        assertThat(unit).as("%s", sample).isEqualTo(expectedUnit(sample));
+        String expectedUnit = "ua";
+        if (sample.unit() != null && divides(sample.factors().get(sample.unit()), sample.newCount())) {
+            expectedUnit = sample.unit();
+        } else if (sample.newCount().signum() != 0) {
+            for (final Map.Entry<String, BigInteger> candidate : sample.factors().entrySet()) {
+                if (divides(candidate.getValue(), sample.newCount())
+                        && candidate.getValue().compareTo(sample.factors().get(expectedUnit)) > 0) {
+                    expectedUnit = candidate.getKey();
+                }
+            }
+        }
+        assertThat(unit).as("%s", sample).isEqualTo(expectedUnit);
         final String sign = digits.startsWith("-") ? "-" : "";
         assertThat(amount).as("%s", sample).isEqualTo(sample.literal().contains("_")
                 ? sign + QuantityCorpus.grouped(digits.substring(sign.length())) : digits);
-    }
-
-    /**
-     * Chooses the unit a save has to write: the old unit of a literal with one amount when it divides the count, the
-     * base unit for any other count of zero, then the largest exact unit of the family of the old literal's first
-     * unit, and otherwise the largest exact unit of the family of the base unit.
-     *
-     * @param sample generated sample
-     * @return expected unit name
-     */
-    @NotNull
-    private static String expectedUnit(@NotNull final QuantityCorpus.Sample sample) {
-        final BigInteger count = sample.newCount();
-        if (sample.unit() != null && divides(sample.factors().get(sample.unit()), count)) {
-            return sample.unit();
-        }
-        if (count.signum() == 0) {
-            return "ua";
-        }
-        final Map<String, Integer> families = families(sample.factors());
-        final Matcher first = UNIT.matcher(sample.literal());
-        assertThat(first.find()).as("%s", sample).isTrue();
-        final int written = families.get(first.group());
-        final String inFamily = largest(sample.factors(), families, written, count);
-        return inFamily != null ? inFamily : Objects.requireNonNull(largest(sample.factors(), families, 0, count));
-    }
-
-    /**
-     * Groups units: from the smallest factor up, a unit joins the first family whose largest member so far divides
-     * its factor, and otherwise starts the next family.
-     *
-     * @param factors factors by unit name
-     * @return family number by unit name, where the base unit is in family zero
-     */
-    @NotNull
-    private static Map<String, Integer> families(@NotNull final Map<String, BigInteger> factors) {
-        final Map<String, Integer> result = new LinkedHashMap<>();
-        final List<BigInteger> largest = new ArrayList<>();
-        factors.entrySet().stream().sorted(Map.Entry.comparingByValue()).forEach(unit -> {
-            int family = 0;
-            while (family < largest.size() && !divides(largest.get(family), unit.getValue())) {
-                family++;
-            }
-            if (family == largest.size()) {
-                largest.add(unit.getValue());
-            } else {
-                largest.set(family, unit.getValue());
-            }
-            result.put(unit.getKey(), family);
-        });
-        return result;
-    }
-
-    /**
-     * Finds the largest unit of one family that divides a count.
-     *
-     * @param factors factors by unit name
-     * @param families family number by unit name
-     * @param family family searched
-     * @param count count in base units
-     * @return unit name, or {@code null} when no unit of the family divides
-     */
-    @Nullable
-    private static String largest(@NotNull final Map<String, BigInteger> factors,
-                                  @NotNull final Map<String, Integer> families, final int family,
-                                  @NotNull final BigInteger count) {
-        return factors.entrySet().stream()
-                .filter(unit -> families.get(unit.getKey()) == family && divides(unit.getValue(), count))
-                .max(Map.Entry.comparingByValue())
-                .map(Map.Entry::getKey)
-                .orElse(null);
     }
 
     /**

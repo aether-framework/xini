@@ -18,6 +18,7 @@ package de.splatgames.aether.xini.model.value;
 
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.type.XiniUnit;
+import de.splatgames.aether.xini.syntax.lex.UnitLiteralShape;
 import de.splatgames.aether.xini.model.type.XiniValueKind;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -40,12 +41,6 @@ import java.util.TreeMap;
  * <p>Names and factors are stored in descending-factor order, with the unique factor one last. The shared rule lives in
  * one table so every canonical unit literal makes the same choice.
  *
- * <p>The units are split into families so that printing never trades one system of measurement for another. Going
- * through the units from the smallest factor up, a unit joins the first family whose largest member so far divides its
- * factor, and otherwise starts a family of its own. A length with metric and imperial units thereby has one family of
- * each, and a size has a decimal and a binary one, which share the base unit. A quantity whose written unit is unknown
- * is printed in the family of the base unit; a size in that case may use either of its two.
- *
  * @author Erik Pförtner
  * @since 0.1.0
  */
@@ -67,8 +62,7 @@ final class UnitTable {
             new String[]{"PiB", "PB", "TiB", "TB", "GiB", "GB", "MiB", "MB", "KiB", "KB", "B"},
             factors(1_125_899_906_842_624L, 1_000_000_000_000_000L, 1_099_511_627_776L,
                     1_000_000_000_000L, 1_073_741_824L, 1_000_000_000L, 1_048_576L, 1_000_000L, 1_024L, 1_000L,
-                    1L),
-            true);
+                    1L));
 
     /**
      * Unit names in descending-factor order.
@@ -92,36 +86,12 @@ final class UnitTable {
     private final NavigableMap<BigInteger, List<XiniUnit>> incrementalFactors;
 
     /**
-     * The family of each unit, indexed like the names; family zero holds the smallest unit.
-     */
-    @NotNull
-    private final int[] families;
-    /**
-     * Whether the two families of this table share the base unit and a count of unknown origin may use either, which
-     * holds for sizes.
-     */
-    private final boolean sharedBase;
-
-    /**
      * Stores parallel, already sorted unit arrays.
      *
      * @param names unit names
      * @param factors positive unit factors
      */
     private UnitTable(@NotNull final String[] names, @NotNull final BigInteger[] factors) {
-        this(names, factors, false);
-    }
-
-    /**
-     * Stores parallel, already sorted unit arrays and whether the families share the base unit.
-     *
-     * @param names unit names
-     * @param factors positive unit factors
-     * @param sharedBase whether the base unit belongs to every family
-     */
-    private UnitTable(@NotNull final String[] names, @NotNull final BigInteger[] factors, final boolean sharedBase) {
-        this.families = families(factors);
-        this.sharedBase = sharedBase;
         this.names = names;
         this.factors = factors;
         this.factorsByName = new HashMap<>(names.length);
@@ -151,8 +121,6 @@ final class UnitTable {
         this.names = new String[0];
         this.factors = new BigInteger[0];
         this.factorsByName = new HashMap<>();
-        this.families = new int[0];
-        this.sharedBase = false;
         this.incrementalFactors = new TreeMap<>(Comparator.reverseOrder());
     }
 
@@ -283,8 +251,7 @@ final class UnitTable {
     }
 
     /**
-     * Finds the first and therefore largest factor that divides a count exactly, within the family of the base unit
-     * unless the families share it.
+     * Finds the first and therefore largest factor that divides a count exactly.
      *
      * @param count the count in base units
      * @return an index into the table; zero selects the largest unit
@@ -299,70 +266,12 @@ final class UnitTable {
         if (count.signum() == 0) {
             return this.factors.length - 1;
         }
-        // Without a factor-one unit there is no base family to stay in.
-        final boolean anyFamily = this.sharedBase
-                || !BigInteger.ONE.equals(this.factors[this.factors.length - 1]);
         for (int index = 0; index < this.factors.length; index++) {
-            if ((anyFamily || this.families[index] == 0) && count.remainder(this.factors[index]).signum() == 0) {
+            if (count.remainder(this.factors[index]).signum() == 0) {
                 return index;
             }
         }
         throw new IllegalStateException("unit table has no base unit");
-    }
-
-    /**
-     * Prints one amount in the largest exact unit of the family a given unit belongs to.
-     *
-     * @param count the count in base units
-     * @param unit index of the unit whose family is kept
-     * @return the amount and unit, the result of {@link #print(BigInteger)} when the unit says nothing about a family,
-     *         or {@code null} when no unit of its family divides the count
-     * @throws NullPointerException if {@code count} is {@code null}
-     */
-    @Nullable
-    String printInFamilyOf(@NotNull final BigInteger count, final int unit) {
-        Objects.requireNonNull(count, "count");
-        final boolean base = BigInteger.ONE.equals(this.factors[unit]);
-        final int family = this.families[unit];
-        if ((base && this.sharedBase) || (family == 0 && count.signum() == 0)) {
-            return this.print(count);
-        }
-        if (count.signum() == 0) {
-            return count + this.names[unit];
-        }
-        for (int index = 0; index < this.factors.length; index++) {
-            final boolean member = this.families[index] == family
-                    || (this.sharedBase && BigInteger.ONE.equals(this.factors[index]));
-            if (member && count.remainder(this.factors[index]).signum() == 0) {
-                return count.divide(this.factors[index]) + this.names[index];
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Assigns each unit of a descending factor array to its family.
-     *
-     * @param factors positive unit factors in descending order
-     * @return the family of each unit, numbered in the order the families start from the smallest factor
-     */
-    @NotNull
-    private static int[] families(@NotNull final BigInteger[] factors) {
-        final int[] result = new int[factors.length];
-        final List<BigInteger> largest = new ArrayList<>();
-        for (int index = factors.length - 1; index >= 0; index--) {
-            int family = 0;
-            while (family < largest.size() && factors[index].remainder(largest.get(family)).signum() != 0) {
-                family++;
-            }
-            if (family == largest.size()) {
-                largest.add(factors[index]);
-            } else {
-                largest.set(family, factors[index]);
-            }
-            result[index] = family;
-        }
-        return result;
     }
 
     /**
@@ -399,7 +308,7 @@ final class UnitTable {
     }
 
     /**
-     * Prints one amount in the largest exact unit that {@link #largestExact(BigInteger)} allows.
+     * Prints one amount in the largest exact unit.
      *
      * @param count the count in base units
      * @return the canonical amount and unit with no separator
@@ -411,6 +320,58 @@ final class UnitTable {
         Objects.requireNonNull(count, "count");
         final int index = largestExact(count);
         return count.divide(this.factors[index]).toString() + this.names[index];
+    }
+
+    /**
+     * Reads the unit names of a literal.
+     *
+     * @param literal a unit literal, or {@code null}
+     * @return the unit names in written order, empty when the text is no unit literal
+     */
+    @NotNull
+    static List<String> writtenUnits(@Nullable final String literal) {
+        final UnitLiteralShape shape = literal == null ? null : UnitLiteralShape.split(literal);
+        if (shape == null) {
+            return List.of();
+        }
+        final List<String> units = new ArrayList<>(shape.size());
+        for (int index = 0; index < shape.size(); index++) {
+            units.add(shape.unit(index));
+        }
+        return List.copyOf(units);
+    }
+
+    /**
+     * Prints a count in the units a literal was written with, filled from the largest down.
+     *
+     * <p>A count of zero is written in the smallest of the units.
+     *
+     * @param count the count in base units
+     * @param units unit names in descending-factor order, not empty
+     * @return the literal, or {@code null} when a unit is unknown here or the units cannot spell the count exactly
+     * @throws NullPointerException if {@code count} or {@code units} is {@code null}
+     */
+    @Nullable
+    String printIn(@NotNull final BigInteger count, @NotNull final List<String> units) {
+        Objects.requireNonNull(count, "count");
+        Objects.requireNonNull(units, "units");
+        final StringBuilder text = new StringBuilder(count.signum() < 0 ? "-" : "");
+        BigInteger remaining = count.abs();
+        for (final String unit : units) {
+            final int index = indexOf(unit);
+            if (index < 0) {
+                return null;
+            }
+            final BigInteger[] parts = remaining.divideAndRemainder(this.factors[index]);
+            if (parts[0].signum() != 0) {
+                text.append(parts[0]).append(unit);
+            }
+            remaining = parts[1];
+        }
+        if (remaining.signum() != 0) {
+            return null;
+        }
+        return count.signum() == 0 ? "0" + units.getLast() : text.toString();
     }
 
     /**
