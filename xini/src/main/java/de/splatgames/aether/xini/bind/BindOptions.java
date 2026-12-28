@@ -35,7 +35,12 @@ import java.util.Objects;
  * key fails binding instead of being passed over; {@link #ignoreUnknownKeys()} and {@link #warnUnknownKeys()} relax
  * this where a section holds keys for someone else. Withers create immutable copies, and the last of
  * {@link #strict()}, {@link #warnUnknownKeys()} and {@link #ignoreUnknownKeys()} determines unknown-key handling.
- * Codec lookup boxes primitive classes and matches an exact class without subtype search.
+ * Codec lookup boxes primitive classes and matches an exact class without subtype search. A record codec from
+ * {@link XiniCodecs#recordOf(Class)} that binds a component uses the unknown-key handling of these options.
+ *
+ * <p>Binding and the loader's schema have separate defaults on purpose: a schema allows keys it does not declare
+ * ({@code UnknownKeys.ALLOW}), because it checks a whole file shared by many readers, while binding treats an unbound
+ * key as an error, because a record states everything its section should hold.
  * <!-- @formatter:off -->
  * {@snippet lang=java id=bindLookup :
  * final XiniConfig config = Xini.parse("#xini 1\n[server]\nport = 8080\n");
@@ -406,7 +411,7 @@ public final class BindOptions {
     /**
      * Returns a bounded value-free option summary.
      *
-     * @return lookup, name policy, unknown-key policy and registered class names
+     * @return lookup, name policy, enum policy, unknown-key policy and registered class names
      */
     @NotNull
     @Override
@@ -422,7 +427,7 @@ public final class BindOptions {
         }
         classes.append(']');
         return "BindOptions[lookup=" + lookupName + ", names=" + (this.relaxedNames ? "relaxed" : "exact")
-                + (this.relaxedEnums ? ", enums=relaxed" : "")
+                + ", enums=" + (this.relaxedEnums ? "relaxed" : "exact")
                 + ", unknownKeys=" + this.unknown.text + ", codecs=" + classes + ']';
     }
 

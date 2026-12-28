@@ -580,7 +580,9 @@ change what is marked experimental; each such change is listed here with the ste
   Server.class)` fails on a typo such as `prot = 2` next to `port` instead of binding without a word. `tryBind`
   returns the same error with the rest of the result. Where extra keys are intended, bind with
   `BindOptions.defaults().ignoreUnknownKeys()`, or with the new `warnUnknownKeys()` to keep them as warnings in the
-  result of `tryBind`. `BindOptions.defaults().isStrict()` is now `true`.
+  result of `tryBind`. `BindOptions.defaults().isStrict()` is now `true`. A record codec from `XiniCodecs.recordOf`
+  follows the unknown-key option of the bind it runs in, and `get` or `find` with a record class, which take no
+  options, report unknown keys as errors too. `BindOptions.toString()` names the enum option.
 - A missing input ends every command with status 3, where `check` and `export` ended with 2. A directory without a file
   to format ends `format` with status 2, as it already ended `check`.
 - A quantity or size is shown in the unit it was written or created with while that unit divides the count:

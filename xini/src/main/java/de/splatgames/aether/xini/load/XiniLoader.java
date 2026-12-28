@@ -832,7 +832,9 @@ public interface XiniLoader {
         /**
          * Selects how an installed schema treats keys it does not declare.
          *
-         * <p>The default is {@link UnknownKeys#ALLOW}. This option has no effect until a schema is installed.
+         * <p>The default is {@link UnknownKeys#ALLOW}. This option has no effect until a schema is installed. Record
+         * binding has its own, stricter default: a key that no record component binds is the error {@code XINI5053}
+         * unless {@link de.splatgames.aether.xini.bind.BindOptions} relax it.
          *
          * @param handling unknown-key policy
          * @return this builder

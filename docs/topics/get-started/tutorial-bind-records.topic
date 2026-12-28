@@ -26,7 +26,8 @@
                 <code-block lang="java" src="regions/tutorialServer.java"/>
             </step>
             <step>
-                <p>Add the method. It loads the file with the <tooltip term="loader">loader</tooltip> of part 5 and binds the section by its <tooltip term="path">path</tooltip>. The record leaves out <code>motd</code>, <code>timeout</code>, <code>max_upload</code> and <code>[server.limits]</code>, so the method passes <code>ignoreUnknownKeys()</code> to say that on purpose.</p>
+                <p>Add the method. It loads the file with the <tooltip term="loader">loader</tooltip> of part 5 and binds the section by its <tooltip term="path">path</tooltip>. The record leaves out <code>motd</code>, <code>timeout</code>, <code>max_upload</code> and <code>[server.limits]</code>, so the method passes <code>ignoreUnknownKeys()</code> to say that on purpose. <code>BindOptions</code> needs one more import at the top of the file.</p>
+                <code-block lang="java" src="regions/tutorialPart6Import.java"/>
                 <code-block lang="java" src="regions/tutorialPart6.java"/>
             </step>
             <step>

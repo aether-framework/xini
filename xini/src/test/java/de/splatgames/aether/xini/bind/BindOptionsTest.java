@@ -50,7 +50,7 @@ class BindOptionsTest {
                 () -> assertThat(defaults.ignoresUnknownKeys()).isFalse(),
                 () -> assertThat(defaults.codec(String.class)).isNull(),
                 () -> assertThat(defaults.toString()).isEqualTo(
-                        "BindOptions[lookup=public, names=relaxed, unknownKeys=error, codecs=[]]"));
+                        "BindOptions[lookup=public, names=relaxed, enums=exact, unknownKeys=error, codecs=[]]"));
     }
 
     @Test

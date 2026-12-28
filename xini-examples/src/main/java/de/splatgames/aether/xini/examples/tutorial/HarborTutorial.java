@@ -19,7 +19,11 @@ package de.splatgames.aether.xini.examples.tutorial;
 import de.splatgames.aether.xini.Xini;
 import de.splatgames.aether.xini.XiniConfig;
 import de.splatgames.aether.xini.XiniSection;
+// @formatter:off
+// @start region="tutorialPart6Import"
 import de.splatgames.aether.xini.bind.BindOptions;
+// @end
+// @formatter:on
 import org.jetbrains.annotations.NotNull;
 
 import java.nio.file.Path;
