@@ -714,7 +714,7 @@ final class ScriptSites {
             builtIn = null;
         } else {
             builtIn = owner ? PreludeNames.typeBeforeModule(this.scopes, this.file, name,
-                    ModuleName.check(name) == null ? ModuleName.of(name) : null)
+                    ModuleName.lookup(name))
                     : PreludeNames.typeOf(this.scopes, this.file, name);
         }
         if (builtIn != null) {
@@ -724,11 +724,12 @@ final class ScriptSites {
             }
             return true;
         }
-        if (prelude || !qualifier.isEmpty() && ModuleName.check(module) != null) {
+        final ModuleName named = qualifier.isEmpty() ? null : ModuleName.lookup(module);
+        if (prelude || !qualifier.isEmpty() && named == null) {
             return false;
         }
-        final XiniSymbol.Item item = qualifier.isEmpty() ? this.localType(name, rebound)
-                : this.exported(ModuleName.of(module), name, XiniNamespace.TYPE, true);
+        final XiniSymbol.Item item = named == null ? this.localType(name, rebound)
+                : this.exported(named, name, XiniNamespace.TYPE, true);
         final Span alias = qualifier.isEmpty() ? this.alias(name, XiniNamespace.TYPE) : null;
         if (item != null) {
             this.add(new Site.ItemUse(item, alias, token.span(), this.file));
@@ -780,10 +781,11 @@ final class ScriptSites {
                         @NotNull final XiniNamespace namespace) {
         final String module = moduleName(qualifier);
         final SyntaxToken first = names.isEmpty() ? null : names.getFirst();
-        if (first == null || !first.kind().equals(XiniKind.IDENT.kind()) || ModuleName.check(module) != null) {
+        final ModuleName named = ModuleName.lookup(module);
+        if (first == null || !first.kind().equals(XiniKind.IDENT.kind()) || named == null) {
             return;
         }
-        final XiniSymbol.Item item = this.hidden(ModuleName.of(module), ScriptIdentifiers.normalize(first.text()),
+        final XiniSymbol.Item item = this.hidden(named, ScriptIdentifiers.normalize(first.text()),
                 namespace);
         if (item == null) {
             return;
@@ -1593,7 +1595,8 @@ final class ScriptSites {
     @Nullable
     private ResourceId module(@NotNull final List<SyntaxToken> parts) {
         final String module = moduleName(parts);
-        return ModuleName.check(module) != null ? null : this.scopes.module(this.file, ModuleName.of(module));
+        final ModuleName named = ModuleName.lookup(module);
+        return named == null ? null : this.scopes.module(this.file, named);
     }
 
     /**
@@ -1977,8 +1980,8 @@ final class ScriptSites {
             final String module = moduleName(written.module());
             if (!written.qualified()) {
                 named = this.localType(name, false);
-            } else if (!written.module().isEmpty() && ModuleName.check(module) == null) {
-                named = this.exported(ModuleName.of(module), name, XiniNamespace.TYPE, true);
+            } else if (!written.module().isEmpty() && ModuleName.lookup(module) instanceof final ModuleName qualified) {
+                named = this.exported(qualified, name, XiniNamespace.TYPE, true);
             }
         }
         this.use(named != null && named.kind() == ItemKind.TYPE_ALIAS ? named : item, span);

@@ -18,12 +18,14 @@ package de.splatgames.aether.xini.model.load;
 
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.xini.model.load.internal.PrefixedRequest;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Describes one include directive processed by a load graph.
@@ -432,6 +434,66 @@ public final class IncludeEdgeInfo {
         /**
          * The target starts with the reserved prefix {@code xini:}; reported as {@code XINI1417}.
          */
-        RESERVED_SCHEME
+        RESERVED_SCHEME,
+        /**
+         * The target is a module of the standard library that failed its integrity check; reported as
+         * {@code XINI1421}.
+         *
+         * @since 0.2.0
+         */
+        LIBRARY_DAMAGED,
+        /**
+         * The target names no module of the standard library; reported as {@code XINI1418}.
+         *
+         * @since 0.2.0
+         */
+        UNKNOWN_LIBRARY_MODULE,
+        /**
+         * The target starts with {@code xini} in some case and is not a request for a module; reported as
+         * {@code XINI1420}.
+         *
+         * @since 0.2.0
+         */
+        MALFORMED_LIBRARY_REQUEST,
+        /**
+         * The target starts with a prefix that no host registered; reported as {@code XINI1419}.
+         *
+         * @since 0.2.0
+         */
+        UNKNOWN_PREFIX;
+
+        /**
+         * Reports whether a file at version 1.1 reads a written path as a prefixed request.
+         *
+         * @param written decoded path as written
+         * @return {@code true} when the path starts with a prefix
+         * @throws NullPointerException if {@code written} is {@code null}
+         * @since 0.2.0
+         */
+        @ApiStatus.Internal
+        @Contract(pure = true)
+        public static boolean isPrefixed(@NotNull final String written) {
+            return PrefixedRequest.classify(written, Set.of()) != null;
+        }
+
+        /**
+         * Returns why a file at version 1.1 refuses a prefixed request before anything is resolved.
+         *
+         * @param written decoded path as written
+         * @return the failure, or {@code null} when the path has no prefix or the request is accepted
+         * @throws NullPointerException if {@code written} is {@code null}
+         * @since 0.2.0
+         */
+        @ApiStatus.Internal
+        @Nullable
+        @Contract(pure = true)
+        public static Failure ofPrefixed(@NotNull final String written) {
+            return switch (PrefixedRequest.classify(written, Set.of())) {
+                case final PrefixedRequest.UnknownModule unknown -> UNKNOWN_LIBRARY_MODULE;
+                case final PrefixedRequest.Malformed malformed -> MALFORMED_LIBRARY_REQUEST;
+                case final PrefixedRequest.UnknownPrefix unknown -> UNKNOWN_PREFIX;
+                case null, default -> null;
+            };
+        }
     }
 }

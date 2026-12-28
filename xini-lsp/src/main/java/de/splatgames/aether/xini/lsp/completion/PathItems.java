@@ -277,9 +277,10 @@ final class PathItems {
             return;
         }
         final ScriptItems own = at.own(XiniScriptQueries.SCRIPT_ITEMS);
-        final ResourceId module = ModuleName.check(path) != null ? null
+        final ModuleName named = ModuleName.lookup(path);
+        final ResourceId module = named == null ? null
                 : at.load().evaluator().get(XiniScriptQueries.SCOPES, at.load().key())
-                        .module(at.file().resource(), ModuleName.of(path));
+                        .module(at.file().resource(), named);
         if (module == null) {
             return;
         }

@@ -19,12 +19,23 @@ import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import org.jetbrains.annotations.NotNull;
+import de.splatgames.aether.nodes.pipeline.query.QueryEvaluator;
+import de.splatgames.aether.nodes.source.resource.ResourceLookup;
+import de.splatgames.aether.nodes.source.resource.ResourceResolver;
+import de.splatgames.aether.nodes.source.resource.ResourceSnapshot;
+import de.splatgames.aether.xini.model.load.LoadLimits;
+import de.splatgames.aether.xini.model.load.XiniLoadOptions;
+import de.splatgames.aether.xini.model.load.XiniResolvers;
+import de.splatgames.aether.xini.model.query.LoadKey;
+import de.splatgames.aether.xini.model.source.OriginKind;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.Map;
+import java.util.Objects;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -58,6 +69,31 @@ class PlanDocumentTest {
                 () -> assertThat(result.isSuccess()).isTrue(),
                 () -> assertThat(state.store().bytes(state.path(plan.root().resource()))).containsExactly(
                         "#xini 1\n; c\nk = 2\n".getBytes(StandardCharsets.UTF_8)));
+    }
+
+    @Test
+    @DisplayName("a module of the standard library is refused as part of XINI")
+    void refusesALibraryModule() {
+        final ResourceResolver resolver = XiniResolvers.memory(Map.of("app.xini",
+                "#xini 1.1\n#include 'xini:units'\n".getBytes(StandardCharsets.UTF_8)),
+                XiniResolvers.decoder(StandardCharsets.UTF_8, LoadLimits.MAX_FILE_BYTES_CEILING));
+        final ResourceSnapshot resources = XiniResolvers.snapshot(resolver);
+        final LoadKey load = LoadKey.of(((ResourceLookup.Found) resources.resolve("app.xini", null)).resource());
+        final QueryEvaluator evaluator = QueryEvaluator.builder()
+                .input(XiniModelQueries.LOAD_OPTIONS, load, XiniLoadOptions.of(resources))
+                .build();
+        final XiniDocument module = evaluator.get(XiniModelQueries.SOURCE_GRAPH, load)
+                .documents().stream()
+                .filter(document -> Objects.requireNonNull(document.image()).origin() == OriginKind.LIBRARY)
+                .findFirst().orElseThrow();
+
+        final SavePlan plan = XiniStore.builder().paths(resource -> Path.of("units.xini")).build()
+                .planDocument(evaluator, load,
+                module.withText(module.text() + "; c\n", Cancellation.NONE), Cancellation.NONE);
+
+        assertThat(plan.hasErrors()).isTrue();
+        assertThat(plan.diagnostics()).anySatisfy(diagnostic -> assertThat(diagnostic.toString())
+                .contains("standard library"));
     }
 
     @Test

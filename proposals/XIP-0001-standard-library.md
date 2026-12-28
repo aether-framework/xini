@@ -1048,7 +1048,7 @@ request keeps the rules of 0.1.0. The cases:
 |---|---|
 | `xini:units` | the library module `units` |
 | `xini:unit` | `XINI1418` unknown library module, help "did you mean `xini:units`?" |
-| `xini:types/network/port`, `xini:prelude/core/display` | `XINI1420`, with the help "include the module: `xini:types`"; a part is not addressable |
+| `xini:types/network/port`, `xini:prelude/core/display` | `XINI1420`; a part is not addressable. The help is "include the module: `xini:types`", for a part of an always loaded module "`xini:prelude` is always loaded; remove the include" |
 | `xini:prelude`, `xini:clock`, `xini:random`, `xini:env` | the warning `XINI1422`; the include does nothing, because the module is always loaded |
 | `XINI:units`, `Xini:units`, `xini:units.xini`, `xini:/units`, `xini:units/x`, `xini:` | `XINI1420` malformed library request |
 | `acme:db/base.xini`, with `acme` registered | the file `db/base.xini` below the root registered for `acme` |
@@ -1096,16 +1096,17 @@ request keeps the rules of 0.1.0. The cases:
   hash check included. The supply-chain guarantee is the XINI jar itself, verified as any dependency is.
 - **No host control.** A host cannot register the prefix `xini` (the Java API refuses it), nor change, shadow or add
   library modules. No method enables, disables or replaces the library.
-- **Budgets.** A library module is parsed per load like other files and counted against the include budgets of the load
-  (depth, files, requests, bytes) as one file with the bytes of all its parts. The included modules of 0.2.0 total less
-  than 16 KiB. The intrinsic modules are the exception: they are parsed once per JVM, are part of no load's include
-  graph and count against no budget (see The prelude module).
+- **Budgets.** A library module is parsed per load like other files, but it counts toward no load limit of the host:
+  neither the number of files nor the bytes of one file or of the load. Its text is fixed, compiled into XINI and
+  small; the included modules of 0.2.0 total less than 16 KiB. The include directive that names it counts like any
+  other toward the include depth and the number of include requests. The intrinsic modules are parsed once per JVM,
+  are part of no load's include graph and count against no budget (see The prelude module).
 - **Origin.** A library module has the origin `OriginKind.LIBRARY`. It is never a write target and is never saved. The
   audit lists an included library module once among `XiniAudit.files()`: `name()` is its identity, `path()` is `null`,
-  `contentHash()` is the SHA-256 hash of its text, or for a module of several parts the hash of one line
-  `<part> <SHA-256 of its text in hexadecimal>` per part in reading order, each ended by U+000A; `module()` is its
-  module name or `null` for a preset. The intrinsic modules are not listed: they are part of XINI, like the type table,
-  and listing them would change the audit of every 0.1.0 file.
+  `contentHash()` is the SHA-256 hash of the text that was parsed: a module of several parts is read as one text, its
+  parts joined in reading order, the header lines of every part after the first left out and an empty line between
+  two parts; `module()` is its module name or `null` for a preset. The intrinsic modules are not listed: they are
+  part of XINI, like the type table, and listing them would change the audit of every 0.1.0 file.
 - **Module texts include only the library.** A library module includes other modules with `xini:` requests only. A
   build test parses every module and fails on any other request; because the texts are compiled constants checked
   by their hash, no load can meet a library module that breaks the rule, and the condition has no diagnostic.
@@ -1336,11 +1337,13 @@ A library module is a file. Its scripts follow the rules of every file, and the 
 - A module that defines functions (`xini:temperature`, `xini:checks`) requests `#scripts allow` in its header, as any
   file must. Its effective mode is that request capped by the host's ceiling: the ceiling of `scripts(...)` for the
   load, lowered by `scriptsForModule("xini.checks", ...)` for the module's name. `scriptsBelow(Path, ...)` does not
-  reach it, because it has no file-system path. A silent host grants `deny`.
+  reach it, because it has no file-system path. A silent host grants `deny`. A warning about the script mode of a
+  library module (`XINI0241`, `XINI2015`) is not reported: the user cannot act on it, and its place is a text the
+  user does not have. A call into the module stays the error below.
 - A library function runs only when a script calls it, and a script runs only in a file whose effective mode is
-  `allow`. A call into a library module whose effective mode is below `allow` is the existing load error `XINI2504`,
-  which shows the host grant that denies it. So a library function runs only when the calling file requested
-  `allow`, the host granted it, and the host also granted `allow` to the library module.
+  `allow`. A call into a library module whose effective mode is below `allow` is the existing load error `XINI2204`,
+  whose note says that scripts are not enabled in the module. So a library function runs only when the calling
+  file requested `allow`, the host granted it, and the host also granted `allow` to the library module.
 - A call is charged to the budget of the evaluation that made it, under the limits the host set, like every script.
 - A library module contains no form that runs at load: no computed value, no `check`, no `const` item, no `mut fn`,
   no `extern` item. A build test parses every module and fails on any of these forms.
@@ -1699,10 +1702,10 @@ gives to their topic.
 | `XINI1144` | types | facet checks of this load exceeded their fixed budget of 16777216 steps | "check fewer or shorter values against `glob` facets" |
 | `XINI1417` | includes | the include prefix `xini:` is reserved for the XINI standard library | at version 1.0 in 0.2.0, also "the standard library needs `#xini 1.1`" |
 | `XINI1418` | includes | unknown standard library module `xini:{id}` | "did you mean `xini:{close}`?" when one is close |
-| `XINI1419` | includes | unknown include prefix `{prefix}:` | "a host registers prefixes with `XiniLoader.Builder.includePrefix`"; the case and URL helps of the request table |
-| `XINI1420` | includes | malformed standard library request `{text}` | "write `xini:` and a module id in lower case, without an extension"; for a part: "include the module: `xini:{id}`" |
+| `XINI1419` | includes | unknown include prefix `{prefix}:` | "an include names a relative path, or `xini:` and a module of the standard library", and once hosts can register prefixes a pointer to `includePrefix`; the case and URL helps of the request table |
+| `XINI1420` | includes | malformed standard library request `{text}` | "write `xini:` and a module id in lower case, without an extension"; for a part: "include the module: `xini:{id}`", or "`xini:{id}` is always loaded; remove the include" |
 | `XINI1421` | includes | standard library module `xini:{id}` failed its integrity check | "the XINI jar is damaged; replace it" |
-| `XINI1422` | includes | `xini:{id}` is always loaded; the include does nothing (lint `prelude-include`, warning) | "remove the include"; for a capability module: "declare `extern {id}` instead" |
+| `XINI1422` | includes | `xini:{id}` is always loaded; the include does nothing (lint `prelude-include`, warning) | for the prelude: "the prelude is always visible; remove the include"; for a capability module: "remove the include; declare `extern {id}` instead" |
 | `XINI2814` | script lints | `{name}` hides the check function `xini.prelude::{name}` (lint `shadowed-check`, warning) | "rename it, or call `xini.prelude::{name}` where the check is meant" |
 | `XINI3029` | execution | computed value of `{path}` does not satisfy `{facet}` of `{type}` (masked for a `secret` key as `XINI1143`) | the facet as declared |
 | `XINI7160` | command line | `{file}` has errors and was not migrated | "run `xini check {file}`" |
@@ -1884,7 +1887,7 @@ named above.
   library without exception. Library modules request `allow` in their own header, and the host's ceiling applies to
   them as to every file. A library function runs only as the callee of a script in a file that requested `allow` and
   that the host granted, and only when the host's ceiling also leaves the library module at `allow`; otherwise the
-  call is `XINI2504`. Data parts and facets work in every mode, because they are not scripts.
+  call is `XINI2204`. Data parts and facets work in every mode, because they are not scripts.
 - **Supply chain.** The parts of library modules are string constants compiled into `xini-model`, checked against
   compiled SHA-256 hashes before the first parse; a mismatch fails the load (`XINI1421`) and nothing else is tried. No
   resource lookup, no class loader and no host resolver is involved, so no same-named resource on the class path is ever
@@ -1896,10 +1899,11 @@ named above.
   library function is a script that reads a secret, so the rules of 0.1.0 apply: it is declared `secret`, and its
   result and diagnostics are masked. A facet failure on a `secret` key (`XINI1143`, `XINI3029`) names only the path
   and the type: not the value, its length, the failed facet or any part of its shape.
-- **Limits.** Library modules count against the include budgets of the load. Facet checks have fixed bounds: a `glob`
-  pattern has at most 256 Unicode scalar values, a value matched against it at most 4,096, a `one_of` at most 256
-  elements, and all facet checks of one load share a fixed budget of 16,777,216 steps (`XINI1144`). A load with the
-  library cannot exceed the limits that bound a load without it, plus that fixed facet budget.
+- **Limits.** Library modules are fixed texts of XINI and count toward no load limit of the host. Facet checks have
+  fixed bounds: a `glob` pattern has at most 256 Unicode scalar values, a value matched against it at most 4,096, a
+  `one_of` at most 256 elements, and all facet checks of one load share a fixed budget of 16,777,216 steps (`XINI1144`).
+  A load with the library exceeds the limits that bound a load without it by at most the fixed library texts and that
+  facet budget.
 - **Own names give no rights.** A file that hides `assert` or any other function runs its own code under its own grant,
   which it could do before under another name. The risk is a reader who trusts a familiar name, so the four check
   functions are never hidden without a warning. A secret stays a secret: the taint of a script follows what it reads and
@@ -2005,7 +2009,7 @@ New groups under `xini-conformance`. Each case names its expectation.
 | `stdlib/types/percent` | `100pct` loads; `101pct` fails; `xini.units::Ratio` takes `150pct` |
 | `stdlib/checks/deny-file` | a `deny` file names `xini.types::Port` and loads; its `check` with a library call does not run (`XINI2015`) |
 | `stdlib/checks/allow-file` | host ceiling `allow`: `distinct_ports([8080, 8080])` fails the check with "port 8080 occurs more than once" (`XINI3022`) |
-| `stdlib/checks/host-lowers-library` | host ceiling `allow` and `scriptsForModule("xini.checks", DENY)`: the call is `XINI2504` |
+| `stdlib/checks/host-lowers-library` | host ceiling `allow` and `scriptsForModule("xini.checks", DENY)`: the call is `XINI2204` |
 | `stdlib/presets/override` | the example of the preset section: `9090`, `127.0.0.1`, `DEBUG` |
 | `stdlib/presets/override-typed` | `port = 0` over the preset is `XINI1143`; `port: u16 = 9090` is `XINI1108` with the help naming `xini.types::Port` |
 | `header/prefix/request-table` | every row of the request table, under `#include` and `#include?` |

@@ -210,11 +210,12 @@ final class PrivateActions {
         }
         final String name = argument(formatted, "name");
         final String module = argument(formatted, "module");
-        if (name == null || module == null || ModuleName.check(module) != null) {
+        final ModuleName named = module == null ? null : ModuleName.lookup(module);
+        if (name == null || named == null) {
             return null;
         }
         final List<XiniNamespace> namespaces = item ? namespaces(context, load, diagnostic) : List.of();
-        final List<ResourceId> files = moduleFiles(load, ModuleName.of(module));
+        final List<ResourceId> files = moduleFiles(load, named);
         for (final ResourceId file : files) {
             load.cancellation().checkCancelled();
             final XiniDocument document = load.graph().find(file);

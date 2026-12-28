@@ -112,11 +112,12 @@ final class ModuleFunctions {
             final Diagnostic diagnostic = shown.diagnostic();
             final Matcher message = MESSAGE.matcher(diagnostic.message().toPlainString());
             if (!NAME_NOT_FOUND.equals(String.valueOf(diagnostic.code())) || !message.find()
-                    || ModuleName.check(message.group(2)) != null
+                    || ModuleName.lookup(message.group(2)) == null
                     || offered.contains(message.group(2) + "::" + message.group(1))) {
                 continue;
             }
-            final XiniDocument target = target(context, proof, ModuleName.of(message.group(2)));
+            final XiniDocument target = target(context, proof,
+                    Objects.requireNonNull(ModuleName.lookup(message.group(2))));
             if (target == null || target.unit().resource() == null) {
                 continue;
             }

@@ -109,7 +109,7 @@ public final class PackageGraphs {
                 edges(
                         edge(".", "load", "source", "header", "condition", "path", "type", "value", "modifier",
                                 "diagnostic", "library"),
-                        edge("load", "source", "header", "condition", "path"),
+                        edge("load", "source", "header", "condition", "path", "library"),
                         edge("modifier", "value", "type", "path", "header"),
                         edge("value", "type", "path"), edge("header", "path"),
                         edge("condition", "diagnostic"), edge("type", "diagnostic"),

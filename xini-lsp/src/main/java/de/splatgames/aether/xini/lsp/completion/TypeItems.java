@@ -108,10 +108,10 @@ final class TypeItems {
                 if (ranked) {
                     builtIn(caret, Set.of(), items);
                 }
-            } else if (at != null && ModuleName.check(caret.module()) == null) {
+            } else if (at != null && ModuleName.lookup(caret.module()) instanceof final ModuleName qualified) {
                 for (final ResourceId file : at.load().evaluator()
                         .get(XiniModelQueries.MODULE_TABLE, at.load().key())
-                        .filesOf(ModuleName.of(caret.module()))) {
+                        .filesOf(qualified)) {
                     if (!file.equals(at.file().resource()) && at.load().graph().sees(at.file().resource(), file)) {
                         exported(at, file, "", items);
                     }
@@ -175,8 +175,9 @@ final class TypeItems {
         final String module = meaning.module();
         ResourceId file = at.file().resource();
         if (module != null) {
-            file = ModuleName.check(module) != null ? null : declaring(at, at.load().evaluator()
-                    .get(XiniModelQueries.MODULE_TABLE, at.load().key()), ModuleName.of(module), meaning.name());
+            final ModuleName named = ModuleName.lookup(module);
+            file = named == null ? null : declaring(at, at.load().evaluator()
+                    .get(XiniModelQueries.MODULE_TABLE, at.load().key()), named, meaning.name());
             if (file == null || !at.load().graph().sees(at.file().resource(), file)) {
                 return List.of();
             }
@@ -238,8 +239,9 @@ final class TypeItems {
                 }
                 continue;
             }
+            final ModuleName named = module == null ? null : ModuleName.lookup(module);
             final ResourceId file = module == null ? at.file().resource()
-                    : declaring(at, modules, ModuleName.of(module), name);
+                    : named == null ? null : declaring(at, modules, named, name);
             final Type type = file == null ? null : types(at, file).get(name);
             if (type != null) {
                 items.add(type.item(entry.getKey(), file, module == null ? "" : ItemTexts.in(file)));

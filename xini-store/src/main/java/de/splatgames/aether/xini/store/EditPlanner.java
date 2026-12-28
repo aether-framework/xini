@@ -2089,7 +2089,8 @@ public final class EditPlanner {
         }
         final XiniFileImage image = this.image(resource);
         final XiniWritability measured;
-        if (image.origin() == OriginKind.CLASSPATH || image.origin() == OriginKind.HOST) {
+        if (image.origin() == OriginKind.CLASSPATH || image.origin() == OriginKind.HOST
+                || image.origin() == OriginKind.LIBRARY) {
             measured = XiniWritability.SOURCE_IS_RESOURCE;
         } else if (!image.isReproducible()) {
             measured = XiniWritability.SOURCE_NOT_REPRODUCIBLE;

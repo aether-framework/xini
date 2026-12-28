@@ -44,6 +44,7 @@ import de.splatgames.aether.xini.model.load.XiniLoadOptions;
 import de.splatgames.aether.xini.model.load.XiniSourceGraph;
 import de.splatgames.aether.xini.model.source.FileRead;
 import de.splatgames.aether.xini.model.source.XiniFileImage;
+import de.splatgames.aether.xini.model.library.LibraryModules;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Blocking;
 import org.jetbrains.annotations.NotNull;
@@ -113,10 +114,20 @@ public final class GraphLoad {
         cancellation.checkCancelled();
 
         final LoadLimits limits = options.limits();
+        // the modules of the standard library count toward no limit of the host, so the map gets room for all of them
+        int libraryTotal = 0;
+        int libraryLongest = 0;
+        for (final String module : LibraryModules.includable()) {
+            final int length = LibraryModules.text(module).length();
+            libraryTotal += length;
+            libraryLongest = Math.max(libraryLongest, length);
+        }
+        final long hostTotal = Math.max(limits.maxTotalBytes(), limits.maxFileBytes());
         final SourceLimits sourceLimits = SourceLimits.defaults()
-                .withMaxUnits(limits.maxFiles())
-                .withMaxUnitLength(limits.maxFileBytes())
-                .withMaxTotalLength(Math.max(limits.maxTotalBytes(), limits.maxFileBytes()))
+                .withMaxUnits((int) Math.min(Integer.MAX_VALUE,
+                        (long) limits.maxFiles() + LibraryModules.includable().size()))
+                .withMaxUnitLength(Math.max(limits.maxFileBytes(), libraryLongest))
+                .withMaxTotalLength(hostTotal + Math.min(libraryTotal, Long.MAX_VALUE - hostTotal))
                 .withMaxIncludeDepth(Math.max(1, limits.maxIncludeDepth()));
         final SourceMap sources = SourceMap.create(sourceLimits);
         final SourceUnit rootUnit = sources.addRoot(root.text(), root.resource());
@@ -297,7 +308,10 @@ public final class GraphLoad {
                     throw new IllegalStateException("a load failure has no canonical target");
                 }
                 final LoadGate.Refusal refusal = gate.refusal(target);
-                if (refusal == LoadGate.Refusal.FILES) {
+                if (gate.isDamaged(target)) {
+                    converted = IncludeEdgeInfo.Failure.LIBRARY_DAMAGED;
+                    factCode = null;
+                } else if (refusal == LoadGate.Refusal.FILES) {
                     converted = IncludeEdgeInfo.Failure.TOO_MANY_FILES;
                     factCode = null;
                 } else if (refusal == LoadGate.Refusal.TOTAL) {

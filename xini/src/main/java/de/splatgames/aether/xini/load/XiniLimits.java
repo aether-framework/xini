@@ -45,6 +45,10 @@ import java.util.Objects;
  * }
  * <!-- @formatter:on -->
  *
+ * <p>The modules of the standard library that a file includes with {@code xini:} count toward neither
+ * {@link #maxFiles()} nor a byte limit: their text is fixed and part of XINI. Their include directives count toward
+ * the include depth and the number of include requests like any other.
+ *
  * <h2>Thread safety</h2>
  * Instances are immutable and thread-safe. The two presets are shared immutable instances; every {@code with} method
  * returns a new value, even when the selected limit already has that value.

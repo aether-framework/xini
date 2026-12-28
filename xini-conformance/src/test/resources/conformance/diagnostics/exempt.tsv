@@ -10,6 +10,7 @@ XINI0226	none	the feature table of this release is empty, so no feature is withd
 XINI0227	none	the feature table of this release is empty, so no feature is stable after a lifecycle; xini-syntax FeatureLinesTest#runningLineReports raises it against the test table
 XINI0228	none	no construct of this release depends on an unfinished feature, so no form can be used without one
 XINI1413	none	needs a file system that ignores case; on a case-sensitive one the include is not found and XINI1403 is raised
+XINI1421	none	the compiled texts of the standard library carry their own hashes; only a damaged XINI jar fails the check, which LibraryModulesTest in xini-model proves on altered parts
 XINI2511	none	lint undeclared-key-read is allowed by default and a host can set the level of the documentation lints only
 XINI3014	none	no script function writes output and nothing charges the output limit, so no script reaches it
 XINI3016	none	cancellation comes from another thread of the host while a script runs, which no file can request

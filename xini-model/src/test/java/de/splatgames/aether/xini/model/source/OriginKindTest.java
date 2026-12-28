@@ -31,9 +31,10 @@ class OriginKindTest {
 
     @Test
     @DisplayName("origin kinds have their frozen order")
-    void declaresFourKindsInOrder() {
+    void declaresFiveKindsInOrder() {
         assertThat(OriginKind.values()).containsExactly(
-                OriginKind.FILE, OriginKind.CLASSPATH, OriginKind.MEMORY, OriginKind.HOST);
+                OriginKind.FILE, OriginKind.CLASSPATH, OriginKind.MEMORY, OriginKind.HOST,
+                OriginKind.LIBRARY);
     }
 
     @Test
@@ -42,6 +43,7 @@ class OriginKindTest {
         assertThat(OriginKind.FILE.hasRawBytes()).isTrue();
         assertThat(OriginKind.CLASSPATH.hasRawBytes()).isTrue();
         assertThat(OriginKind.MEMORY.hasRawBytes()).isTrue();
+        assertThat(OriginKind.LIBRARY.hasRawBytes()).isTrue();
         assertThat(OriginKind.HOST.hasRawBytes()).isFalse();
     }
 }

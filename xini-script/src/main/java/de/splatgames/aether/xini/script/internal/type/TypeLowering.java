@@ -317,14 +317,14 @@ final class TypeLowering {
                 this.wrongArguments(view.syntax().span(), name, 0, arguments.size());
                 return CheckType.ERROR;
             }
-            if (ModuleName.check(moduleText) != null || ScriptModuleNames.isReserved(moduleText)) {
+            final ModuleName module = ScriptModuleNames.isReserved(moduleText) ? null : ModuleName.lookup(moduleText);
+            if (module == null) {
                 final Span written = qualifier.getFirst().span().cover(qualifier.getLast().span());
                 this.moduleNotVisible(written, written, moduleText, null);
                 return CheckType.ERROR;
             }
             return this.resolved(view, name,
-                    this.scopes.resolveQualified(this.file, ModuleName.of(moduleText), name, XiniNamespace.TYPE),
-                    ModuleName.of(moduleText));
+                    this.scopes.resolveQualified(this.file, module, name, XiniNamespace.TYPE), module);
         }
         final String builtIn = PreludeNames.typeOf(this.scopes, this.file, name);
         if (builtIn != null) {

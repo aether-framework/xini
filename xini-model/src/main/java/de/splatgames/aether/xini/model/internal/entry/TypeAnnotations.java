@@ -810,7 +810,7 @@ public final class TypeAnnotations {
         final String moduleText = Objects.requireNonNull(reference.module(), "module");
         final String displayed = moduleText + "::" + reference.name();
         final String name = Normalizer.normalize(reference.name(), Normalizer.Form.NFC);
-        final ModuleName moduleName = ModuleName.check(moduleText) == null ? ModuleName.of(moduleText) : null;
+        final ModuleName moduleName = ModuleName.lookup(moduleText);
         final NameableQuantities.Lookup lookup = moduleName == null ? NameableQuantities.Lookup.NoModule.INSTANCE
                 : quantities.qualified(moduleName, name);
         if (lookup instanceof final NameableQuantities.Lookup.Found found) {
