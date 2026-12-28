@@ -45,11 +45,12 @@ class BindOptionsTest {
                 () -> assertThat(defaults.lookup().lookupClass()).isEqualTo(publicLookup.lookupClass()),
                 () -> assertThat(defaults.lookup().lookupModes()).isEqualTo(publicLookup.lookupModes()),
                 () -> assertThat(defaults.relaxedNames()).isTrue(),
-                () -> assertThat(defaults.isStrict()).isFalse(),
+                () -> assertThat(defaults.isStrict()).isTrue(),
+                () -> assertThat(defaults.warnsUnknownKeys()).isFalse(),
                 () -> assertThat(defaults.ignoresUnknownKeys()).isFalse(),
                 () -> assertThat(defaults.codec(String.class)).isNull(),
                 () -> assertThat(defaults.toString()).isEqualTo(
-                        "BindOptions[lookup=public, names=relaxed, unknownKeys=warn, codecs=[]]"));
+                        "BindOptions[lookup=public, names=relaxed, unknownKeys=error, codecs=[]]"));
     }
 
     @Test

@@ -281,7 +281,9 @@ class BindRegressionTest {
         final XiniSection section = Xini.parse("#xini 1\n[s]\nclass = 3\n\"$x\" = 4\n").section("s");
         assertAll(
                 () -> assertThat(section.getInt("class")).isEqualTo(3),
-                () -> assertThat(section.bind(Dollar.class)).isEqualTo(new Dollar(4)));
+                () -> assertThat(section.bind(Dollar.class, BindOptions.defaults().ignoreUnknownKeys()))
+                        .isEqualTo(new Dollar(4)),
+                () -> assertThat(section.tryBind(Dollar.class).codes()).containsExactly("XINI5053"));
     }
 
     @Test

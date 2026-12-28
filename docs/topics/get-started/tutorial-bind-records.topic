@@ -26,7 +26,7 @@
                 <code-block lang="java" src="regions/tutorialServer.java"/>
             </step>
             <step>
-                <p>Add the method. It loads the file with the <tooltip term="loader">loader</tooltip> of part 5 and binds the section by its <tooltip term="path">path</tooltip>.</p>
+                <p>Add the method. It loads the file with the <tooltip term="loader">loader</tooltip> of part 5 and binds the section by its <tooltip term="path">path</tooltip>. The record leaves out <code>motd</code>, <code>timeout</code>, <code>max_upload</code> and <code>[server.limits]</code>, so the method passes <code>ignoreUnknownKeys()</code> to say that on purpose.</p>
                 <code-block lang="java" src="regions/tutorialPart6.java"/>
             </step>
             <step>
@@ -43,8 +43,11 @@
         <p>The key <code>max_players</code> binds the component <code>maxPlayers</code>. The binding tries the component name as written, then its snake-case and its kebab-case spelling.</p>
         <p>A component that finds none of its spellings fails the bind with
             <a href="java-api-diagnostics.topic#XINI5051"><code>XINI5051</code></a>, and <code>bind</code> throws
-            <code>XiniBindException</code>. Rename the component or the key. The page of the code lists the other
-            binding rules.</p>
+            <code>XiniBindException</code>. Rename the component or the key.</p>
+        <p>A key that no component binds fails the bind too, with
+            <a href="java-api-diagnostics.topic#XINI5053"><code>XINI5053</code></a>, so a misspelt key such as
+            <code>max_plyers</code> does not slip through. Leave out <code>ignoreUnknownKeys()</code> once the
+            record holds every key of the section. The page of the code lists the other binding rules.</p>
     </chapter>
     <chapter title="Complete code of part 6" id="complete-code">
         <p>The complete code lets you start again from here if a step went wrong. The files of <path>config/</path> are the files of part 5. The following blocks hold the records and the method, which join the class <code>HarborTutorial</code>.</p>

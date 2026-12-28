@@ -5,7 +5,8 @@ final XiniConfig config = Xini.loader()
 final XiniQuantity respawn = config.getQuantity("gameplay.respawn");
 final XiniQuantity grace = config.getQuantity("gameplay.grace");
 final Ticks payday = config.get("gameplay.payday", Ticks.class);
-final Rules rules = config.bind("gameplay", Rules.class);
+final Rules rules = config.bind("gameplay", Rules.class,
+        BindOptions.defaults().ignoreUnknownKeys());            // delay is read below
 final XiniQuantity delay = config.lenient().getQuantity("gameplay.delay", respawn.type()); // untyped text
 final List<Object> read = List.of(
         respawn.count(),                                // 60, in base units

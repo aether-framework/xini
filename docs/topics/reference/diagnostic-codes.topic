@@ -378,7 +378,7 @@
             <tr><td><a href="java-api-diagnostics.topic" anchor="XINI5050"><code>XINI5050</code></a></td><td>Error</td><td>type that cannot be bound</td><td><a href="java-api-diagnostics.topic"/></td></tr>
             <tr><td><a href="java-api-diagnostics.topic" anchor="XINI5051"><code>XINI5051</code></a></td><td>Error</td><td>record component without a key</td><td><a href="java-api-diagnostics.topic"/></td></tr>
             <tr><td><a href="java-api-diagnostics.topic" anchor="XINI5052"><code>XINI5052</code></a></td><td>Error</td><td>two keys for one record component</td><td><a href="java-api-diagnostics.topic"/></td></tr>
-            <tr><td><a href="java-api-diagnostics.topic" anchor="XINI5053"><code>XINI5053</code></a></td><td>Warning</td><td>key that no record component binds</td><td><a href="java-api-diagnostics.topic"/></td></tr>
+            <tr><td><a href="java-api-diagnostics.topic" anchor="XINI5053"><code>XINI5053</code></a></td><td>Error</td><td>key that no record component binds</td><td><a href="java-api-diagnostics.topic"/></td></tr>
             <tr><td><a href="java-api-diagnostics.topic" anchor="XINI5054"><code>XINI5054</code></a></td><td>Error</td><td>component type without a codec</td><td><a href="java-api-diagnostics.topic"/></td></tr>
             <tr><td><a href="java-api-diagnostics.topic" anchor="XINI5055"><code>XINI5055</code></a></td><td>Error</td><td>value a codec or record constructor rejected</td><td><a href="java-api-diagnostics.topic"/></td></tr>
             <tr><td><a href="java-api-diagnostics.topic" anchor="XINI5056"><code>XINI5056</code></a></td><td>Error</td><td>record too narrow for a quantity type</td><td><a href="java-api-diagnostics.topic"/></td></tr>

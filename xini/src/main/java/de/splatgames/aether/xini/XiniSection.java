@@ -1650,11 +1650,15 @@ public interface XiniSection {
     /**
      * Binds this section to a public record with default options.
      *
+     * <p>With the defaults a key or child section that no component binds is the error {@code XINI5053}, so a
+     * misspelt key fails here. Pass {@link BindOptions#ignoreUnknownKeys()} where the section also holds keys for
+     * someone else.
+     *
      * @param <T> record type
      * @param type exact record class
      * @return constructed record
      * @throws NullPointerException if {@code type} is {@code null}
-     * @throws XiniBindException if any component cannot be bound;
+     * @throws XiniBindException if any component cannot be bound or a key is not bound by any component;
      *         a computed component whose script fails or exceeds a limit ends here too, with the code of the
      *         script failure such as {@code XINI3011} and not as a {@link XiniScriptFailedException}
      */
@@ -1753,7 +1757,8 @@ public interface XiniSection {
      *
      * @param <T> record type
      * @param type exact record class
-     * @return success with possible warnings, or a captured binding failure
+     * @return success with possible warnings, or a captured binding failure; with the defaults a key that no
+     *         component binds is a failure with {@code XINI5053}
      * @throws NullPointerException if {@code type} is {@code null}
      */
     @NotNull

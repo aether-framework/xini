@@ -157,7 +157,7 @@ public final class BindFailures {
      * @param first first listed entry for the direct name, or {@code null} for a section-only name
      * @param keysBelow number of listed keys below a section
      * @param record binary record name
-     * @param error whether to promote the warning to an error
+     * @param error whether the condition stays an error; {@code false} reports it as a warning
      * @return one positioned or unpositioned diagnostic
      * @throws NullPointerException if a required argument is {@code null}
      * @throws IllegalArgumentException if {@code keysBelow} is negative
@@ -180,7 +180,7 @@ public final class BindFailures {
             builder = builder.note(keysBelow + " keys below `" + Bounded.head(name.toString()) + '`');
         }
         final Diagnostic result = builder.help("remove it, or bind with ignoreUnknownKeys()").build();
-        return error ? result.withSeverity(Severity.ERROR) : result;
+        return error ? result : result.withSeverity(Severity.WARNING);
     }
 
     /**

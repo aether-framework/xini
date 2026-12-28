@@ -60,7 +60,7 @@ class XiniBindCodesTest {
                         .containsExactly("XINI5050", "XINI5051", "XINI5052", "XINI5053", "XINI5054", "XINI5055",
                                 "XINI5056", "XINI5057"),
                 () -> assertThat(XiniBindCodes.values()).extracting(XiniBindCodes::defaultSeverity)
-                        .containsExactly(Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.WARNING,
+                        .containsExactly(Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.ERROR,
                                 Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.ERROR));
     }
 
