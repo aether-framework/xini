@@ -142,6 +142,7 @@ experimental public final class de.splatgames.aether.xini.model.condition.XiniSy
 experimental public static final class de.splatgames.aether.xini.model.condition.XiniSymbols$Builder @ApiStatus.Experimental
     public method build(): XiniSymbols
     public method define(java.lang.String): XiniSymbols$Builder
+    public method define(java.lang.String, char): XiniSymbols$Builder
     public method define(java.lang.String, long): XiniSymbols$Builder
     public method define(java.lang.String, SymbolValue): XiniSymbols$Builder
     public method define(java.lang.String, java.lang.String): XiniSymbols$Builder

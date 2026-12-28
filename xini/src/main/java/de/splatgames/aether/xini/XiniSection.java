@@ -1713,6 +1713,30 @@ public interface XiniSection {
     <T extends Record> T bind(@NotNull final Class<T> type, @NotNull final BindOptions options);
 
     /**
+     * Binds a subsection with explicit immutable options, as {@code section(path).bind(type, options)} does.
+     *
+     * @param <T> record type
+     * @param path dotted path relative to this view
+     * @param type exact record class
+     * @param options lookup, naming, unknown-key and codec options
+     * @return constructed record
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if {@code path} is malformed
+     * @throws XiniBindException if the subsection or any component cannot be bound;
+     *         a computed component whose script fails or exceeds a limit ends here too, with the code of the
+     *         script failure such as {@code XINI3011} and not as a {@link XiniScriptFailedException}
+     * @since 0.2.0
+     */
+    @NotNull
+    default <T extends Record> T bind(@NotNull final String path, @NotNull final Class<T> type,
+                                      @NotNull final BindOptions options) {
+        Objects.requireNonNull(path, "path");
+        Objects.requireNonNull(type, "type");
+        Objects.requireNonNull(options, "options");
+        return this.section(path).bind(type, options);
+    }
+
+    /**
      * Tries to bind this section with default options.
      *
      * <!-- @formatter:off -->

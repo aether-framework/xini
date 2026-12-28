@@ -186,6 +186,9 @@ public abstract class XiniException extends RuntimeException {
     /**
      * Renders a bounded diagnostic prefix with the requested presentation.
      *
+     * <p>The only bound is {@link XiniRender#maxDiagnostics()}. Unlike the rendering of a result type, the text is not
+     * cut at a fixed length, so that a report of many load errors stays complete; {@link #getMessage()} is bounded.
+     *
      * @param options immutable rendering options
      * @return safe rendering without a trailing line feed
      * @throws NullPointerException if {@code options} is {@code null}

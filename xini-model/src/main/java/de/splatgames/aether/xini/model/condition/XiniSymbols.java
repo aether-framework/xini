@@ -665,6 +665,23 @@ public final class XiniSymbols {
         }
 
         /**
+         * Defines a symbol as the one-character string of a {@code char}, so that a {@code char} never widens to an
+         * integer symbol.
+         *
+         * @param name symbol name
+         * @param value character
+         * @return this builder
+         * @throws NullPointerException if {@code name} is {@code null}
+         * @throws IllegalArgumentException if {@code name} is not a symbol name or {@code value} is an unpaired
+         *                                  surrogate
+         * @since 0.2.0
+         */
+        @NotNull
+        public Builder define(@NotNull final String name, final char value) {
+            return this.define(name, String.valueOf(value));
+        }
+
+        /**
          * Defines or replaces a signed integer symbol.
          *
          * @param name valid symbol name

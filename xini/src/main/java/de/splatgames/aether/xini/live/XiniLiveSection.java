@@ -102,6 +102,28 @@ public interface XiniLiveSection extends XiniSection {
     void set(@NotNull final String path, final boolean value);
 
     /**
+     * Sets one relative key to the one-character text of a {@code char}.
+     *
+     * <p>The value is written as {@link #set(String, String)} writes {@code String.valueOf(value)}. It is never
+     * converted to its numeric code: an integer key refuses it like any other text. For the code, pass
+     * {@code (int) value}. A lone surrogate is refused and nothing is stored.
+     *
+     * @param path relative dotted key path
+     * @param value character
+     * @throws NullPointerException if {@code path} is {@code null}
+     * @throws IllegalArgumentException if the path or value shape is invalid
+     * @throws IllegalStateException if a live-state limit is exhausted or a transaction is unavailable
+     * @throws XiniReadOnlyException if the key or an enclosing section is read-only
+     * @throws XiniTypeException if the value does not fit the key type
+     * @throws XiniWriteException if another write constraint refuses the change
+     * @since 0.2.0
+     */
+    @Blocking
+    default void set(@NotNull final String path, final char value) {
+        this.set(path, String.valueOf(value));
+    }
+
+    /**
      * Sets one relative key to an integer.
      *
      * @param path relative dotted key path
