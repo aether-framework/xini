@@ -46,7 +46,7 @@ import java.util.Set;
  * stands where the value begins. A secret that spans several lines becomes one placeholder on the line where it
  * begins, followed by one empty line for each line break it holds: every line of the masked unit keeps the number it
  * has in the real file, which the numbers of later reports show anyway, and the masked lines tell nothing else.
- * Offsets behind a placeholder move, and {@link MaskShift} translates the spans of a diagnostic into the masked
+ * Offsets behind a placeholder move, and {@code MaskShift} translates the spans of a diagnostic into the masked
  * lineage.
  *
  * <p>The replay accepts only gap-free lineages made of root and included units. Every replayed id is checked. The
