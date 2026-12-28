@@ -875,7 +875,7 @@ final class BuiltinTyping {
         if (resolved.form() == CheckType.Form.NEVER || bound.accepts(resolved, this.types)) {
             return true;
         }
-        this.reports.mismatch(span, bound.phrase(), this.inference.show(resolved));
+        this.reports.outsideBound(span, bound, this.inference.show(resolved));
         return false;
     }
 

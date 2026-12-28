@@ -29,6 +29,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
@@ -319,6 +320,72 @@ public sealed interface HirExpr permits HirExpr.Literal, HirExpr.Unit, HirExpr.L
             Objects.requireNonNull(right, "right");
             Objects.requireNonNull(type, "type");
             Objects.requireNonNull(span, "span");
+        }
+
+        /**
+         * Compares two operations component by component. A chain of operations is walked in a loop, since it is as
+         * deep as it has operators.
+         *
+         * @param other the object to compare with
+         * @return {@code true} if {@code other} is an equal operation
+         */
+        @Override
+        public boolean equals(@Nullable final Object other) {
+            HirExpr mine = this;
+            Object theirs = other;
+            while (mine instanceof final Binary first && theirs instanceof final Binary second) {
+                if (first == second) {
+                    return true;
+                }
+                if (first.operator != second.operator || !first.right.equals(second.right)
+                        || !first.type.equals(second.type) || !first.span.equals(second.span)) {
+                    return false;
+                }
+                mine = first.left;
+                theirs = second.left;
+            }
+            return !(mine instanceof Binary) && mine.equals(theirs);
+        }
+
+        /**
+         * Returns a hash over all components, computed in a loop along a chain of operations.
+         *
+         * @return the hash code
+         */
+        @Override
+        public int hashCode() {
+            int hash = 0;
+            HirExpr node = this;
+            while (node instanceof final Binary link) {
+                hash = 31 * hash + Objects.hash(link.operator, link.right, link.type, link.span);
+                node = link.left;
+            }
+            return 31 * hash + node.hashCode();
+        }
+
+        /**
+         * Returns the form that a record has, written in a loop along a chain of operations.
+         *
+         * @return the operation with its operands
+         */
+        @NotNull
+        @Override
+        public String toString() {
+            final StringBuilder text = new StringBuilder();
+            final List<Binary> links = new ArrayList<>();
+            HirExpr node = this;
+            while (node instanceof final Binary link) {
+                text.append("Binary[operator=").append(link.operator).append(", left=");
+                links.add(link);
+                node = link.left;
+            }
+            text.append(node);
+            for (int index = links.size() - 1; index >= 0; index--) {
+                final Binary link = links.get(index);
+                text.append(", right=").append(link.right).append(", type=").append(link.type)
+                        .append(", span=").append(link.span).append(']');
+            }
+            return text.toString();
         }
     }
 

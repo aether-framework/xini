@@ -345,10 +345,40 @@ final class BodyFinisher {
             case BOUND -> {
                 final BuiltinSignature.Bound bound = Objects.requireNonNull(check.bound(), "bound");
                 if (type.form() != CheckType.Form.NEVER && !bound.accepts(type, this.members)) {
-                    this.reports.mismatch(check.span(), bound.phrase(), this.inference.show(type));
+                    this.reports.outsideBound(check.span(), bound, this.inference.show(type));
                 }
             }
         }
+    }
+
+    /**
+     * Rebuilds a binary operation. The operations that lean to the left of it are rebuilt by a loop, because a chain
+     * such as {@code a + b + c} is as long as it is written.
+     *
+     * @param outermost the outermost operation
+     * @param type its type
+     * @return the typed node
+     */
+    @NotNull
+    private HirExpr chain(@NotNull final Draft outermost, @NotNull final CheckType type) {
+        final List<Draft> links = new ArrayList<>();
+        final List<CheckType> types = new ArrayList<>();
+        links.add(outermost);
+        types.add(type);
+        Draft left = outermost.children.getFirst();
+        while (left.kind == Draft.Kind.BINARY) {
+            this.budget.step();
+            links.add(left);
+            types.add(this.inference.eliminate(left.type, left.span));
+            left = left.children.getFirst();
+        }
+        HirExpr value = this.expression(left);
+        for (int index = links.size() - 1; index >= 0; index--) {
+            final Draft link = links.get(index);
+            value = new HirExpr.Binary(Objects.requireNonNull(link.binary, "binary"), value,
+                    this.expression(link.children.get(1)), types.get(index), link.span);
+        }
+        return value;
     }
 
     /**
@@ -370,9 +400,7 @@ final class BodyFinisher {
             case SYMBOL -> this.symbol(draft, type);
             case UNARY -> new HirExpr.Unary(Objects.requireNonNull(draft.unary, "unary"),
                     this.expression(draft.children.getFirst()), type, draft.span);
-            case BINARY -> new HirExpr.Binary(Objects.requireNonNull(draft.binary, "binary"),
-                    this.expression(draft.children.get(0)), this.expression(draft.children.get(1)), type,
-                    draft.span);
+            case BINARY -> this.chain(draft, type);
             case BLOCK -> this.block(draft);
             case IF -> this.conditional(draft, type);
             case CALL -> new HirExpr.Call(Objects.requireNonNull(draft.item, "item"), this.expressions(draft.children),

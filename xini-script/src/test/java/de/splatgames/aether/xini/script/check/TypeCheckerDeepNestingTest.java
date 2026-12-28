@@ -37,12 +37,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Verifies that bodies of any depth are checked on a small thread stack and that the depth limit is counted over every
- * level of the typed tree, chain links included.
+ * level of the typed tree, except that a chain of binary operations along its left side counts as one.
  *
  * <p>The parser bounds the nesting of brackets and blocks, but a sum of twenty thousand terms, two thousand prefix
  * operators or a long chain of calls is built by loops and parses into a tree as deep as the chain. The checker counts
- * those links as levels. A body may have {@link TypeChecker#MAX_DEPTH} levels: the block is level one, so a chain of
- * {@code k} operators over a name needs {@code k + 2} levels and the longest accepted chain has 254 operators.
+ * prefix and postfix links as levels. A body may have {@link TypeChecker#MAX_DEPTH} levels: the block is level one, so
+ * a chain of {@code k} prefix operators over a name needs {@code k + 2} levels and the longest accepted one has 254.
+ * Binary operator chains are typed in a loop and are accepted at any length.
  *
  * <h2>Stack measurement</h2>
  * Every check here runs on a thread with a stack of {@value #STACK_KIB} KiB. The stack the deepest accepted body
@@ -76,7 +77,7 @@ class TypeCheckerDeepNestingTest {
      */
     static final int MEASURED_DEFAULT_KIB = 144;
     /**
-     * Longest operator chain over a name that stays within the depth limit.
+     * Longest prefix operator chain over a name that stays within the depth limit.
      */
     static final int LONGEST_CHAIN = TypeChecker.MAX_DEPTH - 2;
     /**
@@ -182,13 +183,11 @@ class TypeCheckerDeepNestingTest {
     }
 
     @Test
-    @DisplayName("one operator more than the longest chain is exactly one XINI2118")
-    void rejectsOneLinkTooMany() {
-        final CheckSupport.Outcome outcome = check("n: int", "int", chain("n", "+", LONGEST_CHAIN + 1));
+    @DisplayName("an operator chain longer than the depth limit is accepted")
+    void acceptsAChainPastTheDepthLimit() {
+        final CheckSupport.Outcome outcome = check("n: int", "int", chain("n", "+", TypeChecker.MAX_DEPTH + 44));
 
-        assertThat(outcome.codes()).containsExactly("XINI2118");
-        assertThat(outcome.first("XINI2118").message()).isEqualTo("script nested deeper than 256");
-        assertThat(CheckSupport.depth(outcome.function().body())).isLessThanOrEqualTo(TypeChecker.MAX_DEPTH + 2);
+        assertThat(outcome.codes()).isEmpty();
     }
 
     @Test
@@ -245,12 +244,14 @@ class TypeCheckerDeepNestingTest {
     }
 
     @Test
-    @DisplayName("a sum of twenty thousand terms is exactly one XINI2118 and no stack overflow")
-    void rejectsLongSums() {
+    @DisplayName("a sum of twenty thousand terms is accepted, and its tree compares and prints on a small stack")
+    void acceptsLongSums() {
         final CheckSupport.Outcome outcome = check("n: int", "int", chain("n", "+", 20_000));
+        final CheckSupport.Outcome again = check("n: int", "int", chain("n", "+", 20_000));
 
-        assertThat(outcome.codes()).containsExactly("XINI2118");
-        assertThat(CheckSupport.depth(outcome.function().body())).isLessThanOrEqualTo(TypeChecker.MAX_DEPTH + 2);
+        assertThat(outcome.codes()).isEmpty();
+        assertThat(outcome.function()).isEqualTo(again.function()).hasSameHashCodeAs(again.function());
+        assertThat(outcome.function().toString()).isEqualTo(again.function().toString());
     }
 
     @Test
@@ -274,11 +275,11 @@ class TypeCheckerDeepNestingTest {
     }
 
     @Test
-    @DisplayName("a long chain of comparisons joined by && is exactly one XINI2118")
-    void rejectsLongConjunctions() {
-        final CheckSupport.Outcome rejected = check("b: boolean", "boolean", chain("b", "&&", 5_000));
+    @DisplayName("a long chain joined by && is accepted")
+    void acceptsLongConjunctions() {
+        final CheckSupport.Outcome outcome = check("b: boolean", "boolean", chain("b", "&&", 5_000));
 
-        assertThat(rejected.codes()).containsExactly("XINI2118");
+        assertThat(outcome.codes()).isEmpty();
     }
 
     @Test

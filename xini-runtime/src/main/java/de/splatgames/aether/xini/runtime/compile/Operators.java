@@ -16,11 +16,13 @@
 
 package de.splatgames.aether.xini.runtime.compile;
 
+import de.splatgames.aether.nodes.runtime.ExecutionContext;
 import de.splatgames.aether.nodes.runtime.code.BooleanCode;
 import de.splatgames.aether.nodes.runtime.code.DoubleCode;
 import de.splatgames.aether.nodes.runtime.code.LongCode;
 import de.splatgames.aether.nodes.runtime.code.ObjectCode;
 import de.splatgames.aether.nodes.runtime.determinism.OverflowPolicy;
+import de.splatgames.aether.nodes.runtime.frame.Frame;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.type.XiniValueKind;
@@ -38,7 +40,10 @@ import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.TypeRules;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
 
 /**
  * Compiles unary and binary nodes.
@@ -133,8 +138,20 @@ final class Operators {
      */
     @NotNull
     LongCode binaryLong(@NotNull final HirExpr.Binary node) {
-        return this.binaryLong(node.operator(), node.type(), this.expressions.asLong(node.left()), widened(node),
-                node.span());
+        final Chain<LongCode, LongStep> chain = this.chain(node, this.expressions::asLong, link ->
+                this.longStep(link.operator(), link.type(), widened(link), link.span()));
+        final LongCode first = chain.first();
+        final LongStep[] steps = chain.steps().toArray(LongStep[]::new);
+        if (steps.length == 1) {
+            return applied(first, steps[0]);
+        }
+        return (frame, context) -> {
+            long value = first.executeLong(frame, context);
+            for (final LongStep step : steps) {
+                value = step.apply(frame, context, value);
+            }
+            return value;
+        };
     }
 
     /**
@@ -184,34 +201,40 @@ final class Operators {
     @NotNull
     LongCode binaryLong(@NotNull final BinaryOperator operator, @NotNull final CheckType result,
                         @NotNull final LongCode left, @NotNull final HirExpr second, @NotNull final Span span) {
+        return applied(left, this.longStep(operator, result, second, span));
+    }
+
+    /**
+     * Compiles the right operand and the operator of an operation on integers.
+     *
+     * @param operator operator
+     * @param result integer type of the left operand and the result
+     * @param second right operand
+     * @param span location of the operation
+     * @return the step from the value of the left operand to the result
+     */
+    @NotNull
+    private LongStep longStep(@NotNull final BinaryOperator operator, @NotNull final CheckType result,
+                              @NotNull final HirExpr second, @NotNull final Span span) {
         final LongCode right = this.expressions.asLong(second);
         final IntegerType type = IntegerType.of(atom(result));
         final IntegerKind kind = type.kind();
         return switch (operator) {
-            case ADD -> add(OverflowPolicy.TRAP, type, left, right, span);
-            case ADD_WRAPPING -> add(OverflowPolicy.WRAP, type, left, right, span);
-            case ADD_SATURATING -> add(OverflowPolicy.SATURATE, type, left, right, span);
-            case SUBTRACT -> subtract(OverflowPolicy.TRAP, type, left, right, span);
-            case SUBTRACT_WRAPPING -> subtract(OverflowPolicy.WRAP, type, left, right, span);
-            case SUBTRACT_SATURATING -> subtract(OverflowPolicy.SATURATE, type, left, right, span);
-            case MULTIPLY -> multiply(OverflowPolicy.TRAP, type, left, right, span);
-            case MULTIPLY_WRAPPING -> multiply(OverflowPolicy.WRAP, type, left, right, span);
-            case MULTIPLY_SATURATING -> multiply(OverflowPolicy.SATURATE, type, left, right, span);
-            case DIVIDE -> divide(type, left, right, span);
-            case REMAINDER -> remainder(type, left, right, span);
-            case BIT_AND -> (frame, context) -> {
-                final long first = left.executeLong(frame, context);
-                return Integers.and(kind, first, right.executeLong(frame, context));
-            };
-            case BIT_OR -> (frame, context) -> {
-                final long first = left.executeLong(frame, context);
-                return Integers.or(kind, first, right.executeLong(frame, context));
-            };
-            case BIT_XOR -> (frame, context) -> {
-                final long first = left.executeLong(frame, context);
-                return Integers.xor(kind, first, right.executeLong(frame, context));
-            };
-            case SHIFT_LEFT, SHIFT_RIGHT -> shift(operator, kind, countKind(second), left, right, span);
+            case ADD -> add(OverflowPolicy.TRAP, type, right, span);
+            case ADD_WRAPPING -> add(OverflowPolicy.WRAP, type, right, span);
+            case ADD_SATURATING -> add(OverflowPolicy.SATURATE, type, right, span);
+            case SUBTRACT -> subtract(OverflowPolicy.TRAP, type, right, span);
+            case SUBTRACT_WRAPPING -> subtract(OverflowPolicy.WRAP, type, right, span);
+            case SUBTRACT_SATURATING -> subtract(OverflowPolicy.SATURATE, type, right, span);
+            case MULTIPLY -> multiply(OverflowPolicy.TRAP, type, right, span);
+            case MULTIPLY_WRAPPING -> multiply(OverflowPolicy.WRAP, type, right, span);
+            case MULTIPLY_SATURATING -> multiply(OverflowPolicy.SATURATE, type, right, span);
+            case DIVIDE -> divide(type, right, span);
+            case REMAINDER -> remainder(type, right, span);
+            case BIT_AND -> (frame, context, first) -> Integers.and(kind, first, right.executeLong(frame, context));
+            case BIT_OR -> (frame, context, first) -> Integers.or(kind, first, right.executeLong(frame, context));
+            case BIT_XOR -> (frame, context, first) -> Integers.xor(kind, first, right.executeLong(frame, context));
+            case SHIFT_LEFT, SHIFT_RIGHT -> shift(operator, kind, countKind(second), right, span);
             default -> throw illTyped(operator.symbol(), result);
         };
     }
@@ -224,7 +247,20 @@ final class Operators {
      */
     @NotNull
     DoubleCode binaryDouble(@NotNull final HirExpr.Binary node) {
-        return this.binaryDouble(node.operator(), node.type(), this.expressions.asDouble(node.left()), node.right());
+        final Chain<DoubleCode, DoubleStep> chain = this.chain(node, this.expressions::asDouble, link ->
+                this.doubleStep(link.operator(), link.type(), link.right()));
+        final DoubleCode first = chain.first();
+        final DoubleStep[] steps = chain.steps().toArray(DoubleStep[]::new);
+        if (steps.length == 1) {
+            return applied(first, steps[0]);
+        }
+        return (frame, context) -> {
+            double value = first.executeDouble(frame, context);
+            for (final DoubleStep step : steps) {
+                value = step.apply(frame, context, value);
+            }
+            return value;
+        };
     }
 
     /**
@@ -239,29 +275,31 @@ final class Operators {
     @NotNull
     DoubleCode binaryDouble(@NotNull final BinaryOperator operator, @NotNull final CheckType result,
                             @NotNull final DoubleCode left, @NotNull final HirExpr second) {
+        return applied(left, this.doubleStep(operator, result, second));
+    }
+
+    /**
+     * Compiles the right operand and the operator of an operation on floating-point numbers.
+     *
+     * @param operator operator
+     * @param result floating-point type of the operands and the result
+     * @param second right operand
+     * @return the step from the value of the left operand to the result
+     */
+    @NotNull
+    private DoubleStep doubleStep(@NotNull final BinaryOperator operator, @NotNull final CheckType result,
+                                  @NotNull final HirExpr second) {
         final DoubleCode right = this.expressions.asDouble(second);
         final FloatKind kind = floatKind(result);
         return switch (operator) {
-            case ADD -> (frame, context) -> {
-                final double first = left.executeDouble(frame, context);
-                return Floats.add(kind, first, right.executeDouble(frame, context));
-            };
-            case SUBTRACT -> (frame, context) -> {
-                final double first = left.executeDouble(frame, context);
-                return Floats.subtract(kind, first, right.executeDouble(frame, context));
-            };
-            case MULTIPLY -> (frame, context) -> {
-                final double first = left.executeDouble(frame, context);
-                return Floats.multiply(kind, first, right.executeDouble(frame, context));
-            };
-            case DIVIDE -> (frame, context) -> {
-                final double first = left.executeDouble(frame, context);
-                return Floats.divide(kind, first, right.executeDouble(frame, context));
-            };
-            case REMAINDER -> (frame, context) -> {
-                final double first = left.executeDouble(frame, context);
-                return Floats.remainder(kind, first, right.executeDouble(frame, context));
-            };
+            case ADD -> (frame, context, first) -> Floats.add(kind, first, right.executeDouble(frame, context));
+            case SUBTRACT ->
+                    (frame, context, first) -> Floats.subtract(kind, first, right.executeDouble(frame, context));
+            case MULTIPLY ->
+                    (frame, context, first) -> Floats.multiply(kind, first, right.executeDouble(frame, context));
+            case DIVIDE -> (frame, context, first) -> Floats.divide(kind, first, right.executeDouble(frame, context));
+            case REMAINDER ->
+                    (frame, context, first) -> Floats.remainder(kind, first, right.executeDouble(frame, context));
             default -> throw illTyped(operator.symbol(), result);
         };
     }
@@ -274,8 +312,20 @@ final class Operators {
      */
     @NotNull
     ObjectCode binaryObject(@NotNull final HirExpr.Binary node) {
-        return this.binaryObject(node.operator(), node.type(), this.expressions.asObject(node.left()), node.right(),
-                node.span());
+        final Chain<ObjectCode, ObjectStep> chain = this.chain(node, this.expressions::asObject, link ->
+                this.objectStep(link.operator(), link.type(), link.right(), link.span()));
+        final ObjectCode first = chain.first();
+        final ObjectStep[] steps = chain.steps().toArray(ObjectStep[]::new);
+        if (steps.length == 1) {
+            return applied(first, steps[0]);
+        }
+        return (frame, context) -> {
+            Object value = first.execute(frame, context);
+            for (final ObjectStep step : steps) {
+                value = step.apply(frame, context, value);
+            }
+            return value;
+        };
     }
 
     /**
@@ -293,19 +343,137 @@ final class Operators {
     ObjectCode binaryObject(@NotNull final BinaryOperator operator, @NotNull final CheckType result,
                             @NotNull final ObjectCode left, @NotNull final HirExpr second,
                             @NotNull final Span span) {
+        return applied(left, this.objectStep(operator, result, second, span));
+    }
+
+    /**
+     * Compiles the right operand of {@code +} on strings.
+     *
+     * @param operator operator
+     * @param result type of the operands and the result
+     * @param second right operand
+     * @param span location of the operation
+     * @return the step from the value of the left operand to the result
+     * @throws IllegalArgumentException for any other operator or type
+     */
+    @NotNull
+    private ObjectStep objectStep(@NotNull final BinaryOperator operator, @NotNull final CheckType result,
+                                  @NotNull final HirExpr second, @NotNull final Span span) {
         if (operator != BinaryOperator.ADD || !result.equals(CheckType.STRING)) {
             throw illTyped(operator.symbol(), result);
         }
         final ObjectCode right = this.expressions.asObject(second);
-        return (frame, context) -> {
-            final String first = (String) left.execute(frame, context);
+        return (frame, context, first) -> {
             final String last = (String) right.execute(frame, context);
             try {
-                return Values.concat(context, Run.of(frame).environment().maxLength(), first, last);
+                return Values.concat(context, Run.of(frame).environment().maxLength(), (String) first, last);
             } catch (final XiniTrap trap) {
                 throw trap.at(span);
             }
         };
+    }
+
+    /**
+     * Compiles the right operand of one {@code &&} or {@code ||}.
+     *
+     * @param node operation
+     * @return the step from the value of the left operand to the result
+     */
+    @NotNull
+    private BooleanStep shortCircuit(@NotNull final HirExpr.Binary node) {
+        final BooleanCode right = this.expressions.asBoolean(node.right());
+        return node.operator() == BinaryOperator.AND
+                ? (frame, context, left) -> left && right.executeBoolean(frame, context)
+                : (frame, context, left) -> left || right.executeBoolean(frame, context);
+    }
+
+    /**
+     * Compiles an operation together with the operations that lean to the left of it, by a loop: a chain such as
+     * {@code a + b + c} is as long as it is written, so neither compiling nor running it may recurse once per link.
+     * The links become steps that the code of the chain applies one after the other, so a chain is one code object
+     * and, apart from its operands, needs the same stack as one operation.
+     *
+     * @param <C> the kind of code
+     * @param <S> the kind of step
+     * @param outermost outermost operation
+     * @param leaf compiles the operand at the far left
+     * @param step compiles the right operand and the operator of one operation
+     * @return the code of the leftmost operand and the steps in the order in which they are applied
+     */
+    @NotNull
+    private <C, S> Chain<C, S> chain(@NotNull final HirExpr.Binary outermost, @NotNull final Function<HirExpr, C> leaf,
+                                     @NotNull final Function<HirExpr.Binary, S> step) {
+        final List<HirExpr.Binary> links = new ArrayList<>();
+        links.add(outermost);
+        HirExpr left = outermost.left();
+        while (left instanceof final HirExpr.Binary link && continues(outermost, link)) {
+            this.expressions.enterLink(link);
+            links.add(link);
+            left = link.left();
+        }
+        final C first = leaf.apply(left);
+        final List<S> steps = new ArrayList<>(links.size());
+        for (int index = links.size() - 1; index >= 0; index--) {
+            steps.add(step.apply(links.get(index)));
+            if (index > 0) {
+                this.expressions.leaveLink();
+            }
+        }
+        return new Chain<>(first, steps);
+    }
+
+    /**
+     * Joins the code of a left operand and one step.
+     *
+     * @param left code of the left operand
+     * @param step the step
+     * @return code of the result
+     */
+    @NotNull
+    private static LongCode applied(@NotNull final LongCode left, @NotNull final LongStep step) {
+        return (frame, context) -> step.apply(frame, context, left.executeLong(frame, context));
+    }
+
+    /**
+     * Joins the code of a left operand and one step.
+     *
+     * @param left code of the left operand
+     * @param step the step
+     * @return code of the result
+     */
+    @NotNull
+    private static DoubleCode applied(@NotNull final DoubleCode left, @NotNull final DoubleStep step) {
+        return (frame, context) -> step.apply(frame, context, left.executeDouble(frame, context));
+    }
+
+    /**
+     * Joins the code of a left operand and one step.
+     *
+     * @param left code of the left operand
+     * @param step the step
+     * @return code of the result
+     */
+    @NotNull
+    private static ObjectCode applied(@NotNull final ObjectCode left, @NotNull final ObjectStep step) {
+        return (frame, context) -> step.apply(frame, context, left.execute(frame, context));
+    }
+
+    /**
+     * Reports whether the left operand of an operation is a further link of its chain: an operation that is compiled
+     * to code of the same kind.
+     *
+     * @param outermost outermost operation of the chain
+     * @param link left operand
+     * @return whether the loop compiles it
+     */
+    private static boolean continues(@NotNull final HirExpr.Binary outermost, @NotNull final HirExpr.Binary link) {
+        if (Expressions.isNever(link) || Carrier.of(link.type()) != Carrier.of(outermost.type())) {
+            return false;
+        }
+        if (outermost.operator().isShortCircuit()) {
+            return link.operator().isShortCircuit();
+        }
+        return !link.operator().isComparison() && !link.operator().isShortCircuit();
     }
 
     /**
@@ -318,11 +486,17 @@ final class Operators {
     BooleanCode binaryBoolean(@NotNull final HirExpr.Binary node) {
         final BinaryOperator operator = node.operator();
         if (operator.isShortCircuit()) {
-            final BooleanCode left = this.expressions.asBoolean(node.left());
-            final BooleanCode right = this.expressions.asBoolean(node.right());
-            return operator == BinaryOperator.AND
-                    ? (frame, context) -> left.executeBoolean(frame, context) && right.executeBoolean(frame, context)
-                    : (frame, context) -> left.executeBoolean(frame, context) || right.executeBoolean(frame, context);
+            final Chain<BooleanCode, BooleanStep> chain =
+                    this.chain(node, this.expressions::asBoolean, this::shortCircuit);
+            final BooleanCode first = chain.first();
+            final BooleanStep[] steps = chain.steps().toArray(BooleanStep[]::new);
+            return (frame, context) -> {
+                boolean value = first.executeBoolean(frame, context);
+                for (final BooleanStep step : steps) {
+                    value = step.apply(frame, context, value);
+                }
+                return value;
+            };
         }
         if (!operator.isComparison()) {
             throw illTyped(operator.symbol(), node.type());
@@ -432,17 +606,15 @@ final class Operators {
      *
      * @param policy what happens on overflow
      * @param type type of the operation
-     * @param left left operand
      * @param right right operand
      * @param span location of the operation
      * @return code of the sum
      */
     @NotNull
-    private static LongCode add(@NotNull final OverflowPolicy policy, @NotNull final IntegerType type,
-                                @NotNull final LongCode left, @NotNull final LongCode right,
+    private static LongStep add(@NotNull final OverflowPolicy policy, @NotNull final IntegerType type,
+                                @NotNull final LongCode right,
                                 @NotNull final Span span) {
-        return (frame, context) -> {
-            final long first = left.executeLong(frame, context);
+        return (frame, context, first) -> {
             final long second = right.executeLong(frame, context);
             try {
                 return Integers.add(context, type, policy, first, second);
@@ -457,17 +629,15 @@ final class Operators {
      *
      * @param policy what happens on overflow
      * @param type type of the operation
-     * @param left left operand
      * @param right right operand
      * @param span location of the operation
      * @return code of the difference
      */
     @NotNull
-    private static LongCode subtract(@NotNull final OverflowPolicy policy, @NotNull final IntegerType type,
-                                     @NotNull final LongCode left, @NotNull final LongCode right,
+    private static LongStep subtract(@NotNull final OverflowPolicy policy, @NotNull final IntegerType type,
+                                     @NotNull final LongCode right,
                                      @NotNull final Span span) {
-        return (frame, context) -> {
-            final long first = left.executeLong(frame, context);
+        return (frame, context, first) -> {
             final long second = right.executeLong(frame, context);
             try {
                 return Integers.subtract(context, type, policy, first, second);
@@ -482,17 +652,15 @@ final class Operators {
      *
      * @param policy what happens on overflow
      * @param type type of the operation
-     * @param left left operand
      * @param right right operand
      * @param span location of the operation
      * @return code of the product
      */
     @NotNull
-    private static LongCode multiply(@NotNull final OverflowPolicy policy, @NotNull final IntegerType type,
-                                     @NotNull final LongCode left, @NotNull final LongCode right,
+    private static LongStep multiply(@NotNull final OverflowPolicy policy, @NotNull final IntegerType type,
+                                     @NotNull final LongCode right,
                                      @NotNull final Span span) {
-        return (frame, context) -> {
-            final long first = left.executeLong(frame, context);
+        return (frame, context, first) -> {
             final long second = right.executeLong(frame, context);
             try {
                 return Integers.multiply(context, type, policy, first, second);
@@ -506,16 +674,14 @@ final class Operators {
      * Compiles an integer division.
      *
      * @param type type of the operation
-     * @param left left operand
      * @param right right operand
      * @param span location of the operation
      * @return code of the quotient
      */
     @NotNull
-    private static LongCode divide(@NotNull final IntegerType type, @NotNull final LongCode left,
-                                   @NotNull final LongCode right, @NotNull final Span span) {
-        return (frame, context) -> {
-            final long first = left.executeLong(frame, context);
+    private static LongStep divide(@NotNull final IntegerType type, @NotNull final LongCode right,
+                                   @NotNull final Span span) {
+        return (frame, context, first) -> {
             final long second = right.executeLong(frame, context);
             try {
                 return Integers.divide(context, type, first, second);
@@ -529,16 +695,14 @@ final class Operators {
      * Compiles an integer remainder.
      *
      * @param type type of the operation
-     * @param left left operand
      * @param right right operand
      * @param span location of the operation
      * @return code of the remainder
      */
     @NotNull
-    private static LongCode remainder(@NotNull final IntegerType type, @NotNull final LongCode left,
-                                      @NotNull final LongCode right, @NotNull final Span span) {
-        return (frame, context) -> {
-            final long first = left.executeLong(frame, context);
+    private static LongStep remainder(@NotNull final IntegerType type, @NotNull final LongCode right,
+                                      @NotNull final Span span) {
+        return (frame, context, first) -> {
             final long second = right.executeLong(frame, context);
             try {
                 return Integers.remainder(context, type, first, second);
@@ -554,18 +718,16 @@ final class Operators {
      * @param operator {@code <<} or {@code >>}
      * @param kind kind of the shifted value
      * @param countKind kind of the count
-     * @param left shifted value
      * @param right count
      * @param span location of the operation
      * @return code of the shifted value
      */
     @NotNull
-    private static LongCode shift(@NotNull final BinaryOperator operator, @NotNull final IntegerKind kind,
-                                  @NotNull final IntegerKind countKind, @NotNull final LongCode left,
-                                  @NotNull final LongCode right, @NotNull final Span span) {
+    private static LongStep shift(@NotNull final BinaryOperator operator, @NotNull final IntegerKind kind,
+                                  @NotNull final IntegerKind countKind, @NotNull final LongCode right,
+                                  @NotNull final Span span) {
         final boolean toLeft = operator == BinaryOperator.SHIFT_LEFT;
-        return (frame, context) -> {
-            final long value = left.executeLong(frame, context);
+        return (frame, context, value) -> {
             final long count = right.executeLong(frame, context);
             try {
                 return toLeft ? Integers.shiftLeft(context, kind, value, countKind, count)
@@ -678,5 +840,99 @@ final class Operators {
     @NotNull
     static IllegalArgumentException illTyped(@NotNull final String operator, @NotNull final CheckType type) {
         return new IllegalArgumentException("the operator " + operator + " is not defined for " + type.name());
+    }
+
+    /**
+     * A chain of operators in compiled form.
+     *
+     * @param <C> the kind of code
+     * @param <S> the kind of step
+     * @param first code of the operand at the far left
+     * @param steps the operations, in the order in which they are applied
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Chain<C, S>(@NotNull C first, @NotNull List<S> steps) {
+    }
+
+    /**
+     * One operation of a chain whose right operand is compiled.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    @FunctionalInterface
+    private interface LongStep {
+
+        /**
+         * Applies the operation.
+         *
+         * @param frame frame of the running body
+         * @param context context of the execution
+         * @param left value of the left operand
+         * @return value of the operation
+         */
+        long apply(@NotNull final Frame frame, @NotNull final ExecutionContext context, final long left);
+    }
+
+    /**
+     * One operation of a chain whose right operand is compiled.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    @FunctionalInterface
+    private interface DoubleStep {
+
+        /**
+         * Applies the operation.
+         *
+         * @param frame frame of the running body
+         * @param context context of the execution
+         * @param left value of the left operand
+         * @return value of the operation
+         */
+        double apply(@NotNull final Frame frame, @NotNull final ExecutionContext context, final double left);
+    }
+
+    /**
+     * One operation of a chain whose right operand is compiled.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    @FunctionalInterface
+    private interface ObjectStep {
+
+        /**
+         * Applies the operation.
+         *
+         * @param frame frame of the running body
+         * @param context context of the execution
+         * @param left value of the left operand
+         * @return value of the operation
+         */
+        @NotNull Object apply(@NotNull final Frame frame,
+                             @NotNull final ExecutionContext context, @NotNull final Object left);
+    }
+
+    /**
+     * One operation of a chain whose right operand is compiled.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    @FunctionalInterface
+    private interface BooleanStep {
+
+        /**
+         * Applies the operation.
+         *
+         * @param frame frame of the running body
+         * @param context context of the execution
+         * @param left value of the left operand
+         * @return value of the operation
+         */
+        boolean apply(@NotNull final Frame frame, @NotNull final ExecutionContext context, final boolean left);
     }
 }

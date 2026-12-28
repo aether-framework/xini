@@ -52,6 +52,23 @@ final class KeywordKeyHelpTest {
     }
 
     /**
+     * Every script word used as a path segment is answered with the quoted form, whichever diagnostic reports it.
+     */
+    @Test
+    void everyScriptWordAfterADotIsAnsweredWithTheQuotedForm() {
+        for (final String path
+                : new String[]{"self.on", "self.type", "self.in", "root.db.use", "root.a.on", "self.match"}) {
+            final int dot = path.lastIndexOf('.');
+            final XiniLoadResult result = Xini.loader().scripts(ScriptMode.ALLOW)
+                    .tryLoad(XiniSource.text("k.xini", "#xini 1\n#scripts allow\nk = ${ " + path + " }\n"));
+            assertThat(result.diagnostics()).as(path).extracting(XiniDiagnostic::help)
+                    .contains("write " + path.substring(0, dot) + ".\"" + path.substring(dot + 1) + "\"");
+            assertThat(result.render()).as(path)
+                    .contains("write " + path.substring(0, dot) + ".\"" + path.substring(dot + 1) + "\"");
+        }
+    }
+
+    /**
      * A nested receiver path is named in full, and a path that is not plain gets the generic help.
      */
     @Test

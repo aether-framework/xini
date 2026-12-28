@@ -217,6 +217,35 @@ final class XiniQuickFixesTest {
         }
     }
 
+    @ParameterizedTest(name = "[{index}] {0}")
+    @DisplayName("a script word after a dot is offered in quotes")
+    @ValueSource(strings = {"self.on", "self.type", "self.in", "root.db.use", "root.a.on", "self.match",
+            "root.\"match\".on", "self.null", "self.new"})
+    void quotedSegment(@NotNull final String path) {
+        final String text = HEAD + "a = ${ " + path + " }\n";
+        final int word = text.lastIndexOf(path.substring(path.lastIndexOf('.') + 1));
+        final String spelling = path.substring(path.lastIndexOf('.') + 1);
+        try (XiniAnalysis open = XiniAnalysis.open(ROOT, text)) {
+            final List<CodeAction> offered = actions(open, text, Set.of()).stream()
+                    .filter(action -> action.title().equals("Change to '\"" + spelling + "\"'"))
+                    .toList();
+            assertThat(offered).hasSize(1);
+            final TextReplacement edit = offered.getFirst().edit().edits(open.file()).getFirst();
+            assertThat(edit.range()).isEqualTo(TextRange.of(word, word + spelling.length()));
+            assertThat(edit.newText()).isEqualTo("\"" + spelling + "\"");
+        }
+    }
+
+    @Test
+    @DisplayName("a script word after a dot of a value is not offered in quotes")
+    void quotedSegmentOfAValue() {
+        final String text = HEAD + "a = ${ let x = 1; x.await }\n";
+        try (XiniAnalysis open = XiniAnalysis.open(ROOT, text)) {
+            assertThat(actions(open, text, Set.of())).extracting(CodeAction::title)
+                    .noneMatch(title -> title.startsWith("Change to"));
+        }
+    }
+
     /**
      * Returns functions without their result and the file that the added return gives.
      *

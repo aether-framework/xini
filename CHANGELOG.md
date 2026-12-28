@@ -508,6 +508,15 @@ change what is marked experimental; each such change is listed here with the ste
   IntelliJ, a copy of the server altered in place being reused, and `xini/keyOverrides` answering an invalid address
   with nothing instead of an "invalid params" error.
 
+- A long flat expression such as a sum or an `&&` of several hundred terms was refused with `XINI2118`. Operators of
+  one kind in a row no longer count as nesting.
+- A script that is nested too deeply is no longer also reported as having an unclear type.
+- A script word after a dot, such as `self.on` or `self.type`, offers the quoted form as a quick fix, `self."on"`.
+- `x.to::<int>()` is one error that says to leave out `::`, instead of several, among them a variable wrongly reported
+  as unused.
+- A generic list, which scripts do not have yet, no longer adds an unknown type error for each use of its parameters.
+- A message about a type that does not fit a built-in function names what the function wants in words, without marking
+  the words as code. The help for `unsafe` no longer speaks about references.
 - On Windows a rename in the editor missed the keys in a file behind an `#include` inside an inactive `#if` block,
   and the message about a file that cannot be read named it by its address instead of its path, such as `C:\conf\a.xini`.
 - The value of a key that names a variant, such as `High` in `level: Level = High`, was a plain value in the editors.

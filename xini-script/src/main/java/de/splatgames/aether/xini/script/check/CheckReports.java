@@ -35,6 +35,7 @@ import de.splatgames.aether.xini.script.diagnostic.ArgumentReports;
 import de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes;
 import de.splatgames.aether.xini.script.name.ModuleHints;
 import de.splatgames.aether.xini.script.name.Repair;
+import de.splatgames.aether.xini.script.type.BuiltinSignature;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.PreludeNames;
 import de.splatgames.aether.xini.syntax.diagnostic.MessageTexts;
@@ -81,6 +82,11 @@ final class CheckReports {
      * Reason of {@code XINI2324} in a secret script, which names no rule.
      */
     static final String MALFORMED_UNIT_REASON = "its amounts and units do not form a value of the type";
+    /**
+     * The expressions that did not parse.
+     */
+    @NotNull
+    private final List<Damage> damaged = new ArrayList<>();
     /**
      * Display name of the type of an expression that yields nothing.
      */
@@ -405,6 +411,33 @@ final class CheckReports {
     }
 
     /**
+     * Reports {@code XINI2301} for a type that a bound does not accept.
+     *
+     * <p>A bound over several types is named in words, so only the name of a single type is written as code.
+     *
+     * @param span span of the offending expression
+     * @param bound bound that the type does not satisfy
+     * @param found display name of the found type
+     * @since 0.2.0
+     */
+    void outsideBound(@NotNull final Span span, @NotNull final BuiltinSignature.Bound bound,
+                      @NotNull final String found) {
+        if (!bound.phrase().contains(" ")) {
+            this.mismatch(span, bound.phrase(), found);
+        } else if (this.reserve()) {
+            final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.MISMATCHED_TYPES,
+                            XiniScriptCodes.MISMATCHED_TYPES.message(Arg.text("expected", bound.phrase()),
+                                    verb(found), typeOrNone("found", found)))
+                    .primary(this.mark(span), null);
+            final String explained = this.notes.get(span);
+            if (explained != null) {
+                builder.note(explained);
+            }
+            this.emit(builder.build());
+        }
+    }
+
+    /**
      * Names a type in a message, where the type of what has no value is put in words.
      *
      * @param name name of the part of the message
@@ -517,6 +550,33 @@ final class CheckReports {
     }
 
     /**
+     * Notes an expression that did not parse. An unclear type of it, or of an expression around it, is then no further
+     * mistake, while the rest of the body is still reported.
+     *
+     * @param span span of the expression
+     * @param block whether it is a block, which says nothing about the statements beside the one that did not parse
+     * @since 0.2.0
+     */
+    void damaged(@NotNull final Span span, final boolean block) {
+        this.damaged.add(new Damage(span, block));
+    }
+
+    /**
+     * Reports whether an unclear type at a span follows from an expression that did not parse.
+     *
+     * @param span span of the unclear type
+     * @return {@code true} if the span holds such an expression, or lies inside one that is no block
+     */
+    private boolean followsDamage(@NotNull final Span span) {
+        for (final Damage damage : this.damaged) {
+            if (span.contains(damage.span()) || !damage.block() && damage.span().contains(span)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Reports {@code XINI2304}.
      *
      * @param span span of the declared name or of the expression
@@ -524,7 +584,7 @@ final class CheckReports {
      * @param advice where to write the type
      */
     void cannotInfer(@NotNull final Span span, @Nullable final String name, @NotNull final String advice) {
-        if (this.reserve()) {
+        if (!this.followsDamage(span) && this.reserve()) {
             this.emit(Diagnostic.builder(XiniScriptCodes.CANNOT_INFER,
                             XiniScriptCodes.CANNOT_INFER.message(name == null ? Arg.text("name", "this expression")
                                     : Arg.code("name", name), Arg.text("advice", advice)))
@@ -1956,5 +2016,16 @@ final class CheckReports {
                     .primary(this.mark(span), null);
             this.emit((help == null || this.masked ? builder : builder.help(help)).build());
         }
+    }
+
+    /**
+     * An expression that did not parse.
+     *
+     * @param span span of the expression
+     * @param block whether it is a block
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Damage(@NotNull Span span, boolean block) {
     }
 }
