@@ -494,6 +494,17 @@ final class MistakeFixes {
         }
         final SyntaxToken before = word.previousToken();
         if (before != null && before.text().equals(".")) {
+            // the quoted form means the same only on a path of keys;
+            // no other word takes the place of one that follows a dot
+            SyntaxToken start = before;
+            SyntaxToken segment = word;
+            while (start != null && start.text().equals(".") && start.previousToken() != null) {
+                segment = start.previousToken();
+                start = segment.previousToken();
+            }
+            if (!(segment.text().equals("self") || segment.text().equals("root"))) {
+                return List.of();
+            }
             final String quoted = "\"" + word.text() + "\"";
             return List.of(new Proposal("Change to '" + quoted + "'", List.of(this.replace(word.range(), quoted))));
         }

@@ -128,7 +128,13 @@ class ForbiddenApiTest {
             "de.splatgames.aether.xini.runtime.host",
             "de.splatgames.aether.xini.runtime.load",
             "de.splatgames.aether.xini.runtime.backend",
-            "de.splatgames.aether.xini.runtime.internal");
+            "de.splatgames.aether.xini.runtime.internal",
+            "de.splatgames.aether.xini.runtime.diagnostic");
+
+    /**
+     * The package at the root of the runtime module, which hosts scripts too.
+     */
+    private static final String SCRIPT_HOSTING_ROOT = "de.splatgames.aether.xini.runtime";
 
     /**
      * The one source that may name {@code Runtime}: it asks for the number of processors to size the evaluator.
@@ -327,6 +333,49 @@ class ForbiddenApiTest {
     }
 
     /**
+     * Holds a source of a package that runs scripts to the rule of the modules that check them. The one source that
+     * asks for the number of processors may name {@code Runtime} in that call and nowhere else.
+     *
+     * @param source parsed source
+     * @param hosting package the source belongs to
+     * @param findings destination accumulator
+     */
+    private static void confineHosting(@NotNull final ParsedSource source, @NotNull final String hosting,
+                                       @NotNull final Findings findings) {
+        final boolean counts = PROCESSOR_COUNT_SOURCE.equals(source.file().relativePath())
+                && namesRuntimeOnlyToCountProcessors(source);
+        ApiConfinement.check(source, SCRIPT_FORBIDDEN_PACKAGES,
+                counts ? Set.of("ProcessBuilder", "ClassLoader") : SCRIPT_FORBIDDEN_NAMES,
+                "the package " + hosting + " runs scripts and", findings);
+    }
+
+    /**
+     * Reports whether every {@code Runtime} of a source is part of the call that counts the processors.
+     *
+     * @param source parsed source
+     * @return {@code true} if nothing else is done with it
+     */
+    private static boolean namesRuntimeOnlyToCountProcessors(@NotNull final ParsedSource source) {
+        final boolean[] only = {true};
+        new TreePathScanner<Void, Void>() {
+            @Override
+            @Nullable
+            public Void visitIdentifier(@NotNull final IdentifierTree node, @Nullable final Void unused) {
+                if (node.getName().contentEquals("Runtime")) {
+                    TreePath call = this.getCurrentPath();
+                    for (int up = 0; up < 3 && call != null; up++) {
+                        call = call.getParentPath();
+                    }
+                    only[0] &= call != null && "Runtime.getRuntime().availableProcessors"
+                            .equals(call.getLeaf().toString());
+                }
+                return null;
+            }
+        }.scan(source.unit(), null);
+        return only[0];
+    }
+
+    /**
      * Checks references and syntax patterns in one production source.
      *
      * @param source parsed source
@@ -343,12 +392,12 @@ class ForbiddenApiTest {
         }
         for (final String hosting : SCRIPT_HOSTING_PACKAGES) {
             if (JavaNames.isWithin(source.packageName(), hosting)) {
-                ApiConfinement.check(source, SCRIPT_FORBIDDEN_PACKAGES,
-                        PROCESSOR_COUNT_SOURCE.equals(source.file().relativePath())
-                                ? Set.of("ProcessBuilder", "ClassLoader")
-                                : SCRIPT_FORBIDDEN_NAMES,
-                        "the package " + hosting + " runs scripts and", findings.scriptConfinement);
+                confineHosting(source, hosting, findings.scriptConfinement);
             }
+        }
+        // the root of the module is scanned alone, because the packages below it have their own rules
+        if (SCRIPT_HOSTING_ROOT.equals(source.packageName())) {
+            confineHosting(source, SCRIPT_HOSTING_ROOT, findings.scriptConfinement);
         }
         for (final Reference reference : references) {
             if (JavaNames.isWithin(reference.qualifiedName(), "java.util.ServiceLoader")) {
@@ -1672,6 +1721,33 @@ class ForbiddenApiTest {
                     "xini-store/src/main/java/de/splatgames/aether/xini/store/A.java:3: "
                             + "\\R also matches U+000B, U+000C, U+0085, U+2028 and U+2029; "
                             + "split on \\n, \\r\\n and \\r");
+        }
+
+        @Test
+        @DisplayName("confines the root and diagnostic packages, and Runtime to counting processors")
+        void confinesTheRootAndEveryOtherUseOfRuntime() {
+            final String prefix = "xini-runtime/src/main/java/de/splatgames/aether/xini/runtime/";
+            final Repository repository = SyntheticRepository.in(this.directory)
+                    .module("xini-runtime")
+                    .file(prefix + "R.java", """
+                            package de.splatgames.aether.xini.runtime;
+                            import java.net.URL;
+                            public class R { URL url; }
+                            """)
+                    .file(prefix + "diagnostic/D.java", """
+                            package de.splatgames.aether.xini.runtime.diagnostic;
+                            public class D { ClassLoader loader; }
+                            """)
+                    .file(prefix + "internal/SharedEvaluator.java", """
+                            package de.splatgames.aether.xini.runtime.internal;
+                            public class SharedEvaluator { Object p = Runtime.getRuntime().exec("x"); }
+                            """)
+                    .build();
+
+            assertThat(scan(repository).scriptConfinement())
+                    .anyMatch(finding -> finding.startsWith(prefix + "R.java"))
+                    .anyMatch(finding -> finding.startsWith(prefix + "diagnostic/D.java"))
+                    .anyMatch(finding -> finding.startsWith(prefix + "internal/SharedEvaluator.java"));
         }
 
         @Test

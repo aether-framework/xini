@@ -21,6 +21,7 @@ import de.splatgames.aether.nodes.analysis.unify.Expectation;
 import de.splatgames.aether.nodes.control.Budget;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.nodes.syntax.SyntaxElement;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
@@ -298,6 +299,14 @@ public final class TypeChecker {
      * Whether the link in {@link #linkView} goes over several lines.
      */
     private boolean linkLines;
+    /**
+     * The link of a chain that is typed next with the span in {@link #linkSpan}, or {@code null}.
+     */
+    @Nullable private BinaryExprView spannedLink;
+    /**
+     * The span of {@link #spannedLink}, or {@code null}.
+     */
+    @Nullable private Span linkSpan;
     /**
      * Whether a body was checked already.
      */
@@ -1141,11 +1150,14 @@ public final class TypeChecker {
             this.linkDraft = null;
             return link;
         }
-        final Span span = view.syntax().span();
+        // a link of a chain is as deep as the chain is long, and finding its first token walks all the way down
+        final Span span = view.equals(this.spannedLink)
+                ? Objects.requireNonNull(this.linkSpan, "linkSpan") : view.syntax().span();
+        this.spannedLink = null;
         this.budget.step();
         // an expression that did not parse was reported; that its type is unclear is no further mistake
         if (view.syntax().child(XiniKind.ERROR.kind()) != null) {
-            this.reports.damaged();
+            this.reports.damaged(span, view instanceof BlockExprView);
         }
         if (this.expressionSpansLines(view)) {
             this.reports.narrow(span, mark(view.syntax()));
@@ -1197,8 +1209,12 @@ public final class TypeChecker {
             parent = link;
         }
         boolean lines = false;
+        final Span innermost = links.getLast().syntax().span();
         for (int index = links.size() - 1; index >= 0; index--) {
             final BinaryExprView link = links.get(index);
+            final SyntaxToken last = Objects.requireNonNull(link.syntax().lastToken(), "lastToken");
+            this.spannedLink = link;
+            this.linkSpan = Span.of(innermost.unit(), TextRange.of(innermost.range().start(), last.range().end()));
             lines = index == links.size() - 1 ? spansLines(link.syntax()) : lines || spansLinesBesideLeft(link);
             final Draft draft = this.expression(link, wanted.get(index));
             this.linkView = link;
@@ -2152,7 +2168,10 @@ public final class TypeChecker {
      */
     @Nullable
     private Draft statement(@NotNull final StmtView view) {
-        final Span span = view.syntax().span();
+        // a link of a chain is as deep as the chain is long, and finding its first token walks all the way down
+        final Span span = view.equals(this.spannedLink)
+                ? Objects.requireNonNull(this.linkSpan, "linkSpan") : view.syntax().span();
+        this.spannedLink = null;
         this.budget.step();
         if (view instanceof EmptyStmtView) {
             return null;

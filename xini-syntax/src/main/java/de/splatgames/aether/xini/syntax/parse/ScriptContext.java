@@ -952,8 +952,8 @@ final class ScriptContext {
      *
      * @param rawIndex raw index of the reserved word
      * @param spelling reserved spelling
-     * @return the change, or {@code null} unless {@link #quotedSegment(int, String)} names a quoted form or the word
-     * follows a quoted segment
+     * @return the change, or {@code null} unless the path starts at {@code self} or {@code root} and
+     * {@link #quotedSegment(int, String)} names a quoted form or the word follows a quoted segment
      * @throws NullPointerException if {@code spelling} is {@code null}
      * @since 0.2.0
      */
@@ -964,6 +964,14 @@ final class ScriptContext {
         // after a quoted segment the path is not repeated in the help, but the word is quoted the same way
         final boolean afterQuoted = rawIndex >= 2 && tokens.textEquals(rawIndex - 1, ".")
                 && tokens.text(rawIndex - 2).toString().endsWith("\"");
+        // only on a path of keys does the quoted word mean what was written; a value has no key of that name
+        int start = rawIndex;
+        while (start >= 2 && tokens.textEquals(start - 1, ".")) {
+            start -= 2;
+        }
+        if (!tokens.textEquals(start, "self") && !tokens.textEquals(start, "root")) {
+            return null;
+        }
         return this.quotedSegment(rawIndex, spelling) == null && !afterQuoted ? null
                 : TextFixes.likely("Change to `" + quoted + "`",
                         TextEdit.replace(this.line.span(rawIndex), quoted));

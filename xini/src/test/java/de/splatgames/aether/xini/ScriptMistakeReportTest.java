@@ -58,10 +58,23 @@ final class ScriptMistakeReportTest {
     }
 
     @Test
+    @DisplayName("a method turbofish without a call is answered once")
+    void turbofishWithoutCall() {
+        assertThat(codes("a = ${ let x = 1.5; x.to::<int> }\n")).containsExactly("XINI2106");
+    }
+
+    @Test
     @DisplayName("a value nested too deeply is not also reported as unclear")
     void tooDeepOnce() {
         assertThat(codes("c = ${ " + "[".repeat(300) + "]".repeat(300) + ".len() }\n"))
                 .containsExactly("XINI2118");
+    }
+
+    @Test
+    @DisplayName("an unclear type beside a part that did not parse is still reported")
+    void unclearBesideASyntaxError() {
+        assertThat(codes("a = ${ let q = (1 +); let e = []; e.len() }\n"))
+                .contains("XINI2100", "XINI2304");
     }
 
     @Test

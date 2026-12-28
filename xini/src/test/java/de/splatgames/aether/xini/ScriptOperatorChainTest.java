@@ -43,6 +43,10 @@ class ScriptOperatorChainTest {
      */
     private static final int TERMS = 10_000;
     /**
+     * Number of operands of a very long chain.
+     */
+    private static final int LONG_TERMS = 50_000;
+    /**
      * Stack of the loading thread.
      */
     private static final long STACK = 524_288L;
@@ -56,6 +60,7 @@ class ScriptOperatorChainTest {
     static Stream<org.junit.jupiter.params.provider.Arguments> chains() {
         return Stream.of(
                 chain("sum", "v: int = ${ " + join("1", " + ") + " }", "10000"),
+                chain("constant", "v: int = ${ C }\nscript { const C: int = " + join("1", " + ") + "; }", "10000"),
                 chain("sum of keys", "k: int = 1\nv: int = ${ " + join("self.k", " + ") + " }", "10000"),
                 chain("sum of products", "k: int = 1\nv: int = ${ " + join("self.k * 2 - 1", " + ") + " }", "10000"),
                 chain("untyped sum", "v = ${ " + join("1", " + ") + " }", "10000"),
@@ -103,11 +108,56 @@ class ScriptOperatorChainTest {
     @Timeout(value = 90, unit = TimeUnit.SECONDS)
     void aLongChainLoadsAndEvaluates(@NotNull final String name, @NotNull final String lines,
                                      @NotNull final String value) throws InterruptedException {
+        assertLoads(name, lines, value, ScriptPolicy.allow().build());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("chains")
+    @Timeout(value = 90, unit = TimeUnit.SECONDS)
+    void aLongChainEvaluatesOnTheSmallStackOfTheCaller(@NotNull final String name, @NotNull final String lines,
+                                                       @NotNull final String value) throws InterruptedException {
+        assertLoads(name, lines, value, ScriptPolicy.allow().callerThread().build());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("veryLongChains")
+    @Timeout(value = 60, unit = TimeUnit.SECONDS)
+    void aVeryLongChainIsCheckedInTimeAndEvaluated(@NotNull final String name, @NotNull final String lines,
+                                                   @NotNull final String value) throws InterruptedException {
+        assertLoads(name, lines, value, ScriptPolicy.allow().callerThread().build());
+    }
+
+    /**
+     * Lists chains of {@link #LONG_TERMS} operands, which only a check that costs time in the length of the chain and
+     * not in its square loads within the bound.
+     *
+     * @return the arguments
+     */
+    @NotNull
+    static Stream<org.junit.jupiter.params.provider.Arguments> veryLongChains() {
+        return Stream.of(
+                chain("sum", "v: int = ${ " + "1 + ".repeat(LONG_TERMS - 1) + "1 }", "50000"),
+                chain("and", "v: bool = ${ " + "true && ".repeat(LONG_TERMS - 1) + "true }", "true"),
+                chain("sum over lines", "v: int = ${\n" + "1 +\n".repeat(LONG_TERMS - 1) + "1\n}", "50000"));
+    }
+
+    /**
+     * Loads a file on a thread with a small stack and compares the value of its key {@code v}.
+     *
+     * @param name name of the case
+     * @param lines lines of the section
+     * @param value value of {@code v}
+     * @param policy what the host grants
+     * @throws InterruptedException if the wait is interrupted
+     */
+    private static void assertLoads(@NotNull final String name, @NotNull final String lines,
+                                    @NotNull final String value, @NotNull final ScriptPolicy policy)
+            throws InterruptedException {
         final String text = "#xini 1\n#scripts allow\n[s]\n" + lines + "\n";
         final AtomicReference<Object> outcome = new AtomicReference<>("not finished");
         final Thread thread = new Thread(null, () -> {
             try {
-                outcome.set(Xini.loader().scripts(ScriptPolicy.allow().build())
+                outcome.set(Xini.loader().scripts(policy)
                         .load(XiniSource.text("app.xini", text)).getString("s.v"));
             } catch (final Throwable failure) {
                 outcome.set(failure);

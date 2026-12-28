@@ -1538,11 +1538,10 @@ final class ExpressionRules extends ParserBase<XiniKind> {
         }
 
         final int afterName = this.context.next(name);
-        // `.name::<T>` is how another language writes type arguments; read it as `.name<T>` after saying so
+        // `.name::<T>` is how another language writes type arguments, with or without a call; read it as `.name<T>`
         final boolean turbofish = nameKind == XiniKind.IDENT
                 && this.context.kindAt(afterName) == XiniKind.COLON_COLON
-                && this.context.kindAt(this.context.next(afterName)) == XiniKind.LT
-                && this.methodTypeArguments(this.context.next(afterName));
+                && this.context.kindAt(this.context.next(afterName)) == XiniKind.LT;
         final boolean genericMethod = turbofish || this.context.kindAt(afterName) == XiniKind.LT
                 && (this.parser().tokens().flags(name) & TokenFlags.JOINT_WITH_NEXT) != 0
                 && this.methodTypeArguments(afterName);

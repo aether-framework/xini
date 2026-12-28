@@ -83,9 +83,10 @@ final class CheckReports {
      */
     static final String MALFORMED_UNIT_REASON = "its amounts and units do not form a value of the type";
     /**
-     * Whether a part of the checked source did not parse.
+     * The expressions that did not parse.
      */
-    private boolean damaged;
+    @NotNull
+    private final List<Damage> damaged = new ArrayList<>();
     /**
      * Display name of the type of an expression that yields nothing.
      */
@@ -549,12 +550,30 @@ final class CheckReports {
     }
 
     /**
-     * Records that a part of the checked source did not parse, so that no unclear type is reported from then on.
+     * Notes an expression that did not parse. An unclear type of it, or of an expression around it, is then no further
+     * mistake, while the rest of the body is still reported.
      *
+     * @param span span of the expression
+     * @param block whether it is a block, which says nothing about the statements beside the one that did not parse
      * @since 0.2.0
      */
-    void damaged() {
-        this.damaged = true;
+    void damaged(@NotNull final Span span, final boolean block) {
+        this.damaged.add(new Damage(span, block));
+    }
+
+    /**
+     * Reports whether an unclear type at a span follows from an expression that did not parse.
+     *
+     * @param span span of the unclear type
+     * @return {@code true} if the span holds such an expression, or lies inside one that is no block
+     */
+    private boolean followsDamage(@NotNull final Span span) {
+        for (final Damage damage : this.damaged) {
+            if (span.contains(damage.span()) || !damage.block() && damage.span().contains(span)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -565,7 +584,7 @@ final class CheckReports {
      * @param advice where to write the type
      */
     void cannotInfer(@NotNull final Span span, @Nullable final String name, @NotNull final String advice) {
-        if (!this.damaged && this.reserve()) {
+        if (!this.followsDamage(span) && this.reserve()) {
             this.emit(Diagnostic.builder(XiniScriptCodes.CANNOT_INFER,
                             XiniScriptCodes.CANNOT_INFER.message(name == null ? Arg.text("name", "this expression")
                                     : Arg.code("name", name), Arg.text("advice", advice)))
@@ -1997,5 +2016,16 @@ final class CheckReports {
                     .primary(this.mark(span), null);
             this.emit((help == null || this.masked ? builder : builder.help(help)).build());
         }
+    }
+
+    /**
+     * An expression that did not parse.
+     *
+     * @param span span of the expression
+     * @param block whether it is a block
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Damage(@NotNull Span span, boolean block) {
     }
 }
