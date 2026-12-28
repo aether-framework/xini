@@ -45,6 +45,7 @@ import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.load.XiniSourceGraph;
 import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
+import de.splatgames.aether.xini.model.source.OriginKind;
 import de.splatgames.aether.xini.model.value.SecretPayloads;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.syntax.ScriptStructure;
@@ -317,7 +318,7 @@ public final class DocumentationCheck {
     }
 
     /**
-     * Checks every file of a load that reads doc comments.
+     * Checks every file of a load that reads doc comments, except those of the standard library.
      *
      * @param graph files of the load
      * @param snapshot resolved model of the load
@@ -335,6 +336,8 @@ public final class DocumentationCheck {
 
     /**
      * Checks every file of a load that reads doc comments, under lint levels and with a loader of examples.
+     *
+     * <p>A file of the standard library is not checked: it has no finding, and none of its examples is loaded.
      *
      * <p>A level is keyed by a lint name, such as {@code missing-docs}, or by a code, such as {@code XINI0128}; a key
      * that names no lint changes nothing. Without a loader the check judges no example beyond its {@code #xini} line.
@@ -367,7 +370,8 @@ public final class DocumentationCheck {
         final Budget budget = new Budget(examples);
         for (final XiniDocument document : graph.documents()) {
             cancellation.checkCancelled();
-            if (document.options().docComments()) {
+            // the standard library is not the file's to repair, and what it shows publicly cannot give a secret away
+            if (document.options().docComments() && document.image().origin() != OriginKind.LIBRARY) {
                 new FileCheck(document, names, secrets, diagnostics, budget, cancellation).run(snapshot);
             }
         }

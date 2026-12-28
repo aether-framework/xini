@@ -70,6 +70,16 @@ class XiniDocumentationCheckTest {
     }
 
     @Test
+    @DisplayName("the doc comments of a standard library module are not the file's to answer for")
+    void leavesTheStandardLibraryUnchecked() {
+        // the doc comments of the module show a port 8080
+        final XiniLoadResult result = Xini.loader().checkDocumentation(true)
+                .lint("missing-docs", XiniLintLevel.WARN)
+                .tryLoad(XiniSource.text("app.xini", "#xini 1.1\n#include 'xini:checks'\nsecret port = 8080\n"));
+        assertThat(result.codes()).isEmpty();
+    }
+
+    @Test
     @DisplayName("documentation is not checked when the load reports an error")
     void skipsAFailedLoad() {
         final XiniLoadResult result = Xini.loader().checkDocumentation(true)

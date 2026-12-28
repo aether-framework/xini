@@ -90,6 +90,13 @@ final class DocumentationDiagnosticsTest {
         assertThat(findings(TYPO + "[broken\n")).noneMatch(finding -> finding.startsWith("XINI0120"));
     }
 
+    @Test
+    @DisplayName("the doc comments of a standard library module are not the file's to answer for")
+    void leavesTheStandardLibraryUnchecked() {
+        // the doc comments of the module show a port 8080
+        assertThat(findings("#xini 1.1\n#include 'xini:checks'\nsecret port = 8080\n")).isEmpty();
+    }
+
     /**
      * Returns the findings of the documentation check for one open file.
      *
