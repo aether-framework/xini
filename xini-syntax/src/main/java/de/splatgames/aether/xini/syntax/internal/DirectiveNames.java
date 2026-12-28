@@ -124,6 +124,30 @@ public final class DirectiveNames {
     }
 
     /**
+     * Reports whether a name belongs to a directive that begins another branch of a conditional group or ends it.
+     *
+     * @param index canonical declaration index, or {@link #NONE}
+     * @return {@code true} for {@code elif}, {@code else}, {@code endif}, {@code elifdef} and {@code elifndef}
+     * @since 0.2.0
+     */
+    @Contract(pure = true)
+    public static boolean isBranchOrCloser(final int index) {
+        return isConditional(index) && !(index >= 7 && index <= 9);
+    }
+
+    /**
+     * Reports whether a name has no effect on the meaning of a file, so that its line may stand anywhere as a comment.
+     *
+     * @param index canonical declaration index, or {@link #NONE}
+     * @return {@code true} for {@code region} and {@code endregion}
+     * @since 0.2.0
+     */
+    @Contract(pure = true)
+    public static boolean isFoldingMark(final int index) {
+        return index == 15 || index == 16;
+    }
+
+    /**
      * Recognizes a directive name immediately behind a number sign.
      *
      * <p>The name must use canonical case, end at the line boundary or before a blank or opening parenthesis, and must

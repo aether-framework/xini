@@ -1,0 +1,4 @@
+error XINI1717 mem:/input.xini:4:1-4:4
+  help: move the directive outside the brackets, for example write the whole declaration in each branch; for a comment, put a blank behind the `#`
+error XINI1717 mem:/input.xini:6:1-6:7
+  help: move the directive outside the brackets, for example write the whole declaration in each branch; for a comment, put a blank behind the `#`

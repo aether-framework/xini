@@ -79,7 +79,8 @@ public final class ConditionReader {
             XiniPreprocessSyntaxCodes.UNCLOSED_GROUP.id(),
             XiniPreprocessSyntaxCodes.GROUPS_TOO_DEEP.id(),
             XiniPreprocessSyntaxCodes.UNDETERMINED_SECTION.id(),
-            XiniTypeSyntaxCodes.UNIT_DECLARATION_AFTER_SECTION.id());
+            XiniTypeSyntaxCodes.UNIT_DECLARATION_AFTER_SECTION.id(),
+            XiniPreprocessSyntaxCodes.DIRECTIVE_IN_VALUE.id());
 
     /**
      * Prevents construction of the static reader.
@@ -415,6 +416,7 @@ public final class ConditionReader {
     private static void forward(@NotNull final XiniDocument document, @NotNull final ConditionReports reports,
                                 @NotNull final Cancellation cancellation, @NotNull final ActiveItems active) {
         final ConditionalRegions regions = ConditionalRegions.of(document, cancellation);
+        final String text = document.unit().text().asString();
         int index = 0;
         for (final Diagnostic diagnostic : document.diagnostics()) {
             if (index == ModelProviders.MAX_FORWARDED) {
@@ -424,7 +426,7 @@ public final class ConditionReader {
                 cancellation.checkCancelled();
             }
             if (regions.withholds(diagnostic)) {
-                if (MissingPieces.counts(diagnostic, active::isActive) || !isDemotable(diagnostic)) {
+                if (MissingPieces.counts(diagnostic, active::isActive) || !isDemotable(diagnostic, text)) {
                     reports.unchanged(diagnostic);
                 } else {
                     reports.demoted(diagnostic);
@@ -438,12 +440,30 @@ public final class ConditionReader {
      * Reports whether an inactive syntax error may become the inactive-branch warning.
      *
      * @param diagnostic original diagnostic
+     * @param text text of the document
      * @return whether demotion is permitted
      */
-    private static boolean isDemotable(@NotNull final Diagnostic diagnostic) {
+    private static boolean isDemotable(@NotNull final Diagnostic diagnostic, @NotNull final String text) {
         return diagnostic.severity() == Severity.ERROR && diagnostic.code() != null
                 && diagnostic.code().id().startsWith("XINI")
-                && !NOT_DEMOTABLE.contains(diagnostic.code().id());
+                && !NOT_DEMOTABLE.contains(diagnostic.code().id())
+                && !isLaterBranch(diagnostic, text);
+    }
+
+    /**
+     * Reports whether a diagnostic refuses {@code #elifdef} or {@code #elifndef} in a file of version 1.0.
+     *
+     * <p>Such a line divides a group from version 1.1 on. Skipping it in a left-out branch would add the lines behind
+     * it to that branch and drop them without an error.
+     *
+     * @param diagnostic original diagnostic
+     * @param text text of the document
+     * @return whether the diagnostic reports one of the two names
+     */
+    private static boolean isLaterBranch(@NotNull final Diagnostic diagnostic, @NotNull final String text) {
+        final Span anchor = diagnostic.anchorSpan();
+        return diagnostic.code() == XiniDirectiveCodes.RESERVED_DIRECTIVE && anchor != null
+                && (text.startsWith("#elifdef", anchor.start()) || text.startsWith("#elifndef", anchor.start()));
     }
 
     /**

@@ -71,6 +71,14 @@ public enum XiniPreprocessSyntaxCodes implements CodeDeclaration {
             "entry after a conditional group that contains a section header; repeat the section header")),
 
     /**
+     * Reports a line in a list or map that starts with the name of a directive.
+     *
+     * @since 0.2.0
+     */
+    DIRECTIVE_IN_VALUE(CodeSpec.of("XINI1717", Severity.ERROR, "conditional directive between brackets",
+            "{name} cannot stand between brackets or braces")),
+
+    /**
      * Reports malformed or unsupported condition syntax.
      */
     INVALID_CONDITION(CodeSpec.of("XINI1720", Severity.ERROR, "invalid condition",

@@ -1122,7 +1122,11 @@ final class XiniRules implements LevelRules {
             return XiniKind.RAW_STRING;
         }
         if (current == ';' || current == '#') {
-            return this.comment(cx, current);
+            final XiniKind comment = this.comment(cx, current);
+            if (current == '#') {
+                reportDirective(cx);
+            }
+            return comment;
         }
         if (current == ',') {
             cx.advance();
@@ -1157,6 +1161,30 @@ final class XiniRules implements LevelRules {
     }
 
     /**
+     * Reports a line between brackets or braces that starts with the name of a conditional directive.
+     *
+     * <p>Directives act on whole lines of the file, so such a line does not act and stays a comment. Accepting it would
+     * keep what a condition was written to leave out. Any other directive name changes no line
+     * that is read, so its line is a comment without a report.
+     *
+     * @param cx active lexer context behind a number-sign comment
+     */
+    private static void reportDirective(@NotNull final LexContext cx) {
+        final String text = cx.text();
+        final int index = DirectiveNames.recognize(text, cx.tokenStart(), cx.offset());
+        if (!DirectiveNames.isConditional(index) || !startsLine(text, cx.tokenStart())) {
+            return;
+        }
+        final String name = "#" + DirectiveNames.spelling(index);
+        cx.report(Diagnostic.builder(XiniPreprocessSyntaxCodes.DIRECTIVE_IN_VALUE,
+                        XiniPreprocessSyntaxCodes.DIRECTIVE_IN_VALUE.message(Arg.code("name", name)))
+                .primary(cx.unit().span(cx.tokenStart(), cx.tokenStart() + name.length()), null)
+                .help("move the directive outside the brackets, for example write the whole declaration "
+                        + "in each branch; for a comment, put a blank behind the `#`")
+                .build());
+    }
+
+    /**
      * Leaves the outermost composite according to the frame beneath it.
      *
      * @param cx active lexer context after the closing bracket
@@ -1188,7 +1216,8 @@ final class XiniRules implements LevelRules {
         while (!cx.modes().isBase()) {
             cx.pop();
         }
-        cx.replace(new XiniMode.Line(false, MissingCloser.cuts(cx) + 1, 0));
+        final int groups = cx.mode() instanceof final XiniMode.Line line ? line.groups() : 0;
+        cx.replace(new XiniMode.Line(false, MissingCloser.cuts(cx) + 1, groups));
     }
 
     /**

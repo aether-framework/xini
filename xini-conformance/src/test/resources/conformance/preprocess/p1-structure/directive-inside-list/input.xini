@@ -1,0 +1,7 @@
+#xini 1
+y = [
+  1,
+#if false
+  2,
+#endif
+  3]

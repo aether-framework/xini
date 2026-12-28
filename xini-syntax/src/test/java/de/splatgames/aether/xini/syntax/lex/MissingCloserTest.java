@@ -19,12 +19,16 @@ package de.splatgames.aether.xini.syntax.lex;
 import de.splatgames.aether.nodes.lex.TokenBuffer;
 import de.splatgames.aether.nodes.lex.TokenStream;
 import de.splatgames.aether.nodes.lex.Tokenizer;
+import de.splatgames.aether.nodes.source.SourceUnit;
+import de.splatgames.aether.nodes.source.text.SourceText;
+import de.splatgames.aether.xini.syntax.XiniLanguage;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayList;
@@ -91,9 +95,7 @@ final class MissingCloserTest {
     @ParameterizedTest
     @ValueSource(strings = {
             "#ifdef Y|script {|fn a() -> int {|#else|k = ${ 41 + 1 }|#endif|",
-            "#if 1 == 2|a = [1,|#endif|b = 3|",
             "#if 1 == 1|a = [1,|b = 3|c = 4|",
-            "#ifndef Y|#if Z|k = 1|#endif|a = {|b = 3|c = 4|#endif|",
             "a = [1,|#if Y|b = 3|#endif|c = 4|d = 5|",
             "a = [1,|  # note|  #endif|b = 3|c = 4|",
             "script {|fn a() -> int {|#else|[section]|k = 1|",
@@ -103,6 +105,54 @@ final class MissingCloserTest {
     @DisplayName("a form in a conditional group or around a conditional directive is never cut")
     void leavesConditionalGroupsAlone(@NotNull final String source) {
         assertThat(cuts(source)).isEmpty();
+    }
+
+    /**
+     * Checks that a list or map without its closing bracket does not take the next branch or the end of its group.
+     *
+     * @param source source in which the bracket is missing and {@code ^} stands before the terminator of the cut
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "#if 1 == 2|a = [1,^|#endif|b = 3|",
+            "#ifndef Y|#if Z|k = 1|#endif|a = {|b = 3|c = 4^|#endif|",
+            "#ifdef Y|a = [1,^|#else|a = 2|#endif|",
+            "#ifdef Y|a = {^|#elif Z|a = 2|#endif|"
+    })
+    @DisplayName("a list or map in a conditional group that never closes ends before the next branch")
+    void cutsBeforeTheNextBranch(@NotNull final String source) {
+        assertThat(cuts(source.replace("^", ""))).containsExactly(source.indexOf('^'));
+    }
+
+    /**
+     * Checks that only the directives that decide which lines are read are reported inside brackets.
+     *
+     * @param name directive name without its number sign
+     * @param reported whether a line with the name is an error
+     */
+    @ParameterizedTest
+    @CsvSource({"if,true", "ifdef,true", "ifndef,true", "elif,true", "elifdef,true", "elifndef,true", "else,true",
+            "endif,true", "define,false", "undef,false", "include,false", "warning,false", "error,false",
+            "region,false", "xini,false", "scripts,false", "pragma,false"})
+    @DisplayName("only conditional directives are reported inside a list, map or unit body")
+    void reportsOnlyConditionalDirectives(@NotNull final String name, final boolean reported) {
+        for (final String source : List.of("a = [1,\n#" + name + " X\n2]\n", "a = {k = 1,\n#" + name + " X\n}\n",
+                "unit Money {\n#" + name + " X\n}\n")) {
+            final List<String> codes = XiniLanguage.xini()
+                    .parse(SourceUnit.standalone(SourceText.of("test.xini", "#xini 1\n" + source)))
+                    .diagnostics().stream().map(diagnostic -> diagnostic.code().id()).toList();
+
+            assertThat(codes.contains("XINI1717")).as(source).isEqualTo(reported);
+        }
+    }
+
+    /**
+     * Checks that a closing bracket further down, although a stray one, keeps a form from ending before a branch.
+     */
+    @Test
+    @DisplayName("a stray closing bracket further down keeps the branch and end lines inside the list")
+    void strayCloserKeepsTheBranchInside() {
+        assertThat(cuts("#if A|a = [1,|#else|a = 2|#endif|z = x]|")).isEmpty();
     }
 
     /**

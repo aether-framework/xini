@@ -346,9 +346,8 @@ change what is marked experimental; each such change is listed here with the ste
   load limit on files or bytes, and a host can lower the mode of one with `scriptsForModule("xini.checks", …)`.
 - Files with `#xini 1.1` can write `#elifdef NAME` and `#elifndef NAME`. They mean exactly `#elif defined(NAME)` and
   `#elif !defined(NAME)`, and a name that is not a symbol name is the same error as after `#ifdef`. In a `#xini 1` file
-  they stay reserved: `XINI0221`, whose help now also says "or declare `#xini 1.1`". In a branch that is not active
-  it is only the warning `XINI1716` and the file loads; the lines behind it then belong to the branch before it, so
-  raising the marker of such a file to `1.1` changes which of its lines are active. Editors fold, grey out and
+  they stay reserved: `XINI0221`, whose help now also says "or declare `#xini 1.1`", also in a branch that is not
+  active. Editors fold, grey out and
   navigate their branches like those of `#elif`, and completion offers them in `#xini 1.1` files.
 
 📜 **Scripts**
@@ -574,6 +573,13 @@ change what is marked experimental; each such change is listed here with the ste
   as `1000g`, where 0.1.0 showed `1kg`, and `of(type, 10, "inch")` shows `10inch`. A compound literal keeps its units
   when they spell the count. A value made from a plain count still uses the largest unit that holds it exactly.
   Equality is unchanged, so equal quantities can show different texts.
+- A line between the brackets of a list, map or unit declaration that starts with `#if`, `#ifdef`, `#ifndef`, `#elif`,
+  `#elifdef`, `#elifndef`, `#else` or `#endif` was read as a comment, so a condition written there left nothing out.
+  It is the error `XINI1717`, in a branch that is left out too; write a blank behind the `#` to keep it as a comment.
+  Lines with other directive names stay comments. A list or map of a conditional group that lacks its closing bracket
+  now ends before the next `#elif`, `#else` or `#endif`.
+- `#elifdef` and `#elifndef` in a branch of a `#xini 1` file that is not active were the warning `XINI1716`, and the
+  lines behind them were silently left out. They are the error `XINI0221` now.
 - Stable API is now held to its word: every build of a pull request and of a release compares each published module
   with the last release, 0.1.1, and fails on a binary or source incompatible change of API that is not marked
   experimental or internal. Code that uses only stable API of 0.1.1 compiles and links against 0.2.0 unchanged.

@@ -1,0 +1,15 @@
+error[XINI1717]: `#if` cannot stand between brackets or braces
+ --> mem:/input.xini:4:1
+  |
+4 | #if false
+  | ^^^
+  |
+  | = help: move the directive outside the brackets, for example write the whole declaration in each branch; for a comment, put a blank behind the `#`
+
+error[XINI1717]: `#endif` cannot stand between brackets or braces
+ --> mem:/input.xini:6:1
+  |
+6 | #endif
+  | ^^^^^^
+  |
+  | = help: move the directive outside the brackets, for example write the whole declaration in each branch; for a comment, put a blank behind the `#`

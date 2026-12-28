@@ -57,8 +57,8 @@ probed), but no error mentions it. A Java author knows the problem from `obj.cla
 The directives have the same defect. `#pragma once` is `XINI0221` "`#pragma` is reserved and has no function in
 language version 1", with the help "every file is loaded once per load graph; no guard is needed". The help is right
 and the message is wrong: no version will give `#pragma` a function. `#elifdef B` in a conditional group is the same
-`XINI0221` (or `XINI1716` in an inactive branch) with the help "write `#elif defined(NAME)`", although C23 has made
-`#elifdef` standard and the meaning is unambiguous.
+`XINI0221` (in 0.1.0, `XINI1716` in an inactive branch) with the help "write `#elif defined(NAME)`", although C23 has
+made `#elifdef` standard and the meaning is unambiguous.
 
 Language version 1.1 is defined in 0.2.0 (XIP-0001, XIP-0003). It is the one moment at which the reserved set can be
 corrected cleanly, because the set is a property of the language version.
@@ -147,8 +147,8 @@ elif-line    = "#elif" condition
 
 They may stand wherever `#elif` may stand: after an `#if`, `#ifdef` or `#ifndef` line and before `#else` or `#endif`.
 A name that is not a symbol name is the error of `#ifdef` with a bad name. In a `#xini 1` file they stay reserved:
-`XINI0221` with today's help, which gains "or declare `#xini 1.1`", and in a branch that is not active only the warning
-`XINI1716`, as for every reserved directive. There the lines behind the directive belong to the branch before it.
+`XINI0221` with today's help, which gains "or declare `#xini 1.1`", also in a branch that is not active, unlike other
+reserved directives: the lines behind it would otherwise belong to the branch before it and be left out unnoticed.
 Example:
 
 ```xini
@@ -214,11 +214,12 @@ copy of its script rules.
 
 ## Compatibility
 
-No file that loads today changes meaning. Every form this proposal touches is an error in 0.1.0 and stays an error,
-except `#elifdef` and `#elifndef` in a `#xini 1.1` file, which no earlier release loads. One form loads already: a
-reserved directive in a branch that is not active is only the warning `XINI1716`. A `#xini 1` file with `#elifdef` in
-such a branch loads as before, but raising its marker to `1.1` turns the line into a branch and changes which lines are
-active. Raising the marker is the author's decision.
+No file that loads today changes meaning; one is refused. Every form this proposal touches is an error in 0.1.0 and
+stays an error, except `#elifdef` and `#elifndef` in a `#xini 1.1` file, which no earlier release loads. A reserved
+directive in a branch that is not active is only the warning `XINI1716`, with one exception: `#elifdef` and
+`#elifndef` in a `#xini 1` file are `XINI0221` there too. Skipping them would give the lines behind them to the branch
+before, so the file would lose them without an error, and raising its marker would change which lines are active.
+0.1.0 and 0.1.1 load such a file; 0.2.0 refuses it.
 
 Changed expectations, all on text that fails in 0.1.0:
 
@@ -249,7 +250,7 @@ notes list. `INI-1` is untouched: an INI-level file has no scripts and no direct
 | `script/access/quoted-segment-help` | `self.on`, `self.type`, `self.class` give their code plus the help naming `self."on"` |
 | `script/access/quoted-segment` | `self."on"` and `root.relay."type"` read the keys |
 | `script/parsing/files/scoping-words-1-0`, `scoping-words-1-1` | `priv`, `crate` and `static` as a name and in item position are `XINI2105` in `#xini 1` and `XINI2106` with the helps of XIP-0021 in `#xini 1.1` |
-| `preprocess/elifdef` | `#elifdef` and `#elifndef` select the right branch at 1.1, fall through when no branch is taken, report a bad name as `#ifdef` does (`XINI1700`) and follow the structure rules of `#elif`; in a `#xini 1` file they are `XINI0221` with the version help, or `XINI1716` in an inactive branch; each file of an include graph is read at its own version |
+| `preprocess/elifdef` | `#elifdef` and `#elifndef` select the right branch at 1.1, fall through when no branch is taken, report a bad name as `#ifdef` does (`XINI1700`) and follow the structure rules of `#elif`; in a `#xini 1` file they are `XINI0221` with the version help, in an inactive branch too; each file of an include graph is read at its own version |
 | `header/catalogue/reserved-help-pragma`, `reserved-help-once` | changed to `XINI0242` with the unchanged help |
 | `script/parsing/special-forms.diagnostics.corpus` (`as-cast`) | `1 as long` stays `XINI2107` |
 | `script/quantity/types/files/use-renamed` | `use app.game::Ticks as GT;` loads |
