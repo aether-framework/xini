@@ -171,15 +171,60 @@ class FormatCommandTest {
     }
 
     @Test
-    @DisplayName("a file with syntax errors is still formatted around them")
-    void syntaxErrorsDoNotBlock(@TempDir @NotNull final Path directory) throws IOException {
-        Files.writeString(directory.resolve("a.xini"), "#xini 1\n#include 'missing.xini'\nk   =    1\n[broken\n");
+    @DisplayName("a file with a syntax error is reported, never rewritten, and fails a check")
+    void syntaxErrorsLeaveTheFile(@TempDir @NotNull final Path directory) throws IOException {
+        final String broken = "#xini 1\na   =   1\nb = [1,\nc   =   2\n";
+        Files.writeString(directory.resolve("a.xini"), broken);
+        for (final String[] args : new String[][]{{"format", "a.xini"}, {"format", "--check", "a.xini"}}) {
+            final CliRun run = CliRun.run(directory, args);
+            assertAll(
+                    () -> assertThat(run.status()).as(run.err()).isEqualTo(1),
+                    () -> assertThat(run.err()).contains("a.xini:").contains("error[XINI"),
+                    () -> assertThat(Files.readString(directory.resolve("a.xini"))).isEqualTo(broken));
+        }
+    }
+
+    @Test
+    @DisplayName("a syntax error in an inactive branch is named too")
+    void syntaxErrorInInactiveBranch(@TempDir @NotNull final Path directory) throws IOException {
+        final String broken = "#xini 1\n#if UNDEFINED\nb = [1,\n#endif\nk   =    1\n";
+        Files.writeString(directory.resolve("a.xini"), broken);
+        final CliRun run = CliRun.run(directory, "format", "--check", "a.xini");
+        assertAll(
+                () -> assertThat(run.status()).as(run.err()).isEqualTo(1),
+                () -> assertThat(run.err()).startsWith("a.xini:").contains("error[XINI"));
+    }
+
+    @Test
+    @DisplayName("a syntax error message keeps the value of a secret key to itself")
+    void syntaxErrorHidesSecrets(@TempDir @NotNull final Path directory) throws IOException {
+        Files.writeString(directory.resolve("a.xini"), "#xini 1\nsecret list = [1, \"hunter2\",\n");
+        final CliRun run = CliRun.run(directory, "format", "a.xini");
+        assertAll(
+                () -> assertThat(run.status()).isEqualTo(1),
+                () -> assertThat(run.err()).isNotEmpty().doesNotContain("hunter2"));
+    }
+
+    @Test
+    @DisplayName("an error that only a load finds does not keep a file from being formatted")
+    void loadErrorsDoNotBlock(@TempDir @NotNull final Path directory) throws IOException {
+        Files.writeString(directory.resolve("a.xini"), "#xini 1\n#include 'missing.xini'\nk   =    1\n");
         final CliRun run = CliRun.run(directory, "format", "a.xini");
         assertAll(
                 () -> assertThat(run.status()).as(run.err()).isZero(),
-                () -> assertThat(run.err()).isEmpty(),
                 () -> assertThat(Files.readString(directory.resolve("a.xini")))
-                        .isEqualTo("#xini 1\n#include 'missing.xini'\nk = 1\n[broken\n"));
+                        .isEqualTo("#xini 1\n#include 'missing.xini'\nk = 1\n"));
+    }
+
+    @Test
+    @DisplayName("a file of a directory that does not decode is named")
+    void undecodableFileIsNamed(@TempDir @NotNull final Path directory) throws IOException {
+        final byte[] malformed = {'a', ' ', '=', ' ', '"', (byte) 0xFF, (byte) 0xFE, '"', '\n'};
+        Files.write(directory.resolve("bad.xini"), malformed);
+        final CliRun run = CliRun.run(directory, "format", "--check", ".");
+        assertAll(
+                () -> assertThat(run.status()).isEqualTo(1),
+                () -> assertThat(run.err()).startsWith("bad.xini: error[XINI0010]"));
     }
 
     @Test
@@ -194,7 +239,9 @@ class FormatCommandTest {
                 () -> assertThat(run.err()).doesNotContain("\u202E"),
                 () -> assertThat(run.err().lines().count()).isEqualTo(
                         run.err().chars().filter(ch -> ch == '\n').count()),
-                () -> assertThat(run.err().lines()).allMatch(line -> line.matches("(error|warning|info)\\[.*")));
+                () -> assertThat(run.err().lines()).allMatch(line -> line.matches(
+                        "(d[^ ]*f\\.xini: )?(error|warning|info)\\[.*")),
+                () -> assertThat(run.err().lines()).anyMatch(line -> line.matches("d.*f\\.xini: error\\[.*")));
     }
 
     @Test

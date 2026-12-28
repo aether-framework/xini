@@ -21,6 +21,7 @@ import de.splatgames.aether.nodes.control.CancelledException;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.Severity;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.driver.DriverCodes;
 import de.splatgames.aether.nodes.driver.ExitCode;
 import de.splatgames.aether.nodes.driver.input.InputScanner;
 import de.splatgames.aether.nodes.driver.input.ScanResult;
@@ -31,6 +32,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -42,8 +44,9 @@ import java.util.Objects;
  *
  * <p>Directories expand to the same {@code .xini} and {@code .ini} files that {@code check} sees, in its order. Each
  * file is formatted on its own: a file that cannot be read, decoded or written is reported and the others are still
- * formatted. The run is silent on success. With {@code --check} nothing is written and every file that would change
- * is reported. An interrupt is honoured between files and ends the run with status 130.
+ * formatted. A missing input ends the run with status 3, and a run that finds no file at all with status 2, as
+ * {@code check} does. The run is silent on success. With {@code --check} nothing is written and every file that would
+ * change is reported. An interrupt is honoured between files and ends the run with status 130.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -105,7 +108,7 @@ public final class FormatCommand {
                     return ExitCode.USAGE.code();
                 } else {
                     try {
-                        operands.add(base.resolve(argument));
+                        operands.add(undotted(base.resolve(argument)));
                     } catch (final InvalidPathException _) {
                         err.append(FileFormatter.rendered(Diagnostic.builder(XiniCliCodes.READ_FAILED,
                                 XiniCliCodes.READ_FAILED.message(Arg.code("file", CliText.shown(argument)),
@@ -124,6 +127,29 @@ public final class FormatCommand {
         } catch (final IOException exception) {
             throw new UncheckedIOException(exception);
         }
+    }
+
+    /**
+     * Removes the {@code .} segments of a directory operand, so no message about a file below it shows one. A
+     * {@code ..} segment stays, as it means something else behind a link.
+     *
+     * @param operand the absolute operand
+     * @return the operand, shortened only when it names a directory
+     */
+    @Blocking
+    @NotNull
+    private static Path undotted(@NotNull final Path operand) {
+        final Path root = operand.getRoot();
+        if (root == null || !Files.isDirectory(operand)) {
+            return operand;
+        }
+        Path clean = root;
+        for (final Path segment : operand) {
+            if (!".".equals(segment.toString())) {
+                clean = clean.resolve(segment);
+            }
+        }
+        return clean;
     }
 
     /**
@@ -154,6 +180,11 @@ public final class FormatCommand {
             if (diagnostic.severity() == Severity.ERROR) {
                 status = status.worst(ExitCode.ENVIRONMENT);
             }
+        }
+        if (scan.units().isEmpty() && status == ExitCode.SUCCESS) {
+            err.append(FileFormatter.rendered(Diagnostic.builder(DriverCodes.NO_INPUT_FILES,
+                    DriverCodes.NO_INPUT_FILES.template().bind()).build()));
+            return ExitCode.USAGE.code();
         }
         for (final ScannedUnit unit : scan.units()) {
             if (Thread.interrupted()) {

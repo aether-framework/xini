@@ -62,7 +62,8 @@ public final class Usage {
             --root <dir>, below which includes resolve; it defaults to the working directory. A file outside
             the root loads with the directory operand it was found in as root, or with the working directory
             when it was named as a file.
-            Exit status: 0 clean, 1 errors, 2 usage, 3 unreadable input, 4 internal error, 130 cancelled.
+            Exit status: 0 clean, 1 errors, 2 usage or no file found, 3 missing or unreadable input,
+            4 internal error, 130 cancelled.
             """;
 
     /**
@@ -87,16 +88,17 @@ public final class Usage {
             Usage: xini format [--check] <files or directories>
 
             Formats .xini files in place. Directories expand to the .xini and .ini files below them, the same
-            files that check sees. INI-level files are kept byte for byte. A byte-order mark, the charset and
-            the line endings of a file are kept. Nothing is printed when every file is formatted.
+            files that check sees. INI-level files are kept byte for byte. A file with a syntax error is reported
+            and left as it is. A byte-order mark, the charset and the line endings of a file are kept. Nothing is
+            printed when every file is formatted.
 
             Options:
               --check      write nothing; report every file that formatting would change
               --help, -h   print this text
               --           treat every following argument as a file
 
-            Exit status: 0 formatted, 1 a file would change or does not load, 2 usage, 3 a file cannot be
-            read or written, 4 internal error, 130 cancelled.
+            Exit status: 0 formatted, 1 a file would change, has a syntax error or does not load, 2 usage or no
+            file found, 3 a file is missing or cannot be read or written, 4 internal error, 130 cancelled.
             """;
 
     /**
@@ -108,9 +110,10 @@ public final class Usage {
 
             Rewrites one INI file as a XINI-level file with the same sections, keys and values, read under the
             profile the file was written for. The result is written beside the input with .ini replaced by
-            .xini, as UTF-8 with the line endings of the input. Values that XINI would read differently are
-            quoted, and lines the profile ignores become comments. Nothing is written when the file
-            already is a XINI-level file, does not load at INI level or the result would differ.
+            .xini (.xini by .migrated.xini), never over the input, as UTF-8 with the line endings of the input.
+            Values that XINI would read differently are quoted, and lines the profile ignores become comments.
+            Nothing is written when the file already is a XINI-level file, does not load at INI level or the
+            result would differ.
 
             Options:
               --profile <profile>   ini-1 (the default), windows or configparser

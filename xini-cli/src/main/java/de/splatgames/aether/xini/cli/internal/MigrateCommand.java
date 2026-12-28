@@ -222,6 +222,10 @@ public final class MigrateCommand {
         if (Thread.interrupted()) {
             return ExitCode.CANCELLED.code();
         }
+        if (Files.isDirectory(file)) {
+            return usage(err, XiniCliCodes.MISSING_OPERAND.message(Arg.code("command", COMMAND),
+                    Arg.text("what", "exactly one file")), XiniCliCodes.MISSING_OPERAND);
+        }
         final long limit = XiniLimits.defaults().maxFileBytes();
         final byte[] bytes;
         try (InputStream input = Files.newInputStream(file)) {
@@ -264,6 +268,10 @@ public final class MigrateCommand {
             case Migration.Text text when console -> {
                 out.append(text.xini());
                 yield ExitCode.SUCCESS.code();
+            }
+            case Migration.Text _ when isInput(file, target) -> {
+                fail(err, XiniCliCodes.WRITE_FAILED, targetName, "it is the file that is being migrated");
+                yield ExitCode.COMPILATION_FAILED.code();
             }
             case Migration.Text text -> write(target, targetName, text.xini(), image.mark().length > 0, force, err);
         };
@@ -311,6 +319,19 @@ public final class MigrateCommand {
     }
 
     /**
+     * Reports whether writing the target would replace the input, directly or through a link.
+     *
+     * @param file the input, which exists
+     * @param target the target
+     * @return whether both name one file
+     * @throws IOException if the files cannot be compared
+     */
+    @Blocking
+    private static boolean isInput(@NotNull final Path file, @NotNull final Path target) throws IOException {
+        return Files.exists(target) && Files.isSameFile(file, target);
+    }
+
+    /**
      * Derives the default target: the input with {@code .ini} replaced by {@code .xini}, or with {@code .xini}
      * appended when its name does not end in {@code .ini}.
      *
@@ -323,7 +344,9 @@ public final class MigrateCommand {
         final String name = fileName == null ? "" : fileName.toString();
         final String stem = name.toLowerCase(Locale.ROOT).endsWith(".ini") && name.length() > ".ini".length()
                 ? name.substring(0, name.length() - ".ini".length()) : name;
-        return file.resolveSibling(stem + ".xini");
+        return file.resolveSibling(name.toLowerCase(Locale.ROOT).endsWith(".xini")
+                ? name.substring(0, name.length() - ".xini".length()) + ".migrated.xini"
+                : stem + ".xini");
     }
 
     /**

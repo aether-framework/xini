@@ -48,6 +48,8 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -173,7 +175,7 @@ public final class XiniMain {
                 System.exit(ExitCode.USAGE.code());
                 return;
             }
-            if (guarded.reported()) {
+            if (guarded.reported() || missingInput(export, guarded, working) || wantsHelp(guarded)) {
                 final int status = drive(export, guarded, System.out, System.err, working);
                 System.out.flush();
                 System.err.flush();
@@ -359,13 +361,106 @@ public final class XiniMain {
             return ExitCode.COMPILATION_FAILED.code();
         }
         final CompilerDriver driver = export ? XiniDriver.createExport() : XiniDriver.create();
-        final ExitCode driven = driver.run(DriverInvocation.builder(guarded.arguments())
+        final Path working = workingDirectory.toAbsolutePath();
+        final boolean help = wantsHelp(guarded);
+        final StringBuilder captured = new StringBuilder();
+        ExitCode driven = driver.run(DriverInvocation.builder(guarded.arguments())
                         .workingDirectory(workingDirectory)
-                        .stdout(out)
+                        .stdout(help ? captured : out)
                         .stderr(err)
                         .build())
                 .exitCode();
+        if (help) {
+            named(export, captured, out);
+        }
+        if (driven == ExitCode.USAGE && missingInput(export, guarded, working)) {
+            driven = ExitCode.ENVIRONMENT;
+        }
         return guarded.reported() ? ExitCode.COMPILATION_FAILED.worst(driven).code() : driven.code();
+    }
+
+    /**
+     * Writes the driver's help with the command in its usage line, which the driver cannot know.
+     *
+     * @param export whether the command is {@code export}
+     * @param help the driver's help
+     * @param out the standard output
+     * @throws java.io.UncheckedIOException if {@code out} fails
+     */
+    private static void named(final boolean export,
+                              @NotNull final CharSequence help,
+                              @NotNull final Appendable out) {
+        try {
+            out.append(help.toString().replaceFirst("\\AUsage: xini ",
+                    "Usage: xini " + (export ? "export" : "check") + " "));
+        } catch (final IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
+    }
+
+    /**
+     * Reports whether the arguments ask for the driver's help, which it prints even when a required option is
+     * missing.
+     *
+     * @param guarded the guarded arguments
+     * @return whether a help option is among them
+     */
+    private static boolean wantsHelp(@NotNull final InputGuard.Guarded guarded) {
+        final List<String> arguments = guarded.arguments();
+        return arguments != null && arguments.stream().anyMatch(
+                argument -> isHelp(argument) || "--help-advanced".equals(argument));
+    }
+
+    /**
+     * Reports whether an operand names nothing, which the driver counts as a usage error and this command line as
+     * unreadable input, as {@code format} and {@code migrate} do.
+     *
+     * @param export whether the command is {@code export}
+     * @param guarded the guarded arguments
+     * @param working the absolute working directory
+     * @return whether one operand does not exist
+     */
+    @Blocking
+    private static boolean missingInput(final boolean export,
+                                        @NotNull final InputGuard.Guarded guarded,
+                                        @NotNull final Path working) {
+        final ParsedOptions options = options(export, guarded, working);
+        if (options == null) {
+            return false;
+        }
+        for (final String operand : options.operands()) {
+            try {
+                if (Files.notExists(working.resolve(operand))) {
+                    return true;
+                }
+            } catch (final InvalidPathException _) {
+                // The driver reports a name that is no path.
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Parses the guarded arguments of a driver command.
+     *
+     * @param export whether the command is {@code export}
+     * @param guarded the guarded arguments
+     * @param working the absolute working directory
+     * @return the options, or {@code null} when nothing remains to run or the arguments do not parse
+     */
+    @Nullable
+    @Blocking
+    private static ParsedOptions options(final boolean export,
+                                         @NotNull final InputGuard.Guarded guarded,
+                                         @NotNull final Path working) {
+        final List<String> arguments = guarded.arguments();
+        if (arguments == null) {
+            return null;
+        }
+        final ExpandedArguments expanded = ArgumentFileExpander.expand(arguments, working, Map.of(), null,
+                Cancellation.NONE);
+        return (export ? XiniDriver.exportOptions() : XiniDriver.options())
+                .parse(expanded) instanceof final ParseOutcome.Parsed parsed ? parsed.options() : null;
     }
 
     /**
