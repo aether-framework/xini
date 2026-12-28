@@ -452,6 +452,14 @@ change what is marked experimental; each such change is listed here with the ste
 
 ### 🐛 Fixed
 
+- Two saves of one file at the same time in one program could both report `WRITTEN` while the changes of one were
+  lost. Saves of one file now take turns, and the later one answers `CONFLICT`. Other programs are not held back.
+- `saveTo` into another directory wrote a file whose relative `#include` did not resolve there, or resolved to another
+  file. It refuses now with `XINI4035`; save beside the loaded file.
+- Setting text that holds half of a surrogate pair threw a plain `IllegalArgumentException`. It is the write error
+  `XINI4006` now.
+- With scripts in a worker process, a failure for a `secret` key that the application made itself, such as a worker
+  that does not start, was not marked secret.
 - On Windows a rename in the editor missed the keys in a file behind an `#include` inside an inactive `#if` block,
   and the message about a file that cannot be read named it by its address instead of its path, such as `C:\conf\a.xini`.
 - The value of a key that names a variant, such as `High` in `level: Level = High`, was a plain value in the editors.

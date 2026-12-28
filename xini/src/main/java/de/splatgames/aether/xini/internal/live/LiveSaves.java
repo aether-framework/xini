@@ -47,10 +47,13 @@ import de.splatgames.aether.xini.load.XiniMemoryFiles;
 import de.splatgames.aether.xini.model.XiniFile;
 import de.splatgames.aether.xini.model.XiniResolvedSnapshot;
 import de.splatgames.aether.xini.model.entry.FileEntries;
+import de.splatgames.aether.xini.model.load.IncludeEdgeInfo;
+import de.splatgames.aether.xini.model.load.IncludePathCheck;
 import de.splatgames.aether.xini.model.load.LoadLimits;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.load.XiniLoadOptions;
 import de.splatgames.aether.xini.model.load.XiniResolvers;
+import de.splatgames.aether.xini.model.load.XiniSourceGraph;
 import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.query.FileKey;
@@ -861,6 +864,7 @@ public final class LiveSaves {
         }
         final XiniSaveOptions options = this.loader.settings().saveOptions();
         final SavePlan plan = this.plan(state, options);
+        this.refuseMovedIncludes(state, plan, target);
         final LoadOutcome outcome = this.check(state, plan, List.of(plan.root()));
         if (outcome != null && !outcome.isLoaded()) {
             throw Exceptions.save(outcome.failure(), planned(state, plan));
@@ -868,6 +872,43 @@ public final class LiveSaves {
         final SaveResult result = this.store.saveTo(plan, file.toAbsolutePath(), options,
                 this.loader.settings().hostCancellation());
         project(state, result).orThrow();
+    }
+
+    /**
+     * Refuses a destination whose directory would give the root's relative includes another meaning.
+     *
+     * <p>The load check resolves includes beside the root as it was loaded. In another directory a required include
+     * fails or reads another file, and an optional one is dropped or added without a word.
+     *
+     * @param state published state
+     * @param plan planned root
+     * @param target real destination
+     * @throws XiniSaveException with {@code XINI4035} if the root includes by a relative path and the directories
+     * differ
+     */
+    @Blocking
+    private void refuseMovedIncludes(@NotNull final PublishedState state, @NotNull final SavePlan plan,
+                                     @NotNull final Path target) {
+        final XiniSourceGraph graph = state.evaluator().get(XiniModelQueries.SOURCE_GRAPH, state.snapshot().load());
+        final Path root = graph.rootResource().toPath();
+        final Path directory = root == null ? null : this.identity(root).getParent();
+        if (directory != null && directory.equals(target.getParent())) {
+            return;
+        }
+        for (final IncludeEdgeInfo edge : graph.edgesFrom(graph.rootResource())) {
+            if (XiniResolvers.checkIncludePath(edge.written()) instanceof final IncludePathCheck.Accepted accepted
+                    && accepted.form() == IncludePathCheck.Form.RELATIVE) {
+                final Diagnostic diagnostic = Diagnostic.builder(XiniSaveCodes.WRITE_FAILED,
+                                XiniSaveCodes.WRITE_FAILED.message(
+                                        Arg.code("file", Bounded.tail(String.valueOf(target.getFileName()))),
+                                        Arg.text("reason", "it lies in another directory than the loaded file, and '"
+                                                + Bounded.head(edge.written()) + "' is included relative to it")))
+                        .help("save beside the loaded file")
+                        .build();
+                final Failure failure = Failure.of(DiagnosticList.of(List.of(diagnostic)), state.plan());
+                throw Exceptions.save(failure, planned(state, plan));
+            }
+        }
     }
 
     /**

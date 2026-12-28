@@ -333,7 +333,9 @@ public interface XiniConfig extends XiniLiveSection {
      * stays unsaved. Comment handling and write policy are those of the loader's save options.
      *
      * <p>The new content of the root file is checked first as a load would check it, with the schema of the loader and
-     * the included files without their unsaved changes. If a load would fail, nothing is written.
+     * the included files without their unsaved changes. If a load would fail, nothing is written. A root file that
+     * includes by a relative path can only be written into its own directory; elsewhere the paths would lead to other
+     * files or to none.
      *
      * @param file destination on the default file system; its directory must exist
      * @throws NullPointerException if {@code file} is {@code null}

@@ -110,5 +110,8 @@ class XiniSaveOptionsTest {
     void pinsCommentEnumMapping() {
         assertThat(Arrays.stream(XiniSaveOptions.CommentRemoval.values()).map(Enum::name))
                 .containsExactlyElementsOf(Arrays.stream(CommentPolicy.values()).map(Enum::name).toList());
+        // The log applier and the document editor map the policy onto this one by name, too.
+        assertThat(Arrays.stream(de.splatgames.aether.xini.store.internal.CommentRemoval.values()).map(Enum::name))
+                .containsExactlyElementsOf(Arrays.stream(CommentPolicy.values()).map(Enum::name).toList());
     }
 }
