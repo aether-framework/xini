@@ -320,6 +320,9 @@ public final class InputGuard {
     /**
      * Lists the unit files below a directory.
      *
+     * <p>Only regular files and links to them are listed. A named pipe or a device is never opened: the open blocks
+     * until something writes to it.
+     *
      * @param directory directory operand
      * @return its {@code .xini} and {@code .ini} files, at most {@value #SEARCH_LIMIT}
      */
@@ -333,7 +336,7 @@ public final class InputGuard {
                 public FileVisitResult visitFile(@NotNull final Path file,
                                                  @NotNull final BasicFileAttributes attributes) {
                     final String name = file.getFileName().toString();
-                    if (name.endsWith(".xini") || name.endsWith(".ini")) {
+                    if ((name.endsWith(".xini") || name.endsWith(".ini")) && Files.isRegularFile(file)) {
                         files.add(file.toAbsolutePath().normalize());
                     }
                     return files.size() >= SEARCH_LIMIT ? FileVisitResult.TERMINATE : FileVisitResult.CONTINUE;

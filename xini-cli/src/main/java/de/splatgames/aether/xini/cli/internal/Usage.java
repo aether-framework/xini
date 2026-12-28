@@ -61,7 +61,8 @@ public final class Usage {
             of check and export, among them
             --root <dir>, below which includes resolve; it defaults to the working directory. A file outside
             the root loads with the directory operand it was found in as root, or with the working directory
-            when it was named as a file.
+            when it was named as a file. A file named outside the working directory is refused (AN0824); name the
+            directory it lies in instead.
             Exit status: 0 clean, 1 errors, 2 usage, 3 unreadable input, 4 internal error, 130 cancelled.
             """;
 

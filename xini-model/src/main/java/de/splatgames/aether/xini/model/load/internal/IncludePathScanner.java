@@ -81,6 +81,10 @@ public final class IncludePathScanner {
                         "control character in include path");
             }
         }
+        if (written.codePoints().anyMatch(IncludePathScanner::isInvisible)) {
+            return rejected(written, IncludePathCheck.Rule.CONTROL_CHARACTER,
+                    "invisible formatting character in include path");
+        }
         if (length >= 2 && isSeparator(written.charAt(0)) && isSeparator(written.charAt(1))) {
             return rejected(written, IncludePathCheck.Rule.NETWORK_PATH, "network (UNC) paths are not supported");
         }
@@ -158,6 +162,24 @@ public final class IncludePathScanner {
             case DRIVE -> normalized.isEmpty() ? drive + ":/." : drive + ":/" + joined;
         };
         return new IncludePathCheck.Accepted(written, request, form, written.indexOf('\\') >= 0);
+    }
+
+    /**
+     * Reports whether a code point changes how a path is displayed without being visible itself.
+     *
+     * <p>Bidirectional controls and zero-width characters let a path be shown as another one than is loaded. The
+     * zero-width joiner and non-joiner are accepted, because scripts such as Persian and emoji sequences need them
+     * in ordinary file names. Line and paragraph separators are rejected with the format characters.
+     *
+     * @param codePoint the code point
+     * @return {@code true} for a format character other than the two joiners, or a line or paragraph separator
+     */
+    private static boolean isInvisible(final int codePoint) {
+        return switch (Character.getType(codePoint)) {
+            case Character.FORMAT -> codePoint != 0x200C && codePoint != 0x200D;
+            case Character.LINE_SEPARATOR, Character.PARAGRAPH_SEPARATOR -> true;
+            default -> false;
+        };
     }
 
     /**

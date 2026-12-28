@@ -224,6 +224,10 @@ public final class MigrateCommand {
         }
         final long limit = XiniLimits.defaults().maxFileBytes();
         final byte[] bytes;
+        if (Files.exists(file) && !Files.isRegularFile(file)) {
+            // opening a named pipe without a writer would block for ever
+            return fail(err, XiniCliCodes.READ_FAILED, name, "it is not a regular file");
+        }
         try (InputStream input = Files.newInputStream(file)) {
             bytes = input.readNBytes((int) Math.min(Integer.MAX_VALUE - 8L, limit + 1L));
         } catch (final IOException exception) {

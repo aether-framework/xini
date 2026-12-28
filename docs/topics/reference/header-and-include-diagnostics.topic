@@ -14,7 +14,7 @@
     </chapter>
     <chapter title="XINI1401: invalid include path" id="XINI1401">
         <secondary-label ref="error"/>
-        <p>An invalid include path is not a safe literal file path. XINI refuses URL and network spellings, tilde expansion, substitution, glob syntax, control characters, empty segments, trailing dots or blanks, Windows device names, climbs above an absolute root, and paths longer than 1,024 UTF-16 units.</p>
+        <p>An invalid include path is not a safe literal file path. XINI refuses URL and network spellings, tilde expansion, substitution, glob syntax, control characters, invisible formatting characters such as U+202E or U+200B, empty segments, trailing dots or blanks, Windows device names, climbs above an absolute root, and paths longer than 1,024 UTF-16 units.</p>
         <p>Write one literal path that names a file below a root granted by the host. Use ordinary non-empty segments, and remove schemes or expansion syntax before loading the configuration.</p>
         <code-block lang="plain text"><![CDATA[#include 'https://example.org/base.xini'
 #include 'conf.d/*.xini'

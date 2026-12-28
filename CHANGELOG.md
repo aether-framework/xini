@@ -452,6 +452,13 @@ change what is marked experimental; each such change is listed here with the ste
 
 ### 🐛 Fixed
 
+- A load, `xini check` and `xini migrate` no longer wait for ever on a named pipe, a device or a socket, whether it
+  is the file itself, an included one or one found in a checked directory. A file that is not a regular file is refused
+  unopened (`XINI1405` for a load).
+- `maxIncludeDepth` 0 no longer refuses the modules of the standard library.
+- An include path with an invisible formatting character, such as U+202E or U+200B, is refused with `XINI1401`. The two
+  joiners U+200C and U+200D stay allowed. Remove the character from the path and from the file name.
+- A link that leads out of the allowed roots is reported under its own name, not under the name of its target.
 - On Windows a rename in the editor missed the keys in a file behind an `#include` inside an inactive `#if` block,
   and the message about a file that cannot be read named it by its address instead of its path, such as `C:\conf\a.xini`.
 - The value of a key that names a variant, such as `High` in `level: Level = High`, was a plain value in the editors.

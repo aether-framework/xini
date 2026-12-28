@@ -143,6 +143,9 @@ public final class XiniResolvers {
     /**
      * Creates XINI's strict, mark-detecting decoder with a finite encoded-byte limit.
      *
+     * <p>This limit bounds the read and is independent of {@link LoadLimits#maxFileBytes()}, which is checked on the
+     * bytes already read. Give both the same value.
+     *
      * @param charset the charset used when no byte-order mark selects one
      * @param maxBytes the maximum encoded bytes, including a mark, in {@code [0, 2147483639]}
      * @return a new immutable source loader

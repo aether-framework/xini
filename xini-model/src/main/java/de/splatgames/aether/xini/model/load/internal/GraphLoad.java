@@ -56,6 +56,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 
 /**
@@ -75,6 +76,12 @@ public final class GraphLoad {
      * Interval between cancellation checks in conversion loops.
      */
     private static final int CANCELLATION_INTERVAL = 1_024;
+
+    /**
+     * Wire ids with which the framework reports an exhausted budget.
+     */
+    @NotNull
+    private static final Set<String> BUDGET_CODES = Set.of("AN0600", "AN0601", "AN0602", "AN0603");
 
     /**
      * Prevents construction of the static adapter.
@@ -165,7 +172,9 @@ public final class GraphLoad {
                                 }
                                 final IncludeLine line = scanned.get(index);
                                 lines.put(line.path(), line);
-                                if (limits.maxIncludeDepth() == 0) {
+                                // a module of the standard library is no file of the host and counts toward no limit
+                                if (limits.maxIncludeDepth() == 0
+                                        && !IncludeRouting.isReservedScheme(line.request())) {
                                     depthZero.add(line);
                                 } else {
                                     requests.add(new IncludeRequest(line.path(), line.request()));
@@ -208,8 +217,10 @@ public final class GraphLoad {
             edges.add(converted.edge());
             facts.add(converted.fact());
         }
-        final boolean depthZeroBudgetExhausted = depthZero.size() > limits.maxIncludeRequests();
-        final int depthZeroProcessed = Math.min(depthZero.size(), limits.maxIncludeRequests());
+        // requests of the standard library went through the framework and are charged to the same budget
+        final int depthZeroAllowance = Math.max(0, limits.maxIncludeRequests() - framework.edges().size());
+        final boolean depthZeroBudgetExhausted = depthZero.size() > depthZeroAllowance;
+        final int depthZeroProcessed = Math.min(depthZero.size(), depthZeroAllowance);
         for (int index = 0; index < depthZeroProcessed; index++) {
             if ((index & (CANCELLATION_INTERVAL - 1)) == 0) {
                 cancellation.checkCancelled();
@@ -225,7 +236,10 @@ public final class GraphLoad {
         Span requestLimitSite = null;
         String requestLimitCode = null;
         if (framework.budgetExhausted()) {
-            final Diagnostic diagnostic = frameworkDiagnostics.all().getLast();
+            final Diagnostic diagnostic = frameworkDiagnostics.all().stream()
+                    .filter(candidate -> candidate.code() != null && BUDGET_CODES.contains(candidate.code().id()))
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalStateException("an exhausted budget has no diagnostic"));
             requestLimitSite = diagnostic.anchorSpan();
             requestLimitCode = diagnostic.code() == null ? null : diagnostic.code().id();
         } else if (depthZeroBudgetExhausted) {
