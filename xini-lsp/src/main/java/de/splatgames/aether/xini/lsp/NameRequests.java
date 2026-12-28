@@ -30,6 +30,8 @@ import de.splatgames.aether.nodes.lsp.protocol.LspPosition;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentIdentifier;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentPositionParams;
 import de.splatgames.aether.nodes.lsp.protocol.rename.LspRenameParams;
+import de.splatgames.aether.nodes.pipeline.query.QueryException;
+import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.xini.lsp.navigation.IncludingFiles;
 import de.splatgames.aether.xini.lsp.navigation.NameUses;
 import de.splatgames.aether.xini.lsp.navigation.XiniReferences;
@@ -40,6 +42,7 @@ import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -47,6 +50,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
 
 /**
  * Answers where a name is and which files its rename would change, in a form for the plugin of an editor.
@@ -170,7 +174,7 @@ final class NameRequests {
      * @param document the file of the request
      * @param read the files that the server has read
      * @param context the context of the request, outside the action of {@link LspRequestContext#inFile}
-     * @throws RpcException if a closed file has another text on the disk
+     * @throws RpcException if a closed file has another text on the disk, or a linked text cannot be loaded
      */
     @Blocking
     static void requireCurrent(@NotNull final Collection<FileId> files, @NotNull final FileId document,
@@ -183,10 +187,14 @@ final class NameRequests {
         known.addAll(analysis.openFiles());
         final Set<VfsPath> paths = new LinkedHashSet<>();
         known.forEach(file -> paths.add(analysis.path(file)));
-        final Set<VfsPath> connected = IncludingFiles.shared().connected(seeds, paths, path -> {
+        final Set<VfsPath> unreadable = new LinkedHashSet<>();
+        final Set<VfsPath> connected = IncludingFiles.shared().connected(seeds, paths, held(path -> {
             final FileId file = analysis.fileId(path);
             return file == null ? null : analysis.text(file, context.cancellation());
-        }, context.cancellation());
+        }, unreadable), context.cancellation());
+        if (!Collections.disjoint(connected, unreadable)) {
+            throw new RpcException(RpcErrorCodes.CONTENT_MODIFIED, "content modified");
+        }
         final Set<FileId> compared = new LinkedHashSet<>(files);
         for (final FileId file : read.in(analysis)) {
             if (connected.contains(analysis.path(file))) {
@@ -196,6 +204,29 @@ final class NameRequests {
         if (!context.changedOnDisk(compared).isEmpty()) {
             throw new RpcException(RpcErrorCodes.CONTENT_MODIFIED, "content modified");
         }
+    }
+
+    /**
+     * Wraps a source of texts.
+     *
+     * @param source gives the text of a file
+     * @param unreadable receives the files whose text cannot be loaded
+     * @return the source, which answers {@code null} for those files
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    @NotNull
+    static Function<VfsPath, SourceText> held(@NotNull final Function<? super VfsPath, SourceText> source,
+                                              @NotNull final Set<VfsPath> unreadable) {
+        Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(unreadable, "unreadable");
+        return path -> {
+            try {
+                return source.apply(path);
+            } catch (final QueryException _) {
+                unreadable.add(path);
+                return null;
+            }
+        };
     }
 
     /**

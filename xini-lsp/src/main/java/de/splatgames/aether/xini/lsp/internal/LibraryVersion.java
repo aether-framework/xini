@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.xini.lsp.internal;
 
+import de.splatgames.aether.xini.model.library.LibraryTexts;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
@@ -43,7 +44,7 @@ public final class LibraryVersion {
     /**
      * Room for the minor numbers of one major.
      */
-    private static final int MINORS = 10_000;
+    private static final int MINORS = LibraryTexts.MINORS_PER_MAJOR;
 
     /**
      * A major number from 1 and a minor number, each of at most four digits.

@@ -365,16 +365,19 @@ final class XiniClientDescriptor extends ProjectWideLspClientDescriptor {
     }
 
     /**
-     * Tells the user that the Java runtime is too old, which the server would only report by dying.
+     * Tells the user that the Java runtime is too old, which the server would only report by dying. The balloon is
+     * shown once for each project and runtime; every attempt to start the server fails with the same message.
      *
      * @param exception says which runtime and what to do
      * @return the failure that ends the start of the server
      */
     @NotNull
     private ExecutionException oldJava(@NotNull final XiniServerLocation.OldJavaException exception) {
-        NotificationGroupManager.getInstance().getNotificationGroup("XINI")
-                .createNotification(StringUtil.escapeXmlEntities(exception.getMessage()), NotificationType.ERROR)
-                .notify(this.getProject());
+        if (XiniServerLocation.firstRefusal(this.getProject().getLocationHash(), exception.getMessage())) {
+            NotificationGroupManager.getInstance().getNotificationGroup("XINI")
+                    .createNotification(StringUtil.escapeXmlEntities(exception.getMessage()), NotificationType.ERROR)
+                    .notify(this.getProject());
+        }
         return new ExecutionException(exception.getMessage());
     }
 }

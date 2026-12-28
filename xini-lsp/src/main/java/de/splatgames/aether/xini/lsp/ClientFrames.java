@@ -29,6 +29,7 @@ import de.splatgames.aether.nodes.lsp.ClientCapabilities;
 import de.splatgames.aether.nodes.lsp.InitializeContext;
 import de.splatgames.aether.nodes.lsp.ProtocolFeature;
 import de.splatgames.aether.xini.lsp.completion.XiniCompletion;
+import de.splatgames.aether.xini.lsp.internal.Indentation;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Range;
@@ -104,7 +105,7 @@ final class ClientFrames implements CompletionProvider {
             return list;
         }
         final String text = context.text().asString();
-        int end = Math.max(text.lastIndexOf('\n', offset - 1), text.lastIndexOf('\r', offset - 1)) + 1;
+        int end = Indentation.lineStart(text, offset);
         final int start = end;
         while (end < offset && (text.charAt(end) == ' ' || text.charAt(end) == '\t')) {
             end++;

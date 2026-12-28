@@ -195,10 +195,11 @@ class LibraryDeclarationsSelfTest {
             "impl<T> int { fn f(self); }                       | this receiver has no row form",
             "impl a::b { fn f(self); }                         | this receiver has no row form",
             "impl (int, int) { fn f(self); }                   | this receiver has no row form",
-            "#[stable(version = \"2.0\")] pub type int;        | `stable` needs a version `1.N`",
-            "#[stable(version = \"1.01\")] pub type int;       | `stable` needs a version `1.N`",
-            "#[stable(since = \"1.1\")] pub type int;          | `stable` needs a version `1.N`",
-            "#[stable] pub type int;                           | `stable` needs a version `1.N`"})
+            "#[stable(version = \"0.1\")] pub type int;        | `stable` needs a version `major.minor`",
+            "#[stable(version = \"2\")] pub type int;          | `stable` needs a version `major.minor`",
+            "#[stable(version = \"1.01\")] pub type int;       | `stable` needs a version `major.minor`",
+            "#[stable(since = \"1.1\")] pub type int;          | `stable` needs a version `major.minor`",
+            "#[stable] pub type int;                           | `stable` needs a version `major.minor`"})
     void refusesOtherForms(@NotNull final String declaration, @NotNull final String message) {
         assertThatExceptionOfType(AssertionError.class)
                 .isThrownBy(() -> read("prelude", declaration))

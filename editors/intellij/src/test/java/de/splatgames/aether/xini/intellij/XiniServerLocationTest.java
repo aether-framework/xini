@@ -28,6 +28,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -56,6 +57,22 @@ class XiniServerLocationTest {
 
         Files.writeString(temporary.resolve("release"), "JAVA_VERSION=\"25\"\n");
         assertEquals(java, XiniServerLocation.javaExecutable(null, temporary.toString(), false));
+
+        Files.writeString(temporary.resolve("release"), "JAVA_VERSION=\"1.8.0_402\"\n");
+        final XiniServerLocation.OldJavaException eight = assertThrows(XiniServerLocation.OldJavaException.class,
+                () -> XiniServerLocation.javaExecutable(null, temporary.toString(), false));
+        assertTrue(eight.getMessage().endsWith(" is Java 8."), eight.getMessage());
+    }
+
+    @Test
+    @DisplayName("announces a refused runtime once for each project and runtime")
+    void announcesARefusedRuntimeOnce() {
+        final String refusal = "once " + System.nanoTime();
+
+        assertTrue(XiniServerLocation.firstRefusal("project", refusal));
+        assertFalse(XiniServerLocation.firstRefusal("project", refusal));
+        assertTrue(XiniServerLocation.firstRefusal("other", refusal));
+        assertTrue(XiniServerLocation.firstRefusal("project", refusal + " else"));
     }
 
     @Test

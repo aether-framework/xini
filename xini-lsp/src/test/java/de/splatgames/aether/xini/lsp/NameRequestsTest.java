@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.xini.lsp;
 
+import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.json.Json;
 import de.splatgames.aether.nodes.json.JsonObject;
 import de.splatgames.aether.nodes.json.rpc.RpcResponse;
@@ -23,7 +24,10 @@ import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspInitializeParams;
 import de.splatgames.aether.nodes.lsp.protocol.workspace.LspWorkspaceFolder;
 import de.splatgames.aether.nodes.lsp.testing.ClientCapabilityPresets;
 import de.splatgames.aether.nodes.lsp.testing.LspTestClient;
+import de.splatgames.aether.nodes.pipeline.query.QueryFailedException;
+import de.splatgames.aether.nodes.pipeline.query.QueryFrame;
 import de.splatgames.aether.nodes.source.ResourceId;
+import de.splatgames.aether.xini.script.XiniScriptQueries;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
@@ -32,15 +36,17 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
+
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -243,6 +249,52 @@ final class NameRequestsTest {
             assertThat(this.ask(client, "xini/uses", "steps.xini", 17, null)).contains("W/other.xini");
             assertThat(client.shutdownAndExit()).isZero();
         }
+    }
+
+    @Test
+    @DisplayName("a file that reaches the document through a chain of includes is compared")
+    void chainOfIncludes() throws IOException {
+        Files.writeString(this.folder.resolve("mid.xini"), "#xini 1\n#include 'steps.xini'\n");
+        final Path far = this.folder.resolve("far.xini");
+        Files.writeString(far, "#xini 1\n#include 'mid.xini'\nb = 1\n");
+        try (LspTestClient client = this.start()) {
+            this.ask(client, "xini/uses", "steps.xini", 17, null);
+
+            Files.writeString(far, "#xini 1\n#include 'mid.xini'\n#scripts allow\na = ${ steps::stride() }\n");
+            assertThat(this.failure(client, "xini/uses", null)).isEqualTo(-32801);
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("a file that only the text of an open document links to the document is compared")
+    void linkInAnUnsavedDocument() throws IOException {
+        final Path leaf = this.folder.resolve("leaf.xini");
+        Files.writeString(leaf, "#xini 1\nb = 1\n");
+        Files.writeString(this.folder.resolve("mid.xini"), "#xini 1\nc = 1\n");
+        try (LspTestClient client = this.start()) {
+            client.open(this.uri("mid.xini"), "xini", "#xini 1\n#include 'steps.xini'\n#include 'leaf.xini'\n");
+            this.ask(client, "xini/uses", "steps.xini", 17, null);
+
+            Files.writeString(leaf, "#xini 1\nb = 22\n");
+            assertThat(this.failure(client, "xini/uses", null)).isEqualTo(-32801);
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("a text that cannot be loaded is remembered as unreadable and does not fail the search for links")
+    void unreadableText() {
+        final VfsPath file = VfsPath.of(ResourceId.file(this.folder.resolve("gone.xini")));
+        final Set<VfsPath> unreadable = new LinkedHashSet<>();
+        final QueryFailedException failure = QueryFailedException.of(
+                List.of(new QueryFrame(XiniScriptQueries.SCRIPT_ITEMS, "k", "read gone.xini")),
+                new IOException("refused"));
+
+        assertThat(NameRequests.held(path -> {
+            throw failure;
+        }, unreadable).apply(file)).isNull();
+        assertThat(unreadable).containsExactly(file);
     }
 
     /**

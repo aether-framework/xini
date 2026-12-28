@@ -36,6 +36,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermission;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
@@ -133,6 +135,26 @@ final class IncludingFilesTest {
             assertThat(open.requests(Cancellation.none())).containsExactly("base.xini");
             assertThat(open.requests(source.token())).containsExactly("base.xini");
         }
+    }
+
+    @Test
+    @DisplayName("the files that include lines link are found again without reading unchanged headers anew")
+    void heldHeadersAreReadOnce() {
+        final VfsPath top = this.path("top.xini");
+        final VfsPath base = this.path("base.xini");
+        final Map<VfsPath, SourceText> held = new HashMap<>(Map.of(top, SourceText.of("top.xini", TOP)));
+
+        assertThat(this.files.connected(List.of(base), List.of(top), held::get, Cancellation.none()))
+                .contains(top);
+        held.put(top, SourceText.of("top.xini", TOP + "x = 1\n"));
+        assertThat(this.files.connected(List.of(base), List.of(top), held::get, Cancellation.none()))
+                .contains(top);
+        assertThat(this.files.parsed()).as("the header did not change").isEqualTo(1);
+
+        held.put(top, SourceText.of("top.xini", HEAD + "#include 'another.xini'\n"));
+        assertThat(this.files.connected(List.of(base), List.of(top), held::get, Cancellation.none()))
+                .doesNotContain(top);
+        assertThat(this.files.parsed()).isEqualTo(2);
     }
 
     @Test

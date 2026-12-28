@@ -37,7 +37,9 @@ import java.util.Objects;
  * {@code CheckType} may still be initialising.
  *
  * @param declaration where the built-in is declared
- * @param minor minor version of the language that introduced it
+ * @param minor minor version of the language that introduced it. For XINI 1 it equals the number that
+ *     {@code LibraryTexts} orders versions by, which tools compare it with; a table that holds a later major version
+ *     must hold that number instead
  * @param kind what is declared
  * @param text the declaration; for a function, method or constant a row of {@code SignatureParser}
  * @author Erik Pförtner

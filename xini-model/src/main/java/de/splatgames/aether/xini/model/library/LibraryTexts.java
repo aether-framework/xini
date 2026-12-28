@@ -56,6 +56,14 @@ public final class LibraryTexts {
     private static final Map<ResourceId, LibraryPart> BY_RESOURCE = byResource(PARTS);
 
     /**
+     * How many numbers each major version of the language takes in the number that orders versions, which is
+     * {@code (major - 1) * MINORS_PER_MAJOR + minor}. The same form is read by the language server
+     * ({@code de.splatgames.aether.xini.lsp.internal.LibraryVersion}) and by the check of the library in the
+     * architecture tests.
+     */
+    public static final int MINORS_PER_MAJOR = 10_000;
+
+    /**
      * Stage mark of a whole module, on a line of its own.
      */
     @NotNull
@@ -125,7 +133,8 @@ public final class LibraryTexts {
         for (final LibraryPart each : parts) {
             if (each.module().equals(part.module())) {
                 final Matcher mark = MODULE_STABLE.matcher(each.text());
-                return mark.find() ? (Integer.parseInt(mark.group(1)) - 1) * 10_000 + Integer.parseInt(mark.group(2))
+                return mark.find()
+                        ? (Integer.parseInt(mark.group(1)) - 1) * MINORS_PER_MAJOR + Integer.parseInt(mark.group(2))
                         : 0;
             }
         }

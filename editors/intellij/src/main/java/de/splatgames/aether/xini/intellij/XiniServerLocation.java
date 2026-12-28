@@ -27,6 +27,8 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -54,13 +56,20 @@ final class XiniServerLocation {
     private static final int REQUIRED_JAVA = 25;
 
     /**
-     * The line of a {@code release} file that states the version.
+     * The line of a {@code release} file that states the version. Java 8 and earlier write it as {@code 1.8.0_402},
+     * whose feature version is the second number.
      */
     @NotNull
-    private static final Pattern JAVA_VERSION = Pattern.compile("(?m)^JAVA_VERSION=\"([0-9]{1,4})");
+    private static final Pattern JAVA_VERSION = Pattern.compile("(?m)^JAVA_VERSION=\"(?:1\\.)?([0-9]{1,4})");
 
     /**
-     * Prevents construction of the stateless location functions.
+     * The refusals that a project has been told in this session, each as the project and the message.
+     */
+    @NotNull
+    private static final Set<List<String>> ANNOUNCED = ConcurrentHashMap.newKeySet();
+
+    /**
+     * Prevents construction of the location functions.
      */
     private XiniServerLocation() {
     }
@@ -109,6 +118,34 @@ final class XiniServerLocation {
         }
         throw new FileNotFoundException("The IDE runtime " + runtimeHome + " has no " + Path.of("bin", executable)
                 + ". Set " + XiniIdentity.JAVA_HOME_VARIABLE + " to a Java 25 installation.");
+    }
+
+    /**
+     * Tells whether a refusal has not been announced to a project yet, and remembers it. The platform asks for the
+     * command again on every attempt to start the server, and each project needs to be told only once per runtime.
+     *
+     * @param project identifies the project
+     * @param refusal the message of the refusal, which names the runtime and its version
+     * @return whether this is the first time for this project and message in this session of the IDE
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    static boolean firstRefusal(@NotNull final String project, @NotNull final String refusal) {
+        Objects.requireNonNull(project, "project");
+        Objects.requireNonNull(refusal, "refusal");
+        return ANNOUNCED.add(List.of(project, refusal));
+    }
+
+    /**
+     * Names an executable of a project environment so that it is not taken for one of the IDE's machine.
+     *
+     * @param path the path in the environment
+     * @param environment the environment
+     * @return the path and the name of the environment
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    @NotNull
+    private static String inEnvironment(@NotNull final String path, @NotNull final XiniTargetEnvironment environment) {
+        return path + " in the project environment " + environment.name();
     }
 
     /**
@@ -281,7 +318,7 @@ final class XiniServerLocation {
             }
             final String candidate = joinTargetPath(home, windows, "bin", executable);
             if (environment.isRegularFile(candidate)) {
-                requireJava(environment.javaRelease(candidate), candidate);
+                requireJava(environment.javaRelease(candidate), inEnvironment(candidate, environment));
                 return candidate;
             }
             throw new FileNotFoundException(XiniIdentity.JAVA_HOME_VARIABLE + " is " + home
@@ -291,7 +328,7 @@ final class XiniServerLocation {
 
         final String found = environment.findExecutable(executable);
         if (found != null && !found.isBlank()) {
-            requireJava(environment.javaRelease(found), found);
+            requireJava(environment.javaRelease(found), inEnvironment(found, environment));
             return found;
         }
         throw new FileNotFoundException("No " + executable + " was found on the PATH of the project environment "

@@ -458,6 +458,8 @@ change what is marked experimental; each such change is listed here with the ste
   of overrides with "content modified".
 - The IntelliJ plugin says "XINI needs Java 25 or newer; set XINI_JAVA_HOME" when the Java it would start the server
   with is older, instead of a server that dies.
+- A completion that imports a name no longer puts the import above the `#xini` line in a file whose lines end with a
+  bare carriage return, and writes it with the line ends of the file.
 - Versions of the standard library are read as `major.minor`, so a version such as `2.0` is shown and ordered after
   every `1.x`.
 - Smaller repairs: snippets in files with bare carriage returns, two views of old revisions sharing one address in

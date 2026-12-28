@@ -66,6 +66,8 @@ class XiniRemoteServerLocationTest {
 
         assertTrue(refused.getMessage().startsWith("XINI needs Java 25 or newer; set XINI_JAVA_HOME."),
                 refused.getMessage());
+        assertTrue(refused.getMessage().endsWith(
+                " /usr/bin/java in the project environment devcontainer is Java 21."), refused.getMessage());
     }
 
     @Test

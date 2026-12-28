@@ -250,6 +250,8 @@
             <li><code>complete</code> is <code>false</code> when the server stopped early, after about three seconds or at
                 one of its limits. What it lists is still correct.</li>
             <li>No value appears in an answer.</li>
+            <li>A document whose address cannot be read is answered with <code>InvalidParams</code>, like every other
+                request. A document that the server does not know has an empty answer.</li>
         </list>
         <p>The server finds files that are not open in the workspace folders. A client follows these rules:</p>
         <list>

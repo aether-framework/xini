@@ -830,6 +830,7 @@ final class DocReferences {
     @Nullable
     private Site builtIn(@NotNull final String name, @NotNull final Span span) {
         final LibraryNames.Reference found = this.library.reference(name, "", null);
+        // the library gives the number that orders versions, which is the file's minor version for every XINI 1
         if (found == null || this.library.minor(found.target()) > this.scopes.minor(this.file)) {
             return null;
         }
