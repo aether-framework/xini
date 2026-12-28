@@ -18,6 +18,8 @@ package de.splatgames.aether.xini.syntax.parse;
 import de.splatgames.aether.nodes.Language;
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.code.LintLevel;
+import de.splatgames.aether.nodes.diagnostic.report.DiagnosticPolicy;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
 import de.splatgames.aether.nodes.lex.LexOptions;
 import de.splatgames.aether.nodes.source.SourceUnit;
@@ -29,7 +31,9 @@ import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.lex.XiniLexer;
 import de.splatgames.aether.xini.syntax.lifecycle.FeatureTable;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -79,6 +83,36 @@ final class FeatureTableParseTest {
     }
 
     /**
+     * Verifies that the lint {@code stable-feature} sets the level of the warning for a stable feature.
+     */
+    @Test
+    @DisplayName("the stable-feature lint hides, keeps or raises the warning")
+    void stableFeatureLintSetsTheLevel() {
+        final String text = "#xini 1.1\n#feature preview test.stable for 9.8\n";
+        assertThat(levels(text, null)).containsExactly("XINI0227 WARNING");
+        assertThat(levels(text, LintLevel.ALLOW)).isEmpty();
+        assertThat(levels(text, LintLevel.WARN)).containsExactly("XINI0227 WARNING");
+        assertThat(levels(text, LintLevel.DENY)).containsExactly("XINI0227 ERROR");
+    }
+
+    /**
+     * Parses text under a level of the lint {@code stable-feature} and describes each diagnostic by code and severity.
+     *
+     * @param text complete text
+     * @param level level of the lint, or {@code null} for the default policy
+     * @return code and severity of every diagnostic except {@code XINI0228}
+     */
+    @NotNull
+    private static List<String> levels(@NotNull final String text, @Nullable final LintLevel level) {
+        final DiagnosticPolicy policy = level == null ? DiagnosticPolicy.builder().build()
+                : DiagnosticPolicy.builder().level("stable-feature", level).build();
+        return parse(text, Diagnostics.create(policy)).stream()
+                .filter(diagnostic -> !diagnostic.code().id().equals("XINI0228"))
+                .map(diagnostic -> diagnostic.code().id() + " " + diagnostic.severity())
+                .toList();
+    }
+
+    /**
      * Parses text with a grammar that checks against the conformance table.
      *
      * @param text complete text
@@ -86,6 +120,18 @@ final class FeatureTableParseTest {
      */
     @NotNull
     private static List<Diagnostic> parse(@NotNull final String text) {
+        return parse(text, null);
+    }
+
+    /**
+     * Parses text with a grammar that checks against the conformance table into the given diagnostics.
+     *
+     * @param text complete text
+     * @param given diagnostics to report into, or {@code null} for those of the language
+     * @return the diagnostics of the parse
+     */
+    @NotNull
+    private static List<Diagnostic> parse(@NotNull final String text, @Nullable final Diagnostics given) {
         final XiniLexer lexer = XiniLexer.xini();
         final Language language = Language.builder("xini", XiniKind.VOCABULARY, lexer.lexer())
                 .tree(XiniKind.FILE, XiniGrammar.xiniChecking(FeatureTable.conformance()), XiniGrammar::file)
@@ -95,7 +141,7 @@ final class FeatureTableParseTest {
                 .lexOptions(LexOptions.defaults().withInitialModes(lexer.initialModes()))
                 .build();
         final SourceUnit unit = SourceUnit.standalone(SourceText.of("test.xini", text));
-        final Diagnostics diagnostics = language.newDiagnostics();
+        final Diagnostics diagnostics = given != null ? given : language.newDiagnostics();
         var _ = language.parse(language.tokenize(unit, Cancellation.NONE), diagnostics, Cancellation.NONE);
         final List<Diagnostic> result = new java.util.ArrayList<>();
         diagnostics.finish().forEach(result::add);

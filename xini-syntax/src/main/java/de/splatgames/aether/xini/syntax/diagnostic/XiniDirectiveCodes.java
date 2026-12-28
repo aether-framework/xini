@@ -127,12 +127,15 @@ public enum XiniDirectiveCodes implements CodeDeclaration {
      * Warns about a {@code #feature} line that names a stable or deprecated feature, which needs no request.
      *
      * <p>The line may name the running release line or an older one: a file written while the feature was unfinished
-     * keeps loading after the library makes it stable. The lint {@code stable-feature} controls the warning.
+     * keeps loading after the library makes it stable. The message names the stage, stable or deprecated. The lint
+     * {@code stable-feature} controls the warning: the command line sets it with {@code -A}, {@code -W}, {@code -D}
+     * or {@code -F}, and a query evaluator with its diagnostic policy. The loader's {@code lint} method sets only the
+     * lints of the documentation check.
      *
      * @since 0.2.0
      */
     STABLE_FEATURE(CodeSpec.of("XINI0227", Severity.WARNING, "`#feature` line for a stable feature",
-            "feature {name} is stable since XINI {line} and needs no `#feature` line"),
+            "feature {name} is {stage} since XINI {line} and needs no `#feature` line"),
             new LintInfo("stable-feature", LintLevel.WARN, null)),
 
     /**
