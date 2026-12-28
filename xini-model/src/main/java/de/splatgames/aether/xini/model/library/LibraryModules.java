@@ -157,6 +157,26 @@ public final class LibraryModules {
     }
 
     /**
+     * Reports whether a text is the one that the standard library holds under an identity: a whole includable module
+     * or one of its parts.
+     *
+     * @param resource identity of the text
+     * @param text candidate text
+     * @return {@code true} when the identity names a text of the library and the candidate equals it
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    @Contract(pure = true)
+    public static boolean isLibraryText(@NotNull final ResourceId resource, @NotNull final String text) {
+        Objects.requireNonNull(text, "text");
+        final String module = moduleOf(resource);
+        if (module != null) {
+            return text(module).equals(text);
+        }
+        final LibraryPart part = LibraryTexts.find(resource);
+        return part != null && part.text().equals(text);
+    }
+
+    /**
      * Returns the text of an includable module, joined from its parts.
      *
      * @param id module id

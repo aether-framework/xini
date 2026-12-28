@@ -689,6 +689,11 @@ experimental public enum de.splatgames.aether.xini.model.load.IncludeEdgeInfo$Fa
     constant TOTAL_TOO_LARGE
     constant RESERVED_SCHEME
     constant LIBRARY_DAMAGED
+    constant UNKNOWN_LIBRARY_MODULE
+    constant MALFORMED_LIBRARY_REQUEST
+    constant UNKNOWN_PREFIX
+    public static method isPrefixed(java.lang.String): boolean @ApiStatus.Internal
+    public static method ofPrefixed(java.lang.String): @Nullable IncludeEdgeInfo$Failure @ApiStatus.Internal
     public static method valueOf(java.lang.String): IncludeEdgeInfo$Failure
     public static method values(): IncludeEdgeInfo$Failure[]
 

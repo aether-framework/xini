@@ -1,2 +1,2 @@
 error XINI1419 mem:/input.xini:2:10-2:26
-  help: a host registers prefixes with `XiniLoader.Builder.includePrefix`
+  help: an include names a relative path, or `xini:` and a module of the standard library

@@ -268,6 +268,9 @@ public final class AuditView implements XiniAudit {
             case TOO_MANY_FILES -> XiniIncludeCodes.TOO_MANY_FILES;
             case TOTAL_TOO_LARGE -> XiniIncludeCodes.LOAD_TOO_LARGE;
             case LIBRARY_DAMAGED -> XiniIncludeCodes.LIBRARY_INTEGRITY;
+            case UNKNOWN_LIBRARY_MODULE -> XiniIncludeCodes.UNKNOWN_LIBRARY_MODULE;
+            case MALFORMED_LIBRARY_REQUEST -> XiniIncludeCodes.MALFORMED_LIBRARY_REQUEST;
+            case UNKNOWN_PREFIX -> XiniIncludeCodes.UNKNOWN_INCLUDE_PREFIX;
         };
     }
 

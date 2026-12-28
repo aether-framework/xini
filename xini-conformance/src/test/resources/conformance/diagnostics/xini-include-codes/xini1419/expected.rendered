@@ -4,4 +4,4 @@ error[XINI1419]: unknown include prefix `acme:`
 2 | #include 'acme:base.xini'
   |          ^^^^^^^^^^^^^^^^
   |
-  | = help: a host registers prefixes with `XiniLoader.Builder.includePrefix`
+  | = help: an include names a relative path, or `xini:` and a module of the standard library

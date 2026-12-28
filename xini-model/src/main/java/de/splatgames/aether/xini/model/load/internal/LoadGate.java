@@ -131,7 +131,9 @@ public final class LoadGate implements ResourceResolver {
     }
 
     /**
-     * Delegates resolution unchanged to the load snapshot.
+     * Answers a request for a module of the standard library itself and delegates every other request to the load
+     * snapshot. A snapshot that answers with a {@code xini:} identity is refused, since only the standard library
+     * holds that name.
      *
      * @param request language-level request
      * @param base containing resource, or {@code null}
@@ -149,7 +151,12 @@ public final class LoadGate implements ResourceResolver {
                 return new ResourceLookup.Found(LibraryModules.resource(id));
             }
         }
-        return this.resources.resolve(request, base);
+        final ResourceLookup answer = this.resources.resolve(request, base);
+        if (answer instanceof final ResourceLookup.Found found
+                && found.resource().canonical().startsWith(LibraryModules.SCHEME + ':')) {
+            return new ResourceLookup.Invalid(IncludeRouting.RESERVED_SCHEME);
+        }
+        return answer;
     }
 
     /**
@@ -172,6 +179,10 @@ public final class LoadGate implements ResourceResolver {
         if (previous != null) {
             return previous;
         }
+        final String library = LibraryModules.moduleOf(resource);
+        if (library != null) {
+            return this.loadLibrary(resource, library);
+        }
         if (this.files == this.limits.maxFiles()) {
             return this.refuse(resource, Refusal.FILES, this.limits.maxFiles());
         }
@@ -179,23 +190,10 @@ public final class LoadGate implements ResourceResolver {
             return this.refuse(resource, Refusal.TOTAL, this.limits.maxTotalBytes());
         }
 
-        final String library = LibraryModules.moduleOf(resource);
-        final XiniFileImage seed = library != null ? null : this.seeded.apply(resource);
+        final XiniFileImage seed = this.seeded.apply(resource);
         final LoadResult result;
         final XiniFileImage image;
-        if (library != null) {
-            if (!LibraryModules.isIntact(library)) {
-                final LoadProblem problem = new LoadProblem(resource.canonical(), LoadProblem.Kind.IO, -1,
-                        "the standard library failed its integrity check");
-                final LoadResult damaged = new LoadResult.Failed(problem, null);
-                this.damaged.add(resource);
-                this.answers.put(resource, damaged);
-                return damaged;
-            }
-            result = new LoadResult.Loaded(SourceText.of(resource.canonical(), LibraryModules.text(library)),
-                    StandardCharsets.UTF_8, false);
-            image = XiniFileImage.ofText(resource, OriginKind.LIBRARY, (LoadResult.Loaded) result);
-        } else if (seed != null) {
+        if (seed != null) {
             if (!seed.resource().equals(resource)) {
                 return this.failImage(resource, seed, LoadProblem.Kind.IO,
                         "seeded file identity does not match the requested file", -1);
@@ -229,6 +227,31 @@ public final class LoadGate implements ResourceResolver {
         this.files++;
         this.total += image.size();
         this.images.put(resource, image);
+        this.answers.put(resource, result);
+        return result;
+    }
+
+    /**
+     * Admits a module of the standard library. Its text is fixed, compiled into XINI and small, so it counts toward
+     * neither the file limit nor a byte limit of the host, and a budget that is used up does not refuse it.
+     *
+     * @param resource identity of the module
+     * @param module module id
+     * @return the text of the module, or the problem of a damaged one
+     */
+    @NotNull
+    private LoadResult loadLibrary(@NotNull final ResourceId resource, @NotNull final String module) {
+        if (!LibraryModules.isIntact(module)) {
+            final LoadProblem problem = new LoadProblem(resource.canonical(), LoadProblem.Kind.IO, -1,
+                    "the standard library failed its integrity check");
+            final LoadResult damaged = new LoadResult.Failed(problem, null);
+            this.damaged.add(resource);
+            this.answers.put(resource, damaged);
+            return damaged;
+        }
+        final LoadResult.Loaded result = new LoadResult.Loaded(
+                SourceText.of(resource.canonical(), LibraryModules.text(module)), StandardCharsets.UTF_8, false);
+        this.images.put(resource, XiniFileImage.ofText(resource, OriginKind.LIBRARY, result));
         this.answers.put(resource, result);
         return result;
     }

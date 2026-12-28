@@ -85,7 +85,7 @@ class PrefixedRequestTest {
                 .isEqualTo(new PrefixedRequest.Host("acme", "conf/base.xini"));
         assertThat(PrefixedRequest.classify("acme:conf/base.xini", Set.of()))
                 .isEqualTo(new PrefixedRequest.UnknownPrefix("acme",
-                        "a host registers prefixes with `XiniLoader.Builder.includePrefix`"));
+                        "an include names a relative path, or `xini:` and a module of the standard library"));
         assertThat(PrefixedRequest.classify("Acme:base.xini", Set.of("acme")))
                 .isEqualTo(new PrefixedRequest.UnknownPrefix("Acme", "include prefixes are lower case"));
         assertThat(PrefixedRequest.classify("https://example.org/base.xini", Set.of()))

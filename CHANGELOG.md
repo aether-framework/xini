@@ -302,7 +302,8 @@ change what is marked experimental; each such change is listed here with the ste
   with "did you mean", an unknown prefix such as `acme:` is `XINI1419`, a malformed request such as `XINI:units` or
   a part such as `xini:units/length` is `XINI1420`, also under `#include?`. Including `xini:prelude` or another
   module that every file sees is the warning `XINI1422` (`-A prelude-include`). A module whose text no longer
-  matches the hash compiled beside it fails with `XINI1421`: the XINI jar is damaged.
+  matches the hash compiled beside it fails with `XINI1421`: the XINI jar is damaged. The two modules count toward no
+  load limit on files or bytes, and a host can lower the mode of one with `scriptsForModule("xini.checks", …)`.
 
 📜 **Scripts**
 
@@ -386,8 +387,9 @@ change what is marked experimental; each such change is listed here with the ste
 ☕ **The Java API**
 
 - Experimental API: `OriginKind.LIBRARY` marks a module of the standard library, which is never a write target, and
-  `IncludeEdgeInfo.Failure.LIBRARY_DAMAGED` an include that failed the integrity check. Both break an exhaustive
-  `switch` over their enum; add a case for each.
+  `IncludeEdgeInfo.Failure.LIBRARY_DAMAGED` an include that failed the integrity check, with
+  `UNKNOWN_LIBRARY_MODULE`, `MALFORMED_LIBRARY_REQUEST` and `UNKNOWN_PREFIX` for a refused prefixed include in an
+  audit. All break an exhaustive `switch` over their enum; add a case for each.
 - `get(path, new XiniTypeToken<List<List<Integer>>>() {})` and `find` read nested lists and maps, with an outer
   `Optional` for a key that may be absent. A mismatch names the element, such as `matrix[1][0]`, and a type that cannot
   be read, such as a wildcard, is refused when the token is made. Records bind nested `List` and `Map` components too.

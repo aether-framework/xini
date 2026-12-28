@@ -71,7 +71,7 @@ public sealed interface PrefixedRequest {
         } else if (rest.startsWith("//")) {
             help = "include requests are not URLs";
         } else {
-            help = "a host registers prefixes with `XiniLoader.Builder.includePrefix`";
+            help = "an include names a relative path, or `xini:` and a module of the standard library";
         }
         return new UnknownPrefix(prefix, help);
     }

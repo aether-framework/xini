@@ -204,33 +204,26 @@ public final class RefusedIncludes {
             return;
         }
         final String written = decode(path);
-        if (written != null && LibraryModules.isAvailable(document.detection())
-                && written.startsWith(LibraryModules.SCHEME + ':')
-                && isLibraryModule(written.substring(LibraryModules.SCHEME.length() + 1))) {
+        if (written == null) {
             return;
         }
-        final boolean reserved = written != null && isReserved(written);
-        if (written == null
-                || !reserved && !(XiniResolvers.checkIncludePath(written) instanceof IncludePathCheck.Rejected)) {
+        final IncludeEdgeInfo.Failure failure;
+        if (LibraryModules.isAvailable(document.detection()) && IncludeEdgeInfo.Failure.isPrefixed(written)) {
+            failure = IncludeEdgeInfo.Failure.ofPrefixed(written);
+        } else if (isReserved(written)) {
+            failure = IncludeEdgeInfo.Failure.RESERVED_SCHEME;
+        } else {
+            failure = XiniResolvers.checkIncludePath(written) instanceof IncludePathCheck.Rejected
+                    ? IncludeEdgeInfo.Failure.INVALID_REQUEST : null;
+        }
+        if (failure == null) {
             return;
         }
         final int offset = directive.syntax().range().start();
         final LineColumn position = document.unit().text().lines().lineColumn(offset, ColumnUnit.CODE_POINT);
         final XiniFileImage image = Objects.requireNonNull(document.image(), "image");
         rows.add(new AuditedInclude(image.resource(), offset, position.line() + 1, position.column() + 1, written,
-                written, directive.isOptional(), AuditedInclude.Outcome.FAILED, null,
-                reserved ? IncludeEdgeInfo.Failure.RESERVED_SCHEME : IncludeEdgeInfo.Failure.INVALID_REQUEST));
-    }
-
-    /**
-     * Reports whether a module id names a module of the standard library that a file at version 1.1 includes, or one
-     * that is always loaded and whose include is only a warning.
-     *
-     * @param id the text after {@code xini:}
-     * @return {@code true} for a module the include reader accepts
-     */
-    private static boolean isLibraryModule(@NotNull final String id) {
-        return LibraryModules.isIncludable(id) || LibraryModules.isAlwaysLoaded(id);
+                written, directive.isOptional(), AuditedInclude.Outcome.FAILED, null, failure));
     }
 
     /**

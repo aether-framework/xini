@@ -32,6 +32,7 @@ import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.FileView;
 import de.splatgames.aether.xini.syntax.view.HeaderView;
 import de.splatgames.aether.xini.syntax.view.directive.ModuleDirectiveView;
+import de.splatgames.aether.xini.model.library.LibraryModules;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Objects;
@@ -139,14 +140,16 @@ public final class ModuleReader {
 
     /**
      * Reports whether a document is a module of the standard library, which alone declares a name in the reserved
-     * namespace.
+     * namespace. The origin of the image is not enough, since anyone can build an image of that origin: the identity
+     * and the text must be those of the library.
      *
      * @param document parsed document
      * @return {@code true} for a document read from the standard library
      */
     private static boolean isLibrary(@NotNull final XiniDocument document) {
         final XiniFileImage image = document.image();
-        return image != null && image.origin() == OriginKind.LIBRARY;
+        return image != null && image.origin() == OriginKind.LIBRARY
+                && LibraryModules.isLibraryText(image.resource(), image.text().asString());
     }
 
     /**

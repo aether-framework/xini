@@ -137,6 +137,32 @@ final class LibraryIncludeTest {
         }
     }
 
+    @ParameterizedTest
+    @CsvSource(delimiter = '~', value = {
+            "uplink: xini.units::Data^Rate = 250Mbps ~ xini:units/rate ~ unit DataRate",
+            "uplink: xini.units::DataRate = 250^Mbps ~ xini:units/rate ~ Mbps = "})
+    @DisplayName("the footer of a hover names the part of the module and the line in it")
+    void hoverNamesTheLineOfThePart(@NotNull final String line, @NotNull final String part,
+                                    @NotNull final String declaration) {
+        final String text = Objects.requireNonNull(LibraryTexts.find(ResourceId.parse(part))).text();
+        final long number = text.substring(0, text.indexOf(declaration)).chars().filter(c -> c == '\n').count() + 1;
+        final String marked = UNITS + line + "\n";
+        try (XiniAnalysis fixture = open(marked.replace("^", ""))) {
+            final Hover hover = fixture.analysis().hover(new FilePosition(fixture.file(), marked.indexOf('^')),
+                    Cancellation.none());
+            assertThat(Objects.requireNonNull(hover).contents().value())
+                    .contains(part.substring(part.indexOf('/') + 1) + ", line " + number);
+        }
+    }
+
+    @Test
+    @DisplayName("the path of an include does not offer a module that another line includes already")
+    void pathSkipsIncludedModules() {
+        assertThat(labels(UNITS + "#include 'xini:^'\n")).containsExactly("xini:checks");
+        assertThat(labels("#xini 1.1\n#include 'xini:^'\n#include? 'xini:checks'\n"))
+                .containsExactly("xini:units");
+    }
+
     @Test
     @DisplayName("completion offers the types and units of the units and the functions of the checks")
     void completionOffersMembers() {

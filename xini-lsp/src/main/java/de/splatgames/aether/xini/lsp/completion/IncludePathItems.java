@@ -279,7 +279,8 @@ final class IncludePathItems {
      * Lists the modules of the standard library that an include reaches with the prefix {@code xini:}.
      *
      * <p>They are offered only where a module may stand: at language version 1.1 and later, at the start of the path,
-     * and while what is typed can still become the prefix or already begins with it.
+     * and while what is typed can still become the prefix or already begins with it. A module that another include
+     * directive of the file names already is left out.
      *
      * @param context the context of the request
      * @param offset the caret
@@ -298,8 +299,12 @@ final class IncludePathItems {
         if (!prefix.startsWith(typed) && !typed.startsWith(prefix)) {
             return List.of();
         }
+        final Set<String> included = new HashSet<>(otherIncludes(context, offset));
         final List<CompletionItem> items = new ArrayList<>();
         for (final String module : LibraryModules.includable()) {
+            if (included.contains(prefix + module)) {
+                continue;
+            }
             items.add(CompletionItem.of(prefix + module, CompletionKind.MODULE)
                     .withDetail("standard library module xini." + module));
         }
@@ -670,19 +675,9 @@ final class IncludePathItems {
     @NotNull
     private Set<Path> included(@NotNull final FeatureContext context, final int offset) {
         final Set<Path> included = new HashSet<>();
-        final SyntaxNode header = context.syntax().tree().root().child(XiniKind.HEADER.kind());
-        if (header == null) {
-            return included;
-        }
-        for (final SyntaxNode node : header.descendants()) {
-            context.cancellation().checkCancelled();
-            if (!node.kind().equals(XiniKind.INCLUDE_DIRECTIVE.kind())
-                    || node.range().start() <= offset && offset <= node.range().end()) {
-                continue;
-            }
-            final String path = IncludingFiles.writtenPath(new IncludeDirectiveView(node));
+        for (final String path : otherIncludes(context, offset)) {
             try {
-                final Path target = path == null ? null : this.target(path);
+                final Path target = this.target(path);
                 if (target != null) {
                     included.add(target);
                 }
@@ -691,6 +686,34 @@ final class IncludePathItems {
             }
         }
         return included;
+    }
+
+    /**
+     * Returns the paths that the other include directives of the header write.
+     *
+     * @param context the context of the request
+     * @param offset the caret, whose own directive is left out
+     * @return the paths in the order of the directives
+     */
+    @NotNull
+    private static List<String> otherIncludes(@NotNull final FeatureContext context, final int offset) {
+        final List<String> written = new ArrayList<>();
+        final SyntaxNode header = context.syntax().tree().root().child(XiniKind.HEADER.kind());
+        if (header == null) {
+            return written;
+        }
+        for (final SyntaxNode node : header.descendants()) {
+            context.cancellation().checkCancelled();
+            if (!node.kind().equals(XiniKind.INCLUDE_DIRECTIVE.kind())
+                    || node.range().start() <= offset && offset <= node.range().end()) {
+                continue;
+            }
+            final String path = IncludingFiles.writtenPath(new IncludeDirectiveView(node));
+            if (path != null) {
+                written.add(path);
+            }
+        }
+        return written;
     }
 
     /**

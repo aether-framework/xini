@@ -591,7 +591,8 @@ public interface XiniLoader {
          * answer from {@link #scripts(ScriptMode)} or {@link #scriptsBelow(Path, ScriptMode)}. A name claimed by files
          * that are not one module receives {@link ScriptMode#DENY} wherever this builder grants it.
          *
-         * @param module valid module name claimed by a file
+         * @param module valid module name claimed by a file, or the name of a module of the standard library such as
+         *               {@code xini.checks}
          * @param ceiling maximum mode for the files of the module
          * @return this builder
          * @throws NullPointerException if an argument is {@code null}

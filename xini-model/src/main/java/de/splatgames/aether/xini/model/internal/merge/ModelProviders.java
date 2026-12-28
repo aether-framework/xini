@@ -81,6 +81,7 @@ import de.splatgames.aether.xini.model.type.TypeResolver;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.syntax.XiniLevel;
 import de.splatgames.aether.xini.syntax.view.FileView;
+import de.splatgames.aether.xini.model.source.OriginKind;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -212,7 +213,7 @@ public final class ModelProviders {
         }
         final EffectiveScriptMode result = EffectiveScriptMode.of(header.scriptRequest(), header.hasScriptRequest(),
                 ModuleTables.grant(context, key, header, options.scriptCeiling()));
-        if (result.isBelowRequest()) {
+        if (result.isBelowRequest() && !isLibrary(context.get(XiniModelQueries.DOCUMENT, key))) {
             final XiniDocument document = context.get(XiniModelQueries.DOCUMENT, key);
             HeaderReports.belowRequest(context.diagnostics(), document.unit().name(),
                     Objects.requireNonNull(header.scriptRequestSpan(), "script request span"), result);
@@ -583,7 +584,7 @@ public final class ModelProviders {
                 MessageMasking.masks(context, key.load()), active, steps, header.versionMinor(),
                 () -> context.get(XiniModelQueries.ANNOTATION_NAMES, key),
                 (module, name) -> exportsType(context, key, module, name));
-        if (document.level() == XiniLevel.XINI && !scripts.runsScripts()) {
+        if (document.level() == XiniLevel.XINI && !scripts.runsScripts() && !isLibrary(document)) {
             // the entries say which values are secret, and the warning does not point into one
             final ScriptForms.Count forms = ScriptForms.count(
                     steps, document.text(), active, context.cancellation());
@@ -955,5 +956,17 @@ public final class ModelProviders {
             }
         }
         return Boolean.TRUE;
+    }
+    /**
+     * Reports whether a document is a module of the standard library. A warning about the script mode of such a file
+     * is not reported: the user cannot act on it, and its place is a text that the user does not have. A call into a
+     * module that may not run stays an error of the calling file.
+     *
+     * @param document the document
+     * @return {@code true} for a document of the standard library
+     */
+    private static boolean isLibrary(@NotNull final XiniDocument document) {
+        final XiniFileImage image = document.image();
+        return image != null && image.origin() == OriginKind.LIBRARY;
     }
 }

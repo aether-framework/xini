@@ -179,9 +179,24 @@ public final class IncludePathDiagnostics {
                         XiniIncludeCodes.MALFORMED_LIBRARY_REQUEST.message(
                                 Arg.code("request", MessageTexts.shortened(request, 60))))
                 .primary(span, null)
-                .help(module != null ? "include the module: `xini:" + module + "`"
-                        : "write `xini:` and a module id in lower case, without an extension")
+                .help(libraryHelp(module))
                 .build();
+    }
+
+    /**
+     * Returns the help of a malformed request of the standard library.
+     *
+     * @param module the module that holds the requested part, or {@code null}
+     * @return the help text
+     */
+    @NotNull
+    private static String libraryHelp(@Nullable final String module) {
+        if (module == null) {
+            return "write `xini:` and a module id in lower case, without an extension";
+        }
+        return LibraryModules.isAlwaysLoaded(module)
+                ? "`xini:" + module + "` is always loaded; remove the include"
+                : "include the module: `xini:" + module + "`";
     }
 
     /**
