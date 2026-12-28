@@ -167,6 +167,8 @@ final class ReportMarksSweepTest {
             "a: int = ${ let y: int = \"\"\"\\n x\\n \"\"\";\\n y }@ 3:26-3:29",
             "a: int = ${ max(1, \"\"\"\\n x\\n \"\"\") }@ 3:20-3:23",
             "script { const C: int = (1\\r / 0); }@ 3:16-3:17",
+            "n: int = 0\\ncheck z = /* a\\n */ self.n > 1@ 5:5-5:15",
+            "n: int = 0\\ncheck z = /* a\\n */ (self.n\\n > 1)@ 5:5-5:6",
     })
     void marked(@NotNull final String text, @NotNull final String marked) {
         final XiniLoadResult result = Xini.loader().scripts(ScriptMode.ALLOW).build()
