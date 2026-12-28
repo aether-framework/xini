@@ -460,6 +460,13 @@ change what is marked experimental; each such change is listed here with the ste
   point at the start of the statement or value instead of the exact character. The editor still marks the exact place.
 - A symbol in `#if` or `#elif` that is not a valid name, such as `#if DÉBUG`, is the error `XINI1700`, as it already was
   in `#ifdef`. Loading such a file ended in an internal error before.
+- Reading `0.1D`, `0.1F` or a key declared `float` or `double` as `decimal` gave the binary digits of the carrier,
+  such as `0.1000000000000000055511151231257827021181583404541015625`. It gives the written number, `0.1`.
+- Export and canonical text no longer switch the system of measurement: `254mm` was written as `10inch` and `1024KB`
+  as `1000KiB`. A quantity or size keeps the unit family it was written in, and `XiniQuantity.text()` and `unit()`
+  stay in the family of the base unit, so a count with metric base units is never shown in inches.
+- The documentation check no longer compares a secret of which fewer than two letters and digits are left, so
+  `"!!!!a"` no longer reports every `a`.
 - A list in an inactive branch that mixes a value with a unit and one without, such as `[1, 5s]`, no longer ends the
   load in an internal error when another key follows it in the branch.
 - A misspelled field in a struct literal or a struct pattern is one error, `XINI2310` with the text "has no field", and no

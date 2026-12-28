@@ -218,6 +218,22 @@ class LiteralRespellerTest {
     }
 
     /**
+     * Keeps the system of measurement of an old literal when its own unit does not fit the new count.
+     */
+    @Test
+    void anotherUnitOfTheOldFamily() {
+        final XiniType length = XiniType.quantity("Length", XiniType.LONG, List.of(XiniUnit.of("nm", 1),
+                XiniUnit.of("mm", 1_000_000), XiniUnit.of("inch", 25_400_000), XiniUnit.of("ft", 304_800_000)));
+
+        assertThat(LiteralRespeller.respell("2ft", XiniValue.of(XiniQuantity.of(length, 18, "inch")),
+                XiniLanguage.xini(), length, TypeResolver.NONE, Cancellation.NONE))
+                .isEqualTo(new Spelling(SpellingStyle.KEPT, "18inch"));
+        assertThat(LiteralRespeller.respell("1ft2inch", XiniValue.of(XiniQuantity.of(length, 18, "inch")),
+                XiniLanguage.xini(), length, TypeResolver.NONE, Cancellation.NONE))
+                .isEqualTo(new Spelling(SpellingStyle.KEPT, "18inch"));
+    }
+
+    /**
      * Respells an old literal to a count of a type with 20 ticks a second and 1,200 a minute.
      *
      * @param old prior literal

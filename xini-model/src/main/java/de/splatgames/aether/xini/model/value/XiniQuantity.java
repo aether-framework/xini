@@ -30,8 +30,10 @@ import java.util.Objects;
  * Holds a quantity type and an exact count in its base units.
  *
  * <p>The carrier deliberately provides no arithmetic and is not comparable. Counts are range-checked against the
- * quantity's sized integer base type. Text uses the largest unit that represents the count exactly and uses the base
- * unit for zero.
+ * quantity's sized integer base type. A quantity does not remember the unit it was written in. Its text uses the
+ * largest unit of the base unit's family that represents the count exactly, and the base unit for zero; a unit belongs
+ * to the family of the largest smaller unit that divides it evenly, so a count in metric base units is never shown in
+ * imperial units.
  *
  * <h2>Usage</h2>
  * <!-- @formatter:off -->
@@ -305,7 +307,7 @@ public final class XiniQuantity {
     }
 
     /**
-     * Returns the largest unit that represents the count exactly, or the base unit for zero.
+     * Returns the largest unit of the base unit's family that represents the count exactly, or the base unit for zero.
      *
      * @return the selected unit
      */
@@ -318,7 +320,7 @@ public final class XiniQuantity {
     }
 
     /**
-     * Returns one canonical amount in the largest exact unit.
+     * Returns one canonical amount in the largest exact unit of the base unit's family.
      *
      * @return the amount and unit without a separator
      */

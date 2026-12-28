@@ -87,6 +87,9 @@
             <tr><td>Prefix <code>0o</code> or <code>0b</code></td><td><code>0o755</code>, <code>0b1010_0101</code></td><td><code>int</code> 493, <code>int</code> 165</td><td><code>integers-014</code>, <code>integers-015</code></td></tr>
             <tr><td>Upper-case prefix</td><td><code>0X1F</code></td><td>Text and warning <code>XINI1024</code></td><td><code>integers-016</code></td></tr>
         </table>
+        <p>A prefixed number is read as the value its digits say, never as a bit pattern.
+            <code>0xFFFFFFFFFFFFFFFF</code> is the <code>u64</code> value 18446744073709551615, where Java reads
+            <code>0xFFFFFFFFFFFFFFFFL</code> as the <code>long</code> -1.</p>
         <p>A number outside every range stays text. The following case shows both edges of the range.</p>
         <code-block lang="ini" src="samples/lg-values-integers-005.xini"/>
         <p>Loaded, the case stores two numbers and two texts, and warns twice.</p>
@@ -139,6 +142,8 @@
             <tr><td>Upper-case unit</td><td><code>30S</code>, <code>5MIN</code></td><td>Text and warning <code>XINI1024</code></td><td><code>durations-010</code></td></tr>
             <tr><td>Other spellings</td><td><code>5m</code>, <code>30sec</code>, <code>1h 30min</code>, <code>1min1h</code></td><td>Text</td><td><code>durations-011</code>, <code>durations-013</code></td></tr>
         </table>
+        <p>A duration is a 64-bit count of nanoseconds, so it reaches about 292 years in either direction.
+            <code>9999999999s</code> is out of range and stays text; it is no way to write "forever".</p>
         <p>Minutes are <code>min</code>; <code>5m</code> is text. Each unit appears once, so <code>1s1s</code> is text
             as well (<code>durations-012</code>).</p>
     </chapter>

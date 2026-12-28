@@ -340,7 +340,10 @@ public final class UnitLiterals {
     /**
      * Prints one amount in the largest unit that divides the count exactly.
      *
-     * <p>Zero uses the base unit. The represented type's range is not checked.
+     * <p>Units fall into families, such as metric and imperial lengths: a unit belongs to the family of the largest
+     * smaller unit that divides it evenly. A quantity is printed in the family of its base unit, so a metric length is
+     * never printed in inches. A size has a decimal and a binary family and may use either. Zero uses the base unit.
+     * The represented type's range is not checked.
      *
      * @param count the exact base-unit count
      * @return the canonical amount and unit without a separator
@@ -350,6 +353,36 @@ public final class UnitLiterals {
     @NotNull
     public String print(@NotNull final BigInteger count) {
         return this.table.print(Objects.requireNonNull(count, "count"));
+    }
+
+    /**
+     * Prints a count in the unit family of a literal it was written as, so that printing does not change the system of
+     * measurement an author chose.
+     *
+     * <p>The result is the largest unit of the family of the literal's first unit that divides the count. If none does
+     * and the literal itself spells the count, the literal is returned. Without a literal of these units, and for a
+     * size written in bytes, the result is that of {@link #print(BigInteger)}.
+     *
+     * @param count the exact base-unit count
+     * @param written the literal the count was written as, or {@code null} when unknown
+     * @return an amount and unit that evaluates to the count
+     * @throws NullPointerException if {@code count} is {@code null}
+     * @throws IllegalStateException if the result needs a base unit and none is available
+     * @since 0.2.0
+     */
+    @NotNull
+    public String printLike(@NotNull final BigInteger count, @Nullable final String written) {
+        Objects.requireNonNull(count, "count");
+        final UnitLiteralShape shape = written == null ? null : UnitLiteralShape.split(written);
+        final int unit = shape == null ? -1 : this.table.indexOf(shape.unit(0));
+        if (unit < 0) {
+            return this.print(count);
+        }
+        final String inFamily = this.table.printInFamilyOf(count, unit);
+        if (inFamily != null) {
+            return inFamily;
+        }
+        return count.equals(this.evaluate(shape).count()) ? written : this.print(count);
     }
 
     /**

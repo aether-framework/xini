@@ -169,9 +169,10 @@ class DocumentationCheckTest {
      * Proves that a short secret value is not compared.
      */
     @Test
-    @DisplayName("a secret of three characters is not compared")
+    @DisplayName("a secret that is too short as read or after normalisation is not compared")
     void shortSecret() {
         assertThat(check("#xini 1.1\n/// Use abc here.\nsecret password = 'abc'\n")).isEmpty();
+        assertThat(check("#xini 1.1\n/// Use a here.\nsecret password = '!!!!a'\n")).isEmpty();
     }
 
     /**

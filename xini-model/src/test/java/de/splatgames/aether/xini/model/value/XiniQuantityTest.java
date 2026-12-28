@@ -52,6 +52,45 @@ class XiniQuantityTest {
     }
 
     @Test
+    @DisplayName("canonical text stays in the unit family of the base unit")
+    void staysInTheFamilyOfTheBaseUnit() {
+        final XiniType length = XiniType.quantity("Length", XiniType.LONG, List.of(XiniUnit.of("nm", 1),
+                XiniUnit.of("um", 1_000), XiniUnit.of("mm", 1_000_000), XiniUnit.of("cm", 10_000_000),
+                XiniUnit.of("m", 1_000_000_000), XiniUnit.of("km", 1_000_000_000_000L),
+                XiniUnit.of("inch", 25_400_000), XiniUnit.of("ft", 304_800_000),
+                XiniUnit.of("yd", 914_400_000), XiniUnit.of("mi", 1_609_344_000_000L)));
+        assertAll(
+                () -> assertThat(XiniQuantity.of(length, 254, "mm").text()).isEqualTo("254mm"),
+                () -> assertThat(XiniQuantity.of(length, 254, "mm").unit().name()).isEqualTo("mm"),
+                () -> assertThat(XiniQuantity.of(length, 254, "mm").toString()).isEqualTo("254mm"),
+                () -> assertThat(XiniQuantity.of(length, 3048, "mm").text()).isEqualTo("3048mm"),
+                () -> assertThat(XiniQuantity.of(length, 1609344, "mm").text()).isEqualTo("1609344mm"),
+                () -> assertThat(XiniQuantity.of(length, 10, "inch").text()).isEqualTo("254mm"),
+                () -> assertThat(XiniQuantity.of(length, 2000, "m").text()).isEqualTo("2km"));
+    }
+
+    @Test
+    @DisplayName("a size keeps the family of the unit it was written in")
+    void sizesKeepTheirWrittenFamily() {
+        assertAll(
+                () -> assertThat(printed("1024KB")).isEqualTo("1024KB"),
+                () -> assertThat(printed("2048KB")).isEqualTo("2048KB"),
+                () -> assertThat(printed("1000KiB")).isEqualTo("1000KiB"),
+                () -> assertThat(printed("1.5KiB")).isEqualTo("1536B"),
+                () -> assertThat(printed("1000MB")).isEqualTo("1GB"),
+                () -> assertThat(printed("1000B")).isEqualTo("1KB"),
+                () -> assertThat(printed("1024B")).isEqualTo("1KiB"));
+    }
+
+    /**
+     * Classifies a literal and prints its value again.
+     */
+    @NotNull
+    private static String printed(@NotNull final String literal) {
+        return LiteralClassifier.print(LiteralClassifier.classify(literal).value());
+    }
+
+    @Test
     @DisplayName("unit conversion truncates toward zero and tests exact divisibility")
     void convertsUnits() {
         final XiniQuantity quantity = XiniQuantity.of(ticks(), -70);

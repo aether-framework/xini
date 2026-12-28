@@ -251,6 +251,30 @@ class FlatXiniExportTest {
     }
 
     @Test
+    @DisplayName("an export keeps the unit family a quantity or size was written in")
+    void unitFamiliesAreKept() {
+        final String source = """
+                #xini 1
+                unit Length: long { nm = 1, um = 1000nm, mm = 1000um, cm = 10mm, m = 1000mm, inch = 25400000nm,
+                    ft = 12inch }
+                a: Length = 254mm
+                b: Length = 3048mm
+                c: Length = 10inch
+                d: Length = 0.5inch
+                l: List<Length> = [120inch, 254mm]
+                s: size = 1024KB
+                t: size = 1000KiB
+                """;
+        final String text = flat(source, XiniExport.flatXini());
+
+        assertThat(text).contains("a: Length = 254mm\n", "b: Length = 3048mm\n", "c: Length = 10inch\n",
+                "d: Length = 0.5inch\n", "l: List<Length> = [10ft, 254mm]\n", "s: size = 1024KB\n",
+                "t: size = 1000KiB\n");
+        assertEquivalent(ExportFixtures.load(source), ExportFixtures.load(text));
+        assertThat(flat(text, XiniExport.flatXini())).isEqualTo(text);
+    }
+
+    @Test
     @DisplayName("an empty value in a collection of quantities is read back")
     void emptyCollections() {
         final String text = flat("#xini 1\nunit Ticks: long { t = 1, sec = 20t }\nl: List<Ticks> = []\n"
