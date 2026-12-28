@@ -20,6 +20,7 @@ import de.splatgames.aether.nodes.analysis.Resolution;
 import de.splatgames.aether.nodes.analysis.unify.Expectation;
 import de.splatgames.aether.nodes.control.Budget;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.nodes.syntax.SyntaxElement;
@@ -881,12 +882,22 @@ public final class TypeChecker {
     private BodyFinisher finisher() {
         return new BodyFinisher(this.inference, this.reports, this.scopes, this.deferred, this.discarded,
                 this.environment.types(), MatchChecker.create(this.environment.types(), this.reports, this.budget,
-                this.matches::missingArms, this.environment.file().canonical().startsWith(LibraryModules.SCHEME + ':'),
+                this.matches::missingArms, isLibrary(this.environment.file()),
                 at -> this.environment.isAllowed(PreludeNames.MISSING_CATCH_ALL, at)),
                 this.budget, at -> this.environment.minor() >= PreludeNames.RANKED_SINCE
                 && !this.environment.isAllowed(PreludeNames.SHADOWED_CHECK, at),
                 name -> this.environment.scopes().resolve(this.environment.file(), name, XiniNamespace.VALUE)
                         .resolution() instanceof Resolution.Found<XiniSymbol>);
+    }
+
+    /**
+     * Reports whether a file belongs to the standard library, which knows every variant of its own enums.
+     *
+     * @param file identity of the checked file
+     * @return {@code true} for an identity under the scheme {@code xini:}
+     */
+    static boolean isLibrary(@NotNull final ResourceId file) {
+        return file.canonical().startsWith(LibraryModules.SCHEME + ':');
     }
 
     /**

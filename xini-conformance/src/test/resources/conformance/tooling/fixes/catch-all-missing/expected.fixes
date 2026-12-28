@@ -1,2 +1,2 @@
-XINI2409 likely Add a `_` arm with `todo()`
-XINI2409 likely Add a `_` arm with `todo()`
+XINI2409 likely Add a `_` arm that panics (todo())
+XINI2409 likely Add a `_` arm that panics (todo())

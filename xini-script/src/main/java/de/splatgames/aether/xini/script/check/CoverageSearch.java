@@ -63,7 +63,9 @@ import java.util.TreeSet;
  * but it covers nothing.
  *
  * <p>The search is exponential in the worst case, so its work and its depth are bounded. One unit is one row looked at
- * in one step. The instance serves one match and is confined to one thread.
+ * in one step. The work behind the constructor for later variants has a bound of its own: a match that fits the
+ * bound when every variant counts as known still fits it, and once the second bound is spent the variants of later
+ * versions are searched no further. The instance serves one match and is confined to one thread.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -263,9 +265,13 @@ final class CoverageSearch {
      */
     private int silent;
     /**
-     * Units used so far.
+     * Units used so far, outside the search behind the constructor for later variants.
      */
     private long work;
+    /**
+     * Units used so far behind the constructor for later variants.
+     */
+    private long hidden;
     /**
      * Units since the last step of the budget.
      */
@@ -364,13 +370,17 @@ final class CoverageSearch {
      * @param units the units to pay for
      */
     private void charge(final int units) {
-        this.work += units;
+        if (this.beyond == null) {
+            this.work += units;
+        } else {
+            this.hidden += units;
+        }
         this.unpaid += units;
         while (this.unpaid >= UNITS_PER_STEP) {
             this.unpaid -= UNITS_PER_STEP;
             this.budget.step();
         }
-        if (this.work > this.maxWork) {
+        if (this.work > this.maxWork || (this.beyond != null && this.hidden > this.maxWork)) {
             this.stopped = true;
         }
     }
@@ -491,7 +501,9 @@ final class CoverageSearch {
         }
         boolean open = true;
         for (final Constructor constructor : constructors) {
-            this.charge(1);
+            if (!(constructor.key() instanceof Later)) {
+                this.charge(1);
+            }
             final List<Integer> group = groups.get(constructor.key());
             if (group != null) {
                 uncovered |= this.present(entries, group, free, columns, constructor.shape(), depth);
@@ -591,6 +603,9 @@ final class CoverageSearch {
     /**
      * Searches the values that the variants of later versions of an enum of the library make.
      *
+     * <p>The work of this search counts toward a bound of its own, so the search for the existing variants keeps the
+     * room it has inside the standard library.
+     *
      * @param entries the rows with their tests
      * @param free the positions of the rows without a test, ascending
      * @param columns the types of the columns
@@ -605,6 +620,10 @@ final class CoverageSearch {
         this.beyond = outer == null ? type : outer;
         this.missing(entries, free, columns, new Witness.Step(shape, false), depth);
         this.beyond = outer;
+        if (outer == null && this.stopped && this.hidden > this.maxWork && this.work <= this.maxWork) {
+            // the later variants only ever add a warning, so running out of their room leaves the match decided
+            this.stopped = false;
+        }
     }
 
     /**

@@ -190,7 +190,9 @@
             every variant of today still needs a last arm <code>_</code> or <code>Some(_)</code>; without one it warns
             with <a href="script-diagnostics.topic" anchor="XINI2409"><code>XINI2409</code></a>
             (<code>match/exhaustiveness.diagnostics#value-without-catch-all</code>), and
-            <code>@allow("missing-catch-all")</code> before the item silences it.</p>
+            <code>@allow("missing-catch-all")</code> before the item silences it. A <code>match</code> written
+            directly in <code>${ ... }</code> belongs to no item and cannot carry the attribute: add the arm
+            <code>_</code> there, or move the <code>match</code> into a function that carries it.</p>
     </chapter>
     <chapter title="Items" id="items">
         <p>An item block declares functions, types and constants. All blocks of a file share one scope, so an item

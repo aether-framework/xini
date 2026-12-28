@@ -111,7 +111,8 @@ final class MatchTyping {
      *
      * <p>Each new arm stops with {@code todo()}, so that it hides no case that the author has not thought about. A
      * match that covers every case of today but none of the variants that later versions of the library add gets one
-     * arm {@code _}.
+     * arm {@code _}; that arm stops the script once such a variant arrives, so the change is never certain and never
+     * preferred.
      *
      * @param match the checked expression
      * @param result its missing cases
@@ -128,7 +129,7 @@ final class MatchTyping {
             final List<MatchArmView> written = view.arms();
             final TextEdit[] edits = AddedParts.edits(view.syntax(),
                     written.isEmpty() ? null : written.getLast().syntax(), List.of(Witness.ANY + " => todo()"));
-            return edits == null ? null : TextFixes.likely("Add a `_` arm with `todo()`", edits);
+            return edits == null ? null : TextFixes.likely("Add a `_` arm that panics (todo())", edits);
         }
         final List<String> arms = new ArrayList<>();
         for (final String witness : result.witnesses()) {

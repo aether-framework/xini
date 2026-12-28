@@ -270,13 +270,13 @@ public enum XiniScriptCodes implements CodeDeclaration {
     MATCH_TOO_COMPLEX(CodeSpec.of("XINI2408", Severity.ERROR, "match or pattern that is too complex to check",
             "`match` or pattern is too complex to check; add a `_` arm or split it")),
     /**
-     * Reports a match that covers every variant of an enum of the library that later versions extend, but has no arm
-     * for the variants they add.
+     * Reports a match, or the pattern of a {@code let}, a {@code for} or a closure parameter, that covers every variant
+     * of an enum of the library that later versions extend, but not the variants they add.
      *
      * @since 0.2.0
      */
     MISSING_CATCH_ALL(CodeSpec.of("XINI2409", Severity.WARNING, "match without an arm for later variants",
-            "this `match` has no arm for the variants that later versions add to {type}; add an arm for {witnesses}"),
+            "{lack} for the variants that later versions add to {type}; {remedy}"),
             new LintInfo("missing-catch-all", LintLevel.WARN, null)),
     /**
      * Reports a path that names neither a key nor a section visible from its file.

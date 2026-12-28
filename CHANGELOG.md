@@ -335,8 +335,12 @@ change what is marked experimental; each such change is listed here with the ste
 
 - Later versions add variants to the script enum `Value`, such as one for dates. A `match` over a `Value` outside the
   standard library that names every variant of today but has no `_` or `Some(_)` arm gets the warning `XINI2409`
-  (lint `missing-catch-all`), with the quick fix "Add a `_` arm with `todo()`"; `@allow("missing-catch-all")`
-  silences it. `Other` is no permanent home for any type. The standard library marks such enums `#[non_exhaustive]`.
+  (lint `missing-catch-all`), and so does a `let`, `for` or closure parameter pattern that takes every variant apart
+  with `|`. The quick fix "Add a `_` arm that panics (todo())" is never certain and never the preferred
+  one. `@allow("missing-catch-all")` on a function or other item silences the warning; a `match`
+  written directly in `${ ... }` cannot carry it, so add the arm `_` there or move the `match` into a function with
+  the attribute. `Other` is no permanent home for any type. The standard library marks such enums
+  `#[non_exhaustive]`.
 - `#xini 1.1` is accepted. In such a file every value has `to_string()` and `type_name()`. A file with `#xini 1` or
   `#xini 1.0` behaves as before: there the two methods are unknown, and the error suggests raising the header. Raise
   the header when a script needs them.

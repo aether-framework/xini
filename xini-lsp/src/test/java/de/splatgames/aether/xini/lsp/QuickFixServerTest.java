@@ -168,7 +168,7 @@ final class QuickFixServerTest {
                         n: int = 3
                         a = ${ text(self.n.to_string()) }
                         """),
-                new Fix("Add a '_' arm with 'todo()'", false, """
+                new Fix("Add a '_' arm that panics (todo())", false, """
                         script {
                             fn kind(v: Value) -> int = match <|>v {
                                 Value::Bool(_) => 1, Value::Int(_) => 2, Value::UInt(_) => 3, Value::Float(_) => 4,

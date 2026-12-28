@@ -206,7 +206,8 @@ final class HoverText {
         }
         if (lints.contains(PreludeNames.MISSING_CATCH_ALL)) {
             result.add("Silences XINI2409, which reports a match without an arm for the variants that later versions "
-                    + "add.");
+                    + "add. A match written directly in ${ ... } belongs to no item: add an arm _ there, or move it "
+                    + "into a function that carries this attribute.");
         }
         // An unknown name can be any text, so the answer does not repeat it.
         return result.length() == 0 ? "Silences nothing." : result.toString();

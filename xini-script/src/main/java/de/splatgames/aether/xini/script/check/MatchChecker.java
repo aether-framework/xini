@@ -187,7 +187,7 @@ final class MatchChecker {
                     this.reports.showsHelp() ? this.repairs.apply(match, result) : null);
         } else if (!result.later().isEmpty() && result.extended() != null
                 && !this.silenced.test(match.scrutinee().span())) {
-            this.reports.missingCatchAll(match.scrutinee().span(), result.extended(), result.later().stream()
+            this.reports.missingCatchAll(match.scrutinee().span(), false, result.extended(), result.later().stream()
                     .map(witness -> "`" + witness + "`").collect(Collectors.joining(", ")),
                     this.reports.showsHelp() ? this.repairs.apply(match, result) : null);
         }
@@ -201,23 +201,28 @@ final class MatchChecker {
      * @return {@code true} when it always matches, and for a pattern with an error, which was reported already
      */
     boolean isIrrefutable(@NotNull final HirPattern pattern) {
-        final Result result = this.refute(pattern);
+        final Result result = this.refute(pattern, true);
         return result.complete() && result.witnesses().isEmpty();
     }
 
     /**
      * Checks the pattern of a {@code let}, a {@code for} or a closure parameter and reports one that may fail.
      *
-     * <p>A pattern that is too large to decide is reported as that, because it may well match every value.
+     * <p>A pattern that is too large to decide is reported as that, because it may well match every value. Outside
+     * the standard library a pattern that accepts every variant of today but not those that later versions add to an
+     * enum of the library is {@code XINI2409}: it would become refutable, an error, with the next variant.
      *
      * @param pattern the finished pattern
      */
     void binding(@NotNull final HirPattern pattern) {
-        final Result result = this.refute(pattern);
+        final Result result = this.refute(pattern, this.library);
         if (!result.complete()) {
             this.reports.matchTooComplex(pattern.span());
         } else if (!result.witnesses().isEmpty()) {
             this.reports.refutablePattern(pattern.span());
+        } else if (!result.later().isEmpty() && result.extended() != null && !this.silenced.test(pattern.span())) {
+            this.reports.missingCatchAll(pattern.span(), true, result.extended(), result.later().stream()
+                    .map(witness -> "`" + witness + "`").collect(Collectors.joining(", ")), null);
         }
     }
 
@@ -225,13 +230,14 @@ final class MatchChecker {
      * Finds the values a single pattern does not accept.
      *
      * @param pattern the finished pattern
+     * @param library whether every variant of the enums of the library counts as known
      * @return what was found; nothing for a pattern with an error, which was reported already
      */
     @NotNull
-    private Result refute(@NotNull final HirPattern pattern) {
+    private Result refute(@NotNull final HirPattern pattern, final boolean library) {
         return acceptsAll(pattern) || this.hasError(List.of(pattern))
                 ? new Result(true, List.of(), false, new BitSet(), List.of(), List.of(), null)
-                : analyse(this.types, this.budget, pattern.type(), List.of(pattern), new BitSet(), MAX_WORK, true);
+                : analyse(this.types, this.budget, pattern.type(), List.of(pattern), new BitSet(), MAX_WORK, library);
     }
 
     /**
