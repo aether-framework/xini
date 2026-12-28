@@ -1,5 +1,6 @@
 refused core/quantity/modes-and-files/qualified-composites	XINI4104
 refused diagnostics/xini-access-codes/xini5004	XINI4102
+refused diagnostics/xini-doc-syntax-codes/xini0103	XINI4102
 refused diagnostics/xini-export-codes/xini4100	XINI4102
 refused diagnostics/xini-export-codes/xini4102	XINI4102
 refused diagnostics/xini-export-codes/xini4103	XINI4106 struct _, which a flattened export does not carry

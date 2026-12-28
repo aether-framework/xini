@@ -1,0 +1,11 @@
+exit 0
+warning[XINI0128]: `port` has no documentation
+ --> input.xini:8:10
+  |
+8 |   pub fn port() -> int = base() + 2;
+  |          ^^^^
+  |
+  | = help: add `///` lines before it
+
+warning: 1 warning emitted
+for more information about this error, try `xini --explain XINI0128`

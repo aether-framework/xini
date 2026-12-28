@@ -824,10 +824,12 @@ public interface XiniLoader {
          * Selects whether a load checks the documentation of its files.
          *
          * <p>The default is {@code false}: a load reads doc comments only as far as their placement, which is syntax,
-         * and reports none of {@code XINI0120} to {@code XINI0128}. With {@code true}, a load whose language checks
-         * report no error also checks the doc comments of every file at version {@code 1.1} or later: links, tags,
-         * examples, limits and secrets. Its warnings join the result, and documentation that repeats the value of a
-         * {@code secret} key fails the load with {@code XINI0127}. The check loads no example and runs nothing.
+         * and reports none of {@code XINI0103} and {@code XINI0120} to {@code XINI0128}. With {@code true}, a load
+         * whose language checks report no error also checks the doc comments of every file at version {@code 1.1} or
+         * later: links, tags, examples, limits and secrets. Its warnings join the result, and documentation that
+         * repeats the value of a {@code secret} key fails the load with {@code XINI0127}. The check loads each example
+         * as a file beside the documented one, at most 1,024 per check, and runs nothing;
+         * {@link #lint(String, XiniLintLevel)} sets the levels of its lints.
          *
          * <p>The builders of this library all implement the check. A builder from elsewhere that does not override it
          * returns itself for {@code false} and refuses {@code true}, so that no load leaves out the check of secrets
@@ -845,6 +847,33 @@ public interface XiniLoader {
                 throw new UnsupportedOperationException("this builder cannot check documentation");
             }
             return this;
+        }
+
+        /**
+         * Sets the level of one lint of the documentation check.
+         *
+         * <p>The lint is named by its name, such as {@code missing-docs}, or by its code, such as {@code XINI0128}.
+         * Levels apply to the lints of the documentation check, {@code XINI0103} and {@code XINI0120} to
+         * {@code XINI0128}, when {@link #checkDocumentation(boolean)} turns it on; a later call for the same lint,
+         * by name or by code, replaces an earlier one. {@code missing-docs} is allowed by default, the other
+         * lints warn. A level never lowers {@code XINI0127}, which fails the load whatever level it has, because it
+         * keeps a secret out of the documentation.
+         *
+         * <p>The builders of this library all implement the levels. A builder from elsewhere that does not override
+         * it refuses every level.
+         *
+         * @param lint name or code of the lint
+         * @param level level to report it at
+         * @return this builder
+         * @throws NullPointerException if an argument is {@code null}
+         * @throws IllegalArgumentException if {@code lint} names no lint of the documentation check
+         * @throws UnsupportedOperationException if the builder cannot set lint levels
+         * @since 0.2.0
+         */
+        @NotNull
+        @Contract("_, _ -> this")
+        default Builder lint(@NotNull final String lint, @NotNull final XiniLintLevel level) {
+            throw new UnsupportedOperationException("this builder cannot set lint levels");
         }
 
         /**

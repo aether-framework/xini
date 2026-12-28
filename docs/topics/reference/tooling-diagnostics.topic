@@ -105,7 +105,6 @@
         <secondary-label ref="error"/>
         <p>An option of a <code>xini</code> command was given a value it does not accept. The message names the option, the value and the values it accepts. The command reads no file and ends with exit status 2.</p>
         <p>For example, <code>xini migrate --profile java app.ini</code> reports <code>option `--profile` does not accept `java`; expected `ini-1`, `windows` or `configparser`</code>. Pass one of the listed values.</p>
-        <p><code>xini export --format json --computed source -o out app.xini</code> is refused the same way, because a JSON export has no form for a script. Use <code>--format xini</code>, or <code>--computed omit</code>.</p>
     </chapter>
     <chapter title="XINI7112: an export would write where it reads" id="XINI7112">
         <secondary-label ref="error"/>

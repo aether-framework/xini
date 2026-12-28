@@ -7,7 +7,7 @@
     <show-structure for="chapter" depth="1"/>
     <link-summary id="summary">Syntax diagnostics from XINI0001 to XINI2118: what each code means and what to do when it appears.</link-summary>
     <web-summary rel="summary"/>
-    <p>The chapters explain 111 codes from <code>XINI0001</code> to <code>XINI2118</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <p>The chapters explain 112 codes from <code>XINI0001</code> to <code>XINI2118</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
     <chapter title="XINI0001: unsupported XINI version" id="XINI0001">
         <secondary-label ref="error"/>
         <p>An unsupported XINI version appears in the <code>#xini</code> marker, so the library cannot select the requested language rules. The file contributes nothing to the load or snapshot instead of being interpreted under a different version.</p>
@@ -199,6 +199,20 @@ port = 8080
 unit Distance: long {
     /// One metre.
     m = 1, km = 1000m
+}]]></code-block>
+    </chapter>
+    <chapter title="XINI0103: doc comment in script code without a target" id="XINI0103">
+        <secondary-label ref="warning"/>
+        <p>A <code>///</code> line in script code stands where it documents nothing: before a statement, inside an expression, before an <code>impl</code> block or a <code>use</code> item, or at the end of a block. A <code>//!</code> line in script code documents nothing either, since the documentation of a file stands in its header. The comment is still valid; it only says less than it seems to.</p>
+        <p>Put a <code>///</code> line directly above an item, a method, a field or a variant, write the documentation of the file as <code>//!</code> lines in its header, or turn the line into an ordinary comment with <code>//</code>.</p>
+        <code-block lang="plain text"><![CDATA[#xini 1.1
+#scripts allow
+script {
+  /// Doubles a number.
+  fn twice(x: int) -> int {
+    // the result
+    x * 2
+  }
 }]]></code-block>
     </chapter>
     <chapter title="XINI0210: header directive in the body" id="XINI0210">

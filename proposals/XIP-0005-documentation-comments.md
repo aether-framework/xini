@@ -498,20 +498,33 @@ the lint is enabled, reports missing docs.
 
 Keys and sections are not reported: a module is not required to document every key it sets.
 
-**What the check does today.** The check is built in steps, and this one covers the text of the comments:
+**What the check does today.** The check is built in steps, and these cover the text of the comments, their examples
+and the lint levels:
 
 - `xini check` runs it on every file it checks, and a host load runs it when it asks with `checkDocumentation(true)`.
   It runs after the language checks and only when they report no error, since a load with errors has no model that
-  links could resolve against. The language server does not run it yet.
+  links could resolve against. The language server runs it on the same terms on every open document, on the analysis
+  that follows typing, at the default lint levels; a broken link with a close name carries the change to that name as a
+  quick fix.
 - Tags, example options, the `#xini` marker of an example, the limits and secret values are checked as above.
-  Examples are not loaded yet, so `XINI0125` reports only an example without a marker.
+  `xini check` and a host load load every example that has a marker and no `ignore`, as a file beside the documented
+  one with scripts checked and never run, at most 1,024 per check, and no further one once the examples have read
+  16 MiB; `XINI0126` says so once. The example is loaded as `doc-example.xini` in memory, so a real file of that name
+  beside the documented one is not read. The outcomes are those of the table below; the errors of the example are
+  listed as help lines, with secret values masked. The language server loads no example, so there `XINI0125` reports
+  only an example without a marker.
 - A link resolves when it names a key, a section or a module of the load: `[server.port]`, `[key@server.port]`,
   `[module@app.db]`. A dotted target that names none of them is `XINI0120`, and one that names more than one is
   `XINI0121`. A link to a member of script code, such as `[Ticks]` or `[xini.units::Ratio]`, is not resolved yet and
-  reports nothing, so `XINI0122` is not raised.
-- `XINI0103` is not reported yet. `-A` and `-D` of `xini check` lower or raise the lints that the check reports, but
-  no option or attribute turns on a lint that is allowed by default: `-W missing-docs` has no effect yet, and
-  `XINI0128` is not reported.
+  reports nothing, except that a `pub` member's doc linking by a bare name to a member of the same file that is not
+  `pub` is `XINI0122`.
+- `XINI0103` is reported for a `///` line of script code that documents nothing, also when a blank line separates it
+  from what follows, and for every `//!` line of script code.
+- `-W`, `-A`, `-D` and `-F` of `xini check` set the levels of these lints, so `-W missing-docs` turns on `XINI0128`;
+  a host sets them with `lint(name, level)` on the loader builder. `XINI0128` reports a module without a file doc and
+  the `pub` members of script code and their parts without a doc comment; a method of a `pub` type is as visible as
+  its type. `#[allow(...)]` does not lower these lints
+  yet.
 
 ### Java API
 

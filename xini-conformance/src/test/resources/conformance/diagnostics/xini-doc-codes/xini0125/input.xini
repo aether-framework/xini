@@ -5,3 +5,26 @@
 /// port = 8443
 /// ```
 port = 8080
+/// The host.
+///
+/// ```xini
+/// #xini 1.1
+/// host = "a"
+/// host = "b"
+/// ```
+host = "localhost"
+/// The timeout.
+///
+/// ```xini,fails=XINI1143
+/// #xini 1.1
+/// timeout = 30
+/// ```
+timeout = 30
+/// The name.
+///
+/// ```xini,ignore
+/// #xini 1.1
+/// name = "a"
+/// name = "b"
+/// ```
+name = "app"

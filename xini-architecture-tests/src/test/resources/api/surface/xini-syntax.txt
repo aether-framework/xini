@@ -149,6 +149,8 @@ stable public enum de.splatgames.aether.xini.syntax.diagnostic.XiniDocSyntaxCode
     constant DANGLING_DOC
     constant FILE_DOC_OUTSIDE_HEADER
     constant SHARED_DOC_LINE
+    constant DANGLING_SCRIPT_DOC
+    public method lint(): @Nullable de.splatgames.aether.nodes.diagnostic.code.LintInfo
     public method space(): de.splatgames.aether.nodes.diagnostic.code.CodeSpace
     public method spec(): de.splatgames.aether.nodes.diagnostic.code.CodeSpec
     public method toString(): java.lang.String
