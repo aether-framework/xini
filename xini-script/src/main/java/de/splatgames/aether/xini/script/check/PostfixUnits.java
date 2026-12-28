@@ -395,7 +395,7 @@ final class PostfixUnits {
      * Finds the help for a name that no type in scope declares as a unit.
      *
      * <p>A unit that differs from the name only in case wins over every other candidate, the first in table order,
-     * as for a value: {@code n.Kb} and {@code n.kb} suggest {@code kB}, not the spelling {@code KB} that warns.</p>
+     * as for a value: {@code n.Kb} and {@code n.kb} suggest {@code kB}, not the spelling {@code KB} that warns.
      *
      * @param name the name
      * @return the nearest unit name in scope, else the {@code use} of a visible type that declares the name, or

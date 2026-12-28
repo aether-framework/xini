@@ -320,7 +320,7 @@ public final class ItemTexts {
      * Returns whether a unit and its detail belong to a spelling that loads with a warning.
      *
      * <p>Only {@code KB} of a size is such a spelling: it means 1000 bytes, but many programs read it as 1024, so
-     * completion marks it as discouraged and names {@code kB} and {@code KiB} in its detail.</p>
+     * completion marks it as discouraged and names {@code kB} and {@code KiB} in its detail.
      *
      * @param unit the unit name
      * @param detail the detail that {@link #units(XiniType)} or {@link #units(XiniEditorLoad, Declaration)} gave it
