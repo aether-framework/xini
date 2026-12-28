@@ -268,7 +268,7 @@ public final class XiniResult<T> {
      * Returns the successful value or rethrows the captured exception instance.
      *
      * <p>A failed result holds one exception, and every call, from any thread, throws that same instance. Its stack
-     * trace therefore records where the failed operation ran, not where this method was called.
+     * trace therefore records where the failed operation ran, not where the result was unwrapped.
      *
      * @return non-null successful value
      * @throws XiniException the exact captured instance on failure

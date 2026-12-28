@@ -66,6 +66,7 @@ stable public interface de.splatgames.aether.xini.XiniSection @ApiStatus.NonExte
     public method bind<T extends java.lang.Record>(java.lang.Class<T>, de.splatgames.aether.xini.bind.BindOptions): T
     public method bind<T extends java.lang.Record>(java.lang.Class<T>, java.lang.invoke.MethodHandles$Lookup): T
     public method bind<T extends java.lang.Record>(java.lang.String, java.lang.Class<T>): T
+    public default method bind<T extends java.lang.Record>(java.lang.String, java.lang.Class<T>, de.splatgames.aether.xini.bind.BindOptions): T
     public method entries(): java.util.List<de.splatgames.aether.xini.read.XiniEntry>
     public method entry(java.lang.String): de.splatgames.aether.xini.read.XiniEntry
     public method exists(): boolean
@@ -734,6 +735,7 @@ stable public interface de.splatgames.aether.xini.live.XiniLiveSection extends d
     public method sections(): java.util.List<? extends XiniLiveSection>
     public method set(de.splatgames.aether.xini.model.path.XiniPath, java.lang.Object): void
     public method set<T>(de.splatgames.aether.xini.schema.XiniKey<T>, T): void
+    public default method set(java.lang.String, char): void
     public method set(java.lang.String, double): void
     public method set(java.lang.String, float): void
     public method set(java.lang.String, int): void
@@ -841,6 +843,7 @@ stable public interface de.splatgames.aether.xini.load.XiniLoader$Builder @ApiSt
     public method charset(java.nio.charset.Charset): XiniLoader$Builder
     public default method checkDocumentation(boolean): XiniLoader$Builder
     public method define(java.lang.String): XiniLoader$Builder
+    public default method define(java.lang.String, char): XiniLoader$Builder
     public method define(java.lang.String, long): XiniLoader$Builder
     public method define(java.lang.String, java.lang.String): XiniLoader$Builder
     public method define(java.lang.String, boolean): XiniLoader$Builder
