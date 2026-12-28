@@ -39,7 +39,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 class SpecialFileCommandTest {
 
     /**
-     * Bound of every command of this class.
+     * Bound of every command run here.
      */
     private static final Duration BOUND = Duration.ofSeconds(60);
 

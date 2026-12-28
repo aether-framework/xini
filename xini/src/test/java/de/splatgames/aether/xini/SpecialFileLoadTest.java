@@ -41,7 +41,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 class SpecialFileLoadTest {
 
     /**
-     * Bound of every load of this class.
+     * Bound of every load run here.
      */
     private static final Duration BOUND = Duration.ofSeconds(30);
 
