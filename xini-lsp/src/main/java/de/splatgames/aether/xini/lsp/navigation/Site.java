@@ -882,7 +882,11 @@ sealed interface Site permits Site.KeyName, Site.KeyValue, Site.SectionName, Sit
         /**
          * The directive {@code #module}, without the name it gives.
          */
-        MODULE
+        MODULE,
+        /**
+         * The directive {@code #feature}, without its arguments.
+         */
+        FEATURE
     }
 
     /**

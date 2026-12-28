@@ -393,6 +393,7 @@ final class DirectiveSites {
                 case ELSE_DIRECTIVE, ENDIF_DIRECTIVE -> this.word(Site.Directive.IF, keyword(node));
                 case INCLUDE_DIRECTIVE -> this.word(Site.Directive.INCLUDE, keyword(node));
                 case MODULE_DIRECTIVE -> this.word(Site.Directive.MODULE, keyword(node));
+                case FEATURE_DIRECTIVE -> this.word(Site.Directive.FEATURE, keyword(node));
                 case ENTRY -> this.overrides(new EntryView(node), keys);
                 case FN_ITEM -> {
                     final FunctionItemView view = new FunctionItemView(node);
