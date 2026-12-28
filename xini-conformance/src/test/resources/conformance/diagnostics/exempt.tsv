@@ -42,6 +42,7 @@ XINI4062	module	xini/src/test/java/de/splatgames/aether/xini/DocumentChangesTest
 XINI4063	module	xini/src/test/java/de/splatgames/aether/xini/internal/bind/SchemaCheckLockTest.java#givesUp
 XINI4105	none	the export limit is a host option; the default of 64 MiB needs an input far above the case size, see ExportDiagnosticsTest#overTheLimit
 XINI5011	module	xini/src/test/java/de/splatgames/aether/xini/ExecutorSeamTest.java#throwingFactoryFailsTheLoad
+XINI5014	none	the host cancels a load, reload or save through its token or an interrupt; no file content reaches the code, and the case host gives no token
 XINI5050	module	xini/src/test/java/de/splatgames/aether/xini/BindTest.java#callerLookupUnlocksPackagePrivateRecords
 XINI5051	module	xini/src/test/java/de/splatgames/aether/xini/BindTest.java#exactNamesSeparateMissingAndUnknownDiagnostics
 XINI5052	module	xini/src/test/java/de/splatgames/aether/xini/BindTest.java#claimsAllAmbiguousCandidatesAndReportsTheirLocations
