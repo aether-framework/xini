@@ -44,15 +44,15 @@ class XiniValueCodesTest {
                 Path.of("src/test/resources/aether-codes/XINI/XiniValueCodes.codes"),
                 new CodeRange(1011, 1013, "composite values"), new CodeRange(1020, 1024, "number lints"),
                 new CodeRange(1026, 1026, "date and time lint"), new CodeRange(1028, 1028, "unit exactness lint"),
-                new CodeRange(1030, 1032, "text and unit lints"));
+                new CodeRange(1030, 1033, "text, unit and redaction"));
     }
 
     @Test
-    @DisplayName("the enum declares thirteen codes in identifier order")
+    @DisplayName("the enum declares fourteen codes in identifier order")
     void declaresCodesInOrder() {
         assertThat(XiniValueCodes.values()).extracting(XiniValueCodes::id).containsExactly(
                 "XINI1011", "XINI1012", "XINI1013", "XINI1020", "XINI1021", "XINI1022", "XINI1023", "XINI1024",
-                "XINI1026", "XINI1028", "XINI1030", "XINI1031", "XINI1032");
+                "XINI1026", "XINI1028", "XINI1030", "XINI1031", "XINI1032", "XINI1033");
     }
 
     @Test

@@ -119,12 +119,12 @@ class FlatXiniExportTest {
     }
 
     @Test
-    @DisplayName("by default secrets are masked without a type annotation and keep their secret flag")
+    @DisplayName("by default secrets are written as the placeholder and keep their secret flag")
     void defaultMasksSecrets() {
         final String text = flat(FIXTURE, XiniExport.flatXini());
         assertAll(
-                () -> assertThat(text).contains("secret pw = \"***\"\n"),
-                () -> assertThat(text).contains("[db]\nsecret p = \"***\"\n"),
+                () -> assertThat(text).contains("secret pw = <redacted>\n"),
+                () -> assertThat(text).contains("[db]\nsecret p = <redacted>\n"),
                 () -> assertThat(text).doesNotContain("hunter2"));
     }
 

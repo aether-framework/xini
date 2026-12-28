@@ -27,6 +27,7 @@ import de.splatgames.aether.xini.load.XiniLoader;
 import de.splatgames.aether.xini.load.XiniMemoryFiles;
 import de.splatgames.aether.xini.live.XiniSnapshot;
 import de.splatgames.aether.xini.load.XiniSource;
+import de.splatgames.aether.nodes.pipeline.query.Accumulator;
 import de.splatgames.aether.xini.model.entry.ResolvedEntry;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.XiniResolvedSnapshot;
@@ -57,7 +58,8 @@ import java.util.function.UnaryOperator;
  *
  * <p>The check requires that the flattened XINI of the case, written with secrets revealed and computed keys omitted,
  * loads to the same values, types and kept modifiers, that every JSON text parses, and - for a case holding the secret
- * marker - that no masked export shows it while a revealing one does. Unless the case omits computed keys or writes
+ * marker - that no masked export shows it while a revealing one does, and that its masked flattened XINI does not
+ * load, with one {@code XINI1033} per placeholder. Unless the case omits computed keys or writes
  * their source, the flattened XINI with computed keys evaluated reloads every computed key as its evaluated value.
  * A host may set the script ceiling and nothing else.
  *
@@ -257,6 +259,32 @@ final class ExportCaseSubject implements CaseSubject {
                 throw new AssertionError(subject.name() + ": no positive control - the revealing export lacks the "
                         + "marker");
             }
+            assertRedactedRefused(subject.name(), export(snapshot, XiniExport.flatXini()
+                    .withComputed(XiniExport.Computed.OMIT)));
+        }
+    }
+
+    /**
+     * Requires that a flattened export with masked keys does not load, with one {@code XINI1033} per placeholder.
+     *
+     * @param name case name
+     * @param masked flattened XINI written with secrets redacted
+     * @throws AssertionError if the text holds no placeholder, or its load reports another count of the code
+     */
+    private static void assertRedactedRefused(@NotNull final String name, @NotNull final String masked) {
+        final long placeholders = masked.lines().filter(line -> line.endsWith(" = <redacted>")).count();
+        if (placeholders < 1) {
+            throw new AssertionError(name + ": no positive control - the masked export holds no placeholder");
+        }
+        final UnchangedSave.Loaded loaded = UnchangedSave.load(
+                Map.of(FLAT_NAME, masked.getBytes(StandardCharsets.UTF_8)), FLAT_NAME, UnaryOperator.identity());
+        final long refused = loaded.evaluator().accumulated(XiniModelQueries.MODEL_CHECK, loaded.key(),
+                        Accumulator.DIAGNOSTICS).stream()
+                .filter(diagnostic -> "XINI1033".equals(diagnostic.code().id()))
+                .count();
+        if (refused != placeholders) {
+            throw new AssertionError(name + ": the masked export holds " + placeholders + " placeholder(s), but its "
+                    + "load reports XINI1033 " + refused + " time(s)");
         }
     }
 

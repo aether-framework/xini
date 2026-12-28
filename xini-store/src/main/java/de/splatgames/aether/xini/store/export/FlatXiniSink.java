@@ -24,6 +24,7 @@ import de.splatgames.aether.xini.model.type.TypeResolver;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.type.XiniUnit;
 import de.splatgames.aether.xini.model.type.XiniValueKind;
+import de.splatgames.aether.xini.model.value.LiteralClassifier;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.store.internal.LiteralRespeller;
 import de.splatgames.aether.xini.store.internal.Spelling;
@@ -53,7 +54,9 @@ import java.util.Objects;
  *
  * <p>A key line reads {@code [modifiers ]name[: type] = literal[ # file:line]}. The modifiers are written in the order
  * {@code read-only}, {@code volatile}, {@code secret}, {@code required}, {@code deprecated(...)}. A masked key is
- * written as {@code secret name = "***"} without a type, so that the file loads and the key stays secret. The literal
+ * written with its declared type and the bare placeholder {@code <redacted>} as in {@code secret name: string =
+ * <redacted>}: the key, its modifiers and its type stay visible, and the loader refuses the placeholder with
+ * {@code XINI1033}, so that the export is never used as a configuration with a value that nobody wrote. The literal
  * of a value is spelled by the same printer that edits use and is verified by reading it back; a value for which no
  * such spelling exists is refused with {@code XINI4103}.
  *
@@ -82,11 +85,6 @@ final class FlatXiniSink implements ExportSink {
      * Longest file name written into an origin comment.
      */
     private static final int MAX_ORIGIN_NAME = 200;
-
-    /**
-     * The spelling of a masked value.
-     */
-    private static final String MASKED = "\"" + XiniValue.MASK + "\"";
 
     /**
      * Creates the sink.
@@ -254,7 +252,7 @@ final class FlatXiniSink implements ExportSink {
         line.append(" = ");
         final ExportContent content = entry.content();
         if (content instanceof ExportContent.Redacted) {
-            line.append(MASKED);
+            line.append(LiteralClassifier.REDACTED);
         } else if (content instanceof final ExportContent.Source source) {
             line.append("${").append(source.body()).append('}');
         } else {

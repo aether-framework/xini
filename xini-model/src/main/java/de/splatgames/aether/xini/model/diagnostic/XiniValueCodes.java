@@ -125,7 +125,14 @@ public enum XiniValueCodes implements CodeDeclaration {
      */
     UNTYPED_UNIT_LITERAL(CodeSpec.of("XINI1032", Severity.WARNING, "unit literal on an untyped key",
             "{text} is read as text; give {key} the type {type}"),
-            new LintInfo("untyped-unit-literal", LintLevel.WARN, null));
+            new LintInfo("untyped-unit-literal", LintLevel.WARN, null)),
+    /**
+     * Reports the placeholder that an export writes in place of a redacted value.
+     *
+     * @since 0.2.0
+     */
+    REDACTED_VALUE(CodeSpec.of("XINI1033", Severity.ERROR, "value redacted by an export",
+            "this value was redacted by an export; put the real value here"));
 
     /**
      * Immutable declaration metadata.

@@ -77,6 +77,8 @@ class MigrationTest {
                 Arguments.of(XiniProfile.INI_1, "k = ' x\n", "#xini 1\nk = \"' x\"\n"),
                 Arguments.of(XiniProfile.INI_1, "k = [1, 2]\n", "#xini 1\nk = '[1, 2]'\n"),
                 Arguments.of(XiniProfile.INI_1, "k = ${HOME}\n", "#xini 1\nk = '${HOME}'\n"),
+                Arguments.of(XiniProfile.INI_1, "k = <redacted>\n", "#xini 1\nk = '<redacted>'\n"),
+                Arguments.of(XiniProfile.INI_1, "k = <redacted> x\n", "#xini 1\nk = <redacted> x\n"),
                 Arguments.of(XiniProfile.WINDOWS, "[s]\n#debug = 1\n", "#xini 1\n[s]\n\"#debug\" = 1\n"),
                 Arguments.of(XiniProfile.WINDOWS, "k = v\n[s]\na = 1\n", "#xini 1\n;k = v\n[s]\na = 1\n"),
                 Arguments.of(XiniProfile.WINDOWS, "[t] ; note\nk = v\n", "#xini 1\n[t]\nk = v\n"),

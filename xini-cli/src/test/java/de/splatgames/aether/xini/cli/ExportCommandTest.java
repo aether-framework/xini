@@ -120,7 +120,8 @@ class ExportCommandTest {
         assertAll(
                 () -> assertThat(run.status()).isZero(),
                 () -> assertThat(run.err() + run.out()).doesNotContain("HUSH"),
-                () -> assertThat(Files.readString(directory.resolve("out/a.xini"))).contains("secret k = \"***\"")
+                () -> assertThat(Files.readString(directory.resolve("out/a.xini")))
+                        .contains("secret k: string = <redacted>")
                         .contains("x: int = 7").doesNotContain("HUSH"));
     }
 

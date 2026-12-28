@@ -311,7 +311,8 @@ class FormatCommandTest {
                 () -> assertThat(unknown.status()).isEqualTo(2),
                 () -> assertThat(unknown.err()).isEqualTo("error[XINI7106]: unknown option `--wrap` for `format`\n"),
                 () -> assertThat(help.status()).isZero(),
-                () -> assertThat(help.out()).startsWith("Usage: xini format [--check] <files or directories>\n"));
+                () -> assertThat(help.out()).startsWith("Usage: xini format [--check] <files or directories>\n"),
+                () -> assertThat(help.out()).contains("The layout is not stable before XINI 1.0"));
     }
 
     @Test

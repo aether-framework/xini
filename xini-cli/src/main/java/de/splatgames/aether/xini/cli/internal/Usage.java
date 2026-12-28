@@ -93,6 +93,9 @@ public final class Usage {
             and left as it is. A byte-order mark, the charset and the line endings of a file are kept. Nothing is
             printed when every file is formatted.
 
+            The layout is not stable before XINI 1.0: any 0.x release may change it, so pin the XINI version
+            that runs format --check in CI. A stable style edition comes with 1.0.
+
             Options:
               --check      write nothing; report every file that formatting would change
               --help, -h   print this text

@@ -414,6 +414,22 @@ public final class TypeReports {
     }
 
     /**
+     * Reports the placeholder that an export wrote in place of a redacted value.
+     *
+     * <p>The message binds no argument: the key may be secret, and the placeholder says nothing about its value.
+     *
+     * @param diagnostics active collector
+     * @param declaration occurrence whose value is the placeholder
+     */
+    static void redacted(@NotNull final Diagnostics diagnostics, @NotNull final Declaration declaration) {
+        final Span span = declaration.valueSpan() == null ? declaration.keySpan() : declaration.valueSpan();
+        diagnostics.emit(Diagnostic.builder(XiniValueCodes.REDACTED_VALUE, XiniValueCodes.REDACTED_VALUE.message())
+                .primary(span, null)
+                .help("replace `<redacted>` with the real value, or remove the key")
+                .build());
+    }
+
+    /**
      * Reports retained bare text outside a declared string path.
      *
      * @param diagnostics active collector

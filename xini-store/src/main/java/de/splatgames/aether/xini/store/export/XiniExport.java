@@ -44,9 +44,11 @@ import java.util.Objects;
  *       {@link Order#SOURCE}, origins off and {@link #DEFAULT_MAX_LENGTH} as the output limit. The indentation
  *       is 2 for JSON and 0 for flattened XINI.</li>
  *   <li>The value of a {@code secret} key reaches an export through {@link Secrets#REVEAL} only. There is no other
- *       option, system property or default that has this effect. Under {@link Secrets#REDACT} the key is written with
- *       the mask {@code ***}; under {@link Secrets#OMIT} it is not written. An export made with {@code REVEAL}
- *       holds secret values and has to be treated as a secret by the caller.</li>
+ *       option, system property or default that has this effect. Under {@link Secrets#REDACT} the key is written
+ *       without its value: JSON writes the mask {@code ***}, flattened XINI the declared type and the bare placeholder
+ *       {@code <redacted>}, which the loader refuses with {@code XINI1033}, so that the export never loads as a
+ *       configuration with a value nobody wrote. Under {@link Secrets#OMIT} it is not written. An export made
+ *       with {@code REVEAL} holds secret values and has to be treated as a secret by the caller.</li>
  *   <li>{@link Computed#SOURCE} exists for flattened XINI only: JSON has no way to carry a script. A key whose
  *       script takes something from files that the flattened file does not supply again, such as a {@code fn},
  *       {@code const}, {@code struct}, {@code enum}, a {@code local} key or an alias, cannot be written as source and
@@ -126,7 +128,8 @@ public final class XiniExport {
     public enum Secrets {
 
         /**
-         * The key is written with the mask {@code ***} instead of its value. This is the default.
+         * The key is written without its value: JSON writes the mask {@code ***}, flattened XINI the placeholder
+         * {@code <redacted>}, which no XINI file loads. This is the default.
          */
         REDACT,
 

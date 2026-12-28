@@ -346,6 +346,7 @@ stable public enum de.splatgames.aether.xini.model.diagnostic.XiniValueCodes imp
     constant SUSPICIOUS_ESCAPE
     constant BARE_TEXT
     constant UNTYPED_UNIT_LITERAL
+    constant REDACTED_VALUE
     public method lint(): @Nullable de.splatgames.aether.nodes.diagnostic.code.LintInfo
     public method space(): de.splatgames.aether.nodes.diagnostic.code.CodeSpace
     public method spec(): de.splatgames.aether.nodes.diagnostic.code.CodeSpec
@@ -1486,11 +1487,13 @@ experimental public enum de.splatgames.aether.xini.model.value.InferredValue$Sta
     public static method values(): InferredValue$Status[]
 
 experimental public final class de.splatgames.aether.xini.model.value.LiteralClassifier @ApiStatus.Experimental
+    public static final field REDACTED: java.lang.String = "<redacted>"
     public static method accessValue(XiniValue): XiniValue
     public static method classify(java.lang.CharSequence): ClassifiedLiteral
     public static method conform(XiniValue, de.splatgames.aether.xini.model.type.XiniType): Conformance
     public static method conform(XiniValue, de.splatgames.aether.xini.model.type.XiniType, de.splatgames.aether.xini.model.type.TypeResolver, de.splatgames.aether.nodes.control.Cancellation): Conformance
     public static method isBareText(XiniValue): boolean
+    public static method isRedacted(XiniValue): boolean
     public static method print(XiniValue): @Nullable java.lang.String
 
 experimental public record de.splatgames.aether.xini.model.value.LiteralFinding @ApiStatus.Experimental

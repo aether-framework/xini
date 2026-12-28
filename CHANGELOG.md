@@ -576,6 +576,14 @@ change what is marked experimental; each such change is listed here with the ste
 
 ### 🔄 Changed
 
+- `xini export --format xini` and a flattened export with `XiniExport.Secrets.REDACT` write a secret key as
+  `secret password: string = <redacted>`, with its declared type, where they wrote `secret password = "***"`. The
+  placeholder `<redacted>` never loads: a XINI file that holds it as a bare value is refused with the new error
+  `XINI1033` "value redacted by an export" at the placeholder, so an export used as a configuration no longer runs with
+  `***` as the password. Put the real value in its place. The quoted string `"<redacted>"` and a value of an INI file
+  stay text; JSON exports still show `***`.
+- `xini format` and its `--help` say that the layout may change in any 0.x release; pin the XINI version that runs
+  `format --check` in CI. A stable style edition comes with 1.0.
 - A missing input ends every command with status 3, where `check` and `export` ended with 2. A directory without a file
   to format ends `format` with status 2, as it already ended `check`.
 - A quantity or size is shown in the unit it was written or created with while that unit divides the count:

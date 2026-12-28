@@ -184,6 +184,13 @@ public final class ConformanceStep {
             final XiniValue result = Objects.requireNonNull(conformance.value(), "conformance.value");
             return candidate.withValue(secret && !masked ? XiniValue.secret(result) : result);
         }
+        if (LiteralClassifier.isRedacted(value instanceof final XiniValue.Secret secret
+                ? SecretPayloads.reveal(secret) : value)) {
+            if (reserve(diagnostics, document, reports)) {
+                TypeReports.redacted(diagnostics, candidate);
+            }
+            return candidate;
+        }
         if (declared.status() == DeclaredType.Status.INVALID || declared.isDissenting(candidate)) {
             return candidate;
         }

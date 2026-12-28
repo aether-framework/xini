@@ -85,7 +85,8 @@ public final class XiniDriver {
     public static final OptionKey<ExportSecrets> SECRETS = OptionKey.value("--secrets",
                     ValueParser.choice(ExportSecrets.class))
             .metavar("policy")
-            .help("write secret keys with the mask *** (redact, the default) or leave them out (omit)")
+            .help("write secret keys without their value (redact, the default: *** in JSON, the placeholder "
+                    + "<redacted> in XINI, which does not load) or leave them out (omit)")
             .defaultValue(ExportSecrets.REDACT)
             .tracking(Tracking.AFFECTS_OUTPUT)
             .group("Export")

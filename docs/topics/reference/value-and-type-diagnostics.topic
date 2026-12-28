@@ -7,7 +7,7 @@
     <show-structure for="chapter" depth="1"/>
     <link-summary id="summary">Value and type diagnostics from XINI0120 to XINI2813: what each code means and what to do when it appears.</link-summary>
     <web-summary rel="summary"/>
-    <p>The chapters explain 66 codes from <code>XINI0120</code> to <code>XINI2813</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <p>The chapters explain 67 codes from <code>XINI0120</code> to <code>XINI2813</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
     <chapter title="XINI0120: unresolved doc link" id="XINI0120">
         <secondary-label ref="warning"/>
         <p>A link in a doc comment names nothing in the load, or its destination is neither a declaration nor a web or mail address. A reader who follows it lands nowhere.</p>
@@ -168,6 +168,13 @@ port = 8080]]></code-block>
         <p>The lint is on by default and changes no value. Declare the key with the quantity type, for example <code>delay: Ticks = 40t</code>, so the literal is checked against the units of that type and read as a count. Quote the value when plain text is intended. The lint only names quantity types the file can write itself: its own declarations and the <code>pub</code> declarations of named files it includes.</p>
         <code-block lang="plain text"><![CDATA[unit Ticks { t = 1 }
 delay = 40t]]></code-block>
+    </chapter>
+    <chapter title="XINI1033: value redacted by an export" id="XINI1033">
+        <secondary-label ref="error"/>
+        <p>The value is the placeholder <code>&lt;redacted&gt;</code>. An export writes it in place of a value it must not show, such as the value of a <code>secret</code> key, so that the exported file keeps the key, its modifiers and its type but not the value. A XINI file that still holds the placeholder does not load: a configuration copied from an export would otherwise run with a value that nobody wrote.</p>
+        <p>Put the real value in place of the placeholder, or remove the key. The placeholder is refused under every type and without one. Only the bare spelling is the placeholder: the quoted string <code>"&lt;redacted&gt;"</code> is ordinary text, and so is any value of an INI file.</p>
+        <code-block lang="plain text"><![CDATA[#xini 1
+secret password: string = <redacted>]]></code-block>
     </chapter>
     <chapter title="XINI1100: unknown type name" id="XINI1100">
         <secondary-label ref="error"/>

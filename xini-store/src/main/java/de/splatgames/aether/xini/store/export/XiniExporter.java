@@ -298,7 +298,7 @@ public final class XiniExporter {
             if (options.secrets() == XiniExport.Secrets.OMIT) {
                 return null;
             }
-            return new ExportEntry(entry.path(), REDACTED, null, modifiers, entry.origin());
+            return new ExportEntry(entry.path(), REDACTED, entry.declaredType(), modifiers, entry.origin());
         }
         final XiniType declared = entry.declaredType();
         if (payload instanceof final XiniValue.Script script) {

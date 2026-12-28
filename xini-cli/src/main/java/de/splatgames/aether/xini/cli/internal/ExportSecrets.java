@@ -32,7 +32,8 @@ import org.jetbrains.annotations.NotNull;
 public enum ExportSecrets {
 
     /**
-     * The key is written with the mask {@code ***} instead of its value. This is the default.
+     * The key is written without its value: JSON writes the mask {@code ***}, flattened XINI the placeholder
+     * {@code <redacted>}, which no XINI file loads. This is the default.
      */
     REDACT,
 
