@@ -53,6 +53,20 @@ class SectionExamplesTest {
     }
 
     @Test
+    void treeWrapsAnInlineTableValueUnderMap() {
+        final List<Map<String, Object>> result = SectionExamples.facadeTreeMapWrapper();
+        assertEquals("{s={limits={a=1}}}", result.get(0).toString());
+        assertEquals("{s={limits={$map={a=1}}}}", result.get(1).toString());
+    }
+
+    @Test
+    void computedListingsOmitOrShowTheScriptWithoutRunningIt() {
+        final List<Map<String, Object>> result = SectionExamples.facadeComputedListings();
+        assertEquals("{base=2}", result.get(0).toString());
+        assertEquals("{base=2, d=${ self.base * 2 }}", result.get(1).toString());
+    }
+
+    @Test
     void scriptTextShowsTheSourceOfAComputedKey() {
         final XiniConfig computed = Xini.loader().scripts(ScriptMode.TEXT)
                 .load(XiniSource.text("app.xini", "#xini 1\n#scripts text\nlimit = ${ 2 * 8 }\n"));

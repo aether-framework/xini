@@ -150,6 +150,40 @@ final class UsesRequestTest {
     }
 
     @Test
+    @DisplayName("a use in an elifdef or elifndef branch is listed with its meaning in that branch")
+    void inactiveElifdefBranch() throws IOException {
+        this.write("steps.xini", STEPS);
+        this.write("walker.xini", HEAD.replace("#xini 1\n", "#xini 1.1\n")
+                + "#ifdef Z\n#elifdef WIN\nscript { use steps::stride; }\n#else\n"
+                + "script { fn stride() -> int = 2; }\n#endif\na = 1\n#ifdef Z\n#elifndef WIN\n#else\n"
+                + "b = ${ stride() }\n#endif\n#ifdef Z\n#elifndef WIN\nc = ${ stride() }\n#endif\n");
+
+        final Answer answer = this.ask("steps.xini", STEPS, "stride");
+
+        assertThat(answer.places()).containsExactly("steps.xini 4:17", "walker.xini 6:21 inactive",
+                "walker.xini 14:8 inactive");
+        assertThat(answer.reason()).isNull();
+        assertThat(answer.complete()).isTrue();
+    }
+
+    @Test
+    @DisplayName("what an elifdef or elifndef branch says about its symbol decides the other conditions on it")
+    void elifdefBranchDecidesElsewhere() throws IOException {
+        this.write("steps.xini", STEPS);
+        final String head = HEAD.replace("#xini 1\n", "#xini 1.1\n");
+        this.write("walker.xini", head + "#ifdef OTHER\n#elifdef WIN\nb = ${ stride() }\n#endif\n"
+                + "#ifndef WIN\nscript { use steps::stride; }\n#endif\n");
+        this.write("runner.xini", head + "#define MAC 1\n#ifdef OTHER\n#elifndef MAC\nb = ${ stride() }\n#endif\n"
+                + "#ifdef MAC\nscript { use steps::stride; }\n#endif\n");
+
+        final Answer answer = this.ask("steps.xini", STEPS, "stride");
+
+        // where the use stands, the import does not, so only the imports are places of the function
+        assertThat(answer.places()).containsExactlyInAnyOrder("steps.xini 4:17", "walker.xini 9:21",
+                "runner.xini 10:21");
+    }
+
+    @Test
     @DisplayName("the branches of nested conditions and of one condition are all searched")
     void nestedBranches() throws IOException {
         this.write("steps.xini", STEPS);

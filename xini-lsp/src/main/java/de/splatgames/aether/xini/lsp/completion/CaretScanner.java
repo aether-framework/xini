@@ -30,8 +30,10 @@ import de.splatgames.aether.xini.model.modifier.XiniModifier;
 import de.splatgames.aether.xini.model.type.AnnotationNames;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.path.XiniPath;
+import de.splatgames.aether.xini.syntax.LevelDetection;
 import de.splatgames.aether.xini.syntax.XiniLanguage;
 import de.splatgames.aether.xini.syntax.XiniLevel;
+import de.splatgames.aether.xini.syntax.XiniParseOptions;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -125,6 +127,11 @@ final class CaretScanner {
     private final boolean xini;
 
     /**
+     * Whether the document declares language version 1.1 or newer.
+     */
+    private final boolean versionOneOne;
+
+    /**
      * Text of the document.
      */
     @NotNull
@@ -171,7 +178,9 @@ final class CaretScanner {
      */
     CaretScanner(@NotNull final FeatureContext context, final int offset) {
         final SourceText source = context.text();
-        this.xini = XiniLanguage.detectLevel(source, null, source.name()).level() == XiniLevel.XINI;
+        final LevelDetection detection = XiniLanguage.detectLevel(source, null, source.name());
+        this.xini = detection.level() == XiniLevel.XINI;
+        this.versionOneOne = this.xini && XiniParseOptions.defaults().forVersion(detection).versionMinor() >= 1;
         this.text = source.asString();
         this.root = context.syntax().tree().root();
         this.cancellation = context.cancellation();
@@ -612,7 +621,7 @@ final class CaretScanner {
         }
         final Above above = this.above();
         return new CaretContext.DirectiveName(TextRange.of(hash, wordEnd), above.header(), this.isFirstLine(),
-                above.module(), above.scripts());
+                above.module(), above.scripts(), this.versionOneOne);
     }
 
     /**
@@ -723,6 +732,8 @@ final class CaretScanner {
                     : new CaretContext.DirectiveArgument(word, CaretContext.Argument.SCRIPT_MODE);
             case "#ifdef", "#ifndef", "#undef" -> word == null ? this.none()
                     : new CaretContext.Symbol(word, this.start, name.equals("#undef"));
+            case "#elifdef", "#elifndef" -> word == null || !this.versionOneOne ? this.none()
+                    : new CaretContext.Symbol(word, this.start, false);
             case "#if", "#elif" -> this.condition(nameEnd, name.equals("#elif"));
             default -> this.none();
         };

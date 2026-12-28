@@ -38,7 +38,7 @@ class SnapshotExamplesTest {
     @Test
     @DisplayName("the symbol-reference example resolves data and exposes its name")
     void symbolReference() {
-        assertEquals("PORT Int[int 8080]", SnapshotExamples.symbolReference());
+        assertEquals("PORT 8080", SnapshotExamples.symbolReference());
     }
 
     @Test

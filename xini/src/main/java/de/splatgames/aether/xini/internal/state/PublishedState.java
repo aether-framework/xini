@@ -28,10 +28,12 @@ import de.splatgames.aether.xini.internal.read.StringRead;
 import de.splatgames.aether.xini.internal.render.RenderPlan;
 import de.splatgames.aether.xini.internal.render.ShownDiagnostic;
 import de.splatgames.aether.xini.internal.script.ScriptState;
+import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.XiniOrigin;
 import de.splatgames.aether.xini.model.XiniResolvedSnapshot;
 import de.splatgames.aether.xini.model.entry.ResolvedEntry;
 import de.splatgames.aether.xini.model.path.XiniPath;
+import de.splatgames.aether.xini.model.secret.SecretSummaries;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -493,6 +495,20 @@ public final class PublishedState {
     @NotNull
     public QueryEvaluator evaluator() {
         return this.evaluator;
+    }
+
+    /**
+     * Reports whether a file of the load writes {@code secret}, before a key, a function, a field or anywhere else.
+     *
+     * <p>A load for which this is {@code false} holds no secret that a script could read. It is the question to ask
+     * where the scripts were never analysed, as under script mode {@code text}.
+     *
+     * @return whether the load declares, or may declare, something secret
+     */
+    public boolean writesSecret() {
+        return SecretSummaries.writtenSecret(
+                this.evaluator.get(XiniModelQueries.SOURCE_GRAPH, this.snapshot.load()),
+                DiagnosticList.of(List.of()), Cancellation.NONE);
     }
 
     /**

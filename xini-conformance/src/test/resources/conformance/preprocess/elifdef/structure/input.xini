@@ -1,0 +1,13 @@
+#xini 1.1
+#elifdef A
+#if false
+#else
+#elifndef B
+#endif
+#if false
+#elifdef
+#endif
+#if false
+#elifdef C D
+#endif
+k = 1

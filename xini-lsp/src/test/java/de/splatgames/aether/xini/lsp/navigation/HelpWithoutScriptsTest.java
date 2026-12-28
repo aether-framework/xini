@@ -78,8 +78,8 @@ class HelpWithoutScriptsTest {
 
     /**
      * What may differ, with the reason: a file that has no request is offered the directive that it lacks. Besides
-     * that, only the tokens of the directive's own line are not compared, because that line is what the variants
-     * change.
+     * that, only the tokens of the directive's own line and the fold that ends on it are not compared, because that
+     * line is what the variants change: a header is folded only from a length that the directive can decide.
      */
     private static final String OFFERED = "#scripts";
 
@@ -326,7 +326,8 @@ class HelpWithoutScriptsTest {
             put(answers, "hints", () -> analysis.inlayHints(file, TextRange.of(0, text.length()), Cancellation.NONE));
             put(answers, "symbols", () -> analysis.symbols(file, Cancellation.NONE));
             put(answers, "links", () -> analysis.links(file, Cancellation.NONE));
-            put(answers, "folding", () -> analysis.folding(file, Cancellation.NONE));
+            put(answers, "folding", () -> analysis.folding(file, Cancellation.NONE).stream()
+                    .filter(fold -> fold.range().end() <= head || fold.range().end() > headEnd).toList());
             put(answers, "grey", () -> analysis.diagnostics(file, Cancellation.NONE).stream()
                     .filter(item -> item.diagnostic().tags().toString().contains("UNNECESSARY"))
                     .map(item -> item.diagnostic().code() + " " + item.range()).sorted().toList());

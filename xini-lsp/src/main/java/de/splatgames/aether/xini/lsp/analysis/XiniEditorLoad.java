@@ -34,6 +34,8 @@ import de.splatgames.aether.nodes.source.load.LoadResult;
 import de.splatgames.aether.nodes.source.resource.ResourceLookup;
 import de.splatgames.aether.nodes.source.resource.ResourceResolver;
 import de.splatgames.aether.nodes.source.text.SourceText;
+import de.splatgames.aether.xini.model.library.LibraryModules;
+import de.splatgames.aether.xini.model.library.LibraryPart;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.load.XiniSourceGraph;
 import de.splatgames.aether.xini.model.query.FileKey;
@@ -545,7 +547,9 @@ public final class XiniEditorLoad implements AutoCloseable {
      *
      * <p>A span inside an expansion is first reduced to its file range. The file's resource then selects the host unit:
      * the document's own resource maps to the context's unit, and any other resource to a host unit holding the text
-     * the model read for that file. Offsets stay as they are.
+     * the model read for that file. Offsets stay as they are, except in an included module of the standard library: the
+     * model reads it as one text joined from its parts, while the editor shows each part as a document of its own, so a
+     * span there moves to the part that holds it.
      *
      * @param xini span of a unit of the load's source map
      * @return the same range in a host unit, or {@code null} when the span names no unit of the load, has no file
@@ -571,11 +575,53 @@ public final class XiniEditorLoad implements AutoCloseable {
         if (file == null) {
             return null;
         }
-        final HostUnit host = this.hostUnit(sources.findUnit(file.unit()));
+        final SourceUnit unit = sources.findUnit(file.unit());
+        final String module = unit == null || unit.resource() == null ? null : LibraryModules.moduleOf(unit.resource());
+        if (module != null) {
+            return this.librarySpan(module, unit, file);
+        }
+        final HostUnit host = this.hostUnit(unit);
         if (host.id() == null || file.end() > host.length()) {
             return null;
         }
         return new Span(host.id(), file.start(), file.end());
+    }
+
+    /**
+     * Moves a span of an included module of the standard library to the part of the module that holds it.
+     *
+     * @param module id of the module
+     * @param unit the model's unit of the joined module text
+     * @param file the span in that unit
+     * @return the span in the host unit of the part, or {@code null} when the model read another text or the span
+     *         crosses parts
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    private Span librarySpan(@NotNull final String module, @NotNull final SourceUnit unit, @NotNull final Span file) {
+        if (!unit.text().asString().equals(LibraryModules.text(module))) {
+            return null;
+        }
+        final LibraryModules.PartPlace start = LibraryModules.locate(module, file.start());
+        final LibraryModules.PartPlace end = LibraryModules.locate(module, file.end());
+        if (start == null || end == null || !start.part().equals(end.part()) || end.offset() < start.offset()) {
+            return null;
+        }
+        final LibraryPart part = start.part();
+        HostUnit host = this.hostUnits.get(part.resource());
+        if (host == null) {
+            host = HostUnit.NONE;
+            try {
+                final SourceUnit added = this.context.unit().map()
+                        .addRoot(SourceText.of(part.resource().canonical(), part.text()), part.resource());
+                host = new HostUnit(added.id(), added.length());
+            } catch (final IllegalArgumentException | SourceLimitException exception) {
+                // The host cannot hold the part; the span has no place there.
+            }
+            this.hostUnits.put(part.resource(), host);
+        }
+        return host.id() == null || end.offset() > host.length() ? null
+                : new Span(host.id(), start.offset(), end.offset());
     }
 
     /**

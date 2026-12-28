@@ -335,6 +335,7 @@ final class XiniDocumentHighlightsTest {
                 + "#if defined(<r:DEV>)\n#endif\n");
         verify("#xini 1\n#define <w:app.debug>\n#if <r:app.debug> == true\n#endif\n"
                 + "#ifdef <r:app.debug>\n#endif\n");
+        verify("#xini 1.1\n#define <w:DEV>\n#if false\n#elifdef <r:DEV>\n#elifndef <r:DEV>\n#endif\n");
         verify("#xini 1\n#if false\n#if <r:HOST>\nk = 1\n#endif\n#endif\n#if <r:HOST>\nHOST = 1\n#endif\n");
         silent("#xini 1\n#define LEVEL ", "3", "\n#if LEVEL > 2\n#endif\n");
     }

@@ -16,4 +16,5 @@ return switch (value) {
     case XiniValue.Typed item -> item.value();
     case XiniValue.Script item -> item.text();
     case XiniValue.Secret item -> item.text();
+    default -> value.text();
 };

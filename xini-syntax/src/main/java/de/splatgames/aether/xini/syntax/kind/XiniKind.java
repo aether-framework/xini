@@ -864,6 +864,12 @@ public enum XiniKind implements KindDeclaration {
      */
     SCRIPTS_DIRECTIVE(KindSpec.node()),
     /**
+     * Marks one {@code #feature} directive.
+     *
+     * @since 0.2.0
+     */
+    FEATURE_DIRECTIVE(KindSpec.node()),
+    /**
      * Marks one {@code #define} directive.
      */
     DEFINE_DIRECTIVE(KindSpec.node()),

@@ -18,7 +18,9 @@ package de.splatgames.aether.xini.syntax.parse;
 
 import de.splatgames.aether.nodes.parse.Parser;
 import de.splatgames.aether.nodes.parse.grammar.ParserBase;
+import de.splatgames.aether.xini.syntax.internal.LanguageVersion;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import de.splatgames.aether.xini.syntax.lifecycle.FeatureTable;
 import de.splatgames.aether.xini.syntax.profile.XiniProfile;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
@@ -71,7 +73,7 @@ public final class XiniGrammar extends ParserBase<XiniKind> {
      * @param profile INI loader profile, or {@code null} for XINI level
      */
     private XiniGrammar(@NotNull final Parser parser, @Nullable final XiniProfile profile) {
-        this(parser, profile, 64, 64, ItemRules.SCRIPTS_OPAQUE);
+        this(parser, profile, 64, 64, ItemRules.SCRIPTS_OPAQUE, 0);
     }
 
     /**
@@ -82,13 +84,42 @@ public final class XiniGrammar extends ParserBase<XiniKind> {
      * @param conditional maximum number of open conditional groups
      * @param condition maximum parenthesis and prefix nesting in a condition
      * @param scriptMode package script-mode constant
+     * @param minor minor language version whose additions the grammar accepts
      * @throws NullPointerException if {@code parser} is {@code null}
      */
     private XiniGrammar(@NotNull final Parser parser, @Nullable final XiniProfile profile, final int conditional,
-                        final int condition, final int scriptMode) {
+                        final int condition, final int scriptMode, final int minor) {
         super(Objects.requireNonNull(parser, "parser"), XiniKind.KINDS);
         this.iniItems = profile == null ? null : new IniItemRules(parser, profile);
-        this.xiniItems = profile == null ? new ItemRules(parser, conditional, condition, scriptMode) : null;
+        this.xiniItems = profile == null
+                ? new ItemRules(parser, conditional, condition, scriptMode, minor, FeatureTable.shipped()) : null;
+    }
+
+    /**
+     * Creates a XINI grammar that checks {@code #feature} lines against a given table.
+     *
+     * @param features table the lines are checked against
+     * @param parser parser to drive
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    private XiniGrammar(@NotNull final FeatureTable features, @NotNull final Parser parser) {
+        super(Objects.requireNonNull(parser, "parser"), XiniKind.KINDS);
+        this.iniItems = null;
+        this.xiniItems = new ItemRules(parser, 64, 64, ItemRules.SCRIPTS_OPAQUE, 0, features);
+    }
+
+    /**
+     * Returns a XINI grammar factory that checks {@code #feature} lines against a given table instead of the shipped
+     * one, so a test can reach the checks that the shipped table, which is empty, never reaches.
+     *
+     * @param features table the lines are checked against
+     * @return a factory that creates one grammar per parser
+     * @throws NullPointerException if {@code features} is {@code null}
+     */
+    @NotNull
+    static Function<Parser, XiniGrammar> xiniChecking(@NotNull final FeatureTable features) {
+        Objects.requireNonNull(features, "features");
+        return parser -> new XiniGrammar(features, parser);
     }
 
     /**
@@ -139,15 +170,31 @@ public final class XiniGrammar extends ParserBase<XiniKind> {
     @Contract(pure = true)
     public static Function<Parser, XiniGrammar> xini(@Range(from = 1, to = 512) final int maxConditionalNesting,
                                                      @Range(from = 1, to = 512) final int maxConditionNesting) {
-        if (maxConditionalNesting < 1 || maxConditionalNesting > 512) {
-            throw new IllegalArgumentException(
-                    "maxConditionalNesting must be in [1, 512]: " + maxConditionalNesting);
-        }
-        if (maxConditionNesting < 1 || maxConditionNesting > 512) {
-            throw new IllegalArgumentException("maxConditionNesting must be in [1, 512]: " + maxConditionNesting);
-        }
+        return xini(maxConditionalNesting, maxConditionNesting, 0);
+    }
+
+    /**
+     * Returns a XINI-level grammar factory with explicit conditional limits for one minor language version.
+     *
+     * <p>Minor version {@code 1} accepts {@code #elifdef} and {@code #elifndef} as branches and reports {@code priv},
+     * {@code crate} and {@code static} in scripts with guidance; minor version {@code 0} reports all five as reserved.
+     *
+     * @param maxConditionalNesting maximum number of open conditional groups, from 1 through 512
+     * @param maxConditionNesting maximum parenthesis and prefix nesting in one condition, from 1 through 512
+     * @param minor minor language version, {@code 0} or {@code 1}
+     * @return an immutable factory that creates one grammar per parser
+     * @throws IllegalArgumentException if a limit lies outside 1 through 512 or the version is unknown
+     * @since 0.2.0
+     */
+    @NotNull
+    @Contract(pure = true)
+    public static Function<Parser, XiniGrammar> xini(@Range(from = 1, to = 512) final int maxConditionalNesting,
+                                                     @Range(from = 1, to = 512) final int maxConditionNesting,
+                                                     @Range(from = 0, to = LanguageVersion.MINOR) final int minor) {
+        checkLimits(maxConditionalNesting, maxConditionNesting);
+        checkMinor(minor);
         return parser -> new XiniGrammar(parser, null, maxConditionalNesting, maxConditionNesting,
-                ItemRules.SCRIPTS_OPAQUE);
+                ItemRules.SCRIPTS_OPAQUE, minor);
     }
 
     /**
@@ -163,9 +210,29 @@ public final class XiniGrammar extends ParserBase<XiniKind> {
     public static Function<Parser, XiniGrammar> xiniStructured(
             @Range(from = 1, to = 512) final int maxConditionalNesting,
             @Range(from = 1, to = 512) final int maxConditionNesting) {
+        return xiniStructured(maxConditionalNesting, maxConditionNesting, 0);
+    }
+
+    /**
+     * Returns a XINI grammar factory that structures every script body, for one minor language version.
+     *
+     * @param maxConditionalNesting maximum number of open conditional groups, from 1 through 512
+     * @param maxConditionNesting maximum parenthesis and prefix nesting in one condition, from 1 through 512
+     * @param minor minor language version, {@code 0} or {@code 1}, as in {@link #xini(int, int, int)}
+     * @return an immutable factory that creates one grammar per parser
+     * @throws IllegalArgumentException if a limit lies outside 1 through 512 or the version is unknown
+     * @since 0.2.0
+     */
+    @NotNull
+    @Contract(pure = true)
+    public static Function<Parser, XiniGrammar> xiniStructured(
+            @Range(from = 1, to = 512) final int maxConditionalNesting,
+            @Range(from = 1, to = 512) final int maxConditionNesting,
+            @Range(from = 0, to = LanguageVersion.MINOR) final int minor) {
         checkLimits(maxConditionalNesting, maxConditionNesting);
+        checkMinor(minor);
         return parser -> new XiniGrammar(parser, null, maxConditionalNesting, maxConditionNesting,
-                ItemRules.SCRIPTS_STRUCTURED);
+                ItemRules.SCRIPTS_STRUCTURED, minor);
     }
 
     /**
@@ -181,15 +248,37 @@ public final class XiniGrammar extends ParserBase<XiniKind> {
     public static Function<Parser, XiniGrammar> xiniWhenHeaderAllows(
             @Range(from = 1, to = 512) final int maxConditionalNesting,
             @Range(from = 1, to = 512) final int maxConditionNesting) {
+        return xiniWhenHeaderAllows(maxConditionalNesting, maxConditionNesting, 0);
+    }
+
+    /**
+     * Returns a XINI grammar factory that follows a direct {@code #scripts allow} header request, for one minor
+     * language version.
+     *
+     * @param maxConditionalNesting maximum number of open conditional groups, from 1 through 512
+     * @param maxConditionNesting maximum parenthesis and prefix nesting in one condition, from 1 through 512
+     * @param minor minor language version, {@code 0} or {@code 1}, as in {@link #xini(int, int, int)}
+     * @return an immutable factory that creates one grammar per parser
+     * @throws IllegalArgumentException if a limit lies outside 1 through 512 or the version is unknown
+     * @since 0.2.0
+     */
+    @NotNull
+    @Contract(pure = true)
+    public static Function<Parser, XiniGrammar> xiniWhenHeaderAllows(
+            @Range(from = 1, to = 512) final int maxConditionalNesting,
+            @Range(from = 1, to = 512) final int maxConditionNesting,
+            @Range(from = 0, to = LanguageVersion.MINOR) final int minor) {
         checkLimits(maxConditionalNesting, maxConditionNesting);
+        checkMinor(minor);
         return parser -> new XiniGrammar(parser, null, maxConditionalNesting, maxConditionNesting,
-                ItemRules.SCRIPTS_WHEN_HEADER_ALLOWS);
+                ItemRules.SCRIPTS_WHEN_HEADER_ALLOWS, minor);
     }
 
     /**
      * Returns a XINI grammar factory for the files of the standard library.
      *
-     * <p>Every script body is structured, and the declaration forms that only library files use are accepted.
+     * <p>Every script body is structured, the declaration forms that only library files use are accepted, and the
+     * additions of minor version {@code 1} apply, because every library file declares {@code #xini 1.1}.
      *
      * @param maxConditionalNesting maximum number of open conditional groups, from 1 through 512
      * @param maxConditionNesting maximum parenthesis and prefix nesting in one condition, from 1 through 512
@@ -205,7 +294,7 @@ public final class XiniGrammar extends ParserBase<XiniKind> {
             @Range(from = 1, to = 512) final int maxConditionNesting) {
         checkLimits(maxConditionalNesting, maxConditionNesting);
         return parser -> new XiniGrammar(parser, null, maxConditionalNesting, maxConditionNesting,
-                ItemRules.SCRIPTS_LIBRARY);
+                ItemRules.SCRIPTS_LIBRARY, 1);
     }
 
     /**
@@ -222,6 +311,18 @@ public final class XiniGrammar extends ParserBase<XiniKind> {
         }
         if (maxConditionNesting < 1 || maxConditionNesting > 512) {
             throw new IllegalArgumentException("maxConditionNesting must be in [1, 512]: " + maxConditionNesting);
+        }
+    }
+
+    /**
+     * Validates a minor language version that the grammar knows.
+     *
+     * @param minor minor version
+     * @throws IllegalArgumentException if the version is not between {@code 0} and the newest one
+     */
+    private static void checkMinor(final int minor) {
+        if (minor < 0 || minor > LanguageVersion.MINOR) {
+            throw new IllegalArgumentException("minor must be in [0, " + LanguageVersion.MINOR + "]: " + minor);
         }
     }
 

@@ -95,7 +95,8 @@ class XiniKindSetsTest {
                         XiniKind.KW_FEATURE, XiniKind.KW_PREVIEW, XiniKind.KW_UNSAFE),
                 () -> assertThat(XiniKindSets.DIRECTIVES.toList()).extracting(XiniKind::of).containsExactly(
                         XiniKind.XINI_DIRECTIVE, XiniKind.MODULE_DIRECTIVE, XiniKind.INCLUDE_DIRECTIVE,
-                        XiniKind.SCRIPTS_DIRECTIVE, XiniKind.DEFINE_DIRECTIVE, XiniKind.UNDEF_DIRECTIVE,
+                        XiniKind.SCRIPTS_DIRECTIVE, XiniKind.FEATURE_DIRECTIVE,
+                        XiniKind.DEFINE_DIRECTIVE, XiniKind.UNDEF_DIRECTIVE,
                         XiniKind.ERROR_DIRECTIVE, XiniKind.WARNING_DIRECTIVE, XiniKind.REGION_DIRECTIVE,
                         XiniKind.ENDREGION_DIRECTIVE, XiniKind.RESERVED_DIRECTIVE));
     }

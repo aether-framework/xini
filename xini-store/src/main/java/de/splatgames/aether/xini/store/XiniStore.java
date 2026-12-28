@@ -368,7 +368,9 @@ public final class XiniStore {
         final ResourceId resource = image.resource();
         final Path path = this.paths.apply(resource);
         final String reason;
-        if (image.origin() == OriginKind.CLASSPATH || image.origin() == OriginKind.HOST) {
+        if (image.origin() == OriginKind.LIBRARY) {
+            reason = "the file is part of the XINI standard library";
+        } else if (image.origin() == OriginKind.CLASSPATH || image.origin() == OriginKind.HOST) {
             reason = "the file is a class-path or host resource";
         } else if (path == null) {
             reason = "the file has no path in this store";
@@ -738,9 +740,12 @@ public final class XiniStore {
         final XiniFileImage image = Objects.requireNonNull(document.image(), "loaded image");
         final ResourceId resource = image.resource();
         final List<Diagnostic> diagnostics = new ArrayList<>();
-        if (image.origin() == OriginKind.CLASSPATH || image.origin() == OriginKind.HOST) {
+        if (image.origin() == OriginKind.CLASSPATH || image.origin() == OriginKind.HOST
+                || image.origin() == OriginKind.LIBRARY) {
             diagnostics.add(SaveReports.notWritable(document.unit().id(), resource, paths,
-                    "the file is a class-path or host resource"));
+                    image.origin() == OriginKind.LIBRARY
+                            ? "the file is part of the XINI standard library"
+                            : "the file is a class-path or host resource"));
             return new SavePlan.FilePlan(resource, document.unit().id(), image, null, path,
                     List.of(), paths, dirty, null, diagnostics);
         }

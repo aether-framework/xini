@@ -23,18 +23,24 @@ import de.splatgames.aether.nodes.source.load.LoadResult;
 import de.splatgames.aether.nodes.source.resource.ResourceLookup;
 import de.splatgames.aether.nodes.source.resource.ResourceResolver;
 import de.splatgames.aether.nodes.source.resource.ResourceSnapshot;
+import de.splatgames.aether.nodes.source.text.SourceText;
+import de.splatgames.aether.xini.model.library.LibraryModules;
 import de.splatgames.aether.xini.model.load.LoadLimits;
 import de.splatgames.aether.xini.model.load.XiniResolvers;
 import de.splatgames.aether.xini.model.source.FileRead;
+import de.splatgames.aether.xini.model.source.OriginKind;
 import de.splatgames.aether.xini.model.source.XiniFileImage;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Blocking;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 
 /**
@@ -86,6 +92,10 @@ public final class LoadGate implements ResourceResolver {
     @NotNull
     private final Map<ResourceId, FileRead.Failed> failures = new HashMap<>();
     /**
+     * Library modules that failed their integrity check.
+     */
+    private final Set<ResourceId> damaged = new HashSet<>();
+    /**
      * Number of admitted files, including the root.
      */
     private int files = 1;
@@ -121,7 +131,9 @@ public final class LoadGate implements ResourceResolver {
     }
 
     /**
-     * Delegates resolution unchanged to the load snapshot.
+     * Answers a request for a module of the standard library itself and delegates every other request to the load
+     * snapshot. A snapshot that answers with a {@code xini:} identity is refused, since only the standard library
+     * holds that name.
      *
      * @param request language-level request
      * @param base containing resource, or {@code null}
@@ -132,7 +144,19 @@ public final class LoadGate implements ResourceResolver {
     @Blocking
     @Override
     public ResourceLookup resolve(@NotNull final String request, @Nullable final ResourceId base) {
-        return this.resources.resolve(request, base);
+        Objects.requireNonNull(request, "request");
+        if (request.startsWith(LibraryModules.SCHEME + ':')) {
+            final String id = request.substring(LibraryModules.SCHEME.length() + 1);
+            if (LibraryModules.isIncludable(id)) {
+                return new ResourceLookup.Found(LibraryModules.resource(id));
+            }
+        }
+        final ResourceLookup answer = this.resources.resolve(request, base);
+        if (answer instanceof final ResourceLookup.Found found
+                && found.resource().canonical().startsWith(LibraryModules.SCHEME + ':')) {
+            return new ResourceLookup.Invalid(IncludeRouting.RESERVED_SCHEME);
+        }
+        return answer;
     }
 
     /**
@@ -154,6 +178,10 @@ public final class LoadGate implements ResourceResolver {
         final LoadResult previous = this.answers.get(resource);
         if (previous != null) {
             return previous;
+        }
+        final String library = LibraryModules.moduleOf(resource);
+        if (library != null) {
+            return this.loadLibrary(resource, library);
         }
         if (this.files == this.limits.maxFiles()) {
             return this.refuse(resource, Refusal.FILES, this.limits.maxFiles());
@@ -204,6 +232,31 @@ public final class LoadGate implements ResourceResolver {
     }
 
     /**
+     * Admits a module of the standard library. Its text is fixed, compiled into XINI and small, so it counts toward
+     * neither the file limit nor a byte limit of the host, and a budget that is used up does not refuse it.
+     *
+     * @param resource identity of the module
+     * @param module module id
+     * @return the text of the module, or the problem of a damaged one
+     */
+    @NotNull
+    private LoadResult loadLibrary(@NotNull final ResourceId resource, @NotNull final String module) {
+        if (!LibraryModules.isIntact(module)) {
+            final LoadProblem problem = new LoadProblem(resource.canonical(), LoadProblem.Kind.IO, -1,
+                    "the standard library failed its integrity check");
+            final LoadResult damaged = new LoadResult.Failed(problem, null);
+            this.damaged.add(resource);
+            this.answers.put(resource, damaged);
+            return damaged;
+        }
+        final LoadResult.Loaded result = new LoadResult.Loaded(
+                SourceText.of(resource.canonical(), LibraryModules.text(module)), StandardCharsets.UTF_8, false);
+        this.images.put(resource, XiniFileImage.ofText(resource, OriginKind.LIBRARY, result));
+        this.answers.put(resource, result);
+        return result;
+    }
+
+    /**
      * Returns an image admitted for parsing without starting a read.
      *
      * @param resource canonical target identity
@@ -237,6 +290,18 @@ public final class LoadGate implements ResourceResolver {
     @Nullable
     public FileRead.Failed failure(@NotNull final ResourceId resource) {
         return this.failures.get(Objects.requireNonNull(resource, "resource"));
+    }
+
+    /**
+     * Reports whether a target is a library module that failed its integrity check.
+     *
+     * @param resource canonical target identity
+     * @return {@code true} for a damaged library module
+     * @throws NullPointerException if {@code resource} is {@code null}
+     * @since 0.2.0
+     */
+    public boolean isDamaged(@NotNull final ResourceId resource) {
+        return this.damaged.contains(Objects.requireNonNull(resource, "resource"));
     }
 
     /**

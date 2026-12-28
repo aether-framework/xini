@@ -161,7 +161,8 @@ record ScriptCaret(@NotNull LoadedCaret at, @NotNull ScriptPlace place, @NotNull
      */
     @Nullable
     ResourceId module(@NotNull final String name) {
-        return ModuleName.check(name) != null ? null : this.scopes.module(this.file(), ModuleName.of(name));
+        final ModuleName named = ModuleName.lookup(name);
+        return named == null ? null : this.scopes.module(this.file(), named);
     }
 
     /**

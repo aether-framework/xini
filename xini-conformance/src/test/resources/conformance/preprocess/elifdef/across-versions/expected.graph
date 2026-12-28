@@ -1,0 +1,7 @@
+file mem:/inner.xini xini
+file mem:/old.xini xini
+file mem:/new.xini xini
+file mem:/app.xini xini root
+edge mem:/app.xini:2:10 include old.xini entered -> mem:/old.xini
+edge mem:/old.xini:2:10 include inner.xini entered -> mem:/inner.xini
+edge mem:/app.xini:3:10 include new.xini entered -> mem:/new.xini

@@ -1,0 +1,4 @@
+#xini 1
+#scripts text
+base: int = 2
+d: int = ${ self.base * 2 }

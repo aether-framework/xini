@@ -27,6 +27,7 @@ import de.splatgames.aether.xini.lsp.analysis.WrittenTypes;
 import de.splatgames.aether.xini.lsp.internal.DocPage;
 import de.splatgames.aether.xini.lsp.internal.DocSignature;
 import de.splatgames.aether.xini.lsp.internal.LibraryMarkdown;
+import de.splatgames.aether.xini.model.library.LibraryModules;
 import de.splatgames.aether.xini.model.library.LibraryDoc;
 import de.splatgames.aether.xini.model.load.IncludeEdgeInfo;
 import de.splatgames.aether.xini.model.load.XiniDocument;
@@ -695,7 +696,8 @@ final class HoverPages {
     }
 
     /**
-     * Returns the file and line of a declaration.
+     * Returns the file and line of a declaration. A declaration of a module of the standard library is named by the
+     * part that holds it and by its line in that part, not in the text that the parts are joined to.
      *
      * @param file the file
      * @param name the span of the declared name
@@ -704,8 +706,16 @@ final class HoverPages {
     @Nullable
     private DocPage.Place foot(@NotNull final ResourceId file, @NotNull final Span name) {
         final Integer line = this.load.line(file, name);
-        return line == null ? null
-                : new DocPage.Place(HoverText.shown(file) + ", line " + line, this.load.name(file, name));
+        if (line == null) {
+            return null;
+        }
+        final String module = LibraryModules.moduleOf(file);
+        final LibraryModules.PartPlace place = module == null ? null : LibraryModules.locate(module, name.start());
+        final String shown = place == null
+                ? HoverText.shown(file) + ", line " + line
+                : HoverText.shown(place.part().resource()) + ", line "
+                + (place.part().text().substring(0, place.offset()).chars().filter(c -> c == '\n').count() + 1);
+        return new DocPage.Place(shown, this.load.name(file, name));
     }
 
     /**

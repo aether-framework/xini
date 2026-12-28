@@ -305,8 +305,9 @@ final class PreprocessorSymbols {
         return switch (kind) {
             case DEFINE_DIRECTIVE -> of(new DefineDirectiveView(node).name(), DocumentHighlightKind.WRITE, true);
             case UNDEF_DIRECTIVE -> of(new UndefDirectiveView(node).name(), DocumentHighlightKind.WRITE, false);
-            // Only #ifdef and #ifndef have a symbol of their own; a condition has symbol references.
-            case IF_DIRECTIVE -> of(new ConditionalDirectiveView(node).symbol(), DocumentHighlightKind.READ, false);
+            // Only the ifdef forms have a symbol of their own; a condition has symbol references.
+            case IF_DIRECTIVE, ELIF_DIRECTIVE ->
+                    of(new ConditionalDirectiveView(node).symbol(), DocumentHighlightKind.READ, false);
             case SYMBOL_REF -> {
                 final ConditionExpressionView reference = new ConditionExpressionView(node);
                 final String name = reference.symbolName();
@@ -333,7 +334,7 @@ final class PreprocessorSymbols {
         final SyntaxToken name = switch (kind) {
             case DEFINE_DIRECTIVE -> new DefineDirectiveView(token.parent()).name();
             case UNDEF_DIRECTIVE -> new UndefDirectiveView(token.parent()).name();
-            case IF_DIRECTIVE -> new ConditionalDirectiveView(token.parent()).symbol();
+            case IF_DIRECTIVE, ELIF_DIRECTIVE -> new ConditionalDirectiveView(token.parent()).symbol();
             default -> null;
         };
         return name != null && name.range().equals(token.range());

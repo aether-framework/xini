@@ -71,6 +71,14 @@ final class ReservedWords {
             "unsafe", "byte", "short", "async", "await", "yield", "try", "catch", "throw");
 
     /**
+     * Later-version spellings that language version 1.1 reports as guiding words, in specified order.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    static final List<String> SPELLINGS_GUIDING_FROM_1_1 = List.of("priv", "crate", "static");
+
+    /**
      * Words of other languages that begin a function. They stay ordinary names everywhere else.
      *
      * @since 0.2.0
@@ -144,6 +152,51 @@ final class ReservedWords {
             case 9 -> tokens.textEquals(index, "interface") ? GUIDING : NONE;
             default -> NONE;
         };
+    }
+
+    /**
+     * Classifies the spelling of one raw token for the language version of the source.
+     *
+     * <p>From version 1.1 on, {@code priv}, {@code crate} and {@code static} are no longer kept for a later version:
+     * XINI has settled that it will not have them, and they are reported with guidance like the other guiding words.
+     *
+     * @param tokens token input that owns the indexed range
+     * @param index raw token index
+     * @param versionOneOne whether the source declares language version 1.1 or newer
+     * @return {@link #LATER}, {@link #GUIDING}, or {@link #NONE}
+     * @throws NullPointerException if {@code tokens} is {@code null}
+     * @throws IndexOutOfBoundsException if {@code index} is outside the input
+     * @since 0.2.0
+     */
+    static int classify(@NotNull final TokenInput tokens, final int index, final boolean versionOneOne) {
+        final int classification = classify(tokens, index);
+        if (classification != LATER || !versionOneOne) {
+            return classification;
+        }
+        for (final String spelling : SPELLINGS_GUIDING_FROM_1_1) {
+            if (tokens.textEquals(index, spelling)) {
+                return GUIDING;
+            }
+        }
+        return LATER;
+    }
+
+    /**
+     * Tells whether a word at the start of a script item is one that language version 1.0 kept for an item.
+     *
+     * <p>Such a word is reported as a reserved or guiding word and takes its whole declaration with it. A later version
+     * may move it to the guiding words, as {@link #classify(TokenInput, int, boolean)} does, without changing that:
+     * the answer is the same for every version.
+     *
+     * @param tokens token input that owns the indexed range
+     * @param index raw token index
+     * @return whether version 1.0 reserves the word for a later version
+     * @throws NullPointerException if {@code tokens} is {@code null}
+     * @throws IndexOutOfBoundsException if {@code index} is outside the input
+     * @since 0.2.0
+     */
+    static boolean startsReservedItem(@NotNull final TokenInput tokens, final int index) {
+        return classify(tokens, index) == LATER;
     }
 
     /**
@@ -237,6 +290,9 @@ final class ReservedWords {
             case "function", "def", "func" -> "write `fn`";
             case "elif", "elseif" -> "write `else if`";
             case "switch" -> "write `match`, with arms like `1 => 2`";
+            case "priv" -> "items are private unless marked `pub`; remove `priv`";
+            case "crate" -> "XINI has no crates; a named file is the unit: write `app.base::Name`";
+            case "static" -> "write `const` for a constant; XINI has no mutable global state";
             default -> throw new IllegalArgumentException("not a guiding spelling: " + spelling);
         };
     }

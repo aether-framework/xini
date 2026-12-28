@@ -1079,6 +1079,20 @@ public final class LoadSettings {
     }
 
     /**
+     * Reads the name of a module that a script grant names. The name may be one of the standard library, such as
+     * {@code xini.checks}, so that a host can lower the mode of a library module.
+     *
+     * @param text the name as the host wrote it
+     * @return the name
+     * @throws IllegalArgumentException if the text is no module name
+     */
+    @NotNull
+    private static ModuleName grantedModule(@NotNull final String text) {
+        final ModuleName name = ModuleName.lookup(text);
+        return name != null ? name : ModuleName.of(text);
+    }
+
+    /**
      * Returns a copy adding or replacing one module-claim script grant.
      *
      * @param module module name text
@@ -1090,7 +1104,7 @@ public final class LoadSettings {
     @NotNull
     @Contract(value = "_, _ -> new", pure = true)
     public LoadSettings withModuleGrant(@NotNull final String module, @NotNull final ScriptMode ceiling) {
-        final ModuleName name = ModuleName.of(Objects.requireNonNull(module, "module"));
+        final ModuleName name = grantedModule(Objects.requireNonNull(module, "module"));
         Objects.requireNonNull(ceiling, "ceiling");
         if (!this.moduleGrants.containsKey(name.text()) && this.moduleGrants.size() == ScriptCeiling.MAX_GRANTS) {
             throw new IllegalArgumentException("more than 1024 script grants");
@@ -1236,7 +1250,7 @@ public final class LoadSettings {
         ScriptCeiling result = ScriptCeiling.of(this.scriptFallback.ceiling());
         for (final Map.Entry<String, ScriptMode> grant : this.moduleGrants.entrySet()) {
             cancellation.checkCancelled();
-            result = result.withModule(ModuleName.of(grant.getKey()), grant.getValue());
+            result = result.withModule(grantedModule(grant.getKey()), grant.getValue());
         }
         for (final Map.Entry<Path, ScriptMode> grant : this.directoryGrants.entrySet()) {
             cancellation.checkCancelled();

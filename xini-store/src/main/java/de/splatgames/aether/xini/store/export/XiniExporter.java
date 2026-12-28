@@ -78,6 +78,9 @@ import java.util.Set;
  *   <li>A key whose effective modifiers contain {@code secret} - its own, or inherited from its section - is masked
  *       according to {@link XiniExport#secrets()} before any value is looked at. A masked key is never evaluated and
  *       raises no computed-key error. Only {@link XiniExport.Secrets#REVEAL} releases the value.</li>
+ *   <li>Under {@link XiniExport.Computed#SOURCE} the scripts of a file under script mode {@code text} are not
+ *       analysed. Once the snapshot holds a {@code secret} key, or {@link ExportValues#writesSecret()} says that the
+ *       load declares anything secret, each of them is masked the same way, because it may read a secret.</li>
  *   <li>Under {@link XiniExport.Computed#EVALUATE} every computed key that is not masked needs script mode
  *       {@code allow} in its file, else one {@code XINI4100} lists up to 16 keys; the supplier must return a data
  *       value for it, else {@code XINI4101} names the key. Under {@link XiniExport.Computed#SOURCE} a file under
@@ -191,13 +194,16 @@ public final class XiniExporter {
         final List<XiniPath> notEvaluable = new ArrayList<>();
         final List<Diagnostic> perKey = new ArrayList<>();
         final List<SourceNeeds> sources = new ArrayList<>();
+        final boolean secretsWritten = options.computed() == XiniExport.Computed.SOURCE && (values.writesSecret()
+                || ordered.stream().anyMatch(entry -> entry.isSecret() || entry.value() instanceof XiniValue.Secret));
         int steps = 0;
         for (final ResolvedEntry entry : ordered) {
             steps++;
             if (steps % CANCELLATION_INTERVAL == 0) {
                 cancellation.checkCancelled();
             }
-            final ExportEntry prepared = prepare(entry, values, options, notEvaluable, perKey, sources);
+            final ExportEntry prepared = prepare(entry, values, options, secretsWritten, notEvaluable,
+                    perKey, sources);
             if (prepared != null) {
                 entries.add(prepared);
             }
@@ -263,11 +269,13 @@ public final class XiniExporter {
      * Applies the policies to one key.
      *
      * <p>Masking is decided first, from the entry, so that no secret value is looked at, evaluated or spelled for a
-     * key that is redacted or omitted.
+     * key that is redacted or omitted. A script that would be written as source although it may read a secret counts
+     * as secret.
      *
      * @param entry the key
      * @param values the value supplier
      * @param options the options
+     * @param secretsWritten whether sources are written and the load declares something secret
      * @param notEvaluable collects the paths of computed keys that cannot be evaluated
      * @param perKey collects the per-key diagnostics
      * @param sources collects what the keys written as source need
@@ -275,13 +283,16 @@ public final class XiniExporter {
      */
     @Nullable
     private static ExportEntry prepare(@NotNull final ResolvedEntry entry, @NotNull final ExportValues values,
-                                       @NotNull final XiniExport options, @NotNull final List<XiniPath> notEvaluable,
+                                       @NotNull final XiniExport options, final boolean secretsWritten,
+                                       @NotNull final List<XiniPath> notEvaluable,
                                        @NotNull final List<Diagnostic> perKey,
                                        @NotNull final List<SourceNeeds> sources) {
         final XiniValue stored = entry.value();
         final XiniValue raw = stored != null ? stored : XiniValue.of("");
         final XiniValue payload = unwrap(raw);
-        final boolean secret = entry.isSecret() || raw instanceof XiniValue.Secret;
+        final boolean secret = entry.isSecret() || raw instanceof XiniValue.Secret
+                || secretsWritten && payload instanceof XiniValue.Script
+                && entry.origin().file().scriptMode() == ScriptMode.TEXT;
         final ModifierSet modifiers = entry.modifiers().retain(KEPT);
         if (secret && options.secrets() != XiniExport.Secrets.REVEAL) {
             if (options.secrets() == XiniExport.Secrets.OMIT) {

@@ -83,7 +83,7 @@ phase.
 ### C. Lint levels
 
 ```java
-public enum XiniLintLevel { ALLOW, WARN, DENY }
+public enum XiniLintLevel { ALLOW, WARN, DENY, FORBID }
 
 // XiniLoader.Builder
 @NotNull
@@ -92,7 +92,8 @@ Builder lint(@NotNull String name, @NotNull XiniLintLevel level);
 
 `name` is a lint name as the command line takes it; an unknown name is `IllegalArgumentException` that lists the close
 names. The level applies to every file of the load, below an `#[allow(...)]` of XIP-0004 in the file. `XiniLintLevel`
-is a XINI enum, so the facade exposes no framework type.
+is a XINI enum, so the facade exposes no framework type. `FORBID` is `-F`: an error that no later level for the same
+lint lowers. The enum is open: a later release may add a level, and a `switch` over it keeps a `default` branch.
 
 ### D. Case-insensitive lookup
 

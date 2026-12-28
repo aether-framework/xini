@@ -43,7 +43,7 @@ import org.jetbrains.annotations.Nullable;
 public record ConditionalDirectiveView(@NotNull SyntaxNode syntax) implements AstView {
 
     /**
-     * Classifies the six source-level conditional directive forms.
+     * Classifies the eight source-level conditional directive forms.
      *
      * @author Erik Pförtner
      * @since 0.1.0
@@ -72,7 +72,19 @@ public record ConditionalDirectiveView(@NotNull SyntaxNode syntax) implements As
         /**
          * Closes a group.
          */
-        ENDIF
+        ENDIF,
+        /**
+         * Continues a group when a symbol is defined, from language version 1.1 on.
+         *
+         * @since 0.2.0
+         */
+        ELIFDEF,
+        /**
+         * Continues a group when a symbol is not defined, from language version 1.1 on.
+         *
+         * @since 0.2.0
+         */
+        ELIFNDEF
     }
 
     /**
@@ -80,7 +92,8 @@ public record ConditionalDirectiveView(@NotNull SyntaxNode syntax) implements As
      */
     @NotNull
     private static final KindSet KEYWORDS = XiniKind.KINDS.setOf(XiniKind.KW_IF, XiniKind.KW_IFDEF,
-            XiniKind.KW_IFNDEF, XiniKind.KW_ELIF, XiniKind.KW_ELSE, XiniKind.KW_ENDIF);
+            XiniKind.KW_IFNDEF, XiniKind.KW_ELIF, XiniKind.KW_ELSE, XiniKind.KW_ENDIF, XiniKind.KW_ELIFDEF,
+            XiniKind.KW_ELIFNDEF);
 
     /**
      * Describes every conditional directive node kind.
@@ -131,6 +144,8 @@ public record ConditionalDirectiveView(@NotNull SyntaxNode syntax) implements As
             case KW_ELIF -> Form.ELIF;
             case KW_ELSE -> Form.ELSE;
             case KW_ENDIF -> Form.ENDIF;
+            case KW_ELIFDEF -> Form.ELIFDEF;
+            case KW_ELIFNDEF -> Form.ELIFNDEF;
             default -> null;
         };
     }
@@ -148,7 +163,7 @@ public record ConditionalDirectiveView(@NotNull SyntaxNode syntax) implements As
     }
 
     /**
-     * Returns the direct symbol argument of an ifdef or ifndef directive.
+     * Returns the direct symbol argument of an ifdef, ifndef, elifdef or elifndef directive.
      *
      * @return first direct argument token, or {@code null} when absent
      */
@@ -156,7 +171,7 @@ public record ConditionalDirectiveView(@NotNull SyntaxNode syntax) implements As
     @Contract(pure = true)
     public SyntaxToken symbol() {
         final Form form = this.form();
-        return form == Form.IFDEF || form == Form.IFNDEF
+        return form == Form.IFDEF || form == Form.IFNDEF || form == Form.ELIFDEF || form == Form.ELIFNDEF
                 ? ViewSupport.firstToken(this.syntax, ViewSupport.DIRECTIVE_ARGUMENTS) : null;
     }
 

@@ -1,5 +1,6 @@
 refused core/quantity/modes-and-files/qualified-composites	XINI4104
 refused diagnostics/xini-access-codes/xini5004	XINI4102
+refused diagnostics/xini-doc-syntax-codes/xini0103	XINI4102
 refused diagnostics/xini-export-codes/xini4100	XINI4102
 refused diagnostics/xini-export-codes/xini4102	XINI4102
 refused diagnostics/xini-export-codes/xini4103	XINI4106 struct _, which a flattened export does not carry
@@ -15,6 +16,7 @@ refused diagnostics/xini-runtime-codes/xini3019	XINI4102
 refused diagnostics/xini-runtime-codes/xini3020	XINI4106 key _, whose definition the export does not write
 refused diagnostics/xini-script-syntax-codes/xini2015	XINI4102
 refused export/computed-denied	XINI4102
+refused export/computed-omit-tree	XINI4102
 refused export/local-read	XINI4106 key _ that is read in one file only (a _ key, or a read that names a module) | XINI4106 key _, whose definition the export does not write
 refused export/local-secret	XINI4106 it is a secret key
 refused limits/deadline/block	XINI4106 host function _, which a file declares with an _
@@ -161,10 +163,10 @@ refused tooling/rename/field-shorthand	XINI4102
 refused tooling/rename/inactive-branch	XINI4102
 renamed core/quantity/modes-and-files/qualified-two-modules
 renamed script/quantity/types/files/nominal-key
-skipped load-errors 783
+skipped load-errors 801
 skipped not-loadable-by-the-facade 3
 skipped platform-or-forced-level 9
 undecided limits/max-file-bytes/at-limit
 undecided limits/max-nesting/at-limit
 undecided limits/max-tokens/at-limit
-written 586
+written 606

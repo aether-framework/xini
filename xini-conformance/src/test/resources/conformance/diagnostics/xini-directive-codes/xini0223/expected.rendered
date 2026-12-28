@@ -1,0 +1,7 @@
+error[XINI0223]: unknown feature `units.nautical`
+ --> mem:/input.xini:2:1
+  |
+2 | #feature preview units.nautical for 0.2
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  | = help: `xini features` lists the features of this release

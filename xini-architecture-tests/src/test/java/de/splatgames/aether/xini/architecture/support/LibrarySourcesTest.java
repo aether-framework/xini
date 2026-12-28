@@ -61,7 +61,7 @@ class LibrarySourcesTest {
         assertThat(LibrarySources.violations(repository)).isEmpty();
         assertThat(LibrarySources.render(LibrarySources.read(repository)).keySet())
                 .containsExactly("ClockTexts.java", "ZooTexts.java", "ZooATexts.java", "ZooBTexts.java",
-                        "LibraryPartIndex.java");
+                        "LibraryPartIndex.java", "LibraryPartHashes.java");
     }
 
     @Test

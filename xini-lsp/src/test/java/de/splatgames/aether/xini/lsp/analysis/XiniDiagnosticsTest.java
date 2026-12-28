@@ -321,6 +321,24 @@ final class XiniDiagnosticsTest {
         }
     }
 
+    /**
+     * Verifies that a feature request reaches the editor with its code, range and message.
+     *
+     * @since 0.2.0
+     */
+    @Test
+    @DisplayName("a feature request for an unknown feature is an error in the editor")
+    void featureRequestReachesTheEditor() {
+        final String text = "#xini 1\n#feature preview units.nautical for 0.2\nx = 1\n";
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text)) {
+            final FileDiagnostic error = only(diagnostics(fixture));
+            assertThat(code(error)).isEqualTo("XINI0223");
+            assertThat(error.diagnostic().severity()).isEqualTo(Severity.ERROR);
+            assertThat(error.range()).isEqualTo(TextRange.of(8, 47));
+            assertThat(error.diagnostic().message().toPlainString()).isEqualTo("unknown feature `units.nautical`");
+        }
+    }
+
     @Test
     @DisplayName("an empty document only lacks its marker and a plain INI file has no diagnostics")
     void emptyAndPlainIniFiles() {

@@ -116,6 +116,22 @@ public interface ExportValues {
     }
 
     /**
+     * Reports whether a file of the load writes {@code secret}, before a key, a function, a field or anywhere else.
+     *
+     * <p>Scripts of a file under script mode {@code text} are not analysed, so under
+     * {@link XiniExport.Computed#SOURCE} such a script is treated as secret once the load declares anything secret,
+     * and {@link XiniExport.Secrets} decides what is written for it. A {@code secret} key of the snapshot is seen by
+     * the export itself; the answer covers declarations that the snapshot does not show, such as a secret
+     * function. The default returns {@code false}.
+     *
+     * @return whether the load writes {@code secret}
+     * @since 0.2.0
+     */
+    default boolean writesSecret() {
+        return false;
+    }
+
+    /**
      * Names what the script of a computed key takes from files.
      *
      * <p>Under {@link XiniExport.Computed#SOURCE} a key is written as its script text, and the flattened file holds

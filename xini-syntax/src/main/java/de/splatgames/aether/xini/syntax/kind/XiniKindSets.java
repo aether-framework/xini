@@ -141,8 +141,8 @@ public final class XiniKindSets {
     @NotNull
     public static final KindSet DIRECTIVES = XiniKind.KINDS.setOf(
             XiniKind.XINI_DIRECTIVE, XiniKind.MODULE_DIRECTIVE, XiniKind.INCLUDE_DIRECTIVE,
-            XiniKind.SCRIPTS_DIRECTIVE, XiniKind.DEFINE_DIRECTIVE, XiniKind.UNDEF_DIRECTIVE,
-            XiniKind.ERROR_DIRECTIVE, XiniKind.WARNING_DIRECTIVE, XiniKind.REGION_DIRECTIVE,
+            XiniKind.SCRIPTS_DIRECTIVE, XiniKind.FEATURE_DIRECTIVE, XiniKind.DEFINE_DIRECTIVE,
+            XiniKind.UNDEF_DIRECTIVE, XiniKind.ERROR_DIRECTIVE, XiniKind.WARNING_DIRECTIVE, XiniKind.REGION_DIRECTIVE,
             XiniKind.ENDREGION_DIRECTIVE, XiniKind.RESERVED_DIRECTIVE);
 
     /**

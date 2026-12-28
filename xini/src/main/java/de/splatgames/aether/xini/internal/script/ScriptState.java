@@ -55,6 +55,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Scripts of one published state: the memo cells of its computed keys, the program bound to them and the executor
@@ -122,6 +123,12 @@ public final class ScriptState {
      */
     @Nullable
     private final HostedProgram hosted;
+
+    /**
+     * Threads that run an evaluation of this state right now.
+     */
+    @NotNull
+    private final Set<Thread> evaluating = ConcurrentHashMap.newKeySet();
 
     /**
      * Limits of the evaluations a getter starts, or {@code null} for {@link #NONE}.
@@ -307,7 +314,26 @@ public final class ScriptState {
             throw new IllegalStateException("this state runs no scripts");
         }
         final ExecutionRequest tagged = request.withCancellation(new ProgramTag(own, request.cancellation()));
-        return shared.with(own, () -> memo.run(running, tagged));
+        final Thread thread = Thread.currentThread();
+        final boolean outermost = this.evaluating.add(thread);
+        try {
+            return shared.with(own, () -> memo.run(running, tagged));
+        } finally {
+            if (outermost) {
+                this.evaluating.remove(thread);
+            }
+        }
+    }
+
+    /**
+     * Reports whether the calling thread runs an evaluation of this state, as a function of the host does that runs on
+     * the thread of the evaluation.
+     *
+     * @return {@code true} inside an evaluation of this state on this thread
+     * @since 0.2.0
+     */
+    public boolean isEvaluatingHere() {
+        return this.evaluating.contains(Thread.currentThread());
     }
 
     /**

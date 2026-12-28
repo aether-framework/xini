@@ -33,6 +33,8 @@ import de.splatgames.aether.xini.syntax.diagnostic.MissingPieces;
 import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniPathSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
+import de.splatgames.aether.xini.syntax.internal.FeatureNames;
+import de.splatgames.aether.xini.syntax.internal.LanguageVersion;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.lex.XiniLexer;
 import org.jetbrains.annotations.NotNull;
@@ -78,6 +80,26 @@ final class LineContext {
     private final boolean library;
 
     /**
+     * Minor language version whose additions the source may use.
+     */
+    private final int minor;
+
+    /**
+     * Whether the file's own marker declares a version that this frontend does not know.
+     */
+    private boolean newerVersion;
+
+    /**
+     * Major language version the file's own marker declares; {@code 1} until a valid marker is seen.
+     */
+    private int declaredMajor = 1;
+
+    /**
+     * Minor language version the file's own marker declares; {@code 0} until a valid marker is seen.
+     */
+    private int declaredMinor;
+
+    /**
      * Significant position at which the current line began.
      */
     private int lineStart;
@@ -119,7 +141,7 @@ final class LineContext {
      * @throws NullPointerException if {@code parser} is {@code null}
      */
     LineContext(@NotNull final Parser parser) {
-        this(parser, false);
+        this(parser, false, 0);
     }
 
     /**
@@ -127,13 +149,84 @@ final class LineContext {
      *
      * @param parser parser to observe and report through
      * @param library whether the source belongs to the standard library
+     * @param minor minor language version whose additions the source may use
      * @throws NullPointerException if {@code parser} is {@code null}
      */
-    LineContext(@NotNull final Parser parser, final boolean library) {
+    LineContext(@NotNull final Parser parser, final boolean library, final int minor) {
         this.parser = Objects.requireNonNull(parser, "parser");
         this.library = library;
+        this.minor = minor;
         this.lineStart = parser.position();
         this.reportedAt = -1;
+    }
+
+    /**
+     * Tells whether the source may use the additions of language version 1.1.
+     *
+     * @return whether the minor version is at least {@code 1}
+     */
+    boolean versionOneOne() {
+        return this.minor >= 1;
+    }
+
+    /**
+     * Records the version that the file's own marker declares.
+     *
+     * <p>A malformed version keeps 1.0; its own diagnostic comes from level detection.
+     *
+     * @param version the written version, such as {@code 1.2}
+     */
+    void declaredVersion(@NotNull final String version) {
+        final int dot = version.indexOf('.');
+        final int major = number(dot < 0 ? version : version.substring(0, dot));
+        final int minor = dot < 0 ? 0 : number(version.substring(dot + 1));
+        this.newerVersion = major > LanguageVersion.MAJOR
+                || major == LanguageVersion.MAJOR && minor > LanguageVersion.MINOR;
+        final String line = dot < 0 ? version + ".0" : version;
+        if (FeatureNames.isReleaseLine(line)) {
+            this.declaredMajor = FeatureNames.major(line);
+            this.declaredMinor = FeatureNames.minor(line);
+        }
+    }
+
+    /**
+     * Returns the major language version the file's own marker declares, which the {@code #feature} checks compare.
+     *
+     * @return the declared major version, {@code 1} without a valid marker
+     */
+    int declaredMajor() {
+        return this.declaredMajor;
+    }
+
+    /**
+     * Returns the minor language version the file's own marker declares, unbounded by what this frontend knows.
+     *
+     * @return the declared minor version, {@code 0} without a valid marker
+     */
+    int declaredMinor() {
+        return this.declaredMinor;
+    }
+
+    /**
+     * Tells whether the file declares a version that this frontend does not know, which is reported on its own.
+     *
+     * @return whether the declared version is newer than the newest supported one
+     */
+    boolean declaresNewerVersion() {
+        return this.newerVersion;
+    }
+
+    /**
+     * Reads a short run of ASCII digits.
+     *
+     * @param digits the written number
+     * @return its value, or {@code -1} when it is no number of at most nine digits
+     */
+    private static int number(@NotNull final String digits) {
+        if (digits.isEmpty() || digits.length() > 9 || !digits.chars().allMatch(c -> c >= '0' && c <= '9')) {
+            return -1;
+        }
+        return Integer.parseInt(digits);
     }
 
     /**

@@ -94,13 +94,14 @@ public final class PackageGraphs {
     private static List<PackageGraph> createGraphs() {
         final List<PackageGraph> graphs = new ArrayList<>();
         graphs.add(graph("xini-syntax", true,
-                List.of(".", "parse", "lex", "profile", "kind", "diagnostic", "view", "view.script", "internal"),
+                List.of(".", "parse", "lex", "profile", "kind", "diagnostic", "view", "view.script", "lifecycle",
+                        "internal"),
                 edges(
-                        edge(".", "parse", "lex", "profile", "kind", "diagnostic", "internal"),
-                        edge("parse", "lex", "kind", "profile", "diagnostic", "internal"),
+                        edge(".", "parse", "lex", "profile", "kind", "diagnostic", "lifecycle", "internal"),
+                        edge("parse", "lex", "kind", "profile", "diagnostic", "lifecycle", "internal"),
                         edge("lex", "kind", "profile", "diagnostic", "internal"),
                         edge("view.script", "view", "kind", "internal"),
-                        edge("view", "kind", "internal"),
+                        edge("view", "kind", "lifecycle", "internal"), edge("lifecycle", "internal"),
                         edge("profile", "internal"), edge("kind", "internal"), edge("diagnostic", "internal"))));
         graphs.add(graph("xini-model", true,
                 List.of(".", "load", "source", "header", "condition", "path", "type", "value", "modifier",
@@ -108,7 +109,7 @@ public final class PackageGraphs {
                 edges(
                         edge(".", "load", "source", "header", "condition", "path", "type", "value", "modifier",
                                 "diagnostic", "library"),
-                        edge("load", "source", "header", "condition", "path"),
+                        edge("load", "source", "header", "condition", "path", "library"),
                         edge("modifier", "value", "type", "path", "header"),
                         edge("value", "type", "path"), edge("header", "path"),
                         edge("condition", "diagnostic"), edge("type", "diagnostic"),

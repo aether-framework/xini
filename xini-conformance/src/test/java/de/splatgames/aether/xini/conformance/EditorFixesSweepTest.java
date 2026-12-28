@@ -529,7 +529,10 @@ final class EditorFixesSweepTest {
         }
         if (changesNoResult(action.title())) {
             // what only the removed text used is unused now
+            // the documentation is checked only once no error is left, so its lints can appear only now
+            final boolean failed = before.own().stream().anyMatch(EditorServer.Message::error);
             assertThat(after.own().stream().filter(message -> !message.code().equals("XINI2801")
+                    && !(failed && message.code().equals("XINI0103"))
                     && count(after.own(), message) > count(before.own(), message))).as("new messages").isEmpty();
             if (!before.results().isEmpty()) {
                 // without the error in a removed function the file loads for the first time

@@ -56,6 +56,16 @@ class XiniLibraryTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"xini:units/module", "xini:units/length", "xini:checks/module", "xini:checks/rules"})
+    @DisplayName("finds the texts that go to declaration opens from an include of a module and from its names")
+    void findsIncludableModules(final String uri) {
+        final String text = XiniLibrary.text(uri);
+
+        assertNotNull(text);
+        assertTrue(text.contains("\n#module xini." + uri.substring("xini:".length(), uri.indexOf('/')) + "\n"), text);
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"xini:prelude/module", "xini:prelude/collections/list", "xini:prelude/core/any"})
     @DisplayName("finds the texts of the prelude by their paths")
     void findsPreludeTexts(final String uri) {

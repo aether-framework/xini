@@ -20,7 +20,10 @@ import de.splatgames.aether.nodes.diagnostic.Severity;
 import de.splatgames.aether.nodes.diagnostic.code.CodeDeclaration;
 import de.splatgames.aether.nodes.diagnostic.code.CodeSpace;
 import de.splatgames.aether.nodes.diagnostic.code.CodeSpec;
+import de.splatgames.aether.nodes.diagnostic.code.LintInfo;
+import de.splatgames.aether.nodes.diagnostic.code.LintLevel;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Declares syntax diagnostics for the documentation comments of configuration files.
@@ -50,7 +53,14 @@ public enum XiniDocSyntaxCodes implements CodeDeclaration {
      * Reports a documentation comment before several units on one line.
      */
     SHARED_DOC_LINE(CodeSpec.of("XINI0102", Severity.ERROR, "doc comment before several units on one line",
-            "a doc comment documents one member, and {name} shares its line"));
+            "a doc comment documents one member, and {name} shares its line")),
+
+    /**
+     * Warns about a doc comment in script code that documents nothing, which the documentation check reports.
+     */
+    DANGLING_SCRIPT_DOC(CodeSpec.of("XINI0103", Severity.WARNING, "doc comment in script code without a target",
+            "this doc comment in script code documents nothing"),
+            new LintInfo("dangling-doc-comment", LintLevel.WARN, null));
 
     /**
      * Immutable declaration metadata.
@@ -59,12 +69,29 @@ public enum XiniDocSyntaxCodes implements CodeDeclaration {
     private final CodeSpec spec;
 
     /**
-     * Stores one immutable declaration.
+     * Optional configurable lint policy.
+     */
+    @Nullable
+    private final LintInfo lint;
+
+    /**
+     * Stores one immutable declaration that is no lint.
      *
      * @param spec declaration metadata
      */
     XiniDocSyntaxCodes(@NotNull final CodeSpec spec) {
+        this(spec, null);
+    }
+
+    /**
+     * Stores one immutable declaration and its optional lint policy.
+     *
+     * @param spec declaration metadata
+     * @param lint lint policy, or {@code null} for a code that is no lint
+     */
+    XiniDocSyntaxCodes(@NotNull final CodeSpec spec, @Nullable final LintInfo lint) {
         this.spec = spec;
+        this.lint = lint;
     }
 
     /**
@@ -87,6 +114,17 @@ public enum XiniDocSyntaxCodes implements CodeDeclaration {
     @Override
     public CodeSpace space() {
         return XiniCodeSpace.SPACE;
+    }
+
+    /**
+     * Returns the lint policy where the code is a lint.
+     *
+     * @return lint metadata, or {@code null} for {@code XINI0100} to {@code XINI0102}
+     */
+    @Nullable
+    @Override
+    public LintInfo lint() {
+        return this.lint;
     }
 
     /**

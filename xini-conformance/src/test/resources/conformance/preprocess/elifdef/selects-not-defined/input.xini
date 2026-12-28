@@ -1,0 +1,8 @@
+#xini 1.1
+#ifdef PROD
+mode = prod
+#elifndef STAGING
+mode = local
+#else
+mode = staging
+#endif

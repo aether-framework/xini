@@ -237,6 +237,16 @@ public final class SnapshotView extends ReadView implements XiniSnapshot {
             }
 
             /**
+             * Reports whether a file of the load writes {@code secret}.
+             *
+             * @return whether a script that was not analysed may read a secret
+             */
+            @Override
+            public boolean writesSecret() {
+                return SnapshotView.this.state.writesSecret();
+            }
+
+            /**
              * Names what the script of a computed key takes from files, which a flattened file has to carry.
              *
              * @param entry computed entry of the files

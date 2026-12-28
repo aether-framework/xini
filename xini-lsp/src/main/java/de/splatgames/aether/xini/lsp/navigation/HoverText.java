@@ -172,6 +172,7 @@ final class HoverText {
             case UNDEF -> "removes a symbol, so that the lines below no longer see it";
             case INCLUDE -> "reads another file at this place";
             case MODULE -> "names this file, so that scripts can use what it makes public";
+            case FEATURE -> "asks for a feature of XINI that is not stable yet, for one release line";
         };
     }
 

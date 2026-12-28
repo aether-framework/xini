@@ -27,9 +27,12 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
@@ -195,6 +198,7 @@ public final class LibrarySources {
         final SequencedMap<String, String> result = new LinkedHashMap<>();
         folders.forEach((name, members) -> result.put(name + ".java", renderTexts(name, members)));
         result.put("LibraryPartIndex.java", renderIndex(parts));
+        result.put("LibraryPartHashes.java", renderHashes(parts));
         return Collections.unmodifiableSequencedMap(result);
     }
 
@@ -380,6 +384,67 @@ public final class LibrarySources {
                     }
                 }
                 """.formatted(GENERATED_MARK, constructor("LibraryPartIndex"), rows);
+    }
+
+    /**
+     * Renders the class that lists the SHA-256 hash of every part.
+     *
+     * @param parts parts in the order of the index
+     * @return the Java source
+     */
+    @NotNull
+    private static String renderHashes(@NotNull final List<LibraryPart> parts) {
+        final StringBuilder rows = new StringBuilder();
+        for (final LibraryPart part : parts) {
+            rows.append(rows.isEmpty() ? "" : ",\n").append(" ".repeat(16)).append("Map.entry(\"")
+                    .append(part.resource().canonical()).append("\",\n").append(" ".repeat(24)).append('"')
+                    .append(sha256(part.text())).append("\")");
+        }
+        return PREAMBLE + """
+                import org.jetbrains.annotations.NotNull;
+                import org.jetbrains.annotations.Unmodifiable;
+
+                import java.util.Map;
+
+                /**
+                 * Lists the SHA-256 hash of every part. %s
+                 *
+                 * @author Erik Pförtner
+                 * @since 0.2.0
+                 */
+                final class LibraryPartHashes {
+
+                %s
+                    /**
+                     * Returns the hash of every part by the identity of the part.
+                     *
+                     * @return the hashes, one for each part of {@link LibraryTexts#parts()}
+                     */
+                    @NotNull
+                    static @Unmodifiable Map<String, String> hashes() {
+                        // @formatter:off
+                        return Map.ofEntries(
+                %s);
+                        // @formatter:on
+                    }
+                }
+                """.formatted(GENERATED_MARK, constructor("LibraryPartHashes"), rows);
+    }
+
+    /**
+     * Computes the SHA-256 hash of the UTF-8 bytes of a text.
+     *
+     * @param text text to hash
+     * @return the hash in lower-case hexadecimal
+     */
+    @NotNull
+    private static String sha256(@NotNull final String text) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(text.getBytes(StandardCharsets.UTF_8)));
+        } catch (final NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException("every Java platform has SHA-256", impossible);
+        }
     }
 
     /**

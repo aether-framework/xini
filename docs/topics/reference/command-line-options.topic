@@ -225,7 +225,13 @@
                 <td><code>--omit-computed</code></td>
                 <td>None</td>
                 <td>Off</td>
-                <td>Leaves out keys whose value is a script; without it such a key fails its file with <a href="save-and-export-diagnostics.topic" anchor="XINI4100"><code>XINI4100</code></a>.</td>
+                <td>Leaves out keys whose value is a script; without it such a key fails its file with <a href="save-and-export-diagnostics.topic" anchor="XINI4100"><code>XINI4100</code></a>. The same as <code>--computed omit</code>; the two options are not given together.</td>
+            </tr>
+            <tr id="export-computed">
+                <td><code>--computed</code></td>
+                <td><code>evaluate</code>, <code>source</code> or <code>omit</code></td>
+                <td><code>evaluate</code></td>
+                <td>Chooses what happens to keys whose value is a script. The command line grants no script, so <code>evaluate</code> fails such a file with <a href="save-and-export-diagnostics.topic" anchor="XINI4100"><code>XINI4100</code></a> and <code>source</code> with one <a href="save-and-export-diagnostics.topic" anchor="XINI4102"><code>XINI4102</code></a> per key; <code>omit</code> leaves the keys out. <code>source</code> needs <code>--format xini</code>; with <code>--format json</code> the run ends before anything is written, reported as <code>XINI7111</code>.</td>
             </tr>
         </table>
         <note>The option <code>--output</code> deletes files: every run removes the outputs that earlier runs recorded

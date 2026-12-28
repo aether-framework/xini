@@ -1,0 +1,8 @@
+#xini 1
+#if true
+a = 1
+#elifdef DEBUG
+b = 2
+#elifndef DEBUG
+c = 3
+#endif

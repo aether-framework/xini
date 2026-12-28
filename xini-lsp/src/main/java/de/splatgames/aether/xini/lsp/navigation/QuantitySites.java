@@ -291,10 +291,11 @@ final class QuantitySites {
     @NotNull
     private static List<ResourceId> moduleFiles(@NotNull final XiniEditorLoad load, @NotNull final ResourceId viewer,
                                                 @NotNull final String module) {
-        if (ModuleName.check(module) != null) {
+        final ModuleName named = ModuleName.lookup(module);
+        if (named == null) {
             return List.of();
         }
-        return load.evaluator().get(XiniModelQueries.MODULE_TABLE, load.key()).filesOf(ModuleName.of(module)).stream()
+        return load.evaluator().get(XiniModelQueries.MODULE_TABLE, load.key()).filesOf(named).stream()
                 .filter(target -> load.graph().visibleFrom(viewer).contains(target))
                 .toList();
     }

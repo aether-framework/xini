@@ -32,7 +32,6 @@ import de.splatgames.aether.xini.internal.session.LoadRuntime;
 import de.splatgames.aether.xini.internal.session.LoadSession;
 import de.splatgames.aether.xini.internal.session.LoadSettings;
 import de.splatgames.aether.xini.internal.session.PreparedLoad;
-import de.splatgames.aether.xini.model.doc.DocumentationCheck;
 import de.splatgames.aether.xini.model.header.ScriptCeiling;
 import de.splatgames.aether.xini.model.header.ScriptMode;
 import de.splatgames.aether.xini.model.load.XiniSourceGraph;
@@ -99,7 +98,7 @@ public final class AuditSession {
     @NotNull
     @Blocking
     public static AuditOutcome audit(@NotNull final LoadSettings settings, @NotNull final LoadRoot root) {
-        return audit(settings, root, false);
+        return audit(settings, root, DocumentationRun.OFF);
     }
 
     /**
@@ -110,14 +109,14 @@ public final class AuditSession {
      *
      * @param settings immutable loader settings
      * @param root root to audit
-     * @param documentation whether to check the documentation of the files
+     * @param documentation whether and how to check the documentation of the files
      * @return the report, the snapshot and the shown diagnostics of the audit
      * @throws NullPointerException if an argument is {@code null}
      */
     @NotNull
     @Blocking
     public static AuditOutcome audit(@NotNull final LoadSettings settings, @NotNull final LoadRoot root,
-                                     final boolean documentation) {
+                                     @NotNull final DocumentationRun documentation) {
         Objects.requireNonNull(settings, "settings");
         Objects.requireNonNull(root, "root");
         final Cancellation cancellation = Cancellation.NONE;
@@ -156,22 +155,23 @@ public final class AuditSession {
      * Adds the findings of the documentation check to the findings of a load that hold no error.
      *
      * @param found findings of the load
-     * @param documentation whether to check the documentation
+     * @param documentation whether and how to check the documentation
      * @param evaluator the evaluator of the load
      * @param key key of the load
      * @param cancellation cancellation signal
      * @return the findings, followed by those of the documentation check
      */
     @NotNull
-    private static List<Diagnostic> documented(@NotNull final List<Diagnostic> found, final boolean documentation,
+    private static List<Diagnostic> documented(@NotNull final List<Diagnostic> found,
+                                               @NotNull final DocumentationRun documentation,
                                                @NotNull final QueryEvaluator evaluator, @NotNull final LoadKey key,
                                                @NotNull final Cancellation cancellation) {
-        if (!documentation || found.stream().anyMatch(diagnostic -> diagnostic.severity() == Severity.ERROR)) {
+        if (!documentation.enabled()
+                || found.stream().anyMatch(diagnostic -> diagnostic.severity() == Severity.ERROR)) {
             return found;
         }
         final List<Diagnostic> result = new ArrayList<>(found);
-        result.addAll(DocumentationCheck.check(evaluator.get(XiniModelQueries.SOURCE_GRAPH, key),
-                evaluator.get(XiniModelQueries.SNAPSHOT, key), cancellation));
+        result.addAll(documentation.check(evaluator, key, cancellation));
         return result;
     }
 
@@ -185,7 +185,7 @@ public final class AuditSession {
      * @param settings immutable loader settings
      * @param evaluator the evaluator that ran the analysis
      * @param analysisKey key of the analysis load
-     * @param documentation whether to check the documentation
+     * @param documentation whether and how to check the documentation
      * @param cancellation cancellation signal
      * @return the findings of the analysis load, projected for display
      */
@@ -193,7 +193,7 @@ public final class AuditSession {
     private static List<ShownDiagnostic> analysisShown(@NotNull final LoadSettings settings,
                                                        @NotNull final QueryEvaluator evaluator,
                                                        @NotNull final LoadKey analysisKey,
-                                                       final boolean documentation,
+                                                       @NotNull final DocumentationRun documentation,
                                                        @NotNull final Cancellation cancellation) {
         final List<Diagnostic> findings = new ArrayList<>();
         for (final Diagnostic diagnostic : evaluator.accumulated(XiniScriptQueries.AUDIT, analysisKey,
@@ -216,7 +216,7 @@ public final class AuditSession {
      * @param diagnostic analysis diagnostic
      * @return {@code true} for {@code XINI2610} to {@code XINI2613}
      */
-    private static boolean grantFinding(@NotNull final Diagnostic diagnostic) {
+    static boolean grantFinding(@NotNull final Diagnostic diagnostic) {
         final DiagnosticCode code = diagnostic.code();
         return code == XiniScriptCodes.WRITE_NOT_GRANTED
                 || code == XiniScriptCodes.HOST_FUNCTION_NOT_REGISTERED

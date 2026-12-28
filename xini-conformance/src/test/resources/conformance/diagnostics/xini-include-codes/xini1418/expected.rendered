@@ -1,0 +1,7 @@
+error[XINI1418]: unknown standard library module `xini:unit`
+ --> mem:/input.xini:2:10
+  |
+2 | #include 'xini:unit'
+  |          ^^^^^^^^^^^
+  |
+  | = help: did you mean `xini:units`?

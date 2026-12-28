@@ -100,8 +100,8 @@ public final class XiniSyntaxProvider implements SyntaxProvider {
     public XiniSyntaxProvider(@NotNull final XiniParseOptions options, final boolean reportDiagnostics) {
         final XiniParseOptions checked = Objects.requireNonNull(options, "options");
         this.ini = XiniLanguage.of(XiniLevel.INI, checked);
-        this.xini = XiniLanguage.of(XiniLevel.XINI, checked.withDocComments(false));
-        this.xiniDocs = XiniLanguage.of(XiniLevel.XINI, checked.withDocComments(true));
+        this.xini = XiniLanguage.of(XiniLevel.XINI, checked.withDocComments(false).withVersionMinor(0));
+        this.xiniDocs = XiniLanguage.of(XiniLevel.XINI, checked.withDocComments(true).withVersionMinor(1));
         this.reportDiagnostics = reportDiagnostics;
     }
 

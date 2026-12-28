@@ -34,11 +34,14 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Objects;
+
 /**
  * Narrows the mark of an error that a script raised while it ran.
  *
  * <p>The place of such an error is the whole expression that failed. Where it goes over several lines, the mark is
- * moved to the one part of it that stands for it, as the marks of the errors of a check of the scripts lie. In a load
+ * moved to the one part of it that stands for it, as the marks of the errors of a check of the scripts lie. Where only
+ * what stands in front of the expression goes over lines, the mark is moved to the expression. In a load
  * whose marks keep their start the place stays as it is.
  *
  * @author Erik Pf\u00f6rtner
@@ -71,10 +74,36 @@ public final class RuntimeMarks {
             return diagnostic;
         }
         final SyntaxNode node = expression(queries, load, span);
-        if (node == null || !TypeChecker.spansLines(node)) {
+        if (node == null) {
             return diagnostic;
         }
-        return MissingPieces.moved(diagnostic, span, TypeChecker.mark(node));
+        if (TypeChecker.spansLines(node)) {
+            return MissingPieces.moved(diagnostic, span, TypeChecker.mark(node));
+        }
+        return startsOnAnEarlierLine(node, span)
+                ? MissingPieces.moved(diagnostic, span, node.span())
+                : diagnostic;
+    }
+
+    /**
+     * Reports whether a line ends between the start of a span and the expression that stands at its end, as it does
+     * where the {@code =} of a check and its expression are written on different lines.
+     *
+     * @param node the expression
+     * @param span the span of the error, which ends where the expression does or is its span
+     * @return {@code true} if a line ends in front of the expression
+     */
+    private static boolean startsOnAnEarlierLine(@NotNull final SyntaxNode node, @NotNull final Span span) {
+        if (node.span().start() <= span.start()) {
+            return false;
+        }
+        SyntaxNode outer = node;
+        while (outer.span().start() > span.start()) {
+            outer = Objects.requireNonNull(outer.parent(), "parent");
+        }
+        final int from = span.start() - outer.span().start();
+        final int to = node.span().start() - outer.span().start();
+        return TypeChecker.spansLines(outer.text().substring(from, to));
     }
 
     /**

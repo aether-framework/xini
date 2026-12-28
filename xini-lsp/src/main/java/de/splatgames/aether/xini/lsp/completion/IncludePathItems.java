@@ -27,8 +27,10 @@ import de.splatgames.aether.nodes.ide.completion.CompletionList;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.xini.lsp.navigation.IncludingFiles;
+import de.splatgames.aether.xini.model.library.LibraryModules;
 import de.splatgames.aether.xini.model.load.IncludePathCheck;
 import de.splatgames.aether.xini.model.load.XiniResolvers;
+import de.splatgames.aether.xini.syntax.XiniLanguage;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.directive.IncludeDirectiveView;
 import org.jetbrains.annotations.NotNull;
@@ -250,16 +252,63 @@ final class IncludePathItems {
                                    @NotNull final CaretContext.IncludePath caret,
                                    @NotNull final Disk disk,
                                    @NotNull final LongSupplier clock) {
+        final List<CompletionItem> modules = modules(context, offset, caret);
+        final boolean prefixed = context.text().asString().substring(caret.word().start(), offset).indexOf(':') >= 0;
+        if (prefixed) {
+            return CompletionList.of(caret.word(), modules);
+        }
         final Path document = context.path().resource().toPath();
         final Path base = document == null ? null : document.getParent();
         if (base == null) {
-            return CompletionList.of(caret.word(), List.of());
+            return CompletionList.of(caret.word(), modules);
         }
         final int end = caret.word().end();
         final boolean inside = end < context.text().length() && context.text().charAt(end) == '/';
         final TextRange range = inside ? TextRange.of(caret.word().start(), end + 1) : caret.word();
         final IncludePathItems search = new IncludePathItems(context, offset, caret, disk, clock, document, base);
-        return search.listed(range, !inside);
+        final CompletionList listed = search.listed(range, !inside);
+        if (inside || modules.isEmpty()) {
+            return listed;
+        }
+        final List<CompletionItem> items = new ArrayList<>(listed.items());
+        items.addAll(modules);
+        return CompletionList.of(listed.range(), items).withIncomplete(listed.isIncomplete());
+    }
+
+    /**
+     * Lists the modules of the standard library that an include reaches with the prefix {@code xini:}.
+     *
+     * <p>They are offered only where a module may stand: at language version 1.1 and later, at the start of the path,
+     * and while what is typed can still become the prefix or already begins with it. A module that another include
+     * directive of the file names already is left out.
+     *
+     * @param context the context of the request
+     * @param offset the caret
+     * @param caret what stands around the caret
+     * @return the items, in the order of the module names
+     */
+    @NotNull
+    private static List<CompletionItem> modules(@NotNull final FeatureContext context, final int offset,
+                                                @NotNull final CaretContext.IncludePath caret) {
+        if (!caret.directory().isEmpty()
+                || !LibraryModules.isAvailable(XiniLanguage.detectLevel(context.text(), null, context.text().name()))) {
+            return List.of();
+        }
+        final String prefix = LibraryModules.SCHEME + ':';
+        final String typed = context.text().asString().substring(caret.word().start(), offset);
+        if (!prefix.startsWith(typed) && !typed.startsWith(prefix)) {
+            return List.of();
+        }
+        final Set<String> included = new HashSet<>(otherIncludes(context, offset));
+        final List<CompletionItem> items = new ArrayList<>();
+        for (final String module : LibraryModules.includable()) {
+            if (included.contains(prefix + module)) {
+                continue;
+            }
+            items.add(CompletionItem.of(prefix + module, CompletionKind.MODULE)
+                    .withDetail("standard library module xini." + module));
+        }
+        return items;
     }
 
     /**
@@ -626,19 +675,9 @@ final class IncludePathItems {
     @NotNull
     private Set<Path> included(@NotNull final FeatureContext context, final int offset) {
         final Set<Path> included = new HashSet<>();
-        final SyntaxNode header = context.syntax().tree().root().child(XiniKind.HEADER.kind());
-        if (header == null) {
-            return included;
-        }
-        for (final SyntaxNode node : header.descendants()) {
-            context.cancellation().checkCancelled();
-            if (!node.kind().equals(XiniKind.INCLUDE_DIRECTIVE.kind())
-                    || node.range().start() <= offset && offset <= node.range().end()) {
-                continue;
-            }
-            final String path = IncludingFiles.writtenPath(new IncludeDirectiveView(node));
+        for (final String path : otherIncludes(context, offset)) {
             try {
-                final Path target = path == null ? null : this.target(path);
+                final Path target = this.target(path);
                 if (target != null) {
                     included.add(target);
                 }
@@ -647,6 +686,34 @@ final class IncludePathItems {
             }
         }
         return included;
+    }
+
+    /**
+     * Returns the paths that the other include directives of the header write.
+     *
+     * @param context the context of the request
+     * @param offset the caret, whose own directive is left out
+     * @return the paths in the order of the directives
+     */
+    @NotNull
+    private static List<String> otherIncludes(@NotNull final FeatureContext context, final int offset) {
+        final List<String> written = new ArrayList<>();
+        final SyntaxNode header = context.syntax().tree().root().child(XiniKind.HEADER.kind());
+        if (header == null) {
+            return written;
+        }
+        for (final SyntaxNode node : header.descendants()) {
+            context.cancellation().checkCancelled();
+            if (!node.kind().equals(XiniKind.INCLUDE_DIRECTIVE.kind())
+                    || node.range().start() <= offset && offset <= node.range().end()) {
+                continue;
+            }
+            final String path = IncludingFiles.writtenPath(new IncludeDirectiveView(node));
+            if (path != null) {
+                written.add(path);
+            }
+        }
+        return written;
     }
 
     /**

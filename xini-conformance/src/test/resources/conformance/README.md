@@ -10,7 +10,7 @@ each input with all three; see [Loader profiles](#loader-profiles).
 
 The top-level groups, in runner order, are `ini-1`, `profile-windows`, `profile-configparser`, `profile-matrix`,
 `level`, `migrate`, `core`, `header`, `include`, `safety`, `named`, `override`, `preprocess`, `script`, `prelude`,
-`security`, `limits`, `diagnostics`, `save`, `export`, and `tooling`. A populated group always has a runner.
+`security`, `limits`, `diagnostics`, `save`, `export`, `tooling`, and `lifecycle`. A populated group always has a runner.
 
 The `ini-1/ok` axes are `comments`, `delimiter`, `quoting`, `global-keys`, `duplicate-keys`, `empty-sections`,
 `section-names`, `byte-order-mark`, `line-endings`, `end-of-file-character`, `empty-values`, `blank-characters`,
@@ -150,8 +150,9 @@ difference is reported too. Diagnostics are XINI's own and are not compared.
 - `access` is an optional non-empty array of at most 64 typed reads for `diagnostics/` cases, each `{"get": "<kind>",
   "path": "<dotted path>"}` with the typed getter `bool`, `double`, `duration`, `int`, `list`, `long`, `size`,
   `string` or `enum` (as `TimeUnit`), `lenient-int` for the lenient view, `function` to look up a function, `call` to
-  call it without arguments, `snapshot-call` to call it on a snapshot, or `script-text` for a computed key's source. A
-  `host` with grants loads through a script policy whose granted host functions fail when called.
+  call it without arguments, `snapshot-call` to call it on a snapshot, `changed-call` to take a handle, reload the
+  configuration with the root replaced by the case's `changed.xini` and call the handle without arguments, or
+  `script-text` for a computed key's source. A `host` with grants loads through a script policy whose granted host functions fail when called.
 - `cli` is an optional non-empty array of at most 64 command-line arguments for `diagnostics/` cases.
 
 Available snapshot kinds depend on the runner. Reference-profile byte cases use `model` and `diagnostics` for ok cases
@@ -408,14 +409,18 @@ yet kept.
 ## Export
 
 Cases below `export/<case>/` export the loaded case with the manifest `export` options: kind `json` as JSON, kind
-`flat` as flattened XINI. A refused export is one line `refused <code>` per diagnostic. Every case also requires that
+`flat` as flattened XINI. A refused export is one line `refused <code>` per diagnostic. Kind `tree` writes one line
+`<key> = <value>` per top-level entry of `toTree` under the manifest's `computed` option, `evaluate` when it is absent;
+kind `values` writes one line `<key> = <value>` per listed key with the display text of its value, or
+`<key> refused <code>` when reading it fails. Every case also requires that, unless `computed` is `source`,
 the JSON parses, and that the flattened text written with the case's own export options, secrets revealed and computed
 keys omitted loads to the same paths, types, values and kept modifiers. A case holding the secret marker must show no window of it in either format
 under `redact` and `omit`, and must show it under `reveal`. Unless `computed` is `omit` or `source`, the flattened text
 with computed keys evaluated must also reload every computed key that is not secret as the value it evaluates to. An
 export case may name a `host`, and only its `ceiling`, which the load grants to every file.
 
-The directory-form files `expected.json` and `expected.flat` are snapshot kinds of export cases; the rule that a kind is
+The directory-form files `expected.json`, `expected.flat`, `expected.tree` and `expected.values` are snapshot kinds
+of export cases; the rule that a kind is
 never `json` concerns golden directories only.
 
 ## Migrate

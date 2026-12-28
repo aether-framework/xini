@@ -347,7 +347,7 @@ public final class AccessFailures {
             case NOT_REPRESENTABLE, NOT_LENIENT, ENUM_CONSTANT_UNKNOWN -> Diagnostic.builder(fault.code(),
                     fault.code().message(Arg.code("key", display), Arg.type("expected", expected)));
             case KEY_MISSING, SCRIPT_DENIED, NOT_A_FUNCTION, CALL_ARGUMENTS, NOT_COMPUTED, WRITE_NOT_ALLOWED,
-                 REPORT_LIMIT_REACHED, INTERNAL_ERROR ->
+                 REPORT_LIMIT_REACHED, INTERNAL_ERROR, SIGNATURE_CHANGED ->
                     throw new IllegalArgumentException("not a type fault: " + fault.code());
         };
         final Diagnostic.Builder positioned;
@@ -433,6 +433,31 @@ public final class AccessFailures {
         Objects.requireNonNull(path, "path");
         final Diagnostic diagnostic = Diagnostic.builder(XiniAccessCodes.NOT_A_FUNCTION,
                 XiniAccessCodes.NOT_A_FUNCTION.message(Arg.code("path", Bounded.head(path.toString())))).build();
+        return Failure.of(DiagnosticList.of(List.of(diagnostic)), state.plan());
+    }
+
+    /**
+     * Builds the failure for a call through a handle whose function now has another signature.
+     *
+     * @param state published state
+     * @param path absolute path of the function
+     * @param before the signature the handle was made for, as declaration-like text without names or values
+     * @param now the signature the function has now, in the same form
+     * @return a new failure with {@code XINI5013}
+     * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    public static Failure signatureChanged(@NotNull final PublishedState state, @NotNull final XiniPath path,
+                                           @NotNull final String before, @NotNull final String now) {
+        Objects.requireNonNull(state, "state");
+        Objects.requireNonNull(path, "path");
+        Objects.requireNonNull(before, "before");
+        Objects.requireNonNull(now, "now");
+        final Diagnostic diagnostic = Diagnostic.builder(XiniAccessCodes.SIGNATURE_CHANGED,
+                XiniAccessCodes.SIGNATURE_CHANGED.message(Arg.code("path", Bounded.head(path.toString())),
+                        Arg.code("old", Bounded.head(before)), Arg.code("new", Bounded.head(now))))
+                .help("get a current handle with `renew()` or `function(path)`").build();
         return Failure.of(DiagnosticList.of(List.of(diagnostic)), state.plan());
     }
 
@@ -964,12 +989,12 @@ public final class AccessFailures {
      * Formats a no-argument listing operation for its view.
      *
      * @param base absolute path of the view
-     * @param operation operation name
+     * @param operation operation name, followed by its argument in parentheses when the listing has one
      * @return bounded value-free note text
      */
     @NotNull
     private static String readByListing(@NotNull final XiniPath base, @NotNull final String operation) {
-        return "read by " + operation + "()" + sectionSuffix(base);
+        return "read by " + operation + (operation.endsWith(")") ? "" : "()") + sectionSuffix(base);
     }
 
     /**

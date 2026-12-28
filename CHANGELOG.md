@@ -264,6 +264,14 @@ change what is marked experimental; each such change is listed here with the ste
 
 📝 **Language**
 
+- A file can ask for an unfinished language feature in its header with `#feature preview <name> for <release line>`
+  or `#feature experimental <name> for <release line>`, such as `#feature preview units.nautical for 0.3`. The line
+  names the release line it was written for, so a file meets no silent change when XINI moves on: another line is
+  `XINI0224`, an unknown name `XINI0223` with a close name as help, and a line that does not have the four words names
+  what is missing (`XINI0220`). A feature line stands in the header, outside conditional groups, once per name, and at
+  most 32 times. This release ships no unfinished feature yet, so every request names an unknown feature for now.
+  `#preview` stays reserved and its help shows the `#feature` line; in a file with `#xini 1.1`, a comment line
+  `#experimental ...` warns that `#feature` was meant (`XINI0230`).
 - A module can have several files. Its `module.xini` names the module with `#module` and lists its other files
   with `#include`; each of them says the same `#module` line. The files of a module see each other's names without
   `pub`, and every file of it offers its `pub` items to other files as `m::name`: functions, constants, types, enums,
@@ -282,7 +290,20 @@ change what is marked experimental; each such change is listed here with the ste
   wrong place (`XINI0124`), an example that does not begin with `#xini` (`XINI0125`), a link such as `[server.prot]`
   that names no key, section or module (`XINI0120`) or names more than one (`XINI0121`), and documentation beyond its
   limits (`XINI0126`). Documentation that repeats the value of a `secret` key is the error `XINI0127`. Links to script
-  items are not checked yet, and examples are not loaded yet.
+  items are not resolved yet.
+- The documentation check loads the examples in doc comments, as files beside the documented one that run nothing, at
+  most 1,024 per check and no further one once they have read 16 MiB. An example that does not load is `XINI0125` with
+  its errors listed as help lines, secret values masked, and so is one marked `fails=XINInnnn` that loads or fails with
+  another code.
+- A `pub` member whose doc links to a member of the same file that is not `pub` gets `XINI0122`, and a `///` line of
+  script code that documents nothing, or a `//!` line in script code, gets `XINI0103`.
+- `-W`, `-A`, `-D` and `-F` of `xini check` now set the levels of the documentation lints: `xini check -W missing-docs`
+  reports a module without a file doc and every `pub` script member without a doc comment (`XINI0128`). A host sets
+  the levels with the new `XiniLoader.Builder.lint(name, level)` and `XiniLintLevel`. `FORBID`, like `-F`, is an
+  error that no later level lowers. Later releases may add levels and feature stages: a `switch` over
+  `XiniLintLevel`, `XiniFeatureStage` or `FeatureStage.Stage` keeps a `default` branch.
+- The language server and the IntelliJ plugin show the findings of the documentation check while you type, as the
+  editor shows broken Javadoc in Java, and offer the quick fix "Change to `server.port`" on a link with a typo.
 - The formatter indents documentation lines like the line they describe. When an edit through the Java API removes a key, its
   `///` lines go with it, whatever the comment policy says. The formatter leaves a unit list with a misplaced `///` line
   as it is.
@@ -294,8 +315,22 @@ change what is marked experimental; each such change is listed here with the ste
 - The standard library has two modules written in XINI: `xini:units` with the quantity types `Length`, `Mass`,
   `DataRate`, `ByteRate` and `Ratio`, and `xini:checks` with the functions `unprivileged`, `distinct_ports`,
   `ordered` and `non_empty` for `check` entries. Their numbers are `int`, so a key of another integer type is passed
-  as `self.port.to<int>()`. Every type, unit and function is documented. A file cannot include
-  them yet: `#include 'xini:units'` stays the error `XINI1417` until library includes arrive.
+  as `self.port.to<int>()`. Every type, unit and function is documented. A file at `#xini 1.1`
+  includes them with `#include 'xini:units'` and `#include 'xini:checks'`. They come from the XINI jar and never
+  from a file or the class path, and the audit lists them with their identity and no path. The scripts of
+  `xini:checks` run under the same rules as those of any file: its own `#scripts allow`, capped by the host. A file
+  at `#xini 1` gets `XINI1417` with the hint that the library needs `#xini 1.1`. An unknown module is `XINI1418`
+  with "did you mean", an unknown prefix such as `acme:` is `XINI1419`, a malformed request such as `XINI:units` or
+  a part such as `xini:units/length` is `XINI1420`, also under `#include?`. Including `xini:prelude` or another
+  module that every file sees is the warning `XINI1422` (`-A prelude-include`). A module whose text no longer
+  matches the hash compiled beside it fails with `XINI1421`: the XINI jar is damaged. The two modules count toward no
+  load limit on files or bytes, and a host can lower the mode of one with `scriptsForModule("xini.checks", …)`.
+- Files with `#xini 1.1` can write `#elifdef NAME` and `#elifndef NAME`. They mean exactly `#elif defined(NAME)` and
+  `#elif !defined(NAME)`, and a name that is not a symbol name is the same error as after `#ifdef`. In a `#xini 1` file
+  they stay reserved: `XINI0221`, whose help now also says "or declare `#xini 1.1`". In a branch that is not active
+  it is only the warning `XINI1716` and the file loads; the lines behind it then belong to the branch before it, so
+  raising the marker of such a file to `1.1` changes which of its lines are active. Editors fold, grey out and
+  navigate their branches like those of `#elif`, and completion offers them in `#xini 1.1` files.
 
 📜 **Scripts**
 
@@ -378,6 +413,10 @@ change what is marked experimental; each such change is listed here with the ste
   
 ☕ **The Java API**
 
+- Experimental API: `OriginKind.LIBRARY` marks a module of the standard library, which is never a write target, and
+  `IncludeEdgeInfo.Failure.LIBRARY_DAMAGED` an include that failed the integrity check, with
+  `UNKNOWN_LIBRARY_MODULE`, `MALFORMED_LIBRARY_REQUEST` and `UNKNOWN_PREFIX` for a refused prefixed include in an
+  audit. All break an exhaustive `switch` over their enum; add a case for each.
 - `get(path, new XiniTypeToken<List<List<Integer>>>() {})` and `find` read nested lists and maps, with an outer
   `Optional` for a key that may be absent. A mismatch names the element, such as `matrix[1][0]`, and a type that cannot
   be read, such as a wildcard, is refused when the token is made. Records bind nested `List` and `Map` components too.
@@ -391,6 +430,25 @@ change what is marked experimental; each such change is listed here with the ste
 - `Xini.loader().strictStrings()` makes `getString` and `findString` refuse a key declared with another type than
   `string`, such as `port: int`, with `XINI5001`. Undeclared text and `lenient().getString` are read as before. It is
   off unless you switch it on.
+- Inside `edit`, `tx.function("pool.resize")` calls a `mut fn` as part of the edit: its writes are visible to the rest
+  of the callback, the checks run once when the edit commits, and everything is published as one change of cause
+  `EDIT`, or nothing on `rollback()`. A call that fails leaves the transaction as it was, and the callback can go on.
+  A function of the host cannot change the transaction or call through it while such a call runs.
+- A function handle tells with `isCurrent()` whether the function at its path still has the signature it was made
+  for, and `renew()` gives a handle with the current one.
+- `toMap(XiniExport.Computed)` and `toTree(XiniExport.Computed)` list a configuration without running its scripts:
+  `OMIT` leaves computed keys out in every script mode, `SOURCE` shows each as its script, `${ ... }`, under script
+  mode `text` or `allow`, and `EVALUATE` is `toMap()` and `toTree()`. A `secret` computed key stays `***` in all
+  three.
+- Source listings mask computed keys that read a secret. Under script mode `text` no script is analysed, so once a
+  load declares anything `secret`, `SOURCE` shows every computed key of such a file as `***`. The flattened export
+  with `Computed.SOURCE` does the same, as its `Secrets` option says.
+- `xini export --computed evaluate|source|omit` chooses what happens to computed keys. The command line runs no script,
+  so `source` reports `XINI4102` for each computed key, and with `--format json` it is refused with `XINI7111` before
+  anything is written. `--computed omit` is `--omit-computed`.
+- Not in this release: a flattened export does not carry functions, constants, structs or enums, so a key whose
+  script names one is refused with `XINI4106`; the conformance cases for reloading such exports and for library
+  presets in an export are not there yet either.
 
 ### 🐛 Fixed
 
@@ -445,6 +503,23 @@ change what is marked experimental; each such change is listed here with the ste
   with the last release, 0.1.1, and fails on a binary or source incompatible change of API that is not marked
   experimental or internal. Code that uses only stable API of 0.1.1 compiles and links against 0.2.0 unchanged.
 - A minor release can add permitted subtypes to `XiniValue`, so a `switch` over a value needs a `default` branch.
+- A `#feature` line in a conditional group that is not active was the warning `XINI1716` and is now an error,
+  `XINI0211` in the header and `XINI0210` behind it, as a `#scripts` line is. Remove the line or move it into the
+  header, outside the group.
+- A call through a function handle whose function changed its parameter or result types fails with the new code
+  `XINI5013`, which names both signatures, instead of `XINI5005` "is not a function". Code that catches
+  `XiniTypeException` keeps working; code that compares the code needs `XINI5013`. A changed body or a renamed
+  parameter keeps the handle working.
+- A failure of a call through a transaction's handle, of a pure `fn` too, that leaves the callback is now returned by
+  `tryEdit` as its result instead of being thrown.
+- A function of the host that calls a function while its own thread evaluates the configuration gets
+  `IllegalStateException` instead of the internal error `XINI5011`.
+- A handle of the configuration that calls a `mut fn` inside `edit` is still refused with `IllegalStateException`; the
+  message now names `tx.function(path)`. A `mut fn` called through the transaction's handle, refused before, now runs.
+- `toString()` of a `XiniValue` is the value as it would stand in a file: `50`, `"a"`, `[1, 2]`, `{a = 1}`, `5s`,
+  `64MiB`, cut after 256 characters, where it used to be a description such as `Int[int 50]`. A secret is still `***`,
+  and a script shows its length and place, `${ <23 characters at a.xini:6:12> }`, never its
+  source. Code that parsed the old form has to read the value through `text()` or its accessors instead.
 - The messages you meet most often name your mistake in plain words, in the editors and on the command line:
   "`cuont` is not defined", "`8080` is a string, but `port` needs `int`", "variable `x` is never used", "`x` cannot be
   changed: it is declared without `mut`", "missing `:` or `=` before the key". No code changed. Code that compares
@@ -500,6 +575,10 @@ change what is marked experimental; each such change is listed here with the ste
 - An attribute written `#[...]` or `#![...]` inside a script is reported as a reserved attribute (`XINI0052`) over the
   whole attribute, like outside a script, and no longer as a number sign (`XINI2004`). The item behind it is read
   normally, so no follow-up errors appear. A single `#` in a script is still `XINI2004`.
+- In a `#xini 1.1` file the script words `priv`, `crate` and `static` are no longer "reserved for a later version"
+  (`XINI2105`) but `XINI2106`, with a help that says what to write instead: items are private unless marked `pub`,
+  a named file is the unit instead of a crate, and `const` declares a constant. In a `#xini 1` file they stay
+  `XINI2105`.
 
 ## [0.1.1] - 2026-12-22
 

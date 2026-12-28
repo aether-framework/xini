@@ -604,7 +604,7 @@ final class DocReferences {
     @Nullable
     private Site type(@NotNull final String name, @NotNull final Span span, final boolean owner) {
         final String builtIn = owner ? PreludeNames.typeBeforeModule(this.scopes, this.file, name,
-                ModuleName.check(name) == null ? ModuleName.of(name) : null)
+                ModuleName.lookup(name))
                 : PreludeNames.typeOf(this.scopes, this.file, name);
         final BuiltinDeclaration declaration = builtIn == null ? null
                 : BuiltinSignatures.standard().typeDeclaration(builtIn);
@@ -746,12 +746,13 @@ final class DocReferences {
                     ? BuiltinSignatures.standard().typeDeclaration(name) : null;
             return type == null ? this.value(name, span) : new Site.BuiltInType(type, false, span, this.file);
         }
-        if (ModuleName.check(module) != null) {
+        final ModuleName named = ModuleName.lookup(module);
+        if (named == null) {
             return null;
         }
         for (final XiniNamespace namespace : List.of(XiniNamespace.TYPE, XiniNamespace.VALUE)) {
             final XiniSymbol.Item item = this.scopes.resolveQualifiedWithoutSuggestions(this.file,
-                    ModuleName.of(module), name, namespace).item();
+                    named, name, namespace).item();
             if (item != null) {
                 return this.use(item, null, span);
             }
@@ -851,7 +852,8 @@ final class DocReferences {
      */
     @NotNull
     private @Unmodifiable List<Site> module(@NotNull final String name, final int start) {
-        return ModuleName.check(name) != null || this.scopes.module(this.file, ModuleName.of(name)) == null
+        final ModuleName named = ModuleName.lookup(name);
+        return named == null || this.scopes.module(this.file, named) == null
                 ? List.of() : this.moduleParts(name, start);
     }
 
@@ -864,8 +866,8 @@ final class DocReferences {
      */
     @NotNull
     private @Unmodifiable List<Site> moduleParts(@NotNull final String module, final int start) {
-        final ResourceId target = ModuleName.check(module) != null ? null
-                : this.scopes.module(this.file, ModuleName.of(module));
+        final ModuleName named = ModuleName.lookup(module);
+        final ResourceId target = named == null ? null : this.scopes.module(this.file, named);
         final List<Site> parts = new ArrayList<>();
         int from = 0;
         while (from <= module.length()) {

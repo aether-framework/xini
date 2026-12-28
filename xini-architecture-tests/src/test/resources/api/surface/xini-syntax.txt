@@ -112,10 +112,12 @@ experimental public final class de.splatgames.aether.xini.syntax.XiniParseOption
     public method profile(): de.splatgames.aether.xini.syntax.profile.XiniProfile
     public method scriptStructure(): ScriptStructure
     public method toString(): java.lang.String
+    public method versionMinor(): int
     public method withDocComments(boolean): XiniParseOptions
     public method withLimits(SyntaxLimits): XiniParseOptions
     public method withProfile(de.splatgames.aether.xini.syntax.profile.XiniProfile): XiniParseOptions
     public method withScriptStructure(ScriptStructure): XiniParseOptions
+    public method withVersionMinor(int): XiniParseOptions
 
 stable public final class de.splatgames.aether.xini.syntax.diagnostic.XiniCodeSpace
     public static final field SPACE: de.splatgames.aether.nodes.diagnostic.code.CodeSpace
@@ -129,6 +131,13 @@ stable public enum de.splatgames.aether.xini.syntax.diagnostic.XiniDirectiveCode
     constant DIRECTIVE_NEAR_MISS
     constant UNKNOWN_SCRIPT_MODE
     constant NOT_A_XINI_DIRECTIVE
+    constant UNKNOWN_FEATURE
+    constant OTHER_RELEASE_LINE
+    constant WRONG_FEATURE_STAGE
+    constant RETIRED_FEATURE
+    constant STABLE_FEATURE
+    constant FEATURE_NOT_ENABLED
+    constant TOO_MANY_FEATURES
     public method lint(): @Nullable de.splatgames.aether.nodes.diagnostic.code.LintInfo
     public method space(): de.splatgames.aether.nodes.diagnostic.code.CodeSpace
     public method spec(): de.splatgames.aether.nodes.diagnostic.code.CodeSpec
@@ -140,6 +149,8 @@ stable public enum de.splatgames.aether.xini.syntax.diagnostic.XiniDocSyntaxCode
     constant DANGLING_DOC
     constant FILE_DOC_OUTSIDE_HEADER
     constant SHARED_DOC_LINE
+    constant DANGLING_SCRIPT_DOC
+    public method lint(): @Nullable de.splatgames.aether.nodes.diagnostic.code.LintInfo
     public method space(): de.splatgames.aether.nodes.diagnostic.code.CodeSpace
     public method spec(): de.splatgames.aether.nodes.diagnostic.code.CodeSpec
     public method toString(): java.lang.String
@@ -240,7 +251,6 @@ stable public enum de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes i
     constant MISSING_MARKER
     constant MARKER_REQUIRED
     constant FORCED_INI_LEVEL
-    constant NEEDS_VERSION
     constant MALFORMED_INPUT
     constant CONTROL_CHARACTER
     constant EOF_CHARACTER
@@ -259,6 +269,8 @@ stable public enum de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes i
     constant RESERVED_ANNOTATION
     constant RESERVED_APPEND
     constant RESERVED_ATTRIBUTE
+    constant NEEDS_VERSION
+    constant DEPRECATED_FEATURE
     public method lint(): @Nullable de.splatgames.aether.nodes.diagnostic.code.LintInfo
     public method space(): de.splatgames.aether.nodes.diagnostic.code.CodeSpace
     public method spec(): de.splatgames.aether.nodes.diagnostic.code.CodeSpec
@@ -483,6 +495,7 @@ experimental public enum de.splatgames.aether.xini.syntax.kind.XiniKind implemen
     constant MODULE_DIRECTIVE
     constant INCLUDE_DIRECTIVE
     constant SCRIPTS_DIRECTIVE
+    constant FEATURE_DIRECTIVE
     constant DEFINE_DIRECTIVE
     constant UNDEF_DIRECTIVE
     constant ERROR_DIRECTIVE
@@ -818,14 +831,88 @@ experimental public record de.splatgames.aether.xini.syntax.lex.XiniMode$Value i
     public final method hashCode(): int
     public final method toString(): java.lang.String
 
+stable public annotation de.splatgames.aether.xini.syntax.lifecycle.FeatureStage
+    public method feature(): java.lang.String
+    public method replacement(): java.lang.String default ""
+    public method since(): java.lang.String
+    public method stage(): FeatureStage$Stage
+
+stable public enum de.splatgames.aether.xini.syntax.lifecycle.FeatureStage$Stage
+    constant EXPERIMENTAL
+    constant PREVIEW
+    constant DEPRECATED
+    public static method valueOf(java.lang.String): FeatureStage$Stage
+    public static method values(): FeatureStage$Stage[]
+
+experimental public final class de.splatgames.aether.xini.syntax.lifecycle.FeatureTable @ApiStatus.Experimental
+    public method closest(java.lang.String): @Nullable java.lang.String
+    public static method conformance(): FeatureTable @ApiStatus.Internal
+    public method entries(): java.util.List<XiniFeature>
+    public method find(java.lang.String): @Nullable XiniFeature
+    public method releaseLine(): java.lang.String
+    public static method shipped(): FeatureTable
+    public method toString(): java.lang.String
+
+experimental public final class de.splatgames.aether.xini.syntax.lifecycle.ReleaseLine @ApiStatus.Experimental
+    public static method current(): java.lang.String
+
+experimental public record de.splatgames.aether.xini.syntax.lifecycle.XiniFeature @ApiStatus.Experimental
+    component name
+    component stage
+    component since
+    component languageVersion
+    component removedFrom
+    component codes
+    component reason
+    component successor
+    component history
+    public constructor(java.lang.String, XiniFeatureStage, java.lang.String, @Nullable java.lang.String, int, java.util.List<java.lang.String>, @Nullable java.lang.String, @Nullable java.lang.String, java.util.List<XiniFeature$Step>)
+    public method codes(): java.util.List<java.lang.String>
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method history(): java.util.List<XiniFeature$Step>
+    public method languageVersion(): @Nullable java.lang.String
+    public method name(): java.lang.String
+    public method reason(): @Nullable java.lang.String
+    public method removedFrom(): int
+    public method since(): java.lang.String
+    public method stage(): XiniFeatureStage
+    public method successor(): @Nullable java.lang.String
+    public final method toString(): java.lang.String
+
+experimental public record de.splatgames.aether.xini.syntax.lifecycle.XiniFeature$Step @ApiStatus.Experimental
+    component stage
+    component since
+    public constructor(XiniFeatureStage, java.lang.String)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method since(): java.lang.String
+    public method stage(): XiniFeatureStage
+    public final method toString(): java.lang.String
+
+stable public enum de.splatgames.aether.xini.syntax.lifecycle.XiniFeatureStage
+    constant EXPERIMENTAL
+    constant PREVIEW
+    constant STABLE
+    constant DEPRECATED
+    constant WITHDRAWN
+    constant REMOVED
+    public method unfinished(): boolean
+    public static method valueOf(java.lang.String): XiniFeatureStage
+    public static method values(): XiniFeatureStage[]
+    public method word(): java.lang.String
+
 experimental public final class de.splatgames.aether.xini.syntax.parse.XiniGrammar extends de.splatgames.aether.nodes.parse.grammar.ParserBase<de.splatgames.aether.xini.syntax.kind.XiniKind>
     public method file(): void
     public static method ini(de.splatgames.aether.xini.syntax.profile.XiniProfile): java.util.function.Function<de.splatgames.aether.nodes.parse.Parser, XiniGrammar>
     public static method xini(): java.util.function.Function<de.splatgames.aether.nodes.parse.Parser, XiniGrammar>
     public static method xini(int, int): java.util.function.Function<de.splatgames.aether.nodes.parse.Parser, XiniGrammar>
+    public static method xini(int, int, int): java.util.function.Function<de.splatgames.aether.nodes.parse.Parser, XiniGrammar>
     public static method xiniLibrary(int, int): java.util.function.Function<de.splatgames.aether.nodes.parse.Parser, XiniGrammar> @ApiStatus.Internal
     public static method xiniStructured(int, int): java.util.function.Function<de.splatgames.aether.nodes.parse.Parser, XiniGrammar>
+    public static method xiniStructured(int, int, int): java.util.function.Function<de.splatgames.aether.nodes.parse.Parser, XiniGrammar>
     public static method xiniWhenHeaderAllows(int, int): java.util.function.Function<de.splatgames.aether.nodes.parse.Parser, XiniGrammar>
+    public static method xiniWhenHeaderAllows(int, int, int): java.util.function.Function<de.splatgames.aether.nodes.parse.Parser, XiniGrammar>
 
 experimental public record de.splatgames.aether.xini.syntax.profile.LexicalRules @ApiStatus.Experimental
     component blankCharacters
@@ -999,6 +1086,8 @@ experimental public enum de.splatgames.aether.xini.syntax.view.condition.Conditi
     constant ELIF
     constant ELSE
     constant ENDIF
+    constant ELIFDEF
+    constant ELIFNDEF
     public static method valueOf(java.lang.String): ConditionalDirectiveView$Form
     public static method values(): ConditionalDirectiveView$Form[]
 
@@ -1026,11 +1115,23 @@ experimental public record de.splatgames.aether.xini.syntax.view.directive.Defin
     public method syntax(): de.splatgames.aether.nodes.syntax.SyntaxNode
     public method toString(): java.lang.String
 
-experimental public sealed interface de.splatgames.aether.xini.syntax.view.directive.DirectiveView extends de.splatgames.aether.nodes.syntax.view.AstView permits XiniDirectiveView, ModuleDirectiveView, IncludeDirectiveView, ScriptsDirectiveView, DefineDirectiveView, UndefDirectiveView, MessageDirectiveView, RegionDirectiveView, ReservedDirectiveView
+experimental public sealed interface de.splatgames.aether.xini.syntax.view.directive.DirectiveView extends de.splatgames.aether.nodes.syntax.view.AstView permits XiniDirectiveView, ModuleDirectiveView, IncludeDirectiveView, ScriptsDirectiveView, FeatureDirectiveView, DefineDirectiveView, UndefDirectiveView, MessageDirectiveView, RegionDirectiveView, ReservedDirectiveView
     public static final field TYPE: de.splatgames.aether.nodes.syntax.view.ViewType<DirectiveView>
     public default method arguments(): java.util.List<de.splatgames.aether.nodes.syntax.SyntaxToken>
     public default method isWellFormed(): boolean
     public default method keyword(): @Nullable de.splatgames.aether.nodes.syntax.SyntaxToken
+
+experimental public record de.splatgames.aether.xini.syntax.view.directive.FeatureDirectiveView implements DirectiveView
+    component syntax
+    public static final field TYPE: de.splatgames.aether.nodes.syntax.view.ViewType<FeatureDirectiveView>
+    public constructor(de.splatgames.aether.nodes.syntax.SyntaxNode)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method name(): @Nullable java.lang.String
+    public method releaseLine(): @Nullable java.lang.String
+    public method stage(): @Nullable de.splatgames.aether.xini.syntax.lifecycle.XiniFeatureStage
+    public method syntax(): de.splatgames.aether.nodes.syntax.SyntaxNode
+    public method toString(): java.lang.String
 
 experimental public record de.splatgames.aether.xini.syntax.view.directive.IncludeDirectiveView implements DirectiveView
     component syntax

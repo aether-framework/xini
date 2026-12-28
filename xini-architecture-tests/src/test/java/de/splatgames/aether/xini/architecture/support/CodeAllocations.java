@@ -260,6 +260,7 @@ public final class CodeAllocations {
                 allocation("syntax.diagnostic.XiniDirectiveCodes", "syntax",
                         range(210, 212, "header and directive recognition"),
                         range(220, 221, "header and directive recognition"),
+                        range(223, 229, "header and directive recognition"),
                         range(230, 230, "header and directive recognition"),
                         range(240, 240, "header and directive recognition"),
                         range(242, 242, "header and directive recognition")),
@@ -272,7 +273,7 @@ public final class CodeAllocations {
                         range(1_310, 1_312, "modifiers"), range(1_315, 1_316, "modifiers"),
                         range(1_319, 1_319, "modifiers")),
                 allocation("model.diagnostic.XiniIncludeCodes", "model",
-                        range(1_401, 1_413, "includes"), range(1_415, 1_417, "includes")),
+                        range(1_401, 1_413, "includes"), range(1_415, 1_422, "includes")),
                 allocation("model.diagnostic.XiniModuleCodes", "model",
                         range(1_500, 1_503, "named files")),
                 allocation("model.diagnostic.XiniOverrideCodes", "model",
@@ -283,7 +284,7 @@ public final class CodeAllocations {
                         range(1_721, 1_724, "preprocessor"), range(1_726, 1_726, "preprocessor"),
                         range(1_727, 1_727, "preprocessor"), range(1_730, 1_731, "preprocessor")),
                 allocation("syntax.diagnostic.XiniDocSyntaxCodes", "syntax",
-                        range(100, 102, "documentation comments")),
+                        range(100, 103, "documentation comments")),
                 allocation("model.diagnostic.XiniDocCodes", "model",
                         range(120, 128, "documentation comments")),
                 allocation("syntax.diagnostic.XiniPreprocessSyntaxCodes", "syntax",
@@ -329,7 +330,8 @@ public final class CodeAllocations {
                 allocation("diagnostic.XiniReloadCodes", "",
                         range(4_060, 4_063, "save, reload, export")),
                 allocation("diagnostic.XiniAccessCodes", "",
-                        range(5_000, 5_011, "API access and binding")),
+                        range(5_000, 5_011, "API access and binding"),
+                        range(5_013, 5_013, "API access and binding")),
                 allocation("diagnostic.XiniBindCodes", "",
                         range(5_050, 5_057, "API access and binding")),
                 allocation("diagnostic.XiniSchemaCodes", "",
@@ -373,7 +375,8 @@ public final class CodeAllocations {
                 block(7_100, 7_199, "command line", "xini-cli"),
                 block(7_200, 7_299, "language server", "xini-lsp"),
                 block(7_300, 7_999, "reserved for tooling"),
-                block(8_000, 8_999, "reserved: unfinished features"));
+                block(8_000, 8_999, "unfinished features", "xini-syntax", "xini-model", "xini-script", "xini-runtime",
+                        "xini", "xini-cli", "xini-lsp"));
     }
 
     /**

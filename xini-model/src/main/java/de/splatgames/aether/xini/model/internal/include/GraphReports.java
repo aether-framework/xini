@@ -81,6 +81,7 @@ final class GraphReports {
      * @return a new diagnostic with the edge path as primary label
      * @throws NullPointerException if an argument is {@code null}
      * @throws IllegalArgumentException if {@code edge} is not failed
+     * @throws IllegalStateException if the failure belongs to a refused prefixed request, which is never an edge
      */
     @NotNull
     static Diagnostic edge(@NotNull final IncludeEdgeInfo edge, @NotNull final GraphLoad.EdgeFact fact,
@@ -101,7 +102,13 @@ final class GraphReports {
                             edge.detail() == null ? "the resolver refused the request" : edge.detail())));
             case RESERVED_SCHEME -> Diagnostic.builder(XiniIncludeCodes.RESERVED_SCHEME,
                     XiniIncludeCodes.RESERVED_SCHEME.message())
-                    .help("rename the file or use a relative path");
+                    .help("rename the file or use a relative path")
+                    .help("the standard library needs `#xini 1.1`");
+            case LIBRARY_DAMAGED -> Diagnostic.builder(XiniIncludeCodes.LIBRARY_INTEGRITY,
+                    XiniIncludeCodes.LIBRARY_INTEGRITY.message(Arg.code("module", edge.written())))
+                    .help("the XINI jar is damaged; replace it");
+            case UNKNOWN_LIBRARY_MODULE, MALFORMED_LIBRARY_REQUEST, UNKNOWN_PREFIX ->
+                    throw new IllegalStateException("a refused prefixed request is no edge of the graph");
             case NOT_FOUND -> Diagnostic.builder(XiniIncludeCodes.INCLUDE_NOT_FOUND,
                     XiniIncludeCodes.INCLUDE_NOT_FOUND.message(path))
                     .help("write `#include?` when the file may be absent");

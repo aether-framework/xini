@@ -16,17 +16,20 @@
 
 package de.splatgames.aether.xini.internal.load;
 
+import de.splatgames.aether.nodes.diagnostic.code.LintLevel;
 import de.splatgames.aether.xini.XiniConfig;
 import de.splatgames.aether.xini.audit.XiniAudit;
 import de.splatgames.aether.xini.exception.XiniLoadException;
 import de.splatgames.aether.xini.host.XiniHostOptions;
 import de.splatgames.aether.xini.internal.access.LoadResults;
+import de.splatgames.aether.xini.internal.audit.DocumentationRun;
 import de.splatgames.aether.xini.internal.quantity.QuantityRecord;
 import de.splatgames.aether.xini.internal.script.ImageSettings;
 import de.splatgames.aether.xini.internal.session.ClasspathMember;
 import de.splatgames.aether.xini.internal.session.LoadSettings;
 import de.splatgames.aether.xini.internal.state.HostChanges;
 import de.splatgames.aether.xini.load.XiniLimits;
+import de.splatgames.aether.xini.load.XiniLintLevel;
 import de.splatgames.aether.xini.load.XiniLoadResult;
 import de.splatgames.aether.xini.load.XiniLoader;
 import de.splatgames.aether.xini.load.XiniMemoryFiles;
@@ -87,9 +90,10 @@ public final class LoaderBuilder implements XiniLoader.Builder {
     private UnknownKeys unknownKeys;
 
     /**
-     * Whether loads check the documentation of their files.
+     * Whether and how loads check the documentation of their files.
      */
-    private boolean documentation;
+    @NotNull
+    private DocumentationRun documentation;
 
     /**
      * Mutable host symbols kept separate so repeated definitions remain linearithmic rather than quadratic.
@@ -114,7 +118,7 @@ public final class LoaderBuilder implements XiniLoader.Builder {
      */
     public LoaderBuilder(@NotNull final LoadSettings settings, @Nullable final XiniSchema schema,
                   @NotNull final UnknownKeys unknownKeys) {
-        this(settings, schema, unknownKeys, false);
+        this(settings, schema, unknownKeys, DocumentationRun.OFF);
     }
 
     /**
@@ -123,12 +127,12 @@ public final class LoaderBuilder implements XiniLoader.Builder {
      * @param settings immutable settings to retain
      * @param schema optional schema, or {@code null}
      * @param unknownKeys unknown-key handling retained with the schema
-     * @param documentation whether loads check the documentation of their files
+     * @param documentation whether and how loads check the documentation of their files
      * @throws NullPointerException if {@code settings} or {@code unknownKeys} is {@code null}
      */
     public LoaderBuilder(@NotNull final LoadSettings settings, @Nullable final XiniSchema schema,
-                         @NotNull final UnknownKeys unknownKeys, final boolean documentation) {
-        this.documentation = documentation;
+                         @NotNull final UnknownKeys unknownKeys, @NotNull final DocumentationRun documentation) {
+        this.documentation = Objects.requireNonNull(documentation, "documentation");
         this.settings = Objects.requireNonNull(settings, "settings");
         this.schema = schema;
         this.unknownKeys = Objects.requireNonNull(unknownKeys, "unknownKeys");
@@ -668,7 +672,29 @@ public final class LoaderBuilder implements XiniLoader.Builder {
     @NotNull
     @Override
     public XiniLoader.Builder checkDocumentation(final boolean check) {
-        this.documentation = check;
+        this.documentation = this.documentation.withCheck(check);
+        return this;
+    }
+
+    /**
+     * Sets the level of one lint of the documentation check for subsequent builds.
+     *
+     * @param lint name or code of the lint
+     * @param level level to report it at
+     * @return this builder
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if {@code lint} names no lint of the documentation check
+     */
+    @NotNull
+    @Override
+    public XiniLoader.Builder lint(@NotNull final String lint, @NotNull final XiniLintLevel level) {
+        Objects.requireNonNull(level, "level");
+        this.documentation = this.documentation.withLevel(lint, switch (level) {
+            case ALLOW -> LintLevel.ALLOW;
+            case WARN -> LintLevel.WARN;
+            case DENY -> LintLevel.DENY;
+            case FORBID -> LintLevel.FORBID;
+        });
         return this;
     }
 

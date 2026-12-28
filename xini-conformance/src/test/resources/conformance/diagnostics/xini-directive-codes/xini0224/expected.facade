@@ -1,0 +1,2 @@
+error XINI0224 mem:/input.xini:2:1-2:45
+  help: this file was written for XINI 0.3; load it with a release of line 0.3

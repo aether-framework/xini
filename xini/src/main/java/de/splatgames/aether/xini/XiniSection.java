@@ -37,6 +37,7 @@ import de.splatgames.aether.xini.read.XiniEntry;
 import de.splatgames.aether.xini.read.XiniLenient;
 import de.splatgames.aether.xini.read.XiniResult;
 import de.splatgames.aether.xini.schema.XiniKey;
+import de.splatgames.aether.xini.store.export.XiniExport;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.CheckReturnValue;
 import org.jetbrains.annotations.Contract;
@@ -1987,6 +1988,16 @@ public interface XiniSection {
      * under the unquoted key {@code $map}, preserving its distinction from a section map; an actual segment with either
      * name is quoted and remains distinct. Secret and computed values follow {@link #toMap()}.
      *
+     * <p>A section {@code [s.limits]} with the key {@code a} and a key {@code limits = {a = 1}} in section {@code s}
+     * therefore give two trees, {@code {s={limits={a=1}}}} and {@code {s={limits={$map={a=1}}}}}:
+     * <!-- @formatter:off -->
+     * {@snippet lang=java id=facadeTreeMapWrapper :
+     * final XiniConfig section = Xini.parse("#xini 1\n[s.limits]\na = 1\n");
+     * final XiniConfig value = Xini.parse("#xini 1\n[s]\nlimits = {a = 1}\n");
+     * return List.of(section.toTree(), value.toTree());
+     * }
+     * <!-- @formatter:on -->
+     *
      * @return unmodifiable nested insertion-ordered map
      * @throws XiniScriptDeniedException with {@code XINI5004} and one diagnostic per computed key when any listed
      *                                  computed key is denied; no partial map is returned and no script is evaluated
@@ -1996,4 +2007,73 @@ public interface XiniSection {
     @NotNull
     @Unmodifiable
     Map<String, Object> toTree();
+
+    /**
+     * Returns a flat map from canonical relative paths to plain values, with computed keys handled as the option says.
+     *
+     * <p>Every key that is not computed maps as in {@link #toMap()}. A computed key follows the option:
+     * <ul>
+     *   <li>{@link XiniExport.Computed#EVALUATE EVALUATE} is {@link #toMap()} itself, with its failures.</li>
+     *   <li>{@link XiniExport.Computed#OMIT OMIT} leaves every computed key out and evaluates nothing, in every
+     *       script mode; a section that holds only computed keys gives an empty map.</li>
+     *   <li>{@link XiniExport.Computed#SOURCE SOURCE} maps a computed key to its script as a {@code String} written
+     *       as in the file, {@code ${ ... }}, and evaluates nothing. It needs script mode {@code text} or
+     *       {@code allow} in the file of every listed computed key.</li>
+     * </ul>
+     * A {@code secret} computed key stays a masked {@link XiniValue.Secret}, whose {@code toString()} is {@code ***},
+     * under {@code EVALUATE} and {@code SOURCE}; neither its value nor its script leaves through this view.
+     * <!-- @formatter:off -->
+     * {@snippet lang=java id=facadeComputedListings :
+     * final XiniConfig config = Xini.loader().scripts(ScriptMode.TEXT).load(XiniSource.text("app.xini",
+     *         "#xini 1\n#scripts text\nbase: int = 2\nd: int = ${ self.base * 2 }\n"));
+     * return List.of(config.toMap(XiniExport.Computed.OMIT), config.toMap(XiniExport.Computed.SOURCE));
+     * }
+     * <!-- @formatter:on -->
+     *
+     * @param computed how computed keys appear
+     * @return unmodifiable insertion-ordered flat map in the order of {@link #keys()}, without left-out keys
+     * @throws NullPointerException if {@code computed} is {@code null}
+     * @throws XiniScriptDeniedException with {@code XINI5004} and one diagnostic per computed key, under
+     *                                   {@code EVALUATE} when a listed computed key is denied and under {@code SOURCE}
+     *                                   when the file of a listed computed key runs under script mode {@code deny};
+     *                                   no partial map is returned
+     * @throws XiniScriptFailedException under {@code EVALUATE}, as {@link #toMap()} throws it
+     * @throws UnsupportedOperationException if an implementation outside this library supports only
+     *                                       {@code EVALUATE}
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    default Map<String, Object> toMap(@NotNull final XiniExport.Computed computed) {
+        if (Objects.requireNonNull(computed, "computed") == XiniExport.Computed.EVALUATE) {
+            return this.toMap();
+        }
+        throw new UnsupportedOperationException("this section view supports only Computed.EVALUATE");
+    }
+
+    /**
+     * Returns a tree of nested maps, with computed keys handled as the option says.
+     *
+     * <p>The tree has the shape of {@link #toTree()}, built from the values that {@link #toMap(XiniExport.Computed)}
+     * gives for the same option: a key that the option leaves out is not in the tree, and a section that only such
+     * keys made appear is not in it either. A script under {@code SOURCE} is a {@code String}, never wrapped under
+     * {@code $map}.
+     *
+     * @param computed how computed keys appear
+     * @return unmodifiable nested insertion-ordered map
+     * @throws NullPointerException if {@code computed} is {@code null}
+     * @throws XiniScriptDeniedException as {@link #toMap(XiniExport.Computed)} throws it
+     * @throws XiniScriptFailedException under {@code EVALUATE}, as {@link #toTree()} throws it
+     * @throws UnsupportedOperationException if an implementation outside this library supports only
+     *                                       {@code EVALUATE}
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    default Map<String, Object> toTree(@NotNull final XiniExport.Computed computed) {
+        if (Objects.requireNonNull(computed, "computed") == XiniExport.Computed.EVALUATE) {
+            return this.toTree();
+        }
+        throw new UnsupportedOperationException("this section view supports only Computed.EVALUATE");
+    }
 }

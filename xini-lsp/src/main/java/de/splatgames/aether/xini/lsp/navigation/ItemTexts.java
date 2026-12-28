@@ -136,6 +136,8 @@ public final class ItemTexts {
             case "#ifdef" -> "reads the lines below only when a symbol is defined";
             case "#ifndef" -> "reads the lines below only when a symbol is not defined";
             case "#elif" -> "reads the lines below when no branch above was taken and a condition holds";
+            case "#elifdef" -> "reads the lines below when no branch above was taken and a symbol is defined";
+            case "#elifndef" -> "reads the lines below when no branch above was taken and a symbol is not defined";
             case "#else" -> "reads the lines below when no branch above was taken";
             case "#endif" -> "ends the branches of an #if";
             case "#error" -> "stops the load with a message";

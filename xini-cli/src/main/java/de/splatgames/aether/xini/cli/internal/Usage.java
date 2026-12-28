@@ -54,7 +54,8 @@ public final class Usage {
             migrate does not read standard input; `-` is a usage error.
             An export writes below its output directory and removes the outputs earlier runs recorded in that
             directory and this run no longer writes, so give each export its own directory. A computed key fails
-            its file with XINI4100 unless --omit-computed leaves it out.
+            its file with XINI4100 unless --omit-computed or --computed omit leaves it out; --computed source
+            fails it with XINI4102, because the command line grants no script.
 
             Options follow the command. Run `xini check --help` or `xini export --help` for the options
             of check and export, among them

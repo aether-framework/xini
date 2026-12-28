@@ -204,8 +204,8 @@ final class BranchChoice {
         final String asked = line.substring(Math.min(end, line.length())).strip();
         return switch (line.substring(0, Math.min(end, line.length()))) {
             case "#else" -> null;
-            case "#ifdef" -> new Condition("defined(" + asked + ")", true);
-            case "#ifndef" -> new Condition("defined(" + asked + ")", false);
+            case "#ifdef", "#elifdef" -> new Condition("defined(" + asked + ")", true);
+            case "#ifndef", "#elifndef" -> new Condition("defined(" + asked + ")", false);
             default -> new Condition(asked, true);
         };
     }

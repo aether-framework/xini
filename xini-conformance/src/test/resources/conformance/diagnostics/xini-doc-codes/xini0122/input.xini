@@ -1,0 +1,9 @@
+#xini 1.1
+#module app.lib
+//! Helpers for ports.
+#scripts allow
+script {
+  fn base() -> int = 8000;
+  /// The port, two above [base()].
+  pub fn port() -> int = base() + 2;
+}

@@ -189,12 +189,12 @@
             </tr>
             <tr>
                 <td><code>#elifdef NAME</code></td>
-                <td><code>#elif defined(NAME)</code></td>
+                <td><code>#elif defined(NAME)</code>, or declare <code>#xini 1.1</code></td>
                 <td><code>reserved-help-elifdef</code></td>
             </tr>
             <tr>
                 <td><code>#elifndef NAME</code></td>
-                <td><code>#elif !defined(NAME)</code></td>
+                <td><code>#elif !defined(NAME)</code>, or declare <code>#xini 1.1</code></td>
                 <td><code>reserved-help-elifndef</code></td>
             </tr>
             <tr>
@@ -214,10 +214,14 @@
                     <code>reserved-help-strict</code></td>
             </tr>
             <tr>
-                <td><code>#feature</code>, <code>#preview</code>, <code>#unsafe</code></td>
+                <td><code>#preview</code></td>
+                <td><code>#feature preview name for release-line</code></td>
+                <td><code>preview</code></td>
+            </tr>
+            <tr>
+                <td><code>#unsafe</code></td>
                 <td>Nothing: remove the line</td>
-                <td><code>feature</code>, <code>preview</code>, <code>unsafe</code>,
-                    <code>reserved-help-unsafe</code></td>
+                <td><code>unsafe</code>, <code>reserved-help-unsafe</code></td>
             </tr>
         </table>
         <p>The following file uses <code>#elifdef</code>.</p>
