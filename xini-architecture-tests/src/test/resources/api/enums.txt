@@ -3,6 +3,7 @@ frozen de.splatgames.aether.xini.XiniDiagnostic$Severity = ERROR, WARNING, NOTE,
 open de.splatgames.aether.xini.edit.XiniSaveResult$Status
 open de.splatgames.aether.xini.event.XiniChange$Cause
 open de.splatgames.aether.xini.exception.XiniScriptDeniedException$Reason
+frozen de.splatgames.aether.xini.load.XiniLintLevel = ALLOW, WARN, DENY
 frozen de.splatgames.aether.xini.model.header.ScriptMode = DENY, TEXT, ALLOW
 open de.splatgames.aether.xini.model.modifier.XiniModifier
 frozen de.splatgames.aether.xini.model.type.XiniValueKind = BOOLEAN, INTEGER, FLOAT, DECIMAL, TEXT, DURATION, PERIOD, SIZE, QUANTITY, TEMPORAL, LIST, MAP, STRUCT, TYPED, SCRIPT, SECRET
