@@ -578,10 +578,16 @@ change what is marked experimental; each such change is listed here with the ste
 
 ### 🔄 Changed
 
-- A size written in `KB` still means 1000 bytes, but warns with `XINI1033` (lint `decimal-kilobyte`): "`KB` means 1000
-  bytes here; write `KiB` for 1024 or `kB` for 1000", because many frameworks read `KB` as 1024. A size made from a
-  plain count is shown in `kB`, so `XiniValue.ofSize(1000)` shows `1kB`, where 0.1.x showed `1KB`. `MB`, `GB`, `TB`
-  and `PB` are SI spellings and do not warn. The help that suggested `1KB` for `1kB` is gone.
+- A size written in `KB` still means 1000 bytes, but warns with `XINI1034` (lint `decimal-kilobyte`): "`KB` means 1000
+  bytes here; write `KiB` for 1024 or `kB` for 1000", because many frameworks read `KB` as 1024. `MB`, `GB`, `TB`
+  and `PB` are SI spellings and do not warn. The command line turns it off with `--allow decimal-kilobyte` and makes
+  it an error with `--deny decimal-kilobyte`. The help that suggested `1KB` for `1kB` is gone, and completion marks
+  `KB` as discouraged.
+- A size that has no written unit is printed in `kB` where 0.1.x printed `KB`: `XiniValue.ofSize(1000)` shows `1kB`,
+  a script's `to_string()` and output give `1kB` for `1000B + 0B`, and a store save or an export writes `1kB` for a
+  size set from a plain count. A value written in the file keeps its own spelling. A 0.1.x reader reads such a `1kB`
+  as text on a key without a type and reports `XINI1102` on a `size` key, so a file written this way needs 0.2.0.
+- `kB` is a unit of `size` now, so a quantity type that declares a unit named `kB` no longer loads; rename the unit.
 - A missing input ends every command with status 3, where `check` and `export` ended with 2. A directory without a file
   to format ends `format` with status 2, as it already ended `check`.
 - A quantity or size is shown in the unit it was written or created with while that unit divides the count:

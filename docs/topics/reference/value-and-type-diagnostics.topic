@@ -169,7 +169,7 @@ port = 8080]]></code-block>
         <code-block lang="plain text"><![CDATA[unit Ticks { t = 1 }
 delay = 40t]]></code-block>
     </chapter>
-    <chapter title="XINI1033: size written in KB" id="XINI1033">
+    <chapter title="XINI1034: size written in KB" id="XINI1034">
         <secondary-label ref="warning"/>
         <p>A size is written in <code>KB</code>. In XINI <code>KB</code> is 1000 bytes, as on the label of a disk, but many programs and frameworks read <code>KB</code> as 1024 bytes. A value copied from such a configuration silently becomes smaller than it was meant to be: <code>10KB</code> is 10000 bytes, not 10240.</p>
         <p>The value keeps its meaning; the warning only asks for a spelling that cannot be misread. Write <code>KiB</code> when 1024 bytes are meant and the SI spelling <code>kB</code> when 1000 bytes are meant. <code>MB</code>, <code>GB</code>, <code>TB</code> and <code>PB</code> are the SI spellings already and get no warning.</p>
@@ -177,7 +177,7 @@ delay = 40t]]></code-block>
         <p>Either of these is clear:</p>
         <code-block lang="plain text"><![CDATA[limit: size = 10KiB
 limit: size = 10kB]]></code-block>
-        <p>The lint is named <code>decimal-kilobyte</code>. Where <code>KB</code> is meant on purpose, the host can lower its level, and <code>xini check --allow XINI1033</code> turns it off on the command line.</p>
+        <p>The lint is named <code>decimal-kilobyte</code>. On the command line, <code>xini check --allow decimal-kilobyte</code> (or <code>-A XINI1034</code>) turns it off and <code>--deny decimal-kilobyte</code> (<code>-D</code>) makes it an error. A file cannot turn it off for itself, and the loader does not set the level of value lints.</p>
     </chapter>
     <chapter title="XINI1100: unknown type name" id="XINI1100">
         <secondary-label ref="error"/>

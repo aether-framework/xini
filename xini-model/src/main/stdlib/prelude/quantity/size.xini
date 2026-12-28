@@ -16,7 +16,7 @@ script {
     /// - `KiB`, `MiB`, `GiB`, `TiB` and `PiB` grow in steps of 1024, as in memory. `1KiB` is 1024 bytes.
     /// - `B` is a single byte.
     ///
-    /// `KB` is 1000 bytes too, but many programs read it as 1024, so it warns with `XINI1033`: write `kB` or `KiB`.
+    /// `KB` is 1000 bytes too, but many programs read it as 1024, so it warns with `XINI1034`: write `kB` or `KiB`.
     /// The gap grows with the unit: `1GiB` is about 7 percent more than `1GB`. Units are case-sensitive, so `kb` and
     /// `Kb` are errors.
     ///

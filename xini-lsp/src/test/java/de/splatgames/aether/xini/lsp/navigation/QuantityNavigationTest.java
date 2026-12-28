@@ -104,6 +104,17 @@ final class QuantityNavigationTest {
     }
 
     @Test
+    @DisplayName("a size unit is worth its amount in the next smaller unit that divides it, with kB as the kilobyte")
+    void sizeUnits() {
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, "#xini 1\na: size = 10MB\nb: size = 2kB\n")) {
+            assertHover(fixture, 21, TextRange.of(20, 22),
+                    "xini:prelude › quantity › size › size\n\n```xini\nMB = 1000 kB\n```");
+            assertHover(fixture, 35, TextRange.of(34, 36),
+                    "xini:prelude › quantity › size › size\n\n```xini\nkB = 1000 B\n```");
+        }
+    }
+
+    @Test
     @DisplayName("a compound duration literal gives one built-in unit per part")
     void builtInUnits() {
         try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, QUANTITY)) {

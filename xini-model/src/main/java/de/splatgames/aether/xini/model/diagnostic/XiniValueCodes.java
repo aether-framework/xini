@@ -131,7 +131,7 @@ public enum XiniValueCodes implements CodeDeclaration {
      *
      * @since 0.2.0
      */
-    DECIMAL_KILOBYTE(CodeSpec.of("XINI1033", Severity.WARNING, "size written in KB",
+    DECIMAL_KILOBYTE(CodeSpec.of("XINI1034", Severity.WARNING, "size written in KB",
             "`KB` means 1000 bytes here; write `KiB` for 1024 or `kB` for 1000"),
             new LintInfo("decimal-kilobyte", LintLevel.WARN, null));
 

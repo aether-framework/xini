@@ -57,7 +57,7 @@ sizes
 ---
 512MiB | size size 536870912 | SIZE_LITERAL size 536870912
 10MB | size size 10000000 | SIZE_LITERAL size 10000000
-1KB | size size 1000 XINI1033 | SIZE_LITERAL size 1000 XINI1033
+1KB | size size 1000 XINI1034 | SIZE_LITERAL size 1000 XINI1034
 1kB | size size 1000 | SIZE_LITERAL size 1000
 0B | size size 0 | SIZE_LITERAL size 0
 1.5KiB | size size 1536 | SIZE_LITERAL size 1536

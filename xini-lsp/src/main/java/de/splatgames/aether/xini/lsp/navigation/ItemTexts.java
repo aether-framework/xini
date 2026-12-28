@@ -90,6 +90,11 @@ import java.util.regex.Pattern;
 public final class ItemTexts {
 
     /**
+     * Detail of the size unit {@code KB}, which reads as 1000 bytes and warns with {@code XINI1034}.
+     */
+    private static final String DECIMAL_KILOBYTE = "1000 bytes; write kB or KiB";
+
+    /**
      * Blanks and line breaks inside a type that is written over several lines.
      */
     @NotNull
@@ -305,9 +310,37 @@ public final class ItemTexts {
         final Map<String, String> units = new LinkedHashMap<>();
         final UnitLiterals literals = UnitLiterals.of(Objects.requireNonNull(type, "type"));
         for (final String unit : literals.units()) {
-            units.put(unit, Objects.requireNonNullElse(HoverText.worth(literals, unit), "1 " + unit));
+            units.put(unit, discouraged(type, unit) ? DECIMAL_KILOBYTE
+                    : Objects.requireNonNullElse(HoverText.worth(literals, unit), "1 " + unit));
         }
         return Collections.unmodifiableMap(units);
+    }
+
+    /**
+     * Returns whether a unit and its detail belong to a spelling that loads with a warning.
+     *
+     * <p>Only {@code KB} of a size is such a spelling: it means 1000 bytes, but many programs read it as 1024, so
+     * completion marks it as discouraged and names {@code kB} and {@code KiB} in its detail.</p>
+     *
+     * @param unit the unit name
+     * @param detail the detail that {@link #units(XiniType)} or {@link #units(XiniEditorLoad, Declaration)} gave it
+     * @return whether the item is to be marked as discouraged
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    public static boolean discouraged(@NotNull final String unit, @NotNull final String detail) {
+        return "KB".equals(Objects.requireNonNull(unit, "unit"))
+                && DECIMAL_KILOBYTE.equals(Objects.requireNonNull(detail, "detail"));
+    }
+
+    /**
+     * Returns whether a unit of a built-in type is a spelling that loads with a warning.
+     *
+     * @param type a duration or a size
+     * @param unit the unit name
+     * @return whether the unit is {@code KB} of a size
+     */
+    private static boolean discouraged(@NotNull final XiniType type, @NotNull final String unit) {
+        return type.kind() == XiniValueKind.SIZE && "KB".equals(unit);
     }
 
     /**

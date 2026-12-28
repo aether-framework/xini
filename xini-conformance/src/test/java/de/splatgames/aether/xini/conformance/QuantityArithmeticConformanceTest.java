@@ -64,7 +64,7 @@ final class QuantityArithmeticConformanceTest {
                             new Unit("h", 3_600_000_000_000L)), false),
             new QuantityType("size", "long", "", BigInteger.ZERO,
                     BigInteger.ONE.shiftLeft(63).subtract(BigInteger.ONE),
-                    List.of(new Unit("B", 1), new Unit("KB", 1_000L), new Unit("MB", 1_000_000L),
+                    List.of(new Unit("B", 1), new Unit("kB", 1_000L), new Unit("KB", 1_000L), new Unit("MB", 1_000_000L),
                             new Unit("GB", 1_000_000_000L), new Unit("TB", 1_000_000_000_000L),
                             new Unit("PB", 1_000_000_000_000_000L), new Unit("KiB", 1L << 10),
                             new Unit("MiB", 1L << 20), new Unit("GiB", 1L << 30), new Unit("TiB", 1L << 40),

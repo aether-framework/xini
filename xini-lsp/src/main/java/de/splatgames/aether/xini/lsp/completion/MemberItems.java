@@ -346,7 +346,8 @@ final class MemberItems {
     private static void units(@NotNull final ItemList items, @NotNull final Map<String, String> units) {
         for (final Map.Entry<String, String> unit : units.entrySet()) {
             final CompletionItem item = CompletionItem.of(unit.getKey(), CompletionKind.UNIT);
-            items.add(unit.getValue().isEmpty() ? item : item.withDetail(unit.getValue()), false);
+            final CompletionItem detailed = unit.getValue().isEmpty() ? item : item.withDetail(unit.getValue());
+            items.add(detailed.withDeprecated(ItemTexts.discouraged(unit.getKey(), unit.getValue())), false);
         }
         items.close();
     }

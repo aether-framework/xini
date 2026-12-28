@@ -239,7 +239,7 @@ public final class CodeAllocations {
                 allocation("model.diagnostic.XiniValueCodes", "model",
                         range(1_011, 1_013, "values and literals"), range(1_020, 1_024, "values and literals"),
                         range(1_026, 1_026, "values and literals"), range(1_028, 1_028, "values and literals"),
-                        range(1_030, 1_033, "values and literals")),
+                        range(1_030, 1_034, "values and literals")),
                 allocation("model.diagnostic.XiniTypeCodes", "model",
                         range(1_100, 1_100, "types and conversion, quantity types"),
                         range(1_102, 1_102, "types and conversion, quantity types"),

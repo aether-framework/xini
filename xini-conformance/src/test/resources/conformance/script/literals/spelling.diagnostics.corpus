@@ -50,8 +50,8 @@ b = ${ 500kB + 4KiB }
 c = ${ let n: int = 2; n.KB }
 d = ${ let n: int = 2; n.kB }
 ---
-warning XINI1033 4:8
-warning XINI1033 6:26
+warning XINI1034 4:8
+warning XINI1034 6:26
 ===
 suffix-d-after-integer
 :ok
