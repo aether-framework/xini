@@ -167,23 +167,74 @@ class XiniResolversChainTest {
     }
 
     @Test
-    @DisplayName("a file includer reaches a class-path default after foreign bases are stripped")
-    void fileIncluderReachesClasspathDefault() throws IOException {
+    @DisplayName("a missing relative include of a file is not answered by a later member")
+    void fileIncluderDoesNotReachLaterMembers() throws IOException {
         final Path root = Files.createDirectories(this.temporary.resolve("root")).toRealPath();
-        final Path includer = Files.writeString(root.resolve("app.xini"), "app");
+        final Path includer = Files.writeString(root.resolve("main.xini"), "main");
         final Path classes = Files.createDirectories(this.temporary.resolve("classes/cfg"));
-        Files.writeString(classes.resolve("defaults.xini"), "defaults");
+        Files.writeString(classes.resolve("other.xini"), "defaults");
         final ResourceResolver fileSystem = fileSystem(root);
-        final ResourceResolver memory = XiniResolvers.memory(Map.of(), decoder());
+        final ResourceResolver memory = XiniResolvers.memory(Map.of("other.xini", new byte[]{'m'}), decoder());
         try (URLClassLoader loader = new URLClassLoader(new URL[]{this.temporary.resolve("classes").toUri().toURL()},
                 null)) {
             final ResourceResolver classpath = XiniResolvers.classpath(loader, "cfg", decoder());
             final ResourceResolver chain = XiniResolvers.chain(List.of(fileSystem, memory, classpath));
             final ResourceId base = ((ResourceLookup.Found) fileSystem.resolve(includer.toString(), null)).resource();
 
-            assertThat(chain.resolve("defaults.xini", base)).isEqualTo(
-                    new ResourceLookup.Found(ResourceId.parse("classpath:/cfg/defaults.xini")));
+            assertThat(chain.resolve("other.xini", base)).isEqualTo(
+                    new ResourceLookup.NotFound(List.of(root.toUri() + "other.xini")));
         }
+    }
+
+    @Test
+    @DisplayName("a file of one memory set resolves its includes in that set only")
+    void memorySetIncluderStaysInItsSet() {
+        final ResourceResolver first = XiniResolvers.memory(Map.of("a.xini", new byte[]{'a'}), decoder());
+        final ResourceResolver second = XiniResolvers.memory(
+                Map.of("b.xini", new byte[]{'b'}, "c.xini", new byte[]{'c'}), decoder());
+        final ResourceResolver chain = XiniResolvers.chain(List.of(first, second));
+
+        assertAll(
+                () -> assertThat(chain.resolve("c.xini", ResourceId.parse("mem:/b.xini")))
+                        .isEqualTo(new ResourceLookup.Found(ResourceId.parse("mem:/c.xini"))),
+                () -> assertThat(chain.resolve("a.xini", ResourceId.parse("mem:/b.xini")))
+                        .isEqualTo(new ResourceLookup.NotFound(List.of("mem:/a.xini"))),
+                () -> assertThat(chain.resolve("b.xini", ResourceId.parse("mem:/a.xini")))
+                        .isEqualTo(new ResourceLookup.NotFound(List.of("mem:/b.xini"))));
+    }
+
+    @Test
+    @DisplayName("a base no XINI member holds is resolved by the host members only")
+    void foreignBaseAsksHostMembersOnly() {
+        final ResourceResolver memory = XiniResolvers.memory(Map.of("y.xini", new byte[]{'y'}), decoder());
+        final FakeResolver host = new FakeResolver(new ResourceLookup.NotFound(List.of("host:/y.xini")),
+                loaded("unused"));
+        final ResourceResolver chain = XiniResolvers.chain(List.of(memory, host));
+
+        assertThat(chain.resolve("y.xini", ResourceId.parse("host:/x.xini")))
+                .isEqualTo(new ResourceLookup.NotFound(List.of("host:/y.xini")));
+    }
+
+    @Test
+    @DisplayName("a standalone file resolves its includes through the other members in order")
+    void standaloneIncluderSearchesMembersInOrder() {
+        final ResourceResolver text = XiniResolvers.standalone("root.xini", new byte[]{'r'}, decoder());
+        final ResourceResolver first = XiniResolvers.memory(Map.of("db.xini", new byte[]{'d'}), decoder());
+        final AtomicInteger hostCalls = new AtomicInteger();
+        final FakeResolver host = new FakeResolver(new ResourceLookup.Found(ResourceId.parse("host:/extra.xini")),
+                loaded("host"), hostCalls);
+        final ResourceResolver chain = XiniResolvers.chain(List.of(text, first, host));
+        final ResourceId base = ResourceId.parse("mem:/root.xini");
+
+        assertAll(
+                () -> assertThat(chain.resolve("root.xini", null)).isEqualTo(new ResourceLookup.Found(base)),
+                () -> assertThat(chain.resolve("db.xini", base))
+                        .isEqualTo(new ResourceLookup.Found(ResourceId.parse("mem:/db.xini"))),
+                () -> assertThat(chain.resolve("extra.xini", base))
+                        .isEqualTo(new ResourceLookup.Found(ResourceId.parse("host:/extra.xini"))),
+                () -> assertThat(chain.resolve("extra.xini", ResourceId.parse("mem:/db.xini")))
+                        .isEqualTo(new ResourceLookup.NotFound(List.of("mem:/extra.xini"))),
+                () -> assertThat(hostCalls).hasValue(1));
     }
 
     @Test
@@ -267,15 +318,15 @@ class XiniResolversChainTest {
     }
 
     @Test
-    @DisplayName("foreign file bases do not turn a chain absence into an invalid outcome")
-    void foreignBaseProducesAggregateAbsence() throws IOException {
+    @DisplayName("a memory includer that is missing its include asks neither the file system nor a host")
+    void memoryIncluderStaysInItsMember() throws IOException {
         final Path root = Files.createDirectories(this.temporary.resolve("root")).toRealPath();
         final ResourceResolver chain = XiniResolvers.chain(List.of(fileSystem(root),
-                XiniResolvers.memory(Map.of(), decoder()), new FakeResolver(
+                XiniResolvers.memory(Map.of("base.xini", new byte[0]), decoder()), new FakeResolver(
                         new ResourceLookup.NotFound(List.of("classpath:/cfg/nothere.xini")), loaded("unused"))));
 
         assertThat(chain.resolve("nothere.xini", ResourceId.parse("mem:/base.xini"))).isEqualTo(
-                new ResourceLookup.NotFound(List.of("mem:/nothere.xini", "classpath:/cfg/nothere.xini")));
+                new ResourceLookup.NotFound(List.of("mem:/nothere.xini")));
     }
 
     @Test

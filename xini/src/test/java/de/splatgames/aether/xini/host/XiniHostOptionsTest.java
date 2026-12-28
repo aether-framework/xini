@@ -345,12 +345,12 @@ class XiniHostOptionsTest {
     }
 
     /**
-     * Returns the in-memory root that includes both files.
+     * Returns the text root that includes both files; text has no place of its own, so every member is asked.
      *
      * @return a new source
      */
     @NotNull
     private static XiniSource root() {
-        return XiniSource.memory(XiniMemoryFiles.of(Map.of("app.xini", ROOT)), "app.xini");
+        return XiniSource.text("app.xini", ROOT);
     }
 }

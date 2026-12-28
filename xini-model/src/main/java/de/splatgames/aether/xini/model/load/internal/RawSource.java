@@ -71,6 +71,35 @@ public interface RawSource {
     boolean owns(@NotNull final ResourceId resource);
 
     /**
+     * Reports whether this member holds the file behind an identity and therefore answers its relative includes.
+     *
+     * <p>A chain resolves a relative include only in the member that holds the including file. Ownership of a scheme
+     * is not enough where several members share one: two memory members both own every {@code mem:/} identity, but
+     * only the one that has the file holds it.
+     *
+     * @param resource the including identity
+     * @return {@code true} when this member holds the file; by default the same as {@link #owns(ResourceId)}
+     * @throws NullPointerException if {@code resource} is {@code null}
+     * @since 0.2.0
+     */
+    default boolean holds(@NotNull final ResourceId resource) {
+        return this.owns(resource);
+    }
+
+    /**
+     * Reports whether this member holds one file that has no place of its own, such as text held by a host.
+     *
+     * <p>Such a member never answers an include. The relative includes of its file are resolved by the other members
+     * of a chain in configured order, because the host chose those members as the places for it.
+     *
+     * @return {@code true} for a standalone member; {@code false} by default
+     * @since 0.2.0
+     */
+    default boolean isStandalone() {
+        return false;
+    }
+
+    /**
      * Resolves a request from an optional owned base.
      *
      * @param request the request spelling

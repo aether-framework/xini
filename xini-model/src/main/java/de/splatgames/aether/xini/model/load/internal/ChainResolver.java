@@ -22,6 +22,7 @@ import de.splatgames.aether.nodes.source.load.LoadProblem;
 import de.splatgames.aether.nodes.source.load.LoadResult;
 import de.splatgames.aether.nodes.source.resource.ResourceLookup;
 import de.splatgames.aether.nodes.source.resource.ResourceResolver;
+import de.splatgames.aether.xini.model.load.IncludePathCheck;
 import de.splatgames.aether.xini.model.source.FileRead;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -73,7 +74,15 @@ public final class ChainResolver implements ResourceResolver, ImageLoader {
     }
 
     /**
-     * Resolves through the owner first and then every other member in configured order.
+     * Resolves a request in the member that holds the including file.
+     *
+     * <p>A request without a base, the root of a load, is asked of every member in configured order. A relative
+     * include is resolved only by the first XINI member that holds the including file; a missing file there is absent
+     * and no later member is asked, so a deleted local file is never replaced by a packaged one of the same name. A
+     * base that a standalone member holds, a file without a place of its own, is asked of the other members in
+     * configured order. A base that no XINI member holds belongs to a host resolver; it is asked of the host members
+     * in configured order, because only the host knows which of them it came from. An absolute request with a base
+     * is resolved as {@link #resolveAbsolute(String, ResourceId)} resolves it.
      *
      * @param request the request spelling
      * @param base the containing identity, or {@code null}
@@ -84,26 +93,35 @@ public final class ChainResolver implements ResourceResolver, ImageLoader {
     @Override
     public ResourceLookup resolve(@NotNull final String request, @Nullable final ResourceId base) {
         Objects.requireNonNull(request, "request");
-        int owner = -1;
-        if (base != null) {
-            for (int index = 0; index < this.members.size(); index++) {
-                final ResourceResolver member = this.members.get(index);
-                if (member instanceof final SourceResolver source && source.source().owns(base)) {
-                    owner = index;
-                    break;
+        if (base == null) {
+            return resolveMembers(request, null, this.members);
+        }
+        if (IncludePathScanner.scan(request) instanceof final IncludePathCheck.Accepted accepted
+                && accepted.form() != IncludePathCheck.Form.RELATIVE) {
+            return this.resolveAbsolute(request, base);
+        }
+        ResourceResolver standalone = null;
+        ResourceResolver owner = null;
+        for (final ResourceResolver member : this.members) {
+            if (member instanceof final SourceResolver source && source.source().holds(base)) {
+                if (source.source().isStandalone()) {
+                    standalone = member;
+                } else {
+                    owner = member;
                 }
+                break;
             }
+        }
+        if (owner != null) {
+            return resolveMembers(request, base, List.of(owner));
         }
         final List<ResourceResolver> visiting = new ArrayList<>(this.members.size());
-        if (owner >= 0) {
-            visiting.add(this.members.get(owner));
-        }
-        for (int index = 0; index < this.members.size(); index++) {
-            if (index != owner) {
-                visiting.add(this.members.get(index));
+        for (final ResourceResolver member : this.members) {
+            if (standalone != null ? member != standalone : !(member instanceof SourceResolver)) {
+                visiting.add(member);
             }
         }
-        return resolveMembers(request, base, visiting);
+        return visiting.isEmpty() ? new ResourceLookup.NotFound(List.of()) : resolveMembers(request, base, visiting);
     }
 
     /**

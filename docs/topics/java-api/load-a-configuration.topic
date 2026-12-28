@@ -96,8 +96,10 @@
             <step>
                 <p>Check: the call returns <code>25565</code> and <code>42</code>, so the include of
                     <code>world.xini</code> was found in the same set. Diagnostics name such a file
-                    <code>mem:/server.xini</code>. A loader with a root, <code>files</code> or <code>resources</code>
-                    resolves includes for text as well.</p>
+                    <code>mem:/server.xini</code>. A file resolves its includes only where it lives: a file of a
+                    memory set in that set, a file on disk on the disk, a class-path file on the class path. Text has
+                    no place of its own, so a loader with <code>files</code> or <code>resources</code> looks up the
+                    includes of text in its memory sets first and then on the class path.</p>
             </step>
         </procedure>
     </chapter>

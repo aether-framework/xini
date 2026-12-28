@@ -229,6 +229,24 @@ final class IncludeFileSystemConformanceTest {
     }
 
     @Test
+    @DisplayName("a relative include missing on disk is not answered by a memory member of the same chain")
+    void relativeIncludeStaysWithItsOwner(@NotNull @TempDir final Path temporary) throws IOException {
+        final Path root = Files.createDirectories(temporary.resolve("root")).toRealPath();
+        final Path app = write(root.resolve("app.xini"),
+                "#xini 1\n#include? 'optional.xini'\n#include 'required.xini'\nown = 1\n");
+        final ResourceResolver memory = memory(Map.of(
+                "optional.xini", "#xini 1\noptional = 1\n", "required.xini", "#xini 1\nrequired = 1\n"));
+        final ResourceResolver chain = XiniResolvers.chain(List.of(
+                XiniResolvers.fileSystem(policy(root, SymlinkPolicy.FOLLOW_WITHIN_ROOTS)), memory));
+
+        final Scenario scenario = load(chain, app.toAbsolutePath().normalize().toString());
+
+        assertThat(codes(scenario)).containsExactly("XINI1403");
+        assertThat(scenario.graph().documents()).hasSize(1);
+        assertThat(scenario.snapshot().entries()).hasSize(1);
+    }
+
+    @Test
     @DisplayName("a deny-all file policy refuses mandatory and optional absolute requests")
     void denyAllPolicy(@NotNull @TempDir final Path temporary) throws IOException {
         final Path outside = write(temporary.resolve("outside.xini"), "#xini 1\nleak = 1\n");

@@ -576,6 +576,16 @@ change what is marked experimental; each such change is listed here with the ste
 
 ### 🔄 Changed
 
+- A relative `#include` is resolved only where the including file lives: a file on disk takes its includes from the
+  disk, a file of a memory set from that set, a class-path file from below its own prefix. 0.1.x asked every other
+  member of the loader in turn, so a deleted or misspelled local file was silently replaced by a class-path or memory
+  file of the same name, and `#include?` no longer skipped it. A missing include is now `XINI1403` naming the path,
+  and `#include?` skips it. Text loaded through `XiniSource.text`, `bytes` or `stream` has no place of its own; its
+  includes are still asked of the memory sets, the class-path members and the host resolvers in that order.
+  The relative includes of a file that only a host resolver supplied are asked of the host resolvers. Absolute
+  includes and `xini:` modules are unchanged. A host whose files took defaults from `resources(...)` or `files(...)`
+  loads a text root that includes them, or supplies one host resolver that implements the search it wants.
+  `XiniResolvers.standalone` creates such a text member for a hand-built chain.
 - A missing input ends every command with status 3, where `check` and `export` ended with 2. A directory without a file
   to format ends `format` with status 2, as it already ended `check`.
 - A quantity or size is shown in the unit it was written or created with while that unit divides the count:

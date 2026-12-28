@@ -284,9 +284,12 @@ public final class LoadSession {
             rootMember = root.resourceMember().resolver(configured);
         } else if (root.isResolved()) {
             rootMember = root.resolver();
+        } else if (root.isRootOnly()) {
+            // text has no place of its own: its includes are answered by the members the host configured, in order
+            final byte[] text = Objects.requireNonNull(root.bytes().apply(root.name()), "root text");
+            rootMember = XiniResolvers.standalone(root.name(), text, rootDecoder);
         } else {
-            final ResourceResolver memory = XiniResolvers.memory(root.bytes(), rootDecoder);
-            rootMember = memory;
+            rootMember = XiniResolvers.memory(root.bytes(), rootDecoder);
         }
         final List<ResourceResolver> members = new ArrayList<>();
         if (!root.isFile()) {

@@ -294,8 +294,9 @@ public interface XiniLoader {
         /**
          * Adds a class-path include member rooted at an anchor class's package.
          *
-         * <p>Members are consulted after the disk jail and memory sets, in call order. Repeating the same anchor has no
-         * effect. The member never scans or lists its package.
+         * <p>Members are consulted after the disk jail and memory sets, in call order, for the includes of text and of
+         * the files they hold themselves; a file on disk or in a memory set never takes a missing include from them.
+         * Repeating the same anchor has no effect. The member never scans or lists its package.
          *
          * <!-- @formatter:off -->
          * {@snippet lang=java id=facadeClasspathInclude :
@@ -318,8 +319,10 @@ public interface XiniLoader {
         /**
          * Adds a class-path include member rooted below an explicit loader prefix.
          *
-         * <p>Members are consulted after the disk jail and memory sets, in call order. Repeating the same loader
-         * identity and normalized prefix has no effect. The member never scans or lists the loader.
+         * <p>Members are consulted after the disk jail and memory sets, in call order, for the includes of text and of
+         * the files they hold themselves; a file on disk or in a memory set never takes a missing include from them.
+         * Repeating the same loader identity and normalized prefix has no effect. The member never scans or lists the
+         * loader.
          *
          * @param loader class loader used for resource access
          * @param prefix slash-separated member root, possibly empty
@@ -334,9 +337,10 @@ public interface XiniLoader {
         /**
          * Adds a live in-memory include member.
          *
-         * <p>Memory sets are consulted after the disk jail and before class-path members, in call order. Repeating the
-         * identical set has no effect. A built loader retains the set itself and observes its current immutable
-         * snapshot on every load.
+         * <p>Memory sets are consulted after the disk jail and before class-path members, in call order, for the
+         * includes of text and of the files they hold themselves; a file on disk or in another member never takes a
+         * missing include from them. Repeating the identical set has no effect. A built loader retains the set itself
+         * and observes its current immutable snapshot on every load.
          *
          * @param files live thread-safe memory set
          * @return this builder
@@ -685,7 +689,8 @@ public interface XiniLoader {
          * Hands the loader settings that are stated in Aether Nodes types: resolvers and a cancellation token.
          *
          * <p>The options replace those of an earlier call as a whole. Their resolvers are asked after every other
-         * resolver, after {@link #resources(Class)} as well, in the order they were appended; a file one of them
+         * resolver, after {@link #resources(Class)} as well, in the order they were appended, for a root, for the
+         * includes of text and for the includes of the files they supply; a file one of them
          * supplies is never written, and a write to one of its keys is refused with
          * {@link de.splatgames.aether.xini.store.XiniWritability#SOURCE_IS_RESOURCE}. Their token cancels a load, a
          * reload and a save, which then throw {@code de.splatgames.aether.nodes.control.CancelledException}; it is
