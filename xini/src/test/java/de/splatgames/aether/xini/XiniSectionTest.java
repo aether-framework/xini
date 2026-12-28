@@ -16,12 +16,12 @@
 
 package de.splatgames.aether.xini;
 
-import org.jetbrains.annotations.NotNull;
-import org.junit.jupiter.api.DisplayName;
-import de.splatgames.aether.xini.exception.XiniBindException;
 import de.splatgames.aether.xini.bind.BindOptions;
+import de.splatgames.aether.xini.exception.XiniBindException;
 import de.splatgames.aether.xini.exception.XiniMissingKeyException;
 import de.splatgames.aether.xini.load.XiniSource;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -145,16 +145,27 @@ class XiniSectionTest {
                 () -> assertThat(config.getString("b")).isEqualTo("two"),
                 () -> assertThat(config.getString("c")).isEqualTo(marker));
     }
+
     @Test
     @DisplayName("bind with a path and options reads the subsection with those options")
     void bindWithPathAndOptionsReadsTheSubsection() {
         final XiniConfig config = Xini.parse("#xini 1\n[server]\nhost = a\nprot = 1\n");
+        final BindOptions defaults = BindOptions.defaults();
 
         assertAll(
-                () -> assertThat(config.bind("server", HostOnly.class, BindOptions.defaults()).host())
-                        .isEqualTo("a"),
-                () -> assertThatThrownBy(() -> config.bind("server", HostOnly.class,
-                        BindOptions.defaults().strict())).isInstanceOf(XiniBindException.class));
+                () -> assertThat(config.bind("server", HostOnly.class, defaults).host()).isEqualTo("a"),
+                () -> assertThatThrownBy(() -> config.bind("server", HostOnly.class, defaults.strict()))
+                        .isInstanceOfSatisfying(XiniBindException.class,
+                                failure -> assertThat(failure.code()).isEqualTo("XINI5053")),
+                () -> assertThatThrownBy(() -> config.bind("absent", HostOnly.class, defaults))
+                        .isInstanceOfSatisfying(XiniBindException.class,
+                                failure -> assertThat(failure.code()).isEqualTo("XINI5051")),
+                () -> assertThatThrownBy(() -> config.bind("server", HostOnly.class, null))
+                        .isInstanceOf(NullPointerException.class).hasMessage("options"),
+                () -> assertThatThrownBy(() -> config.bind("..", null, defaults))
+                        .isInstanceOf(NullPointerException.class).hasMessage("type"),
+                () -> assertThatThrownBy(() -> config.bind(null, HostOnly.class, defaults))
+                        .isInstanceOf(NullPointerException.class).hasMessage("path"));
     }
 
     /**

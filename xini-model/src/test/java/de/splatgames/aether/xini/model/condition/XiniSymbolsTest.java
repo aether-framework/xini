@@ -190,11 +190,21 @@ class XiniSymbolsTest {
                 () -> assertThat(one).isNotEqualTo(different),
                 () -> assertThat(one.toString()).doesNotContain("Linux", "A"));
     }
+
     @Test
     @DisplayName("a char defines a one-character string symbol, not an integer")
     void charDefinesAStringSymbol() {
         final XiniSymbols symbols = XiniSymbols.builder().define("MODE", 'p').build();
 
         assertThat(symbols.find("MODE")).isEqualTo(SymbolValue.ofString("p"));
+    }
+
+    @Test
+    @DisplayName("a lone surrogate defines no symbol")
+    void loneSurrogateDefinesNoSymbol() {
+        final XiniSymbols.Builder builder = XiniSymbols.builder();
+
+        assertThatIllegalArgumentException().isThrownBy(() -> builder.define("MODE", '\uD800'));
+        assertThat(builder.build().find("MODE")).isNull();
     }
 }

@@ -455,8 +455,8 @@ public interface XiniLoader {
          * Defines a map of host symbols atomically.
          *
          * <p>Accepted values are {@link String}, {@link Character}, {@link Long}, {@link Integer}, {@link Short},
-         * {@link Byte} and {@link Boolean}, each defining the symbol as the {@code define} overload for it does: a
-         * character is a string, and the four integer types are integers. Every entry is
+         * {@link Byte} and {@link Boolean}. Each defines what {@code define} with that argument defines: a character
+         * a string, and the four integer types an integer. Every entry is
          * validated before any definition is changed. Later entries and later calls replace earlier definitions.
          *
          * @param symbols symbol names mapped to supported non-null values

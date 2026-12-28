@@ -1730,6 +1730,8 @@ public interface XiniSection {
     @NotNull
     default <T extends Record> T bind(@NotNull final String path, @NotNull final Class<T> type,
                                       @NotNull final BindOptions options) {
+        Objects.requireNonNull(path, "path");
+        Objects.requireNonNull(type, "type");
         Objects.requireNonNull(options, "options");
         return this.section(path).bind(type, options);
     }

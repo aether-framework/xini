@@ -267,6 +267,7 @@ class XiniLoaderBuilderTest {
         assertThat(summary).contains("symbols=").contains("environment=[REGION]")
                 .doesNotContain("never-print-this");
     }
+
     @Test
     @DisplayName("define and defines agree on char, short and byte symbols")
     void defineAndDefinesAgreeOnCharShortAndByte() {
@@ -282,5 +283,21 @@ class XiniLoaderBuilderTest {
         assertAll(
                 () -> assertThat(defined.getBoolean("ok")).isTrue(),
                 () -> assertThat(mapped.getBoolean("ok")).isTrue());
+    }
+
+    @Test
+    @DisplayName("define and defines refuse a lone surrogate and keep nothing of it")
+    void defineAndDefinesRefuseALoneSurrogate() {
+        final XiniLoader.Builder builder = Xini.loader();
+
+        assertThatThrownBy(() -> builder.define("MODE", '\uD800')).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> builder.defines(Map.of("OTHER", 1, "MODE", '\uDC00')))
+                .isInstanceOf(IllegalArgumentException.class);
+        final XiniConfig config = builder.load(XiniSource.text("app.xini",
+                "#xini 1\n#ifdef MODE\nmode = 1\n#endif\n#ifdef OTHER\nother = 1\n#endif\n"));
+
+        assertAll(
+                () -> assertThat(config.has("mode")).isFalse(),
+                () -> assertThat(config.has("other")).isFalse());
     }
 }

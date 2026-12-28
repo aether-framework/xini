@@ -106,7 +106,7 @@ public interface XiniLiveSection extends XiniSection {
      *
      * <p>The value is written as {@link #set(String, String)} writes {@code String.valueOf(value)}. It is never
      * converted to its numeric code: an integer key refuses it like any other text. For the code, pass
-     * {@code (int) value}.
+     * {@code (int) value}. A lone surrogate is refused and nothing is stored.
      *
      * @param path relative dotted key path
      * @param value character
