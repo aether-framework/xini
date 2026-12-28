@@ -121,6 +121,15 @@ final class LibrarySourceCheckTest {
     }
 
     @Test
+    @DisplayName("a version of a later major is a version")
+    void laterMajorIsAVersion() {
+        try (XiniAnalysis fixture = open(CLOCK, "#xini 1.1\n#module xini.clock\nscript {\n"
+                + "#[stable(version = \"2.0\")]\npub fn f() -> int { 1 }\n}\n")) {
+            assertThat(messages(fixture)).noneMatch(message -> message.startsWith("ERROR XINI7203 "));
+        }
+    }
+
+    @Test
     @DisplayName("a wrong documentation tag is reported at its line, in a file doc and at a declaration")
     void tagMistakesAreReported() {
         final List<String[]> cases = List.of(

@@ -375,6 +375,16 @@ final class XiniCompletionTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"\n", "\r\n", "\r"})
+    @DisplayName("an unclosed bracket is measured against its own line whatever ends the lines")
+    void belowIndentedUnclosed(@NotNull final String end) {
+        final String head = "#xini 1\n[server]\n";
+        final String open = (head + "  x = [1, 2\n\n  <|>\n").replace("\n", end);
+        final String closed = (head + "  x = 1\n\n  <|>\n").replace("\n", end);
+        assertThat(labels(open)).isNotEmpty().isEqualTo(labels(closed));
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"x = [\n<|>", "x = [1,\n<|>", "x = {\n<|>", "x = [1,\n    <|>", "x = [1\n    po<|>",
             "x = {a: 1,\n<|>\n}", "x = [\n<|>\n]", "  x = [1\n    <|>", "x = [1, # [\n<|>",
             "x = [\n  1,\n  # more\npo<|>", "[server]\nx = [\n  # first\n[<|>", "x = [1,\n# a\n# b\n<|>"})

@@ -37,7 +37,8 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>An answer that has to be complete depends on all of them, also on those without a place in it: such a file can
  * have one on the disk by now. A path is never forgotten; the server itself leaves out the files whose text it no
- * longer holds when it compares them with the disk.
+ * longer holds when it compares them with the disk, and a
+ * request compares only those that include lines link to it.
  *
  * <h2>Thread safety</h2>
  * Thread-safe when the wrapped loader is.

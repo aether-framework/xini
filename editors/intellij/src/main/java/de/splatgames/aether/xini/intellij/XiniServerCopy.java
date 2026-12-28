@@ -35,7 +35,8 @@ import java.util.UUID;
  *
  * <p>The copy lands in {@code <root>/<digest>/xini-lsp-all.jar}, where {@code <digest>} is the first sixteen
  * hexadecimal digits of the jar's SHA-256 digest. A different build therefore never reuses an older copy, and an
- * existing copy of the same size is reused without reading it. The jar is first written to a uniquely named sibling
+ * existing copy is reused only while its size and its digest are those of the jar. The jar is first written to a
+ * uniquely named sibling
  * and then moved to its final name, atomically where the file system supports it, so a concurrent or interrupted
  * transfer never leaves a truncated jar under the final name.
  *
@@ -72,9 +73,10 @@ final class XiniServerCopy {
     static Path install(@NotNull final Path source, @NotNull final Path root) throws IOException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(root, "root");
-        final Path directory = root.resolve(digest(source).substring(0, DIGEST_DIGITS));
+        final String whole = digest(source);
+        final Path directory = root.resolve(whole.substring(0, DIGEST_DIGITS));
         final Path target = directory.resolve(XiniIdentity.SERVER_JAR_NAME);
-        if (Files.isRegularFile(target) && Files.size(target) == Files.size(source)) {
+        if (Files.isRegularFile(target) && Files.size(target) == Files.size(source) && digest(target).equals(whole)) {
             return target;
         }
         Files.createDirectories(directory);

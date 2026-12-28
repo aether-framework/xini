@@ -42,6 +42,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
+import de.splatgames.aether.xini.lsp.navigation.IncludingFiles;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -304,15 +305,33 @@ final class KeyOverridesRequestTest {
     }
 
     @Test
-    @DisplayName("a document that is unknown, malformed or part of the library has no relations")
+    @DisplayName("a document that is unknown or part of the library has no relations")
     void unknownDocuments() {
         try (LspTestClient client = this.start(new KeyOverridesRequest(() -> () -> false))) {
-            for (final String address : List.of(this.uri("never-seen.xini"), "xini:clock/time", "xini:nothing", "", "%",
-                    "no uri", "file://[", "untitled:Untitled-1")) {
+            for (final String address : List.of(this.uri("never-seen.xini"), "xini:clock/time", "xini:nothing",
+                    "untitled:Untitled-1")) {
                 assertThat(Json.write(client.request(METHOD, params(new LspTextDocumentIdentifier(address)))))
                         .as(address).isEqualTo("{\"complete\":true,\"keys\":[]}");
             }
         }
+    }
+
+    @Test
+    @DisplayName("a malformed address is an invalid parameter, as in every other request")
+    void malformedDocuments() {
+        try (LspTestClient client = this.start(new KeyOverridesRequest(() -> () -> false))) {
+            for (final String address : List.of("", "%", "no uri", "file://[")) {
+                assertThat(Objects.requireNonNull(client.requestRaw(METHOD,
+                        params(new LspTextDocumentIdentifier(address))).error(), "error").code())
+                        .as(address).isEqualTo(-32602);
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("the search for including files is the one that the other requests use, so each file is read once")
+    void sharesTheSearch() {
+        assertThat(new KeyOverridesRequest(() -> () -> false).files()).isSameAs(IncludingFiles.shared());
     }
 
     @Test

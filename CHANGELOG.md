@@ -494,6 +494,20 @@ change what is marked experimental; each such change is listed here with the ste
   U+2029, U+2060, U+3164 and U+FEFF. The joiners U+200C and U+200D stay allowed. Remove the character from the path and
   from the file name.
 - A link that leads out of the allowed roots is reported under its own name, not under the name of its target.
+🖊️ **Editors**
+
+- A change on the disk to a file that has nothing to do with a request no longer ends Find Usages, Rename or the list
+  of overrides with "content modified".
+- The IntelliJ plugin says "XINI needs Java 25 or newer; set XINI_JAVA_HOME" when the Java it would start the server
+  with is older, instead of a server that dies.
+- A completion that imports a name no longer puts the import above the `#xini` line in a file whose lines end with a
+  bare carriage return, and writes it with the line ends of the file.
+- Versions of the standard library are read as `major.minor`, so a version such as `2.0` is shown and ordered after
+  every `1.x`.
+- Smaller repairs: snippets in files with bare carriage returns, two views of old revisions sharing one address in
+  IntelliJ, a copy of the server altered in place being reused, and `xini/keyOverrides` answering an invalid address
+  with nothing instead of an "invalid params" error.
+
 - On Windows a rename in the editor missed the keys in a file behind an `#include` inside an inactive `#if` block,
   and the message about a file that cannot be read named it by its address instead of its path, such as `C:\conf\a.xini`.
 - The value of a key that names a variant, such as `High` in `level: Level = High`, was a plain value in the editors.

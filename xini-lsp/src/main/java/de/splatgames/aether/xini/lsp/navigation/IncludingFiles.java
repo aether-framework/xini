@@ -58,9 +58,12 @@ import java.nio.file.NotDirectoryException;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -71,9 +74,12 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * Finds the files of a workspace that can include a document, directly or through other files.
@@ -184,6 +190,71 @@ public final class IncludingFiles {
      */
     @NotNull
     private final AtomicReference<Map<Path, Known>> known = new AtomicReference<>(Map.of());
+
+    /**
+     * The number of texts whose include lines {@link #connected} has parsed. A test reads it.
+     */
+    @NotNull
+    private final AtomicInteger parsed = new AtomicInteger();
+
+    /**
+     * Returns the number of parsed headers.
+     *
+     * @return the number
+     */
+    int parsed() {
+        return this.parsed.get();
+    }
+
+    /**
+     * The include lines of the texts that {@link #connected} was given, by file, at most {@value #MAX_KNOWN} of them.
+     * They are parsed again only when the text up to the last include line changes.
+     */
+    @NotNull
+    private final Map<VfsPath, Parsed> headers = new ConcurrentHashMap<>();
+
+    /**
+     * The files on the disk that {@link #onDisk} read and no whole pass has, at most {@value #MAX_KNOWN} of them.
+     */
+    @NotNull
+    private final Map<Path, Known> single = new ConcurrentHashMap<>();
+
+    /**
+     * Returns the include lines of the text of a file that the server holds, parsed once for each header.
+     *
+     * @param file the file
+     * @param text its text
+     * @param cancellation token of the request
+     * @return the include lines
+     */
+    @NotNull
+    private Includes held(@NotNull final VfsPath file, @NotNull final SourceText text,
+                          @NotNull final Cancellation cancellation) {
+        final String header = header(text);
+        if (header == null) {
+            return Includes.NONE;
+        }
+        final Parsed earlier = this.headers.get(file);
+        if (earlier != null && earlier.header().equals(header)) {
+            return earlier.includes();
+        }
+        this.parsed.incrementAndGet();
+        final Includes read = parse(SourceText.of(text.name(), header), cancellation);
+        if (earlier != null || this.headers.size() < MAX_KNOWN) {
+            this.headers.put(file, new Parsed(header, read));
+        }
+        return read;
+    }
+
+    /**
+     * Returns the instance that the requests of a server share, so that each file is read once.
+     *
+     * @return the shared instance
+     */
+    @NotNull
+    public static IncludingFiles shared() {
+        return SHARED;
+    }
 
     /**
      * Creates a search that remembers nothing yet.
@@ -328,6 +399,71 @@ public final class IncludingFiles {
             }
         }
         return null;
+    }
+
+    /**
+     * Returns the files that include lines link to the given ones, in either direction and over any number of files.
+     * The lines of the text that is held and of the text on the disk both count, so a file that includes another one
+     * only since a change on the disk is linked too.
+     *
+     * @param seeds the files that the answer is about
+     * @param paths the other files that may be linked
+     * @param held the text that is held for a file, or {@code null} for none
+     * @param cancellation the cancellation of the request
+     * @return the seeds and every path that is linked to one of them
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if the request is cancelled
+     */
+    @Blocking
+    @NotNull
+    @Unmodifiable
+    public Set<VfsPath> connected(@NotNull final Collection<VfsPath> seeds, @NotNull final Collection<VfsPath> paths,
+                                  @NotNull final Function<? super VfsPath, @Nullable SourceText> held,
+                                  @NotNull final Cancellation cancellation) {
+        Objects.requireNonNull(held, "held");
+        Objects.requireNonNull(cancellation, "cancellation");
+        final RealFiles real = new RealFiles();
+        final Set<VfsPath> all = new LinkedHashSet<>(Objects.requireNonNull(seeds, "seeds"));
+        all.addAll(Objects.requireNonNull(paths, "paths"));
+        final Map<String, List<VfsPath>> named = new HashMap<>();
+        final Map<String, Set<String>> linked = new HashMap<>();
+        for (final VfsPath file : all) {
+            cancellation.checkCancelled();
+            final String from = folded(identity(file, real));
+            named.computeIfAbsent(from, _ -> new ArrayList<>()).add(file);
+            final List<Path> targets = new ArrayList<>();
+            final SourceText text = held.apply(file);
+            if (text != null) {
+                targets.addAll(targets(file, this.held(file, text, cancellation)));
+            }
+            final Path path = file.resource().toPath();
+            final Includes disk = path == null ? null : this.onDisk(path, cancellation);
+            if (disk != null) {
+                targets.addAll(targets(file, disk));
+            }
+            for (final Path target : targets) {
+                final String to = folded(real.of(target).toString());
+                linked.computeIfAbsent(from, _ -> new HashSet<>()).add(to);
+                linked.computeIfAbsent(to, _ -> new HashSet<>()).add(from);
+            }
+        }
+        final Set<String> reached = new HashSet<>();
+        final Deque<String> open = new ArrayDeque<>();
+        for (final VfsPath seed : seeds) {
+            open.add(folded(identity(seed, real)));
+        }
+        while (!open.isEmpty()) {
+            cancellation.checkCancelled();
+            final String next = open.remove();
+            if (reached.add(next)) {
+                open.addAll(linked.getOrDefault(next, Set.of()));
+            }
+        }
+        final Set<VfsPath> found = new LinkedHashSet<>(seeds);
+        for (final String identity : reached) {
+            found.addAll(named.getOrDefault(identity, List.of()));
+        }
+        return Collections.unmodifiableSet(found);
     }
 
     /**
@@ -507,27 +643,49 @@ public final class IncludingFiles {
         if (path == null) {
             return requests.isEmpty();
         }
+        final Includes written = this.onDisk(path, cancellation);
+        return written != null && written.requests().equals(requests);
+    }
+
+    /**
+     * Reads the include lines of the text on the disk, or takes them from the last read if the file is unchanged.
+     *
+     * @param path the file
+     * @param cancellation the cancellation of the request
+     * @return the include lines, none for a file that does not exist, or {@code null} if the file cannot be read
+     */
+    @Blocking
+    @Nullable
+    private Includes onDisk(@NotNull final Path path, @NotNull final Cancellation cancellation) {
         try {
             final BasicFileAttributes attributes = Files.readAttributes(path, BasicFileAttributes.class);
-            final Known earlier = this.known.get().get(path);
-            if (earlier != null && earlier.isCurrent(attributes)) {
-                return earlier.includes().requests().equals(requests);
+            Known earlier = this.known.get().get(path);
+            if (earlier == null || !earlier.isCurrent(attributes)) {
+                earlier = this.single.get(path);
             }
-            return attributes.isRegularFile() && attributes.size() <= LOADER.maxBytes()
-                    && LOADER.decode(String.valueOf(path.getFileName()), Files.readAllBytes(path))
-                    instanceof final LoadResult.Loaded loaded
-                    && includes(loaded.text(), cancellation).requests().equals(requests);
+            if (earlier != null && earlier.isCurrent(attributes)) {
+                return earlier.includes();
+            }
+            if (!attributes.isRegularFile() || attributes.size() > LOADER.maxBytes()
+                    || !(LOADER.decode(String.valueOf(path.getFileName()), Files.readAllBytes(path))
+                    instanceof final LoadResult.Loaded loaded)) {
+                return null;
+            }
+            final Includes read = includes(loaded.text(), cancellation);
+            if (this.single.size() < MAX_KNOWN || this.single.containsKey(path)) {
+                this.single.put(path, new Known(attributes.lastModifiedTime(), attributes.size(),
+                        attributes.fileKey(), read));
+            }
+            return read;
         } catch (final NoSuchFileException _) {
-            return requests.isEmpty();
+            return Includes.NONE;
         } catch (final IOException _) {
-            return false;
+            return null;
         }
     }
 
     /**
      * Reads the include lines of a text.
-     *
-     * <p>Only the text up to its last include line is parsed, which is the header of nearly every file.
      *
      * @param text the text of a file
      * @param cancellation token of the request
@@ -535,13 +693,39 @@ public final class IncludingFiles {
      */
     @NotNull
     private static Includes includes(@NotNull final SourceText text, @NotNull final Cancellation cancellation) {
+        final String header = header(text);
+        return header == null ? Includes.NONE : parse(SourceText.of(text.name(), header), cancellation);
+    }
+
+    /**
+     * Cuts a text behind its last include line. Only that part is parsed, which is the header of nearly every file.
+     *
+     * @param text the text of a file
+     * @return the part, or {@code null} when no line of the text can be an include
+     */
+    @Nullable
+    private static String header(@NotNull final SourceText text) {
         final String content = text.asString();
         final int last = content.lastIndexOf(INCLUDE);
         if (last < 0 || XiniLanguage.detectLevel(text, null, text.name()).level() != XiniLevel.XINI) {
-            return Includes.NONE;
+            return null;
         }
-        final int lineEnd = content.indexOf('\n', last);
-        final SourceText header = lineEnd < 0 ? text : SourceText.of(text.name(), content.substring(0, lineEnd + 1));
+        int end = last;
+        while (end < content.length() && content.charAt(end) != '\n' && content.charAt(end) != '\r') {
+            end++;
+        }
+        return content.substring(0, Math.min(content.length(), end + 1));
+    }
+
+    /**
+     * Reads the include lines of the header of a text.
+     *
+     * @param header the text up to its last include line
+     * @param cancellation token of the request
+     * @return the written paths
+     */
+    @NotNull
+    private static Includes parse(@NotNull final SourceText header, @NotNull final Cancellation cancellation) {
         final Set<String> requests = new LinkedHashSet<>();
         for (final SyntaxNode node : XiniLanguage.xini().parse(SourceUnit.standalone(header), cancellation).tree()
                 .root().descendants()) {
@@ -754,6 +938,17 @@ public final class IncludingFiles {
         private Includes {
             requests = Set.copyOf(requests);
         }
+    }
+
+    /**
+     * The include lines of a text that the server holds.
+     *
+     * @param header the text up to its last include line
+     * @param includes its include lines
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Parsed(@NotNull String header, @NotNull Includes includes) {
     }
 
     /**

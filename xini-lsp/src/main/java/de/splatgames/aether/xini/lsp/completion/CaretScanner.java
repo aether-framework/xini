@@ -35,6 +35,7 @@ import de.splatgames.aether.xini.syntax.XiniLanguage;
 import de.splatgames.aether.xini.syntax.XiniLevel;
 import de.splatgames.aether.xini.syntax.XiniParseOptions;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import de.splatgames.aether.xini.lsp.internal.Indentation;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -554,7 +555,7 @@ final class CaretScanner {
      * @return whether the line continues it
      */
     private boolean goesOn(@NotNull final SyntaxNode unclosed) {
-        final int opening = this.text.lastIndexOf('\n', unclosed.range().start()) + 1;
+        final int opening = Indentation.lineStart(this.text, unclosed.range().start());
         if (this.skipBlank(this.start) - this.start > this.skipBlank(opening) - opening) {
             return true;
         }

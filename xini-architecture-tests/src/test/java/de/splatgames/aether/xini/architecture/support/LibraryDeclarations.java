@@ -23,6 +23,7 @@ import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.model.library.LibraryPart;
+import de.splatgames.aether.xini.model.library.LibraryTexts;
 import de.splatgames.aether.xini.syntax.XiniLanguage;
 import de.splatgames.aether.xini.syntax.XiniParse;
 import de.splatgames.aether.xini.syntax.view.FileView;
@@ -96,7 +97,7 @@ public final class LibraryDeclarations {
     /**
      * Versions that a declaration can name.
      */
-    private static final Pattern VERSION = Pattern.compile("1\\.(0|[1-9][0-9]{0,3})");
+    private static final Pattern VERSION = Pattern.compile("([1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})");
 
     /**
      * Part being read.
@@ -504,9 +505,10 @@ public final class LibraryDeclarations {
                     final String version = attribute.argument("version");
                     final Matcher matcher = VERSION.matcher(version == null ? "" : version);
                     if (!matcher.matches()) {
-                        throw this.refused(attribute.syntax(), "`stable` needs a version `1.N`");
+                        throw this.refused(attribute.syntax(), "`stable` needs a version `major.minor`");
                     }
-                    return Integer.parseInt(matcher.group(1));
+                    return (Integer.parseInt(matcher.group(1)) - 1) * LibraryTexts.MINORS_PER_MAJOR
+                            + Integer.parseInt(matcher.group(2));
                 }
             }
         }
