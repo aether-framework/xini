@@ -165,6 +165,11 @@ final class CaretScanner {
     private final int end;
 
     /**
+     * Start of the line that stands where the version marker goes and is spelled like one, or {@code -1}.
+     */
+    private final int markerStart;
+
+    /**
      * Last token that starts before the caret, or {@code null}.
      */
     @Nullable
@@ -180,6 +185,7 @@ final class CaretScanner {
         final SourceText source = context.text();
         final LevelDetection detection = XiniLanguage.detectLevel(source, null, source.name());
         this.xini = detection.level() == XiniLevel.XINI;
+        this.markerStart = detection.markerStart();
         this.versionOneOne = this.xini && XiniParseOptions.defaults().forVersion(detection).versionMinor() >= 1;
         this.text = source.asString();
         this.root = context.syntax().tree().root();
@@ -201,6 +207,14 @@ final class CaretScanner {
     @NotNull
     CaretContext scan() {
         this.cancellation.checkCancelled();
+        // a marker that is being typed does not select XINI level yet, and its version is what is asked for
+        if (this.offset <= this.end && this.markerStart >= this.start && this.markerStart < this.offset) {
+            final int nameEnd = this.directiveEnd(this.markerStart);
+            final TextRange version = nameEnd < this.offset ? this.firstWord(nameEnd) : null;
+            if (version != null) {
+                return new CaretContext.DirectiveArgument(version, CaretContext.Argument.XINI_VERSION);
+            }
+        }
         if (!this.xini || this.offset > this.end) {
             return this.none();
         }

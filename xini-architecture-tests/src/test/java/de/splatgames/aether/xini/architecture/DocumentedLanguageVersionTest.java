@@ -39,7 +39,7 @@ class DocumentedLanguageVersionTest {
     /**
      * The newest supported marker, as the pages write it.
      */
-    private static final String NEWEST = "#xini " + XiniLanguage.VERSION_MAJOR + '.' + XiniLanguage.VERSION_MINOR;
+    private static final String NEWEST = "#xini " + XiniLanguage.versionMajor() + '.' + XiniLanguage.versionMinor();
 
     @Test
     @DisplayName("the page about language levels lists the supported versions up to the newest one")
@@ -47,7 +47,7 @@ class DocumentedLanguageVersionTest {
         final String page = page("language/language-levels.topic");
 
         assertThat(page).contains("Versions <code>1</code>, <code>1.0</code> and <code>1."
-                + XiniLanguage.VERSION_MINOR + "</code> are supported");
+                + XiniLanguage.versionMinor() + "</code> are supported");
     }
 
     @Test
@@ -55,7 +55,7 @@ class DocumentedLanguageVersionTest {
     void minorSymbol() throws IOException {
         final String page = page("language/conditionals.topic");
 
-        assertThat(page).contains("<code>" + XiniLanguage.VERSION_MINOR + "</code> for <code>" + NEWEST + "</code>");
+        assertThat(page).contains("<code>" + XiniLanguage.versionMinor() + "</code> for <code>" + NEWEST + "</code>");
     }
 
     /**

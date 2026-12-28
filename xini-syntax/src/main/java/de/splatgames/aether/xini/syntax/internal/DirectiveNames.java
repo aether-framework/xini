@@ -228,7 +228,7 @@ public final class DirectiveNames {
     /**
      * Returns the end of a {@code #experimental} line start, the old spelling of a feature request.
      *
-     * <p>From language version 1.1 the lexer warns on such a line and names {@code #feature}, because the stage word
+     * <p>From language version 1.1 a parse warns on such a line and names {@code #feature}, because the stage word
      * {@code experimental} belongs behind that directive. The word must be written in lower case and end at a blank
      * or the line end, and the comment guard applies as for every near miss.
      *

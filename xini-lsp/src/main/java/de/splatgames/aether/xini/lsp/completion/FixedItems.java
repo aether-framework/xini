@@ -106,8 +106,8 @@ final class FixedItems {
         final List<CompletionItem> items = new ArrayList<>();
         switch (caret.argument()) {
             case XINI_VERSION -> {
-                for (int minor = 0; minor <= XiniLanguage.VERSION_MINOR; minor++) {
-                    final String version = XiniLanguage.VERSION_MAJOR + (minor == 0 ? "" : "." + minor);
+                for (int minor = 0; minor <= XiniLanguage.versionMinor(); minor++) {
+                    final String version = XiniLanguage.versionMajor() + (minor == 0 ? "" : "." + minor);
                     items.add(CompletionItem.of(version, CompletionKind.VALUE)
                             .withDetail("version " + version + " of the language"));
                 }

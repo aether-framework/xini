@@ -117,6 +117,7 @@
         <secondary-label ref="error"/>
         <p><code>xini migrate</code> turns an INI file into a XINI-level file. The file it was given already starts with a level marker such as <code>#xini 1</code>, so it is read as XINI already and there is nothing to migrate. The command writes nothing and ends with exit status 1.</p>
         <p>For example, <code>xini migrate app.xini</code> on a file whose first line is <code>#xini 1</code> reports <code>`app.xini` already is a XINI-level file; nothing was written</code>. Use <code>xini check</code> or <code>xini format</code> on such a file instead.</p>
+        <p>A first line that starts with <code>#xini</code> but gives no version, such as <code>#xini rocks</code>, is a comment in an INI file. <code>migrate</code> accepts it and writes it as <code># xini rocks</code> below the new marker.</p>
     </chapter>
     <chapter title="XINI7151: the file to migrate does not load at INI level" id="XINI7151">
         <secondary-label ref="error"/>

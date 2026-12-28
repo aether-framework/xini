@@ -16,7 +16,7 @@
     </chapter>
     <chapter title="XINI0002: malformed `#xini` marker" id="XINI0002">
         <secondary-label ref="error"/>
-        <p>A malformed <code>#xini</code> marker does not contain one valid version and nothing else. The loader cannot use that line to select a language version.</p>
+        <p>A malformed <code>#xini</code> marker does not contain one valid version and nothing else. The loader cannot use that line to select a language version. This is an error in a file that is read at XINI level; in a file that is not named <code>.xini</code> a first line that gives no version, such as <code>#xini rocks</code>, is an ordinary comment and gets the warning <a href="syntax-diagnostics.topic" anchor="XINI0004"><code>XINI0004</code></a>.</p>
         <p>Write a major version with an optional minor version, and remove every other token from the marker line. The corrected marker then selects the requested supported language level.</p>
         <code-block lang="plain text"><![CDATA[#xini one]]></code-block>
     </chapter>
@@ -29,7 +29,7 @@
     </chapter>
     <chapter title="XINI0004: `#xini` line read as a comment" id="XINI0004">
         <secondary-label ref="warning"/>
-        <p>A marker-like line is read as a comment because it occurs outside the permitted marker position at INI level. It therefore does not select XINI syntax or a language version.</p>
+        <p>A marker-like line is read as a comment at INI level: it stands outside the permitted marker position, or it stands there but gives no version, as in <code>#xini rocks</code>, and the file is not named <code>.xini</code>. It therefore does not select XINI syntax or a language version.</p>
         <p>Move the <code>#xini</code> marker to line 1 when the file is intended to use XINI level. Otherwise leave the line as an ordinary INI comment.</p>
         <code-block lang="plain text"><![CDATA[; note
 #xini 1]]></code-block>
@@ -246,7 +246,7 @@ port = 8080
     </chapter>
     <chapter title="XINI0221: reserved directive name" id="XINI0221">
         <secondary-label ref="error"/>
-        <p>A reserved directive name belongs to the language vocabulary but has no function in language version 1. Reserving it prevents an ordinary comment from silently changing meaning when a later version assigns the name.</p>
+        <p>A reserved directive name belongs to the language vocabulary but has no function in language version 1; <code>#elifdef</code> and <code>#elifndef</code> get one with version 1.1. Reserving it prevents an ordinary comment from silently changing meaning when a later version assigns the name.</p>
         <p>The name <code>#preview</code> is reserved: a preview feature is requested with <code>#feature preview &lt;name&gt; for &lt;release line&gt;</code>. The name <code>#unsafe</code> is reserved for an unsafe opt-in that arrives in a later version; remove the line. For the other reserved names, use the specific alternative shown by the diagnostic help.</p>
         <p>To keep a reserved line as an ordinary comment, add a blank after the number sign. Reserved lines do not define configuration data. At INI level the line is a comment and is never reported.</p>
         <code-block lang="plain text"><![CDATA[#strict]]></code-block>
@@ -254,7 +254,7 @@ port = 8080
     <chapter title="XINI0223: unknown feature" id="XINI0223">
         <secondary-label ref="error"/>
         <p>A <code>#feature</code> line names a feature that this XINI release does not know. Names are never reused or deleted, so an unknown name is a misspelling, or the file asks for a feature of a newer release.</p>
-        <p>When a known name is close to the written one, the help suggests it. The command <code>xini features</code> lists every feature of the running release with its stage. Correct the name, or remove the line when the file does not use the feature. An unknown name on a line written for an older release line is reported here as well, not as a line for another release.</p>
+        <p>When a known name is close to the written one, the help suggests it. Correct the name, or remove the line when the file does not use the feature. An unknown name on a line written for an older release line is reported here as well, not as a line for another release.</p>
         <code-block lang="plain text"><![CDATA[#feature preview syntax.tabels for 0.3]]></code-block>
     </chapter>
     <chapter title="XINI0224: `#feature` line for another release line" id="XINI0224">
