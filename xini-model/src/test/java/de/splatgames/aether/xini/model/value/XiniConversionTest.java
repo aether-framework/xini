@@ -622,18 +622,23 @@ class XiniConversionTest {
     }
 
     @Test
-    @DisplayName("built-in unit names are unique under ASCII case folding")
+    @DisplayName("built-in unit names that agree under ASCII case folding name the same amount")
     void builtInUnitNamesAreUniqueWithoutCase() {
+        int sharedSpellings = 0;
         for (final UnitLiterals literals : List.of(UnitLiterals.DURATION, UnitLiterals.SIZE)) {
             for (int first = 0; first < literals.units().size(); first++) {
                 for (int second = first + 1; second < literals.units().size(); second++) {
                     final String firstName = literals.units().get(first);
                     final String secondName = literals.units().get(second);
-                    assertThat(asciiFold(firstName)).as("%s and %s", firstName, secondName)
-                            .isNotEqualTo(asciiFold(secondName));
+                    if (asciiFold(firstName).equals(asciiFold(secondName))) {
+                        sharedSpellings++;
+                        assertThat(literals.factor(firstName)).as("%s and %s", firstName, secondName)
+                                .isEqualTo(literals.factor(secondName));
+                    }
                 }
             }
         }
+        assertThat(sharedSpellings).as("only kB and KB share a folded spelling").isEqualTo(1);
     }
 
     @Test

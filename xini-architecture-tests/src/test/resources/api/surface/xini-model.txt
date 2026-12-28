@@ -346,6 +346,7 @@ stable public enum de.splatgames.aether.xini.model.diagnostic.XiniValueCodes imp
     constant SUSPICIOUS_ESCAPE
     constant BARE_TEXT
     constant UNTYPED_UNIT_LITERAL
+    constant DECIMAL_KILOBYTE
     public method lint(): @Nullable de.splatgames.aether.nodes.diagnostic.code.LintInfo
     public method space(): de.splatgames.aether.nodes.diagnostic.code.CodeSpace
     public method spec(): de.splatgames.aether.nodes.diagnostic.code.CodeSpec
@@ -1513,6 +1514,7 @@ experimental public enum de.splatgames.aether.xini.model.value.LiteralFinding$Ki
     constant INVALID_DATE_TIME
     constant FRACTIONAL_BASE_UNIT
     constant COMMENT_LIKE_VALUE
+    constant DECIMAL_KILOBYTE
     public static method valueOf(java.lang.String): LiteralFinding$Kind
     public static method values(): LiteralFinding$Kind[]
 

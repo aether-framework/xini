@@ -40,11 +40,12 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 class LiteralFindingTest {
 
     @Test
-    @DisplayName("finding names stay aligned with the seven diagnostic bindings")
+    @DisplayName("finding names stay aligned with the eight diagnostic bindings")
     void kindNames() {
         assertThat(List.of(LiteralFinding.Kind.values()).stream().map(Enum::name))
                 .containsExactly("NUMBER_OUT_OF_RANGE", "LOWERCASE_LONG_SUFFIX", "DOUBLE_SUFFIX_LOOKS_LIKE_UNIT",
-                        "NEAR_LITERAL", "INVALID_DATE_TIME", "FRACTIONAL_BASE_UNIT", "COMMENT_LIKE_VALUE");
+                        "NEAR_LITERAL", "INVALID_DATE_TIME", "FRACTIONAL_BASE_UNIT", "COMMENT_LIKE_VALUE",
+                        "DECIMAL_KILOBYTE");
     }
 
     @Test
