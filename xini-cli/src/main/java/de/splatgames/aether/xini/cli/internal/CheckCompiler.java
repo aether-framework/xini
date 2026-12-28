@@ -219,6 +219,8 @@ final class CheckCompiler {
      * @throws NullPointerException if an argument is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if the run is cancelled
      */
+    // the closing note has no stable form yet; the call moves with it before 1.0
+    @SuppressWarnings("removal")
     static void emit(@NotNull final UnitContext<?> context,
                      @NotNull final Path working,
                      @NotNull final List<XiniDiagnostic> diagnostics) {

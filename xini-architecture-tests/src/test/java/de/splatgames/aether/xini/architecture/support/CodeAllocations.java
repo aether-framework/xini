@@ -332,7 +332,7 @@ public final class CodeAllocations {
                         range(4_060, 4_063, "save, reload, export")),
                 allocation("diagnostic.XiniAccessCodes", "",
                         range(5_000, 5_011, "API access and binding"),
-                        range(5_013, 5_013, "API access and binding")),
+                        range(5_013, 5_014, "API access and binding")),
                 allocation("diagnostic.XiniBindCodes", "",
                         range(5_050, 5_057, "API access and binding")),
                 allocation("diagnostic.XiniSchemaCodes", "",

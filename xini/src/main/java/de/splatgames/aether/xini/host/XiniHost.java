@@ -177,9 +177,11 @@ public final class XiniHost {
      * @throws NullPointerException if {@code diagnostics} or an element is {@code null}
      * @throws IllegalArgumentException if an element did not come from XINI or was deserialised
      * @since 0.2.0
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @Nullable
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     @Contract(pure = true)
     public static String closingNote(@NotNull final List<XiniDiagnostic> diagnostics) {
         for (final ShownDiagnostic diagnostic : shown(diagnostics)) {

@@ -58,8 +58,9 @@ import java.util.function.Function;
  *
  * <h2>Cancellation</h2>
  * {@link #cancellation(Cancellation)} sets the token that cancels a load, a reload and a save of the loader; the last
- * call wins. A cancelled load or reload throws {@link de.splatgames.aether.nodes.control.CancelledException} from
- * both the throwing and the {@code try} form; a reload keeps the previous state. A save observes the token before it
+ * call wins. A cancelled load or reload throws
+ * {@link de.splatgames.aether.xini.exception.XiniCancelledException} ({@code XINI5014}) from both the throwing and the
+ * {@code try} form; a reload keeps the previous state. A save observes the token before it
  * writes the first file and then throws the same exception, with the files and the pending changes untouched. Once an
  * operation completed, the token has no effect on the state it produced: reads never end as cancelled.
  *

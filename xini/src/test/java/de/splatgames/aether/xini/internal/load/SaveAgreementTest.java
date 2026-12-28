@@ -16,7 +16,7 @@
 package de.splatgames.aether.xini.internal.load;
 
 import de.splatgames.aether.nodes.control.Cancellation;
-import de.splatgames.aether.nodes.control.CancelledException;
+import de.splatgames.aether.xini.exception.XiniCancelledException;
 import de.splatgames.aether.xini.DiskProbe;
 import de.splatgames.aether.xini.Xini;
 import de.splatgames.aether.xini.XiniConfig;
@@ -145,7 +145,7 @@ class SaveAgreementTest {
             case INTERRUPTED -> {
                 this.failing = 2;
                 this.interrupts = true;
-                assertThatThrownBy(config::trySave).isInstanceOf(CancelledException.class);
+                assertThatThrownBy(config::trySave).isInstanceOf(XiniCancelledException.class);
                 assertThat(Thread.interrupted()).isTrue();
                 return 4;
             }
@@ -166,7 +166,7 @@ class SaveAgreementTest {
                 final XiniDocument document = config.document();
                 final XiniDocument edited = document.withText(document.text().replace("k = 2", "k = 5"),
                         Cancellation.NONE);
-                assertThatThrownBy(() -> config.saveDocument(edited)).isInstanceOf(CancelledException.class);
+                assertThatThrownBy(() -> config.saveDocument(edited)).isInstanceOf(XiniCancelledException.class);
                 assertThat(Thread.interrupted()).isTrue();
                 return 5;
             }

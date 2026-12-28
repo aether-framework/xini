@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.call;
 import de.splatgames.aether.xini.XiniDiagnostic;
 import de.splatgames.aether.xini.exception.XiniException;
 import de.splatgames.aether.xini.exception.XiniScriptFailedException;
+import de.splatgames.aether.xini.internal.access.CallResults;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.runtime.ScriptFailure;
@@ -51,6 +52,10 @@ import java.util.Objects;
  */
 @ApiStatus.Experimental
 public final class XiniCallResult {
+
+    static {
+        CallResults.register(new CallResultCalls());
+    }
 
     /**
      * Captured exception of a failed call, or {@code null}.
@@ -110,11 +115,28 @@ public final class XiniCallResult {
      * @param writtenPaths keys the call wrote
      * @return the result
      * @throws NullPointerException if {@code stats} or {@code writtenPaths} is {@code null}
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     @NotNull
     @Contract(value = "_, _, _ -> new", pure = true)
     public static XiniCallResult success(@Nullable final XiniValue value, @NotNull final ScriptStats stats,
+                                  @NotNull final List<XiniPath> writtenPaths) {
+        return completed(value, stats, writtenPaths);
+    }
+
+    /**
+     * Creates the result of a call that completed.
+     *
+     * @param value delivered value, or {@code null} for none
+     * @param stats work the run used
+     * @param writtenPaths keys the call wrote
+     * @return the result
+     * @throws NullPointerException if {@code stats} or {@code writtenPaths} is {@code null}
+     */
+    @NotNull
+    static XiniCallResult completed(@Nullable final XiniValue value, @NotNull final ScriptStats stats,
                                   @NotNull final List<XiniPath> writtenPaths) {
         return new XiniCallResult(null, null, value, stats, writtenPaths);
     }
@@ -126,11 +148,26 @@ public final class XiniCallResult {
      * @param stats work the run used, {@link ScriptStats#none()} for a refused call
      * @return the result
      * @throws NullPointerException if an argument is {@code null}
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     @NotNull
     @Contract(value = "_, _ -> new", pure = true)
     public static XiniCallResult failure(@NotNull final XiniException thrown, @NotNull final ScriptStats stats) {
+        return failed(thrown, stats);
+    }
+
+    /**
+     * Creates the result of a call that failed or was refused.
+     *
+     * @param thrown the exception the throwing form raises
+     * @param stats work the run used, {@link ScriptStats#none()} for a refused call
+     * @return the result
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    @NotNull
+    static XiniCallResult failed(@NotNull final XiniException thrown, @NotNull final ScriptStats stats) {
         Objects.requireNonNull(thrown, "thrown");
         final ScriptFailure failure = thrown instanceof final XiniScriptFailedException failed
                 ? failed.failure() : null;

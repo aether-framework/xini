@@ -688,7 +688,7 @@ public interface XiniLoader {
          * resolver, after {@link #resources(Class)} as well, in the order they were appended; a file one of them
          * supplies is never written, and a write to one of its keys is refused with
          * {@link de.splatgames.aether.xini.store.XiniWritability#SOURCE_IS_RESOURCE}. Their token cancels a load, a
-         * reload and a save, which then throw {@code de.splatgames.aether.nodes.control.CancelledException}; it is
+         * reload and a save, which then throw {@link de.splatgames.aether.xini.exception.XiniCancelledException}; it is
          * never observed by reads. Without this call there is no host resolver and nothing cancels.
          *
          * @param options settings of the host

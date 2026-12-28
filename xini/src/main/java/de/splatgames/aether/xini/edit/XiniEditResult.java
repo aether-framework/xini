@@ -168,14 +168,28 @@ public final class XiniEditResult {
      * @param failure captured configuration failure
      * @return a new failed result
      * @throws NullPointerException if {@code failure} is {@code null}
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     @NotNull
     @Contract(value = "_ -> new", pure = true)
     public static XiniEditResult failure(@NotNull final XiniException failure) {
+        return failed(failure);
+    }
+
+    /**
+     * Creates a failed result retaining the exact exception.
+     *
+     * @param failure captured configuration failure
+     * @return a new failed result
+     * @throws NullPointerException if {@code failure} is {@code null}
+     */
+    @NotNull
+    static XiniEditResult failed(@NotNull final XiniException failure) {
         final XiniException checked = Objects.requireNonNull(failure, "failure");
         return new XiniEditResult(checked, checked.diagnostics(), Exceptions.plan(checked),
-                checked.humanBlocks(), List.of());
+                Exceptions.humanBlocks(checked), List.of());
     }
 
     /**

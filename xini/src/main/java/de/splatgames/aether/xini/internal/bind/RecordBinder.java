@@ -132,7 +132,7 @@ public final class RecordBinder {
         final BindSession session = new BindSession(view.state(), view.root());
         final BindOutcome outcome = bindNested(session, view.base(), type, options, activeCodecDepth());
         if (!outcome.succeeded() || session.policyDiagnostics().hasErrors()) {
-            return XiniResult.failure(failure(session, type));
+            return ReadResults.failed(failure(session, type));
         }
         return ReadResults.success(type.cast(outcome.value()), DiagnosticView.views(session.warnings()),
                 view.state().plan());

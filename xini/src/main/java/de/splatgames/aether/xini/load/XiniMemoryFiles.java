@@ -278,7 +278,7 @@ public final class XiniMemoryFiles {
              */
             @Override
             public byte @Nullable [] read() {
-                return XiniMemoryFiles.this.stored(name);
+                return XiniMemoryFiles.this.storedBytes(name);
             }
 
             /**
@@ -311,9 +311,22 @@ public final class XiniMemoryFiles {
      * @param name already normalized name
      * @return the stored array itself, or null
      * @throws NullPointerException if {@code name} is {@code null}
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     public byte @Nullable [] stored(@NotNull final String name) {
+        return this.storedBytes(name);
+    }
+
+    /**
+     * Returns the current immutable stored array to a synchronous model resolver.
+     *
+     * @param name already normalized name
+     * @return the stored array itself, or null
+     * @throws NullPointerException if {@code name} is {@code null}
+     */
+    byte @Nullable [] storedBytes(@NotNull final String name) {
         return this.files.get(Objects.requireNonNull(name, "name"));
     }
 

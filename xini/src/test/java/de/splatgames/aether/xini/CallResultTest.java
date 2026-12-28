@@ -44,6 +44,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * @author Erik Pförtner
  * @since 0.1.0
  */
+@SuppressWarnings("removal")
 class CallResultTest {
 
     /**

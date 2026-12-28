@@ -441,7 +441,7 @@ public final class LiveTransaction extends ReadView implements XiniTransaction {
             final List<Diagnostic> planned = this.setConverted(absolute, converted, this.into);
             return EditResults.edited(List.of(), planned, this.baseState.plan());
         } catch (final XiniException failure) {
-            return XiniEditResult.failure(failure);
+            return EditResults.editFailed(failure);
         }
     }
 

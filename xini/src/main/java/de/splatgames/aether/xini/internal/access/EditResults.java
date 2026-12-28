@@ -19,10 +19,13 @@ package de.splatgames.aether.xini.internal.access;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.xini.edit.XiniEditResult;
 import de.splatgames.aether.xini.edit.XiniSaveResult;
+import de.splatgames.aether.xini.exception.XiniException;
+import de.splatgames.aether.xini.exception.XiniSaveException;
 import de.splatgames.aether.xini.internal.render.RenderPlan;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import org.jetbrains.annotations.NotNull;
 
+import org.jetbrains.annotations.Nullable;
 import java.lang.invoke.MethodHandles;
 import java.util.List;
 
@@ -141,6 +144,40 @@ public final class EditResults {
     }
 
     /**
+     * Creates a failed edit result that keeps the exception.
+     *
+     * @param failure captured exception
+     * @return a new failed result
+     */
+    @NotNull
+    public static XiniEditResult editFailed(@NotNull final XiniException failure) {
+        return calls().editFailed(failure);
+    }
+
+    /**
+     * Creates a failed save result that keeps the exception.
+     *
+     * @param failure captured save exception
+     * @param files outcomes in load order
+     * @return a new failed result
+     */
+    @NotNull
+    public static XiniSaveResult saveFailed(@NotNull final XiniSaveException failure,
+            @NotNull final List<XiniSaveResult.FileOutcome> files) {
+        return calls().saveFailed(failure, files);
+    }
+
+    /**
+     * Returns the exception of a failed save.
+     *
+     * @param result result to ask
+     * @return the exception, or {@code null} after a successful save
+     */
+    public static @Nullable XiniSaveException failure(@NotNull final XiniSaveResult result) {
+        return calls().failure(result);
+    }
+
+    /**
      * Members that the public package keeps to itself.
      *
      * @author Erik Pförtner
@@ -196,5 +233,33 @@ public final class EditResults {
         XiniSaveResult withDropped(@NotNull final XiniSaveResult source,
                 @NotNull final List<XiniPath> paths,
                 @NotNull final List<Diagnostic> reports);
+
+        /**
+         * Creates a failed edit result that keeps the exception.
+         *
+         * @param failure captured exception
+         * @return a new failed result
+         */
+        @NotNull
+        XiniEditResult editFailed(@NotNull final XiniException failure);
+
+        /**
+         * Creates a failed save result that keeps the exception.
+         *
+         * @param failure captured save exception
+         * @param files outcomes in load order
+         * @return a new failed result
+         */
+        @NotNull
+        XiniSaveResult saveFailed(@NotNull final XiniSaveException failure,
+            @NotNull final List<XiniSaveResult.FileOutcome> files);
+
+        /**
+         * Returns the exception of a failed save.
+         *
+         * @param result result to ask
+         * @return the exception, or {@code null} after a successful save
+         */
+        @Nullable XiniSaveException failure(@NotNull final XiniSaveResult result);
     }
 }

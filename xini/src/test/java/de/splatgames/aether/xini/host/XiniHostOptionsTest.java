@@ -18,10 +18,13 @@ package de.splatgames.aether.xini.host;
 
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.control.CancelledException;
+import de.splatgames.aether.xini.exception.XiniCancelledException;
 import de.splatgames.aether.nodes.source.resource.ResourceResolver;
 import de.splatgames.aether.nodes.source.resource.ResourceResolvers;
 import de.splatgames.aether.xini.Xini;
 import de.splatgames.aether.xini.XiniConfig;
+import de.splatgames.aether.xini.XiniDiagnostic;
+import de.splatgames.aether.xini.exception.XiniException;
 import de.splatgames.aether.xini.edit.XiniEditResult;
 import de.splatgames.aether.xini.load.XiniLoadResult;
 import de.splatgames.aether.xini.load.XiniLoader;
@@ -43,6 +46,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.io.Serial;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -53,6 +57,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -134,10 +139,40 @@ class XiniHostOptionsTest {
         final XiniLoader loader = Xini.loader().host(XiniHostOptions.none().cancellation(() -> true)).build();
 
         assertAll(
-                () -> assertThrows(CancelledException.class,
+                () -> assertThrows(XiniCancelledException.class,
                         () -> loader.load(XiniSource.text("a.xini", "k = 1\n"))),
-                () -> assertThrows(CancelledException.class,
+                () -> assertThrows(XiniCancelledException.class,
                         () -> loader.tryLoad(XiniSource.text("a.xini", "k = 1\n"))));
+    }
+
+    @Test
+    @DisplayName("a cancelled load throws a facade exception that keeps the host's signal as its cause")
+    void cancelledLoadThrowsFacadeException() {
+        final CancelledException signal = new CancelledException("stopped by the host", false) {
+            @Serial
+            private static final long serialVersionUID = 1L;
+        };
+        final XiniLoader loader = Xini.loader().host(XiniHostOptions.none().cancellation(new Cancellation() {
+            @Override
+            public boolean isCancelled() {
+                return true;
+            }
+
+            @Override
+            public void checkCancelled() {
+                throw signal;
+            }
+        })).build();
+
+        final XiniException failure = catchThrowableOfType(XiniException.class,
+                () -> loader.load(XiniSource.text("a.xini", "k = 1\n")));
+
+        assertAll(
+                () -> assertThat(failure).isInstanceOf(XiniCancelledException.class),
+                () -> assertThat(failure.code()).isEqualTo("XINI5014"),
+                () -> assertThat(failure.summary()).contains("the operation was cancelled"),
+                () -> assertThat(failure.diagnostics()).extracting(XiniDiagnostic::code).containsExactly("XINI5014"),
+                () -> assertThat(failure.getCause()).isSameAs(signal));
     }
 
     @Test
@@ -162,8 +197,8 @@ class XiniHostOptionsTest {
 
         cancelled.set(true);
         assertAll(
-                () -> assertThrows(CancelledException.class, config::reload),
-                () -> assertThrows(CancelledException.class, config::tryReload),
+                () -> assertThrows(XiniCancelledException.class, config::reload),
+                () -> assertThrows(XiniCancelledException.class, config::tryReload),
                 () -> assertThat(config.getInt("k")).isEqualTo(1),
                 () -> assertThat(config.snapshot().revision()).isEqualTo(revision));
     }
@@ -196,8 +231,8 @@ class XiniHostOptionsTest {
 
         cancelled.set(true);
         assertAll(
-                () -> assertThrows(CancelledException.class, config::save),
-                () -> assertThrows(CancelledException.class, config::trySave),
+                () -> assertThrows(XiniCancelledException.class, config::save),
+                () -> assertThrows(XiniCancelledException.class, config::trySave),
                 () -> assertThat(Files.readString(file, StandardCharsets.UTF_8)).isEqualTo("#xini 1\nk = 1\n"),
                 () -> assertThat(config.getInt("k")).isEqualTo(2));
 

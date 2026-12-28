@@ -17,8 +17,10 @@
 package de.splatgames.aether.xini.live;
 
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.xini.exception.XiniLoadException;
 import de.splatgames.aether.xini.internal.access.ReloadResults;
 import de.splatgames.aether.xini.internal.render.RenderPlan;
+import de.splatgames.aether.xini.model.path.XiniPath;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -41,16 +43,53 @@ final class ReloadResultCalls implements ReloadResults.Calls {
     /**
      * Creates a successful result.
      *
-     * @param outcome what the reload published and left behind
+     * @param changed whether a new state was published
+     * @param changedPaths paths that read differently
+     * @param discarded unsaved changes that were not to be kept
+     * @param dropped kept changes that no longer apply
      * @param diagnostics warning and note diagnostics in report order
      * @param plan safe rendering plan of the new files
      * @return a new successful result
      */
     @NotNull
     @Override
-    public XiniReloadResult reloaded(@NotNull final XiniReloadResult.Outcome outcome,
-            @NotNull final List<Diagnostic> diagnostics,
-            @NotNull final RenderPlan plan) {
-        return XiniReloadResult.success(outcome, diagnostics, plan);
+    public XiniReloadResult reloaded(final boolean changed, @NotNull final List<XiniPath> changedPaths,
+            @NotNull final List<XiniPath> discarded, @NotNull final List<XiniPath> dropped,
+            @NotNull final List<Diagnostic> diagnostics, @NotNull final RenderPlan plan) {
+        return XiniReloadResult.success(changed, changedPaths, discarded, dropped, diagnostics, plan);
+    }
+
+    /**
+     * Creates a failed result that keeps the exception.
+     *
+     * @param failure captured load exception
+     * @return a new failed result
+     */
+    @NotNull
+    @Override
+    public XiniReloadResult failed(@NotNull final XiniLoadException failure) {
+        return XiniReloadResult.failed(failure);
+    }
+
+    /**
+     * Reports whether a reload applies the unsaved changes again.
+     *
+     * @param options options to ask
+     * @return whether unsaved changes are kept
+     */
+    @Override
+    public boolean keepsPending(@NotNull final ReloadOptions options) {
+        return options.retainsPending();
+    }
+
+    /**
+     * Reports whether a reload applies the volatile changes again.
+     *
+     * @param options options to ask
+     * @return whether volatile changes are kept
+     */
+    @Override
+    public boolean keepsVolatile(@NotNull final ReloadOptions options) {
+        return options.retainsVolatile();
     }
 }

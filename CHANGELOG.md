@@ -412,6 +412,9 @@ change what is marked experimental; each such change is listed here with the ste
   
 ☕ **The Java API**
 
+- `XiniCancelledException` (`XINI5014`): a load, reload or save that the token of `XiniHostOptions` cancels, or
+  whose wait for a file is interrupted, throws this `XiniException`. The throwing and the `try` forms both throw it,
+  nothing half-done is published, and the interrupt status stays set.
 - Experimental API: `OriginKind.LIBRARY` marks a module of the standard library, which is never a write target, and
   `IncludeEdgeInfo.Failure.LIBRARY_DAMAGED` an include that failed the integrity check, with
   `UNKNOWN_LIBRARY_MODULE`, `MALFORMED_LIBRARY_REQUEST` and `UNKNOWN_PREFIX` for a refused prefixed include in an
@@ -452,6 +455,13 @@ change what is marked experimental; each such change is listed here with the ste
 
 ### ⚠️ Deprecated
 
+- Members marked internal in the public types, for removal in 1.0: `XiniResult.success` and `failure`,
+  `XiniLoadResult.failed`, `XiniEditResult.failure`, `XiniSaveResult.failure` (both), `XiniReloadResult.failure`
+  and `XiniReloadResult.Outcome`, `ReloadOptions.keepsPending` and `keepsVolatile`, `XiniMemoryFiles.stored`,
+  `XiniLoadException.copy`, `XiniCallResult.success` and `failure`, `XiniHost.closingNote`,
+  `XiniRender.DEFAULT_MAX_DIAGNOSTICS`, `XiniException.humanBlocks` and the class `XiniInternalException`. They
+  were never meant for applications; catch `XiniException` and read its code instead of the internal exception
+  type, and use `XiniRender.plain().maxDiagnostics()` for the limit.
 - `XiniLanguage.VERSION_MAJOR` and `VERSION_MINOR`: a caller's compiler copies their value into the caller. Use
   `XiniLanguage.versionMajor()` and `versionMinor()`.
 
@@ -576,6 +586,9 @@ change what is marked experimental; each such change is listed here with the ste
 
 ### 🔄 Changed
 
+- A cancelled load, reload or save throws `XiniCancelledException`, a `XiniException`, instead of the framework's
+  `CancelledException`; the framework's exception is its cause. Code that caught `CancelledException` from a facade
+  method catches `XiniCancelledException` now.
 - A missing input ends every command with status 3, where `check` and `export` ended with 2. A directory without a file
   to format ends `format` with status 2, as it already ended `check`.
 - A quantity or size is shown in the unit it was written or created with while that unit divides the count:

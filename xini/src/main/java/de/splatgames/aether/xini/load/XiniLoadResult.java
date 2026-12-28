@@ -116,7 +116,7 @@ public final class XiniLoadResult {
         this.plan = plan;
         this.failure = failure;
         this.humanBlocks = plan != null ? plan.mode() == RenderPlan.Mode.HUMAN
-                : failure != null && failure.humanBlocks();
+                : failure != null && Exceptions.humanBlocks(failure);
         if ((config == null) != (failure != null)) {
             throw new IllegalArgumentException("a load result must contain exactly one of config and failure");
         }
@@ -162,10 +162,24 @@ public final class XiniLoadResult {
      * @param failure immutable exception state
      * @return a new failed result
      * @throws NullPointerException if {@code failure} is {@code null}
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     @NotNull
     public static XiniLoadResult failed(@NotNull final XiniLoadException failure) {
+        return ofException(failure);
+    }
+
+    /**
+     * Creates one failed result from an existing load exception.
+     *
+     * @param failure immutable exception state
+     * @return a new failed result
+     * @throws NullPointerException if {@code failure} is {@code null}
+     */
+    @NotNull
+    static XiniLoadResult ofException(@NotNull final XiniLoadException failure) {
         Objects.requireNonNull(failure, "failure");
         return new XiniLoadResult(null, failure.diagnostics(), Exceptions.plan(failure), failure);
     }
@@ -245,7 +259,7 @@ public final class XiniLoadResult {
         if (this.config != null) {
             return this.config;
         }
-        throw Objects.requireNonNull(this.failure, "failure").copy();
+        throw Exceptions.copy(Objects.requireNonNull(this.failure, "failure"));
     }
 
     /**

@@ -32,6 +32,7 @@ import de.splatgames.aether.xini.exception.XiniScriptDeniedException;
 import de.splatgames.aether.xini.exception.XiniScriptFailedException;
 import de.splatgames.aether.xini.exception.XiniTypeException;
 import de.splatgames.aether.xini.internal.access.Exceptions;
+import de.splatgames.aether.xini.internal.access.ReadResults;
 import de.splatgames.aether.xini.internal.bind.CodecReads;
 import de.splatgames.aether.xini.internal.bind.CollectingSection;
 import de.splatgames.aether.xini.internal.bind.RecordBinder;
@@ -1480,9 +1481,9 @@ public abstract class ReadView implements XiniSection, SchemaTarget {
     @Override
     public final <T> XiniResult<T> tryGet(@NotNull final String path, @NotNull final Class<T> type) {
         try {
-            return XiniResult.success(this.get(path, type));
+            return ReadResults.succeeded(this.get(path, type));
         } catch (final XiniAccessException | XiniBindException exception) {
-            return XiniResult.failure(exception);
+            return ReadResults.failed(exception);
         }
     }
 

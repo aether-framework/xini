@@ -158,15 +158,31 @@ public final class XiniSaveResult {
      * @param files outcomes in load order
      * @return a new failed result
      * @throws NullPointerException if an argument or element is {@code null}
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     @NotNull
     @Contract(value = "_, _ -> new", pure = true)
     public static XiniSaveResult failure(@NotNull final XiniSaveException failure,
                                   @NotNull final List<FileOutcome> files) {
+        return failed(failure, files);
+    }
+
+    /**
+     * Creates a failed result retaining the exact exception.
+     *
+     * @param failure captured save failure
+     * @param files outcomes in load order
+     * @return a new failed result
+     * @throws NullPointerException if an argument or element is {@code null}
+     */
+    @NotNull
+    static XiniSaveResult failed(@NotNull final XiniSaveException failure,
+                                  @NotNull final List<FileOutcome> files) {
         final XiniSaveException checked = Objects.requireNonNull(failure, "failure");
         return new XiniSaveResult(checked, checked.diagnostics(), Exceptions.plan(checked),
-                checked.humanBlocks(), files, List.of());
+                Exceptions.humanBlocks(checked), files, List.of());
     }
 
     /**
@@ -218,10 +234,22 @@ public final class XiniSaveResult {
      * Returns the exception of a failed save.
      *
      * @return exception thrown by {@link #orThrow()}, or null after a successful save
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     @Nullable
     public XiniSaveException failure() {
+        return this.saveFailure();
+    }
+
+    /**
+     * Returns the exception of a failed save.
+     *
+     * @return exception thrown by {@link #orThrow()}, or null after a successful save
+     */
+    @Nullable
+    XiniSaveException saveFailure() {
         return this.failure;
     }
 

@@ -298,7 +298,7 @@ public final class LiveSaves {
             }
         }
         for (final XiniMemoryFiles set : sets) {
-            if (set.stored(name) != null) {
+            if (LoadResults.stored(set, name) != null) {
                 return LoadResults.slot(set, name);
             }
         }
@@ -662,7 +662,8 @@ public final class LiveSaves {
      */
     @NotNull
     static XiniSaveResult unmerged(@NotNull final XiniSaveResult first, @NotNull final Failure failure) {
-        final XiniSaveException exception = first.failure() instanceof final XiniSaveConflictException conflict
+        final XiniSaveException exception =
+                EditResults.failure(first) instanceof final XiniSaveConflictException conflict
                 ? Exceptions.saveConflict(failure, first.files(), conflict.file(), conflict.loadedHash(),
                         conflict.currentHash())
                 : Exceptions.save(failure, first.files());
