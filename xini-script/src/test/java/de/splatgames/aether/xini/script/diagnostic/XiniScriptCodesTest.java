@@ -53,7 +53,7 @@ class XiniScriptCodesTest {
                 new CodeRange(2323, 2323, "postfix unit receivers"),
                 new CodeRange(2324, 2324, "malformed unit literals"),
                 new CodeRange(2325, 2325, "bodies without their result"),
-                new CodeRange(2401, 2408, "patterns and their coverage"),
+                new CodeRange(2401, 2409, "patterns and their coverage"),
                 new CodeRange(2501, 2505, "configuration paths and cycles"),
                 new CodeRange(2506, 2506, "values derived from a secret"),
                 new CodeRange(2507, 2507, "paths without a value"),

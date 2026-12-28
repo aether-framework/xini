@@ -523,6 +523,7 @@ stable public enum de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes i
     constant EMPTY_RANGE_PATTERN
     constant REPEATED_BINDING
     constant MATCH_TOO_COMPLEX
+    constant MISSING_CATCH_ALL
     constant KEY_NOT_FOUND
     constant NO_SECTION_HERE
     constant SUPER_ABOVE_ROOT

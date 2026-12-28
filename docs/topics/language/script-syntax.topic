@@ -186,6 +186,11 @@
             <tr id="pattern-binding-and-alternative"><td>Binding and alternative</td><td><code>n @ 1 ..= 9</code>, <code>1 | 2</code></td><td><code>#binding-with-sub-pattern</code>, <code>#alternatives</code></td></tr>
             <tr id="pattern-variant-and-tuple"><td>Variant and tuple</td><td><code>Shape::Circle(r)</code>, <code>Shape::Rect { w: n, .. }</code>, <code>(a, b)</code></td><td><code>#variant-patterns</code>, <code>#tuple-pattern</code></td></tr>
         </table>
+        <p>Later versions add variants to <code>Value</code>. A <code>match</code> over a <code>Value</code> that names
+            every variant of today still needs a last arm <code>_</code> or <code>Some(_)</code>; without one it warns
+            with <a href="script-diagnostics.topic" anchor="XINI2409"><code>XINI2409</code></a>
+            (<code>match/exhaustiveness.diagnostics#value-without-catch-all</code>), and
+            <code>@allow("missing-catch-all")</code> before the item silences it.</p>
     </chapter>
     <chapter title="Items" id="items">
         <p>An item block declares functions, types and constants. All blocks of a file share one scope, so an item

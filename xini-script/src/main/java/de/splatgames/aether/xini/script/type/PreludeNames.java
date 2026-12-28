@@ -90,7 +90,6 @@ public final class PreludeNames {
      * @param name the name of the enum in the library, such as {@code Value}
      * @return {@code true} for an enum that later versions extend
      * @throws NullPointerException if {@code name} is {@code null}
-     * @since 0.2.0
      */
     public static boolean isNonExhaustive(@NotNull final String name) {
         return BuiltinRows.isNonExhaustive(name);

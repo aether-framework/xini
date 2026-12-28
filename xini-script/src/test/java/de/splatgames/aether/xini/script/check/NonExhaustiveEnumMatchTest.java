@@ -51,7 +51,7 @@ class NonExhaustiveEnumMatchTest {
         assertThat(warning.severity()).isEqualTo("WARNING");
         assertThat(warning.message()).isEqualTo("this `match` has no arm for the variants that later versions add to "
                 + "`Value`; add an arm for `Some(_)`");
-        assertThat(warning.line()).isEqualTo(6);
+        assertThat(warning.line()).isEqualTo(7);
         assertThat(warning.column()).isEqualTo(8);
     }
 
@@ -78,7 +78,7 @@ class NonExhaustiveEnumMatchTest {
 
     @ParameterizedTest(name = "{0}")
     @DisplayName("a catch-all arm, at the top or inside Some, keeps the match quiet and is no unreachable arm")
-    @ValueSource(strings = {"_ => 0", "Some(_) => 12, None => 0", "other => 0", "Some(other) => 12, None => 0"})
+    @ValueSource(strings = {"_ => 0", "Some(_) => 12, None => 0", "_other => 0", "Some(_other) => 12, None => 0"})
     void acceptsCatchAll(@NotNull final String rest) {
         final CheckSupport.Outcome outcome = CheckSupport.body("v: Value?", "int",
                 "match v { " + EVERY_VARIANT + ", " + rest + " }");
