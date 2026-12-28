@@ -325,7 +325,18 @@ public final class LiteralClassifier {
         final XiniValue value = form == LiteralStyle.Form.DURATION
                 ? new XiniValue.DurationValue(Duration.ofNanos(count.longValueExact()), text)
                 : new XiniValue.Size(count, text);
-        return new ClassifiedLiteral(text, value, style, List.of());
+        return new ClassifiedLiteral(text, value, style, decimalKilobyte(shape)
+                ? List.of(new LiteralFinding(LiteralFinding.Kind.DECIMAL_KILOBYTE, null, null)) : List.of());
+    }
+
+    /**
+     * Returns whether a size is written in {@code KB}, the unit that is 1000 bytes but is often read as 1024.
+     *
+     * @param shape split shape of a size literal
+     * @return whether the unit is {@code KB}
+     */
+    private static boolean decimalKilobyte(@NotNull final UnitLiteralShape shape) {
+        return shape.category() == UnitLiteralShape.Category.SIZE && shape.size() == 1 && "KB".equals(shape.unit(0));
     }
 
     /**

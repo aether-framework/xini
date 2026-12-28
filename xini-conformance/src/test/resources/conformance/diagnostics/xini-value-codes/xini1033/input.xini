@@ -1,0 +1,6 @@
+#xini 1
+upload = 500KB
+chunk: size = 4KB
+si = 500kB
+binary = 4KiB
+mega = 10MB

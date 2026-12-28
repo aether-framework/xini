@@ -254,7 +254,7 @@ final class PostfixUnits {
      *
      * <p>An adapting receiver is given the base type, which reports {@code XINI2303} when it cannot hold the value.
      * Any other receiver is resolved now: an integer that the base type contains is widened, and everything else is
-     * {@code XINI2323}.
+     * {@code XINI2323}. A size in {@code KB} is applied and reported as {@code XINI1033}.
      *
      * @param receiver the inferred receiver
      * @param receiverView the receiver as written, for the text of a help
@@ -287,6 +287,9 @@ final class PostfixUnits {
                 return Draft.error(span);
             }
             widened = type.equals(base) ? receiver : BuiltinTyping.conversion(receiver, type, base, receiver.span);
+        }
+        if (CheckType.SIZE.equals(choice.type()) && "KB".equals(choice.unit())) {
+            this.reports.decimalKilobyte(unitSpan);
         }
         final Draft node = Draft.of(Draft.Kind.BINARY, span, choice.type());
         node.binary = BinaryOperator.MULTIPLY;

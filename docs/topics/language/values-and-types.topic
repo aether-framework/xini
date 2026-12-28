@@ -162,17 +162,22 @@
         <p>Write hours and minutes as a duration. A period holds whole calendar fields only.</p>
     </chapter>
     <chapter title="Sizes" id="sizes">
-        <p>A size is a whole number of bytes. Decimal units are <code>B</code>, <code>KB</code>, <code>MB</code>,
-            <code>GB</code>, <code>TB</code> and <code>PB</code>; binary units are <code>KiB</code> to
-            <code>PiB</code>.</p>
+        <p>A size is a whole number of bytes. Decimal units are <code>B</code>, <code>kB</code>, <code>MB</code>,
+            <code>GB</code>, <code>TB</code> and <code>PB</code>, in steps of 1000; binary units are <code>KiB</code> to
+            <code>PiB</code>, in steps of 1024.</p>
+        <p><code>KB</code> is also 1000 bytes, but many programs and frameworks read it as 1024. A size in
+            <code>KB</code> loads with the warning <a href="value-and-type-diagnostics.topic" anchor="XINI1033"><code>XINI1033</code></a>
+            (lint <code>decimal-kilobyte</code>): write <code>kB</code> for 1000 bytes or <code>KiB</code> for 1024.</p>
         <table>
             <tr><td>Rule</td><td>Example</td><td>Reads as</td><td>Case</td></tr>
             <tr><td>Decimal unit</td><td><code>10MB</code></td><td>10000000 bytes</td><td><code>sizes-001</code></td></tr>
             <tr><td>Binary unit</td><td><code>512MiB</code>, <code>1.5KiB</code></td><td>536870912 bytes, 1536 bytes</td><td><code>sizes-001</code></td></tr>
+            <tr><td>SI kilobyte</td><td><code>1kB</code>, <code>1.5kB</code></td><td>1000 bytes, 1500 bytes</td><td><code>sizes-015</code></td></tr>
+            <tr><td>Kilobyte as <code>KB</code></td><td><code>1KB</code></td><td>1000 bytes and warning <code>XINI1033</code></td><td><code>sizes-002</code></td></tr>
             <tr><td>Largest value</td><td><code>9223372036854775807B</code></td><td>Size</td><td><code>sizes-007</code></td></tr>
             <tr><td>Beyond the range</td><td><code>8192PiB</code></td><td>Text and warning <code>XINI1020</code></td><td><code>sizes-008</code></td></tr>
             <tr><td>Part of a byte</td><td><code>0.5B</code>, <code>0.0001KB</code></td><td>Text and warning <code>XINI1028</code></td><td><code>sizes-009</code></td></tr>
-            <tr><td>Wrong case</td><td><code>10mb</code>, <code>1KIB</code></td><td>Text and warning <code>XINI1024</code></td><td><code>sizes-010</code>, <code>sizes-011</code></td></tr>
+            <tr><td>Wrong case</td><td><code>10mb</code>, <code>1KIB</code>, <code>10kb</code></td><td>Text and warning <code>XINI1024</code></td><td><code>sizes-010</code>, <code>sizes-011</code>, <code>sizes-016</code></td></tr>
             <tr><td>Sign, blank or short unit</td><td><code>-1KB</code>, <code>10 MB</code>, <code>10M</code></td><td>Text</td><td><code>sizes-012</code>, <code>sizes-013</code></td></tr>
         </table>
         <p>A size has no sign. <code>EB</code> is no unit, so <code>1EB</code> is text (<code>sizes-014</code>).</p>

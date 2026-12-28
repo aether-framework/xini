@@ -79,7 +79,7 @@ class TypeCheckerUnitTest {
     @DisplayName("the reports say what to write instead")
     void helps() {
         assertThat(help("d + 2", "XINI2302")).isEqualTo("give the number a unit, as in `5s`");
-        assertThat(help("s < 2", "XINI2302")).isEqualTo("give the number a unit, as in `5KB`");
+        assertThat(help("s < 2", "XINI2302")).isEqualTo("give the number a unit, as in `5kB`");
         assertThat(help("d * n", "XINI2302"))
                 .isEqualTo("the factor of a `duration` is a `long`; convert it with `.to<long>()`");
         assertThat(help("d * 1.5", "XINI2302")).isEqualTo("the factor of a `duration` is a `long`");

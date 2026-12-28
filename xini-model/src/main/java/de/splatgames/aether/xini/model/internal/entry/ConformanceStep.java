@@ -336,7 +336,15 @@ public final class ConformanceStep {
                 && reserve(diagnostics, document, reports)) {
             TypeReports.bareText(diagnostics, declaration);
         }
-        if (!(conformed instanceof XiniValue.Int || conformed instanceof XiniValue.Real)) {
+        final LiteralFinding.Kind wanted;
+        final XiniValueCodes code;
+        if (conformed instanceof XiniValue.Int || conformed instanceof XiniValue.Real) {
+            wanted = LiteralFinding.Kind.LOWERCASE_LONG_SUFFIX;
+            code = XiniValueCodes.LOWERCASE_LONG_SUFFIX;
+        } else if (conformed instanceof XiniValue.Size) {
+            wanted = LiteralFinding.Kind.DECIMAL_KILOBYTE;
+            code = XiniValueCodes.DECIMAL_KILOBYTE;
+        } else {
             return;
         }
         final InferredValue inferred = inferBareScalar(declaration);
@@ -345,11 +353,11 @@ public final class ConformanceStep {
         }
         for (final ValueFinding finding : inferred.findings()) {
             final LiteralFinding literal = finding.literal();
-            if (literal == null || literal.kind() != LiteralFinding.Kind.LOWERCASE_LONG_SUFFIX) {
+            if (literal == null || literal.kind() != wanted) {
                 continue;
             }
             final Span span = Span.of(document.unit().id(), finding.start(), finding.end());
-            if (diagnostics.isEnabled(XiniValueCodes.LOWERCASE_LONG_SUFFIX, span)
+            if (diagnostics.isEnabled(code, span)
                     && reserve(diagnostics, document, reports)) {
                 ValueReports.emitLint(diagnostics, document.unit().id(), finding, null);
             }

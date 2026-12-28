@@ -67,7 +67,7 @@ public final class UnitLiteralShape {
      */
     @NotNull
     public static final @Unmodifiable List<String> SIZE_UNITS = List.of(
-            "B", "KB", "MB", "GB", "TB", "PB", "KiB", "MiB", "GiB", "TiB", "PiB");
+            "B", "kB", "KB", "MB", "GB", "TB", "PB", "KiB", "MiB", "GiB", "TiB", "PiB");
 
     /**
      * Complete copied spelling, including an optional sign.

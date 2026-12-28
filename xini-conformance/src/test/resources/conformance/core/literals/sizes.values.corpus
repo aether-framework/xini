@@ -178,3 +178,27 @@ v042 = 1KB
 v040 = text fixed string - | 1EB
 v041 = text fixed string - | -10mb
 v042 = text fixed string - | 1\u{212A}B
+===
+sizes-015
+:ok
+===
+#xini 1
+v043 = 1kB
+v044 = 1.5kB
+v045 = 2000kB
+---
+v043 = size fixed size 1000 | 1kB
+v044 = size fixed size 1500 | 1.5kB
+v045 = size fixed size 2000000 | 2000kB
+===
+sizes-016
+:ok
+===
+#xini 1
+v046 = 10kb
+v047 = 0.0001kB
+v048 = -1kB
+---
+v046 = text fixed string - | 10kb
+v047 = text fixed string - | 0.0001kB
+v048 = text fixed string - | -1kB

@@ -56,13 +56,16 @@ final class UnitTable {
 
     /**
      * Size units expressed as bytes.
+     *
+     * <p>{@code kB} and {@code KB} share the factor 1000; {@code kB} comes first, so a printed size uses the SI
+     * spelling.
      */
     @NotNull
     static final UnitTable SIZE = new UnitTable(
-            new String[]{"PiB", "PB", "TiB", "TB", "GiB", "GB", "MiB", "MB", "KiB", "KB", "B"},
+            new String[]{"PiB", "PB", "TiB", "TB", "GiB", "GB", "MiB", "MB", "KiB", "kB", "KB", "B"},
             factors(1_125_899_906_842_624L, 1_000_000_000_000_000L, 1_099_511_627_776L,
                     1_000_000_000_000L, 1_073_741_824L, 1_000_000_000L, 1_048_576L, 1_000_000L, 1_024L, 1_000L,
-                    1L));
+                    1_000L, 1L));
 
     /**
      * Unit names in descending-factor order.

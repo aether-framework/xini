@@ -330,6 +330,8 @@ change what is marked experimental; each such change is listed here with the ste
   they stay reserved: `XINI0221`, whose help now also says "or declare `#xini 1.1`", also in a branch that is not
   active. Editors fold, grey out and
   navigate their branches like those of `#elif`, and completion offers them in `#xini 1.1` files.
+- A size can be written with the SI unit `kB`, 1000 bytes, as in `500kB`, in a value, a script literal and in `n.kB`.
+  `10kb` and `10Kb` suggest `10kB`.
 
 📜 **Scripts**
 
@@ -576,6 +578,10 @@ change what is marked experimental; each such change is listed here with the ste
 
 ### 🔄 Changed
 
+- A size written in `KB` still means 1000 bytes, but warns with `XINI1033` (lint `decimal-kilobyte`): "`KB` means 1000
+  bytes here; write `KiB` for 1024 or `kB` for 1000", because many frameworks read `KB` as 1024. A size made from a
+  plain count is shown in `kB`, so `XiniValue.ofSize(1000)` shows `1kB`, where 0.1.x showed `1KB`. `MB`, `GB`, `TB`
+  and `PB` are SI spellings and do not warn. The help that suggested `1KB` for `1kB` is gone.
 - A missing input ends every command with status 3, where `check` and `export` ended with 2. A directory without a file
   to format ends `format` with status 2, as it already ended `check`.
 - A quantity or size is shown in the unit it was written or created with while that unit divides the count:

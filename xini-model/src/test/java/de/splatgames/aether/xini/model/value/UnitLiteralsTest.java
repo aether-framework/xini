@@ -47,7 +47,7 @@ class UnitLiteralsTest {
                 () -> assertThat(UnitLiterals.DURATION.units())
                         .containsExactly("h", "min", "s", "ms", "us", "ns"),
                 () -> assertThat(UnitLiterals.SIZE.units())
-                        .containsExactly("PiB", "PB", "TiB", "TB", "GiB", "GB", "MiB", "MB", "KiB", "KB", "B"),
+                        .containsExactly("PiB", "PB", "TiB", "TB", "GiB", "GB", "MiB", "MB", "KiB", "kB", "KB", "B"),
                 () -> assertThat(UnitLiterals.DURATION.units())
                         .containsExactlyInAnyOrderElementsOf(UnitLiteralShape.DURATION_UNITS),
                 () -> assertThat(UnitLiterals.SIZE.units())
@@ -73,6 +73,7 @@ class UnitLiteralsTest {
                 () -> assertThat(UnitLiterals.SIZE.factor("MB")).isEqualTo(BigInteger.valueOf(1_000_000L)),
                 () -> assertThat(UnitLiterals.SIZE.factor("KiB")).isEqualTo(BigInteger.valueOf(1_024L)),
                 () -> assertThat(UnitLiterals.SIZE.factor("KB")).isEqualTo(BigInteger.valueOf(1_000L)),
+                () -> assertThat(UnitLiterals.SIZE.factor("kB")).isEqualTo(BigInteger.valueOf(1_000L)),
                 () -> assertThat(UnitLiterals.SIZE.factor("B")).isEqualTo(BigInteger.ONE),
                 () -> assertThat(UnitLiterals.SIZE.factor("KIB")).isNull(),
                 () -> assertThat(UnitLiterals.SIZE.factor("")).isNull());

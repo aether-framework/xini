@@ -146,6 +146,7 @@
             <tr><td><a href="value-and-type-diagnostics.topic" anchor="XINI1030"><code>XINI1030</code></a></td><td>Warning</td><td>escape sequence in what looks like a path</td><td><a href="value-and-type-diagnostics.topic"/></td></tr>
             <tr><td><a href="value-and-type-diagnostics.topic" anchor="XINI1031"><code>XINI1031</code></a></td><td>Warning</td><td>unquoted text value</td><td><a href="value-and-type-diagnostics.topic"/></td></tr>
             <tr><td><a href="value-and-type-diagnostics.topic" anchor="XINI1032"><code>XINI1032</code></a></td><td>Warning</td><td>unit literal on an untyped key</td><td><a href="value-and-type-diagnostics.topic"/></td></tr>
+            <tr><td><a href="value-and-type-diagnostics.topic" anchor="XINI1033"><code>XINI1033</code></a></td><td>Warning</td><td>size written in KB</td><td><a href="value-and-type-diagnostics.topic"/></td></tr>
             <tr><td><a href="value-and-type-diagnostics.topic" anchor="XINI1100"><code>XINI1100</code></a></td><td>Error</td><td>unknown type name</td><td><a href="value-and-type-diagnostics.topic"/></td></tr>
             <tr><td><a href="value-and-type-diagnostics.topic" anchor="XINI1102"><code>XINI1102</code></a></td><td>Error</td><td>value of another type than declared</td><td><a href="value-and-type-diagnostics.topic"/></td></tr>
             <tr><td><a href="value-and-type-diagnostics.topic" anchor="XINI1104"><code>XINI1104</code></a></td><td>Error</td><td>value out of range for its declared type</td><td><a href="value-and-type-diagnostics.topic"/></td></tr>
