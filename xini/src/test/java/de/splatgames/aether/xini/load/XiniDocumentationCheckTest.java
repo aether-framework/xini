@@ -166,6 +166,20 @@ class XiniDocumentationCheckTest {
     }
 
     @Test
+    @DisplayName("a forbidden lint fails the load and no later level lowers it, by name or code")
+    void keepsAForbiddenLint() {
+        final XiniSource module = XiniSource.text("lib.xini", "#xini 1.1\n#module app.lib\nport = 1\n");
+        for (final XiniLintLevel later : XiniLintLevel.values()) {
+            final XiniLoadResult result = Xini.loader().checkDocumentation(true)
+                    .lint("missing-docs", XiniLintLevel.FORBID).lint("XINI0128", later).build().tryLoad(module);
+            assertThat(result.codes()).as(later.name()).containsExactly("XINI0128");
+            assertThat(result.hasErrors()).as(later.name()).isTrue();
+        }
+        assertThat(Xini.loader().checkDocumentation(true).lint("missing-docs", XiniLintLevel.ALLOW)
+                .lint("missing-docs", XiniLintLevel.FORBID).build().tryLoad(module).hasErrors()).isTrue();
+    }
+
+    @Test
     @Timeout(value = 120, unit = TimeUnit.SECONDS)
     @DisplayName("many examples that include a large file stop at the read budget")
     void boundsTheExamples(@TempDir @NotNull final Path directory) throws IOException {

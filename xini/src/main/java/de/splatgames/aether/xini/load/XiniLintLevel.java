@@ -17,10 +17,13 @@
 package de.splatgames.aether.xini.load;
 
 /**
- * Selects how a load reports one lint, as the options {@code -A}, {@code -W} and {@code -D} of {@code xini check} do.
+ * Selects how a load reports one lint, as the options {@code -A}, {@code -W}, {@code -D} and {@code -F} of
+ * {@code xini check} do.
  *
  * <p>A lint is a warning that its code declares with a name, such as {@code missing-docs} for {@code XINI0128}. Each
  * lint has a default level; a level given to the loader replaces it.
+ *
+ * <p>Levels may be added in later versions. A {@code switch} over a level keeps a {@code default} branch.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -38,7 +41,13 @@ public enum XiniLintLevel {
     WARN,
 
     /**
-     * Reports the lint as an error, which fails the load.
+     * Reports the lint as an error, which fails the load. A later level for the same lint replaces it.
      */
-    DENY
+    DENY,
+
+    /**
+     * Reports the lint as an error, which fails the load, and keeps it there: a later level for the same lint is
+     * ignored.
+     */
+    FORBID
 }

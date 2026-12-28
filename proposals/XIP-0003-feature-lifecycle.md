@@ -533,6 +533,8 @@ public @interface FeatureStage {
     /**
      * The stages that carry a mark. Stable needs none.
      *
+     * <p>Stages may be added in later versions. A {@code switch} over a stage keeps a {@code default} branch.
+     *
      * @author Erik Pförtner
      * @since 0.2.0
      */
@@ -653,14 +655,16 @@ Builder experimental(@NotNull final String feature, @NotNull final String releas
 ```
 
 2. Two types in the package `de.splatgames.aether.xini`, and one method on `Xini`. The lifecycle may still change in
-0.2.0: `XiniFeature` and the feature table and release line behind it are `@ApiStatus.Experimental`. The closed
-`XiniFeatureStage` and the annotation `@FeatureStage` are stable.
+0.2.0: `XiniFeature` and the feature table and release line behind it are `@ApiStatus.Experimental`.
+`XiniFeatureStage` and the annotation `@FeatureStage` are stable. Their enums, `XiniFeatureStage` and
+`FeatureStage.Stage`, are open: a later release may add a stage, and a `switch` over either keeps a `default`
+branch.
 
 ```java
 /**
  * The stage of a feature in its lifecycle.
  *
- * <p>The set of constants is closed; no constant is ever added.
+ * <p>Stages may be added in later versions. A {@code switch} over a stage keeps a {@code default} branch.
  *
  * @author Erik Pförtner
  * @since 0.2.0

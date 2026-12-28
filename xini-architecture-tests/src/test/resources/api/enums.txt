@@ -3,7 +3,7 @@ frozen de.splatgames.aether.xini.XiniDiagnostic$Severity = ERROR, WARNING, NOTE,
 open de.splatgames.aether.xini.edit.XiniSaveResult$Status
 open de.splatgames.aether.xini.event.XiniChange$Cause
 open de.splatgames.aether.xini.exception.XiniScriptDeniedException$Reason
-frozen de.splatgames.aether.xini.load.XiniLintLevel = ALLOW, WARN, DENY
+open de.splatgames.aether.xini.load.XiniLintLevel
 frozen de.splatgames.aether.xini.model.header.ScriptMode = DENY, TEXT, ALLOW
 open de.splatgames.aether.xini.model.modifier.XiniModifier
 frozen de.splatgames.aether.xini.model.type.XiniValueKind = BOOLEAN, INTEGER, FLOAT, DECIMAL, TEXT, DURATION, PERIOD, SIZE, QUANTITY, TEMPORAL, LIST, MAP, STRUCT, TYPED, SCRIPT, SECRET
@@ -17,6 +17,6 @@ frozen de.splatgames.aether.xini.store.export.XiniExport$Order = SOURCE, SORTED
 frozen de.splatgames.aether.xini.store.export.XiniExport$Secrets = REDACT, OMIT, REVEAL
 frozen de.splatgames.aether.xini.store.export.XiniExport$VolatileValues = FILE, CURRENT
 frozen de.splatgames.aether.xini.syntax.XiniLevel = INI, XINI
-frozen de.splatgames.aether.xini.syntax.lifecycle.FeatureStage$Stage = EXPERIMENTAL, PREVIEW, DEPRECATED
-frozen de.splatgames.aether.xini.syntax.lifecycle.XiniFeatureStage = EXPERIMENTAL, PREVIEW, STABLE, DEPRECATED, WITHDRAWN, REMOVED
+open de.splatgames.aether.xini.syntax.lifecycle.FeatureStage$Stage
+open de.splatgames.aether.xini.syntax.lifecycle.XiniFeatureStage
 frozen de.splatgames.aether.xini.syntax.profile.XiniProfile = INI_1, WINDOWS, CONFIGPARSER

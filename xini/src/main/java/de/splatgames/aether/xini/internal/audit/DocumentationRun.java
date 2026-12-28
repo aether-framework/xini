@@ -138,7 +138,8 @@ public final class DocumentationRun {
 
     /**
      * Returns this setting with the level of one lint, which replaces an earlier level of the same lint, whether
-     * either of the two is given by name or by code.
+     * either of the two is given by name or by code. A level of {@link LintLevel#FORBID} is kept: this setting comes
+     * back unchanged.
      *
      * @param lint name or code of a lint of the documentation check
      * @param level its level
@@ -153,6 +154,9 @@ public final class DocumentationRun {
         final String code = codeOf(lint);
         if (code == null) {
             throw new IllegalArgumentException("no lint of the documentation check is named " + lint);
+        }
+        if (this.levels.get(code) == LintLevel.FORBID) {
+            return this;
         }
         final Map<String, LintLevel> next = new LinkedHashMap<>(this.levels);
         next.put(code, level);

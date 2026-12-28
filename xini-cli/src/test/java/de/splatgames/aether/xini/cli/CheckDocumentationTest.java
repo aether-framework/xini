@@ -57,6 +57,8 @@ class CheckDocumentationTest {
         assertThat(check(directory, "-D", "broken-doc-link").status()).isNotZero();
         final CliRun forbidden = check(directory, "-F", "broken-doc-link", "-A", "broken-doc-link");
         assertThat(forbidden.err()).contains("AN0894");
+        assertThat(check(directory, "-F", "broken-doc-link").err()).contains("error[XINI0120]");
+        assertThat(check(directory, "-A", "broken-doc-link", "-F", "XINI0120").err()).contains("error[XINI0120]");
         assertThat(forbidden.status()).isNotZero();
         assertThat(check(directory, "--warn=missing-docs").err()).doesNotContain("XINI0128");
         assertThat(check(directory, "-W", "no-such-lint").err()).contains("AN0893");

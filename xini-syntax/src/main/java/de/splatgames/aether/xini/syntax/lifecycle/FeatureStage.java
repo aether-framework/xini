@@ -74,6 +74,8 @@ public @interface FeatureStage {
     /**
      * The stages that carry a mark. Stable needs none.
      *
+     * <p>Stages may be added in later versions. A {@code switch} over a stage keeps a {@code default} branch.
+     *
      * @author Erik Pförtner
      * @since 0.2.0
      */

@@ -808,6 +808,7 @@ stable public enum de.splatgames.aether.xini.load.XiniLintLevel
     constant ALLOW
     constant WARN
     constant DENY
+    constant FORBID
     public static method valueOf(java.lang.String): XiniLintLevel
     public static method values(): XiniLintLevel[]
 

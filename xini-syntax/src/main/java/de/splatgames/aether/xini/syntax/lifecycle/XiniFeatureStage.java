@@ -23,7 +23,9 @@ import java.util.Locale;
 /**
  * Names the stage a feature has in one release.
  *
- * <p>The set is closed. {@link #EXPERIMENTAL} and {@link #PREVIEW} are the unfinished stages a file may request with a
+ * <p>Stages may be added in later versions. A {@code switch} over a stage keeps a {@code default} branch.
+ *
+ * <p>{@link #EXPERIMENTAL} and {@link #PREVIEW} are the unfinished stages a file may request with a
  * {@code #feature} line; {@link #STABLE} and {@link #DEPRECATED} features need no request; {@link #WITHDRAWN} and
  * {@link #REMOVED} are ends, and naming such a feature is an error that says when and why.
  *

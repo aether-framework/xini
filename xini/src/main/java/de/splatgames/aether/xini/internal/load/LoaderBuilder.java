@@ -693,6 +693,7 @@ public final class LoaderBuilder implements XiniLoader.Builder {
             case ALLOW -> LintLevel.ALLOW;
             case WARN -> LintLevel.WARN;
             case DENY -> LintLevel.DENY;
+            case FORBID -> LintLevel.FORBID;
         });
         return this;
     }

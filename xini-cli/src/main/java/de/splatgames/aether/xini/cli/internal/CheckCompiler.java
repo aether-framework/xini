@@ -146,8 +146,7 @@ final class CheckCompiler {
     /**
      * Maps a lint option of the command line to the level it gives a lint.
      *
-     * <p>{@code --forbid} raises a lint as {@code --deny} does; that no later option lowers it is the driver's
-     * business.
+     * <p>A later option that would lower a forbidden lint does not get here: the driver reports it and ends the run.
      *
      * @param key the option
      * @return the level, or {@code null} for an option that sets none
@@ -160,7 +159,10 @@ final class CheckCompiler {
         if (key == StandardOptions.ALLOW) {
             return XiniLintLevel.ALLOW;
         }
-        return key == StandardOptions.DENY || key == StandardOptions.FORBID ? XiniLintLevel.DENY : null;
+        if (key == StandardOptions.DENY) {
+            return XiniLintLevel.DENY;
+        }
+        return key == StandardOptions.FORBID ? XiniLintLevel.FORBID : null;
     }
 
     /**

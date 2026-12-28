@@ -299,7 +299,9 @@ change what is marked experimental; each such change is listed here with the ste
   script code that documents nothing, or a `//!` line in script code, gets `XINI0103`.
 - `-W`, `-A`, `-D` and `-F` of `xini check` now set the levels of the documentation lints: `xini check -W missing-docs`
   reports a module without a file doc and every `pub` script member without a doc comment (`XINI0128`). A host sets
-  the levels with the new `XiniLoader.Builder.lint(name, level)` and `XiniLintLevel`.
+  the levels with the new `XiniLoader.Builder.lint(name, level)` and `XiniLintLevel`. `FORBID`, like `-F`, is an
+  error that no later level lowers. Later releases may add levels and feature stages: a `switch` over
+  `XiniLintLevel`, `XiniFeatureStage` or `FeatureStage.Stage` keeps a `default` branch.
 - The language server and the IntelliJ plugin show the findings of the documentation check while you type, as the
   editor shows broken Javadoc in Java, and offer the quick fix "Change to `server.port`" on a link with a typo.
 - The formatter indents documentation lines like the line they describe. When an edit through the Java API removes a key, its
