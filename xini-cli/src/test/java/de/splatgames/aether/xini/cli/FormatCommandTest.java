@@ -212,8 +212,39 @@ class FormatCommandTest {
         final CliRun run = CliRun.run(directory, "format", "a.xini");
         assertAll(
                 () -> assertThat(run.status()).as(run.err()).isZero(),
+                () -> assertThat(run.err()).isEmpty(),
                 () -> assertThat(Files.readString(directory.resolve("a.xini")))
                         .isEqualTo("#xini 1\n#include 'missing.xini'\nk = 1\n"));
+    }
+
+    @Test
+    @DisplayName("an error in an inactive branch is no error for format, as it is none for check")
+    void inactiveBranchErrorsAreNoErrors(@TempDir @NotNull final Path directory) throws IOException {
+        final String text = "#xini 1\n#if false\n= v\n#endif\nk = 1\n";
+        Files.writeString(directory.resolve("a.xini"), text);
+        final CliRun check = CliRun.run(directory, "check", "a.xini");
+        final CliRun formatted = CliRun.run(directory, "format", "--check", "a.xini");
+        assertAll(
+                () -> assertThat(check.status()).as(check.err()).isZero(),
+                () -> assertThat(formatted.status()).as(formatted.err()).isZero(),
+                () -> assertThat(formatted.err()).doesNotContain("error["));
+        Files.writeString(directory.resolve("a.xini"), text.replace("k = 1", "k   =   1"));
+        final CliRun run = CliRun.run(directory, "format", "a.xini");
+        assertAll(
+                () -> assertThat(run.status()).as(run.err()).isZero(),
+                () -> assertThat(run.err()).doesNotContain("error["),
+                () -> assertThat(Files.readString(directory.resolve("a.xini"))).isEqualTo(text));
+    }
+
+    @Test
+    @DisplayName("only the syntax errors of the formatted file are reported")
+    void includedFileErrorsAreNotReported(@TempDir @NotNull final Path directory) throws IOException {
+        Files.writeString(directory.resolve("main.xini"), "#xini 1\n#include 'inc.xini'\nb = [1,\n");
+        Files.writeString(directory.resolve("inc.xini"), "#xini 1\nq = [2,\n");
+        final CliRun run = CliRun.run(directory, "format", "--check", "main.xini");
+        assertAll(
+                () -> assertThat(run.status()).as(run.err()).isEqualTo(1),
+                () -> assertThat(run.err()).contains("main.xini:").doesNotContain("inc.xini:"));
     }
 
     @Test

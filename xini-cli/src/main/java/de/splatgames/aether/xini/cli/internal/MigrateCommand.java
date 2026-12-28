@@ -269,11 +269,19 @@ public final class MigrateCommand {
                 out.append(text.xini());
                 yield ExitCode.SUCCESS.code();
             }
-            case Migration.Text _ when isInput(file, target) -> {
-                fail(err, XiniCliCodes.WRITE_FAILED, targetName, "it is the file that is being migrated");
-                yield ExitCode.COMPILATION_FAILED.code();
+            case Migration.Text text -> {
+                final boolean input;
+                try {
+                    input = isInput(file, target);
+                } catch (final IOException exception) {
+                    yield fail(err, XiniCliCodes.WRITE_FAILED, targetName, FileFormatter.readReason(exception));
+                }
+                if (input) {
+                    fail(err, XiniCliCodes.WRITE_FAILED, targetName, "it is the file that is being migrated");
+                    yield ExitCode.COMPILATION_FAILED.code();
+                }
+                yield write(target, targetName, text.xini(), image.mark().length > 0, force, err);
             }
-            case Migration.Text text -> write(target, targetName, text.xini(), image.mark().length > 0, force, err);
         };
     }
 

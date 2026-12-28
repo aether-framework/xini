@@ -123,8 +123,8 @@ public final class Usage {
               --help, -h            print this text
               --                    treat the following argument as the file
 
-            Exit status: 0 migrated, 1 refused, 2 usage, 3 a file cannot be read or written, 4 internal error,
-            130 cancelled.
+            Exit status: 0 migrated, 1 refused, 2 usage, also a directory as the file, 3 a file cannot be read or
+            written, 4 internal error, 130 cancelled.
             """;
 
     /**

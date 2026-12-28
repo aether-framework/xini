@@ -317,6 +317,10 @@
                 <td>The target exists, reported as <a href="tooling-diagnostics.topic" anchor="XINI7152"><code>XINI7152</code></a></td>
             </tr>
             <tr>
+                <td>1: <code>migrate</code>, target is the input</td>
+                <td>The target is the file that is being migrated, reported as <a href="tooling-diagnostics.topic" anchor="XINI7109"><code>XINI7109</code></a></td>
+            </tr>
+            <tr>
                 <td>1: <code>explain</code></td>
                 <td>A known code has no explanation text</td>
             </tr>

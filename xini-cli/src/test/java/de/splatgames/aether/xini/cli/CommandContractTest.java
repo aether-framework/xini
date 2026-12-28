@@ -62,6 +62,32 @@ class CommandContractTest {
     }
 
     @Test
+    @DisplayName("standard input as an operand is a usage error in every command, also beside a missing input")
+    void dashIsAUsageError(@TempDir @NotNull final Path directory) {
+        for (final String[] args : new String[][]{{"check", "-"}, {"check", "-", "nope.xini"},
+                {"export", "--format", "json", "-o", "out", "-"}, {"format", "-"}, {"migrate", "-"}}) {
+            final CliRun run = CliRun.run(directory, args);
+            assertThat(run.status()).as(String.join(" ", args) + ": " + run.err()).isEqualTo(2);
+        }
+    }
+
+    @Test
+    @DisplayName("a usage error stays status 2 when an input is missing too")
+    void usageErrorWinsOverMissingInput(@TempDir @NotNull final Path directory) {
+        for (final String command : List.of("check", "export")) {
+            final CliRun run = CliRun.run(directory, command, "-F", "no-such-lint", "-A", "no-such-lint", "nope.xini");
+            assertThat(run.status()).as(command + ": " + run.err()).isEqualTo(2);
+        }
+    }
+
+    @Test
+    @DisplayName("format names a missing input as typed")
+    void formatNamesAMissingInputAsTyped(@TempDir @NotNull final Path directory) {
+        final CliRun run = CliRun.run(directory, "format", "nope.xini");
+        assertThat(run.err()).contains("input nope.xini does not exist");
+    }
+
+    @Test
     @DisplayName("the usage line of check and export names the command")
     void helpNamesTheCommand(@TempDir @NotNull final Path directory) {
         for (final String command : List.of("check", "export")) {

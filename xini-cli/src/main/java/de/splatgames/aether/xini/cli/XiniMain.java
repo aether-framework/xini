@@ -19,11 +19,15 @@ package de.splatgames.aether.xini.cli;
 
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.Severity;
+import de.splatgames.aether.nodes.diagnostic.code.DiagnosticCode;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.diagnostic.render.ColorMode;
 import de.splatgames.aether.nodes.diagnostic.render.HumanRenderer;
 import de.splatgames.aether.nodes.diagnostic.render.ShortRenderer;
 import de.splatgames.aether.nodes.driver.CompilerDriver;
+import de.splatgames.aether.nodes.driver.DriverCodes;
+import de.splatgames.aether.nodes.driver.DriverResult;
 import de.splatgames.aether.nodes.driver.DriverInvocation;
 import de.splatgames.aether.nodes.driver.DriverMain;
 import de.splatgames.aether.nodes.driver.ExitCode;
@@ -364,19 +368,37 @@ public final class XiniMain {
         final Path working = workingDirectory.toAbsolutePath();
         final boolean help = wantsHelp(guarded);
         final StringBuilder captured = new StringBuilder();
-        ExitCode driven = driver.run(DriverInvocation.builder(guarded.arguments())
-                        .workingDirectory(workingDirectory)
-                        .stdout(help ? captured : out)
-                        .stderr(err)
-                        .build())
-                .exitCode();
+        final DriverResult result = driver.run(DriverInvocation.builder(guarded.arguments())
+                .workingDirectory(workingDirectory)
+                .stdout(help ? captured : out)
+                .stderr(err)
+                .build());
+        ExitCode driven = result.exitCode();
         if (help) {
             named(export, captured, out);
         }
-        if (driven == ExitCode.USAGE && missingInput(export, guarded, working)) {
+        if (driven == ExitCode.USAGE && onlyMissingInputs(result)
+                && missingInput(export, guarded, working)) {
             driven = ExitCode.ENVIRONMENT;
         }
         return guarded.reported() ? ExitCode.COMPILATION_FAILED.worst(driven).code() : driven.code();
+    }
+
+    /**
+     * Reports whether every error of a driver run is about an input that does not exist, so no other usage error is
+     * among them.
+     *
+     * @param result the driver's result
+     * @return whether there is such an error and no other one
+     */
+    private static boolean onlyMissingInputs(@NotNull final DriverResult result) {
+        final List<Diagnostic> errors = result.diagnostics().stream()
+                .filter(diagnostic -> diagnostic.severity() == Severity.ERROR)
+                .toList();
+        return !errors.isEmpty() && errors.stream().allMatch(diagnostic -> {
+            final DiagnosticCode code = diagnostic.code();
+            return code != null && DriverCodes.INPUT_NOT_FOUND.id().equals(code.id());
+        });
     }
 
     /**
@@ -426,6 +448,9 @@ public final class XiniMain {
                                         @NotNull final Path working) {
         final ParsedOptions options = options(export, guarded, working);
         if (options == null) {
+            return false;
+        }
+        if (options.operands().contains("-")) {
             return false;
         }
         for (final String operand : options.operands()) {

@@ -26,10 +26,7 @@ import de.splatgames.aether.nodes.driver.ExitCode;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.SourceMap;
 import de.splatgames.aether.nodes.source.SourceUnit;
-import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.source.load.LoadResult;
-import de.splatgames.aether.nodes.source.text.ColumnUnit;
-import de.splatgames.aether.nodes.source.text.LineColumn;
 import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.xini.Xini;
 import de.splatgames.aether.xini.XiniDiagnostic;
@@ -59,6 +56,7 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.HashSet;
@@ -161,13 +159,19 @@ final class FileFormatter {
                         || diagnostic.severity() == Severity.BUG)
                 .toList();
         if (!broken.isEmpty()) {
-            return syntaxErrors(file, working, name, unit, broken);
+            final List<XiniDiagnostic> reported = ownErrors(file, broken);
+            if (!reported.isEmpty()) {
+                final FileNames names = new FileNames(working);
+                return new Outcome(ExitCode.COMPILATION_FAILED,
+                        shortForm(reported, diagnostic -> shownFile(names, diagnostic, name)));
+            }
         }
         final XiniFormatResult result = XiniFormatter.create().format(parse, cancellation);
         final StringBuilder report = new StringBuilder();
         boolean bug = false;
         for (final Diagnostic diagnostic : result.diagnostics()) {
-            if (diagnostic.code() != null && XiniFormatCodes.INI_LEVEL_KEPT.id().equals(diagnostic.code().id())) {
+            if (diagnostic.code() != null && XiniFormatCodes.INI_LEVEL_KEPT.id().equals(diagnostic.code().id())
+                    || broken.contains(diagnostic)) {
                 continue;
             }
             bug |= diagnostic.severity() == Severity.BUG;
@@ -190,7 +194,8 @@ final class FileFormatter {
     }
 
     /**
-     * Parses a unit the way the formatter with default options does.
+     * Parses a unit the way the formatter with default options does. The level detection and the parse options here
+     * are a copy of those in {@code XiniFormatter.format(SourceUnit, Cancellation)} and change together with them.
      *
      * @param unit the unit
      * @param cancellation the cancellation polled by the parser
@@ -205,55 +210,48 @@ final class FileFormatter {
     }
 
     /**
-     * Reports the syntax errors of a file that stays as it is.
-     *
-     * <p>The messages come from the facade, which hides secret values. An error that the facade does not report, such
-     * as one in an inactive branch, is named by its code, its place and the fixed summary of the code.
+     * Finds the syntax errors that the facade reports for the file itself. An error the facade reports only as a
+     * warning, as in an inactive branch, or one of an included file, does not count. The messages hide secret values.
      *
      * @param file the file
-     * @param working the working directory
-     * @param name the name shown for the file
-     * @param unit the parsed unit
-     * @param broken the error diagnostics of the parse
-     * @return a failed outcome
+     * @param broken the error diagnostics of the file's own parse
+     * @return the facade's errors about this file that carry one of the parse's codes
      */
     @Blocking
     @NotNull
-    private static Outcome syntaxErrors(@NotNull final Path file,
-                                        @NotNull final Path working,
-                                        @NotNull final String name,
-                                        @NotNull final SourceUnit unit,
-                                        @NotNull final List<Diagnostic> broken) {
+    private static List<XiniDiagnostic> ownErrors(@NotNull final Path file, @NotNull final List<Diagnostic> broken) {
         final Set<String> codes = new HashSet<>();
         for (final Diagnostic diagnostic : broken) {
-            if (diagnostic.code() != null) {
-                codes.add(diagnostic.code().id());
-            }
-        }
-        final FileNames names = new FileNames(working);
-        final List<XiniDiagnostic> reported = load(file).stream()
-                .filter(diagnostic -> codes.contains(diagnostic.code()))
-                .toList();
-        if (!reported.isEmpty()) {
-            return new Outcome(ExitCode.COMPILATION_FAILED,
-                    shortForm(reported, diagnostic -> shownFile(names, diagnostic, name)));
-        }
-        final StringBuilder report = new StringBuilder();
-        for (final Diagnostic diagnostic : broken) {
-            final Span span = diagnostic.anchorSpan();
-            report.append(name).append(':');
-            if (span != null) {
-                final LineColumn place = unit.text().lines().lineColumn(span.start(), ColumnUnit.CODE_POINT);
-                report.append(place.line()).append(':').append(place.column()).append(':');
-            }
             final DiagnosticCode code = diagnostic.code();
-            report.append(" error");
             if (code != null) {
-                report.append('[').append(code.id()).append("]: ").append(code.summary());
+                codes.add(code.id());
             }
-            report.append('\n');
         }
-        return new Outcome(ExitCode.COMPILATION_FAILED, report.toString());
+        return load(file).stream()
+                .filter(diagnostic -> (diagnostic.severity() == XiniDiagnostic.Severity.ERROR
+                        || diagnostic.severity() == XiniDiagnostic.Severity.BUG)
+                        && codes.contains(diagnostic.code())
+                        && isAbout(diagnostic.resource(), file))
+                .toList();
+    }
+
+    /**
+     * Reports whether a resource of a facade diagnostic is the given file.
+     *
+     * @param resource the resource, or {@code null} for a diagnostic without a file
+     * @param file the loaded file
+     * @return whether the diagnostic is about that file
+     */
+    @Blocking
+    private static boolean isAbout(@Nullable final String resource, @NotNull final Path file) {
+        if (resource == null) {
+            return true;
+        }
+        try {
+            return Files.isSameFile(Path.of(resource), file);
+        } catch (final IOException | InvalidPathException _) {
+            return false;
+        }
     }
 
     /**

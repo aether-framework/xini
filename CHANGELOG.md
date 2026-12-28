@@ -498,11 +498,11 @@ change what is marked experimental; each such change is listed here with the ste
   A plain INI file still gets a whole decimal such as `1E+18` with all its digits, as long as it fits `u64`.
 
 - `xini format` no longer rewrites a file with a syntax error: it reports the error, leaves the file as it is and ends
-  with status 1, as `format --check` does. A report about a file that cannot be decoded names the file.
+  with status 1, as `format --check` does. An error in an inactive branch is a warning and does not count. A report about a file that cannot be decoded names the file.
 - `xini migrate` no longer writes over its own input, also not with `--force` or through a link, and writes `c.xini`
   to `c.migrated.xini` instead of `c.xini.xini`.
 - A block comment over several lines in a script keeps the alignment of its lines; where a new layout would shift
-  them against each other, the declaration stays as written.
+  them against each other, the lines of the script stay as written.
 - `check --help` and `export --help` name the command in their usage line.
 
 ### 🔄 Changed

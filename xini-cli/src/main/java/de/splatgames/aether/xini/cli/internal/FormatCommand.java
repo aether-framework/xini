@@ -108,7 +108,7 @@ public final class FormatCommand {
                     return ExitCode.USAGE.code();
                 } else {
                     try {
-                        operands.add(undotted(base.resolve(argument)));
+                        operands.add(undotted(Path.of(argument), base));
                     } catch (final InvalidPathException _) {
                         err.append(FileFormatter.rendered(Diagnostic.builder(XiniCliCodes.READ_FAILED,
                                 XiniCliCodes.READ_FAILED.message(Arg.code("file", CliText.shown(argument)),
@@ -133,21 +133,24 @@ public final class FormatCommand {
      * Removes the {@code .} segments of a directory operand, so no message about a file below it shows one. A
      * {@code ..} segment stays, as it means something else behind a link.
      *
-     * @param operand the absolute operand
+     * @param operand the operand as typed
+     * @param base    the directory a relative operand resolves against
      * @return the operand, shortened only when it names a directory
      */
     @Blocking
     @NotNull
-    private static Path undotted(@NotNull final Path operand) {
-        final Path root = operand.getRoot();
-        if (root == null || !Files.isDirectory(operand)) {
+    private static Path undotted(@NotNull final Path operand, @NotNull final Path base) {
+        if (!Files.isDirectory(base.resolve(operand))) {
             return operand;
         }
-        Path clean = root;
+        final Path root = operand.getRoot();
+        Path clean = root == null ? Path.of("") : root;
+        boolean first = true;
         for (final Path segment : operand) {
-            if (!".".equals(segment.toString())) {
+            if (first || !".".equals(segment.toString())) {
                 clean = clean.resolve(segment);
             }
+            first = false;
         }
         return clean;
     }
