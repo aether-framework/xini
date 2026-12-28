@@ -298,7 +298,9 @@ public final class XiniExporter {
             if (options.secrets() == XiniExport.Secrets.OMIT) {
                 return null;
             }
-            return new ExportEntry(entry.path(), REDACTED, entry.declaredType(), modifiers, entry.origin());
+            final XiniType masked = entry.declaredType();
+            return new ExportEntry(entry.path(), REDACTED, masked != null && spellable(masked) ? masked : null,
+                    modifiers, entry.origin());
         }
         final XiniType declared = entry.declaredType();
         if (payload instanceof final XiniValue.Script script) {
@@ -318,6 +320,32 @@ public final class XiniExporter {
         }
         return new ExportEntry(entry.path(), new ExportContent.Value(value),
                 declared != null ? declared : value.type(), modifiers, entry.origin());
+    }
+
+    /**
+     * Tells whether a flattened file can name a type on its own.
+     *
+     * <p>A built-in type, a quantity type, which the flattened file declares, and lists, maps and optionals of them
+     * can be named. A type declared by a script, such as a {@code struct} or an {@code enum}, cannot: a masked key of
+     * such a type is written without a type, so that the file is refused only for its placeholder.
+     *
+     * @param type the declared type
+     * @return whether every part of the type can be written in the flattened file
+     */
+    private static boolean spellable(@NotNull final XiniType type) {
+        XiniType current = type;
+        while (true) {
+            final XiniType inner = current.nonOptional();
+            final XiniValueKind kind = inner.kind();
+            if (kind != XiniValueKind.LIST && kind != XiniValueKind.MAP) {
+                return kind == XiniValueKind.QUANTITY || inner.equals(XiniType.builtIn(inner.name()));
+            }
+            final XiniType next = kind == XiniValueKind.LIST ? inner.elementType() : inner.valueType();
+            if (next == null) {
+                return false;
+            }
+            current = next;
+        }
     }
 
     /**

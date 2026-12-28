@@ -134,6 +134,18 @@ class LiteralRespellerTest {
     }
 
     /**
+     * Never keeps a bare old style for the string that spells the placeholder of a redacted export.
+     */
+    @Test
+    void redactedSpellingIsNeverBare() {
+        assertAll(
+                () -> assertThat(LiteralRespeller.respell("foo", XiniValue.of("<redacted>"), XiniLanguage.xini())
+                        .text()).isEqualTo("\"<redacted>\""),
+                () -> assertThat(LiteralRespeller.respell("foo", XiniValue.of("<redacted>"), XiniLanguage.ini()))
+                        .isEqualTo(new Spelling(SpellingStyle.KEPT, "<redacted>")));
+    }
+
+    /**
      * Respells decimal elements inside XINI composites through their exact decimal magnitude.
      */
     @Test

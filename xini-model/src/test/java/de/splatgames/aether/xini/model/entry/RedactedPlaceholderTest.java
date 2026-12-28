@@ -100,10 +100,10 @@ class RedactedPlaceholderTest {
     }
 
     /**
-     * An INI file reads the spelling as a string, as every INI value.
+     * A file read at INI level reads the spelling as a string, as every INI value.
      */
     @Test
-    @DisplayName("an INI file reads the spelling as text")
+    @DisplayName("a file read at INI level reads the spelling as text")
     void iniLevelIsText() {
         final ModelLoads.Load load = ModelLoads.load("app.ini", "[db]\npassword = <redacted>\n");
 

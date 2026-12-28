@@ -34,8 +34,8 @@
             with exit status 1. A build step or a commit hook can use that status to refuse the change.</p>
         <warning>
             <p>The layout is not stable before XINI 1.0: any 0.x release may change what <code>xini format</code>
-                writes. Pin the XINI version that runs <code>format --check</code> in your build. A stable style
-                edition comes with 1.0.</p>
+                writes. Pin the XINI version that runs <code>format --check</code> in your build. The layout
+                becomes stable with 1.0.</p>
         </warning>
         <p>An unformatted file is reported as <code>error[XINI7105]: `server.xini` is not formatted</code>, with the
             name of your file. Read the explanation of

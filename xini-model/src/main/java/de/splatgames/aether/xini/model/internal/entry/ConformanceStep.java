@@ -184,8 +184,7 @@ public final class ConformanceStep {
             final XiniValue result = Objects.requireNonNull(conformance.value(), "conformance.value");
             return candidate.withValue(secret && !masked ? XiniValue.secret(result) : result);
         }
-        if (LiteralClassifier.isRedacted(value instanceof final XiniValue.Secret secret
-                ? SecretPayloads.reveal(secret) : value)) {
+        if (isRedacted(value instanceof final XiniValue.Secret secret ? SecretPayloads.reveal(secret) : value)) {
             if (reserve(diagnostics, document, reports)) {
                 TypeReports.redacted(diagnostics, candidate);
             }
@@ -454,5 +453,16 @@ public final class ConformanceStep {
             reports[0]++;
         }
         return false;
+    }
+
+    /**
+     * Reports whether a value is the bare placeholder that an export writes in place of a redacted value.
+     *
+     * @param value candidate value
+     * @return whether the value is bare text spelled exactly {@link LiteralClassifier#REDACTED}
+     */
+    private static boolean isRedacted(@NotNull final XiniValue value) {
+        return LiteralClassifier.isBareText(value)
+                && LiteralClassifier.REDACTED.equals(((XiniValue.Text) value).value());
     }
 }

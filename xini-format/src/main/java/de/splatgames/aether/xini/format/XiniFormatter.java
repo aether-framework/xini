@@ -76,6 +76,9 @@ import java.util.Set;
  * diagnostic names its place, and the rest of the file is formatted. Physical terminators inside verbatim token forms
  * are normalized to the selected output separator.
  *
+ * <p>The layout is not stable before XINI 1.0: any 0.x release may change the text this formatter writes, so a build
+ * that checks the layout of its files pins the XINI version. The layout becomes stable with 1.0.
+ *
  * <p>Typical use parses and formats in one call:
  *
  * <!-- @formatter:off -->

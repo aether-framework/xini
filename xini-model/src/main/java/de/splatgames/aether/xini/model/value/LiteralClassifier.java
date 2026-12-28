@@ -79,7 +79,7 @@ public final class LiteralClassifier {
      * The bare spelling that an export writes in place of a redacted value.
      *
      * <p>A XINI file never loads it: the loader refuses the bare value with {@code XINI1033} under every type and
-     * without one. A quoted {@code "<redacted>"} and a value of an INI file are ordinary text.
+     * without one. A quoted {@code "<redacted>"} and a value read at INI level are ordinary text.
      *
      * @since 0.2.0
      */
@@ -234,19 +234,6 @@ public final class LiteralClassifier {
         }
         final XiniValue classified = classify(((XiniValue.Text) value).value()).value();
         return classified == null ? value : classified;
-    }
-
-    /**
-     * Reports whether a value is the bare placeholder of a redacted value.
-     *
-     * @param value candidate value
-     * @return whether the value is bare text spelled exactly {@link #REDACTED}
-     * @throws NullPointerException if {@code value} is {@code null}
-     * @since 0.2.0
-     */
-    @Contract(pure = true)
-    public static boolean isRedacted(@NotNull final XiniValue value) {
-        return isBareText(value) && REDACTED.equals(((XiniValue.Text) value).value());
     }
 
     /**
