@@ -260,12 +260,13 @@ port = 8080
     <chapter title="XINI0224: `#feature` line for another release line" id="XINI0224">
         <secondary-label ref="error"/>
         <p>A <code>#feature</code> line is written for another release line than the running one. An experimental or preview feature may change between release lines, so a request is bound to the line its author read the feature in; a release of another line does not guess what the author meant.</p>
-        <p>The help depends on the direction. For an older line it says what the running release knows about the feature: still at the same stage, at the other unfinished stage, stable at a language version, or withdrawn. Read the changes in the release notes, then write the running line. For a newer line, load the file with a release of that line.</p>
+        <p>The help depends on the direction. For an older line it says what the running release knows about the feature: still at the same stage, at the other unfinished stage, or withdrawn. Read the changes in the release notes, then write the running line. A feature that has become stable or deprecated since is not this error: its meaning is settled, so the line only gets the warning <code>XINI0227</code>. For a newer line, load the file with a release of that line.</p>
         <code-block lang="plain text"><![CDATA[#feature preview syntax.tables for 0.1]]></code-block>
     </chapter>
     <chapter title="XINI0225: feature requested at the wrong stage" id="XINI0225">
         <secondary-label ref="error"/>
         <p>A <code>#feature</code> line names a feature at another stage than the one it has in this release. The stage word is part of the request, so the risk a file takes is visible on its line, and a file never moves from preview to experimental without its author writing it.</p>
+        <p>A feature that has become stable or deprecated is not this error: any stage word then gets only the warning <code>XINI0227</code>.</p>
         <p>The help shows the corrected line with the stage the feature has. Read what the stage promises before you change the word: an experimental feature may change or disappear in the next release line, a preview feature is complete and expected to become stable.</p>
         <code-block lang="plain text"><![CDATA[#feature experimental syntax.tables for 0.3]]></code-block>
     </chapter>
@@ -276,9 +277,10 @@ port = 8080
         <code-block lang="plain text"><![CDATA[#feature experimental scripts.async for 0.4]]></code-block>
     </chapter>
     <chapter title="XINI0227: `#feature` line for a stable feature" id="XINI0227">
-        <secondary-label ref="error"/>
+        <secondary-label ref="warning"/>
         <p>A <code>#feature</code> line names a stable or deprecated feature. Such a feature is part of a language version and has no opt-in: a file uses it by declaring that version in its <code>#xini</code> marker, and the request line is not needed.</p>
-        <p>Remove the line and declare the version the help names. The file then keeps the feature with its stable meaning, which no later release changes for a file of that version.</p>
+        <p>This is a warning, not an error. The line may name the running release line or an older one, and its stage word does not matter: a file written while the feature was still preview or experimental keeps loading after the library that reads it is upgraded to a release in which the feature is stable. Only a line for a newer release line than the running one stays the error <code>XINI0224</code>.</p>
+        <p>Remove the line and declare the version the help names. The file then keeps the feature with its stable meaning, which no later release changes for a file of that version. The lint <code>stable-feature</code> controls this warning.</p>
         <code-block lang="plain text"><![CDATA[#feature preview syntax.tables for 0.3]]></code-block>
     </chapter>
     <chapter title="XINI0228: feature that is not enabled" id="XINI0228">

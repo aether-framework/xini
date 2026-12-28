@@ -16,6 +16,7 @@
 package de.splatgames.aether.xini.syntax.parse;
 
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.Severity;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.syntax.lifecycle.FeatureTable;
 import de.splatgames.aether.xini.syntax.lifecycle.XiniFeatureStage;
@@ -70,9 +71,6 @@ final class FeatureLinesTest {
                 "XINI0224", "this `#feature` line is for XINI 9.8; this is XINI 9.9",
                 "`test.preview` is preview in XINI 9.9; write `#feature preview test.preview for 9.9` after reading "
                         + "its changes");
-        assertThat(describe(check(XiniFeatureStage.PREVIEW, "test.stable", "9.8", 1, 0))).containsExactly(
-                "XINI0224", "this `#feature` line is for XINI 9.8; this is XINI 9.9",
-                "`test.stable` is stable since XINI 9.9 at `#xini 1.1`; remove this line and declare `#xini 1.1`");
         assertThat(describe(check(XiniFeatureStage.EXPERIMENTAL, "test.withdrawn", "9.8", 1, 0)))
                 .containsExactly("XINI0224", "this `#feature` line is for XINI 9.8; this is XINI 9.9",
                         "`test.withdrawn` was withdrawn in XINI 9.9: the design did not hold");
@@ -82,14 +80,41 @@ final class FeatureLinesTest {
     }
 
     /**
-     * Verifies that a removed feature that a file still sees as deprecated names the line of the deprecation.
+     * Verifies that a line naming a feature that has become stable or deprecated warns for the running and older lines.
      */
     @Test
-    @DisplayName("an older line of a removed feature names the line of the deprecation")
-    void removedSeenAsDeprecated() {
-        assertThat(describe(check(XiniFeatureStage.PREVIEW, "test.removed", "9.8", 1, 1)).get(2))
-                .isEqualTo("`test.removed` is deprecated since XINI 9.8 at `#xini 1.1`; remove this line and declare "
-                        + "`#xini 1.1`");
+    @DisplayName("a feature that has become stable warns for the running and every older release line")
+    void stableFeatureWarnsOnOlderLines() {
+        assertThat(describe(check(XiniFeatureStage.PREVIEW, "test.stable", "9.8", 1, 0))).containsExactly(
+                "XINI0227", "feature `test.stable` is stable since XINI 9.9 and needs no `#feature` line",
+                "remove this line and declare `#xini 1.1`");
+        assertThat(describe(check(XiniFeatureStage.EXPERIMENTAL, "test.stable", "0.1", 1, 0))).containsExactly(
+                "XINI0227", "feature `test.stable` is stable since XINI 9.9 and needs no `#feature` line",
+                "remove this line and declare `#xini 1.1`");
+        assertThat(describe(check(XiniFeatureStage.PREVIEW, "test.deprecated", "9.8", 1, 1))).containsExactly(
+                "XINI0227", "feature `test.deprecated` is stable since XINI 9.7 and needs no `#feature` line",
+                "remove this line and declare `#xini 1.1`");
+        assertThat(describe(check(XiniFeatureStage.PREVIEW, "test.removed", "9.8", 1, 1))).containsExactly(
+                "XINI0227", "feature `test.removed` is stable since XINI 9.7 and needs no `#feature` line",
+                "remove this line and declare `#xini 1.1`");
+        assertThat(severity(check(XiniFeatureStage.PREVIEW, "test.stable", "9.8", 1, 0))).isEqualTo(Severity.WARNING);
+        assertThat(severity(check(XiniFeatureStage.PREVIEW, "test.stable", "9.9", 1, 0))).isEqualTo(Severity.WARNING);
+    }
+
+    /**
+     * Verifies that the error stays where the meaning may have changed or the file needs a newer release.
+     */
+    @Test
+    @DisplayName("an unfinished feature of an older line and any feature of a newer line stay errors")
+    void unfinishedAndNewerLinesStayErrors() {
+        assertThat(severity(check(XiniFeatureStage.PREVIEW, "test.preview", "9.8", 1, 0))).isEqualTo(Severity.ERROR);
+        assertThat(severity(check(XiniFeatureStage.EXPERIMENTAL, "test.preview", "9.9", 1, 0)))
+                .isEqualTo(Severity.ERROR);
+        assertThat(severity(check(XiniFeatureStage.PREVIEW, "test.removed", "9.8", 2, 0))).isEqualTo(Severity.ERROR);
+        assertThat(describe(check(XiniFeatureStage.PREVIEW, "test.stable", "10.0", 1, 0))).containsExactly(
+                "XINI0224", "this `#feature` line is for XINI 10.0; this is XINI 9.9",
+                "this file was written for XINI 10.0; load it with a release of line 10.0");
+        assertThat(severity(check(XiniFeatureStage.PREVIEW, "test.stable", "10.0", 1, 0))).isEqualTo(Severity.ERROR);
     }
 
     /**
@@ -151,6 +176,18 @@ final class FeatureLinesTest {
     private static Diagnostic check(@NotNull final XiniFeatureStage written, @NotNull final String name,
                                     @NotNull final String line, final int major, final int minor) {
         return FeatureLines.check(FeatureTable.conformance(), written, name, line, major, minor, SPAN);
+    }
+
+    /**
+     * Returns the severity of a diagnostic that must be present.
+     *
+     * @param diagnostic the diagnostic
+     * @return its severity
+     */
+    @NotNull
+    private static Severity severity(@Nullable final Diagnostic diagnostic) {
+        assertThat(diagnostic).isNotNull();
+        return Objects.requireNonNull(diagnostic).severity();
     }
 
     /**

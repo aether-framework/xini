@@ -64,7 +64,9 @@ final class FeatureTableParseTest {
             "#xini 1|#feature preview test.stable for 9.9|XINI0227",
             "#xini 1|#feature preview test.removed for 9.9|XINI0227",
             "#xini 1|#feature preview test.preview for 9.9|''",
-            "#xini 1|#feature preview test.stable for 9.8|XINI0224",
+            "#xini 1|#feature preview test.stable for 9.8|XINI0227",
+            "#xini 1|#feature experimental test.deprecated for 9.8|XINI0227",
+            "#xini 1|#feature preview test.stable for 10.0|XINI0224",
             "#xini 1.1|#feature preview test.preview for 9.9|''"
     })
     @DisplayName("a feature line is checked against the table of the grammar")

@@ -56,7 +56,7 @@ final class XiniDirectiveCodesTest {
                 () -> assertThat(XiniDirectiveCodes.values()).extracting(XiniDirectiveCodes::defaultSeverity)
                         .containsExactly(Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.ERROR,
                                 Severity.ERROR, Severity.WARNING, Severity.ERROR, Severity.ERROR, Severity.ERROR,
-                                Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.ERROR,
+                                Severity.ERROR, Severity.ERROR, Severity.ERROR, Severity.WARNING, Severity.ERROR,
                                 Severity.ERROR),
                 () -> assertThat(XiniDirectiveCodes.values()).extracting(XiniDirectiveCodes::summary)
                         .containsExactly("header directive in the body",
@@ -72,6 +72,8 @@ final class XiniDirectiveCodesTest {
                 () -> assertThat(XiniDirectiveCodes.DIRECTIVE_NEAR_MISS.lint().name()).isEqualTo("directive-near-miss"),
                 () -> assertThat(XiniDirectiveCodes.DIRECTIVE_NEAR_MISS.lint().defaultLevel())
                         .isEqualTo(LintLevel.WARN),
+                () -> assertThat(XiniDirectiveCodes.STABLE_FEATURE.lint().name()).isEqualTo("stable-feature"),
+                () -> assertThat(XiniDirectiveCodes.STABLE_FEATURE.lint().defaultLevel()).isEqualTo(LintLevel.WARN),
                 () -> assertThat(XiniDirectiveCodes.MISPLACED_DIRECTIVE.message(Arg.code("name", "#include"))
                         .toPlainString())
                         .isEqualTo("`#include` must stand in the header, before the first section or key"),

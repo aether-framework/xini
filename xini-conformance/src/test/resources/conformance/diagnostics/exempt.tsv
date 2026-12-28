@@ -7,7 +7,7 @@ XINI0030	none	the lexers take every character outside scripts, so the framework 
 XINI0009	none	the feature table of this release is empty, so no file uses a deprecated feature; xini-syntax FeatureLinesTest checks the table logic
 XINI0225	none	the feature table of this release is empty, so no feature has a stage to contradict; xini-syntax FeatureLinesTest#runningLineReports raises it against the test table
 XINI0226	none	the feature table of this release is empty, so no feature is withdrawn or removed; xini-syntax FeatureLinesTest#runningLineReports raises it against the test table
-XINI0227	none	the feature table of this release is empty, so no feature is stable after a lifecycle; xini-syntax FeatureLinesTest#runningLineReports raises it against the test table
+XINI0227	none	the feature table of this release is empty, so no feature is stable after a lifecycle; xini-syntax FeatureLinesTest#runningLineReports and #stableFeatureWarnsOnOlderLines raise it against the test table
 XINI0228	none	no construct of this release depends on an unfinished feature, so no form can be used without one
 XINI1413	none	needs a file system that ignores case; on a case-sensitive one the include is not found and XINI1403 is raised
 XINI1421	none	the compiled texts of the standard library carry their own hashes; only a damaged XINI jar fails the check, which LibraryModulesTest in xini-model proves on altered parts
