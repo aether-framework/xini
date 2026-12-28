@@ -358,7 +358,28 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         openEditor(project, LocalFileSystem.getInstance()
                 .refreshAndFindFileByNioFile(folder.resolve("config/app.xini")));
         this.client(project);
+        this.awaitIndexes(project);
         return project;
+    }
+
+    /**
+     * Waits until the IDE has indexed a project and stays that way for a moment.
+     *
+     * <p>While it indexes, the IDE opens no completion list by itself, so a key typed then is answered with nothing.
+     * Indexing starts again a moment after the first run, when the library becomes a part of the project.
+     *
+     * @param project open project
+     * @throws Exception if the IDE cannot answer
+     */
+    private void awaitIndexes(@NotNull final Project project) throws Exception {
+        final long[] since = {System.nanoTime()};
+        this.expect("the indexing ends", await(() -> {
+            if (DumbService.isDumb(project)) {
+                since[0] = System.nanoTime();
+                return false;
+            }
+            return System.nanoTime() - since[0] >= 2_000_000_000L;
+        }), "the IDE still indexes");
     }
 
     /**
@@ -486,10 +507,12 @@ public final class LibraryIdeCheck implements ApplicationStarter {
 
         final Project other = open(plain);
         final Project project = open(xini);
-        this.expect("a project with a XINI file lists four modules without opening one",
-                await(() -> libraries(project).size() == 4), libraries(project));
+        this.expect("a project with a XINI file lists six modules without opening one",
+                await(() -> libraries(project).size() == 6), libraries(project));
         this.expect("the modules have their names", libraries(project).stream().map(LibraryIdeCheck::nameOf).toList()
-                .containsAll(List.of("xini:prelude", "xini:clock", "xini:env", "xini:random")), libraries(project));
+                .containsAll(List.of("xini:prelude", "xini:clock", "xini:env", "xini:random", "xini:units",
+                        "xini:checks")),
+                libraries(project));
         for (final AbstractTreeNode<?> library : libraries(project)) {
             this.expect("the entry shows its content", read(() -> !library.getChildren().isEmpty()), nameOf(library));
         }
@@ -534,7 +557,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         final Path late = Files.writeString(plain.resolve("late.xini"), APP);
         openEditor(other, LocalFileSystem.getInstance().refreshAndFindFileByNioFile(late));
         this.expect("the modules appear with the first XINI file that is opened",
-                await(() -> libraries(other).size() == 4), libraries(other));
+                await(() -> libraries(other).size() == 6), libraries(other));
 
         final Path empty = createProject(directory.resolve("arrival"));
         final Project waiting = open(empty);
@@ -543,7 +566,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         final Path arrived = Files.writeString(empty.resolve("late.xini"), APP);
         LocalFileSystem.getInstance().refreshAndFindFileByNioFile(arrived);
         this.expect("the modules appear when a XINI file arrives that nobody opens",
-                await(() -> libraries(waiting).size() == 4), libraries(waiting));
+                await(() -> libraries(waiting).size() == 6), libraries(waiting));
     }
 
     /**
@@ -713,7 +736,7 @@ public final class LibraryIdeCheck implements ApplicationStarter {
         }
         say("looked at " + counts[0] + " texts with " + counts[1] + " references in " + root.getUrl());
         this.expect("every library text is found, read-only, coloured and linked",
-                counts[0] == 35 && counts[1] > 0 && problems.isEmpty(), problems);
+                counts[0] == 42 && counts[1] > 0 && problems.isEmpty(), problems);
         for (final String unknown : List.of("xini:nothing", "xini:prelude", "xini:clock", "xini:../modules",
                 "xini:CLOCK/time")) {
             this.expect("an unknown address has no file", client.getDescriptor().findFileByUri(unknown) == null,
@@ -802,7 +825,9 @@ public final class LibraryIdeCheck implements ApplicationStarter {
             final List<String> texts = rendered(project, openEditor(project, file), file);
             count += texts.size();
             // The comment of a file has the version that stands in the module.xini of its folder.
-            if (texts.isEmpty() || !texts.getFirst().contains("XINI 1.0")
+            final String module = VfsUtilCore.getRelativePath(file, root, '/').split("/")[0];
+            final String version = "units".equals(module) || "checks".equals(module) ? "XINI 1.1" : "XINI 1.0";
+            if (texts.isEmpty() || !texts.getFirst().contains(version)
                     || texts.stream().anyMatch(text -> text.contains("///") || text.contains("//!"))) {
                 problems.add(file.getPath() + " " + texts);
             }
