@@ -96,7 +96,7 @@ final class LevelDetectionTest {
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
             "#xini rocks | settings.ini", "#xini | settings.ini", "#xini(x) | settings.ini",
-            "#xini 1 ; c | settings.ini", "#xini rocks | settings", "#xini rocks | settings.conf"})
+            "#xini v1 | settings.ini", "#xini rocks | settings", "#xini rocks | settings.conf"})
     @DisplayName("a malformed marker in a file without .xini leaves it at INI level with a warning")
     void malformedMarkerKeepsIniLevel(@NotNull final String line, @NotNull final String name) {
         final SourceUnit unit = SourceUnit.standalone(SourceText.of(name, line + "\n[a]\nk=v\n"));
@@ -110,6 +110,25 @@ final class LevelDetectionTest {
             assertThat(diagnostic.severity()).isEqualTo(Severity.WARNING);
             assertThat(diagnostic.message().toPlainString()).startsWith("this `#xini` line is read as a comment: ");
         });
+    }
+
+    /**
+     * Verifies that a marker that gives a version selects XINI level whatever the file is named, so that a mistake in
+     * it is an error.
+     */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "#xini 1 ; c | settings.ini", "#xini 1.0.0 | settings.ini", "#xini 01 | settings",
+            "#xini 1. | settings.conf"})
+    @DisplayName("a malformed marker that gives a version selects XINI level and is an error")
+    void brokenVersionIsAnError(@NotNull final String line, @NotNull final String name) {
+        final SourceUnit unit = SourceUnit.standalone(SourceText.of(name, line + "\n[a]\nk=v\n"));
+
+        final LevelDetection detection = XiniLanguage.detectLevel(unit.text(), null, name);
+
+        assertThat(detection.level()).isEqualTo(XiniLevel.XINI);
+        assertThat(detection.diagnostics(unit.id())).singleElement()
+                .satisfies(diagnostic -> assertThat(diagnostic.code().id()).isEqualTo("XINI0002"));
     }
 
     @Test

@@ -161,6 +161,14 @@ final class XiniCompletionTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"#xini <|>", "#xini 1.<|>\nk = 1\n", "#xini nonsense<|>\n", "#!shebang\n#xini <|>"})
+    @DisplayName("the versions are offered in an .ini file while its marker does not select XINI level yet")
+    void versionsWhileTheMarkerIsTyped(@NotNull final String text) {
+        assertThat(complete("file:///w/a.ini", text, new MapFileLoader()).items()).extracting(CompletionItem::label)
+                .containsExactly("1", "1.1");
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"#xini <|>", "#xini 1<|>", "#xini 1.<|>\nk = 1\n"})
     @DisplayName("the versions of the language are offered after #xini")
     void versions(@NotNull final String text) {

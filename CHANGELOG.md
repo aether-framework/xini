@@ -12,9 +12,11 @@ change what is marked experimental; each such change is listed here with the ste
 
 📄 **Language**
 
-- A `.ini` file, or a file with another name or none, whose first line is a malformed `#xini` comment such as
-  `#xini rocks` loads at INI level with the warning `XINI0004`, as an INI file must. It used to be read as XINI and to
-  fail with `XINI0002`. In a `.xini` file it is still an error.
+- A `.ini` file, or a file with another name or none, whose first line starts with `#xini` but gives no version,
+  such as `#xini rocks`, loads at INI level with the warning `XINI0004`, as an INI file must. It used to be read as
+  XINI and to fail with `XINI0002`. In a `.xini` file, and wherever a digit follows as in `#xini 1.`, it is still an
+  error. `xini migrate` turns such a line into the comment `# xini rocks`, and the editor still completes the version
+  there.
 - A file with many `#experimental` comments and a long first line no longer takes many seconds to parse.
 - One parse shows at most 100,000 errors and 100,000 warnings; a file with more errors still fails.
 - The messages for `#elifdef`, `#elifndef` and an unknown feature no longer name a command that does not exist or

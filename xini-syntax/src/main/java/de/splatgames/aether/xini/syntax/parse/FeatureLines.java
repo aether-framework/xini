@@ -189,7 +189,7 @@ final class FeatureLines {
                         XiniDirectiveCodes.UNKNOWN_FEATURE.message(Arg.code("name", name)))
                 .primary(span, null)
                 .help(close != null ? "did you mean `" + close + "`?"
-                        : "only a feature that this release lists can be named; check the spelling")
+                        : "this release has no feature of that name")
                 .build();
     }
 

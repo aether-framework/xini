@@ -16,7 +16,7 @@
     </chapter>
     <chapter title="XINI0002: malformed `#xini` marker" id="XINI0002">
         <secondary-label ref="error"/>
-        <p>A malformed <code>#xini</code> marker does not contain one valid version and nothing else. The loader cannot use that line to select a language version. This is an error in a file that is read at XINI level; in a file that is not named <code>.xini</code> such a first line is an ordinary comment and gets the warning <a href="syntax-diagnostics.topic" anchor="XINI0004"><code>XINI0004</code></a>.</p>
+        <p>A malformed <code>#xini</code> marker does not contain one valid version and nothing else. The loader cannot use that line to select a language version. This is an error in a file that is read at XINI level; in a file that is not named <code>.xini</code> a first line that gives no version, such as <code>#xini rocks</code>, is an ordinary comment and gets the warning <a href="syntax-diagnostics.topic" anchor="XINI0004"><code>XINI0004</code></a>.</p>
         <p>Write a major version with an optional minor version, and remove every other token from the marker line. The corrected marker then selects the requested supported language level.</p>
         <code-block lang="plain text"><![CDATA[#xini one]]></code-block>
     </chapter>
@@ -29,7 +29,7 @@
     </chapter>
     <chapter title="XINI0004: `#xini` line read as a comment" id="XINI0004">
         <secondary-label ref="warning"/>
-        <p>A marker-like line is read as a comment at INI level: it stands outside the permitted marker position, or it stands there but is not a well-formed marker and the file is not named <code>.xini</code>. It therefore does not select XINI syntax or a language version.</p>
+        <p>A marker-like line is read as a comment at INI level: it stands outside the permitted marker position, or it stands there but gives no version, as in <code>#xini rocks</code>, and the file is not named <code>.xini</code>. It therefore does not select XINI syntax or a language version.</p>
         <p>Move the <code>#xini</code> marker to line 1 when the file is intended to use XINI level. Otherwise leave the line as an ordinary INI comment.</p>
         <code-block lang="plain text"><![CDATA[; note
 #xini 1]]></code-block>

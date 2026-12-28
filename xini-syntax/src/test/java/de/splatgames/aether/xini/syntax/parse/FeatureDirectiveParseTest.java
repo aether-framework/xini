@@ -108,7 +108,7 @@ final class FeatureDirectiveParseTest {
         assertThat(parse.diagnostics().get(0).message().toPlainString())
                 .isEqualTo("unknown feature `units.nautical`");
         assertThat(helps(parse.diagnostics().get(0)))
-                .containsExactly("only a feature that this release lists can be named; check the spelling");
+                .containsExactly("this release has no feature of that name");
         assertThat(parse.diagnostics().get(0).anchorSpan().start()).isEqualTo(8);
         assertThat(parse.diagnostics().get(0).anchorSpan().end()).isEqualTo(47);
     }

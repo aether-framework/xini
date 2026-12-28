@@ -453,8 +453,9 @@ public final class XiniLanguage {
      * Resolves the language level from an explicit choice, marker and optional file name.
      *
      * <p>A forced level wins. A well-formed marker selects XINI level, also when its version is not supported. A
-     * malformed marker selects it only in a file named {@code .xini}; elsewhere the line is the comment it is in an INI
-     * file. Without a marker that selects it, the extension decides, and INI level is the default. The marker is
+     * malformed marker selects it when a digit follows {@code #xini} and its blanks, because such a line gives a
+     * version, or when the file is named {@code .xini}; any other such line is the comment it is in an INI file.
+     * Without a marker that selects it, the extension decides, and INI level is the default. The marker is
      * scanned even when a forced level wins, so the result can explain an ignored marker. Extension matching folds
      * ASCII {@code A}-{@code Z} only; locale-sensitive Unicode folds do not match.
      *
@@ -501,7 +502,8 @@ public final class XiniLanguage {
             level = forced;
             reason = LevelDetection.Reason.FORCED;
         } else if (candidate != null
-                && (state != LevelDetection.MarkerState.MALFORMED || hasExtension(name, ".xini"))) {
+                && (state != LevelDetection.MarkerState.MALFORMED || hasExtension(name, ".xini")
+                || MarkerScan.claimsVersion(text.asString(), candidate))) {
             level = XiniLevel.XINI;
             reason = LevelDetection.Reason.MARKER;
         } else if (hasExtension(name, ".xini")) {
@@ -806,7 +808,11 @@ public final class XiniLanguage {
             return;
         }
         final List<TextRange> enclosed = new ArrayList<>();
+        int visited = 0;
         for (final SyntaxNode node : tree.root().descendants()) {
+            if (visited++ % MARKER_POLL_INTERVAL == 0) {
+                cancellation.checkCancelled();
+            }
             final SyntaxKind kind = node.kind();
             if (XiniKind.of(kind) == XiniKind.ENTRY || XiniKind.of(kind) == XiniKind.SCRIPT_BLOCK) {
                 enclosed.add(node.range());
@@ -861,7 +867,7 @@ public final class XiniLanguage {
      * @param diagnostics complete list in the order in which it is shown
      * @param unit parsed source unit, at whose end the reports about the left out ones are placed
      * @return the list itself when it is within the bounds, otherwise its beginning and the reports of the framework
-     *         about what is left out
+     *         about what is left out, behind everything that is kept
      */
     @NotNull
     private DiagnosticList limited(@NotNull final DiagnosticList diagnostics,
@@ -874,12 +880,20 @@ public final class XiniLanguage {
                 .warningLimit(DIAGNOSTIC_LIMIT)
                 .build());
         bounded.emitAll(diagnostics);
-        // every diagnostic of a parse has a place, and the callers rely on it
+        // every diagnostic of a parse has a place, and the callers rely on it and on the order of the places; the
+        // framework puts its report where the limit was passed, so it moves behind everything that is kept
         final int end = unit.text().length();
-        return DiagnosticList.of(bounded.finish().stream()
-                .map(diagnostic -> diagnostic.anchorSpan() != null
-                        ? diagnostic : diagnostic.withLabel(Label.primary(unit.span(end, end))))
-                .toList());
+        final List<Diagnostic> kept = new ArrayList<>();
+        final List<Diagnostic> leftOut = new ArrayList<>();
+        for (final Diagnostic diagnostic : bounded.finish()) {
+            if (diagnostic.anchorSpan() != null) {
+                kept.add(diagnostic);
+            } else {
+                leftOut.add(diagnostic.withLabel(Label.primary(unit.span(end, end))));
+            }
+        }
+        kept.addAll(leftOut);
+        return DiagnosticList.of(kept);
     }
 
     /**

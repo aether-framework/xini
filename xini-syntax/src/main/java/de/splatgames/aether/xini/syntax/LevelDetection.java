@@ -59,7 +59,8 @@ public final class LevelDetection {
          */
         FORCED,
         /**
-         * A well-formed marker, or a malformed one in a file named {@code .xini}, selected XINI level.
+         * A marker selected XINI level: a well-formed one, or a malformed one that gives a version or stands in a file
+         * named {@code .xini}.
          */
         MARKER,
         /**

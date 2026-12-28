@@ -49,6 +49,22 @@ final class DiagnosticLimitTest {
     }
 
     /**
+     * Verifies that the reports about the left out ones stand behind the kept ones, so that the order of the places
+     * holds when one limit is passed long before the other severity ends.
+     */
+    @Test
+    @DisplayName("a bounded list with both severities stays in the order of its places")
+    void boundedListStaysSorted() {
+        final String text = "#xini 1.1\n" + "#experimental x\n".repeat(120_000) + "=\n".repeat(120_000);
+
+        final List<Integer> places = XiniLanguage.xini()
+                .parse(SourceUnit.standalone(SourceText.of("a.xini", text))).diagnostics().stream()
+                .map(diagnostic -> diagnostic.anchorSpan().start()).toList();
+
+        assertThat(places).hasSizeGreaterThan(200_000).isSorted();
+    }
+
+    /**
      * Returns the codes of one parse.
      *
      * @param text complete text
