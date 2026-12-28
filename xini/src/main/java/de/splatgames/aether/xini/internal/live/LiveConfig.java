@@ -78,6 +78,7 @@ import de.splatgames.aether.xini.model.value.SecretPayloads;
 import de.splatgames.aether.xini.model.value.XiniConversion;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.runtime.KeyWrite;
+import de.splatgames.aether.xini.runtime.ScriptFailure;
 import de.splatgames.aether.xini.runtime.ScriptOutcome;
 import de.splatgames.aether.xini.runtime.eval.CallFailures;
 import de.splatgames.aether.xini.schema.UnknownKeys;
@@ -198,6 +199,11 @@ public final class LiveConfig extends ReadView implements XiniConfig {
      * set comes from the call's own thread, from a function of the host the script called, and is refused.
      */
     private volatile boolean calling;
+
+    /**
+     * {@link System#nanoTime()} of the start of the running writing function, meaningful while {@link #calling}.
+     */
+    private volatile long callingSince;
 
     /**
      * Whether the checks of a change of this configuration run, guarded by {@link #writer}.
@@ -1742,8 +1748,8 @@ public final class LiveConfig extends ReadView implements XiniConfig {
     public ScriptCalls.Written callWriting(@NotNull final XiniPath function, @NotNull final Duration deadline,
                                     @NotNull final Function<PublishedState, ScriptOutcome> run) {
         if (this.writer.isHeldByCurrentThread()) {
-            throw new IllegalStateException(
-                    "a mut fn cannot be called inside edit() or another change of this configuration");
+            throw new IllegalStateException("a mut fn cannot be called through a handle of the configuration inside"
+                    + " edit() or another change of it; inside edit, call tx.function(path)");
         }
         final Duration bound = this.current.state().scripts().requestBoundOrNull();
         try {
@@ -1755,6 +1761,7 @@ public final class LiveConfig extends ReadView implements XiniConfig {
             Thread.currentThread().interrupt();
             return ScriptCalls.Written.refused(CallFailures.lockCancelled(function));
         }
+        this.callingSince = System.nanoTime();
         this.calling = true;
         try {
             final PublishedState state = this.current.state();
@@ -1796,14 +1803,61 @@ public final class LiveConfig extends ReadView implements XiniConfig {
     }
 
     /**
+     * Runs a writing function inside an open edit, writing into its transaction.
+     *
+     * <p>The edit holds the writer lock already, so the call takes no lock and cannot wait for its own edit. The
+     * function runs against the transaction's candidate state, and the writes of a call that returned are applied to
+     * the transaction in the order the function made them. Nothing is checked and nothing is published here: the
+     * edit runs the checks once and publishes everything when it commits. A call that failed, a write the files
+     * refuse and a write over a bound leave the transaction as it was before the call. A change of the configuration
+     * or of the transaction that a function of the host makes on the calling thread while the function runs is refused.
+     *
+     * @param transaction the open transaction the call joins
+     * @param run runs the function against the state it is given
+     * @return the outcome, the refusal that replaced it, and the paths the call wrote into the transaction
+     * @throws IllegalStateException if the transaction is closed, rolled back or used from another thread
+     * @since 0.2.0
+     */
+    @NotNull
+    public ScriptCalls.Written callJoined(@NotNull final LiveTransaction transaction,
+                                          @NotNull final Function<PublishedState, ScriptOutcome> run) {
+        final PublishedState state = transaction.writableState();
+        final boolean outer = this.calling;
+        if (!outer) {
+            this.callingSince = System.nanoTime();
+        }
+        this.calling = true;
+        try {
+            final ScriptOutcome outcome = run.apply(state);
+            final boolean returned = outcome instanceof ScriptOutcome.Value || outcome instanceof ScriptOutcome.Nothing;
+            if (!returned || outcome.writes().isEmpty()) {
+                return new ScriptCalls.Written(outcome, null, List.of());
+            }
+            final ScriptFailure refusal = transaction.applyJoined(outcome.writes(),
+                    path -> this.isSecret(state, path));
+            if (refusal != null) {
+                return ScriptCalls.Written.refused(refusal);
+            }
+            final Set<XiniPath> written = new LinkedHashSet<>();
+            for (final KeyWrite write : outcome.writes()) {
+                written.add(write.path());
+            }
+            return new ScriptCalls.Written(outcome, null, List.copyOf(written));
+        } finally {
+            this.calling = outer;
+        }
+    }
+
+    /**
      * Takes the writer lock for a change, refusing a change from inside a running writing function or check.
      *
      * <p>The call publishes its writes as one change once it returned, and the checks judge the state a change would
      * publish, so nothing may commit while either runs. A thread that waits for the lock while a writing function
      * holds it for longer than a quarter of the script deadline, or than a request of an executor that bounds its
      * requests itself, gives up, so a function of the host that hands a
-     * change to another thread and waits for it ends by a failure and does not block for good. Every other holder is
-     * waited for.
+     * change to another thread and waits for it ends by a failure and does not block for good. The time counted is that
+     * of the one running call, so an edit that holds the lock for long and makes short calls fails no waiter. Every
+     * other holder is waited for.
      *
      * @throws IllegalStateException if the calling thread runs a writing function or the checks of this
      *                               configuration, or waited too long for a writing function
@@ -1825,7 +1879,8 @@ public final class LiveConfig extends ReadView implements XiniConfig {
                         interrupted = true;
                         continue;
                     }
-                    if (this.calling) {
+                    // the time of the call, not of this wait: an edit may hold the lock long between short calls
+                    if (this.calling && System.nanoTime() - this.callingSince >= bound) {
                         throw new IllegalStateException("a writing function of this configuration did not end within "
                                 + (request == null ? "a quarter of its deadline" : request)
                                 + "; change the configuration after the call returned");

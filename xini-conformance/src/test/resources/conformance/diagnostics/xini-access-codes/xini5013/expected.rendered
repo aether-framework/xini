@@ -1,0 +1,3 @@
+error[XINI5013]: the signature of `version` changed since the handle was made: `fn() -> int` is now `fn() -> string`
+  |
+  | = help: get a current handle with `renew()` or `function(path)`

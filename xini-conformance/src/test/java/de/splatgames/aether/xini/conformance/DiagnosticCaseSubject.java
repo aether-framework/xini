@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.conformance;
 import de.splatgames.aether.xini.Xini;
 import de.splatgames.aether.xini.XiniConfig;
 import de.splatgames.aether.xini.XiniDiagnostic;
+import de.splatgames.aether.xini.call.XiniFunction;
 import de.splatgames.aether.xini.exception.XiniException;
 import de.splatgames.aether.xini.exception.XiniExportException;
 import de.splatgames.aether.xini.load.XiniLoadResult;
@@ -92,6 +93,11 @@ final class DiagnosticCaseSubject implements CaseSubject {
      * Bound of one command-line run, below the bound of the whole case.
      */
     private static final Duration CLI_LIMIT = Duration.ofSeconds(60);
+
+    /**
+     * File of a case that replaces the root before a {@code changed-call} reload.
+     */
+    private static final String CHANGED = "changed.xini";
 
     /**
      * Shape of a diagnostic header in command output: the severity word and the code in brackets. A code that only
@@ -317,14 +323,15 @@ final class DiagnosticCaseSubject implements CaseSubject {
             return new Outcome(saved.render(XiniRender.plain()), saved.diagnostics(), saved.hasErrors(),
                     saved.codes());
         }
-        final XiniLoadResult loaded = load(subject);
+        final XiniMemoryFiles files = files(subject);
+        final XiniLoadResult loaded = load(subject, files);
         if (!manifest.export().isEmpty() || !manifest.access().isEmpty()) {
             if (loaded.hasErrors()) {
                 throw new AssertionError(subject.name() + ": a case that exports or reads loads without an error, got "
                         + loaded.codes());
             }
             final XiniConfig config = loaded.configOrThrow();
-            return manifest.export().isEmpty() ? access(config, manifest.access())
+            return manifest.export().isEmpty() ? access(subject, files, config)
                     : export(config, manifest.export());
         }
         return new Outcome(loaded.render(XiniRender.plain()), loaded.diagnostics(), loaded.hasErrors(),
@@ -378,13 +385,18 @@ final class DiagnosticCaseSubject implements CaseSubject {
     /**
      * Runs the typed reads in order and stops at the first that throws.
      *
+     * @param subject case and parsed manifest
+     * @param files in-memory files the configuration was loaded from
      * @param config loaded configuration
-     * @param reads typed reads of the manifest
      * @return the outcome of the first throw, or {@code no throw}
      */
     @NotNull
-    private static Outcome access(@NotNull final XiniConfig config, @NotNull final List<CaseManifest.Access> reads) {
-        for (final CaseManifest.Access read : reads) {
+    private static Outcome access(
+            @NotNull final ConformanceCase subject,
+            @NotNull final XiniMemoryFiles files,
+            @NotNull final XiniConfig config
+    ) {
+        for (final CaseManifest.Access read : subject.manifest().access()) {
             try {
                 switch (read.getter()) {
                     case "string" -> config.getString(read.path());
@@ -401,6 +413,12 @@ final class DiagnosticCaseSubject implements CaseSubject {
                     case "lenient-int" -> config.lenient().getInt(read.path());
                     case "script-text" -> config.getScriptText(read.path());
                     case "snapshot-call" -> config.snapshot().function(read.path()).call();
+                    case "changed-call" -> {
+                        final XiniFunction handle = config.function(read.path());
+                        files.putBytes(subject.manifest().root(), subject.bytes(CHANGED));
+                        config.reload();
+                        handle.call();
+                    }
                     default -> throw new AssertionError("unknown getter " + read.getter());
                 }
             } catch (final XiniException exception) {
@@ -472,11 +490,35 @@ final class DiagnosticCaseSubject implements CaseSubject {
      */
     @NotNull
     static XiniLoadResult load(@NotNull final ConformanceCase subject) {
+        return load(subject, files(subject));
+    }
+
+    /**
+     * Loads the case root from the given in-memory files with the case's profile and host.
+     *
+     * @param subject case and parsed manifest
+     * @param files in-memory copy of the case's files
+     * @return load result
+     * @throws AssertionError if the host pins a platform, which the facade takes elsewhere
+     */
+    @NotNull
+    private static XiniLoadResult load(@NotNull final ConformanceCase subject, @NotNull final XiniMemoryFiles files) {
+        return loader(subject).build().tryLoad(XiniSource.memory(files, subject.manifest().root()));
+    }
+
+    /**
+     * Copies the case's content files into a fresh in-memory file set.
+     *
+     * @param subject case and parsed manifest
+     * @return the in-memory files
+     */
+    @NotNull
+    private static XiniMemoryFiles files(@NotNull final ConformanceCase subject) {
         final XiniMemoryFiles files = XiniMemoryFiles.create();
         for (final String file : subject.files()) {
             files.putBytes(file, subject.bytes(file));
         }
-        return loader(subject).build().tryLoad(XiniSource.memory(files, subject.manifest().root()));
+        return files;
     }
 
     /**
