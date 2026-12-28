@@ -213,9 +213,11 @@ final class Skeletons {
      */
     @NotNull
     private static String laidOut(@NotNull final String text, final int offset, @NotNull final String frame) {
-        final String prefix = Indentation.blanks(text.substring(text.lastIndexOf('\n', offset - 1) + 1, offset));
+        final int lineStart = Math.max(text.lastIndexOf('\n', offset - 1), text.lastIndexOf('\r', offset - 1)) + 1;
+        final String prefix = Indentation.blanks(text.substring(lineStart, offset));
         final int feed = text.indexOf('\n');
-        final String end = feed > 0 && text.charAt(feed - 1) == '\r' ? "\r\n" : "\n";
+        final String end = feed > 0 && text.charAt(feed - 1) == '\r' ? "\r\n"
+                : feed < 0 && text.indexOf('\r') >= 0 ? "\r" : "\n";
         final String unit = Indentation.unit(text, prefix);
         final String[] lines = frame.split("\n", -1);
         final StringBuilder written = new StringBuilder(lines[0]);

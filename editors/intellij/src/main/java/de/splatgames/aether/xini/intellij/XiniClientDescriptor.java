@@ -18,9 +18,13 @@ package de.splatgames.aether.xini.intellij;
 
 import com.intellij.execution.ExecutionException;
 import com.intellij.execution.configurations.GeneralCommandLine;
+import com.intellij.notification.NotificationGroupManager;
+import com.intellij.notification.NotificationType;
 import com.intellij.openapi.fileTypes.FileTypeRegistry;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.roots.ProjectFileIndex;
+import com.intellij.openapi.util.Key;
+import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.util.io.OSAgnosticPathUtil;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.platform.eel.EelDescriptor;
@@ -41,6 +45,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 
 /**
@@ -69,6 +74,18 @@ final class XiniClientDescriptor extends ProjectWideLspClientDescriptor {
     private static final String VIEW = "untitled:view/";
 
     /**
+     * Numbers that views have been given. An identity hash is not unique, so two open views could share an address.
+     */
+    @NotNull
+    private static final AtomicLong VIEWS = new AtomicLong();
+
+    /**
+     * The number of one view, kept with it so that its address stays the same.
+     */
+    @NotNull
+    private static final Key<Long> VIEW_NUMBER = Key.create("xini.viewNumber");
+
+    /**
      * Directory holding the installed plugin, provided by the extension framework when available.
      */
     @Nullable
@@ -95,7 +112,8 @@ final class XiniClientDescriptor extends ProjectWideLspClientDescriptor {
     /**
      * Tests whether the XINI language server handles a file, by its extension and its name-based file-type mapping.
      *
-     * <p>A text of the XINI library is never served: it belongs to no project, and {@link XiniLibraryIndex} already holds
+     * <p>A text of the XINI library is never served: it belongs to no project, and {@link XiniLibraryIndex}
+     * already holds
      * what the server has to say about it.
      *
      * @param file file considered by the LSP client manager or opened in the editor
@@ -154,8 +172,19 @@ final class XiniClientDescriptor extends ProjectWideLspClientDescriptor {
     @Override
     @NotNull
     public String getFileUri(@NotNull final VirtualFile file) {
-        return isView(file) ? VIEW + System.identityHashCode(file) + "/" + URLUtil.encodePath(file.getName())
+        return isView(file) ? VIEW + viewNumber(file) + "/" + URLUtil.encodePath(file.getName())
                 : super.getFileUri(file);
+    }
+
+    /**
+     * Returns the number of a view, which is given to it at its first use.
+     *
+     * @param file the view
+     * @return a number that no other view of this run of the IDE has
+     */
+    private static long viewNumber(@NotNull final VirtualFile file) {
+        final Long known = file.getUserData(VIEW_NUMBER);
+        return known != null ? known : file.putUserDataIfAbsent(VIEW_NUMBER, VIEWS.incrementAndGet());
     }
 
     /**
@@ -296,6 +325,8 @@ final class XiniClientDescriptor extends ProjectWideLspClientDescriptor {
             final Path java = XiniServerLocation.javaExecutable(configuredHome, runtimeHome, windows);
             final Path jar = XiniServerLocation.serverJar(configuredJar, pluginDirectory);
             return new GeneralCommandLine(XiniServerLocation.command(java, jar));
+        } catch (final XiniServerLocation.OldJavaException exception) {
+            throw this.oldJava(exception);
         } catch (final FileNotFoundException exception) {
             throw new ExecutionException(exception.getMessage());
         }
@@ -323,11 +354,27 @@ final class XiniClientDescriptor extends ProjectWideLspClientDescriptor {
                 commandLine.withWorkingDirectory(Path.of(basePath));
             }
             return commandLine;
+        } catch (final XiniServerLocation.OldJavaException exception) {
+            throw this.oldJava(exception);
         } catch (final FileNotFoundException exception) {
             throw new ExecutionException(exception.getMessage());
         } catch (final IOException exception) {
             throw new ExecutionException("The XINI language server cannot be prepared in the project environment "
                     + environment.getName() + ": " + exception.getMessage(), exception);
         }
+    }
+
+    /**
+     * Tells the user that the Java runtime is too old, which the server would only report by dying.
+     *
+     * @param exception says which runtime and what to do
+     * @return the failure that ends the start of the server
+     */
+    @NotNull
+    private ExecutionException oldJava(@NotNull final XiniServerLocation.OldJavaException exception) {
+        NotificationGroupManager.getInstance().getNotificationGroup("XINI")
+                .createNotification(StringUtil.escapeXmlEntities(exception.getMessage()), NotificationType.ERROR)
+                .notify(this.getProject());
+        return new ExecutionException(exception.getMessage());
     }
 }

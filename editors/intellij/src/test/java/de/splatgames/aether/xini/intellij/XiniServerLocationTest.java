@@ -41,6 +41,24 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 class XiniServerLocationTest {
 
     @Test
+    @DisplayName("refuses a runtime whose release file states a Java older than 25, and accepts 25")
+    void checksTheVersion(@TempDir @NotNull final Path temporary) throws Exception {
+        final Path java = Files.createDirectories(temporary.resolve("bin")).resolve("java");
+        Files.writeString(java, "");
+        Files.writeString(temporary.resolve("release"), "JAVA_VERSION=\"21.0.4\"\n");
+
+        final XiniServerLocation.OldJavaException refused = assertThrows(XiniServerLocation.OldJavaException.class,
+                () -> XiniServerLocation.javaExecutable(null, temporary.toString(), false));
+        assertTrue(refused.getMessage().startsWith("XINI needs Java 25 or newer; set XINI_JAVA_HOME."),
+                refused.getMessage());
+        assertThrows(XiniServerLocation.OldJavaException.class,
+                () -> XiniServerLocation.javaExecutable(temporary.toString(), "unused", false));
+
+        Files.writeString(temporary.resolve("release"), "JAVA_VERSION=\"25\"\n");
+        assertEquals(java, XiniServerLocation.javaExecutable(null, temporary.toString(), false));
+    }
+
+    @Test
     @DisplayName("uses the IDE runtime Java executable when no override is configured")
     void usesRuntimeJava(@TempDir @NotNull final Path temporary) throws Exception {
         final Path java = Files.createFile(Files.createDirectories(temporary.resolve("bin")).resolve("java"));

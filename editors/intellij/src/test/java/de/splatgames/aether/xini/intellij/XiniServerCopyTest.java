@@ -85,6 +85,19 @@ class XiniServerCopyTest {
     }
 
     @Test
+    @DisplayName("replaces a copy that was altered in place and kept its size")
+    void replacesAlteredCopy(@TempDir @NotNull final Path temporary) throws Exception {
+        final Path source = Files.writeString(temporary.resolve("source.jar"), "server build one");
+        final Path root = temporary.resolve("root");
+        final Path copy = XiniServerCopy.install(source, root);
+        Files.writeString(copy, "server build 0ne");
+
+        final Path again = XiniServerCopy.install(source, root);
+
+        assertEquals("server build one", Files.readString(again));
+    }
+
+    @Test
     @DisplayName("gives a different build its own directory")
     void separatesBuilds(@TempDir @NotNull final Path temporary) throws Exception {
         final Path root = temporary.resolve("root");

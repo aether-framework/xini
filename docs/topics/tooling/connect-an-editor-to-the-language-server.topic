@@ -171,8 +171,10 @@
 ]]></code-block>
         <p>The places include the declaration. <code>inactive</code> is <code>true</code> in a branch that is not active,
             and <code>reason</code> is <code>null</code> when the list is complete.</p>
-        <p>The request ends with the error <code>ContentModified</code> when a closed file that the server has read
-            changed on the disk without a notice. Send it again, and the server has read the file anew. The standard
+        <p>A name of the standard library, such as <code>int</code> or <code>max</code>, has no places here: the list
+            is empty. The declaration is reached with go to definition.</p>
+        <p>The request ends with the error <code>ContentModified</code> when a closed file that the server has read,
+            and that include lines link to the file of the request, changed on the disk without a notice. Send it again, and the server has read the file anew. The standard
             <code>textDocument/references</code> looks only at the files of its answer. If your editor does not watch
             files, it can miss a use that is new in another closed file.</p>
     </chapter>

@@ -34,6 +34,7 @@ import de.splatgames.aether.xini.lsp.internal.DocPage;
 import de.splatgames.aether.xini.lsp.internal.LibraryDocument;
 import de.splatgames.aether.xini.lsp.internal.LibraryDocuments;
 import de.splatgames.aether.xini.lsp.internal.LibraryMarkdown;
+import de.splatgames.aether.xini.lsp.internal.LibraryVersion;
 import de.splatgames.aether.xini.model.library.LibraryDoc;
 import de.splatgames.aether.xini.script.type.BuiltinDeclaration;
 import de.splatgames.aether.xini.syntax.XiniLanguage;
@@ -55,8 +56,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * The library as the files of its source tree declare it now, with the unsaved text of every open file.
@@ -75,12 +74,6 @@ final class SourceLibrary implements LibraryNames {
      * Nodes between two cancellation polls.
      */
     private static final int POLL_INTERVAL = 256;
-
-    /**
-     * Version that an attribute states.
-     */
-    @NotNull
-    private static final Pattern VERSION = Pattern.compile("1\\.(0|[1-9][0-9]{0,3})");
 
     /**
      * The declarations that one host has read. The query reads nothing, so its result lives as long as the host.
@@ -598,15 +591,14 @@ final class SourceLibrary implements LibraryNames {
          * Reads the version of a list of attributes.
          *
          * @param attributes the attributes
-         * @return the minor version, or {@code -1} when none states one
+         * @return the rank of the version, see {@link LibraryVersion}, or {@code -1} when none states one
          */
         private static int minor(@NotNull final List<LibraryAttributeView> attributes) {
             for (final LibraryAttributeView attribute : attributes) {
                 if (attribute.nameToken() != null && attribute.nameToken().text().equals("stable")) {
-                    final String version = attribute.argument("version");
-                    final Matcher matcher = VERSION.matcher(version == null ? "" : version);
-                    if (matcher.matches()) {
-                        return Integer.parseInt(matcher.group(1));
+                    final int version = LibraryVersion.rank(attribute.argument("version"));
+                    if (version >= 0) {
+                        return version;
                     }
                 }
             }

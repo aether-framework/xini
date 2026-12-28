@@ -207,6 +207,44 @@ final class NameRequestsTest {
         }
     }
 
+    @Test
+    @DisplayName("a change of a read file that has nothing to do with the request leaves both answers")
+    void unrelatedChange() throws IOException {
+        final Path base = this.folder.resolve("base.xini");
+        Files.writeString(base, "#xini 1\nb = 1\n");
+        final String top = "#xini 1\n#include 'base.xini'\n#scripts allow\na = 1\n";
+        Files.writeString(this.folder.resolve("top.xini"), top);
+        try (LspTestClient client = this.start()) {
+            client.open(this.uri("top.xini"), "xini", top);
+            this.ask(client, "xini/uses", "top.xini", 0, null);
+            client.close(this.uri("top.xini"));
+
+            Files.writeString(base, "#xini 1\nb = 2\n");
+            assertThat(this.ask(client, "xini/uses", "steps.xini", 17, null)).contains("W/walker.xini");
+            assertThat(this.ask(client, "xini/renameFiles", "steps.xini", 17, "pace")).contains("W/walker.xini");
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("a read file that includes the declaring one only by now still ends the request")
+    void unrelatedFileBecomesRelated() throws IOException {
+        final Path other = this.folder.resolve("other.xini");
+        Files.writeString(other, "#xini 1\nb = 1\n");
+        final String top = "#xini 1\n#include 'other.xini'\n#scripts allow\na = 1\n";
+        Files.writeString(this.folder.resolve("top.xini"), top);
+        try (LspTestClient client = this.start()) {
+            client.open(this.uri("top.xini"), "xini", top);
+            this.ask(client, "xini/uses", "top.xini", 0, null);
+            client.close(this.uri("top.xini"));
+
+            Files.writeString(other, WALKER);
+            assertThat(this.failure(client, "xini/uses", null)).isEqualTo(-32801);
+            assertThat(this.ask(client, "xini/uses", "steps.xini", 17, null)).contains("W/other.xini");
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
     /**
      * Asks about the function and returns the error.
      *

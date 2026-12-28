@@ -63,7 +63,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
-import java.util.regex.Pattern;
 
 /**
  * Checks the declarations of a source file of the standard library.
@@ -109,12 +108,6 @@ final class LibrarySourceCheck {
      */
     @NotNull
     private static final List<String> KNOWN = List.of("param", "return", "trap", "see", "author", "since");
-
-    /**
-     * The version that {@code #[stable]} states.
-     */
-    @NotNull
-    private static final Pattern VERSION = Pattern.compile("1\\.(0|[1-9][0-9]{0,3})");
 
     /**
      * The dependency on the open documents, which the check reads. A document that opens or closes changes the
@@ -826,9 +819,9 @@ final class LibrarySourceCheck {
             }
             if (name.text().equals("stable")) {
                 final String version = attribute.argument("version");
-                if (version == null || !VERSION.matcher(version).matches()) {
+                if (LibraryVersion.rank(version) < 0) {
                     this.reporter.problem(name.range(),
-                            "#[stable] has to state the version as version = \"1.N\", such as \"1.1\"");
+                            "#[stable] has to state the version as version = \"major.minor\", such as \"1.1\"");
                 }
             }
             for (SyntaxToken token = name.nextToken(); token != null
@@ -1139,7 +1132,8 @@ final class LibrarySourceCheck {
                                 + "and what follows is no part of the name", lines, offsets);
                     }
                 } else if (tag.name().equals("since")) {
-                    problem = "`@since` is not written in the library; `#[stable(version = \"1.N\")]` states it";
+                    problem = "`@since` is not written in the library; "
+                            + "`#[stable(version = \"major.minor\")]` states it";
                 } else {
                     problem = TAGS.contains(tag.name()) ? null
                             : "the library has the tags @param, @return, @trap, @see and @author only"

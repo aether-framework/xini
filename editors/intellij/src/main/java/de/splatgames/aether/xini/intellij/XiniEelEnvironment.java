@@ -181,6 +181,25 @@ final class XiniEelEnvironment implements XiniTargetEnvironment {
     }
 
     /**
+     * Reads the {@code release} file of the Java home of an executable through the environment's file system.
+     *
+     * @param java absolute path of the executable in the environment's syntax
+     * @return the text, or {@code null} when the path cannot be parsed or there is no readable file
+     * @throws NullPointerException if {@code java} is {@code null}
+     */
+    @Override
+    @Nullable
+    public String javaRelease(@NotNull final String java) {
+        Objects.requireNonNull(java, "java");
+        try {
+            return XiniServerLocation.localRelease(
+                    EelNioBridgeServiceKt.asNioPath(EelPath.parse(java, this.descriptor)));
+        } catch (final EelPathException ignored) {
+            return null;
+        }
+    }
+
+    /**
      * Copies the jar below {@code .cache/xini-intellij/server} in the home directory of the environment's user.
      *
      * @param localJar existing jar on the IDE's machine

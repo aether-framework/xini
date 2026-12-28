@@ -80,10 +80,10 @@ final class KeyOverridesRequest {
     private static final int MAX_PLACES = 10_000;
 
     /**
-     * The search for including files, which remembers what it read.
+     * The search for including files, which remembers what it read and is shared with the other requests.
      */
     @NotNull
-    private final IncludingFiles files = new IncludingFiles();
+    private final IncludingFiles files = IncludingFiles.shared();
 
     /**
      * Starts the time of one request and tells from then on whether it is over.
@@ -112,15 +112,26 @@ final class KeyOverridesRequest {
     }
 
     /**
+     * Returns the search that finds the including files.
+     *
+     * @return the search
+     */
+    @NotNull
+    IncludingFiles files() {
+        return this.files;
+    }
+
+    /**
      * Answers one request.
      *
      * @param document the document asked about
      * @param context the context of the request
      * @param read the files that the server has read
-     * @return the relations; none for an address that is malformed or unknown, and for a text of the library
+     * @return the relations; none for an unknown address and for a text of the library
      * @throws de.splatgames.aether.nodes.control.CancelledException if the request is cancelled or a document changes
-     * @throws de.splatgames.aether.nodes.json.rpc.RpcException if a closed file that the server has read has another
-     *                                                          text on the disk by now; the next request reads it
+     * @throws de.splatgames.aether.nodes.json.rpc.RpcException if the address is malformed, or if a closed file
+     *                                                          that the server has read has another text on
+     *                                                          the disk by now; the next request reads it
      *                                                          again
      */
     @Blocking
@@ -128,8 +139,9 @@ final class KeyOverridesRequest {
     KeyOverridesCodec.Answer answer(@NotNull final LspTextDocumentIdentifier document,
                                     @NotNull final LspRequestContext context, @NotNull final ReadFiles read) {
         final VfsPath path = path(document.uri());
-        final FileId file = path == null || LibraryDocuments.isLibrary(path) ? null : context.fileOf(document.uri());
-        if (file == null) {
+        // fileOf refuses a malformed address as an invalid parameter, as every other request does
+        final FileId file = path != null && LibraryDocuments.isLibrary(path) ? null : context.fileOf(document.uri());
+        if (path == null || file == null) {
             return KeyOverridesCodec.Answer.EMPTY;
         }
         final BooleanSupplier spent = this.budgets.get();
@@ -137,7 +149,7 @@ final class KeyOverridesRequest {
                 context.cancellation(), spent);
         final KeyOverrides relations = context.inFile(file,
                 features -> KeyOverrides.of(features, found.roots(), found.complete(), spent));
-        return relations == null ? KeyOverridesCodec.Answer.EMPTY : answer(relations, context, read);
+        return relations == null ? KeyOverridesCodec.Answer.EMPTY : answer(relations, file, context, read);
     }
 
     /**
@@ -199,13 +211,14 @@ final class KeyOverridesRequest {
      * Converts an answer.
      *
      * @param relations the relations of the document
+     * @param file the document
      * @param context the context of the request
      * @param read the files that the server has read
      * @return their protocol form
      * @throws de.splatgames.aether.nodes.json.rpc.RpcException if a closed file has another text on the disk by now
      */
     @NotNull
-    private static KeyOverridesCodec.Answer answer(@NotNull final KeyOverrides relations,
+    private static KeyOverridesCodec.Answer answer(@NotNull final KeyOverrides relations, @NotNull final FileId file,
                                                    @NotNull final LspRequestContext context,
                                                    @NotNull final ReadFiles read) {
         final Places converter = new Places(context);
@@ -223,7 +236,7 @@ final class KeyOverridesRequest {
                     key.overrides().stream().map(converter::location).toList(),
                     key.overriddenBy().stream().map(converter::location).toList()));
         }
-        NameRequests.requireCurrent(converter.files(), read, context);
+        NameRequests.requireCurrent(converter.files(), file, read, context);
         return new KeyOverridesCodec.Answer(complete, keys);
     }
 }

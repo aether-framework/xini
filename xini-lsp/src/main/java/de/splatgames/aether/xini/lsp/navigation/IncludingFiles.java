@@ -58,9 +58,12 @@ import java.nio.file.NotDirectoryException;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -74,6 +77,7 @@ import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * Finds the files of a workspace that can include a document, directly or through other files.
@@ -184,6 +188,16 @@ public final class IncludingFiles {
      */
     @NotNull
     private final AtomicReference<Map<Path, Known>> known = new AtomicReference<>(Map.of());
+
+    /**
+     * Returns the instance that the requests of a server share, so that each file is read once.
+     *
+     * @return the shared instance
+     */
+    @NotNull
+    public static IncludingFiles shared() {
+        return SHARED;
+    }
 
     /**
      * Creates a search that remembers nothing yet.
@@ -328,6 +342,71 @@ public final class IncludingFiles {
             }
         }
         return null;
+    }
+
+    /**
+     * Returns the files that include lines link to the given ones, in either direction and over any number of files.
+     * The lines of the text that is held and of the text on the disk both count, so a file that includes another one
+     * only since a change on the disk is linked too.
+     *
+     * @param seeds the files that the answer is about
+     * @param paths the other files that may be linked
+     * @param held the text that is held for a file, or {@code null} for none
+     * @param cancellation the cancellation of the request
+     * @return the seeds and every path that is linked to one of them
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if the request is cancelled
+     */
+    @Blocking
+    @NotNull
+    @Unmodifiable
+    public Set<VfsPath> connected(@NotNull final Collection<VfsPath> seeds, @NotNull final Collection<VfsPath> paths,
+                                  @NotNull final Function<? super VfsPath, @Nullable SourceText> held,
+                                  @NotNull final Cancellation cancellation) {
+        Objects.requireNonNull(held, "held");
+        Objects.requireNonNull(cancellation, "cancellation");
+        final RealFiles real = new RealFiles();
+        final Set<VfsPath> all = new LinkedHashSet<>(Objects.requireNonNull(seeds, "seeds"));
+        all.addAll(Objects.requireNonNull(paths, "paths"));
+        final Map<String, List<VfsPath>> named = new HashMap<>();
+        final Map<String, Set<String>> linked = new HashMap<>();
+        for (final VfsPath file : all) {
+            cancellation.checkCancelled();
+            final String from = folded(identity(file, real));
+            named.computeIfAbsent(from, _ -> new ArrayList<>()).add(file);
+            final List<Path> targets = new ArrayList<>();
+            final SourceText text = held.apply(file);
+            if (text != null) {
+                targets.addAll(targets(file, includes(text, cancellation)));
+            }
+            final Path path = file.resource().toPath();
+            final Includes disk = path == null ? null : this.onDisk(path, cancellation);
+            if (disk != null) {
+                targets.addAll(targets(file, disk));
+            }
+            for (final Path target : targets) {
+                final String to = folded(real.of(target).toString());
+                linked.computeIfAbsent(from, _ -> new HashSet<>()).add(to);
+                linked.computeIfAbsent(to, _ -> new HashSet<>()).add(from);
+            }
+        }
+        final Set<String> reached = new HashSet<>();
+        final Deque<String> open = new ArrayDeque<>();
+        for (final VfsPath seed : seeds) {
+            open.add(folded(identity(seed, real)));
+        }
+        while (!open.isEmpty()) {
+            cancellation.checkCancelled();
+            final String next = open.remove();
+            if (reached.add(next)) {
+                open.addAll(linked.getOrDefault(next, Set.of()));
+            }
+        }
+        final Set<VfsPath> found = new LinkedHashSet<>(seeds);
+        for (final String identity : reached) {
+            found.addAll(named.getOrDefault(identity, List.of()));
+        }
+        return Collections.unmodifiableSet(found);
     }
 
     /**
@@ -507,20 +586,33 @@ public final class IncludingFiles {
         if (path == null) {
             return requests.isEmpty();
         }
+        final Includes written = this.onDisk(path, cancellation);
+        return written != null && written.requests().equals(requests);
+    }
+
+    /**
+     * Reads the include lines of the text on the disk, or takes them from the last read if the file is unchanged.
+     *
+     * @param path the file
+     * @param cancellation the cancellation of the request
+     * @return the include lines, none for a file that does not exist, or {@code null} if the file cannot be read
+     */
+    @Blocking
+    @Nullable
+    private Includes onDisk(@NotNull final Path path, @NotNull final Cancellation cancellation) {
         try {
             final BasicFileAttributes attributes = Files.readAttributes(path, BasicFileAttributes.class);
             final Known earlier = this.known.get().get(path);
             if (earlier != null && earlier.isCurrent(attributes)) {
-                return earlier.includes().requests().equals(requests);
+                return earlier.includes();
             }
             return attributes.isRegularFile() && attributes.size() <= LOADER.maxBytes()
                     && LOADER.decode(String.valueOf(path.getFileName()), Files.readAllBytes(path))
-                    instanceof final LoadResult.Loaded loaded
-                    && includes(loaded.text(), cancellation).requests().equals(requests);
+                    instanceof final LoadResult.Loaded loaded ? includes(loaded.text(), cancellation) : null;
         } catch (final NoSuchFileException _) {
-            return requests.isEmpty();
+            return Includes.NONE;
         } catch (final IOException _) {
-            return false;
+            return null;
         }
     }
 

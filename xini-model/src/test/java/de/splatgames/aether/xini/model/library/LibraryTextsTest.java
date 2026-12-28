@@ -120,6 +120,9 @@ class LibraryTextsTest {
         final LibraryPart bare = new LibraryPart(ResourceId.parse("xini:bare"), "bare", "#module xini.bare\n");
         assertThat(LibraryTexts.moduleMinor(List.of(bare, foreign, second), second)).isEqualTo(7);
         assertThat(LibraryTexts.moduleMinor(List.of(bare, foreign, second), bare)).isZero();
+        final LibraryPart later = new LibraryPart(ResourceId.parse("xini:later"), "later",
+                "#!module xini.later\n#![stable(version = \"2.0\")]\n");
+        assertThat(LibraryTexts.moduleMinor(List.of(later), later)).isEqualTo(10_000);
         assertThatThrownBy(() -> LibraryTexts.moduleMinor(null)).isInstanceOf(NullPointerException.class)
                 .hasMessage("part");
     }

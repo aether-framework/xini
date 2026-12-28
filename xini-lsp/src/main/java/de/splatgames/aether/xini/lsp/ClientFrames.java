@@ -104,7 +104,7 @@ final class ClientFrames implements CompletionProvider {
             return list;
         }
         final String text = context.text().asString();
-        int end = text.lastIndexOf('\n', offset - 1) + 1;
+        int end = Math.max(text.lastIndexOf('\n', offset - 1), text.lastIndexOf('\r', offset - 1)) + 1;
         final int start = end;
         while (end < offset && (text.charAt(end) == ' ' || text.charAt(end) == '\t')) {
             end++;
@@ -149,13 +149,24 @@ final class ClientFrames implements CompletionProvider {
      */
     @NotNull
     private static CompletionItem unindented(@NotNull final CompletionItem item, @NotNull final String prefix) {
-        final String indented = "\n" + prefix;
-        final CompletionItem plain = item.withInsertText(item.insertText().replace(indented, "\n"));
+        final CompletionItem plain = item.withInsertText(withoutPrefix(item.insertText(), prefix));
         final Integer caret = item.caret();
         if (caret == null) {
             return plain;
         }
         final String before = item.insertText().substring(0, caret);
-        return plain.withCaret(before.replace(indented, "\n").length());
+        return plain.withCaret(withoutPrefix(before, prefix).length());
+    }
+
+    /**
+     * Takes an indentation away from the start of every further line, whatever ends the line before it.
+     *
+     * @param text the text
+     * @param prefix the indentation
+     * @return the text without it
+     */
+    @NotNull
+    private static String withoutPrefix(@NotNull final String text, @NotNull final String prefix) {
+        return text.replace("\n" + prefix, "\n").replace("\r" + prefix, "\r");
     }
 }

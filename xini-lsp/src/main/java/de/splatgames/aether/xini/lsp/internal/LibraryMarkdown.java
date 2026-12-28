@@ -137,7 +137,7 @@ public final class LibraryMarkdown {
      * @param kind what is declared
      * @param head the declaration without its body
      * @param doc documentation of the declaration
-     * @param minor minor number of the XINI 1 version that introduced the declaration
+     * @param minor rank of the XINI version that introduced the declaration, see {@link LibraryVersion}
      * @param source address of the text that declares it
      * @param target the place of the declaration, or {@code null} when an editor cannot open it
      * @param places finds the declaration of a type by its name
@@ -161,7 +161,7 @@ public final class LibraryMarkdown {
         final String address = Objects.requireNonNull(source, "source").canonical();
         return new DocPage(kind, new DocPage.Place(address.replace("/", " › "), target),
                 DocSignature.of(head, places), null, doc.markdown().isEmpty() ? "" : description(doc.markdown(), links),
-                summary(doc, links), rows(doc, text -> names(text, links), links), null, "1." + minor);
+                summary(doc, links), rows(doc, text -> names(text, links), links), null, LibraryVersion.text(minor));
     }
 
     /**
