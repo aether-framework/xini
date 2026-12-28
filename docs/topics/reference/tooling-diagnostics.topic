@@ -94,6 +94,7 @@
         <secondary-label ref="error"/>
         <p>A file cannot be written: the command line could not replace a file with its new content. The file is left as it was; a write never leaves a half-written file behind. Other files of the same run are still processed, and the run ends with exit status 3.</p>
         <p>For example, <code>xini format</code> on a read-only file that needs formatting reports <code>cannot write `a.xini`:</code> followed by the reason. Make the file writable, or run <code>xini format --check</code> to only report it.</p>
+        <p><code>xini migrate</code> also reports this error when the target is its own input, directly or through a link. It then ends with exit status 1, like other refused migrations. Name another target with <code>-o</code>.</p>
     </chapter>
     <chapter title="XINI7110: two units export to the same output" id="XINI7110">
         <secondary-label ref="error"/>

@@ -497,8 +497,18 @@ change what is marked experimental; each such change is listed here with the ste
   error `XINI4038`, works as well, and an exported decimal keeps its scale: `1e3` is written as `1E+3`, not as `1000`.
   A plain INI file still gets a whole decimal such as `1E+18` with all its digits, as long as it fits `u64`.
 
+- `xini format` no longer rewrites a file with a syntax error: it reports the error, leaves the file as it is and ends
+  with status 1, as `format --check` does. An error in an inactive branch is a warning and does not count. A report about a file that cannot be decoded names the file.
+- `xini migrate` no longer writes over its own input, also not with `--force` or through a link, and writes `c.xini`
+  to `c.migrated.xini` instead of `c.xini.xini`.
+- A block comment over several lines in a script keeps the alignment of its lines; where a new layout would shift
+  them against each other, the lines of the script stay as written.
+- `check --help` and `export --help` name the command in their usage line.
+
 ### 🔄 Changed
 
+- A missing input ends every command with status 3, where `check` and `export` ended with 2. A directory without a file
+  to format ends `format` with status 2, as it already ended `check`.
 - Stable API is now held to its word: every build of a pull request and of a release compares each published module
   with the last release, 0.1.1, and fails on a binary or source incompatible change of API that is not marked
   experimental or internal. Code that uses only stable API of 0.1.1 compiles and links against 0.2.0 unchanged.

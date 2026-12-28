@@ -57,6 +57,8 @@ import java.util.TreeSet;
  * inside tokens. A requested marker insertion is omitted from the output sequence for comparison. BOM and end-of-file
  * trivia are compared separately because the framework token verifier intentionally ignores trivia. The comments are
  * compared as a list as well, because two of them on one line would become a single one without any other difference.
+ * A comment is compared with the indentation of its lines, and a comment that starts its line also with how far each
+ * further line stands from its start, so that a layout may move only a comment whose lines it keeps aligned.
  *
  * <p>Every place that differs becomes one fixed-text bug diagnostic, so that the formatter can keep the declarations
  * around all of them at once. Walks are iterative, poll cancellation for every visited element, and are bounded by the
@@ -359,11 +361,12 @@ public final class OutputCheck {
      *
      * @param parse parse to inspect
      * @param cancellation token checked for each token and trivia piece
-     * @return each comment with its place, its text without the blanks around its lines
+     * @return each comment with its place and its shape
      */
     @NotNull
     private static @Unmodifiable List<TokenValue> comments(
             @NotNull final XiniParse parse, @NotNull final Cancellation cancellation) {
+        final String source = parse.tree().text();
         final ArrayList<TokenValue> result = new ArrayList<>();
         for (final SyntaxToken token : parse.tree().root().descendantTokens()) {
             for (final List<SyntaxTrivia> side : List.of(token.leadingTrivia(), token.trailingTrivia())) {
@@ -372,13 +375,46 @@ public final class OutputCheck {
                     cancellation.checkCancelled();
                     if (XiniKindSets.COMMENTS.contains(piece.kind())) {
                         result.add(new TokenValue(XiniKind.of(piece.kind()).name(),
-                                String.join("\n", piece.text().lines().map(String::strip).toList()),
+                                shape(source, piece.range().start(), piece.text()),
                                 Span.of(parse.unit().id(), piece.range().start(), piece.range().end())));
                     }
                 }
             }
         }
         return List.copyOf(result);
+    }
+
+    /**
+     * Returns what a layout must keep of one comment: the lines without trailing blanks, and for a comment that
+     * starts its line, the column of each further line relative to the column of the comment.
+     *
+     * @param source the text that holds the comment
+     * @param start offset of the comment
+     * @param text the comment
+     * @return the comparison form
+     */
+    @NotNull
+    private static String shape(@NotNull final String source, final int start, @NotNull final String text) {
+        final List<String> lines = text.lines().map(String::stripTrailing).toList();
+        final String exact = String.join("\n", lines);
+        if (lines.size() < 2) {
+            return exact;
+        }
+        int column = 0;
+        while (column < start && source.charAt(start - column - 1) != '\n'
+                && source.charAt(start - column - 1) != '\r') {
+            if (!Character.isWhitespace(source.charAt(start - column - 1))) {
+                return exact;
+            }
+            column++;
+        }
+        final StringBuilder shape = new StringBuilder(exact);
+        for (final String line : lines.subList(1, lines.size())) {
+            if (!line.isEmpty()) {
+                shape.append('\n').append(line.length() - line.stripLeading().length() - column);
+            }
+        }
+        return shape.toString();
     }
 
     /**

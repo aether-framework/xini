@@ -198,6 +198,7 @@ public final class XiniFormatter {
         Objects.requireNonNull(unit, "unit");
         Objects.requireNonNull(cancellation, "cancellation");
         cancellation.checkCancelled();
+        // The command line parses the same way to find syntax errors before it formats; keep both alike.
         final LevelDetection detection = XiniLanguage.detectLevel(
                 unit.text(), this.options.forcedLevel(), unit.name());
         final XiniParse parse = XiniLanguage.of(detection.level(),
