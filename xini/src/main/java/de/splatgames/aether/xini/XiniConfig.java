@@ -387,8 +387,8 @@ public interface XiniConfig extends XiniLiveSection {
      *
      * @return what changed, or the diagnostics of the files
      * @throws IllegalStateException inside an {@code edit} callback of this configuration
-     * @see #reload()
      * @throws XiniCancelledException if the token of the host cancels the reload; the configuration stays as it was
+     * @see #reload()
      */
     @NotNull
     @Blocking
@@ -402,8 +402,8 @@ public interface XiniConfig extends XiniLiveSection {
      * @return what changed and which changes were not kept, or the diagnostics of the files
      * @throws NullPointerException if {@code options} is {@code null}
      * @throws IllegalStateException inside an {@code edit} callback of this configuration
-     * @see #reload(ReloadOptions)
      * @throws XiniCancelledException if the token of the host cancels the reload; the configuration stays as it was
+     * @see #reload(ReloadOptions)
      */
     @NotNull
     @Blocking

@@ -305,7 +305,6 @@ public final class ConfiguredLoader implements XiniLoader {
      * @return the audit
      * @throws NullPointerException if {@code file} is {@code null}
      * @throws IllegalArgumentException if the path belongs to another file system
-     * @throws XiniCancelledException if the token of the host options cancels the operation
      */
     @ApiStatus.Experimental
     @NotNull
@@ -323,7 +322,6 @@ public final class ConfiguredLoader implements XiniLoader {
      * @return the audit
      * @throws NullPointerException if {@code source} is {@code null}
      * @throws IllegalArgumentException if the source was not created by the facade
-     * @throws XiniCancelledException if the token of the host options cancels the operation
      */
     @ApiStatus.Experimental
     @NotNull

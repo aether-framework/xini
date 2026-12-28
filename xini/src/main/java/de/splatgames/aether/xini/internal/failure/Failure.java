@@ -132,8 +132,10 @@ public final class Failure {
         final String summary = escapeControls(summary(first), false);
         final String rendering = plan.render(errors, false, MAX_RENDERED, "error",
                 ReportPolicy.omittedErrors(diagnostics));
-        return new Failure(first.code(), summary, bound(summary + '\n' + escapeControls(rendering, true)),
-                shown, plan, diagnostics);
+        final String body = escapeControls(rendering, true);
+        // a single error without a position renders as its summary line, which the message states only once
+        final String message = body.stripTrailing().equals(summary) ? summary : summary + '\n' + body;
+        return new Failure(first.code(), summary, bound(message), shown, plan, diagnostics);
     }
 
     /**

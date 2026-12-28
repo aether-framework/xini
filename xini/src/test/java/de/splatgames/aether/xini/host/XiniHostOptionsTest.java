@@ -31,6 +31,7 @@ import de.splatgames.aether.xini.load.XiniLoader;
 import de.splatgames.aether.xini.load.XiniMemoryFiles;
 import de.splatgames.aether.xini.load.XiniSource;
 import de.splatgames.aether.xini.exception.XiniWriteException;
+import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.header.ScriptMode;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.type.XiniType;
@@ -45,7 +46,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import java.io.Serial;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -239,6 +244,96 @@ class XiniHostOptionsTest {
         cancelled.set(false);
         config.save();
         assertThat(Files.readString(file, StandardCharsets.UTF_8)).isEqualTo("#xini 1\nk = 2\n");
+    }
+
+    @Test
+    @DisplayName("a cancelled token ends a copy to another path and a document save before a file is written")
+    void cancelledTokenEndsSaveToAndSaveDocument(@TempDir @NotNull final Path directory) throws IOException {
+        final Path file = directory.resolve("app.xini");
+        final Path copy = directory.resolve("copy.xini");
+        Files.writeString(file, "#xini 1\nk = 1\n", StandardCharsets.UTF_8);
+        final AtomicBoolean cancelled = new AtomicBoolean();
+        final XiniConfig config = Xini.loader()
+                .host(XiniHostOptions.none().cancellation(cancelled::get))
+                .load(XiniSource.file(file));
+        final XiniDocument document = config.document();
+        final XiniDocument edited = document.withText(document.text().replace("k = 1", "k = 5"), Cancellation.NONE);
+
+        cancelled.set(true);
+        final XiniException copied = catchThrowableOfType(XiniException.class, () -> config.saveTo(copy));
+        final XiniException saved = catchThrowableOfType(XiniException.class, () -> config.saveDocument(edited));
+
+        assertAll(
+                () -> assertThat(copied).isInstanceOf(XiniCancelledException.class),
+                () -> assertThat(copied.getCause()).isInstanceOf(CancelledException.class),
+                () -> assertThat(saved).isInstanceOf(XiniCancelledException.class),
+                () -> assertThat(saved.getCause()).isInstanceOf(CancelledException.class),
+                () -> assertThat(Files.exists(copy)).isFalse(),
+                () -> assertThat(Files.readString(file, StandardCharsets.UTF_8)).isEqualTo("#xini 1\nk = 1\n"),
+                () -> assertThat(config.getInt("k")).isEqualTo(1));
+    }
+
+    @Test
+    @DisplayName("a cancelled reload keeps the framework signal as its cause")
+    void cancelledReloadKeepsTheSignalAsItsCause() {
+        final AtomicBoolean cancelled = new AtomicBoolean();
+        final XiniConfig config = Xini.loader()
+                .host(XiniHostOptions.none().cancellation(cancelled::get))
+                .load(XiniSource.text("a.xini", "#xini 1\nk = 1\n"));
+
+        cancelled.set(true);
+        final XiniException failure = catchThrowableOfType(XiniException.class, config::tryReload);
+
+        assertAll(
+                () -> assertThat(failure).isInstanceOf(XiniCancelledException.class),
+                () -> assertThat(failure.code()).isEqualTo("XINI5014"),
+                () -> assertThat(failure.getCause()).isInstanceOf(CancelledException.class));
+    }
+
+    @Test
+    @DisplayName("a staleness check on an interrupted thread ends as cancelled and keeps the interrupt flag")
+    void interruptedStalenessCheckEndsAsCancelled(@TempDir @NotNull final Path directory) throws IOException {
+        final Path file = directory.resolve("app.xini");
+        Files.writeString(file, "#xini 1\nk = 1\n", StandardCharsets.UTF_8);
+        final XiniConfig config = Xini.loader().load(XiniSource.file(file));
+
+        final XiniException failure;
+        final boolean flag;
+        Thread.currentThread().interrupt();
+        try {
+            failure = catchThrowableOfType(XiniException.class, config::isStale);
+        } finally {
+            flag = Thread.interrupted();
+        }
+
+        assertAll(
+                () -> assertThat(failure).isInstanceOf(XiniCancelledException.class),
+                () -> assertThat(failure.code()).isEqualTo("XINI5014"),
+                () -> assertThat(failure.getCause()).isInstanceOf(CancelledException.class),
+                () -> assertThat(flag).isTrue());
+    }
+
+    @Test
+    @DisplayName("a cancellation survives serialization with its code and message")
+    void cancellationSurvivesSerialization() throws IOException, ClassNotFoundException {
+        final XiniLoader loader = Xini.loader().host(XiniHostOptions.none().cancellation(() -> true)).build();
+        final XiniException failure = catchThrowableOfType(XiniException.class,
+                () -> loader.load(XiniSource.text("a.xini", "k = 1\n")));
+        final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ObjectOutputStream output = new ObjectOutputStream(bytes)) {
+            output.writeObject(failure);
+        }
+
+        final Object copy;
+        try (ObjectInputStream input = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
+            copy = input.readObject();
+        }
+
+        assertAll(
+                () -> assertThat(copy).isInstanceOf(XiniCancelledException.class),
+                () -> assertThat(((XiniException) copy).code()).isEqualTo("XINI5014"),
+                () -> assertThat(((XiniException) copy).getMessage())
+                        .isEqualTo("error[XINI5014]: the operation was cancelled"));
     }
 
     @Test

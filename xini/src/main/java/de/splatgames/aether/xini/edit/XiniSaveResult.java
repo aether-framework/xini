@@ -478,8 +478,10 @@ public final class XiniSaveResult {
          * @param beforeHash hash of the loaded bytes
          * @param afterHash hash of the new bytes or null
          * @throws NullPointerException if an argument other than {@code afterHash} is {@code null}
+         * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
          */
         @ApiStatus.Internal
+        @Deprecated(since = "0.2.0", forRemoval = true)
         public FileOutcome(@NotNull final XiniFile file, @NotNull final Status status, @NotNull final List<Edit> edits,
                     @NotNull final List<XiniPath> paths, @NotNull final String beforeHash,
                     @Nullable final String afterHash) {
@@ -489,6 +491,26 @@ public final class XiniSaveResult {
             this.paths = List.copyOf(Objects.requireNonNull(paths, "paths"));
             this.beforeHash = Objects.requireNonNull(beforeHash, "beforeHash");
             this.afterHash = afterHash;
+        }
+
+        /**
+         * Creates one outcome for the save path of XINI.
+         *
+         * @param file file as it was loaded
+         * @param status what happened
+         * @param edits edits in source order
+         * @param paths keys with a change in this file
+         * @param beforeHash hash of the loaded bytes
+         * @param afterHash hash of the new bytes or null
+         * @return the new outcome
+         * @throws NullPointerException if an argument other than {@code afterHash} is {@code null}
+         * @since 0.2.0
+         */
+        @NotNull
+        static FileOutcome of(@NotNull final XiniFile file, @NotNull final Status status,
+                @NotNull final List<Edit> edits, @NotNull final List<XiniPath> paths,
+                @NotNull final String beforeHash, @Nullable final String afterHash) {
+            return new FileOutcome(file, status, edits, paths, beforeHash, afterHash);
         }
 
         /**
@@ -617,13 +639,31 @@ public final class XiniSaveResult {
          * @param line one-based line
          * @param replacement new text or mask
          * @throws NullPointerException if {@code replacement} is {@code null}
+         * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
          */
         @ApiStatus.Internal
+        @Deprecated(since = "0.2.0", forRemoval = true)
         public Edit(final int offset, final int length, final int line, @NotNull final String replacement) {
             this.offset = offset;
             this.length = length;
             this.line = line;
             this.replacement = Objects.requireNonNull(replacement, "replacement");
+        }
+
+        /**
+         * Creates one edit for the save path of XINI.
+         *
+         * @param offset first replaced character
+         * @param length number of replaced characters
+         * @param line one-based line
+         * @param replacement new text or mask
+         * @return the new edit
+         * @throws NullPointerException if {@code replacement} is {@code null}
+         * @since 0.2.0
+         */
+        @NotNull
+        static Edit of(final int offset, final int length, final int line, @NotNull final String replacement) {
+            return new Edit(offset, length, line, replacement);
         }
 
         /**

@@ -283,7 +283,7 @@ public final class LoaderBuilder implements XiniLoader.Builder {
     @Override
     public XiniLoader.Builder files(@NotNull final XiniMemoryFiles files) {
         Objects.requireNonNull(files, "files");
-        this.settings = this.settings.withMemorySet(files, files::stored);
+        this.settings = this.settings.withMemorySet(files, name -> LoadResults.stored(files, name));
         return this;
     }
 

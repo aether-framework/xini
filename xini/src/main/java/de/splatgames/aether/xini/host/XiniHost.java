@@ -56,8 +56,8 @@ import java.util.Objects;
  * <h2>Contract</h2>
  * Only diagnostics that XINI created in this process are accepted. A diagnostic of another implementation, or one
  * that was serialised and read back, has no framework diagnostic behind it; either is a programming error and ends
- * the call with {@link IllegalArgumentException} before anything else happens. Both methods keep the order of the
- * list and accept an empty list.
+ * the call with {@link IllegalArgumentException} before anything else happens. Every method keeps the order of the
+ * list and accepts an empty list.
  *
  * <h2>Thread safety</h2>
  * Stateless and thread-safe. {@link #render(List, DiagnosticRenderer)} calls the renderer on the calling thread;
@@ -167,21 +167,22 @@ public final class XiniHost {
     }
 
     /**
-     * Returns the note about shortened messages of a report with these diagnostics.
+     * Returns the note that a report of these diagnostics ends with, for a host that renders them in its own form.
      *
-     * <p>A load that may contain a secret shows shortened messages, and each report of it says so once.
-     * {@link #render} puts the note on the last diagnostic.
+     * <p>A load whose files may contain a {@code secret} value shows its messages shortened, and a report of such
+     * diagnostics says so once, in a closing note. {@link #render(List, DiagnosticRenderer)} attaches this note to the
+     * last diagnostic; a host that prints the diagnostics of {@link #diagnostics(List)} itself prints the note once
+     * after them, or on the diagnostic it shows last. The text is English prose meant for a reader; its wording is not
+     * part of the contract and a program must not parse it.
      *
      * @param diagnostics facade diagnostics created by XINI in this process
-     * @return the text of the note, or {@code null} when no message is shortened
+     * @return the text of the note, or {@code null} when no message of the list is shortened, which includes an empty
+     *         list
      * @throws NullPointerException if {@code diagnostics} or an element is {@code null}
      * @throws IllegalArgumentException if an element did not come from XINI or was deserialised
      * @since 0.2.0
-     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @Nullable
-    @ApiStatus.Internal
-    @Deprecated(since = "0.2.0", forRemoval = true)
     @Contract(pure = true)
     public static String closingNote(@NotNull final List<XiniDiagnostic> diagnostics) {
         for (final ShownDiagnostic diagnostic : shown(diagnostics)) {

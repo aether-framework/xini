@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.load;
 import de.splatgames.aether.xini.Xini;
 import de.splatgames.aether.xini.XiniConfig;
 import de.splatgames.aether.xini.audit.XiniAudit;
+import de.splatgames.aether.xini.exception.XiniCancelledException;
 import de.splatgames.aether.xini.exception.XiniLoadException;
 import de.splatgames.aether.xini.host.XiniHostOptions;
 import de.splatgames.aether.xini.model.header.ScriptMode;
@@ -78,6 +79,7 @@ public interface XiniLoader {
      * @throws NullPointerException if {@code file} is {@code null}
      * @throws IllegalArgumentException if the path belongs to another file system
      * @throws XiniLoadException if loading reports an error or incomplete snapshot
+     * @throws XiniCancelledException if the token of the host options cancels the load
      */
     @NotNull
     @Blocking
@@ -91,6 +93,7 @@ public interface XiniLoader {
      * @throws NullPointerException if {@code source} is {@code null}
      * @throws IllegalArgumentException if another implementation supplied the source
      * @throws XiniLoadException if loading reports an error or incomplete snapshot
+     * @throws XiniCancelledException if the token of the host options cancels the load
      */
     @NotNull
     @Blocking
@@ -103,6 +106,7 @@ public interface XiniLoader {
      * @return loaded configuration or diagnostic failure
      * @throws NullPointerException if {@code file} is {@code null}
      * @throws IllegalArgumentException if the path belongs to another file system
+     * @throws XiniCancelledException if the token of the host options cancels the load
      */
     @NotNull
     @Blocking
@@ -116,6 +120,7 @@ public interface XiniLoader {
      * @return loaded configuration or diagnostic failure
      * @throws NullPointerException if {@code source} is {@code null}
      * @throws IllegalArgumentException if another implementation supplied the source
+     * @throws XiniCancelledException if the token of the host options cancels the load
      */
     @NotNull
     @Blocking

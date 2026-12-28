@@ -15,6 +15,7 @@
  */
 package de.splatgames.aether.xini.internal.live;
 
+import de.splatgames.aether.nodes.control.CancelledException;
 import de.splatgames.aether.xini.exception.XiniCancelledException;
 import de.splatgames.aether.xini.DiskProbe;
 import de.splatgames.aether.xini.Xini;
@@ -423,6 +424,7 @@ public class SaveOutcomeTest {
 
         assertAll(
                 () -> assertThat(failure).isNotNull(),
+                () -> assertThat(failure.getCause()).isInstanceOf(CancelledException.class),
                 () -> assertThat(flag).isTrue(),
                 () -> assertThat(this.text(Place.DISK, "app.xini")).isEqualTo(TEXT),
                 () -> assertThat(this.names()).containsExactly("app.xini"),

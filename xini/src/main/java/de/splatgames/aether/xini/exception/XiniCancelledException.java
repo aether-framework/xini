@@ -27,9 +27,9 @@ import java.util.Objects;
  *
  * <p>The exception always carries {@code XINI5014}. It is thrown when the cancellation token of
  * {@link de.splatgames.aether.xini.host.XiniHostOptions} reports cancellation while the operation runs, and when
- * the thread that runs a save, a reload or a staleness check is interrupted while a file is in use. Both the throwing
- * form and the {@code try} form of an operation throw it: a cancelled operation has no outcome that a result could
- * carry.
+ * the thread that runs a save or a staleness check is interrupted while it waits for a file or writes one. An
+ * interrupt alone does not cancel a load or a reload. Both the throwing form and the {@code try} form of an operation
+ * throw it: a cancelled operation has no outcome that a result could carry.
  *
  * <p>A cancellation publishes nothing half-done. A cancelled load returns no configuration, a cancelled reload keeps
  * the previous state, and a save that is cancelled before its first file leaves the files and the pending changes

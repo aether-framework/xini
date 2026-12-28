@@ -22,6 +22,7 @@ import de.splatgames.aether.xini.edit.XiniSaveResult;
 import de.splatgames.aether.xini.exception.XiniException;
 import de.splatgames.aether.xini.exception.XiniSaveException;
 import de.splatgames.aether.xini.internal.render.RenderPlan;
+import de.splatgames.aether.xini.model.XiniFile;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import org.jetbrains.annotations.NotNull;
 
@@ -178,6 +179,41 @@ public final class EditResults {
     }
 
     /**
+     * Creates the outcome of one file of a save.
+     *
+     * @param file file as it was loaded
+     * @param status what happened
+     * @param edits edits in source order
+     * @param paths keys with a change in this file
+     * @param beforeHash hash of the loaded bytes
+     * @param afterHash hash of the new bytes or null
+     * @return the new outcome
+     * @since 0.2.0
+     */
+    @NotNull
+    public static XiniSaveResult.FileOutcome fileOutcome(@NotNull final XiniFile file,
+            @NotNull final XiniSaveResult.Status status, @NotNull final List<XiniSaveResult.Edit> edits,
+            @NotNull final List<XiniPath> paths, @NotNull final String beforeHash, @Nullable final String afterHash) {
+        return calls().fileOutcome(file, status, edits, paths, beforeHash, afterHash);
+    }
+
+    /**
+     * Creates one text edit of a save.
+     *
+     * @param offset first replaced character
+     * @param length number of replaced characters
+     * @param line one-based line
+     * @param replacement new text or mask
+     * @return the new edit
+     * @since 0.2.0
+     */
+    @NotNull
+    public static XiniSaveResult.Edit edit(final int offset, final int length, final int line,
+            @NotNull final String replacement) {
+        return calls().edit(offset, length, line, replacement);
+    }
+
+    /**
      * Members that the public package keeps to itself.
      *
      * @author Erik Pförtner
@@ -261,5 +297,36 @@ public final class EditResults {
          * @return the exception, or {@code null} after a successful save
          */
         @Nullable XiniSaveException failure(@NotNull final XiniSaveResult result);
+
+        /**
+         * Creates the outcome of one file of a save.
+         *
+         * @param file file as it was loaded
+         * @param status what happened
+         * @param edits edits in source order
+         * @param paths keys with a change in this file
+         * @param beforeHash hash of the loaded bytes
+         * @param afterHash hash of the new bytes or null
+         * @return the new outcome
+         * @since 0.2.0
+         */
+        @NotNull
+        XiniSaveResult.FileOutcome fileOutcome(@NotNull final XiniFile file,
+                @NotNull final XiniSaveResult.Status status, @NotNull final List<XiniSaveResult.Edit> edits,
+                @NotNull final List<XiniPath> paths, @NotNull final String beforeHash,
+                @Nullable final String afterHash);
+
+        /**
+         * Creates one text edit of a save.
+         *
+         * @param offset first replaced character
+         * @param length number of replaced characters
+         * @param line one-based line
+         * @param replacement new text or mask
+         * @return the new edit
+         * @since 0.2.0
+         */
+        @NotNull
+        XiniSaveResult.Edit edit(final int offset, final int length, final int line, @NotNull final String replacement);
     }
 }

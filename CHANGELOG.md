@@ -412,8 +412,8 @@ change what is marked experimental; each such change is listed here with the ste
   
 ☕ **The Java API**
 
-- `XiniCancelledException` (`XINI5014`): a load, reload or save that the token of `XiniHostOptions` cancels, or
-  whose wait for a file is interrupted, throws this `XiniException`. The throwing and the `try` forms both throw it,
+- `XiniCancelledException` (`XINI5014`): a load, reload or save that the token of `XiniHostOptions` cancels, or a
+  save or staleness check interrupted while it waits for a file or writes one, throws this `XiniException`. The throwing and the `try` forms both throw it,
   nothing half-done is published, and the interrupt status stays set.
 - Experimental API: `OriginKind.LIBRARY` marks a module of the standard library, which is never a write target, and
   `IncludeEdgeInfo.Failure.LIBRARY_DAMAGED` an include that failed the integrity check, with
@@ -458,8 +458,8 @@ change what is marked experimental; each such change is listed here with the ste
 - Members marked internal in the public types, for removal in 1.0: `XiniResult.success` and `failure`,
   `XiniLoadResult.failed`, `XiniEditResult.failure`, `XiniSaveResult.failure` (both), `XiniReloadResult.failure`
   and `XiniReloadResult.Outcome`, `ReloadOptions.keepsPending` and `keepsVolatile`, `XiniMemoryFiles.stored`,
-  `XiniLoadException.copy`, `XiniCallResult.success` and `failure`, `XiniHost.closingNote`,
-  `XiniRender.DEFAULT_MAX_DIAGNOSTICS`, `XiniException.humanBlocks` and the class `XiniInternalException`. They
+  `XiniLoadException.copy`, `XiniCallResult.success` and `failure`, the constructors of
+  `XiniSaveResult.FileOutcome` and `XiniSaveResult.Edit`, `XiniRender.DEFAULT_MAX_DIAGNOSTICS`, `XiniException.humanBlocks` and the class `XiniInternalException`. They
   were never meant for applications; catch `XiniException` and read its code instead of the internal exception
   type, and use `XiniRender.plain().maxDiagnostics()` for the limit.
 - `XiniLanguage.VERSION_MAJOR` and `VERSION_MINOR`: a caller's compiler copies their value into the caller. Use
@@ -588,7 +588,8 @@ change what is marked experimental; each such change is listed here with the ste
 
 - A cancelled load, reload or save throws `XiniCancelledException`, a `XiniException`, instead of the framework's
   `CancelledException`; the framework's exception is its cause. Code that caught `CancelledException` from a facade
-  method catches `XiniCancelledException` now.
+  method catches `XiniCancelledException` now. A `catch (XiniException)` that reports a broken configuration now
+  catches cancellations as well; check for `XiniCancelledException` or the code `XINI5014` first.
 - A missing input ends every command with status 3, where `check` and `export` ended with 2. A directory without a file
   to format ends `format` with status 2, as it already ended `check`.
 - A quantity or size is shown in the unit it was written or created with while that unit divides the count:
