@@ -1,1 +1,1 @@
-{"level": "xini", "expect": "ok", "root": "app.xini", "host": {"symbols": {"S": true}}, "snapshots": ["graph", "diagnostics", "merged"]}
+{"level": "xini", "expect": "error", "root": "app.xini", "host": {"symbols": {"S": true}}, "snapshots": ["graph", "diagnostics", "merged"]}

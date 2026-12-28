@@ -197,6 +197,7 @@ stable public enum de.splatgames.aether.xini.syntax.diagnostic.XiniPreprocessSyn
     constant GROUPS_TOO_DEEP
     constant MISSING_CONDITION
     constant UNDETERMINED_SECTION
+    constant DIRECTIVE_IN_VALUE
     constant INVALID_CONDITION
     constant CONDITION_TOO_DEEP
     public method space(): de.splatgames.aether.nodes.diagnostic.code.CodeSpace

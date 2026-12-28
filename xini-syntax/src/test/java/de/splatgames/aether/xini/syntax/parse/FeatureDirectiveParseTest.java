@@ -106,7 +106,7 @@ final class FeatureDirectiveParseTest {
         assertThat(parse.diagnostics().get(0).message().toPlainString())
                 .isEqualTo("unknown feature `units.nautical`");
         assertThat(helps(parse.diagnostics().get(0)))
-                .containsExactly("`xini features` lists the features of this release");
+                .containsExactly("check the name, or remove the line when the file does not use the feature");
         assertThat(parse.diagnostics().get(0).anchorSpan().start()).isEqualTo(8);
         assertThat(parse.diagnostics().get(0).anchorSpan().end()).isEqualTo(47);
     }

@@ -91,9 +91,7 @@ final class MissingCloserTest {
     @ParameterizedTest
     @ValueSource(strings = {
             "#ifdef Y|script {|fn a() -> int {|#else|k = ${ 41 + 1 }|#endif|",
-            "#if 1 == 2|a = [1,|#endif|b = 3|",
             "#if 1 == 1|a = [1,|b = 3|c = 4|",
-            "#ifndef Y|#if Z|k = 1|#endif|a = {|b = 3|c = 4|#endif|",
             "a = [1,|#if Y|b = 3|#endif|c = 4|d = 5|",
             "a = [1,|  # note|  #endif|b = 3|c = 4|",
             "script {|fn a() -> int {|#else|[section]|k = 1|",
@@ -103,6 +101,23 @@ final class MissingCloserTest {
     @DisplayName("a form in a conditional group or around a conditional directive is never cut")
     void leavesConditionalGroupsAlone(@NotNull final String source) {
         assertThat(cuts(source)).isEmpty();
+    }
+
+    /**
+     * Checks that a list or map without its closing bracket does not take the next branch or the end of its group.
+     *
+     * @param source source in which the bracket is missing and {@code ^} stands before the terminator of the cut
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "#if 1 == 2|a = [1,^|#endif|b = 3|",
+            "#ifndef Y|#if Z|k = 1|#endif|a = {|b = 3|c = 4^|#endif|",
+            "#ifdef Y|a = [1,^|#else|a = 2|#endif|",
+            "#ifdef Y|a = {^|#elif Z|a = 2|#endif|"
+    })
+    @DisplayName("a list or map in a conditional group that never closes ends before the next branch")
+    void cutsBeforeTheNextBranch(@NotNull final String source) {
+        assertThat(cuts(source.replace("^", ""))).containsExactly(source.indexOf('^'));
     }
 
     /**

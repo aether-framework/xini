@@ -254,7 +254,7 @@ port = 8080
     <chapter title="XINI0223: unknown feature" id="XINI0223">
         <secondary-label ref="error"/>
         <p>A <code>#feature</code> line names a feature that this XINI release does not know. Names are never reused or deleted, so an unknown name is a misspelling, or the file asks for a feature of a newer release.</p>
-        <p>When a known name is close to the written one, the help suggests it. The command <code>xini features</code> lists every feature of the running release with its stage. Correct the name, or remove the line when the file does not use the feature. An unknown name on a line written for an older release line is reported here as well, not as a line for another release.</p>
+        <p>When a known name is close to the written one, the help suggests it. Correct the name, or remove the line when the file does not use the feature. An unknown name on a line written for an older release line is reported here as well, not as a line for another release.</p>
         <code-block lang="plain text"><![CDATA[#feature preview syntax.tabels for 0.3]]></code-block>
     </chapter>
     <chapter title="XINI0224: `#feature` line for another release line" id="XINI0224">
@@ -548,6 +548,17 @@ key = 1
 #endif
 workers = 4]]></code-block>
         <p>Repeat the intended section header after <code>#endif</code>, or move the entry into every applicable branch so that its containing section is explicit in all outcomes.</p>
+    </chapter>
+    <chapter title="XINI1717: directive inside a list or map" id="XINI1717">
+        <secondary-label ref="error"/>
+        <p>A line in a list or map starts with the name of a directive. Directives act on whole lines of the file, so the line would be read as a comment and the value would keep every element, including those a condition was written to leave out.</p>
+        <code-block lang="plain text"><![CDATA[ports = [
+  80,
+#if debug
+  8080,
+#endif
+]]]></code-block>
+        <p>Move the directive out of the value, for example by writing the whole value in each branch. For a comment, put a blank behind the <code>#</code>. <code>#region</code> and <code>#endregion</code> only mark a fold and may stand in a value.</p>
     </chapter>
     <chapter title="XINI1720: invalid condition" id="XINI1720">
         <secondary-label ref="error"/>

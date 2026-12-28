@@ -91,6 +91,7 @@
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI1713"><code>XINI1713</code></a></td><td>Error</td><td>conditional groups nested too deeply</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI1714"><code>XINI1714</code></a></td><td>Error</td><td>conditional directive without its argument</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI1715"><code>XINI1715</code></a></td><td>Error</td><td>entry in an undetermined section</td><td><a href="syntax-diagnostics.topic"/></td></tr>
+            <tr><td><a href="syntax-diagnostics.topic" anchor="XINI1717"><code>XINI1717</code></a></td><td>Error</td><td>directive inside a list or map</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI1720"><code>XINI1720</code></a></td><td>Error</td><td>invalid condition</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI1725"><code>XINI1725</code></a></td><td>Error</td><td>condition nested too deeply</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI2001"><code>XINI2001</code></a></td><td>Error</td><td>script region is not closed</td><td><a href="syntax-diagnostics.topic"/></td></tr>

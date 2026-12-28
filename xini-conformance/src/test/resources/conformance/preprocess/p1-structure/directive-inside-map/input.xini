@@ -1,0 +1,10 @@
+#xini 1
+y = {
+  a = 1,
+  #define X
+#ifdef X
+  b = 2,
+  #else
+  c = 3,
+#endif
+}

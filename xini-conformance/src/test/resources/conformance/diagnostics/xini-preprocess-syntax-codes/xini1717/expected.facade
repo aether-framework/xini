@@ -1,0 +1,4 @@
+error XINI1717 mem:/input.xini:4:1-4:4
+  help: move the directive out of the value, for example write the whole value in each branch; for a comment, put a blank behind the `#`
+error XINI1717 mem:/input.xini:6:1-6:7
+  help: move the directive out of the value, for example write the whole value in each branch; for a comment, put a blank behind the `#`

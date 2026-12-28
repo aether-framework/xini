@@ -246,6 +246,16 @@ final class UsesRequestTest {
     }
 
     @Test
+    @DisplayName("a list that a branch leaves open ends before the next branch, whose uses are found")
+    void unclosedListBeforeAnotherBranch() throws IOException {
+        this.write("steps.xini", STEPS);
+        this.write("walker.xini", HEAD + "#ifndef A\nl = [1,\n#else\nb = ${ steps::stride() }\n#endif\n");
+
+        assertThat(this.ask("steps.xini", STEPS, "stride").places())
+                .containsExactly("steps.xini 4:17", "walker.xini 7:15 inactive");
+    }
+
+    @Test
     @DisplayName("a name in a branch that nobody can read has no uses and a reason")
     void unclearBranch() throws IOException {
         this.write("steps.xini", STEPS);

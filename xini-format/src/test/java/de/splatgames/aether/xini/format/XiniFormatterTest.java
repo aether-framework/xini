@@ -254,6 +254,14 @@ final class XiniFormatterTest {
     }
 
     @Test
+    @DisplayName("a list with a directive inside is kept as written, not indented as if it held a comment")
+    void keepsDirectivesInsideValues() {
+        final String input = "#xini 1\np = [1,\n#if X\n 2,\n#endif\n  3]\n";
+
+        assertThat(format(XiniFormatter.create(), "app.xini", input).text()).isEqualTo(input);
+    }
+
+    @Test
     @DisplayName("reserved pragmas keep their enclosing error region verbatim")
     void keepsReservedPragmaContainerVerbatim() {
         final String input = "#pragma once\nk=v\n";

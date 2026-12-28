@@ -44,8 +44,10 @@ import java.util.regex.Pattern;
  * indented more belongs to the form. Where the next line does not decide, the lines after it do, and where nothing
  * decides, the form goes on and the next line terminator asks again.
  *
- * <p>A form that begins in a conditional group never ends early, and neither does one in which a conditional
- * directive stands. The rest of such a file would otherwise move out of a group that is left out.
+ * <p>A form that begins in a conditional group, or in which a conditional directive stands, never ends early at a line
+ * of the file. The rest of such a file would otherwise move out of a group that is left out. A list or map of a group
+ * that never closes ends before the next branch or the {@code #endif} of a group, so that it takes no directive of
+ * the file with it.
  *
  * <p>One decision reads at most {@value #MAX_LINES} lines and {@value #MAX_UNITS} UTF-16 units. The form remembers how
  * many of them belong to it, so no line is read again for each line above it. Only when they look like lines of the
@@ -257,6 +259,9 @@ final class MissingCloser {
             blanks++;
         }
         final int next = cx.peek(blanks);
+        if (frame instanceof XiniMode.Composite && isInGroup(cx)) {
+            return next == '#' && endsBeforeDirective(cx, frame, blanks, unrecovered);
+        }
         if (next == '#' && settles(cx, blanks) || frame.closes()) {
             return false;
         }
@@ -284,6 +289,66 @@ final class MissingCloser {
     }
 
     /**
+     * Reports whether a list or map of a conditional group ends before the next line, which starts with a number sign.
+     *
+     * <p>It does when the line begins another branch of a group or ends a group, and the form does not close further
+     * down. A form that closes is remembered, so it is scanned once.
+     *
+     * @param cx lexer context behind the line terminator
+     * @param frame state of the form
+     * @param blanks number of blanks before the number sign of the line
+     * @param unrecovered lexer without recovery
+     * @return whether the form ends here
+     */
+    private static boolean endsBeforeDirective(@NotNull final LexContext cx, @NotNull final XiniMode.Form frame,
+                                               final int blanks, @NotNull final Lexer unrecovered) {
+        if (frame.closes() || isExhausted(cx)
+                || !DirectiveNames.isBranchOrCloser(directiveAt(cx, blanks))) {
+            return false;
+        }
+        if (closes(cx, unrecovered)) {
+            cx.replace(frame.closing());
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Reports whether the innermost open form began in a conditional group.
+     *
+     * @param cx lexer context in the form
+     * @return whether a group is open
+     */
+    private static boolean isInGroup(@NotNull final LexContext cx) {
+        return cx.modes().frames().getFirst() instanceof final XiniMode.Line line && line.groups() > 0;
+    }
+
+    /**
+     * Reports whether no further form may end early, so that a file with many open brackets takes linear time.
+     *
+     * @param cx lexer context in the form
+     * @return whether the form is too deep or follows too many forms that ended early
+     */
+    private static boolean isExhausted(@NotNull final LexContext cx) {
+        return cx.modes().depth() > MAX_FRAMES || cuts(cx) >= MAX_CUTS;
+    }
+
+    /**
+     * Returns the directive that the next line starts with.
+     *
+     * @param cx lexer context behind the line terminator
+     * @param blanks number of blanks before the number sign of the line
+     * @return the index of the directive name, or {@link DirectiveNames#NONE}
+     */
+    private static int directiveAt(@NotNull final LexContext cx, final int blanks) {
+        int length = blanks + 1;
+        while (cx.peek(length) >= 0 && cx.peek(length) != '\n' && cx.peek(length) != '\r') {
+            length++;
+        }
+        return DirectiveNames.recognize(cx.text(), cx.offset() + blanks, cx.offset() + length);
+    }
+
+    /**
      * Returns how many forms of the file ended early so far.
      *
      * @param cx lexer context
@@ -300,9 +365,7 @@ final class MissingCloser {
      * @return whether the form begins in a conditional group, is too deep, or follows too many forms that ended early
      */
     static boolean isLeftAlone(@NotNull final LexContext cx) {
-        final ModeStack modes = cx.modes();
-        return modes.depth() > MAX_FRAMES || modes.frames().getFirst() instanceof final XiniMode.Line line
-                && (line.groups() > 0 || line.cuts() >= MAX_CUTS);
+        return isInGroup(cx) || isExhausted(cx);
     }
 
     /**
@@ -344,11 +407,7 @@ final class MissingCloser {
      * @return whether the line is such a directive
      */
     private static boolean settles(@NotNull final LexContext cx, final int blanks) {
-        int length = blanks + 1;
-        while (cx.peek(length) >= 0 && cx.peek(length) != '\n' && cx.peek(length) != '\r') {
-            length++;
-        }
-        if (!isConditional(cx.text(), cx.offset() + blanks, cx.offset() + length)) {
+        if (!DirectiveNames.isConditional(directiveAt(cx, blanks))) {
             return false;
         }
         final List<LexMode> frames = List.copyOf(cx.modes().frames());

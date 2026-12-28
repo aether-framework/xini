@@ -1,4 +1,4 @@
-error[XINI1704]: a `#define` value must be one literal; macros are not part of language version 1
+error[XINI1704]: a `#define` value must be `true`, `false`, an integer or a string; macros are not part of language version 1
  --> mem:/input.xini:2:11
   |
 2 | #define A 5s

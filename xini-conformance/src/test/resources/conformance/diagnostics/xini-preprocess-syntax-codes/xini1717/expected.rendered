@@ -1,0 +1,15 @@
+error[XINI1717]: `#if` cannot stand inside a list or map
+ --> mem:/input.xini:4:1
+  |
+4 | #if false
+  | ^^^
+  |
+  | = help: move the directive out of the value, for example write the whole value in each branch; for a comment, put a blank behind the `#`
+
+error[XINI1717]: `#endif` cannot stand inside a list or map
+ --> mem:/input.xini:6:1
+  |
+6 | #endif
+  | ^^^^^^
+  |
+  | = help: move the directive out of the value, for example write the whole value in each branch; for a comment, put a blank behind the `#`
