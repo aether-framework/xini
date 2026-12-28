@@ -92,7 +92,7 @@ public final class XiniHost {
         final List<Diagnostic> result = new ArrayList<>(shown.size());
         for (final ShownDiagnostic diagnostic : shown) {
             // without sources an offset resolves to nothing and only tells how much text stands in front of it
-            result.add(diagnostic.hostSources() == null ? withoutOffsets(diagnostic.shown()) : diagnostic.shown());
+            result.add(diagnostic.hostSources() == null ? withoutOffsets(diagnostic.shown()) : diagnostic.hostShown());
         }
         return DiagnosticList.of(result);
     }
@@ -123,8 +123,8 @@ public final class XiniHost {
         for (int index = 0; index < shown.size(); index++) {
             final ShownDiagnostic diagnostic = shown.get(index);
             final SourceMap sources = diagnostic.hostSources();
-            final Diagnostic complete = note == null || index < shown.size() - 1 ? diagnostic.shown()
-                    : diagnostic.shown().withNote(Note.note(note));
+            final Diagnostic complete = note == null || index < shown.size() - 1 ? diagnostic.hostShown()
+                    : diagnostic.hostShown().withNote(Note.note(note));
             // without sources an offset resolves to nothing and only tells how much text stands in front of it
             final Diagnostic rendered = sources == null ? withoutOffsets(complete) : complete;
             result.append(renderer.renderToString(DiagnosticList.of(List.of(rendered)),

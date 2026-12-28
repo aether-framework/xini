@@ -70,7 +70,7 @@ class SourceLineTest {
     }
 
     @Test
-    @DisplayName("a masked load returns the masked line with equal code-point length")
+    @DisplayName("a masked load returns the masked line with the fixed placeholder")
     void maskedLoadReturnsMaskedLine() {
         final XiniLoadResult masked = Xini.tryLoad(XiniSource.text(
                 "secret.xini", "secret password = \"zQ7vK9mR2pL4\"\n"));
@@ -80,7 +80,7 @@ class SourceLineTest {
         assertAll(
                 () -> assertThat(masked.hasErrors()).isFalse(),
                 () -> assertThat(diagnostic.code()).isEqualTo("XINI0005"),
-                () -> assertThat(diagnostic.sourceLine()).isEqualTo("secret password =***************"),
+                () -> assertThat(diagnostic.sourceLine()).isEqualTo("secret password =***"),
                 () -> assertThat(diagnostic.render()).contains(diagnostic.sourceLine()),
                 () -> assertThat(hasWindow(String.valueOf(diagnostic.sourceLine()), "zQ7vK9mR2pL4")).isFalse(),
                 () -> assertThat(first(control).sourceLine()).isEqualTo("password = \"zQ7vK9mR2pL4\""),

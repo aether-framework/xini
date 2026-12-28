@@ -127,7 +127,8 @@ public final class RenderPlan {
     private final SourceMap real;
 
     /**
-     * Coordinate-equivalent masked lineage for human rendering, or {@code null}.
+     * Lineage for human rendering, or {@code null}: the real one, or a masked one whose offsets {@link #shifts}
+     * translates.
      */
     @Nullable
     private final SourceMap renderMap;
@@ -153,6 +154,12 @@ public final class RenderPlan {
     private final boolean namesModifiers;
 
     /**
+     * Translation of the spans of each unit whose secrets the render map replaced, empty when nothing is masked.
+     */
+    @NotNull
+    private final Map<SourceId, MaskShift> shifts;
+
+    /**
      * Stores one validated rendering strategy.
      *
      * @param mode selected mode
@@ -166,6 +173,27 @@ public final class RenderPlan {
     private RenderPlan(@NotNull final Mode mode, @NotNull final SourceMap real,
                        @Nullable final SourceMap renderMap, final boolean hidesEnd,
                        final boolean namesModifiers, @Nullable final Map<SourceId, List<Span>> literals) {
+        this(mode, real, renderMap, hidesEnd, namesModifiers, literals, Map.of());
+    }
+
+    /**
+     * Stores one validated rendering strategy whose render map moved offsets behind its placeholders.
+     *
+     * @param mode selected mode
+     * @param real real source lineage
+     * @param renderMap masked human-render lineage or {@code null}
+     * @param hidesEnd whether the plan masks because a secret is written, and so reports no span length
+     * @param namesModifiers whether a summary may name the modifier that a misspelled word means
+     * @param literals masked literals of each unit, or {@code null} when they are not known
+     * @param shifts translation of each masked unit of {@code renderMap}
+     * @throws NullPointerException if {@code mode}, {@code real} or {@code shifts} is {@code null}
+     * @since 0.2.0
+     */
+    private RenderPlan(@NotNull final Mode mode, @NotNull final SourceMap real,
+                       @Nullable final SourceMap renderMap, final boolean hidesEnd,
+                       final boolean namesModifiers, @Nullable final Map<SourceId, List<Span>> literals,
+                       @NotNull final Map<SourceId, MaskShift> shifts) {
+        this.shifts = Map.copyOf(shifts);
         this.places = new HiddenPlaces(real, literals);
         this.mode = Objects.requireNonNull(mode, "mode");
         this.real = Objects.requireNonNull(real, "real");
@@ -369,10 +397,10 @@ public final class RenderPlan {
         Objects.requireNonNull(ranges, "ranges");
         Objects.requireNonNull(cancellation, "cancellation");
         cancellation.checkCancelled();
-        final SourceMap masked = RenderMaps.replay(real, ranges, cancellation);
+        final RenderMaps.Replay masked = RenderMaps.replay(real, ranges, cancellation);
         cancellation.checkCancelled();
         return masked == null ? new RenderPlan(Mode.SHORT, real, null, true, false, null)
-                : new RenderPlan(Mode.HUMAN, real, masked, false, false, ranges);
+                : new RenderPlan(Mode.HUMAN, real, masked.map(), false, false, ranges, masked.shifts());
     }
 
     /**
@@ -447,7 +475,7 @@ public final class RenderPlan {
         final int shownCount = Math.min(maximum, diagnostics.size());
         final List<Diagnostic> values = new ArrayList<>(shownCount);
         for (int index = 0; index < shownCount; index++) {
-            values.add(Objects.requireNonNull(diagnostics.get(index), "diagnostics[" + index + ']').shown());
+            values.add(Objects.requireNonNull(diagnostics.get(index), "diagnostics[" + index + ']').hostShown());
         }
         final String rendered;
         if (terminal && this.mode == Mode.HUMAN) {
@@ -582,11 +610,13 @@ public final class RenderPlan {
         final String message = Bounded.oneLine(shown.message().toPlainString());
         final SourceMap sources = this.mode == Mode.HUMAN
                 ? Objects.requireNonNull(this.renderMap, "human render map") : this.real;
+        // the spans of the rendering point into the render map, whose placeholders moved what stands behind them
+        final Diagnostic rendered = this.mode == Mode.HUMAN ? MaskShift.of(shown, this.shifts) : shown;
         final DiagnosticRenderer renderer = this.mode == Mode.HUMAN ? humanRenderer(false) : shortRenderer();
         final String block = trimTrailingLineFeeds(
-                renderer.renderToString(DiagnosticList.of(List.of(shown)), sources));
+                renderer.renderToString(DiagnosticList.of(List.of(rendered)), sources));
         return new ShownDiagnostic(source, shown, code.id(), source.severity(), message, file, resource, line, column,
-                endLine, endColumn, help, block, this.sourceLine(anchor),
+                endLine, endColumn, help, block, this.sourceLine(rendered.anchorSpan()), rendered,
                 this.mode == Mode.HUMAN ? this.renderMap : null,
                 this.mode == Mode.SUMMARY && anchor != null ? SHORTENED_NOTE : null);
     }
@@ -599,7 +629,7 @@ public final class RenderPlan {
      * line is read, so the result never holds text the rendered block could not show. Compact and summary plans
      * print no source excerpt and therefore yield {@code null}.
      *
-     * @param anchor primary span of the shown diagnostic, or {@code null}
+     * @param anchor primary span of the shown diagnostic in the coordinates of the render map, or {@code null}
      * @return terminator-free line from the render map, or {@code null} when no excerpt is printed
      */
     @Nullable

@@ -95,6 +95,37 @@ class RenderPlanTest {
     }
 
     @Test
+    @DisplayName("secrets of one and of thirty characters render the same placeholder")
+    void secretsOfDifferentLengthRenderIdentically() {
+        final LoadOutcome shortSecret = load("secret.xini", "secret password = \"a\"\n");
+        final LoadOutcome longSecret = load("secret.xini",
+                "secret password = \"abcdefghijklmnopqrstuvwxyz0123\"\n");
+        final String shortRendering = shortSecret.state().plan().render(shortSecret.state().warnings(), false,
+                10_000);
+        final String longRendering = longSecret.state().plan().render(longSecret.state().warnings(), false,
+                10_000);
+        assertAll(
+                () -> assertThat(shortRendering).contains("secret password =***").doesNotContain("\"a\""),
+                () -> assertThat(longRendering).doesNotContain("abcdefghijklmnopqrstuvwxyz0123"),
+                () -> assertThat(longRendering).isEqualTo(shortRendering));
+    }
+
+    @Test
+    @DisplayName("a secret over several lines becomes one placeholder, and later lines keep their real numbers")
+    void multiLineSecretCollapsesToOnePlaceholder() {
+        final LoadOutcome outcome = load("multi.xini",
+                "#xini 1\nsecret db = {\n  z = 1,\n  y = 2\n}\n[db]\nk = \"x\"\n");
+        final List<ShownDiagnostic> warnings = outcome.state().warnings();
+        final String rendered = outcome.state().plan().render(warnings, false, 10_000);
+        assertAll(
+                () -> assertThat(outcome.isLoaded()).isTrue(),
+                () -> assertThat(outcome.state().plan().mode()).isEqualTo(RenderPlan.Mode.HUMAN),
+                () -> assertThat(rendered).contains("secret db =***").contains("multi.xini:6:2")
+                        .doesNotContain("z = 1").doesNotContain("y = 2"),
+                () -> assertThat(warnings).anySatisfy(warning -> assertThat(warning.line()).isEqualTo(6)));
+    }
+
+    @Test
     @DisplayName("a successful secret load with an included document uses short rendering")
     void successfulSecretLoadWithIncludedDocumentUsesShortRendering() {
         final String rootText = "#xini 1\n#include 'child.xini'\nsecret password = \"hunter2\"\n";
@@ -199,7 +230,7 @@ class RenderPlanTest {
     void refusedMaskedReplaySelectsShortRendering() {
         final SourceMap real = SourceMap.create();
         final SourceUnit secret = real.addRoot(SourceText.of("same.xini", "secret"));
-        real.addRoot(SourceText.of("same.xini", "******"));
+        real.addRoot(SourceText.of("same.xini", "***"));
 
         final RenderPlan plan = RenderPlan.maskedSecretPlan(real, Map.of(secret.id(), List.of(secret.span())),
                 Cancellation.NONE);

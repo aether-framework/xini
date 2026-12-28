@@ -576,6 +576,13 @@ change what is marked experimental; each such change is listed here with the ste
 
 ### 🔄 Changed
 
+- The source lines of a diagnostic show every secret value as the fixed placeholder `***`, whatever its length, its
+  line breaks or its characters, in every rendering of the library and the command line. A secret replaced character
+  by character showed its length and its line structure. Carets under a secret stand under the placeholder, and a
+  secret over several lines becomes one placeholder on the line where it begins; the reported lines and columns stay
+  those of the file. The language server shows the file as it is.
+- `XiniQuantity.count()` is documented as a count in the base unit of the type, which for a quantity type of the
+  standard library can change in a minor release; `text()` and `toUnit` are the stable view.
 - A missing input ends every command with status 3, where `check` and `export` ended with 2. A directory without a file
   to format ends `format` with status 2, as it already ended `check`.
 - A quantity or size is shown in the unit it was written or created with while that unit divides the count:

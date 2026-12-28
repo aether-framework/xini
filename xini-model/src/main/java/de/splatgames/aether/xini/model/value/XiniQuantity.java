@@ -39,6 +39,11 @@ import java.util.Objects;
  * that represents the count exactly, and the base unit for zero. The units are no part of equality: two equal
  * quantities can have different texts.
  *
+ * <p>The count is in the base unit of the type. For a type the file declares, that is the base unit the file names. For
+ * a quantity type of the standard library, such as {@code Length}, the base unit is no part of the compatibility
+ * promise and can change in a minor release; the value with its unit, as {@link #text()} and {@link #toUnit(String)}
+ * give it, is the stable view.
+ *
  * <h2>Usage</h2>
  * <!-- @formatter:off -->
  * {@snippet lang=java id=quantityBasics :
@@ -271,6 +276,9 @@ public final class XiniQuantity {
 
     /**
      * Returns the base-unit count as a primitive.
+     *
+     * <p>The base unit of a standard library type can change in a minor release; {@link #toUnit(String)} reads the
+     * count in a named unit that stays.
      *
      * @return the exact primitive count
      * @throws ArithmeticException if an unsigned 64-bit count exceeds {@link Long#MAX_VALUE}
