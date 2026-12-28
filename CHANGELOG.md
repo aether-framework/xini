@@ -411,6 +411,19 @@ change what is marked experimental; each such change is listed here with the ste
   A function of the host cannot change the transaction or call through it while such a call runs.
 - A function handle tells with `isCurrent()` whether the function at its path still has the signature it was made
   for, and `renew()` gives a handle with the current one.
+- `toMap(XiniExport.Computed)` and `toTree(XiniExport.Computed)` list a configuration without running its scripts:
+  `OMIT` leaves computed keys out in every script mode, `SOURCE` shows each as its script, `${ ... }`, under script
+  mode `text` or `allow`, and `EVALUATE` is `toMap()` and `toTree()`. A `secret` computed key stays `***` in all
+  three.
+- Source listings mask computed keys that read a secret. Under script mode `text` no script is analysed, so once a
+  load declares anything `secret`, `SOURCE` shows every computed key of such a file as `***`. The flattened export
+  with `Computed.SOURCE` does the same, as its `Secrets` option says.
+- `xini export --computed evaluate|source|omit` chooses what happens to computed keys. The command line runs no script,
+  so `source` reports `XINI4102` for each computed key, and with `--format json` it is refused with `XINI7111` before
+  anything is written. `--computed omit` is `--omit-computed`.
+- Not in this release: a flattened export does not carry functions, constants, structs or enums, so a key whose
+  script names one is refused with `XINI4106`; the conformance cases for reloading such exports and for library
+  presets in an export are not there yet either.
 
 ### 🐛 Fixed
 
@@ -478,6 +491,10 @@ change what is marked experimental; each such change is listed here with the ste
   `IllegalStateException` instead of the internal error `XINI5011`.
 - A handle of the configuration that calls a `mut fn` inside `edit` is still refused with `IllegalStateException`; the
   message now names `tx.function(path)`. A `mut fn` called through the transaction's handle, refused before, now runs.
+- `toString()` of a `XiniValue` is the value as it would stand in a file: `50`, `"a"`, `[1, 2]`, `{a = 1}`, `5s`,
+  `64MiB`, cut after 256 characters, where it used to be a description such as `Int[int 50]`. A secret is still `***`,
+  and a script shows its length and place, `${ <23 characters at a.xini:6:12> }`, never its
+  source. Code that parsed the old form has to read the value through `text()` or its accessors instead.
 - The messages you meet most often name your mistake in plain words, in the editors and on the command line:
   "`cuont` is not defined", "`8080` is a string, but `port` needs `int`", "variable `x` is never used", "`x` cannot be
   changed: it is declared without `mut`", "missing `:` or `=` before the key". No code changed. Code that compares

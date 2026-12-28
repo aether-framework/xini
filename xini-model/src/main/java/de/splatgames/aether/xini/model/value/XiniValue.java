@@ -85,6 +85,23 @@ import java.util.Objects;
  * }
  * <!-- @formatter:on -->
  *
+ * <h2>Display</h2>
+ * {@link Object#toString()} of every value is the text the value would have in a XINI file: {@code 50},
+ * {@code "a"}, {@code [1, 2]}, {@code {a = 1}}, {@code 5s}, {@code 64MiB}, {@code 2026-12-17}. A value read from a
+ * file shows its source spelling. A masked value is {@code ***}. A script never shows its
+ * source, because the script of a {@code secret} key is itself secret: it is
+ * {@code ${ <n characters at file:line:column> }}. The text is cut after 256 UTF-16 units and then ends with
+ * {@code ...}. The form is meant for people and logs; {@link #text()}, {@link #toJava()} and the record accessors are
+ * the views to compute with.
+ * <!-- @formatter:off -->
+ * {@snippet lang=java id=valueDisplay :
+ * final XiniValue list = XiniValue.of(List.of(XiniValue.of(1), XiniValue.of(2)));
+ * final XiniValue script = new XiniValue.Script(ScriptText.of(" self.base * 2 ", "app.xini", 4, 12));
+ * final XiniValue secret = XiniValue.secret(XiniValue.of("hunter2"));
+ * return List.of(XiniValue.of(50).toString(), list.toString(), secret.toString(), script.toString());
+ * }
+ * <!-- @formatter:on -->
+ *
  * <h2>Source text and equality</h2>
  * Equality is structural and includes source text: two numeric values with the same number but different spellings are
  * distinct because an unchanged save writes those spellings differently. Composite equality, literal rendering and
@@ -491,13 +508,13 @@ public sealed interface XiniValue
             return this.value;
         }
         /**
-         * Returns a bounded scalar description.
-         * @return the description
+         * Returns the bounded XINI literal of this value.
+         * @return the literal
          */
         @NotNull
         @Override
         public String toString() {
-            return ValueTrees.describe(this);
+            return ValueTrees.display(this);
         }
     }
 
@@ -568,13 +585,13 @@ public sealed interface XiniValue
             return this.value;
         }
         /**
-         * Returns a bounded scalar description.
-         * @return the description
+         * Returns the bounded XINI literal of this value.
+         * @return the literal
          */
         @NotNull
         @Override
         public String toString() {
-            return ValueTrees.describe(this);
+            return ValueTrees.display(this);
         }
     }
 
@@ -648,13 +665,13 @@ public sealed interface XiniValue
             return Double.valueOf(this.value);
         }
         /**
-         * Returns a bounded scalar description.
-         * @return the description
+         * Returns the bounded XINI literal of this value.
+         * @return the literal
          */
         @NotNull
         @Override
         public String toString() {
-            return ValueTrees.describe(this);
+            return ValueTrees.display(this);
         }
     }
 
@@ -720,13 +737,13 @@ public sealed interface XiniValue
             return this.value;
         }
         /**
-         * Returns a bounded scalar description.
-         * @return the description
+         * Returns the bounded XINI literal of this value.
+         * @return the literal
          */
         @NotNull
         @Override
         public String toString() {
-            return ValueTrees.describe(this);
+            return ValueTrees.display(this);
         }
     }
 
@@ -793,13 +810,13 @@ public sealed interface XiniValue
             return this.value;
         }
         /**
-         * Returns a bounded scalar description of decoded text.
-         * @return the description
+         * Returns the bounded XINI literal of this value, quoted and escaped.
+         * @return the literal
          */
         @NotNull
         @Override
         public String toString() {
-            return ValueTrees.describe(this);
+            return ValueTrees.display(this);
         }
     }
 
@@ -871,13 +888,13 @@ public sealed interface XiniValue
             return this.value;
         }
         /**
-         * Returns a bounded scalar description.
-         * @return the description
+         * Returns the bounded XINI literal of this value.
+         * @return the literal
          */
         @NotNull
         @Override
         public String toString() {
-            return ValueTrees.describe(this);
+            return ValueTrees.display(this);
         }
     }
 
@@ -965,13 +982,13 @@ public sealed interface XiniValue
             return this.value;
         }
         /**
-         * Returns a bounded scalar description.
-         * @return the description
+         * Returns the bounded XINI literal of this value.
+         * @return the literal
          */
         @NotNull
         @Override
         public String toString() {
-            return ValueTrees.describe(this);
+            return ValueTrees.display(this);
         }
     }
 
@@ -1041,13 +1058,13 @@ public sealed interface XiniValue
             return this.bytes.longValueExact();
         }
         /**
-         * Returns a bounded scalar description.
-         * @return the description
+         * Returns the bounded XINI literal of this value.
+         * @return the literal
          */
         @NotNull
         @Override
         public String toString() {
-            return ValueTrees.describe(this);
+            return ValueTrees.display(this);
         }
     }
 
@@ -1113,13 +1130,13 @@ public sealed interface XiniValue
             return this.value;
         }
         /**
-         * Returns a bounded scalar description.
-         * @return the description
+         * Returns the bounded XINI literal of this value.
+         * @return the literal
          */
         @NotNull
         @Override
         public String toString() {
-            return ValueTrees.describe(this);
+            return ValueTrees.display(this);
         }
     }
 
@@ -1200,13 +1217,13 @@ public sealed interface XiniValue
             return this.value;
         }
         /**
-         * Returns a bounded scalar description.
-         * @return the description
+         * Returns the bounded XINI literal of this value.
+         * @return the literal
          */
         @NotNull
         @Override
         public String toString() {
-            return ValueTrees.describe(this);
+            return ValueTrees.display(this);
         }
     }
 
@@ -1368,13 +1385,13 @@ public sealed interface XiniValue
             return this.hash;
         }
         /**
-         * Returns a bounded list summary without elements.
-         * @return the summary
+         * Returns the bounded XINI literal of this list.
+         * @return the literal
          */
         @NotNull
         @Override
         public String toString() {
-            return "ListValue[" + this.type.name() + ", " + this.elements.size() + " elements]";
+            return ValueTrees.display(this);
         }
         /**
          * Returns the cached tree depth.
@@ -1548,13 +1565,13 @@ public sealed interface XiniValue
             return this.hash;
         }
         /**
-         * Returns a bounded map summary without entries.
-         * @return the summary
+         * Returns the bounded XINI literal of this map.
+         * @return the literal
          */
         @NotNull
         @Override
         public String toString() {
-            return "MapValue[" + this.type.name() + ", " + this.entries.size() + " entries]";
+            return ValueTrees.display(this);
         }
         /**
          * Returns the cached tree depth.
@@ -1730,13 +1747,13 @@ public sealed interface XiniValue
             return this.hash;
         }
         /**
-         * Returns a bounded variant summary without fields.
-         * @return the summary
+         * Returns the bounded XINI literal of this structure.
+         * @return the literal
          */
         @NotNull
         @Override
         public String toString() {
-            return "Struct[" + preview(this.variant) + ", " + this.fields.size() + " fields]";
+            return ValueTrees.display(this);
         }
         /**
          * Returns the cached tree depth.
@@ -1806,13 +1823,13 @@ public sealed interface XiniValue
             return this;
         }
         /**
-         * Returns a bounded scalar description using validated text.
-         * @return the description
+         * Returns the bounded XINI literal of this value, quoted as text.
+         * @return the literal
          */
         @NotNull
         @Override
         public String toString() {
-            return ValueTrees.describe(this);
+            return ValueTrees.display(this);
         }
     }
 
@@ -1886,13 +1903,13 @@ public sealed interface XiniValue
             return this;
         }
         /**
-         * Returns a bounded location description without script source.
-         * @return the description
+         * Returns the length and location of the script in place of its source.
+         * @return {@code ${ <n characters at file:line:column> }}
          */
         @NotNull
         @Override
         public String toString() {
-            return "Script[" + this.script + "]";
+            return ValueTrees.display(this);
         }
     }
 

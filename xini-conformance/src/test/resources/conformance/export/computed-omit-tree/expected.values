@@ -1,0 +1,4 @@
+n = 5
+sum refused XINI5004
+double refused XINI5004
+db.host = "h"

@@ -409,14 +409,18 @@ yet kept.
 ## Export
 
 Cases below `export/<case>/` export the loaded case with the manifest `export` options: kind `json` as JSON, kind
-`flat` as flattened XINI. A refused export is one line `refused <code>` per diagnostic. Every case also requires that
+`flat` as flattened XINI. A refused export is one line `refused <code>` per diagnostic. Kind `tree` writes one line
+`<key> = <value>` per top-level entry of `toTree` under the manifest's `computed` option, `evaluate` when it is absent;
+kind `values` writes one line `<key> = <value>` per listed key with the display text of its value, or
+`<key> refused <code>` when reading it fails. Every case also requires that, unless `computed` is `source`,
 the JSON parses, and that the flattened text written with the case's own export options, secrets revealed and computed
 keys omitted loads to the same paths, types, values and kept modifiers. A case holding the secret marker must show no window of it in either format
 under `redact` and `omit`, and must show it under `reveal`. Unless `computed` is `omit` or `source`, the flattened text
 with computed keys evaluated must also reload every computed key that is not secret as the value it evaluates to. An
 export case may name a `host`, and only its `ceiling`, which the load grants to every file.
 
-The directory-form files `expected.json` and `expected.flat` are snapshot kinds of export cases; the rule that a kind is
+The directory-form files `expected.json`, `expected.flat`, `expected.tree` and `expected.values` are snapshot kinds
+of export cases; the rule that a kind is
 never `json` concerns golden directories only.
 
 ## Migrate

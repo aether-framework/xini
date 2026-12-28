@@ -164,7 +164,9 @@ stable public interface de.splatgames.aether.xini.XiniSection @ApiStatus.NonExte
     public method section(java.lang.String): XiniSection
     public method sections(): java.util.List<? extends XiniSection>
     public method toMap(): java.util.Map<java.lang.String, java.lang.Object>
+    public default method toMap(de.splatgames.aether.xini.store.export.XiniExport$Computed): java.util.Map<java.lang.String, java.lang.Object>
     public method toTree(): java.util.Map<java.lang.String, java.lang.Object>
+    public default method toTree(de.splatgames.aether.xini.store.export.XiniExport$Computed): java.util.Map<java.lang.String, java.lang.Object>
     public method tryBind<T extends java.lang.Record>(java.lang.Class<T>): de.splatgames.aether.xini.read.XiniResult<T>
     public method tryBind<T extends java.lang.Record>(java.lang.Class<T>, de.splatgames.aether.xini.bind.BindOptions): de.splatgames.aether.xini.read.XiniResult<T>
     public method tryGet<T>(java.lang.String, java.lang.Class<T>): de.splatgames.aether.xini.read.XiniResult<T>

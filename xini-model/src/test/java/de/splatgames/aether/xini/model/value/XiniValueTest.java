@@ -18,10 +18,12 @@ package de.splatgames.aether.xini.model.value;
 
 import de.splatgames.aether.xini.model.support.ProcessorTime;
 import de.splatgames.aether.xini.model.type.XiniType;
+import com.sun.management.ThreadMXBean;
 import de.splatgames.aether.xini.model.type.XiniValueKind;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.lang.management.ManagementFactory;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.time.Duration;
@@ -35,6 +37,7 @@ import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.List;
@@ -279,7 +282,7 @@ class XiniValueTest {
             assertThat(left[0]).isEqualTo(right[0]).hasSameHashCodeAs(right[0]);
             assertThat(left[0].text()).startsWith("[[[").endsWith("]]]");
             assertThat(left[0].toJava()).isInstanceOf(List.class);
-            assertThat(left[0].toString()).startsWith("ListValue[List<List<");
+            assertThat(left[0].toString()).startsWith("[[[").endsWith("...").hasSizeLessThanOrEqualTo(259);
             final XiniValue ceiling = left[0];
             assertThatThrownBy(() -> new XiniValue.ListValue(List.of(ceiling),
                     XiniType.listOf(ceiling.type()), null)).isInstanceOf(IllegalArgumentException.class);
@@ -393,8 +396,53 @@ class XiniValueTest {
                         XiniValue.of(LocalTime.NOON), XiniValue.of(XiniQuantity.of(ticks, 1)),
                         XiniValue.of(List.of(XiniValue.of(1))), XiniValue.of(Map.of("x", XiniValue.of(1)))))
                         .allSatisfy(value -> assertThat(value.sourceText()).isNull()),
-                () -> assertThat(large.toString().length()).isLessThan(100),
-                () -> assertThat(large.toString()).endsWith("...]") );
+                () -> assertThat(large.toString().length()).isEqualTo(259),
+                () -> assertThat(large.toString()).startsWith("\"xxx").endsWith("x..."));
+    }
+
+    @Test
+    @DisplayName("toString of a large value does work bounded by the shown length, not by the value")
+    void toStringOfALargeValueDoesBoundedWork() {
+        final String big = "x".repeat(10_000_000);
+        final XiniValue element = XiniValue.of(1);
+        final Map<String, XiniValue> entries = new LinkedHashMap<>();
+        for (int index = 0; index < 500_000; index++) {
+            entries.put("k" + index, element);
+        }
+        final List<XiniValue> values = List.of(
+                XiniValue.of(big),
+                new XiniValue.Typed(XiniType.named("T"), big, null),
+                new XiniValue.Int(BigInteger.ONE, XiniType.INT, false, big),
+                XiniValue.of(Collections.nCopies(1_000_000, element)),
+                XiniValue.of(entries),
+                XiniValue.of(Map.of(big, element)),
+                new XiniValue.Struct(XiniType.named("T"), big, List.of()),
+                new XiniValue.Struct(XiniType.named("T"), "V", Collections.nCopies(1_000_000, element)));
+        final ThreadMXBean threads = (ThreadMXBean) ManagementFactory.getThreadMXBean();
+        // one first call, so that class loading is not counted
+        assertThat(XiniValue.of(List.of(XiniValue.of(Map.of("a", element)))).toString()).isNotEmpty();
+        for (final XiniValue value : values) {
+            final long before = threads.getCurrentThreadAllocatedBytes();
+            final String shown = value.toString();
+            final long allocated = threads.getCurrentThreadAllocatedBytes() - before;
+            assertThat(shown).hasSizeLessThanOrEqualTo(259).endsWith("...");
+            assertThat(allocated).as("bytes allocated for %s", value.getClass().getSimpleName())
+                    .isLessThan(100_000L);
+        }
+    }
+
+    @Test
+    @DisplayName("toString cuts a long literal between escapes, never inside one")
+    void toStringNeverCutsInsideAnEscape() {
+        for (int padding = 244; padding <= 258; padding++) {
+            final String run = "x".repeat(padding);
+            assertThat(XiniValue.of(run + "\u0001".repeat(10)).toString())
+                    .as("padding %d", padding)
+                    .matches("\"x+(\\\\u\\{1})*\\.\\.\\.");
+            assertThat(XiniValue.of(run + "\n".repeat(10)).toString())
+                    .as("padding %d", padding)
+                    .matches("\"x+(\\\\n)*\\.\\.\\.");
+        }
     }
 
     @Test
@@ -407,9 +455,35 @@ class XiniValueTest {
                 () -> assertThatThrownBy(() -> new XiniValue.Size(BigInteger.TEN.pow(5_000), null))
                         .hasMessageMatching(".{1,128}"),
                 () -> assertThat(new XiniValue.Struct(XiniType.named("T"), enormous, List.of()).toString())
-                        .hasSizeLessThan(128),
+                        .hasSize(259),
                 () -> assertThat(new XiniValue.Typed(XiniType.named(enormous), "x", null).toString())
                         .hasSizeLessThan(128));
+    }
+
+    @Test
+    @DisplayName("toString shows the XINI literal of each value kind")
+    void toStringShowsTheXiniLiteral() {
+        final XiniValue.Script script = new XiniValue.Script(
+                ScriptText.of(" self.twice(self.base) ", "a.xini", 6, 12));
+        final XiniValue.Secret secret = XiniValue.secret(XiniValue.of("hunter2"));
+        assertAll(
+                () -> assertThat(XiniValue.of(50)).hasToString("50"),
+                () -> assertThat(XiniValue.of(true)).hasToString("true"),
+                () -> assertThat(XiniValue.of(1.5)).hasToString("1.5"),
+                () -> assertThat(XiniValue.of("a")).hasToString("\"a\""),
+                () -> assertThat(XiniValue.of("say \"hi\"\n")).hasToString("\"say \\\"hi\\\"\\n\""),
+                () -> assertThat(XiniValue.of(List.of(XiniValue.of(1), XiniValue.of(2)))).hasToString("[1, 2]"),
+                () -> assertThat(XiniValue.of(Map.of("a", XiniValue.of(1)))).hasToString("{a = 1}"),
+                () -> assertThat(XiniValue.of(Duration.ofSeconds(5))).hasToString("5s"),
+                () -> assertThat(XiniValue.ofSize(64L * 1024 * 1024)).hasToString("64MiB"),
+                () -> assertThat(XiniValue.of(LocalDate.of(2026, 12, 17))).hasToString("2026-12-17"),
+                () -> assertThat(new XiniValue.Int(BigInteger.valueOf(50), XiniType.INT, true, "0x32"))
+                        .hasToString("0x32"),
+                () -> assertThat(new XiniValue.Struct(XiniType.named("Point"), "Point",
+                        List.of(XiniValue.of(1), XiniValue.of(2)))).hasToString("Point(1, 2)"),
+                () -> assertThat(new XiniValue.Typed(XiniType.named("Token"), "abc", null)).hasToString("\"abc\""),
+                () -> assertThat(secret).hasToString("***"),
+                () -> assertThat(script).hasToString("${ <23 characters at a.xini:6:12> }"));
     }
 
     @Test

@@ -379,6 +379,7 @@ experimental public interface de.splatgames.aether.xini.store.export.ExportValue
     public default method current(de.splatgames.aether.xini.model.entry.ResolvedEntry): @Nullable de.splatgames.aether.xini.model.value.XiniValue
     public default method evaluate(de.splatgames.aether.xini.model.entry.ResolvedEntry): @Nullable de.splatgames.aether.xini.model.value.XiniValue
     public default method scriptReferences(de.splatgames.aether.xini.model.entry.ResolvedEntry): java.util.List<de.splatgames.aether.xini.model.entry.ScriptReference>
+    public default method writesSecret(): boolean
 
 stable public final class de.splatgames.aether.xini.store.export.XiniExport
     public static final field DEFAULT_MAX_LENGTH: int = 67108864

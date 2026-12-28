@@ -62,6 +62,13 @@ class ValueExamplesTest {
     }
 
     @Test
+    @DisplayName("display example shows XINI literals, a mask and a script without its source")
+    void valueDisplay() {
+        assertEquals(List.of("50", "[1, 2]", "***", "${ <15 characters at app.xini:4:12> }"),
+                ValueExamples.valueDisplay());
+    }
+
+    @Test
     @DisplayName("masked value example shows two masks and the payload type")
     void maskedValue() {
         assertEquals(List.of("***", "***", "string"), ValueExamples.maskedValue());
