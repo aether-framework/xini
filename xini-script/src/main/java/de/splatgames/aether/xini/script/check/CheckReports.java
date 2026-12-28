@@ -35,6 +35,7 @@ import de.splatgames.aether.xini.script.diagnostic.ArgumentReports;
 import de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes;
 import de.splatgames.aether.xini.script.name.ModuleHints;
 import de.splatgames.aether.xini.script.name.Repair;
+import de.splatgames.aether.xini.script.type.BuiltinSignature;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.PreludeNames;
 import de.splatgames.aether.xini.syntax.diagnostic.MessageTexts;
@@ -81,6 +82,10 @@ final class CheckReports {
      * Reason of {@code XINI2324} in a secret script, which names no rule.
      */
     static final String MALFORMED_UNIT_REASON = "its amounts and units do not form a value of the type";
+    /**
+     * Whether a part of the checked source did not parse.
+     */
+    private boolean damaged;
     /**
      * Display name of the type of an expression that yields nothing.
      */
@@ -405,6 +410,33 @@ final class CheckReports {
     }
 
     /**
+     * Reports {@code XINI2301} for a type that a bound does not accept.
+     *
+     * <p>A bound over several types is named in words, so only the name of a single type is written as code.
+     *
+     * @param span span of the offending expression
+     * @param bound bound that the type does not satisfy
+     * @param found display name of the found type
+     * @since 0.2.0
+     */
+    void outsideBound(@NotNull final Span span, @NotNull final BuiltinSignature.Bound bound,
+                      @NotNull final String found) {
+        if (!bound.phrase().contains(" ")) {
+            this.mismatch(span, bound.phrase(), found);
+        } else if (this.reserve()) {
+            final Diagnostic.Builder builder = Diagnostic.builder(XiniScriptCodes.MISMATCHED_TYPES,
+                            XiniScriptCodes.MISMATCHED_TYPES.message(Arg.text("expected", bound.phrase()),
+                                    verb(found), typeOrNone("found", found)))
+                    .primary(this.mark(span), null);
+            final String explained = this.notes.get(span);
+            if (explained != null) {
+                builder.note(explained);
+            }
+            this.emit(builder.build());
+        }
+    }
+
+    /**
      * Names a type in a message, where the type of what has no value is put in words.
      *
      * @param name name of the part of the message
@@ -517,6 +549,15 @@ final class CheckReports {
     }
 
     /**
+     * Records that a part of the checked source did not parse, so that no unclear type is reported from then on.
+     *
+     * @since 0.2.0
+     */
+    void damaged() {
+        this.damaged = true;
+    }
+
+    /**
      * Reports {@code XINI2304}.
      *
      * @param span span of the declared name or of the expression
@@ -524,7 +565,7 @@ final class CheckReports {
      * @param advice where to write the type
      */
     void cannotInfer(@NotNull final Span span, @Nullable final String name, @NotNull final String advice) {
-        if (this.reserve()) {
+        if (!this.damaged && this.reserve()) {
             this.emit(Diagnostic.builder(XiniScriptCodes.CANNOT_INFER,
                             XiniScriptCodes.CANNOT_INFER.message(name == null ? Arg.text("name", "this expression")
                                     : Arg.code("name", name), Arg.text("advice", advice)))

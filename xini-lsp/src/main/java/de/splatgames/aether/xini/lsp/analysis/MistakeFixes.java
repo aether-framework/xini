@@ -489,6 +489,14 @@ final class MistakeFixes {
      */
     @NotNull
     private List<@Nullable Proposal> ownWord(@NotNull final SyntaxToken word) {
+        if (word.text().equals("::")) {
+            return List.of(new Proposal("Remove '::'", List.of(this.replace(word.range(), ""))));
+        }
+        final SyntaxToken before = word.previousToken();
+        if (before != null && before.text().equals(".")) {
+            final String quoted = "\"" + word.text() + "\"";
+            return List.of(new Proposal("Change to '" + quoted + "'", List.of(this.replace(word.range(), quoted))));
+        }
         if (word.text().equals("new")) {
             return new NameFixes(this, this.proof).construction(word);
         }

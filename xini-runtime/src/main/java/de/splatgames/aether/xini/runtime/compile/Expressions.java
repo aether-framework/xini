@@ -1862,6 +1862,28 @@ final class Expressions {
     }
 
     /**
+     * Enters a link of a chain of operators, which is a code object in value form and no level of the tree.
+     *
+     * @param link operation
+     * @throws IllegalArgumentException if it has the error type
+     */
+    void enterLink(@NotNull final HirExpr.Binary link) {
+        if (link.type().hasError()) {
+            throw erroneous();
+        }
+        this.valueDepth++;
+        this.enterObject();
+    }
+
+    /**
+     * Leaves a link entered by {@link #enterLink}.
+     */
+    void leaveLink() {
+        this.leaveObject();
+        this.valueDepth--;
+    }
+
+    /**
      * Enters a node that becomes one level of the tree and one code object.
      *
      * @param expression node

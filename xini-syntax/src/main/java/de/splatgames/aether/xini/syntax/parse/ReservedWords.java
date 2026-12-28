@@ -24,6 +24,7 @@ import de.splatgames.aether.nodes.lex.TokenInput;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
+import de.splatgames.aether.xini.syntax.internal.ReservedSpellings;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -59,16 +60,13 @@ final class ReservedWords {
      * Canonical later-version spellings in language-reference order.
      */
     @NotNull
-    static final List<String> SPELLINGS_LATER = List.of(
-            "trait", "where", "dyn", "mod", "static", "macro", "hook", "on", "action", "priv", "crate");
+    static final List<String> SPELLINGS_LATER = ReservedSpellings.LATER;
 
     /**
      * Canonical guiding spellings in language-reference order.
      */
     @NotNull
-    static final List<String> SPELLINGS_GUIDING = List.of(
-            "null", "nil", "var", "val", "new", "class", "interface", "void", "ref", "move",
-            "unsafe", "byte", "short", "async", "await", "yield", "try", "catch", "throw");
+    static final List<String> SPELLINGS_GUIDING = ReservedSpellings.GUIDING;
 
     /**
      * Later-version spellings that language version 1.1 reports as guiding words, in specified order.
@@ -244,6 +242,27 @@ final class ReservedWords {
     }
 
     /**
+     * Creates the report of {@code ::} in front of the type arguments of a method, with the change that removes it.
+     *
+     * @param method name of the method
+     * @param span place of the {@code ::}
+     * @return the report with its guidance and the change
+     * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    static Diagnostic turbofish(@NotNull final String method, @NotNull final Span span) {
+        Objects.requireNonNull(method, "method");
+        Objects.requireNonNull(span, "span");
+        return Diagnostic.builder(XiniScriptSyntaxCodes.NOT_PART_OF_XINI,
+                        XiniScriptSyntaxCodes.NOT_PART_OF_XINI.message(Arg.code("word", "::<")))
+                .label(Label.primary(span))
+                .help("write `." + method + "<...>(...)`, without `::`")
+                .suggest(TextFixes.likely("Remove `::`", TextEdit.replace(span, "")))
+                .build();
+    }
+
+    /**
      * Creates the report of a word that other languages have for the empty value, with the change to {@code None}.
      *
      * <p>The change is a likely one: {@code None} is only right where an optional value is expected, which the parser
@@ -279,8 +298,8 @@ final class ReservedWords {
             case "new" -> "construct with `Type { field: value }` or `Type::name(...)`";
             case "class", "interface" -> "use `struct`, `enum` and `impl`";
             case "void" -> "omit `-> T`; the unit type is `()`";
-            case "ref", "move", "unsafe", "&", "*" ->
-                    "XINI has value semantics; no reference is needed here";
+            case "ref", "move", "&", "*" -> "XINI has value semantics; no reference is needed here";
+            case "unsafe" -> "scripts have no unsafe code; remove `unsafe`";
             case "byte", "short" -> "write `i8` / `i16` (or `u8` for raw bytes)";
             case "async", "await" -> "scripts run synchronously inside a read; there is nothing to wait for";
             case "try" -> "errors are values: `?` passes an `Err` on, `match` handles it";

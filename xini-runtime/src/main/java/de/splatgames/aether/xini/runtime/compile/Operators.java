@@ -38,7 +38,11 @@ import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.TypeRules;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
+import java.util.function.BiFunction;
+import java.util.function.Function;
 
 /**
  * Compiles unary and binary nodes.
@@ -133,8 +137,8 @@ final class Operators {
      */
     @NotNull
     LongCode binaryLong(@NotNull final HirExpr.Binary node) {
-        return this.binaryLong(node.operator(), node.type(), this.expressions.asLong(node.left()), widened(node),
-                node.span());
+        return this.chain(node, this.expressions::asLong, (link, left) ->
+                this.binaryLong(link.operator(), link.type(), left, widened(link), link.span()));
     }
 
     /**
@@ -224,7 +228,8 @@ final class Operators {
      */
     @NotNull
     DoubleCode binaryDouble(@NotNull final HirExpr.Binary node) {
-        return this.binaryDouble(node.operator(), node.type(), this.expressions.asDouble(node.left()), node.right());
+        return this.chain(node, this.expressions::asDouble, (link, left) ->
+                this.binaryDouble(link.operator(), link.type(), left, link.right()));
     }
 
     /**
@@ -274,8 +279,8 @@ final class Operators {
      */
     @NotNull
     ObjectCode binaryObject(@NotNull final HirExpr.Binary node) {
-        return this.binaryObject(node.operator(), node.type(), this.expressions.asObject(node.left()), node.right(),
-                node.span());
+        return this.chain(node, this.expressions::asObject, (link, left) ->
+                this.binaryObject(link.operator(), link.type(), left, link.right(), link.span()));
     }
 
     /**
@@ -309,6 +314,73 @@ final class Operators {
     }
 
     /**
+     * Compiles one {@code &&} or {@code ||} whose left operand is already compiled.
+     *
+     * @param node operation
+     * @param left code of the left operand
+     * @return code of the result
+     */
+    @NotNull
+    private BooleanCode shortCircuit(@NotNull final HirExpr.Binary node, @NotNull final BooleanCode left) {
+        final BooleanCode right = this.expressions.asBoolean(node.right());
+        return node.operator() == BinaryOperator.AND
+                ? (frame, context) -> left.executeBoolean(frame, context) && right.executeBoolean(frame, context)
+                : (frame, context) -> left.executeBoolean(frame, context) || right.executeBoolean(frame, context);
+    }
+
+    /**
+     * Compiles an operation together with the operations that lean to the left of it, by a loop: a chain such as
+     * {@code a + b + c} is as long as it is written, so compiling it must not recurse once per link.
+     *
+     * <p>A link counts as a code object of the chain as if it were compiled by recursion, because running the chain
+     * still nests once per link; it does not count as a level of the tree.
+     *
+     * @param <C> the kind of code
+     * @param outermost outermost operation
+     * @param leaf compiles the operand at the far left
+     * @param step compiles one operation from the code of its left operand
+     * @return code of the outermost operation
+     */
+    @NotNull
+    private <C> C chain(@NotNull final HirExpr.Binary outermost, @NotNull final Function<HirExpr, C> leaf,
+                        @NotNull final BiFunction<HirExpr.Binary, C, C> step) {
+        final List<HirExpr.Binary> links = new ArrayList<>();
+        links.add(outermost);
+        HirExpr left = outermost.left();
+        while (left instanceof final HirExpr.Binary link && continues(outermost, link)) {
+            this.expressions.enterLink(link);
+            links.add(link);
+            left = link.left();
+        }
+        C code = leaf.apply(left);
+        for (int index = links.size() - 1; index >= 0; index--) {
+            code = step.apply(links.get(index), code);
+            if (index > 0) {
+                this.expressions.leaveLink();
+            }
+        }
+        return code;
+    }
+
+    /**
+     * Reports whether the left operand of an operation is a further link of its chain: an operation that is compiled
+     * to code of the same kind.
+     *
+     * @param outermost outermost operation of the chain
+     * @param link left operand
+     * @return whether the loop compiles it
+     */
+    private static boolean continues(@NotNull final HirExpr.Binary outermost, @NotNull final HirExpr.Binary link) {
+        if (Expressions.isNever(link) || Carrier.of(link.type()) != Carrier.of(outermost.type())) {
+            return false;
+        }
+        if (outermost.operator().isShortCircuit()) {
+            return link.operator().isShortCircuit();
+        }
+        return !link.operator().isComparison() && !link.operator().isShortCircuit();
+    }
+
+    /**
      * Compiles a comparison or a short-circuit operator.
      *
      * @param node binary node with the type {@code bool}
@@ -318,11 +390,7 @@ final class Operators {
     BooleanCode binaryBoolean(@NotNull final HirExpr.Binary node) {
         final BinaryOperator operator = node.operator();
         if (operator.isShortCircuit()) {
-            final BooleanCode left = this.expressions.asBoolean(node.left());
-            final BooleanCode right = this.expressions.asBoolean(node.right());
-            return operator == BinaryOperator.AND
-                    ? (frame, context) -> left.executeBoolean(frame, context) && right.executeBoolean(frame, context)
-                    : (frame, context) -> left.executeBoolean(frame, context) || right.executeBoolean(frame, context);
+            return this.chain(node, this.expressions::asBoolean, this::shortCircuit);
         }
         if (!operator.isComparison()) {
             throw illTyped(operator.symbol(), node.type());

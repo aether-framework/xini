@@ -1531,12 +1531,19 @@ final class ExpressionRules extends ParserBase<XiniKind> {
         if (!accepted) {
             final Marker error = receiver.precede();
             this.bump();
-            this.context.expected("a name", reserved ? this.quotedSegmentHelp(name) : null);
+            this.context.expected("a name", reserved ? this.quotedSegmentHelp(name) : null,
+                    reserved ? this.context.quotedSegmentFix(name, this.parser().tokens().text(name).toString())
+                            : null);
             return new PostfixResult(this.complete(error, XiniKind.ERROR), false, false);
         }
 
         final int afterName = this.context.next(name);
-        final boolean genericMethod = this.context.kindAt(afterName) == XiniKind.LT
+        // `.name::<T>` is how another language writes type arguments; read it as `.name<T>` after saying so
+        final boolean turbofish = nameKind == XiniKind.IDENT
+                && this.context.kindAt(afterName) == XiniKind.COLON_COLON
+                && this.context.kindAt(this.context.next(afterName)) == XiniKind.LT
+                && this.methodTypeArguments(this.context.next(afterName));
+        final boolean genericMethod = turbofish || this.context.kindAt(afterName) == XiniKind.LT
                 && (this.parser().tokens().flags(name) & TokenFlags.JOINT_WITH_NEXT) != 0
                 && this.methodTypeArguments(afterName);
         if (nameKind == XiniKind.IDENT
@@ -1545,6 +1552,11 @@ final class ExpressionRules extends ParserBase<XiniKind> {
             final Marker method = receiver.precede();
             this.bump();
             this.context.name();
+            if (turbofish) {
+                this.context.report(ReservedWords.turbofish(this.parser().tokens().text(name).toString(),
+                        this.context.span(afterName)));
+                this.bump();
+            }
             if (this.context.kind() == XiniKind.LT) {
                 this.typeArguments();
             }
@@ -1989,12 +2001,19 @@ final class ExpressionRules extends ParserBase<XiniKind> {
      */
     private int nameQualifierEnd(final int start) {
         int cursor = this.context.next(start);
+        boolean dotted = false;
         while (this.context.kindAt(cursor) == XiniKind.DOT) {
             final int name = this.context.next(cursor);
             if (this.context.kindAt(name) != XiniKind.IDENT) {
                 return -1;
             }
             cursor = this.context.next(name);
+            dotted = true;
+        }
+        // `receiver.method::<T>` is a method with another language's type arguments, not a qualified name
+        if (dotted && this.context.kindAt(cursor) == XiniKind.COLON_COLON
+                && this.context.kindAt(this.context.next(cursor)) == XiniKind.LT) {
+            return -1;
         }
         return this.context.kindAt(cursor) == XiniKind.COLON_COLON ? cursor : -1;
     }

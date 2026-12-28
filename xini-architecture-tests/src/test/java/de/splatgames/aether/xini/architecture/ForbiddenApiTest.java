@@ -122,6 +122,21 @@ class ForbiddenApiTest {
     private static final Set<String> SCRIPT_FORBIDDEN_NAMES = Set.of("ProcessBuilder", "Runtime", "ClassLoader");
 
     /**
+     * Runtime packages around the interpreter, held to the same rule as the modules that check scripts.
+     */
+    private static final List<String> SCRIPT_HOSTING_PACKAGES = List.of(
+            "de.splatgames.aether.xini.runtime.host",
+            "de.splatgames.aether.xini.runtime.load",
+            "de.splatgames.aether.xini.runtime.backend",
+            "de.splatgames.aether.xini.runtime.internal");
+
+    /**
+     * The one source that may name {@code Runtime}: it asks for the number of processors to size the evaluator.
+     */
+    private static final String PROCESSOR_COUNT_SOURCE =
+            "xini-runtime/src/main/java/de/splatgames/aether/xini/runtime/internal/SharedEvaluator.java";
+
+    /**
      * Report for the real repository, initialized before test methods run.
      */
     @NotNull
@@ -202,7 +217,8 @@ class ForbiddenApiTest {
     }
 
     @Test
-    @DisplayName("the modules that parse and check scripts reference no reflection, file, network or process API")
+    @DisplayName("the modules that parse and check scripts, and the runtime packages that host them, reference no "
+            + "reflection, file, network or process API")
     void scriptModulesAreConfined() {
         assertThat(this.report.scriptConfinement()).as("script parser and checker confinement").isEmpty();
     }
@@ -324,6 +340,15 @@ class ForbiddenApiTest {
         if ("xini-syntax".equals(module) || "xini-script".equals(module)) {
             ApiConfinement.check(source, SCRIPT_FORBIDDEN_PACKAGES, SCRIPT_FORBIDDEN_NAMES,
                     module + " parses or checks scripts and", findings.scriptConfinement);
+        }
+        for (final String hosting : SCRIPT_HOSTING_PACKAGES) {
+            if (JavaNames.isWithin(source.packageName(), hosting)) {
+                ApiConfinement.check(source, SCRIPT_FORBIDDEN_PACKAGES,
+                        PROCESSOR_COUNT_SOURCE.equals(source.file().relativePath())
+                                ? Set.of("ProcessBuilder", "ClassLoader")
+                                : SCRIPT_FORBIDDEN_NAMES,
+                        "the package " + hosting + " runs scripts and", findings.scriptConfinement);
+            }
         }
         for (final Reference reference : references) {
             if (JavaNames.isWithin(reference.qualifiedName(), "java.util.ServiceLoader")) {
@@ -1647,6 +1672,34 @@ class ForbiddenApiTest {
                     "xini-store/src/main/java/de/splatgames/aether/xini/store/A.java:3: "
                             + "\\R also matches U+000B, U+000C, U+0085, U+2028 and U+2029; "
                             + "split on \\n, \\r\\n and \\r");
+        }
+
+        @Test
+        @DisplayName("confines the runtime packages that host scripts, allowing the processor count in one source")
+        void confinesScriptHostingPackages() {
+            final String prefix = "xini-runtime/src/main/java/de/splatgames/aether/xini/runtime/";
+            final Repository repository = SyntheticRepository.in(this.directory)
+                    .module("xini-runtime")
+                    .file(prefix + "host/H.java", """
+                            package de.splatgames.aether.xini.runtime.host;
+                            import java.io.File;
+                            public class H { File file; }
+                            """)
+                    .file(prefix + "internal/SharedEvaluator.java", """
+                            package de.splatgames.aether.xini.runtime.internal;
+                            public class SharedEvaluator { int n = Runtime.getRuntime().availableProcessors(); }
+                            """)
+                    .file(prefix + "backend/B.java", """
+                            package de.splatgames.aether.xini.runtime.backend;
+                            public class B { int n = Runtime.getRuntime().availableProcessors(); }
+                            """)
+                    .build();
+
+            assertThat(scan(repository).scriptConfinement()).containsExactly(
+                    prefix + "backend/B.java:2: the package de.splatgames.aether.xini.runtime.backend runs scripts and "
+                            + "may not name Runtime",
+                    prefix + "host/H.java:2: the package de.splatgames.aether.xini.runtime.host runs scripts and "
+                            + "may not reference java.io");
         }
 
         @Test

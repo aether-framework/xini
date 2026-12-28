@@ -217,6 +217,25 @@ final class XiniQuickFixesTest {
         }
     }
 
+    @ParameterizedTest(name = "[{index}] {0}")
+    @DisplayName("a script word after a dot is offered in quotes")
+    @ValueSource(strings = {"self.on", "self.type", "self.in", "root.db.use", "root.a.on", "self.match",
+            "root.\"match\".on"})
+    void quotedSegment(@NotNull final String path) {
+        final String text = HEAD + "a = ${ " + path + " }\n";
+        final int word = text.lastIndexOf(path.substring(path.lastIndexOf('.') + 1));
+        final String spelling = path.substring(path.lastIndexOf('.') + 1);
+        try (XiniAnalysis open = XiniAnalysis.open(ROOT, text)) {
+            final List<CodeAction> offered = actions(open, text, Set.of()).stream()
+                    .filter(action -> action.title().equals("Change to '\"" + spelling + "\"'"))
+                    .toList();
+            assertThat(offered).hasSize(1);
+            final TextReplacement edit = offered.getFirst().edit().edits(open.file()).getFirst();
+            assertThat(edit.range()).isEqualTo(TextRange.of(word, word + spelling.length()));
+            assertThat(edit.newText()).isEqualTo("\"" + spelling + "\"");
+        }
+    }
+
     /**
      * Returns functions without their result and the file that the added return gives.
      *
