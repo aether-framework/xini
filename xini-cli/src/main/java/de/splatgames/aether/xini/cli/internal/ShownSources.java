@@ -59,7 +59,8 @@ import java.util.function.Function;
  * to learn how wide each code point is, and a line without a facade source line is made of spaces as many UTF-16
  * units wide as the real line up to the largest column reported on it. A facade line whose code points up to that
  * column are not as wide as those of the real line is replaced the same way. A masked line differs from the real one
- * behind its first placeholder only, where the facade reports no column. The real text is never printed.
+ * from its first placeholder on only, where the facade reports no column but that of the placeholder itself, and its
+ * number is that of the real line, also behind a secret that spans lines. The real text is never printed.
  *
  * @author Erik Pförtner
  * @since 0.1.0

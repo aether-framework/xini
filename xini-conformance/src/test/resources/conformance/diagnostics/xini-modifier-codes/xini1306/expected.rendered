@@ -1,7 +1,7 @@
 warning[XINI1306]: the key `db` is secret, but not every key below it
  --> mem:/input.xini:3:2
   |
-2 | secret db =***
+2 | secret db = ***
   |        -- only this key is secret
 3 | [db]
   |  ^^

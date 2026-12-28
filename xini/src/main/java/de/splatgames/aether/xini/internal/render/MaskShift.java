@@ -24,6 +24,7 @@ import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.source.SourceId;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.xini.model.value.XiniValue;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 
@@ -37,9 +38,9 @@ import java.util.Objects;
  * Translates offsets of one real unit into the masked unit in which each secret range became one fixed placeholder.
  *
  * <p>An offset in front of every range stays where it is. An offset behind a range moves by the difference between the
- * length of the range and the length of the placeholder. A span that starts inside a range starts at the placeholder,
- * and one that ends inside a range ends behind it, so a caret under a secret stands under the placeholder. Instances
- * are immutable and thread-safe.
+ * length of the range and the length of what replaced it: the placeholder and one line feed for each line break of the
+ * range. A span that starts inside a range starts at the placeholder, and one that ends inside a range ends behind the
+ * placeholder, so a caret under a secret stands under the placeholder. Instances are immutable and thread-safe.
  *
  * <p>{@link HiddenPlaces#of} rebuilds a diagnostic with moved spans in the same way; both copies walk labels, notes,
  * suggestions and trace frames, and a change to the parts of a diagnostic belongs in both. A suggestion with an edit
@@ -66,9 +67,9 @@ final class MaskShift {
     private final int @NotNull [] shown;
 
     /**
-     * Length of the placeholder.
+     * Masked length of each range: the placeholder and the line feeds behind it.
      */
-    private final int width;
+    private final int @NotNull [] widths;
 
     /**
      * Stores the ranges of one unit.
@@ -76,14 +77,14 @@ final class MaskShift {
      * @param starts real starts, ascending and disjoint with {@code ends}
      * @param ends real exclusive ends
      * @param shown masked placeholder starts
-     * @param width placeholder length
+     * @param widths masked length of each range, the placeholder first
      */
     MaskShift(@NotNull final int @NotNull [] starts, @NotNull final int @NotNull [] ends,
-              @NotNull final int @NotNull [] shown, final int width) {
+              @NotNull final int @NotNull [] shown, @NotNull final int @NotNull [] widths) {
         this.starts = starts.clone();
         this.ends = ends.clone();
         this.shown = shown.clone();
-        this.width = width;
+        this.widths = widths.clone();
     }
 
     /**
@@ -131,7 +132,7 @@ final class MaskShift {
             return offset;
         }
         return offset < this.ends[range] ? this.shown[range] : offset - this.ends[range] + this.shown[range]
-                + this.width;
+                + this.widths[range];
     }
 
     /**
@@ -146,8 +147,8 @@ final class MaskShift {
         if (range < 0) {
             return offset;
         }
-        return offset <= this.ends[range] ? this.shown[range] + this.width
-                : offset - this.ends[range] + this.shown[range] + this.width;
+        return offset <= this.ends[range] ? this.shown[range] + XiniValue.MASK.length()
+                : offset - this.ends[range] + this.shown[range] + this.widths[range];
     }
 
     /**
@@ -222,7 +223,7 @@ final class MaskShift {
         }
         source.tags().forEach(builder::tag);
         builder.payload(source.payload());
-        return builder.build().withSeverity(source.severity());
+        return builder.build().withSeverity(source.severity()).withCreationSite(source.creationSite());
     }
 
     /**
@@ -230,7 +231,7 @@ final class MaskShift {
      *
      * @param span real span
      * @param shifts shift of each masked unit
-     * @return {@code true} when the span overlaps a range or one of its ends lies inside one
+     * @return {@code true} when the span overlaps a range
      */
     private static boolean touches(@NotNull final Span span, @NotNull final Map<SourceId, MaskShift> shifts) {
         final MaskShift shift = shifts.get(span.unit());
@@ -240,8 +241,7 @@ final class MaskShift {
         for (int index = 0; index < shift.starts.length; index++) {
             final int start = shift.starts[index];
             final int end = shift.ends[index];
-            if (span.start() < end && span.end() > start
-                    || span.start() > start && span.start() < end || span.end() > start && span.end() < end) {
+            if (span.start() < end && span.end() > start) {
                 return true;
             }
         }

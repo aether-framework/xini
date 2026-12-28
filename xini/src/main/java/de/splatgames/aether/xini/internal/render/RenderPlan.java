@@ -137,8 +137,8 @@ public final class RenderPlan {
      * Whether a plan that masks a written secret reports the end of a span at its start.
      *
      * <p>The length of a span next to a secret would tell how long the secret is, so such a plan states where a span
-     * begins and nothing about its extent. The human rendering with a replayed mask keeps the real end of the moved
-     * span: it prints the masked line itself.
+     * begins and nothing about its extent. The human rendering with a replayed mask knows its masked literals and keeps
+     * the end of every moved span that touches none of them.
      */
     private final boolean hidesEnd;
 

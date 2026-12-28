@@ -55,11 +55,17 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 class RenderMapsTest {
 
     @Test
-    @DisplayName("a range with line terminators and astral characters becomes one fixed placeholder")
+    @DisplayName("a range becomes one fixed placeholder, its line breaks empty lines and its leading blanks stay")
     void rangeBecomesOneFixedPlaceholder() {
         final String source = "a\r\n😀z";
         assertAll(
-                () -> assertThat(RenderMaps.mask(source, List.of(TextRange.of(0, source.length())))).isEqualTo("***"),
+                () -> assertThat(RenderMaps.mask(source, List.of(TextRange.of(0, source.length()))))
+                        .isEqualTo("***\n"),
+                () -> assertThat(RenderMaps.mask("k = \"a\rb\nc\r\nd\" x", List.of(TextRange.of(3, 14))))
+                        .isEqualTo("k = ***\n\n\n x"),
+                () -> assertThat(RenderMaps.mask("k =\t abc", List.of(TextRange.of(3, 8)))).isEqualTo("k =\t ***"),
+                () -> assertThat(RenderMaps.mask("k =  ", List.of(TextRange.of(3, 5)))).isEqualTo("k =  "),
+                () -> assertThat(RenderMaps.mask("k = ab", List.of(TextRange.of(3, 6)))).isEqualTo("k = ***"),
                 () -> assertThat(RenderMaps.mask("k = x ; l = yyyyyyyyyyyyyyyyyyyy",
                         List.of(TextRange.of(4, 5), TextRange.of(12, 32)))).isEqualTo("k = *** ; l = ***"),
                 () -> assertThat(RenderMaps.mask("k = ab", List.of(TextRange.of(4, 5), TextRange.of(5, 6))))
@@ -90,7 +96,7 @@ class RenderMapsTest {
     }
 
     @Test
-    @DisplayName("a label behind a secret moves with it, so the caret stays under its text")
+    @DisplayName("a label behind a secret moves with it, so the caret stays under its text in the masked line")
     void labelBehindASecretMovesWithIt() {
         final String text = "secret k = \"😀xyz\" ; c\n";
         final SourceMap real = SourceMap.create();
@@ -102,26 +108,28 @@ class RenderMapsTest {
                 .primary(unit.span(20, 21), "comment").build();
         final HumanRenderer renderer = HumanRenderer.forTesting();
         final String realRendering = renderer.renderToString(DiagnosticList.of(List.of(diagnostic)), real);
-        final String maskedRendering = renderer.renderToString(
-                DiagnosticList.of(List.of(MaskShift.of(diagnostic, masked.shifts()))), masked.map());
+        final Diagnostic moved = MaskShift.of(diagnostic, masked.shifts());
+        final String maskedRendering = renderer.renderToString(DiagnosticList.of(List.of(moved)), masked.map());
 
+        // the facade itself never reports this place: HiddenPlaces moves a place behind a secret to the value start
         assertAll(
-                () -> assertThat(realRendering).contains("astral.xini:1:20").contains("😀xyz"),
-                () -> assertThat(maskedRendering).contains("astral.xini:1:19").contains("\"***\" ; c")
-                        .doesNotContain("😀xyz"));
+                () -> assertThat(realRendering).contains("😀xyz"),
+                () -> assertThat(moved.labels().getFirst().span()).isEqualTo(unit.span(18, 19)),
+                () -> assertThat(maskedRendering).contains("\"***\" ; c").doesNotContain("😀xyz"));
     }
 
     @Test
-    @DisplayName("a secret over several lines becomes one placeholder and later lines keep their real numbers")
+    @DisplayName("a secret over several lines becomes one placeholder and empty lines, so every line keeps its number")
     void multiLineSecretKeepsLaterLineNumbers() {
         final SourceMap real = SourceMap.create();
         final SourceUnit unit = real.addRoot(SourceText.of("lines.xini", "a = x\ny\nz\nb = 1\n"));
         final RenderMaps.Replay replay = Objects.requireNonNull(
                 RenderMaps.replay(real, Map.of(unit.id(), List.of(unit.span(4, 9)))));
-        final PresumedPosition later = replay.map().presumedPosition(unit.id(), 8, ColumnUnit.CODE_POINT);
+        final PresumedPosition later = replay.map().presumedPosition(unit.id(), 10, ColumnUnit.CODE_POINT);
         assertAll(
-                () -> assertThat(replay.map().unit(unit.id()).text().asString()).isEqualTo("a = ***\nb = 1\n"),
-                () -> assertThat(replay.map().lineRemaps(unit.id())).containsExactly(new LineRemap(4, 4, null)),
+                () -> assertThat(replay.map().unit(unit.id()).text().asString())
+                        .isEqualTo("a = ***\n\n\nb = 1\n"),
+                () -> assertThat(replay.map().lineRemaps(unit.id())).isEmpty(),
                 () -> assertThat(later.line()).isEqualTo(4),
                 () -> assertThat(later.column()).isEqualTo(1));
     }
@@ -147,7 +155,7 @@ class RenderMapsTest {
     }
 
     @Test
-    @DisplayName("replay shares unchanged text and copies remaps and origins")
+    @DisplayName("replay shares unchanged text, copies origins and moves remaps behind a placeholder")
     void replaySharesUnchangedTextAndCopiesRemapsAndOrigins() {
         final SourceMap real = SourceMap.create();
         final SourceText rootText = SourceText.of("root.xini", "include db\n", 3);
@@ -155,7 +163,7 @@ class RenderMapsTest {
         final SourceText includedText = SourceText.of("db.xini", "secret = value\n");
         final SourceUnit included = real.addIncluded(root.span(0, 7), includedText, ResourceId.virtual("db"));
         final LineRemap remap = new LineRemap(8, 20, "shown.xini");
-        real.setLineRemaps(included.id(), List.of(remap));
+        real.setLineRemaps(included.id(), List.of(remap, new LineRemap(14, 30, null)));
         final Span secret = included.span(9, 14);
 
         final RenderMaps.Replay masked = RenderMaps.replay(real, Map.of(included.id(), List.of(secret)));
@@ -170,7 +178,8 @@ class RenderMapsTest {
                 () -> assertThat(replayed.unit(included.id()).origin()).isEqualTo(included.origin()),
                 () -> assertThat(replayed.unit(included.id()).origin())
                         .isInstanceOf(SourceOrigin.Included.class),
-                () -> assertThat(replayed.lineRemaps(included.id())).containsExactly(remap),
+                () -> assertThat(replayed.lineRemaps(included.id()))
+                        .containsExactly(remap, new LineRemap(12, 30, null)),
                 () -> assertThat(replayed.unit(included.id()).text().asString()).isEqualTo("secret = ***\n"));
     }
 

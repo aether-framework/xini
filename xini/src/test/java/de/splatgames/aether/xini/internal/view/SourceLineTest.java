@@ -80,7 +80,7 @@ class SourceLineTest {
         assertAll(
                 () -> assertThat(masked.hasErrors()).isFalse(),
                 () -> assertThat(diagnostic.code()).isEqualTo("XINI0005"),
-                () -> assertThat(diagnostic.sourceLine()).isEqualTo("secret password =***"),
+                () -> assertThat(diagnostic.sourceLine()).isEqualTo("secret password = ***"),
                 () -> assertThat(diagnostic.render()).contains(diagnostic.sourceLine()),
                 () -> assertThat(hasWindow(String.valueOf(diagnostic.sourceLine()), "zQ7vK9mR2pL4")).isFalse(),
                 () -> assertThat(first(control).sourceLine()).isEqualTo("password = \"zQ7vK9mR2pL4\""),
@@ -95,7 +95,7 @@ class SourceLineTest {
         final String line = String.valueOf(diagnostic.sourceLine());
         assertAll(
                 () -> assertThat(diagnostic.sourceLine()).isNotNull(),
-                () -> assertThat(line).isEqualTo("secret password =***"),
+                () -> assertThat(line).isEqualTo("secret password = ***"),
                 () -> assertThat(hasWindow(line, "aB3dE5fG7hJ9")).isFalse(),
                 () -> assertThat(line).doesNotContain("😀"));
     }

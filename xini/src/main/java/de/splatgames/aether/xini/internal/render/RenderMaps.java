@@ -23,7 +23,6 @@ import de.splatgames.aether.nodes.source.SourceMap;
 import de.splatgames.aether.nodes.source.SourceOrigin;
 import de.splatgames.aether.nodes.source.SourceUnit;
 import de.splatgames.aether.nodes.source.Span;
-import de.splatgames.aether.nodes.source.text.LineMap;
 import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.xini.model.value.XiniValue;
@@ -42,11 +41,13 @@ import java.util.Set;
 /**
  * Builds source-map lineages in which every secret range is replaced by one fixed placeholder.
  *
- * <p>The placeholder is {@link XiniValue#MASK}, the same for every secret whatever its length, its line terminators or
- * its characters, so a masked source line tells neither how long a secret is nor how many lines it spans. A secret
- * that spans several lines becomes one placeholder on the line where it begins; a line remap then gives the lines
- * behind it the numbers they have in the real file. Offsets behind a placeholder move, and {@link MaskShift} translates
- * the spans of a diagnostic into the masked lineage.
+ * <p>The placeholder is {@link XiniValue#MASK}, the same for every secret whatever its length or its characters, so a
+ * masked source line does not tell how long a secret is. The blanks in front of a range stay, so the placeholder
+ * stands where the value begins. A secret that spans several lines becomes one placeholder on the line where it
+ * begins, followed by one empty line for each line break it holds: every line of the masked unit keeps the number it
+ * has in the real file, which the numbers of later reports show anyway, and the masked lines tell nothing else.
+ * Offsets behind a placeholder move, and {@link MaskShift} translates the spans of a diagnostic into the masked
+ * lineage.
  *
  * <p>The replay accepts only gap-free lineages made of root and included units. Every replayed id is checked. The
  * class is stateless and thread-safe.
@@ -181,10 +182,7 @@ public final class RenderMaps {
             if (!added.id().equals(unit.id()) || added.length() != replayText.length()) {
                 return null;
             }
-            final List<LineRemap> remaps = remaps(real.lineRemaps(unit.id()), sourceText, masking);
-            if (remaps == null) {
-                return null;
-            }
+            final List<LineRemap> remaps = remaps(real.lineRemaps(unit.id()), masking);
             if (!remaps.isEmpty()) {
                 masked.setLineRemaps(added.id(), remaps);
             }
@@ -198,46 +196,33 @@ public final class RenderMaps {
     /**
      * Returns the line remaps of a masked unit.
      *
-     * <p>The remaps of a unit without a placeholder that spans lines are its real remaps, moved behind the placeholders
-     * in front of them. A placeholder that stands for several lines adds a remap that gives the next line its real
-     * number. Both together cannot be combined safely, so a unit with real remaps and such a placeholder is refused.
+     * <p>Masking keeps the number of every line, so a remap only moves its offset behind the placeholders in front of
+     * it.
      *
      * @param real remaps of the real unit
-     * @param text real text of the unit
      * @param masking masking of the unit, or {@code null} when nothing in it is masked
-     * @return the remaps, or {@code null} when the unit is refused
+     * @return the remaps of the masked unit
      */
-    @Nullable
-    private static List<LineRemap> remaps(@NotNull final List<LineRemap> real, @NotNull final SourceText text,
-                                          @Nullable final Masking masking) {
+    @NotNull
+    private static List<LineRemap> remaps(@NotNull final List<LineRemap> real, @Nullable final Masking masking) {
         final MaskShift shift = masking == null ? null : masking.shift();
         if (shift == null) {
             return real;
         }
-        final List<LineRemap> collapsed = new ArrayList<>();
-        final LineMap lines = text.lines();
-        for (int index = 0; index < shift.count(); index++) {
-            final int last = lines.lineOf(shift.realEnd(index));
-            // the line behind the placeholder is the real line behind the end of the range, one-based
-            if (last != lines.lineOf(shift.realStart(index))) {
-                collapsed.add(new LineRemap(shift.start(shift.realStart(index)), last + 2, null));
-            }
+        final List<LineRemap> moved = new ArrayList<>(real.size());
+        for (final LineRemap remap : real) {
+            moved.add(new LineRemap(shift.start(remap.offset()), remap.presentedLine(), remap.presentedName()));
         }
-        if (collapsed.isEmpty()) {
-            final List<LineRemap> moved = new ArrayList<>(real.size());
-            for (final LineRemap remap : real) {
-                moved.add(new LineRemap(shift.start(remap.offset()), remap.presentedLine(), remap.presentedName()));
-            }
-            return moved;
-        }
-        return real.isEmpty() ? collapsed : null;
+        return moved;
     }
 
     /**
      * Replaces half-open ranges with one fixed placeholder each.
      *
      * <p>A range endpoint inside a well-formed surrogate pair is widened to cover the pair. Empty ranges are ignored;
-     * overlapping and touching ranges become one placeholder. The input text and range list are not retained.
+     * overlapping and touching ranges become one placeholder. Spaces and tabs at the start of a range stay, and each
+     * line break inside it becomes one line feed behind the placeholder. The input text and range list are not
+     * retained.
      *
      * @param text source text to mask
      * @param ranges ranges in UTF-16 coordinates
@@ -301,7 +286,7 @@ public final class RenderMaps {
             widened.add(TextRange.of(start, end));
         }
         widened.sort(Comparator.comparingInt(TextRange::start).thenComparingInt(TextRange::end));
-        final List<TextRange> merged = merge(widened, cancellation);
+        final List<TextRange> merged = withoutLeadingBlanks(text, merge(widened, cancellation));
         if (merged.isEmpty()) {
             return new Masking(text, null);
         }
@@ -309,6 +294,7 @@ public final class RenderMaps {
         final int[] starts = new int[merged.size()];
         final int[] ends = new int[merged.size()];
         final int[] shown = new int[merged.size()];
+        final int[] widths = new int[merged.size()];
         final StringBuilder result = new StringBuilder(text.length());
         int offset = 0;
         for (int index = 0; index < merged.size(); index++) {
@@ -321,10 +307,48 @@ public final class RenderMaps {
             ends[index] = range.end();
             shown[index] = result.length();
             result.append(placeholder);
+            for (int at = range.start(); at < range.end(); at++) {
+                if ((at & 65_535) == 0) {
+                    cancellation.checkCancelled();
+                }
+                final char character = text.charAt(at);
+                // CRLF is one line break, as in the line map
+                if (character == '\n' || character == '\r'
+                        && (at + 1 >= range.end() || text.charAt(at + 1) != '\n')) {
+                    result.append('\n');
+                }
+            }
+            widths[index] = result.length() - shown[index];
             offset = range.end();
         }
         result.append(text, offset, text.length());
-        return new Masking(result.toString(), new MaskShift(starts, ends, shown, placeholder.length()));
+        return new Masking(result.toString(), new MaskShift(starts, ends, shown, widths));
+    }
+
+    /**
+     * Leaves the spaces and tabs at the start of each range outside it.
+     *
+     * <p>They stand between a key and its value and belong to no secret; keeping them puts the placeholder at the
+     * column where the value begins, the column that a report on the value gives. A range of blanks only is left out.
+     *
+     * @param text source text
+     * @param ranges merged ranges
+     * @return the trimmed ranges, still sorted and disjoint
+     */
+    @NotNull
+    private static List<TextRange> withoutLeadingBlanks(@NotNull final String text,
+                                                        @NotNull final List<TextRange> ranges) {
+        final List<TextRange> trimmed = new ArrayList<>(ranges.size());
+        for (final TextRange range : ranges) {
+            int start = range.start();
+            while (start < range.end() && (text.charAt(start) == ' ' || text.charAt(start) == '\t')) {
+                start++;
+            }
+            if (start < range.end()) {
+                trimmed.add(TextRange.of(start, range.end()));
+            }
+        }
+        return trimmed;
     }
 
     /**

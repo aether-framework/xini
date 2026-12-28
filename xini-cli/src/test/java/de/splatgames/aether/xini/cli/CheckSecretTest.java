@@ -181,8 +181,8 @@ class CheckSecretTest {
         final CliRun control = CliRun.run(directory, "check", "control.xini");
         assertAll(
                 () -> assertThat(masked.status()).isZero(),
-                () -> assertThat(masked.err()).contains("XINI0005").contains("secret password =***")
-                        .doesNotContain("=****"),
+                () -> assertThat(masked.err()).contains("XINI0005").contains("secret password = ***")
+                        .doesNotContain("= ****"),
                 () -> assertThat(leaks(masked.err())).isFalse(),
                 () -> assertThat(control.err()).contains("XINI0005").contains("password = \"" + MARKER + "\""),
                 () -> assertThat(leaks(control.err())).isTrue());

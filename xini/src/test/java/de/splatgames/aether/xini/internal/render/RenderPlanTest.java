@@ -105,13 +105,13 @@ class RenderPlanTest {
         final String longRendering = longSecret.state().plan().render(longSecret.state().warnings(), false,
                 10_000);
         assertAll(
-                () -> assertThat(shortRendering).contains("secret password =***").doesNotContain("\"a\""),
+                () -> assertThat(shortRendering).contains("secret password = ***").doesNotContain("\"a\""),
                 () -> assertThat(longRendering).doesNotContain("abcdefghijklmnopqrstuvwxyz0123"),
                 () -> assertThat(longRendering).isEqualTo(shortRendering));
     }
 
     @Test
-    @DisplayName("a secret over several lines becomes one placeholder, and later lines keep their real numbers")
+    @DisplayName("a secret over several lines becomes one placeholder, and later rows keep their real numbers")
     void multiLineSecretCollapsesToOnePlaceholder() {
         final LoadOutcome outcome = load("multi.xini",
                 "#xini 1\nsecret db = {\n  z = 1,\n  y = 2\n}\n[db]\nk = \"x\"\n");
@@ -120,7 +120,8 @@ class RenderPlanTest {
         assertAll(
                 () -> assertThat(outcome.isLoaded()).isTrue(),
                 () -> assertThat(outcome.state().plan().mode()).isEqualTo(RenderPlan.Mode.HUMAN),
-                () -> assertThat(rendered).contains("secret db =***").contains("multi.xini:6:2")
+                () -> assertThat(rendered).contains("secret db = ***").contains("multi.xini:6:2")
+                        .contains("6 | [db]").doesNotContain("3 | [db]")
                         .doesNotContain("z = 1").doesNotContain("y = 2"),
                 () -> assertThat(warnings).anySatisfy(warning -> assertThat(warning.line()).isEqualTo(6)));
     }

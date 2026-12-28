@@ -53,6 +53,12 @@ import java.util.Objects;
  * prints the locations as unknown sources, and the spans of such diagnostics point at the start of their unit. The
  * real sources of a secret-bearing load never leave the facade.
  *
+ * <p>The spans of a masked load are offsets into that masked copy, in which each secret value is the placeholder
+ * {@code ***} followed by one empty line for each line it spans; they are not offsets into the file. Line numbers
+ * resolved through the masked copy are those of the file, columns are those of the file up to the first secret of a
+ * line, and a span that touches a secret is empty at the start of its value. {@link #diagnostics(List)} returns the
+ * same spans as {@link #render(List, DiagnosticRenderer)} renders.
+ *
  * <h2>Contract</h2>
  * Only diagnostics that XINI created in this process are accepted. A diagnostic of another implementation, or one
  * that was serialised and read back, has no framework diagnostic behind it; either is a programming error and ends
@@ -80,8 +86,9 @@ public final class XiniHost {
      * Returns the framework diagnostics behind the diagnostics of a result, an exception or a snapshot.
      *
      * @param diagnostics facade diagnostics created by XINI in this process
-     * @return the shown framework diagnostics in the same order, those of a report without source lines with every
-     *         place at the start of its unit; empty for an empty list
+     * @return the shown framework diagnostics in the same order, with the spans of a masked load in the coordinates of
+     *         its masked sources and those of a report without source lines with every place at the start of its unit;
+     *         empty for an empty list
      * @throws NullPointerException if {@code diagnostics} or an element is {@code null}
      * @throws IllegalArgumentException if an element did not come from XINI or was deserialised
      */

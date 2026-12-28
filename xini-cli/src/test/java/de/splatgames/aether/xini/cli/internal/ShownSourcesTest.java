@@ -102,13 +102,13 @@ class ShownSourcesTest {
     @Test
     @DisplayName("a masked line shorter than the real line is printed when its columns agree up to the diagnostic")
     void shorterMaskedLineIsPrinted() {
-        final Pos position = new Pos(1, 8, 1, 10, "secret db =***");
+        final Pos position = new Pos(1, 13, 1, 13, "secret db = ***");
         final SourceMap sources = SourceMap.create();
         final ShownSources shown = ShownSources.build(List.of(position), sources, Cancellation.NONE,
                 XiniDiagnostic::resource, _ -> "secret db = \"a much longer value\"");
         final Span span = shown.span(position);
         assertThat(span).isNotNull();
-        assertThat(sources.unit(span.unit()).text().asString()).isEqualTo("secret db =***");
+        assertThat(sources.unit(span.unit()).text().asString()).isEqualTo("secret db = ***");
     }
 
     /**
