@@ -57,8 +57,8 @@ class QuantityCliTest {
     }
 
     @Test
-    @DisplayName("JSON export writes a quantity as its count; flattened XINI keeps the declaration and reloads to it")
-    void exportWritesCounts(@TempDir @NotNull final Path directory) throws IOException {
+    @DisplayName("JSON export writes a quantity as amount and unit; flattened XINI keeps the declaration")
+    void exportWritesAmountAndUnit(@TempDir @NotNull final Path directory) throws IOException {
         Files.writeString(directory.resolve("q.xini"),
                 "#xini 1\nunit Ticks: long { t = 1, sec = 20t }\ndelay: Ticks = 2sec\n");
         final CliRun json = CliRun.run(directory, "export", "--format", "json", "-o", "j", "q.xini");
@@ -67,7 +67,7 @@ class QuantityCliTest {
         assertAll(
                 () -> assertThat(json.status()).isZero(),
                 () -> assertThat(Files.readString(directory.resolve("j/q.json")))
-                        .isEqualTo("{\n  \"delay\": 40\n}\n"),
+                        .isEqualTo("{\n  \"delay\": {\n    \"value\": 2,\n    \"unit\": \"sec\"\n  }\n}\n"),
                 () -> assertThat(xini.status()).isZero(),
                 () -> assertThat(flat).contains("unit Ticks: long { t = 1, sec = 20 }\n"),
                 () -> assertThat(Xini.parse(flat).getQuantity("delay").count()).isEqualTo(40L));

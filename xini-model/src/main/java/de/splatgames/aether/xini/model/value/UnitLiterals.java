@@ -355,8 +355,9 @@ public final class UnitLiterals {
     /**
      * Prints a count in the units of a literal it was written as.
      *
-     * <p>The units of the literal are filled from the largest down. When a literal of these units is not available, or
-     * its units cannot spell the count exactly, the result is that of {@link #print(BigInteger)}.
+     * <p>The units of the literal are filled from the largest down. When they cannot spell the count with whole
+     * amounts, the result is one amount with a fraction in the smallest of them that holds the count as a finite
+     * decimal, and when none does, or the text is no literal of these units, that of {@link #print(BigInteger)}.
      *
      * @param count the exact base-unit count
      * @param written the literal the count was written as, or {@code null} when unknown
@@ -368,9 +369,7 @@ public final class UnitLiterals {
     @NotNull
     String printLike(@NotNull final BigInteger count, @Nullable final String written) {
         Objects.requireNonNull(count, "count");
-        final List<String> units = UnitTable.writtenUnits(written);
-        final String inUnits = units.isEmpty() ? null : this.table.printIn(count, units);
-        return inUnits != null ? inUnits : this.print(count);
+        return this.table.printLike(count, UnitTable.writtenUnits(written));
     }
 
     /**

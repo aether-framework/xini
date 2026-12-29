@@ -78,6 +78,22 @@ public final class ValueExamples {
     }
 
     /**
+     * Demonstrates the exact amount of a quantity in one unit.
+     *
+     * @return the plain amount and the name of its unit
+     * @since 0.2.0
+     */
+    @NotNull
+    public static List<Object> quantityAmount() {
+        // @formatter:off
+        // @start region="quantityAmount"
+        final XiniQuantity.Amount grace = XiniQuantity.parse(ticks(), "1.5minute").amount();
+        return List.of(grace.value().toPlainString(), grace.unit());
+        // @end
+        // @formatter:on
+    }
+
+    /**
      * Demonstrates scalar and composite value views.
      *
      * @return kinds, types, text and Java views

@@ -93,7 +93,8 @@ public final class XiniExport {
     public enum Format {
 
         /**
-         * A JSON document: sections are objects, keys are members, quantities are counts in base units.
+         * A JSON document: sections are objects, keys are members, a quantity is the object of its amount and its
+         * unit, as {@link ExportSink#json()} describes.
          */
         JSON,
 

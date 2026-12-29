@@ -73,6 +73,18 @@
             <a href="value-and-type-diagnostics.topic" anchor="XINI1033"><code>XINI1033</code></a> until you put the
             real value in its place. With <code>--secrets omit</code>, secret keys are left out; no option writes their
             values.</p>
+        <p>A value with a unit is written as an object of its amount and its unit, always in this order:
+            <code>wait: Length = 254mm</code> becomes <code>"wait": {"value": 254, "unit": "mm"}</code>, and
+            <code>1.5kg</code> becomes <code>{"value": 1.5, "unit": "kg"}</code>. The amount is exact and counts in the
+            unit you wrote, the smallest one of a value such as <code>1minute30sec</code>, which becomes
+            <code>{"value": 90, "unit": "sec"}</code>. A <code>size</code> is such an object too:
+            <code>10MB</code> becomes <code>{"value": 10, "unit": "MB"}</code>. A <code>duration</code> is an ISO-8601
+            text such as <code>"PT30S"</code>, a <code>period</code> one such as <code>"P1Y2M"</code>. JSON carries no
+            type, so two quantity types with a unit of the same name give the same object.</p>
+        <p>Integers are written with all their digits, also above 2<sup>53</sup>, such as a <code>long</code> near its
+            limit. A JSON reader that keeps numbers as doubles, as JavaScript does, rounds them without a word;
+            RFC 8259 promises no more than the precision of a double. Read such keys with a parser that keeps
+            big integers.</p>
         <p>A key whose value is a script fails its file with
             <a href="save-and-export-diagnostics.topic" anchor="XINI4100"><code>XINI4100</code></a>. Add
             <code>--omit-computed</code> or <code>--computed omit</code> to leave such keys out. The command line runs

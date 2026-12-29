@@ -1,1 +1,1 @@
-{"x":20,"stock":{"wait":40}}
+{"x":{"value":1,"unit":"sec"},"stock":{"wait":{"value":2,"unit":"sec"}}}

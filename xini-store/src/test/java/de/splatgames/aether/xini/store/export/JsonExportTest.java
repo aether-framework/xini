@@ -138,13 +138,50 @@ class JsonExportTest {
     @Test
     @DisplayName("a size is its byte count")
     void sizes() {
-        assertThat(compact("s: size = 4KiB\n")).isEqualTo("{\"s\":4096}\n");
+        assertAll(
+                () -> assertThat(compact("s: size = 4KiB\n")).isEqualTo("{\"s\":{\"value\":4,\"unit\":\"KiB\"}}\n"),
+                () -> assertThat(compact("s: size = 10MB\n")).isEqualTo("{\"s\":{\"value\":10,\"unit\":\"MB\"}}\n"),
+                () -> assertThat(compact("s: size = 1.5KiB\n"))
+                        .isEqualTo("{\"s\":{\"value\":1.5,\"unit\":\"KiB\"}}\n"),
+                () -> assertThat(compact("s: size = 1.50MB\n"))
+                        .isEqualTo("{\"s\":{\"value\":1.5,\"unit\":\"MB\"}}\n"),
+                () -> assertThat(compact("s: List<size> = [1kB, 2B]\n"))
+                        .isEqualTo("{\"s\":[{\"value\":1,\"unit\":\"kB\"},{\"value\":2,\"unit\":\"B\"}]}\n"));
     }
 
     @Test
-    @DisplayName("a quantity is its count in base units")
+    @DisplayName("a quantity is an object of its exact amount and its written unit, value first")
     void quantities() {
-        assertThat(compact(UNITS + "delay: Ticks = 1minute30sec\n")).isEqualTo("{\"delay\":1800}\n");
+        assertAll(
+                () -> assertThat(compact(UNITS + "delay: Ticks = 1minute30sec\n"))
+                        .isEqualTo("{\"delay\":{\"value\":90,\"unit\":\"sec\"}}\n"),
+                () -> assertThat(compact("unit Length: long { nm = 1, mm = 1000000nm }\nw: Length = 254mm\n"))
+                        .isEqualTo("{\"w\":{\"value\":254,\"unit\":\"mm\"}}\n"),
+                () -> assertThat(compact("unit Mass: long { g = 1, kg = 1000g }\nm: Mass = 1.5kg\n"))
+                        .isEqualTo("{\"m\":{\"value\":1.5,\"unit\":\"kg\"}}\n"),
+                () -> assertThat(compact("unit Length: long { um = 1, inch = 25400um, m = 1000000um }\n"
+                        + "w: Length = 1m1inch\n"))
+                        .isEqualTo("{\"w\":{\"value\":1.0254,\"unit\":\"m\"}}\n"),
+                () -> assertThat(compact(UNITS + "z: Ticks = 0minute\nn: Ticks = -40t\n"))
+                        .isEqualTo("{\"z\":{\"value\":0,\"unit\":\"minute\"},"
+                                + "\"n\":{\"value\":-40,\"unit\":\"t\"}}\n"));
+    }
+
+    @Test
+    @DisplayName("quantities in lists and maps nest their objects")
+    void quantitiesInComposites() {
+        assertThat(compact(UNITS + "l: List<Ticks> = [20t, 2sec]\nm: Map<string, Ticks> = {a = 1minute}\n"))
+                .isEqualTo("{\"l\":[{\"value\":20,\"unit\":\"t\"},{\"value\":2,\"unit\":\"sec\"}],"
+                        + "\"m\":{\"a\":{\"value\":1,\"unit\":\"minute\"}}}\n");
+    }
+
+    @Test
+    @DisplayName("integers beyond 2^53 are exact JSON numbers")
+    void integersBeyondDoublePrecision() {
+        assertThat(compact("a: long = 9007199254740993\nb: long = 9223372036854775807\n"
+                + "c: long = -9223372036854775808\nd: u64 = 18446744073709551615\ne: long = -9007199254740993\n"))
+                .isEqualTo("{\"a\":9007199254740993,\"b\":9223372036854775807,\"c\":-9223372036854775808,"
+                        + "\"d\":18446744073709551615,\"e\":-9007199254740993}\n");
     }
 
     @Test
@@ -233,7 +270,7 @@ class JsonExportTest {
                 () -> assertThat(names).containsExactly("pw", "name", "port", "d", "a"),
                 () -> assertThat(root.require("pw").toString()).isEqualTo("\"***\""),
                 () -> assertThat(root.require("port").toString()).isEqualTo("8080"),
-                () -> assertThat(root.require("d").toString()).isEqualTo("1800"),
+                () -> assertThat(root.require("d").toString()).isEqualTo("{\"value\":90,\"unit\":\"sec\"}"),
                 () -> assertThat(((JsonObject) root.require("a")).require("k").toString()).isEqualTo("true"),
                 () -> assertThat(((JsonArray) ((JsonObject) ((JsonObject) root.require("a")).require("b")).require("l"))
                         .size()).isEqualTo(2));
