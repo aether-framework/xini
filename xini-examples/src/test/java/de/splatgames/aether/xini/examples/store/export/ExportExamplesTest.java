@@ -44,7 +44,7 @@ class ExportExamplesTest {
     @DisplayName("the flattened example masks the secret and names the origins")
     void exportsFlat() {
         final XiniResolvedSnapshot snapshot = ExportExamples.load(SOURCE);
-        assertEquals("#xini 1\n\nsecret token = \"***\" # mem:/app.xini:2\n\n[server]\n"
+        assertEquals("#xini 1\n\nsecret token = <redacted> # mem:/app.xini:2\n\n[server]\n"
                 + "port: int = 8080 # mem:/app.xini:4\n", ExportExamples.exportFlat(snapshot));
     }
 

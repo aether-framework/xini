@@ -171,8 +171,8 @@ delay = 40t]]></code-block>
     </chapter>
     <chapter title="XINI1033: value redacted by an export" id="XINI1033">
         <secondary-label ref="error"/>
-        <p>The value is the placeholder <code>&lt;redacted&gt;</code>. An export writes it in place of a value it must not show, such as the value of a <code>secret</code> key, so that the exported file keeps the key, its modifiers and its type but not the value. A XINI file that still holds the placeholder does not load: a configuration copied from an export would otherwise run with a value that nobody wrote.</p>
-        <p>Put the real value in place of the placeholder, or remove the key. The placeholder is refused under every type and without one. Only the bare spelling is the placeholder: the quoted string <code>"&lt;redacted&gt;"</code> is ordinary text, and so is any value of a file read at INI level, such as an <code>.ini</code> file without a <code>#xini</code> marker. A file read at XINI level refuses the placeholder whatever its name, also an <code>.ini</code> file loaded with the XINI level.</p>
+        <p>The value is the redaction mark <code>&lt;redacted&gt;</code>. An export writes it in place of a value it must not show, such as the value of a <code>secret</code> key, so that the exported file keeps the key, its modifiers and its type but not the value. A XINI file that still holds the mark does not load: a configuration copied from an export would otherwise run with a value that nobody wrote.</p>
+        <p>Put the real value in place of the mark, or remove the key. The mark is refused under every type and without one. Only the bare spelling is the mark: the quoted string <code>"&lt;redacted&gt;"</code> is ordinary text, and so is any value of a file read at INI level, such as an <code>.ini</code> file without a <code>#xini</code> marker. A file read at XINI level refuses the mark whatever its name, also an <code>.ini</code> file loaded with the XINI level.</p>
         <code-block lang="plain text"><![CDATA[#xini 1
 secret password: string = <redacted>]]></code-block>
     </chapter>

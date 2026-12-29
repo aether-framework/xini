@@ -249,4 +249,5 @@ value-allow-not-in-interpolation
 [a]
 v = ${ @allow("missing-catch-all") match self.get("x") { Some(Value::Bool(_)) => 1, Some(Value::Int(_)) => 2, Some(Value::UInt(_)) => 3, Some(Value::Float(_)) => 4, Some(Value::Char(_)) => 5, Some(Value::Text(_)) => 6, Some(Value::Duration(_)) => 7, Some(Value::Size(_)) => 8, Some(Value::List(_)) => 9, Some(Value::Map(_)) => 10, Some(Value::Other(_)) => 11, None => 0 } }
 ---
-error XINI2100 4:8
+error XINI2115 4:8
+error XINI2100 4:36

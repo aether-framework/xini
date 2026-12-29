@@ -23,7 +23,8 @@
                     Case: <code>save/volatile-set</code>.</p>
             </def>
             <def title="secret" id="secret">
-                <p>The value is masked wherever it is shown, as <code>***</code> in listings and exports.
+                <p>The value is masked wherever it is shown, as <code>***</code> in listings and JSON exports; a XINI
+                    export writes <code>&lt;redacted&gt;</code>.
                     Cases: <code>recognition-02</code>, <code>secret-prefix</code>, <code>export/secret-redact</code>.</p>
             </def>
             <def title="final" id="final">
