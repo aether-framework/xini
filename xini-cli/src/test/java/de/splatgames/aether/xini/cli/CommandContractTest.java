@@ -152,9 +152,13 @@ class CommandContractTest {
         } catch (final IOException | UnsupportedOperationException exception) {
             assumeTrue(false, "no symbolic links");
         }
+        // The path of this warning has the separator of the platform, and a leading "." stays as typed.
+        final String separator = directory.getFileSystem().getSeparator();
         for (final String operand : List.of("./p", "p/.")) {
             final CliRun run = CliRun.run(directory, "format", operand);
-            assertThat(run.err()).as(operand).contains("p/sub/loop").doesNotContain("/./");
+            assertThat(run.err()).as(operand)
+                    .contains(String.join(separator, "p", "sub", "loop"))
+                    .doesNotContain(separator + "." + separator);
         }
     }
 
