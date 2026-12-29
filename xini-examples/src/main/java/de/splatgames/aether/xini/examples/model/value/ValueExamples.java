@@ -25,6 +25,7 @@ import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniCodeSpace;
 import org.jetbrains.annotations.NotNull;
 
+import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.List;
 
@@ -73,6 +74,24 @@ public final class ValueExamples {
         final XiniQuantity grace = XiniQuantity.parse(ticks(), "1minute30sec");
         final XiniQuantity wrongCase = XiniQuantity.tryParse(ticks(), "60T");
         return List.of(grace.count(), wrongCase == null);
+        // @end
+        // @formatter:on
+    }
+
+    /**
+     * Demonstrates the exact amount of a quantity in one unit.
+     *
+     * @return the plain amount and the name of its unit
+     * @since 0.2.0
+     */
+    @NotNull
+    public static List<Object> quantityAmount() {
+        // @formatter:off
+        // @start region="quantityAmount"
+        final XiniQuantity grace = XiniQuantity.parse(ticks(), "1.5minute");
+        final BigDecimal amount = grace.amount();
+        final String unit = grace.amountUnit().name();
+        return List.of(amount.toPlainString(), unit);
         // @end
         // @formatter:on
     }

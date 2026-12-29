@@ -632,6 +632,13 @@ change what is marked experimental; each such change is listed here with the ste
 - Host resolvers answer the includes of the files that no memory set, class-path member or disk root of the loader
   has, whatever the scheme of their identities. Two members that supply a file of the same identity in one load are
   `XINI1423` rather than one silently standing in for the other. Absolute includes and `xini:` modules are unchanged.
+- The JSON export, `XiniExport.json()` and `xini export --format json`, writes a quantity as an object of its exact
+  amount and its unit, always `value` before `unit`, where it wrote the count in the base unit: `w: Length = 254mm`
+  was `"w": 254000000` and is `"w": {"value": 254, "unit": "mm"}`; `1.5kg` is `{"value": 1.5, "unit": "kg"}` and
+  `1minute30sec` is `{"value": 90, "unit": "sec"}`, in the smallest written unit. A quantity computed without a
+  written unit counts in the unit its text shows. Quantities in lists and maps are such objects; sizes, durations and
+  periods are unchanged. The new `XiniQuantity.amount()` and `amountUnit()` give the same view in Java. Integers above
+  2^53 stay exact JSON numbers; the documentation now says that readers which parse numbers as doubles round them.
 - `xini export --format xini` and a flattened export with `XiniExport.Secrets.REDACT` write a secret key as
   `secret password: string = <redacted>`, where they wrote `secret password = "***"`. The key keeps its declared type
   when the flattened file can name it: a built-in type, a quantity type the file declares, and lists, maps and

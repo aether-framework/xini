@@ -91,6 +91,56 @@ class XiniQuantityTest {
     }
 
     @Test
+    @DisplayName("the amount is exact in the written unit, the smallest of several, or the unit of the text")
+    void amountInOneUnit() {
+        final XiniType length = length();
+        final XiniType mass = mass();
+        assertAll(
+                () -> assertAmount(XiniQuantity.parse(length, "254mm"), "254", "mm"),
+                () -> assertAmount(XiniQuantity.parse(mass, "1.5kg"), "1.5", "kg"),
+                () -> assertAmount(XiniQuantity.parse(length, "1.5ft"), "1.5", "ft"),
+                () -> assertAmount(XiniQuantity.parse(length, "1ft2inch"), "14", "inch"),
+                () -> assertAmount(XiniQuantity.parse(ticks(), "1minute30sec"), "90", "sec"),
+                () -> assertAmount(XiniQuantity.parse(ticks(), "0sec"), "0", "sec"),
+                () -> assertAmount(XiniQuantity.parse(ticks(), "-1.5minute"), "-1.5", "minute"),
+                () -> assertAmount(XiniQuantity.of(length, 10, "inch"), "10", "inch"),
+                () -> assertAmount(new XiniValue.Quantity(XiniQuantity.of(mass, 1_500_000_000L), "1.5kg").value(),
+                        "1.5", "kg"),
+                () -> assertAmount(XiniQuantity.of(length, 254_000_000L), "10", "inch"),
+                () -> assertAmount(XiniQuantity.of(length, 0), "0", "nm"),
+                () -> assertAmount(XiniQuantity.of(ticks(), -5), "-5", "t"),
+                () -> assertAmount(XiniQuantity.parse(length, "1.5ft").withCount(1_000_000_000L), "1", "m"));
+    }
+
+    @Test
+    @DisplayName("a written unit that cannot hold the count as a finite decimal yields to the unit of the text")
+    void amountFallsBackWhenTheDecimalDoesNotEnd() {
+        final XiniType thirds = XiniType.quantity("Thirds", XiniType.LONG,
+                List.of(XiniUnit.of("p", 1), XiniUnit.of("q", 3), XiniUnit.of("r", 10)));
+        assertAll(
+                () -> assertAmount(XiniQuantity.parse(thirds, "1r1q"), "13", "p"),
+                () -> assertAmount(XiniQuantity.parse(thirds, "1r2p"), "12", "p"));
+    }
+
+    @Test
+    @DisplayName("the amount of an unsigned 64-bit maximum keeps every digit")
+    void amountOfUnsignedMaximum() {
+        final XiniType type = XiniType.quantity("Count", XiniType.sized(64, false),
+                List.of(XiniUnit.of("c", 1), XiniUnit.of("dozen", 12)));
+        assertAmount(XiniQuantity.of(type, new BigInteger("18446744073709551615")), "18446744073709551615", "c");
+    }
+
+    /**
+     * Asserts the plain amount and the unit name of a quantity.
+     */
+    private static void assertAmount(@NotNull final XiniQuantity quantity, @NotNull final String amount,
+                                     @NotNull final String unit) {
+        assertAll(
+                () -> assertThat(quantity.amount().toPlainString()).isEqualTo(amount),
+                () -> assertThat(quantity.amountUnit().name()).isEqualTo(unit));
+    }
+
+    @Test
     @DisplayName("a size keeps the unit it was written in")
     void sizesKeepTheirWrittenUnit() {
         assertAll(

@@ -48,6 +48,12 @@ class ValueExamplesTest {
     }
 
     @Test
+    @DisplayName("the quantity amount is exact in the written unit")
+    void quantityAmount() {
+        assertEquals(List.of("1.5", "minute"), ValueExamples.quantityAmount());
+    }
+
+    @Test
     @DisplayName("value basics return kind type literal and Java list")
     void valueBasics() {
         assertEquals(List.of(XiniValueKind.INTEGER, XiniType.STRING, "[1, 2]", List.of(1, 2)),
