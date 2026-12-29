@@ -1,0 +1,54 @@
+# Hosts that the scripts of the builder's frontend name, each checked to be unreachable with this site.
+# A host a new builder version brings in fails the site check until it is reviewed and listed here.
+# Grouped by the feature that would reach it; none of these features is used by the site.
+
+# Markup only: XML namespaces, structured data, error-message links.
+www.w3.org
+schema.org
+reactjs.org
+fb.me
+goo.gl
+github.com
+kotl.in
+
+# Links in the page chrome and the JetBrains product list, followed only by a click.
+www.jetbrains.com
+jetbrains.com
+lp.jetbrains.com
+plugins.jetbrains.com
+kotlinlang.org
+ktor.io
+support.hyperskill.org
+beian.miit.gov.cn
+www.algolia.com
+
+# The feedback form and its consent service; the configuration sets feedbackWidget to false.
+# The release check of three other products asks data.services.jetbrains.com only for their product ids.
+account.jetbrains.com
+forms-service.jetbrains.com
+data.services.jetbrains.com
+
+# The video player and its thumbnails; no page embeds a video.
+img.youtube.com
+vimeo.com
+www.youtube.com
+www.youtube-nocookie.com
+play.vidyard.com
+player.vimeo.com
+noembed.com
+api.dmcdn.net
+cdn.embed.ly
+streamable.com
+fast.wistia.com
+player.twitch.tv
+connect.facebook.net
+w.soundcloud.com
+widget.mixcloud.com
+www.mixcloud.com
+cdnjs.cloudflare.com
+cdn.jsdelivr.net
+
+# The Kotlin playground; no code block is runnable.
+api.kotlinlang.org
+play.kotlinlang.org
+try.kotlinlang.org

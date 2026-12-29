@@ -58,6 +58,14 @@ LANDING_REFRESH = f"0; url={START_PAGE}"
 DESCRIPTION_LENGTH = (70, 160)
 SITEMAP_NAMESPACE = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
 FONT_SUFFIXES = {".ttf", ".otf", ".woff", ".woff2", ".eot"}
+BUNDLE_HOSTS_FILE = "build-config/docsite/bundle-hosts.txt"
+FORBIDDEN_FETCH_MARKERS = ("resources.jetbrains", "webinars.json", "/directus/")
+SCRIPT_HOST_RE = re.compile(r"https?://([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)")
+WEBINAR_REQUEST = (
+    'c="https://resources.jetbrains"+(window.location.pathname.includes("jetbrains.com.cn")?".com.cn":".com")'
+    '+"/directus/items/webinars.json";return(0,e.useEffect)((function(){t?(l(!0),'
+)
+WEBINAR_DISABLED = 'c="";return(0,e.useEffect)((function(){!1?(l(!0),'
 
 
 class BuildInterrupted(Exception):
@@ -525,7 +533,7 @@ def finish_metadata(site: Path, base: str) -> None:
 
 
 def patch_vendor_files(site: Path, csp_tag: str, base: str, archived: bool = False) -> None:
-    """Remove unused vendor files, the external CSS URL, and the scripted redirect.
+    """Remove unused vendor files, the external CSS URL, the webinar request, and the scripted redirect.
 
     The landing page of the current version names the start page as its canonical address; the one of an older version
     keeps search engines out instead, like its pages.
@@ -539,6 +547,7 @@ def patch_vendor_files(site: Path, csp_tag: str, base: str, archived: bool = Fal
     if re.search(r"url\(\s*['\"]?(?:https?:|//)", css, flags=re.IGNORECASE):
         raise ValueError("frontend/app.css still contains an absolute URL")
     app_css.write_text(css, encoding="utf-8", newline="\n")
+    neutralise_webinars(site)
 
     removed = ("frontend/preview.css", "frontend/preview.js", "frontend/index.html")
     searchable = [
@@ -570,6 +579,61 @@ def patch_vendor_files(site: Path, csp_tag: str, base: str, archived: bool = Fal
         + f'</head><body><a href="{START_PAGE}">Open XINI documentation</a></body></html>\n'
     )
     (site / LANDING_PAGE).write_text(landing, encoding="utf-8", newline="\n")
+
+
+def neutralise_webinars(site: Path) -> bool:
+    """Turn the webinar banner of the bundled frontend into one that never asks a server.
+
+    The builder's frontend fetches a webinar list from a JetBrains server on every page whose configuration names a
+    product, and the version switcher needs that name; the builder offers no option to leave the banner out. The hook
+    keeps its shape and takes the branch it takes without a product: it requests nothing and shows no banner. A site
+    that is already patched is left as it is, so the patch can follow a build that applied it itself; a frontend that
+    contains neither form fails, so a new builder version cannot bring the request back unnoticed. Returns whether
+    this call changed the frontend.
+    """
+    app_js = site / "frontend/app.js"
+    script = app_js.read_text(encoding="utf-8")
+    requests, patched = script.count(WEBINAR_REQUEST), script.count(WEBINAR_DISABLED)
+    if requests == 0 and patched == 1:
+        return False
+    if requests != 1 or patched != 0:
+        raise ValueError(
+            f"frontend/app.js: expected the webinar request once, found it {requests} times and its patched form "
+            f"{patched} times; the builder's frontend changed, review the request before the site is published"
+        )
+    app_js.write_text(script.replace(WEBINAR_REQUEST, WEBINAR_DISABLED), encoding="utf-8", newline="\n")
+    return True
+
+
+def bundle_hosts(root: Path) -> set[str]:
+    """Return the reviewed hosts that the bundled frontend may name, each unreachable with this site's configuration."""
+    path = root / BUNDLE_HOSTS_FILE
+    return {
+        line.split("#", 1)[0].strip() for line in path.read_text(encoding="utf-8").splitlines()
+        if line.split("#", 1)[0].strip()
+    }
+
+
+def check_fetch_hosts(site: Path, reviewed: set[str]) -> list[tuple[str, str]]:
+    """Reject a request to another server that the built frontend or a page can make.
+
+    No built file may name the webinar service. Every host a script names must be on the reviewed list, so a host that
+    a new builder version brings in fails until someone has checked whether this site can reach it.
+    """
+    findings: list[tuple[str, str]] = []
+    for path in sorted(site.rglob("*")):
+        if not path.is_file() or path.suffix.lower() not in {".html", ".js", ".css", ".json"}:
+            continue
+        relative = path.relative_to(site)
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for marker in FORBIDDEN_FETCH_MARKERS:
+            if marker in text:
+                findings.append(("site-fetch-hosts", f"{relative} contains {marker!r}"))
+        if path.suffix.lower() != ".js":
+            continue
+        for host in sorted({match.group(1).lower() for match in SCRIPT_HOST_RE.finditer(text)} - reviewed):
+            findings.append(("site-fetch-hosts", f"{relative} names unreviewed host {host!r}"))
+    return findings
 
 
 def parse_html(path: Path) -> SiteHtml:
@@ -1068,6 +1132,7 @@ def run_site_checks(
     }
     findings.extend(check_links(site, allowed_hosts))
     findings.extend(check_css(site))
+    findings.extend(check_fetch_hosts(site, bundle_hosts(root)))
     findings.extend(check_fonts(site))
     findings.extend(check_config(site, root))
     findings.extend(check_robots(site, archived))
@@ -1202,6 +1267,56 @@ def self_test() -> int:
         origin_findings = fixture_checks(root, origin_case / "site", origin_case / "report.json", csp_content, {"home.html"})
         if {check for check, _ in origin_findings} != {"site-origin-html"}:
             raise AssertionError(f"srcset and SVG origin checks failed: {origin_findings}")
+
+        # The webinar request is replaced once, a patched frontend stays as it is, and any other frontend fails.
+        webinar_site = base / "webinar-site"
+        (webinar_site / "frontend").mkdir(parents=True)
+        webinar_script = webinar_site / "frontend/app.js"
+        webinar_script.write_text("var a=1;" + WEBINAR_REQUEST + "fetch(c)", encoding="utf-8")
+        if not neutralise_webinars(webinar_site):
+            raise AssertionError("the webinar request was not replaced")
+        if webinar_script.read_text(encoding="utf-8") != 'var a=1;c="";return(0,e.useEffect)((function(){!1?(l(!0),fetch(c)':
+            raise AssertionError(f"the webinar request was replaced wrongly: {webinar_script.read_text(encoding='utf-8')!r}")
+        if neutralise_webinars(webinar_site):
+            raise AssertionError("an already patched frontend was changed again")
+        for broken in ("var a=1;", WEBINAR_REQUEST + WEBINAR_REQUEST, WEBINAR_REQUEST + WEBINAR_DISABLED):
+            webinar_script.write_text(broken, encoding="utf-8")
+            try:
+                neutralise_webinars(webinar_site)
+            except ValueError:
+                continue
+            raise AssertionError(f"a frontend without exactly one webinar request was accepted: {broken!r}")
+
+        # A built file naming the webinar service, or a script naming an unreviewed host, is a finding.
+        reviewed_hosts = bundle_hosts(root)
+        if not {"www.w3.org", "vimeo.com"} <= reviewed_hosts or "resources.jetbrains" in reviewed_hosts:
+            raise AssertionError(f"unexpected reviewed bundle hosts: {sorted(reviewed_hosts)}")
+        fetch_case = base / "site-fail-fetch-hosts"
+        copy_fixture(fixture_root / "site-pass", fetch_case)
+        fetch_script = fetch_case / "site/frontend/app.js"
+        fetch_script.write_text('var n="http://www.w3.org/2000/svg";fetch("https://vimeo.com/api");', encoding="utf-8")
+        reviewed_findings = fixture_checks(root, fetch_case / "site", fetch_case / "report.json", csp_content, {"home.html"})
+        if reviewed_findings:
+            raise AssertionError(f"reviewed bundle hosts were reported: {reviewed_findings}")
+        fetch_script.write_text("var x=1;" + WEBINAR_REQUEST + 'fetch("https://cdn.example.org/a.json")', encoding="utf-8")
+        (fetch_case / "site/frontend/data.json").write_text('{"u":"/directus/items/webinars.json"}', encoding="utf-8")
+        fetch_findings = fixture_checks(root, fetch_case / "site", fetch_case / "report.json", csp_content, {"home.html"})
+        expected_fetch = [
+            ("site-fetch-hosts", "frontend/app.js contains 'resources.jetbrains'"),
+            ("site-fetch-hosts", "frontend/app.js contains 'webinars.json'"),
+            ("site-fetch-hosts", "frontend/app.js contains '/directus/'"),
+            ("site-fetch-hosts", "frontend/app.js names unreviewed host 'cdn.example.org'"),
+            ("site-fetch-hosts", "frontend/app.js names unreviewed host 'resources.jetbrains'"),
+            ("site-fetch-hosts", "frontend/data.json contains 'webinars.json'"),
+            ("site-fetch-hosts", "frontend/data.json contains '/directus/'"),
+        ]
+        if fetch_findings != expected_fetch:
+            raise AssertionError(f"external fetch hosts were not reported as expected: {fetch_findings}")
+        neutralise_webinars(fetch_case / "site")
+        (fetch_case / "site/frontend/data.json").unlink()
+        patched_findings = fixture_checks(root, fetch_case / "site", fetch_case / "report.json", csp_content, {"home.html"})
+        if patched_findings != [("site-fetch-hosts", "frontend/app.js names unreviewed host 'cdn.example.org'")]:
+            raise AssertionError(f"the patched webinar request was still reported: {patched_findings}")
         inline_origin = base / "site-fail-inline-origin"
         copy_fixture(fixture_root / "site-pass", inline_origin)
         inline_page = inline_origin / "site/home.html"
