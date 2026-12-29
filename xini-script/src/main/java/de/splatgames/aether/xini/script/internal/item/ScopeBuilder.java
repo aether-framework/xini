@@ -44,7 +44,7 @@ import de.splatgames.aether.xini.script.name.ModuleHints;
 import de.splatgames.aether.xini.script.name.NearNames;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.ScriptItems;
-import de.splatgames.aether.xini.script.name.ScriptModuleNames;
+import de.splatgames.aether.xini.script.name.ReservedModules;
 import de.splatgames.aether.xini.script.name.ScriptScopes;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
@@ -180,7 +180,7 @@ public final class ScopeBuilder {
                     continue;
                 }
                 final ModuleName module = header.moduleName();
-                if (module == null || ScriptModuleNames.isReserved(module.toString())) {
+                if (module == null || ReservedModules.isReserved(module.toString())) {
                     continue;
                 }
                 final ResourceId unique = moduleFiles.find(module);

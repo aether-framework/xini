@@ -121,6 +121,51 @@ experimental public final class de.splatgames.aether.xini.syntax.XiniParseOption
     public method withScriptStructure(ScriptStructure): XiniParseOptions
     public method withVersionMinor(int): XiniParseOptions
 
+experimental public final class de.splatgames.aether.xini.syntax.diagnostic.ExpectedTexts @ApiStatus.Experimental
+    public static method expected(de.splatgames.aether.nodes.diagnostic.code.CodeDeclaration, java.lang.String, java.lang.String): de.splatgames.aether.nodes.diagnostic.message.Message
+    public static method missing(java.lang.String, java.lang.String): de.splatgames.aether.nodes.diagnostic.message.Message
+    public static method phrase(java.lang.String): java.lang.String
+    public static method unexpected(java.lang.String): de.splatgames.aether.nodes.diagnostic.message.Message
+    public static method wrongMark(java.lang.String, java.lang.String): boolean
+
+experimental public final class de.splatgames.aether.xini.syntax.diagnostic.MessageTexts @ApiStatus.Experimental
+    public static method shortened(java.lang.String, int): java.lang.String
+
+experimental public final class de.splatgames.aether.xini.syntax.diagnostic.MissingPieces @ApiStatus.Experimental
+    public static method atLineEnd(de.splatgames.aether.nodes.diagnostic.Diagnostic): de.splatgames.aether.nodes.diagnostic.Diagnostic
+    public static method counts(de.splatgames.aether.nodes.diagnostic.Diagnostic, java.util.function.IntPredicate): boolean
+    public static method forgotten(int, int, int, int): java.lang.String
+    public static method kept(de.splatgames.aether.nodes.diagnostic.Diagnostic): de.splatgames.aether.nodes.diagnostic.Diagnostic
+    public static method moved(de.splatgames.aether.nodes.diagnostic.Diagnostic, de.splatgames.aether.nodes.source.Span, de.splatgames.aether.nodes.source.Span): de.splatgames.aether.nodes.diagnostic.Diagnostic
+    public static method noticedBehind(int): java.lang.String
+    public static method placed(de.splatgames.aether.nodes.diagnostic.DiagnosticList, java.lang.String, de.splatgames.aether.nodes.control.Cancellation): de.splatgames.aether.nodes.diagnostic.DiagnosticList
+    public static method whereNoticed(de.splatgames.aether.nodes.diagnostic.Diagnostic): de.splatgames.aether.nodes.diagnostic.Diagnostic
+
+experimental public final class de.splatgames.aether.xini.syntax.diagnostic.ModifierHelp @ApiStatus.Experimental
+    public static final field LINE_SHAPE: java.lang.String = "a line is `key = value`; only modifiers such as `read-only`, `override` or `secret` stand before a key or section"
+    public static final field MODIFIERS: java.util.List<java.lang.String>
+    public static method isQuestion(java.lang.String): boolean
+    public static method nearest(java.lang.String): @Nullable java.lang.String
+    public static method question(java.lang.String): java.lang.String
+
+experimental public final class de.splatgames.aether.xini.syntax.diagnostic.SecretWord @ApiStatus.Experimental
+    public static method mentioned(java.lang.String, de.splatgames.aether.nodes.control.Cancellation): boolean
+
+experimental public final class de.splatgames.aether.xini.syntax.diagnostic.TextFixes @ApiStatus.Experimental
+    public static final field MAX_CHANGES: int = 2
+    public static final field MAX_TITLE: int = 120
+    public static method backslash(de.splatgames.aether.nodes.source.SourceId, java.lang.String, int, int): @Nullable de.splatgames.aether.nodes.diagnostic.suggest.Suggestion
+    public static method certain(java.lang.String, de.splatgames.aether.nodes.diagnostic.suggest.TextEdit...): de.splatgames.aether.nodes.diagnostic.suggest.Suggestion
+    public static method changes(de.splatgames.aether.nodes.source.Span, java.util.List<java.lang.String>): java.util.List<de.splatgames.aether.nodes.diagnostic.suggest.Suggestion>
+    public static method likely(java.lang.String, de.splatgames.aether.nodes.diagnostic.suggest.TextEdit...): de.splatgames.aether.nodes.diagnostic.suggest.Suggestion
+    public static method lineEnd(java.lang.String, int): int
+    public static method marker(de.splatgames.aether.nodes.source.SourceId, java.lang.String): @Nullable de.splatgames.aether.nodes.diagnostic.suggest.Suggestion
+    public static method nearest(java.lang.String, java.util.Collection<java.lang.String>): java.util.List<java.lang.String>
+    public static method rawString(de.splatgames.aether.nodes.source.SourceId, java.lang.String, int, int): @Nullable de.splatgames.aether.nodes.diagnostic.suggest.Suggestion
+    public static method terminatorAt(java.lang.String, int): java.lang.String
+    public static method without(de.splatgames.aether.nodes.source.Span, java.lang.CharSequence): @Nullable de.splatgames.aether.nodes.diagnostic.suggest.TextEdit
+    public static method without(de.splatgames.aether.nodes.syntax.SyntaxToken): @Nullable de.splatgames.aether.nodes.diagnostic.suggest.TextEdit
+
 stable public final class de.splatgames.aether.xini.syntax.diagnostic.XiniCodeSpace
     public static final field SPACE: de.splatgames.aether.nodes.diagnostic.code.CodeSpace
 
@@ -591,11 +636,11 @@ experimental public enum de.splatgames.aether.xini.syntax.kind.XiniKind implemen
     constant TUPLE_TYPE
     constant PAREN_TYPE
     constant FUNCTION_TYPE
-    constant HASH
-    constant LIBRARY_ATTRIBUTE
-    constant TYPE_PARAM_LIST
-    constant TYPE_PARAM
-    constant WHERE_CLAUSE
+    constant HASH @ApiStatus.Experimental
+    constant LIBRARY_ATTRIBUTE @ApiStatus.Experimental
+    constant TYPE_PARAM_LIST @ApiStatus.Experimental
+    constant TYPE_PARAM @ApiStatus.Experimental
+    constant WHERE_CLAUSE @ApiStatus.Experimental
     public static final field KINDS: de.splatgames.aether.nodes.kind.EnumKinds<XiniKind>
     public static final field VOCABULARY: de.splatgames.aether.nodes.kind.Vocabulary
     public method kind(): de.splatgames.aether.nodes.kind.SyntaxKind

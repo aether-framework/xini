@@ -1,6 +1,10 @@
 # Public and protected API of xini-model as compiled: one block per type, members indented. Generated, never edited.
 # A difference is an API change. Review it, then run: timeout 300 mvn -B -pl xini-architecture-tests -am clean verify -Daether.expect=update -Dtest='ApiSurfaceGoldenTest,ExperimentalApiTest' -Dsurefire.failIfNoSpecifiedTests=false
 
+stable public interface de.splatgames.aether.xini.model.XiniCancellation
+    public static final field NONE: XiniCancellation
+    public method isCancelled(): boolean
+
 stable public interface de.splatgames.aether.xini.model.XiniFile @ApiStatus.NonExtendable
     public method contentHash(): java.lang.String
     public method includedFrom(): java.util.List<XiniFile>
@@ -356,6 +360,25 @@ stable public enum de.splatgames.aether.xini.model.diagnostic.XiniValueCodes imp
     public static method valueOf(java.lang.String): XiniValueCodes
     public static method values(): XiniValueCodes[]
 
+experimental public final class de.splatgames.aether.xini.model.doc.DocumentationCheck @ApiStatus.Experimental
+    public static method check(de.splatgames.aether.xini.model.load.XiniSourceGraph, de.splatgames.aether.xini.model.XiniResolvedSnapshot, de.splatgames.aether.nodes.control.Cancellation): java.util.List<de.splatgames.aether.nodes.diagnostic.Diagnostic>
+    public static method check(de.splatgames.aether.xini.model.load.XiniSourceGraph, de.splatgames.aether.xini.model.XiniResolvedSnapshot, java.util.Map<java.lang.String, de.splatgames.aether.nodes.diagnostic.code.LintLevel>, @Nullable DocumentationCheck$ExampleLoader, de.splatgames.aether.nodes.control.Cancellation): java.util.List<de.splatgames.aether.nodes.diagnostic.Diagnostic>
+
+experimental public interface de.splatgames.aether.xini.model.doc.DocumentationCheck$ExampleLoader
+    public method load(de.splatgames.aether.xini.model.load.XiniDocument, java.lang.String, de.splatgames.aether.nodes.control.Cancellation): @Nullable DocumentationCheck$ExampleOutcome
+
+experimental public record de.splatgames.aether.xini.model.doc.DocumentationCheck$ExampleOutcome
+    component diagnostics
+    component unit
+    component read
+    public constructor(java.util.List<de.splatgames.aether.nodes.diagnostic.Diagnostic>, @Nullable de.splatgames.aether.nodes.source.SourceId, long)
+    public method diagnostics(): java.util.List<de.splatgames.aether.nodes.diagnostic.Diagnostic>
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method read(): long
+    public final method toString(): java.lang.String
+    public method unit(): @Nullable de.splatgames.aether.nodes.source.SourceId
+
 experimental public final class de.splatgames.aether.xini.model.document.DocumentNames @ApiStatus.Experimental
     public method defines(de.splatgames.aether.xini.syntax.view.SectionView): boolean
     public method key(de.splatgames.aether.xini.model.path.XiniPath, de.splatgames.aether.xini.model.path.XiniPath): de.splatgames.aether.xini.model.path.XiniPath
@@ -421,6 +444,49 @@ experimental public final class de.splatgames.aether.xini.model.entry.FileEntrie
     public method toString(): java.lang.String
     public method withheldPaths(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
     public method writtenKeys(): java.util.List<de.splatgames.aether.xini.model.modifier.Declaration>
+
+internal public record de.splatgames.aether.xini.model.entry.FileEntries$DeferredComposite @ApiStatus.Internal @Deprecated
+    component path
+    component span
+    component keySpan
+    component valueSpan
+    component line
+    component column
+    component typeSpan
+    component typeRef
+    component modifiers
+    component effectiveModifiers
+    component ordinal
+    component findingsTruncated
+    component elementMismatchReported
+    public constructor(de.splatgames.aether.xini.model.path.XiniPath, de.splatgames.aether.nodes.source.Span, de.splatgames.aether.nodes.source.Span, de.splatgames.aether.nodes.source.Span, int, int, @Nullable de.splatgames.aether.nodes.source.Span, @Nullable de.splatgames.aether.xini.model.type.TypeRef, de.splatgames.aether.xini.model.modifier.ModifierSet, de.splatgames.aether.xini.model.modifier.ModifierSet, int, boolean, boolean) @ApiStatus.Internal
+    public method column(): int
+    public method effectiveModifiers(): de.splatgames.aether.xini.model.modifier.ModifierSet
+    public method elementMismatchReported(): boolean
+    public final method equals(java.lang.Object): boolean
+    public method findingsTruncated(): boolean
+    public final method hashCode(): int
+    public method keySpan(): de.splatgames.aether.nodes.source.Span
+    public method line(): int
+    public method modifiers(): de.splatgames.aether.xini.model.modifier.ModifierSet
+    public method ordinal(): int
+    public method path(): de.splatgames.aether.xini.model.path.XiniPath
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public method temporaryDeclaration(de.splatgames.aether.xini.model.query.FileKey): de.splatgames.aether.xini.model.modifier.Declaration @ApiStatus.Internal
+    public final method toString(): java.lang.String
+    public method typeRef(): @Nullable de.splatgames.aether.xini.model.type.TypeRef
+    public method typeSpan(): @Nullable de.splatgames.aether.nodes.source.Span
+    public method valueSpan(): de.splatgames.aether.nodes.source.Span
+
+internal public enum de.splatgames.aether.xini.model.entry.FileEntries$WalkTermination @ApiStatus.Internal @Deprecated
+    constant COMPLETE
+    constant STEP_LIMIT
+    constant KEY_LIMIT
+    constant FRONTEND_LIMIT
+    constant DIAGNOSTIC_LIMIT
+    constant SKIPPED_ENTRIES
+    public static method valueOf(java.lang.String): FileEntries$WalkTermination
+    public static method values(): FileEntries$WalkTermination[]
 
 experimental public final class de.splatgames.aether.xini.model.entry.KeyProvenance @ApiStatus.Experimental
     public constructor(de.splatgames.aether.xini.model.modifier.Declaration, de.splatgames.aether.xini.model.XiniOrigin, int, boolean) @ApiStatus.Internal @Deprecated
@@ -663,6 +729,151 @@ experimental public final class de.splatgames.aether.xini.model.header.XiniHeade
     public method withModuleName(ModuleName, de.splatgames.aether.nodes.source.Span): XiniHeader
     public method withScriptRequest(ScriptMode, de.splatgames.aether.nodes.source.Span): XiniHeader
     public static method xini(int, int, boolean, boolean): XiniHeader
+
+experimental public final class de.splatgames.aether.xini.model.library.FileDocs @ApiStatus.Experimental
+    public static method comments(de.splatgames.aether.nodes.syntax.SyntaxTree, de.splatgames.aether.nodes.control.Cancellation): java.util.List<FileDocs$Comment>
+    public static method file(de.splatgames.aether.nodes.syntax.SyntaxTree): @Nullable LibraryDoc
+    public static method fileLines(de.splatgames.aether.nodes.syntax.SyntaxTree): java.util.Set<java.lang.Integer>
+    public static method of(de.splatgames.aether.nodes.syntax.SyntaxNode): @Nullable LibraryDoc
+
+experimental public record de.splatgames.aether.xini.model.library.FileDocs$Comment @ApiStatus.Experimental
+    component doc
+    component lines
+    component tags
+    component target
+    public constructor(LibraryDoc, java.util.List<FileDocs$Line>, java.util.List<LibraryDoc$Tag>, @Nullable de.splatgames.aether.nodes.syntax.SyntaxToken)
+    public method doc(): LibraryDoc
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method lines(): java.util.List<FileDocs$Line>
+    public method tags(): java.util.List<LibraryDoc$Tag>
+    public method target(): @Nullable de.splatgames.aether.nodes.syntax.SyntaxToken
+    public final method toString(): java.lang.String
+
+experimental public record de.splatgames.aether.xini.model.library.FileDocs$Line @ApiStatus.Experimental
+    component text
+    component start
+    component code
+    public constructor(java.lang.String, int, boolean)
+    public method code(): boolean
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method start(): int
+    public method text(): java.lang.String
+    public final method toString(): java.lang.String
+
+experimental public record de.splatgames.aether.xini.model.library.LibraryDoc @ApiStatus.Experimental
+    component markdown
+    component summary
+    component cost
+    component parameters
+    component returns
+    component traps
+    component see
+    component since
+    component authors
+    component examples
+    public constructor(java.lang.String, java.lang.String, @Nullable java.lang.String, java.util.SequencedMap<java.lang.String, java.lang.String>, @Nullable java.lang.String, java.util.SequencedMap<java.lang.String, java.lang.String>, java.util.List<java.lang.String>, @Nullable java.lang.String, java.util.List<LibraryDoc$Author>, java.util.List<LibraryDoc$Example>)
+    public method authors(): java.util.List<LibraryDoc$Author>
+    public method cost(): @Nullable java.lang.String
+    public final method equals(java.lang.Object): boolean
+    public method examples(): java.util.List<LibraryDoc$Example>
+    public static method file(java.lang.String): LibraryDoc
+    public final method hashCode(): int
+    public static method head(java.lang.String, de.splatgames.aether.nodes.source.text.TextRange): java.lang.String
+    public method markdown(): java.lang.String
+    public static method of(java.lang.String, de.splatgames.aether.nodes.source.text.TextRange): LibraryDoc
+    public method parameters(): java.util.SequencedMap<java.lang.String, java.lang.String>
+    public method returns(): @Nullable java.lang.String
+    public method see(): java.util.List<java.lang.String>
+    public method since(): @Nullable java.lang.String
+    public method summary(): java.lang.String
+    public static method tags(java.lang.String): java.util.List<LibraryDoc$Tag>
+    public method toString(): java.lang.String
+    public method traps(): java.util.SequencedMap<java.lang.String, java.lang.String>
+
+experimental public record de.splatgames.aether.xini.model.library.LibraryDoc$Author @ApiStatus.Experimental
+    component name
+    component url
+    public constructor(java.lang.String, @Nullable java.lang.String)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method identity(): java.lang.String
+    public method name(): java.lang.String
+    public static method of(java.lang.String): @Nullable LibraryDoc$Author
+    public static method problem(java.lang.String): @Nullable java.lang.String
+    public final method toString(): java.lang.String
+    public method url(): @Nullable java.lang.String
+
+experimental public record de.splatgames.aether.xini.model.library.LibraryDoc$Example @ApiStatus.Experimental
+    component info
+    component text
+    component range
+    public constructor(java.lang.String, java.lang.String, de.splatgames.aether.nodes.source.text.TextRange)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method info(): java.lang.String
+    public method range(): de.splatgames.aether.nodes.source.text.TextRange
+    public method text(): java.lang.String
+    public final method toString(): java.lang.String
+
+experimental public record de.splatgames.aether.xini.model.library.LibraryDoc$Tag @ApiStatus.Experimental
+    component name
+    component text
+    component range
+    component stray
+    component miss
+    public constructor(java.lang.String, java.lang.String, de.splatgames.aether.nodes.source.text.TextRange, @Nullable de.splatgames.aether.nodes.source.text.TextRange, boolean)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method miss(): boolean
+    public method name(): java.lang.String
+    public method range(): de.splatgames.aether.nodes.source.text.TextRange
+    public method stray(): @Nullable de.splatgames.aether.nodes.source.text.TextRange
+    public method text(): java.lang.String
+    public final method toString(): java.lang.String
+
+experimental public final class de.splatgames.aether.xini.model.library.LibraryModules @ApiStatus.Experimental
+    public static final field SCHEME: java.lang.String = "xini"
+    public static method includable(): java.util.List<java.lang.String>
+    public static method isAlwaysLoaded(java.lang.String): boolean
+    public static method isAvailable(de.splatgames.aether.xini.syntax.LevelDetection): boolean
+    public static method isIncludable(java.lang.String): boolean
+    public static method isIntact(java.lang.String): boolean
+    public static method isLibraryText(de.splatgames.aether.nodes.source.ResourceId, java.lang.String): boolean
+    public static method locate(java.lang.String, int): @Nullable LibraryModules$PartPlace
+    public static method moduleOf(de.splatgames.aether.nodes.source.ResourceId): @Nullable java.lang.String
+    public static method resource(java.lang.String): de.splatgames.aether.nodes.source.ResourceId
+    public static method sha256(java.lang.String): java.lang.String
+    public static method text(java.lang.String): java.lang.String
+
+experimental public record de.splatgames.aether.xini.model.library.LibraryModules$PartPlace @ApiStatus.Experimental
+    component part
+    component offset
+    public constructor(LibraryPart, int)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method offset(): int
+    public method part(): LibraryPart
+    public final method toString(): java.lang.String
+
+experimental public record de.splatgames.aether.xini.model.library.LibraryPart @ApiStatus.Experimental
+    component resource
+    component module
+    component text
+    public constructor(de.splatgames.aether.nodes.source.ResourceId, java.lang.String, java.lang.String)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method module(): java.lang.String
+    public method resource(): de.splatgames.aether.nodes.source.ResourceId
+    public method text(): java.lang.String
+    public method toString(): java.lang.String
+
+experimental public final class de.splatgames.aether.xini.model.library.LibraryTexts @ApiStatus.Experimental
+    public static final field MINORS_PER_MAJOR: int = 10000
+    public static method find(de.splatgames.aether.nodes.source.ResourceId): @Nullable LibraryPart
+    public static method moduleMinor(LibraryPart): int
+    public static method parts(): java.util.List<LibraryPart>
 
 experimental public final class de.splatgames.aether.xini.model.load.IncludeEdgeInfo @ApiStatus.Experimental
     public method detail(): @Nullable java.lang.String
@@ -1145,6 +1356,27 @@ experimental public final class de.splatgames.aether.xini.model.query.XiniModelQ
     public static final field SOURCE_GRAPH: de.splatgames.aether.nodes.pipeline.query.QueryDef<LoadKey, de.splatgames.aether.xini.model.load.XiniSourceGraph>
     public static final field TYPE_RESOLVER: de.splatgames.aether.nodes.pipeline.query.InputDef<FileKey, de.splatgames.aether.xini.model.type.TypeResolver>
 
+experimental public final class de.splatgames.aether.xini.model.secret.MessageMasking @ApiStatus.Experimental
+    public static final field MARKS_KEEP_STARTS: de.splatgames.aether.nodes.pipeline.query.QueryDef<de.splatgames.aether.xini.model.query.LoadKey, java.lang.Boolean>
+    public static final field SHOWN_IN_FULL: de.splatgames.aether.nodes.pipeline.query.InputDef<de.splatgames.aether.xini.model.query.LoadKey, java.lang.Boolean>
+    public static method masks(de.splatgames.aether.nodes.pipeline.query.QueryContext, de.splatgames.aether.xini.model.query.LoadKey): boolean
+
+experimental public final class de.splatgames.aether.xini.model.secret.SecretReports @ApiStatus.Experimental
+    public static method fails(de.splatgames.aether.nodes.diagnostic.DiagnosticList): boolean
+    public static method matchesSecretModifier(de.splatgames.aether.nodes.diagnostic.DiagnosticList): boolean
+    public static method namesModifiers(de.splatgames.aether.xini.model.load.XiniSourceGraph, de.splatgames.aether.nodes.diagnostic.DiagnosticList, de.splatgames.aether.nodes.control.Cancellation): boolean
+    public static method summarise(de.splatgames.aether.xini.model.load.XiniSourceGraph, de.splatgames.aether.nodes.diagnostic.DiagnosticList, de.splatgames.aether.nodes.control.Cancellation): boolean
+    public static method summary(de.splatgames.aether.nodes.diagnostic.Diagnostic, de.splatgames.aether.nodes.diagnostic.code.DiagnosticCode): de.splatgames.aether.nodes.diagnostic.Diagnostic
+    public static method summary(de.splatgames.aether.nodes.diagnostic.Diagnostic, de.splatgames.aether.nodes.diagnostic.code.DiagnosticCode, boolean): de.splatgames.aether.nodes.diagnostic.Diagnostic
+    public static method writtenSecret(de.splatgames.aether.xini.model.load.XiniSourceGraph, de.splatgames.aether.nodes.diagnostic.DiagnosticList, de.splatgames.aether.nodes.control.Cancellation): boolean
+
+internal public final class de.splatgames.aether.xini.model.secret.SecretSummaries @ApiStatus.Internal @Deprecated
+    public static method fails(de.splatgames.aether.nodes.diagnostic.DiagnosticList): boolean
+    public static method matchesSecretModifier(de.splatgames.aether.nodes.diagnostic.DiagnosticList): boolean
+    public static method summarise(de.splatgames.aether.xini.model.load.XiniSourceGraph, de.splatgames.aether.nodes.diagnostic.DiagnosticList, de.splatgames.aether.nodes.control.Cancellation): boolean
+    public static method summary(de.splatgames.aether.nodes.diagnostic.Diagnostic, de.splatgames.aether.nodes.diagnostic.code.DiagnosticCode): de.splatgames.aether.nodes.diagnostic.Diagnostic
+    public static method writtenSecret(de.splatgames.aether.xini.model.load.XiniSourceGraph, de.splatgames.aether.nodes.diagnostic.DiagnosticList, de.splatgames.aether.nodes.control.Cancellation): boolean
+
 experimental public final class de.splatgames.aether.xini.model.source.ContentHash @ApiStatus.Experimental
     public static final field LENGTH: int = 32
     public method equals(@Nullable java.lang.Object): boolean
@@ -1545,6 +1777,9 @@ experimental public final class de.splatgames.aether.xini.model.value.LiteralSty
     public method toString(): java.lang.String
     public method unit(): @Nullable java.lang.String
 
+internal public static final class de.splatgames.aether.xini.model.value.LiteralStyle$Builder @ApiStatus.Internal @Deprecated
+    public method build(): LiteralStyle @ApiStatus.Internal
+
 experimental public enum de.splatgames.aether.xini.model.value.LiteralStyle$Form @ApiStatus.Experimental
     constant TEXT
     constant BOOLEAN
@@ -1577,6 +1812,18 @@ stable public final class de.splatgames.aether.xini.model.value.ScriptText
     public static method of(java.lang.String, java.lang.String, int, int): ScriptText
     public method source(): java.lang.String
     public method toString(): java.lang.String
+
+internal public final class de.splatgames.aether.xini.model.value.SecretPayloads @ApiStatus.Internal @Deprecated
+    public static method convert(XiniValue, de.splatgames.aether.xini.model.type.XiniType): XiniConversion$Outcome
+    public static method convertLenient(XiniValue, de.splatgames.aether.xini.model.type.XiniType): XiniConversion$Outcome
+    public static method reveal(XiniValue$Secret): XiniValue
+    public static method unmask(@Nullable XiniValue): @Nullable XiniValue
+
+experimental public final class de.splatgames.aether.xini.model.value.SecretValues @ApiStatus.Experimental
+    public static method convert(XiniValue, de.splatgames.aether.xini.model.type.XiniType): XiniConversion$Outcome
+    public static method convertLenient(XiniValue, de.splatgames.aether.xini.model.type.XiniType): XiniConversion$Outcome
+    public static method reveal(XiniValue$Secret): XiniValue
+    public static method unmask(@Nullable XiniValue): @Nullable XiniValue
 
 experimental public final class de.splatgames.aether.xini.model.value.StringLiterals @ApiStatus.Experimental
     public static final field MAX_PROBLEMS: int = 8

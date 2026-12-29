@@ -651,6 +651,8 @@ stable public abstract class de.splatgames.aether.xini.exception.XiniException e
 
 stable public final class de.splatgames.aether.xini.exception.XiniExportException extends XiniException
 
+internal public final class de.splatgames.aether.xini.exception.XiniInternalException extends XiniException @ApiStatus.Internal @Deprecated
+
 stable public final class de.splatgames.aether.xini.exception.XiniLoadException extends XiniException
     public method copy(): XiniLoadException @ApiStatus.Internal @Deprecated
     public method result(): de.splatgames.aether.xini.load.XiniLoadResult
@@ -702,8 +704,10 @@ experimental public final class de.splatgames.aether.xini.host.XiniHost @ApiStat
     public static method render(java.util.List<de.splatgames.aether.xini.XiniDiagnostic>, de.splatgames.aether.nodes.diagnostic.render.DiagnosticRenderer): java.lang.String
 
 experimental public final class de.splatgames.aether.xini.host.XiniHostOptions @ApiStatus.Experimental
-    public method cancellation(): de.splatgames.aether.nodes.control.Cancellation
-    public method cancellation(de.splatgames.aether.nodes.control.Cancellation): XiniHostOptions
+    public method cancelWhen(de.splatgames.aether.xini.model.XiniCancellation): XiniHostOptions
+    public method cancellation(): de.splatgames.aether.nodes.control.Cancellation @Deprecated
+    public method cancellation(de.splatgames.aether.nodes.control.Cancellation): XiniHostOptions @Deprecated
+    public method cancelledWhen(): de.splatgames.aether.xini.model.XiniCancellation
     public method live(java.util.function.Function<java.util.List<de.splatgames.aether.xini.model.type.QuantityTypes>, java.util.Map<de.splatgames.aether.xini.model.path.XiniPath, de.splatgames.aether.xini.model.value.XiniValue>>, java.util.Collection<de.splatgames.aether.xini.model.path.XiniPath>): XiniHostOptions
     public method liveRemovals(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
     public method liveValues(): @Nullable java.util.function.Function<java.util.List<de.splatgames.aether.xini.model.type.QuantityTypes>, java.util.Map<de.splatgames.aether.xini.model.path.XiniPath, de.splatgames.aether.xini.model.value.XiniValue>>
@@ -764,6 +768,20 @@ stable public final class de.splatgames.aether.xini.live.XiniReloadResult
     public method render(): java.lang.String
     public method render(de.splatgames.aether.xini.read.XiniRender): java.lang.String
     public method toString(): java.lang.String
+
+internal public record de.splatgames.aether.xini.live.XiniReloadResult$Outcome @ApiStatus.Internal @Deprecated
+    component changed
+    component changedPaths
+    component discarded
+    component dropped
+    public constructor(boolean, java.util.List<de.splatgames.aether.xini.model.path.XiniPath>, java.util.List<de.splatgames.aether.xini.model.path.XiniPath>, java.util.List<de.splatgames.aether.xini.model.path.XiniPath>) @ApiStatus.Internal
+    public method changed(): boolean
+    public method changedPaths(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
+    public method discarded(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
+    public method dropped(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public final method toString(): java.lang.String
 
 stable public interface de.splatgames.aether.xini.live.XiniSnapshot extends de.splatgames.aether.xini.XiniSection @ApiStatus.NonExtendable
     public method export(de.splatgames.aether.xini.store.export.XiniExport): java.lang.String

@@ -461,7 +461,7 @@ final class TypeConformer {
             return Conformance.conforming(decimal);
         }
         if ((value instanceof XiniValue.Int || value instanceof XiniValue.Real) && value.isAdaptable()) {
-            final XiniConversion.Outcome converted = SecretPayloads.convert(value, expected);
+            final XiniConversion.Outcome converted = SecretValues.convert(value, expected);
             if (converted instanceof final XiniConversion.Converted success
                     && success.value() instanceof final BigDecimal number) {
                 return Conformance.conforming(new XiniValue.Decimal(number, value.sourceText()));
@@ -497,7 +497,7 @@ final class TypeConformer {
             return real.type().equals(expected) ? Conformance.conforming(real) : mismatch(value, expected);
         }
         if ((value instanceof XiniValue.Int || value instanceof XiniValue.Real) && value.isAdaptable()) {
-            final XiniConversion.Outcome converted = SecretPayloads.convert(value, expected);
+            final XiniConversion.Outcome converted = SecretValues.convert(value, expected);
             if (converted instanceof final XiniConversion.Converted success
                     && success.value() instanceof Number number) {
                 return Conformance.conforming(new XiniValue.Real(number.doubleValue(), expected, false,

@@ -38,7 +38,7 @@ import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.source.XiniFileImage;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.type.XiniValueKind;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniQuantity;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.store.diagnostic.XiniWriteCodes;
@@ -272,7 +272,7 @@ public final class QuantityWrites {
      */
     @NotNull
     private static XiniValue revealed(@NotNull final XiniValue value) {
-        return SecretPayloads.unmask(value);
+        return SecretValues.unmask(value);
     }
 
     /**

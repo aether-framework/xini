@@ -22,7 +22,7 @@ import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.script.name.NearNames;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
-import de.splatgames.aether.xini.script.name.ScriptModuleNames;
+import de.splatgames.aether.xini.script.name.ReservedModules;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.name.internal.NameAccess;
@@ -100,7 +100,7 @@ final class ExternTyping {
             return false;
         }
         final String module = ScriptIdentifiers.normalize(qualifier.getFirst().text());
-        return ScriptModuleNames.isReserved(module) && (names.size() > 1
+        return ReservedModules.isReserved(module) && (names.size() > 1
                 || !(this.environment.scopes().resolve(this.environment.file(), module, XiniNamespace.TYPE)
                         .resolution() instanceof Resolution.Found<XiniSymbol>));
     }

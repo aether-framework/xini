@@ -22,7 +22,7 @@ import de.splatgames.aether.xini.bind.XiniDecodeException;
 import de.splatgames.aether.xini.bind.XiniNode;
 import de.splatgames.aether.xini.bind.XiniNodeWriter;
 import de.splatgames.aether.xini.exception.XiniBindException;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.read.XiniRender;
 import de.splatgames.aether.xini.read.XiniResult;
@@ -54,7 +54,7 @@ class BindSecretTest {
         assertAll(
                 () -> assertThat(typed.password()).isEqualTo(marker),
                 () -> assertThat(untyped.password()).isInstanceOf(XiniValue.Secret.class),
-                () -> assertThat(SecretPayloads.reveal((XiniValue.Secret) untyped.password()).text()).isEqualTo(marker),
+                () -> assertThat(SecretValues.reveal((XiniValue.Secret) untyped.password()).text()).isEqualTo(marker),
                 () -> assertThat(untyped.password().toString()).doesNotContain(marker));
     }
 

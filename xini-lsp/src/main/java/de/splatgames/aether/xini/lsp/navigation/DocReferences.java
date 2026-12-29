@@ -41,7 +41,7 @@ import de.splatgames.aether.xini.script.name.ConfigurationTarget;
 import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.ScriptItems;
-import de.splatgames.aether.xini.script.name.ScriptModuleNames;
+import de.splatgames.aether.xini.script.name.ReservedModules;
 import de.splatgames.aether.xini.script.name.ScriptScopes;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
@@ -741,7 +741,7 @@ final class DocReferences {
      */
     @Nullable
     private Site exported(@NotNull final String module, @NotNull final String name, @NotNull final Span span) {
-        if (ScriptModuleNames.isPrelude(module)) {
+        if (ReservedModules.isPrelude(module)) {
             final BuiltinDeclaration type = CheckType.isBuiltInName(name)
                     ? BuiltinSignatures.standard().typeDeclaration(name) : null;
             return type == null ? this.value(name, span) : new Site.BuiltInType(type, false, span, this.file);

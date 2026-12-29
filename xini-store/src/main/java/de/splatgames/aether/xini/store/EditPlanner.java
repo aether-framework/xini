@@ -55,7 +55,7 @@ import de.splatgames.aether.xini.model.type.QuantityDeclaration;
 import de.splatgames.aether.xini.model.type.TypeResolver;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.type.XiniValueKind;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniConversion;
 import de.splatgames.aether.xini.model.value.XiniQuantity;
 import de.splatgames.aether.xini.model.value.XiniValue;
@@ -516,7 +516,7 @@ public final class EditPlanner {
             if (!hasCompatibleKind(revealed, expected)) {
                 return this.typeRefusal(path, expected, revealed, declaration.valueSpan(), declaration.keySpan());
             }
-            final XiniConversion.Outcome conversion = SecretPayloads.convert(revealed, expected);
+            final XiniConversion.Outcome conversion = SecretValues.convert(revealed, expected);
             if (!(conversion instanceof final XiniConversion.Converted converted)) {
                 return this.typeRefusal(path, expected, revealed, declaration.valueSpan(), declaration.keySpan());
             }
@@ -736,7 +736,7 @@ public final class EditPlanner {
             if (!hasCompatibleKind(revealed, expected)) {
                 return this.typeRefusal(path, expected, revealed, declaration.valueSpan(), declaration.keySpan());
             }
-            final XiniConversion.Outcome conversion = SecretPayloads.convert(revealed, expected);
+            final XiniConversion.Outcome conversion = SecretValues.convert(revealed, expected);
             if (!(conversion instanceof final XiniConversion.Converted converted)) {
                 return this.typeRefusal(path, expected, revealed, declaration.valueSpan(), declaration.keySpan());
             }

@@ -26,7 +26,7 @@ import de.splatgames.aether.xini.model.type.QuantityDeclaration;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.ScriptItems;
-import de.splatgames.aether.xini.script.name.ScriptModuleNames;
+import de.splatgames.aether.xini.script.name.ReservedModules;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.BuiltinSignature;
 import de.splatgames.aether.xini.script.type.BuiltinSignatures;
@@ -82,7 +82,7 @@ final class PathItems {
             if (!caret.constant() && !caret.place().isWritten()) {
                 MemberItems.keys(caret, items, module, XiniPath.root(), own);
             }
-        } else if (path.equals(ScriptModuleNames.PRELUDE)) {
+        } else if (path.equals(ReservedModules.PRELUDE)) {
             for (final BuiltinSignature function : BuiltinSignatures.standard().functions(caret.minor())) {
                 DeclaredItems.builtIn(caret, items, function, function.name());
             }

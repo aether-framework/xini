@@ -17,7 +17,7 @@ package de.splatgames.aether.xini.runtime.compile;
 
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.type.XiniValueKind;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniConversion;
 import de.splatgames.aether.xini.model.value.XiniQuantity;
 import de.splatgames.aether.xini.model.value.XiniValue;
@@ -246,7 +246,7 @@ final class BoundCall implements HostCall {
         final XiniValue source = argument instanceof final XiniValue.Quantity quantity
                 && (type.kind() == XiniValueKind.INTEGER || type.equals(XiniType.DOUBLE))
                 ? XiniValue.of(quantity.value().toBigInteger()) : argument;
-        if (SecretPayloads.convert(source, type) instanceof final XiniConversion.Converted converted) {
+        if (SecretValues.convert(source, type) instanceof final XiniConversion.Converted converted) {
             return converted.value();
         }
         throw new IllegalArgumentException("argument " + index + " does not convert to " + type.name());

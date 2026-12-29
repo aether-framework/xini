@@ -20,7 +20,7 @@ import de.splatgames.aether.xini.call.XiniFunction;
 import de.splatgames.aether.xini.exception.XiniScriptFailedException;
 import de.splatgames.aether.xini.load.XiniSource;
 import de.splatgames.aether.xini.model.header.ScriptMode;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.runtime.ScriptFailure;
 import org.jetbrains.annotations.NotNull;
@@ -66,7 +66,7 @@ class FunctionSecretTest {
         assertThat(reveal.call(String.class, 1L)).isEqualTo(secret);
         final XiniValue shown = reveal.call(1L);
         assertThat(shown).isInstanceOf(XiniValue.Secret.class);
-        assertThat(SecretPayloads.reveal((XiniValue.Secret) shown)).isEqualTo(XiniValue.of(secret));
+        assertThat(SecretValues.reveal((XiniValue.Secret) shown)).isEqualTo(XiniValue.of(secret));
         assertThat(String.valueOf(shown)).doesNotContain(secret);
         final XiniCallResult result = reveal.tryCall(1L);
         assertThat(result.valueOrThrow()).isInstanceOf(XiniValue.Secret.class);
@@ -88,7 +88,7 @@ class FunctionSecretTest {
         assertThat(thrown.code()).isEqualTo("XINI3025");
         assertThat(thrown.failure().kind()).isEqualTo(ScriptFailure.Kind.RETURNED_ERROR);
         assertThat(thrown.failure().errorValue()).isInstanceOf(XiniValue.Secret.class);
-        assertThat(SecretPayloads.unmask(thrown.failure().errorValue())).isEqualTo(XiniValue.of(secret));
+        assertThat(SecretValues.unmask(thrown.failure().errorValue())).isEqualTo(XiniValue.of(secret));
         final XiniScriptFailedException typed = assertThatExceptionOfType(XiniScriptFailedException.class)
                 .isThrownBy(() -> guard.call(Long.class, -1L)).actual();
         final XiniCallResult result = guard.tryCall(-1L);

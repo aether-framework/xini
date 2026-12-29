@@ -1255,37 +1255,47 @@ public enum XiniKind implements KindDeclaration {
     /**
      * Marks the number sign that begins a library attribute.
      *
+     * <p>Experimental: library files are new, and the form of their tree may change in a minor release.
+     *
      * @since 0.2.0
      */
-    @ApiStatus.Internal
+    @ApiStatus.Experimental
     HASH(KindSpec.token().withDisplay("`#`")),
     /**
      * Marks one library attribute of the form {@code #[name]}.
      *
+     * <p>Experimental: library files are new, and the form of their tree may change in a minor release.
+     *
      * @since 0.2.0
      */
-    @ApiStatus.Internal
+    @ApiStatus.Experimental
     LIBRARY_ATTRIBUTE(KindSpec.node()),
     /**
      * Marks one list of declared type parameters.
      *
+     * <p>Experimental: library files are new, and the form of their tree may change in a minor release.
+     *
      * @since 0.2.0
      */
-    @ApiStatus.Internal
+    @ApiStatus.Experimental
     TYPE_PARAM_LIST(KindSpec.node()),
     /**
      * Marks one declared type parameter with its optional bound.
      *
+     * <p>Experimental: library files are new, and the form of their tree may change in a minor release.
+     *
      * @since 0.2.0
      */
-    @ApiStatus.Internal
+    @ApiStatus.Experimental
     TYPE_PARAM(KindSpec.node()),
     /**
      * Marks one {@code where} clause behind a function head.
      *
+     * <p>Experimental: library files are new, and the form of their tree may change in a minor release.
+     *
      * @since 0.2.0
      */
-    @ApiStatus.Internal
+    @ApiStatus.Experimental
     WHERE_CLAUSE(KindSpec.node());
 
     /**

@@ -56,6 +56,14 @@ import java.util.Objects;
  * options of a XINI-level document has no effect on its syntax. The tree and text stay in the document layer;
  * resolved snapshots contain neither. Instances are immutable and thread-safe.
  *
+ * <h2>An advanced API built on Aether Nodes</h2>
+ * A document is the syntax layer of XINI, and it speaks the types of the framework it is built on: its source unit,
+ * syntax tree and diagnostic list are framework types, an operation takes a framework cancellation token, and a
+ * cancelled operation throws the framework's cancellation exception. It is meant for tools such as formatters, editors
+ * and analysers that work with the framework anyway. It is experimental and may change in a minor release. An
+ * application that loads and reads configuration uses the facade {@code de.splatgames.aether.xini.Xini} instead, which
+ * states no framework type.
+ *
  * <h2>Usage</h2>
  * <!-- @formatter:off -->
  * {@snippet lang=java id=parseDocument :
@@ -313,8 +321,8 @@ public final class XiniDocument {
     /**
      * Returns an edited copy reparsed with the retained source and language choices, without cancellation.
      *
-     * <p>Behaves like {@link #withText(String, Cancellation)} with a token that is never cancelled, so an application
-     * can edit a document without naming a framework type.
+     * <p>Behaves like {@link #withText(String, Cancellation)} with {@link Cancellation#NONE}, for a caller that never
+     * cancels an edit.
      *
      * @param text complete edited decoded text
      * @return a new immutable edited document

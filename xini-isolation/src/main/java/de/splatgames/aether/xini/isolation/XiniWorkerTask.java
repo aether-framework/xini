@@ -286,7 +286,8 @@ public class XiniWorkerTask implements IsolatedTask<WorkerRequest, WorkerRespons
             loader = Xini.loader()
                     .scripts(this.policy)
                     .executor(capture)
-                    .host(XiniHostOptions.none().cancellation(context.cancellation()).settings(request.settings())
+                    .host(XiniHostOptions.none().cancelWhen(context.cancellation()::isCancelled)
+                            .settings(request.settings())
                             .live(types -> request.resolveChanges(QuantityCatalog.of(types), context.cancellation()),
                                     request.removed()))
                     .build();

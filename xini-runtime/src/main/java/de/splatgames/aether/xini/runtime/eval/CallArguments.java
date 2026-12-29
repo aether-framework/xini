@@ -18,7 +18,7 @@ package de.splatgames.aether.xini.runtime.eval;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.type.XiniValueKind;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniConversion;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.script.type.CheckType;
@@ -119,7 +119,7 @@ final class CallArguments {
             return value;
         }
         if (isNumber(value.kind()) && isNumber(target.kind())) {
-            return SecretPayloads.convert(value, target) instanceof XiniConversion.Converted(final Object carrier)
+            return SecretValues.convert(value, target) instanceof XiniConversion.Converted(final Object carrier)
                     ? number(carrier, target) : null;
         }
         final XiniValue known = done.get(value);

@@ -1965,7 +1965,7 @@ public sealed interface XiniValue
         }
 
         /**
-         * Returns the real payload within the value package; other modules go through {@link SecretPayloads}.
+         * Returns the real payload within the value package; other modules go through {@link SecretValues}.
          *
          * @return the non-secret payload
          */

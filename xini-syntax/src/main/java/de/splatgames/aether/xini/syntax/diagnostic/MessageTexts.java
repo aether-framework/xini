@@ -25,10 +25,13 @@ import java.util.Objects;
 /**
  * Prepares texts of a file for the message of a diagnostic.
  *
+ * <p>Experimental: the modules of XINI share this type, which is why it is public. It is not meant for applications
+ * and may change in a minor release.
+ *
  * @author Erik Pförtner
  * @since 0.2.0
  */
-@ApiStatus.Internal
+@ApiStatus.Experimental
 public final class MessageTexts {
 
     /**

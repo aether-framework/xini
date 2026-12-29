@@ -444,6 +444,11 @@ experimental public enum de.splatgames.aether.xini.script.check.BodyKind @ApiSta
     public static method valueOf(java.lang.String): BodyKind
     public static method values(): BodyKind[]
 
+experimental public final class de.splatgames.aether.xini.script.check.CaretRecorder @ApiStatus.Experimental
+    public constructor(de.splatgames.aether.nodes.source.Span, @Nullable de.splatgames.aether.nodes.source.Span, @Nullable de.splatgames.aether.nodes.source.Span, @Nullable de.splatgames.aether.nodes.source.Span, int)
+    public method before(@Nullable de.splatgames.aether.xini.script.name.ConfigurationTarget): void
+    public method result(): CaretTypes
+
 experimental public record de.splatgames.aether.xini.script.check.CaretTypes @ApiStatus.Experimental
     component receiver
     component section
@@ -640,6 +645,14 @@ experimental public final class de.splatgames.aether.xini.script.check.TypeCheck
     public static method mark(de.splatgames.aether.nodes.syntax.SyntaxNode): de.splatgames.aether.nodes.source.Span
     public static method spansLines(de.splatgames.aether.nodes.syntax.SyntaxNode): boolean
     public static method spansLines(java.lang.String): boolean
+
+experimental public final class de.splatgames.aether.xini.script.diagnostic.ArgumentReports @ApiStatus.Experimental
+    public static method wrongCount(de.splatgames.aether.nodes.source.Span, java.lang.String, int, int): de.splatgames.aether.nodes.diagnostic.Diagnostic
+
+experimental public final class de.splatgames.aether.xini.script.diagnostic.PreludeReports @ApiStatus.Experimental
+    public static method checkFunctionHelp(java.lang.String): java.lang.String
+    public static method checkFunctionHidden(de.splatgames.aether.nodes.source.Span, java.lang.String, java.lang.String): de.splatgames.aether.nodes.diagnostic.Diagnostic$Builder
+    public static method needsVersion(de.splatgames.aether.nodes.source.Span, java.lang.String, int, int): de.splatgames.aether.nodes.diagnostic.Diagnostic$Builder
 
 stable public enum de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes implements de.splatgames.aether.nodes.diagnostic.code.CodeDeclaration
     constant NAME_NOT_FOUND
@@ -1822,6 +1835,34 @@ experimental public record de.splatgames.aether.xini.script.name.KeyDefinition @
     public method path(): de.splatgames.aether.xini.model.path.XiniPath
     public final method toString(): java.lang.String
 
+experimental public final class de.splatgames.aether.xini.script.name.ModuleHints @ApiStatus.Experimental
+    public static final field MODULE: java.lang.String = "a module"
+    public static final field ORIGIN: java.lang.String = "a module name comes from the `#module` line of an included file"
+    public static final field TYPE_OR_MODULE: java.lang.String = "a type or module"
+    public static method importOf(ScriptScopes, de.splatgames.aether.nodes.source.ResourceId, de.splatgames.aether.nodes.source.Span, ModuleHints$Need, java.util.function.Supplier<java.util.List<UseSite>>, java.util.function.Supplier<java.util.List<java.lang.String>>): @Nullable Repair
+    public static method moduleRepair(de.splatgames.aether.nodes.source.Span, java.util.List<java.lang.String>): Repair
+    public static method modules(ScriptScopes, de.splatgames.aether.nodes.source.ResourceId, java.lang.String, ModuleHints$Need): java.util.List<java.lang.String>
+
+experimental public record de.splatgames.aether.xini.script.name.ModuleHints$Need
+    component name
+    component namespace
+    component fits
+    public constructor(java.lang.String, @Nullable XiniNamespace, java.util.function.Predicate<XiniSymbol$Item>)
+    public final method equals(java.lang.Object): boolean
+    public method fits(): java.util.function.Predicate<XiniSymbol$Item>
+    public final method hashCode(): int
+    public method name(): java.lang.String
+    public method namespace(): @Nullable XiniNamespace
+    public final method toString(): java.lang.String
+
+experimental public final class de.splatgames.aether.xini.script.name.NearNames @ApiStatus.Experimental
+    public static final field MAX_CANDIDATES: int = 256
+    public static method closest(de.splatgames.aether.nodes.source.Span, java.lang.String, java.lang.Iterable<java.lang.String>): @Nullable Repair
+    public static method closest(java.lang.String, java.lang.Iterable<java.lang.String>): @Nullable java.lang.String
+    public static method nearest(java.lang.String, java.lang.Iterable<java.lang.String>): java.util.List<java.lang.String>
+    public static method question(java.lang.String): java.lang.String
+    public static method repair(de.splatgames.aether.nodes.source.Span, java.util.List<java.lang.String>): @Nullable Repair
+
 experimental public final class de.splatgames.aether.xini.script.name.ReadSet @ApiStatus.Experimental
     public method at(de.splatgames.aether.nodes.source.Span): @Nullable ConfigurationTarget
     public method equals(@Nullable java.lang.Object): boolean
@@ -1846,6 +1887,25 @@ experimental public record de.splatgames.aether.xini.script.name.ReadSite @ApiSt
     public method target(): ConfigurationTarget
     public final method toString(): java.lang.String
 
+experimental public record de.splatgames.aether.xini.script.name.Repair @ApiStatus.Experimental
+    component help
+    component fixes
+    public constructor(java.lang.String)
+    public constructor(@Nullable java.lang.String, de.splatgames.aether.nodes.diagnostic.suggest.Suggestion)
+    public constructor(@Nullable java.lang.String, java.util.List<de.splatgames.aether.nodes.diagnostic.suggest.Suggestion>)
+    public method addTo(de.splatgames.aether.nodes.diagnostic.Diagnostic$Builder): void
+    public final method equals(java.lang.Object): boolean
+    public method fixes(): java.util.List<de.splatgames.aether.nodes.diagnostic.suggest.Suggestion>
+    public final method hashCode(): int
+    public method help(): @Nullable java.lang.String
+    public static method of(@Nullable java.lang.String, @Nullable de.splatgames.aether.nodes.diagnostic.suggest.Suggestion): @Nullable Repair
+    public final method toString(): java.lang.String
+
+experimental public final class de.splatgames.aether.xini.script.name.ReservedModules @ApiStatus.Experimental
+    public static final field PRELUDE: java.lang.String = "xini.prelude"
+    public static method isPrelude(java.lang.CharSequence): boolean
+    public static method isReserved(java.lang.CharSequence): boolean
+
 experimental public final class de.splatgames.aether.xini.script.name.ScriptIdentifiers
     public static method isIdentifier(java.lang.CharSequence): boolean
     public static method isNormalized(java.lang.CharSequence): boolean
@@ -1868,6 +1928,16 @@ experimental public final class de.splatgames.aether.xini.script.name.ScriptItem
     public method size(): int
     public method toString(): java.lang.String
     public method uses(): java.util.List<ScriptItems$UseItem>
+
+experimental public record de.splatgames.aether.xini.script.name.ScriptItems$Allowance @ApiStatus.Experimental
+    component lint
+    component span
+    public constructor(java.lang.String, de.splatgames.aether.nodes.source.Span)
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method lint(): java.lang.String
+    public method span(): de.splatgames.aether.nodes.source.Span
+    public final method toString(): java.lang.String
 
 experimental public record de.splatgames.aether.xini.script.name.ScriptItems$Declaration @ApiStatus.Experimental
     component symbol
@@ -1951,6 +2021,9 @@ experimental public record de.splatgames.aether.xini.script.name.ScriptItems$Use
     public method span(): de.splatgames.aether.nodes.source.Span
     public final method toString(): java.lang.String
 
+internal public final class de.splatgames.aether.xini.script.name.ScriptModuleNames @ApiStatus.Internal @Deprecated
+    public static method isReserved(java.lang.CharSequence): boolean
+
 experimental public final class de.splatgames.aether.xini.script.name.ScriptScopes @ApiStatus.Experimental
     public static final field MAX_SUGGESTION_CANDIDATES: int = 256 @ApiStatus.Internal @Deprecated
     public method analysedFiles(): java.util.List<de.splatgames.aether.nodes.source.ResourceId>
@@ -1981,6 +2054,19 @@ experimental public record de.splatgames.aether.xini.script.name.ScriptScopes$Lo
     public method hashCode(): int
     public method item(): @Nullable XiniSymbol$Item
     public method resolution(): de.splatgames.aether.nodes.analysis.Resolution<XiniSymbol>
+    public final method toString(): java.lang.String
+
+experimental public record de.splatgames.aether.xini.script.name.UseSite @ApiStatus.Experimental
+    component offset
+    component before
+    component after
+    public constructor(int, java.lang.String, java.lang.String)
+    public method add(de.splatgames.aether.nodes.source.SourceId, java.lang.String, boolean): de.splatgames.aether.nodes.diagnostic.suggest.Suggestion
+    public method after(): java.lang.String
+    public method before(): java.lang.String
+    public final method equals(java.lang.Object): boolean
+    public final method hashCode(): int
+    public method offset(): int
     public final method toString(): java.lang.String
 
 experimental public record de.splatgames.aether.xini.script.name.WriteSite @ApiStatus.Experimental
@@ -2423,6 +2509,24 @@ experimental public enum de.splatgames.aether.xini.script.type.KeyFacts$Form @Ap
     constant MUT_FUNCTION
     public static method valueOf(java.lang.String): KeyFacts$Form
     public static method values(): KeyFacts$Form[]
+
+experimental public final class de.splatgames.aether.xini.script.type.PreludeNames @ApiStatus.Experimental
+    public static final field ABSENT: int = -1
+    public static final field MISSING_CATCH_ALL: java.lang.String = "missing-catch-all"
+    public static final field RANKED_SINCE: int = 1
+    public static final field SCOPE: java.lang.String = "module `xini.prelude`"
+    public static final field SHADOWED_CHECK: java.lang.String = "shadowed-check"
+    public static method isCheckFunction(java.lang.String): boolean
+    public static method isHidden(de.splatgames.aether.xini.script.name.ScriptScopes, de.splatgames.aether.nodes.source.ResourceId, java.lang.String): boolean
+    public static method isNonExhaustive(java.lang.String): boolean
+    public static method isVisible(java.lang.String, int): boolean
+    public static method minorOf(java.lang.String): int
+    public static method namespaceOf(java.lang.String): de.splatgames.aether.xini.script.name.XiniNamespace
+    public static method path(java.lang.String): java.lang.String
+    public static method pathMinor(java.lang.String): int
+    public static method typeBeforeModule(de.splatgames.aether.xini.script.name.ScriptScopes, de.splatgames.aether.nodes.source.ResourceId, java.lang.String, @Nullable de.splatgames.aether.xini.model.header.ModuleName): @Nullable java.lang.String
+    public static method typeOf(de.splatgames.aether.xini.script.name.ScriptScopes, de.splatgames.aether.nodes.source.ResourceId, java.lang.String): @Nullable java.lang.String
+    public static method values(int): java.util.List<java.lang.String>
 
 experimental public sealed interface de.splatgames.aether.xini.script.type.SignatureType permits SignatureType$Fixed, SignatureType$Variable, SignatureType$Applied @ApiStatus.Experimental
     public method instantiate(java.util.Map<java.lang.String, CheckType>): CheckType

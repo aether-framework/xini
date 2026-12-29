@@ -17,10 +17,13 @@
 /**
  * Checks the doc comments of a load: links, tags, examples, limits, secrets and missing file docs.
  *
+ * <p>Experimental: the modules of XINI share this package, which is why it is public. It is not meant for
+ * applications and may change in a minor release.
+ *
  * @author Erik Pförtner
  * @since 0.2.0
  */
-@ApiStatus.Internal
+@ApiStatus.Experimental
 package de.splatgames.aether.xini.model.doc;
 
 import org.jetbrains.annotations.ApiStatus;

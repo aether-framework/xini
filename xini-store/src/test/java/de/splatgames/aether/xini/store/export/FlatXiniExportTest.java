@@ -20,7 +20,7 @@ import de.splatgames.aether.xini.model.entry.ResolvedEntry;
 import de.splatgames.aether.xini.model.XiniResolvedSnapshot;
 import de.splatgames.aether.xini.model.header.ScriptMode;
 import de.splatgames.aether.xini.model.modifier.XiniModifier;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
@@ -331,7 +331,7 @@ class FlatXiniExportTest {
     @NotNull
     private static XiniValue unwrap(@org.jetbrains.annotations.Nullable final XiniValue value) {
         java.util.Objects.requireNonNull(value, "value");
-        return SecretPayloads.unmask(value);
+        return SecretValues.unmask(value);
     }
 
     @Test

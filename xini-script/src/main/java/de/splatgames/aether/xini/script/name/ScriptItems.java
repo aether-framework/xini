@@ -593,7 +593,7 @@ public final class ScriptItems {
      * @author Erik Pförtner
      * @since 0.2.0
      */
-    @ApiStatus.Internal
+    @ApiStatus.Experimental
     public record Allowance(@NotNull String lint, @NotNull Span span) {
         /**
          * Validates the components.

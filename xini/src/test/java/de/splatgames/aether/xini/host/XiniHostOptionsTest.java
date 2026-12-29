@@ -28,6 +28,7 @@ import de.splatgames.aether.xini.exception.XiniException;
 import de.splatgames.aether.xini.edit.XiniEditResult;
 import de.splatgames.aether.xini.load.XiniLoadResult;
 import de.splatgames.aether.xini.load.XiniLoader;
+import de.splatgames.aether.xini.model.XiniCancellation;
 import de.splatgames.aether.xini.load.XiniMemoryFiles;
 import de.splatgames.aether.xini.load.XiniSource;
 import de.splatgames.aether.xini.exception.XiniWriteException;
@@ -145,7 +146,7 @@ class XiniHostOptionsTest {
                 .host(XiniHostOptions.none())
                 .build();
         final XiniLoader replacedCancellation = Xini.loader()
-                .host(XiniHostOptions.none().cancellation(() -> true))
+                .host(XiniHostOptions.none().cancelWhen(() -> true))
                 .host(XiniHostOptions.none())
                 .build();
 
@@ -158,7 +159,7 @@ class XiniHostOptionsTest {
     @Test
     @DisplayName("a cancelled token ends a load as cancelled")
     void cancelledTokenEndsLoad() {
-        final XiniLoader loader = Xini.loader().host(XiniHostOptions.none().cancellation(() -> true)).build();
+        final XiniLoader loader = Xini.loader().host(XiniHostOptions.none().cancelWhen(() -> true)).build();
 
         assertAll(
                 () -> assertThrows(XiniCancelledException.class,
@@ -168,6 +169,7 @@ class XiniHostOptionsTest {
     }
 
     @Test
+    @SuppressWarnings("removal")
     @DisplayName("a cancelled load throws a facade exception that keeps the host's signal as its cause")
     void cancelledLoadThrowsFacadeException() {
         final CancelledException signal = new CancelledException("stopped by the host", false) {
@@ -198,10 +200,29 @@ class XiniHostOptionsTest {
     }
 
     @Test
+    @SuppressWarnings("removal")
+    @DisplayName("the framework token and the token of XINI convert into each other and keep their identity")
+    void tokensKeepTheirIdentity() {
+        final XiniCancellation own = () -> false;
+        final Cancellation framework = () -> false;
+
+        assertAll(
+                () -> assertThat(XiniHostOptions.none().cancelWhen(own).cancelledWhen()).isSameAs(own),
+                () -> assertThat(XiniHostOptions.none().cancellation(framework).cancellation()).isSameAs(framework),
+                () -> assertThat(XiniHostOptions.none().cancellation(Cancellation.NONE).cancelledWhen())
+                        .isSameAs(XiniCancellation.NONE),
+                () -> assertThat(XiniHostOptions.none().cancelWhen(XiniCancellation.NONE).cancellation())
+                        .isSameAs(Cancellation.NONE),
+                () -> assertThat(XiniHostOptions.none().cancelWhen(() -> true).cancellation().isCancelled()).isTrue(),
+                () -> assertThat(XiniHostOptions.none().cancellation(() -> true).cancelledWhen().isCancelled())
+                        .isTrue());
+    }
+
+    @Test
     @DisplayName("the last cancellation call of the options wins")
     void lastCancellationCallWins() {
         final XiniLoader loader = Xini.loader()
-                .host(XiniHostOptions.none().cancellation(() -> true).cancellation(Cancellation.NONE))
+                .host(XiniHostOptions.none().cancelWhen(() -> true).cancelWhen(XiniCancellation.NONE))
                 .build();
 
         assertThat(loader.load(XiniSource.text("a.xini", "k = 1\n")).getInt("k")).isEqualTo(1);
@@ -213,7 +234,7 @@ class XiniHostOptionsTest {
         final AtomicBoolean cancelled = new AtomicBoolean();
         final XiniMemoryFiles files = XiniMemoryFiles.of(Map.of("app.xini", "#xini 1\nk = 1\n"));
         final XiniConfig config = Xini.loader()
-                .host(XiniHostOptions.none().cancellation(cancelled::get))
+                .host(XiniHostOptions.none().cancelWhen(cancelled::get))
                 .load(XiniSource.memory(files, "app.xini"));
         final long revision = config.snapshot().revision();
 
@@ -230,7 +251,7 @@ class XiniHostOptionsTest {
     void readsNeverObserveTheToken() {
         final AtomicBoolean cancelled = new AtomicBoolean();
         final XiniConfig config = Xini.loader()
-                .host(XiniHostOptions.none().cancellation(cancelled::get))
+                .host(XiniHostOptions.none().cancelWhen(cancelled::get))
                 .load(XiniSource.text("a.xini", "#xini 1\n[s]\nk = 1\nm: int = 2\n"));
 
         cancelled.set(true);
@@ -247,7 +268,7 @@ class XiniHostOptionsTest {
         Files.writeString(file, "#xini 1\nk = 1\n", StandardCharsets.UTF_8);
         final AtomicBoolean cancelled = new AtomicBoolean();
         final XiniConfig config = Xini.loader()
-                .host(XiniHostOptions.none().cancellation(cancelled::get))
+                .host(XiniHostOptions.none().cancelWhen(cancelled::get))
                 .load(XiniSource.file(file));
         config.set("k", 2);
 
@@ -271,7 +292,7 @@ class XiniHostOptionsTest {
         Files.writeString(file, "#xini 1\nk = 1\n", StandardCharsets.UTF_8);
         final AtomicBoolean cancelled = new AtomicBoolean();
         final XiniConfig config = Xini.loader()
-                .host(XiniHostOptions.none().cancellation(cancelled::get))
+                .host(XiniHostOptions.none().cancelWhen(cancelled::get))
                 .load(XiniSource.file(file));
         final XiniDocument document = config.document();
         final XiniDocument edited = document.withText(document.text().replace("k = 1", "k = 5"), Cancellation.NONE);
@@ -295,7 +316,7 @@ class XiniHostOptionsTest {
     void cancelledReloadKeepsTheSignalAsItsCause() {
         final AtomicBoolean cancelled = new AtomicBoolean();
         final XiniConfig config = Xini.loader()
-                .host(XiniHostOptions.none().cancellation(cancelled::get))
+                .host(XiniHostOptions.none().cancelWhen(cancelled::get))
                 .load(XiniSource.text("a.xini", "#xini 1\nk = 1\n"));
 
         cancelled.set(true);
@@ -333,7 +354,7 @@ class XiniHostOptionsTest {
     @Test
     @DisplayName("a cancellation survives serialization with its code and message")
     void cancellationSurvivesSerialization() throws IOException, ClassNotFoundException {
-        final XiniLoader loader = Xini.loader().host(XiniHostOptions.none().cancellation(() -> true)).build();
+        final XiniLoader loader = Xini.loader().host(XiniHostOptions.none().cancelWhen(() -> true)).build();
         final XiniException failure = catchThrowableOfType(XiniException.class,
                 () -> loader.load(XiniSource.text("a.xini", "k = 1\n")));
         final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
@@ -358,7 +379,7 @@ class XiniHostOptionsTest {
     void optionsAreImmutableAndPrintCountsOnly() {
         final XiniHostOptions none = XiniHostOptions.none();
         final XiniHostOptions withResolver = none.resolver(hostFiles());
-        final XiniHostOptions both = withResolver.cancellation(() -> false);
+        final XiniHostOptions both = withResolver.cancelWhen(() -> false);
 
         assertAll(
                 () -> assertThat(none.toString()).isEqualTo("XiniHostOptions[resolvers=0, cancellation=none]"),
@@ -367,7 +388,7 @@ class XiniHostOptionsTest {
                 () -> assertThat(both.toString()).isEqualTo("XiniHostOptions[resolvers=1, cancellation=set]"),
                 () -> assertThat(none.resolvers()).isEmpty(),
                 () -> assertThat(withResolver.resolvers()).hasSize(1),
-                () -> assertThat(withResolver.cancellation()).isSameAs(Cancellation.NONE),
+                () -> assertThat(withResolver.cancelledWhen()).isSameAs(XiniCancellation.NONE),
                 () -> assertThat(withResolver).isNotEqualTo(none.resolver(withResolver.resolvers().getFirst())),
                 () -> assertThat(XiniHostOptions.none()).isSameAs(none),
                 () -> assertThrows(UnsupportedOperationException.class,
@@ -449,9 +470,9 @@ class XiniHostOptionsTest {
 
         assertAll(
                 () -> assertThat(options.liveRemovals()).containsExactly(XiniPath.parse("a"), XiniPath.parse("b")),
-                () -> assertThat(options.cancellation(() -> false).resolver(hostFiles()).settings(Map.of())
+                () -> assertThat(options.cancelWhen(() -> false).resolver(hostFiles()).settings(Map.of())
                         .liveRemovals()).hasSize(2),
-                () -> assertThat(options.cancellation(() -> false).liveValues()).isSameAs(options.liveValues()),
+                () -> assertThat(options.cancelWhen(() -> false).liveValues()).isSameAs(options.liveValues()),
                 () -> assertThat(options.live(_ -> Map.of(), List.of()).liveRemovals()).isEmpty(),
                 () -> assertThat(XiniHostOptions.none().liveValues()).isNull(),
                 () -> assertThat(XiniHostOptions.none().liveRemovals()).isEmpty(),
@@ -468,6 +489,7 @@ class XiniHostOptionsTest {
     }
 
     @Test
+    @SuppressWarnings("removal")
     @DisplayName("null arguments are rejected")
     void nullArgumentsAreRejected() {
         final XiniHostOptions none = XiniHostOptions.none();
@@ -475,6 +497,7 @@ class XiniHostOptionsTest {
 
         assertAll(
                 () -> assertThrows(NullPointerException.class, () -> none.resolver(null)),
+                () -> assertThrows(NullPointerException.class, () -> none.cancelWhen(null)),
                 () -> assertThrows(NullPointerException.class, () -> none.cancellation(null)),
                 () -> assertThrows(NullPointerException.class, () -> builder.host(null)));
     }

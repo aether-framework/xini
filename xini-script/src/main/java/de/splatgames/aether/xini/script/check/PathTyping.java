@@ -37,7 +37,7 @@ import de.splatgames.aether.xini.script.name.ModuleHints;
 import de.splatgames.aether.xini.script.name.NearNames;
 import de.splatgames.aether.xini.script.name.Repair;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
-import de.splatgames.aether.xini.script.name.ScriptModuleNames;
+import de.splatgames.aether.xini.script.name.ReservedModules;
 import de.splatgames.aether.xini.script.name.ScriptScopes;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
@@ -1070,7 +1070,7 @@ final class PathTyping {
      * @return whether it is {@code xini.prelude}
      */
     static boolean isPrelude(@NotNull final List<SyntaxToken> qualifier) {
-        return qualifier.size() == 2 && ScriptModuleNames.isPrelude(qualifier.getFirst().text() + '.'
+        return qualifier.size() == 2 && ReservedModules.isPrelude(qualifier.getFirst().text() + '.'
                 + qualifier.getLast().text());
     }
 

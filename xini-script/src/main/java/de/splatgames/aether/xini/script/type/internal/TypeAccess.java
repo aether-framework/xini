@@ -31,7 +31,9 @@ import java.lang.invoke.MethodHandles;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+
 /**
  * Gives the script implementation the construction of the type facts, which the public API does not show.
  *
@@ -60,10 +62,20 @@ public final class TypeAccess {
     /**
      * Accepts the implementation of the public package.
      *
+     * <p>Only an implementation from the package of {@link TypeTable} is accepted, and only once. TypeTable registers
+     * it while it is initialized; an implementation from another package is refused and changes nothing, so it can
+     * neither replace the implementation nor keep TypeTable from initializing.
+     *
      * @param implementation implementation inside the public package
+     * @throws NullPointerException if {@code implementation} is {@code null}
+     * @throws IllegalArgumentException if {@code implementation} lies in another package
      * @throws IllegalStateException if an implementation is registered already
      */
-    public static void register(@NotNull final Calls implementation) {
+    public static synchronized void register(@NotNull final Calls implementation) {
+        if (!Objects.requireNonNull(implementation, "implementation").getClass().getPackageName()
+                .equals(TypeTable.class.getPackageName())) {
+            throw new IllegalArgumentException("only TypeTable registers this access");
+        }
         if (TypeAccess.calls != null) {
             throw new IllegalStateException("access is registered already");
         }

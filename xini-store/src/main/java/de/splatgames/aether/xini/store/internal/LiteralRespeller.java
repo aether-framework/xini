@@ -26,7 +26,7 @@ import de.splatgames.aether.xini.model.value.Conformance;
 import de.splatgames.aether.xini.model.value.InferredValue;
 import de.splatgames.aether.xini.model.value.LiteralClassifier;
 import de.splatgames.aether.xini.model.value.LiteralStyle;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.UnitLiterals;
 import de.splatgames.aether.xini.model.value.ValueInference;
 import de.splatgames.aether.xini.model.value.XiniConversion;
@@ -131,7 +131,7 @@ public final class LiteralRespeller {
         Objects.requireNonNull(types, "types");
         Objects.requireNonNull(cancellation, "cancellation");
         cancellation.checkCancelled();
-        final XiniValue revealed = SecretPayloads.unmask(value);
+        final XiniValue revealed = SecretValues.unmask(value);
         if (revealed instanceof XiniValue.Script || revealed instanceof XiniValue.Typed
                 || revealed instanceof XiniValue.Struct) {
             return unrepresentable();
@@ -374,7 +374,7 @@ public final class LiteralRespeller {
      */
     @Nullable
     private static String canonical(@NotNull final XiniValue value, @NotNull final WalkCounter counter) {
-        final XiniValue revealed = SecretPayloads.unmask(value);
+        final XiniValue revealed = SecretValues.unmask(value);
         if (revealed instanceof XiniValue.ListValue || revealed instanceof XiniValue.MapValue) {
             return canonicalComposite(revealed, counter);
         }
@@ -475,7 +475,7 @@ public final class LiteralRespeller {
         XiniValue current = root;
         while (true) {
             counter.step();
-            final XiniValue revealed = SecretPayloads.unmask(current);
+            final XiniValue revealed = SecretValues.unmask(current);
             if (revealed instanceof XiniValue.ListValue list) {
                 if (!parts.add("[")) {
                     return null;
@@ -918,7 +918,7 @@ public final class LiteralRespeller {
             if (conformance.conforms() && conformance.value() != null) {
                 compared = conformance.value();
             } else if (desired instanceof XiniValue.Quantity && inferred instanceof XiniValue.Text) {
-                final XiniConversion.Outcome conversion = SecretPayloads.convertLenient(inferred, declaredType);
+                final XiniConversion.Outcome conversion = SecretValues.convertLenient(inferred, declaredType);
                 if (!(conversion instanceof final XiniConversion.Converted converted)
                         || !(converted.value() instanceof final XiniQuantity quantity)) {
                     return false;
@@ -997,8 +997,8 @@ public final class LiteralRespeller {
                 continue;
             }
             final ValuePair pair = (ValuePair) task;
-            final XiniValue left = SecretPayloads.unmask(pair.left());
-            final XiniValue right = SecretPayloads.unmask(pair.right());
+            final XiniValue left = SecretValues.unmask(pair.left());
+            final XiniValue right = SecretValues.unmask(pair.right());
             if (left instanceof XiniValue.Decimal decimal && !(right instanceof XiniValue.Decimal)) {
                 if (decimalCompatible(decimal, right)) {
                     continue;

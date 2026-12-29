@@ -44,7 +44,7 @@ import de.splatgames.aether.xini.script.name.NearNames;
 import de.splatgames.aether.xini.script.name.Repair;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.ScriptItems;
-import de.splatgames.aether.xini.script.name.ScriptModuleNames;
+import de.splatgames.aether.xini.script.name.ReservedModules;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.name.internal.NameAccess;
@@ -418,12 +418,12 @@ public final class ItemCollector {
         }
         final String moduleText = String.join(".", moduleTokens.stream().map(SyntaxToken::text).toList());
         final Span moduleSpan = moduleTokens.getFirst().span().cover(moduleTokens.getLast().span());
-        if (ScriptModuleNames.isPrelude(moduleText)) {
+        if (ReservedModules.isPrelude(moduleText)) {
             this.addPreludeUse(view, moduleSpan, nameToken);
             return;
         }
         // The namespace xini is reserved for the standard library, whose included modules a script may import from.
-        final ModuleName module = ScriptModuleNames.isReserved(moduleText) ? null : ModuleName.lookup(moduleText);
+        final ModuleName module = ReservedModules.isReserved(moduleText) ? null : ModuleName.lookup(moduleText);
         if (module == null) {
             this.moduleNotVisible(moduleSpan, moduleText);
             return;

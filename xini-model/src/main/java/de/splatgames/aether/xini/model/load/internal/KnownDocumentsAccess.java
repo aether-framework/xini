@@ -24,6 +24,8 @@ import org.jetbrains.annotations.Nullable;
 
 import java.lang.invoke.MethodHandles;
 import java.util.List;
+import java.util.Objects;
+
 /**
  * Gives the load implementation the reuse of documents between two loads, which the public API does not show.
  *
@@ -52,10 +54,20 @@ public final class KnownDocumentsAccess {
     /**
      * Accepts the implementation of the public package.
      *
+     * <p>Only an implementation from the package of {@link KnownDocuments} is accepted, and only once. KnownDocuments
+     * registers it while it is initialized; an implementation from another package is refused and changes nothing, so
+     * it can neither replace the implementation nor keep KnownDocuments from initializing.
+     *
      * @param implementation implementation inside the public package
+     * @throws NullPointerException if {@code implementation} is {@code null}
+     * @throws IllegalArgumentException if {@code implementation} lies in another package
      * @throws IllegalStateException if an implementation is registered already
      */
-    public static void register(@NotNull final Calls implementation) {
+    public static synchronized void register(@NotNull final Calls implementation) {
+        if (!Objects.requireNonNull(implementation, "implementation").getClass().getPackageName()
+                .equals(KnownDocuments.class.getPackageName())) {
+            throw new IllegalArgumentException("only KnownDocuments registers this access");
+        }
         if (KnownDocumentsAccess.calls != null) {
             throw new IllegalStateException("access is registered already");
         }

@@ -75,7 +75,7 @@ import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.source.XiniFileImage;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.type.XiniValueKind;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniConversion;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.runtime.KeyWrite;
@@ -2057,7 +2057,7 @@ public final class LiveConfig extends ReadView implements XiniConfig {
             final String expectedName = expected == null ? "value" : expected.name();
             final String foundName = foundValue.type().name();
             if (expected != null && numeric(expected.kind()) && numeric(foundValue.type().kind())
-                    && SecretPayloads.convert(foundValue, expected) instanceof XiniConversion.OutOfRange) {
+                    && SecretValues.convert(foundValue, expected) instanceof XiniConversion.OutOfRange) {
                 final Failure failure = WriteFailures.numericTypeFailure(state, entry, path, expectedName, foundName);
                 return Exceptions.type(failure, path, expectedName, foundName);
             }
@@ -2230,7 +2230,7 @@ public final class LiveConfig extends ReadView implements XiniConfig {
      */
     @NotNull
     private static XiniValue reveal(@NotNull final XiniValue value) {
-        return SecretPayloads.unmask(value);
+        return SecretValues.unmask(value);
     }
 
     /**
@@ -2243,8 +2243,8 @@ public final class LiveConfig extends ReadView implements XiniConfig {
     static boolean sameRevealed(@NotNull final XiniValue left, @NotNull final XiniValue right) {
         final XiniValue expected = reveal(left);
         final XiniValue candidate = reveal(right);
-        final XiniConversion.Outcome expectedValue = SecretPayloads.convert(expected, expected.type());
-        final XiniConversion.Outcome candidateValue = SecretPayloads.convert(candidate, expected.type());
+        final XiniConversion.Outcome expectedValue = SecretValues.convert(expected, expected.type());
+        final XiniConversion.Outcome candidateValue = SecretValues.convert(candidate, expected.type());
         return expectedValue instanceof final XiniConversion.Converted expectedCarrier
                 && candidateValue instanceof final XiniConversion.Converted candidateCarrier
                 && expectedCarrier.value().equals(candidateCarrier.value());

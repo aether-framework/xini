@@ -810,8 +810,10 @@ public final class FileEntries {
      * @param elementMismatchReported whether the first pass emitted a composite mismatch
      * @author Erik Pförtner
      * @since 0.1.0
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     public record DeferredComposite(@NotNull XiniPath path, @NotNull Span span, @NotNull Span keySpan,
                              @NotNull Span valueSpan,
                              @Range(from = 1, to = Integer.MAX_VALUE) int line,
@@ -872,8 +874,10 @@ public final class FileEntries {
      *
      * @author Erik Pförtner
      * @since 0.1.0
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     public enum WalkTermination {
         /**
          * The reader inspected every offered item.

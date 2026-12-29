@@ -31,13 +31,16 @@ import java.util.Objects;
  * <p>Two missing names of one file are imported at the same place, and two reports of the same name carry equal
  * changes.
  *
+ * <p>Experimental: the modules of XINI share this type, which is why it is public. It is not meant for applications
+ * and may change in a minor release.
+ *
  * @param offset the offset in the file
  * @param before the text between that offset and the {@code use} line
  * @param after the text behind the {@code use} line
  * @author Erik Pförtner
  * @since 0.2.0
  */
-@ApiStatus.Internal
+@ApiStatus.Experimental
 public record UseSite(int offset, @NotNull String before, @NotNull String after) {
 
     /**

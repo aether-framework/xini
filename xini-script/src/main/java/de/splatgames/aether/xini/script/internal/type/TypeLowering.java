@@ -36,7 +36,7 @@ import de.splatgames.aether.xini.script.name.ModuleHints;
 import de.splatgames.aether.xini.script.name.NearNames;
 import de.splatgames.aether.xini.script.name.Repair;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
-import de.splatgames.aether.xini.script.name.ScriptModuleNames;
+import de.splatgames.aether.xini.script.name.ReservedModules;
 import de.splatgames.aether.xini.script.name.ScriptScopes;
 import de.splatgames.aether.xini.script.name.UseSite;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
@@ -308,7 +308,7 @@ final class TypeLowering {
                 return CheckType.ERROR;
             }
             final String moduleText = String.join(".", qualifier.stream().map(SyntaxToken::text).toList());
-            if (ScriptModuleNames.isPrelude(moduleText)) {
+            if (ReservedModules.isPrelude(moduleText)) {
                 if (CheckType.isBuiltInName(name)) {
                     return this.lowerBuiltIn(view.syntax().span(), name, arguments);
                 }
@@ -319,7 +319,7 @@ final class TypeLowering {
                 this.wrongArguments(view.syntax().span(), name, 0, arguments.size());
                 return CheckType.ERROR;
             }
-            final ModuleName module = ScriptModuleNames.isReserved(moduleText) ? null : ModuleName.lookup(moduleText);
+            final ModuleName module = ReservedModules.isReserved(moduleText) ? null : ModuleName.lookup(moduleText);
             if (module == null) {
                 final Span written = qualifier.getFirst().span().cover(qualifier.getLast().span());
                 this.moduleNotVisible(written, written, moduleText, null);
@@ -703,7 +703,7 @@ final class TypeLowering {
     @SuppressWarnings("CheckReturnValue")
     private boolean needsVersion(@NotNull final NamedTypeView view, @NotNull final String name) {
         final int minor = this.scopes.minor(this.file);
-        if (minor >= PreludeNames.RANKED_SINCE || !ScriptModuleNames.isPrelude(
+        if (minor >= PreludeNames.RANKED_SINCE || !ReservedModules.isPrelude(
                 String.join(".", view.qualifier().stream().map(SyntaxToken::text).toList()))) {
             return false;
         }

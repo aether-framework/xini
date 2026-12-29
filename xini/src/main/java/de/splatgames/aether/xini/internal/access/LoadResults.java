@@ -28,6 +28,7 @@ import org.jetbrains.annotations.NotNull;
 
 import org.jetbrains.annotations.Nullable;
 import java.lang.invoke.MethodHandles;
+import java.util.Objects;
 
 /**
  * Gives the implementation access to the results of loads and the files in memory where the public API shows none.
@@ -57,10 +58,20 @@ public final class LoadResults {
     /**
      * Accepts the implementation of the public package.
      *
+     * <p>Only an implementation from the package of {@link XiniLoadResult} is accepted, and only once. XiniLoadResult
+     * registers it while it is initialized; an implementation from another package is refused and changes nothing, so
+     * it can neither replace the implementation nor keep XiniLoadResult from initializing.
+     *
      * @param implementation implementation inside the public package
+     * @throws NullPointerException if {@code implementation} is {@code null}
+     * @throws IllegalArgumentException if {@code implementation} lies in another package
      * @throws IllegalStateException if an implementation is registered already
      */
-    public static void register(@NotNull final Calls implementation) {
+    public static synchronized void register(@NotNull final Calls implementation) {
+        if (!Objects.requireNonNull(implementation, "implementation").getClass().getPackageName()
+                .equals(XiniLoadResult.class.getPackageName())) {
+            throw new IllegalArgumentException("only XiniLoadResult registers this access");
+        }
         if (LoadResults.calls != null) {
             throw new IllegalStateException("access is registered already");
         }

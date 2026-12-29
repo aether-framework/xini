@@ -107,6 +107,7 @@ import java.util.Set;
  * @author Erik Pförtner
  * @since 0.1.0
  */
+@SuppressWarnings("removal") // the deprecated nested types leave the public API in 1.0, not this code
 public final class ModelProviders {
 
     /**

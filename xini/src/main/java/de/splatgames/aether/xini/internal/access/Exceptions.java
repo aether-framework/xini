@@ -75,10 +75,20 @@ public final class Exceptions {
     /**
      * Accepts the implementation of the public package.
      *
+     * <p>Only an implementation from the package of {@link XiniException} is accepted, and only once. XiniException
+     * registers it while it is initialized; an implementation from another package is refused and changes nothing, so
+     * it can neither replace the implementation nor keep XiniException from initializing.
+     *
      * @param implementation implementation inside the public package
+     * @throws NullPointerException if {@code implementation} is {@code null}
+     * @throws IllegalArgumentException if {@code implementation} lies in another package
      * @throws IllegalStateException if an implementation is registered already
      */
-    public static void register(@NotNull final Calls implementation) {
+    public static synchronized void register(@NotNull final Calls implementation) {
+        if (!Objects.requireNonNull(implementation, "implementation").getClass().getPackageName()
+                .equals(XiniException.class.getPackageName())) {
+            throw new IllegalArgumentException("only XiniException registers this access");
+        }
         if (Exceptions.calls != null) {
             throw new IllegalStateException("access is registered already");
         }

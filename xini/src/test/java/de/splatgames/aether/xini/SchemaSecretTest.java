@@ -25,7 +25,7 @@ import de.splatgames.aether.xini.exception.XiniBindException;
 import de.splatgames.aether.xini.exception.XiniException;
 import de.splatgames.aether.xini.load.XiniLoadResult;
 import de.splatgames.aether.xini.load.XiniSource;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.read.XiniRender;
 import de.splatgames.aether.xini.read.XiniResult;
@@ -226,7 +226,7 @@ final class SchemaSecretTest {
         @Override
         public String decode(@NotNull final XiniNode node) {
             final XiniValue value = node.value();
-            final XiniValue revealed = SecretPayloads.unmask(value);
+            final XiniValue revealed = SecretValues.unmask(value);
             throw new XiniDecodeException("bad " + revealed.text());
         }
 

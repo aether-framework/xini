@@ -468,8 +468,27 @@ change what is marked experimental; each such change is listed here with the ste
   and `where` views, `FileEntries.chainPaths` and `writtenKeys`, `ModuleName.lookup`, the prefixed include failure,
   `XiniModelQueries.SCRIPTS_ASSUMED`, `XiniScriptQueries.CARET_TYPES` and `KEY_CHOICES`, `TypeChecker.mark` and
   `spansLines`, and the editor lookups of `ScriptScopes`.
+- `XiniCancellation`, a cancellation token of XINI's own: `XiniHostOptions.cancelWhen(XiniCancellation)` sets it and
+  `cancelledWhen()` reads it, so a host stops a load without naming a type of Aether Nodes. A lambda such as
+  `stop::get` is a token.
+- `XiniDocument` is an experimental advanced API built on Aether Nodes, and its JavaDoc now says so: it gives the
+  framework's syntax tree, source unit and diagnostics and takes the framework's cancellation token.
+- New experimental API in the layer modules: `XiniLanguage.library()`, `ImplDeclView.constants()` and `receiver()`,
+  `ParamListView.isMutSelf()`, `ScriptScopes.minor` and `implTarget`, `Lookup.item`, `CaretKey`, `KeyChoice`,
+  `KeyPlace` and `CaretTypes`, and the library tree kinds `HASH`, `LIBRARY_ATTRIBUTE`, `TYPE_PARAM_LIST`,
+  `TYPE_PARAM` and `WHERE_CLAUSE`.
+- `SecretValues`, `SecretReports` and `ReservedModules`, experimental, take the place of the internal types
+  `SecretPayloads`, `SecretSummaries` and `ScriptModuleNames`. Helper types that the modules of XINI share, among them
+  the library documentation types, `MessageMasking`, `DocumentationCheck` and the name and diagnostic texts of
+  `xini-script` and `xini-syntax`, are experimental instead of internal.
 
 ### ⚠️ Deprecated
+
+- `XiniHostOptions.cancellation(Cancellation)` and `cancellation()`, for removal in 1.0: they name a type of Aether
+  Nodes. Use `cancelWhen(XiniCancellation)` and `cancelledWhen()`.
+- The internal types of 0.1.1 `SecretPayloads`, `SecretSummaries` and `ScriptModuleNames`, and the internal nested
+  types `FileEntries.DeferredComposite`, `FileEntries.WalkTermination` and `LiteralStyle.Builder`, for removal in 1.0.
+  They were never meant for applications.
 
 - Members marked internal in the public types, for removal in 1.0: `XiniResult.success` and `failure`,
   `XiniLoadResult.failed`, `XiniEditResult.failure`, `XiniSaveResult.failure` (both), `XiniReloadResult.failure`

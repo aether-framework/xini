@@ -49,26 +49,26 @@ import static org.assertj.core.api.Assertions.assertThat;
  * @author Erik Pförtner
  * @since 0.1.0
  */
-final class SecretSummariesTest {
+final class SecretReportsTest {
 
     @Test
     @DisplayName("a load that writes a secret and has an error is summarised")
     void secretWithErrorIsSummarised() {
         final Checked checked = check("#xini 1\nsecret pw = \"x\"\nk = \"open\n");
-        assertThat(SecretSummaries.writtenSecret(checked.graph(), checked.diagnostics(), Cancellation.NONE)).isTrue();
-        assertThat(SecretSummaries.summarise(checked.graph(), checked.diagnostics(), Cancellation.NONE)).isTrue();
+        assertThat(SecretReports.writtenSecret(checked.graph(), checked.diagnostics(), Cancellation.NONE)).isTrue();
+        assertThat(SecretReports.summarise(checked.graph(), checked.diagnostics(), Cancellation.NONE)).isTrue();
     }
 
     @Test
     @DisplayName("a load that writes a secret without an error, or has an error without a secret, is not summarised")
     void secretOrErrorAloneIsNotSummarised() {
         final Checked valid = check("#xini 1\nsecret pw = \"x\"\n");
-        assertThat(SecretSummaries.writtenSecret(valid.graph(), valid.diagnostics(), Cancellation.NONE)).isTrue();
-        assertThat(SecretSummaries.summarise(valid.graph(), valid.diagnostics(), Cancellation.NONE)).isFalse();
+        assertThat(SecretReports.writtenSecret(valid.graph(), valid.diagnostics(), Cancellation.NONE)).isTrue();
+        assertThat(SecretReports.summarise(valid.graph(), valid.diagnostics(), Cancellation.NONE)).isFalse();
 
         final Checked open = check("#xini 1\npw = \"x\"\nk = \"open\n");
-        assertThat(SecretSummaries.writtenSecret(open.graph(), open.diagnostics(), Cancellation.NONE)).isFalse();
-        assertThat(SecretSummaries.summarise(open.graph(), open.diagnostics(), Cancellation.NONE)).isFalse();
+        assertThat(SecretReports.writtenSecret(open.graph(), open.diagnostics(), Cancellation.NONE)).isFalse();
+        assertThat(SecretReports.summarise(open.graph(), open.diagnostics(), Cancellation.NONE)).isFalse();
     }
 
     @ParameterizedTest(name = "[{index}]")
@@ -106,8 +106,8 @@ final class SecretSummariesTest {
             "k = \"open\n# regret"})
     void failedLoadThatMentionsASecretIsSummarised(@NotNull final String text) {
         final Checked checked = check("#xini 1\n" + text);
-        assertThat(SecretSummaries.fails(checked.diagnostics())).isTrue();
-        assertThat(SecretSummaries.summarise(checked.graph(), checked.diagnostics(), Cancellation.NONE)).isTrue();
+        assertThat(SecretReports.fails(checked.diagnostics())).isTrue();
+        assertThat(SecretReports.summarise(checked.graph(), checked.diagnostics(), Cancellation.NONE)).isTrue();
     }
 
     @ParameterizedTest(name = "[{index}]")
@@ -121,7 +121,7 @@ final class SecretSummariesTest {
             "#if false\n@sensitive password = \"hidden\"\n#endif\n"})
     void unknownModifierIsSummarised(@NotNull final String text) {
         final Checked checked = check("#xini 1\n" + text);
-        assertThat(SecretSummaries.summarise(checked.graph(), checked.diagnostics(), Cancellation.NONE)).isTrue();
+        assertThat(SecretReports.summarise(checked.graph(), checked.diagnostics(), Cancellation.NONE)).isTrue();
     }
 
     @ParameterizedTest(name = "[{index}] U+{0}")
@@ -130,7 +130,7 @@ final class SecretSummariesTest {
             0x0301, 0x115F, 0xFFFC, 0xFFFD})
     void invisibleCharacterInsideTheWordDoesNotHideIt(final int codePoint) {
         final Checked checked = check("#xini 1\nk = \"open\n# sec" + Character.toString(codePoint) + "ret");
-        assertThat(SecretSummaries.summarise(checked.graph(), checked.diagnostics(), Cancellation.NONE)).isTrue();
+        assertThat(SecretReports.summarise(checked.graph(), checked.diagnostics(), Cancellation.NONE)).isTrue();
     }
 
     @ParameterizedTest(name = "[{index}]")
@@ -142,7 +142,7 @@ final class SecretSummariesTest {
             "se\u200Bcret\u2800password"})
     void invisibleCharactersInsideAndBehindTheWordDoNotHideIt(@NotNull final String word) {
         final Checked checked = check("#xini 1\nk = \"open\n# " + word);
-        assertThat(SecretSummaries.summarise(checked.graph(), checked.diagnostics(), Cancellation.NONE)).isTrue();
+        assertThat(SecretReports.summarise(checked.graph(), checked.diagnostics(), Cancellation.NONE)).isTrue();
     }
 
     @ParameterizedTest(name = "[{index}] U+{0}")
@@ -151,7 +151,7 @@ final class SecretSummariesTest {
     void separatorBeforeTheWordDoesNotHideIt(final int codePoint) {
         final Checked checked = check("#xini 1\nk = \"open\n# ab" + Character.toString(codePoint)
                 + "_s1eccre\u00ADt");
-        assertThat(SecretSummaries.summarise(checked.graph(), checked.diagnostics(), Cancellation.NONE)).isTrue();
+        assertThat(SecretReports.summarise(checked.graph(), checked.diagnostics(), Cancellation.NONE)).isTrue();
     }
 
     @ParameterizedTest(name = "[{index}]")
@@ -182,8 +182,8 @@ final class SecretSummariesTest {
             "note = \"\"\"\nmake it secure now\nsecure\nsecure = true\n\"\"\"\n"})
     void failedLoadWithoutTheWordKeepsItsMessages(@NotNull final String text) {
         final Checked checked = check("#xini 1\n" + text + "k = \"open\n");
-        assertThat(SecretSummaries.fails(checked.diagnostics())).isTrue();
-        assertThat(SecretSummaries.summarise(checked.graph(), checked.diagnostics(), Cancellation.NONE)).isFalse();
+        assertThat(SecretReports.fails(checked.diagnostics())).isTrue();
+        assertThat(SecretReports.summarise(checked.graph(), checked.diagnostics(), Cancellation.NONE)).isFalse();
     }
 
     @ParameterizedTest(name = "[{index}]")
@@ -193,9 +193,9 @@ final class SecretSummariesTest {
             "note = \"\"\"\nsecret key = 1\n\"\"\"\n"})
     void loadWithoutAnErrorKeepsItsMessages(@NotNull final String text) {
         final Checked checked = check("#xini 1\n" + text);
-        assertThat(SecretSummaries.fails(checked.diagnostics())).isFalse();
-        assertThat(SecretSummaries.writtenSecret(checked.graph(), checked.diagnostics(), Cancellation.NONE)).isFalse();
-        assertThat(SecretSummaries.summarise(checked.graph(), checked.diagnostics(), Cancellation.NONE)).isFalse();
+        assertThat(SecretReports.fails(checked.diagnostics())).isFalse();
+        assertThat(SecretReports.writtenSecret(checked.graph(), checked.diagnostics(), Cancellation.NONE)).isFalse();
+        assertThat(SecretReports.summarise(checked.graph(), checked.diagnostics(), Cancellation.NONE)).isFalse();
     }
 
     @Test
@@ -218,7 +218,7 @@ final class SecretSummariesTest {
     private static int polls(final int words) {
         final Checked checked = check("#xini 1\nk = \"open\n# " + "serverr regrett ".repeat(words));
         final AtomicInteger polls = new AtomicInteger();
-        assertThat(SecretSummaries.summarise(checked.graph(), checked.diagnostics(), () -> {
+        assertThat(SecretReports.summarise(checked.graph(), checked.diagnostics(), () -> {
             polls.incrementAndGet();
             return false;
         })).isFalse();
@@ -230,8 +230,8 @@ final class SecretSummariesTest {
     void inactiveCopyFailsASecretLoad() {
         final Checked checked = check("#xini 1\nsecret pw = \"x\"\n#if false\ny = [1,, 2]\n#endif\n");
         assertThat(checked.diagnostics().hasErrors()).isFalse();
-        assertThat(SecretSummaries.fails(checked.diagnostics())).isTrue();
-        assertThat(SecretSummaries.summarise(checked.graph(), checked.diagnostics(), Cancellation.NONE)).isTrue();
+        assertThat(SecretReports.fails(checked.diagnostics())).isTrue();
+        assertThat(SecretReports.summarise(checked.graph(), checked.diagnostics(), Cancellation.NONE)).isTrue();
     }
 
     @Test
@@ -246,7 +246,7 @@ final class SecretSummariesTest {
                 .build()
                 .withSeverity(Severity.WARNING);
 
-        final Diagnostic summary = SecretSummaries.summary(source, XiniSyntaxCodes.MISSING_DELIMITER);
+        final Diagnostic summary = SecretReports.summary(source, XiniSyntaxCodes.MISSING_DELIMITER);
 
         assertThat(summary.message().toPlainString()).isEqualTo("entry without `=` or `:`");
         assertThat(summary.code()).isEqualTo(XiniSyntaxCodes.MISSING_DELIMITER);
@@ -258,7 +258,7 @@ final class SecretSummariesTest {
 
         final Diagnostic unanchored = Diagnostic.builder(XiniSyntaxCodes.MISSING_DELIMITER, Message.text("whole load"))
                 .build();
-        assertThat(SecretSummaries.summary(unanchored, XiniSyntaxCodes.MISSING_DELIMITER).message().toPlainString())
+        assertThat(SecretReports.summary(unanchored, XiniSyntaxCodes.MISSING_DELIMITER).message().toPlainString())
                 .isEqualTo("whole load");
     }
 

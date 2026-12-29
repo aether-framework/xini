@@ -41,7 +41,7 @@ import de.splatgames.aether.xini.internal.state.PublishedState;
 import de.splatgames.aether.xini.internal.view.ReadView;
 import de.splatgames.aether.xini.model.entry.ResolvedEntry;
 import de.splatgames.aether.xini.model.path.XiniPath;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniQuantity;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import org.jetbrains.annotations.NotNull;
@@ -220,7 +220,7 @@ final class NodeView implements XiniNode, NodeAccess {
     @NotNull
     @Override
     public XiniValue revealedValue() {
-        return SecretPayloads.unmask(this.value());
+        return SecretValues.unmask(this.value());
     }
 
     /**
@@ -345,7 +345,7 @@ final class NodeView implements XiniNode, NodeAccess {
             return TypedReads.read(located, target, TypedReads.Shape.SCALAR, true);
         }
         if (target == JavaTarget.LONG
-                && SecretPayloads.unmask(TypedReads.value(located)) instanceof XiniValue.Size) {
+                && SecretValues.unmask(TypedReads.value(located)) instanceof XiniValue.Size) {
             return (ReadOutcome<T>) TypedReads.read(located, JavaTarget.SIZE, TypedReads.Shape.SCALAR, false);
         }
         return strict;
@@ -401,7 +401,7 @@ final class NodeView implements XiniNode, NodeAccess {
         final EntryRead located = this.located();
         final XiniValue accessed = this.value();
         final boolean secret = accessed instanceof XiniValue.Secret;
-        final XiniValue unmasked = secret ? SecretPayloads.reveal((XiniValue.Secret) accessed) : accessed;
+        final XiniValue unmasked = secret ? SecretValues.reveal((XiniValue.Secret) accessed) : accessed;
         if (!(unmasked instanceof final XiniValue.ListValue list)) {
             throw this.typeMismatch(located, "list", accessed.type().name());
         }
@@ -453,7 +453,7 @@ final class NodeView implements XiniNode, NodeAccess {
         if (located.kind() == EntryRead.Kind.VALUE) {
             final XiniValue accessed = TypedReads.value(located);
             final boolean secret = accessed instanceof XiniValue.Secret;
-            final XiniValue unmasked = secret ? SecretPayloads.reveal((XiniValue.Secret) accessed) : accessed;
+            final XiniValue unmasked = secret ? SecretValues.reveal((XiniValue.Secret) accessed) : accessed;
             if (unmasked instanceof final XiniValue.MapValue map) {
                 final LinkedHashMap<String, XiniNode> result = new LinkedHashMap<>();
                 for (final Map.Entry<String, XiniValue> entry : map.entries().entrySet()) {

@@ -35,6 +35,8 @@ import java.lang.invoke.MethodHandles;
 import java.util.BitSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+
 /**
  * Gives the model implementation the construction and the walk facts of entries, which the public API does not show.
  *
@@ -44,6 +46,7 @@ import java.util.Map;
  * @author Erik Pförtner
  * @since 0.2.0
  */
+@SuppressWarnings("removal") // the deprecated nested types leave the public API in 1.0, not this code
 public final class EntryAccess {
 
     /**
@@ -63,10 +66,20 @@ public final class EntryAccess {
     /**
      * Accepts the implementation of the public package.
      *
+     * <p>Only an implementation from the package of {@link FileEntries} is accepted, and only once. FileEntries
+     * registers it while it is initialized; an implementation from another package is refused and changes nothing, so
+     * it can neither replace the implementation nor keep FileEntries from initializing.
+     *
      * @param implementation implementation inside the public package
+     * @throws NullPointerException if {@code implementation} is {@code null}
+     * @throws IllegalArgumentException if {@code implementation} lies in another package
      * @throws IllegalStateException if an implementation is registered already
      */
-    public static void register(@NotNull final Calls implementation) {
+    public static synchronized void register(@NotNull final Calls implementation) {
+        if (!Objects.requireNonNull(implementation, "implementation").getClass().getPackageName()
+                .equals(FileEntries.class.getPackageName())) {
+            throw new IllegalArgumentException("only FileEntries registers this access");
+        }
         if (EntryAccess.calls != null) {
             throw new IllegalStateException("access is registered already");
         }

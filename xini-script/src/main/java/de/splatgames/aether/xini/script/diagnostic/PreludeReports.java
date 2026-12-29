@@ -29,10 +29,13 @@ import org.jetbrains.annotations.NotNull;
  * <p>The collection of items, the scopes, the types and the bodies all meet these names. They share the texts here and
  * add only what each of them knows.
  *
+ * <p>Experimental: the modules of XINI share this type, which is why it is public. It is not meant for applications
+ * and may change in a minor release.
+ *
  * @author Erik Pförtner
  * @since 0.2.0
  */
-@ApiStatus.Internal
+@ApiStatus.Experimental
 public final class PreludeReports {
     /**
      * Prevents construction of the static helper.

@@ -39,7 +39,7 @@ import de.splatgames.aether.xini.internal.view.DiagnosticView;
 import de.splatgames.aether.xini.internal.view.ReadView;
 import de.splatgames.aether.xini.model.entry.ResolvedEntry;
 import de.splatgames.aether.xini.model.path.XiniPath;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.read.XiniResult;
 import org.jetbrains.annotations.NotNull;
@@ -494,7 +494,7 @@ public final class RecordBinder {
      */
     @NotNull
     private static XiniValue revealed(@NotNull final XiniValue value) {
-        return value instanceof final XiniValue.Secret secret ? SecretPayloads.reveal(secret) : value;
+        return value instanceof final XiniValue.Secret secret ? SecretValues.reveal(secret) : value;
     }
 
     /**
@@ -683,7 +683,7 @@ public final class RecordBinder {
         }
         XiniValue value = Objects.requireNonNull(read.value(), "value");
         if (value instanceof final XiniValue.Secret secret) {
-            value = SecretPayloads.reveal(secret);
+            value = SecretValues.reveal(secret);
         }
         return value instanceof final XiniValue.Quantity quantity ? quantity.value().type().name() : null;
     }

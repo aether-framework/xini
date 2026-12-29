@@ -59,7 +59,7 @@ import java.util.Objects;
  * {@link XiniValue.Secret} they return a {@link Mismatch} that carries the masked value, an empty position and no
  * nested key or element, and no clear value. An application reads a secret through the typed getters or binding; a
  * codec reads it through {@code XiniNode.revealedValue()}. The library's own typed access converts through
- * {@link SecretPayloads}. {@link Converted#toString()} reports only the Java carrier class.
+ * {@link SecretValues}. {@link Converted#toString()} reports only the Java carrier class.
  *
  * <h2>Performance</h2>
  * Conversion is iterative and linear in the number of held values plus the lengths of string views that are read. At

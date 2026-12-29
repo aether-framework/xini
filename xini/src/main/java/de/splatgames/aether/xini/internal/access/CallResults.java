@@ -26,6 +26,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.lang.invoke.MethodHandles;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Gives the implementation access to the creation of call results, which the public API does not show.
@@ -55,10 +56,20 @@ public final class CallResults {
     /**
      * Accepts the implementation of the public package.
      *
+     * <p>Only an implementation from the package of {@link XiniCallResult} is accepted, and only once. XiniCallResult
+     * registers it while it is initialized; an implementation from another package is refused and changes nothing, so
+     * it can neither replace the implementation nor keep XiniCallResult from initializing.
+     *
      * @param implementation implementation inside the public package
+     * @throws NullPointerException if {@code implementation} is {@code null}
+     * @throws IllegalArgumentException if {@code implementation} lies in another package
      * @throws IllegalStateException if an implementation is registered already
      */
-    public static void register(@NotNull final Calls implementation) {
+    public static synchronized void register(@NotNull final Calls implementation) {
+        if (!Objects.requireNonNull(implementation, "implementation").getClass().getPackageName()
+                .equals(XiniCallResult.class.getPackageName())) {
+            throw new IllegalArgumentException("only XiniCallResult registers this access");
+        }
         if (CallResults.calls != null) {
             throw new IllegalStateException("access is registered already");
         }

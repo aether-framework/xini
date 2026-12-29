@@ -28,7 +28,7 @@ import de.splatgames.aether.xini.load.XiniMemoryFiles;
 import de.splatgames.aether.xini.load.XiniSource;
 import de.splatgames.aether.xini.model.header.ScriptMode;
 import de.splatgames.aether.xini.model.path.XiniPath;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.runtime.ScriptFailure;
 import de.splatgames.aether.xini.runtime.eval.ScriptExecutorFactory;
@@ -310,7 +310,7 @@ final class StateSnapshots {
                 final XiniValue value = entry.value();
                 final String text = "= " + value(value);
                 shown = new Shown(text, value instanceof final XiniValue.Secret secret
-                        ? text + ' ' + value(SecretPayloads.reveal(secret)) : text);
+                        ? text + ' ' + value(SecretValues.reveal(secret)) : text);
             } catch (final XiniException exception) {
                 shown = new Shown("! " + exception.code(), "! " + exception.code());
             }
