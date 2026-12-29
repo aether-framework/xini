@@ -79,9 +79,10 @@
             elements of lists and maps, nested ones included. An enum class that you register with
             <code>withCodec</code> keeps its own reading.</p>
         <p>Without the option, a loose spelling fails with
-            <a href="java-api-diagnostics.topic#XINI5007"><code>XINI5007</code></a>, and its help says
-            <code>`BindOptions.relaxedEnums()` accepts this spelling</code>. With it, a text that matches two
-            constants fails with the same code and names both.</p>
+            <a href="java-api-diagnostics.topic#XINI5007"><code>XINI5007</code></a>. When the option would accept
+            it, the help says <code>`BindOptions.relaxedEnums()` accepts this spelling</code>. With the option, an
+            exact constant name always wins. A text that loosely matches two constants fails with the same code,
+            and names both unless the value is <code>secret</code>.</p>
     </chapter>
     <chapter title="Bind a type with a codec" id="bind-a-type-with-a-codec">
         <p>A component whose class binding cannot read needs a <tooltip term="codec">codec</tooltip>. Register it

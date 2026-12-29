@@ -2087,7 +2087,12 @@ public interface XiniSection {
      *       {@code allow} in the file of every listed computed key.</li>
      * </ul>
      * A {@code secret} computed key stays a masked {@link XiniValue.Secret}, whose {@code toString()} is {@code ***},
-     * under {@code EVALUATE} and {@code SOURCE}; neither its value nor its script leaves through this view.
+     * under {@code EVALUATE} and {@code SOURCE}; neither its value nor its script leaves through this view. Under
+     * {@code SOURCE}, once a file of the load writes {@code secret} anywhere, before a key, a function or a field,
+     * every computed key of a file whose effective script mode is not {@code allow} is masked the same way, because
+     * such a script was never checked for what it reads. Under {@code EVALUATE} in script mode {@code text}, any
+     * other computed key is a {@link de.splatgames.aether.xini.model.value.ScriptText} holding its script as the file
+     * writes it.
      * <!-- @formatter:off -->
      * {@snippet lang=java id=facadeComputedListings :
      * final XiniConfig config = Xini.loader().scripts(ScriptMode.TEXT).load(XiniSource.text("app.xini",
@@ -2123,7 +2128,7 @@ public interface XiniSection {
      * <p>The tree has the shape of {@link #toTree()}, built from the values that {@link #toMap(XiniExport.Computed)}
      * gives for the same option: a key that the option leaves out is not in the tree, and a section that only such
      * keys made appear is not in it either. A script under {@code SOURCE} is a {@code String}, never wrapped under
-     * {@code $map}.
+     * {@code $map}, and is masked under the same rule as in {@link #toMap(XiniExport.Computed)}.
      *
      * @param computed how computed keys appear
      * @return unmodifiable nested insertion-ordered map

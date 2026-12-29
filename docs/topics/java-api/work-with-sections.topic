@@ -88,7 +88,8 @@
             </tr>
             <tr>
                 <td><code>SOURCE</code></td>
-                <td>Its script as a string, such as <code>${ self.base * 2 }</code></td>
+                <td>Its script as a string, such as <code>${ self.base * 2 }</code>, or <code>***</code> when the
+                    load writes <code>secret</code></td>
                 <td><code>text</code> or <code>allow</code>; <code>deny</code> fails with <code>XINI5004</code></td>
             </tr>
             <tr>
@@ -97,9 +98,14 @@
                 <td><code>text</code> or <code>allow</code>; <code>deny</code> fails with <code>XINI5004</code></td>
             </tr>
         </table>
-        <p>Only <code>OMIT</code> and <code>SOURCE</code> guarantee that a listing runs no script. A
-            <code>secret</code> computed key stays masked as <code>***</code> under <code>SOURCE</code> and
-            <code>EVALUATE</code>.</p>
+        <p>Only <code>OMIT</code> and <code>SOURCE</code> guarantee that a listing runs no script. Under
+            <code>SOURCE</code>, once any file of the load writes <code>secret</code>, before a key, a function or a
+            field, a computed key can show <code>***</code>. This holds for every computed key of a file not in
+            <code>allow</code> mode, because such a script was never checked for what it reads.</p>
+        <p>A <code>secret</code> computed key stays masked as <code>***</code> under <code>SOURCE</code> and
+            <code>EVALUATE</code>. Other computed keys are not masked under <code>EVALUATE</code>: in
+            <code>text</code> mode each gives a <code>ScriptText</code> that holds the script as the file writes
+            it.</p>
     </chapter>
     <chapter title="XINI5000: the section does not exist" id="section-does-not-exist">
         <p>The most likely failure is a section that no header of the file names.
