@@ -7,7 +7,7 @@
 | Project | Samurai |
 | Author | Erik Pförtner |
 | Status | Accepted |
-| Target | 0.2.0 |
+| Target | unscheduled |
 | Language level | `#xini 1.1` |
 | Created | 2026-12-17 |
 | Issues | none yet |

@@ -119,11 +119,12 @@ An unfinished feature is used only when the file asks for it *and* the host prog
 
 ```xini
 #xini 1.1
-#feature preview syntax.unsafe for 0.2
+#feature preview syntax.unsafe for 0.3
 ```
 
 A feature leaves experimental only with an **accepted** XIP that specifies it completely. A XIP may say that its
-feature arrives as preview first - XIP-0002 (`unsafe`) does.
+feature arrives as preview first - XIP-0002 (`unsafe`) does. The example names a feature and a release line that
+no released version has yet: a file loads it only once a release ships that feature.
 
 ### 🧬 The anatomy of a XIP
 
@@ -381,7 +382,7 @@ row in the same commit.
 | [0020](XIP-0020-user-type-forms-tuple-structs-and-explicit-discriminants.md) | User type forms: tuple structs and explicit discriminants | Origami | Draft | unscheduled |
 | [0026](XIP-0026-quantity-types-second-step.md) | Quantity types, second step | Origami | Draft | unscheduled |
 | [0043](XIP-0043-value-objects-on-the-data-level.md) | Value objects on the data level | Origami | Draft | 0.3.0 |
-| [0002](XIP-0002-unsafe.md) | Unsafe | Samurai | Accepted | 0.2.0 |
+| [0002](XIP-0002-unsafe.md) | Unsafe | Samurai | Accepted | unscheduled |
 | [0003](XIP-0003-feature-lifecycle.md) | Feature lifecycle | Samurai | Accepted | 0.2.0 |
 | [0004](XIP-0004-attributes.md) | Attributes | Samurai | Accepted | 0.2.0 |
 | [0025](XIP-0025-bounded-expression-tier.md) | Bounded expression tier | Samurai | Draft | unscheduled |
