@@ -23,6 +23,7 @@ import de.splatgames.aether.xini.script.hir.HirPattern;
 import de.splatgames.aether.xini.script.hir.ValueVariant;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.CheckType;
+import de.splatgames.aether.xini.script.type.PreludeNames;
 import de.splatgames.aether.xini.script.type.TypeTable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -54,11 +55,17 @@ import java.util.TreeSet;
  * each piece acts as one constructor. When no row tests a column any more, the rows can be chosen in their order up
  * to the first that always matches; without such a row the decisions so far describe an uncovered value.
  *
+ * <p>Outside the standard library an enum of the library that later versions extend has one more constructor, which
+ * stands for the variants those versions add. It comes last, so an uncovered value of the variants that exist is found
+ * first, and a value behind it is described apart and counts as covered: it is a warning, never an error.
+ *
  * <p>An arm with a guard, and one that compares with a value that is unknown here, matches perhaps: it can be chosen,
  * but it covers nothing.
  *
  * <p>The search is exponential in the worst case, so its work and its depth are bounded. One unit is one row looked at
- * in one step. The instance serves one match and is confined to one thread.
+ * in one step. The work behind the constructor for later variants has a bound of its own: a match that fits the
+ * bound when every variant counts as known still fits it, and once the second bound is spent the variants of later
+ * versions are searched no further. The instance serves one match and is confined to one thread.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -188,6 +195,16 @@ final class CoverageSearch {
     }
 
     /**
+     * The key of the constructor that stands for the variants that later versions add to an enum of the library.
+     *
+     * @param type the name of the enum
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Later(@NotNull String type) {
+    }
+
+    /**
      * Declarations of the program.
      */
     @NotNull private final TypeTable types;
@@ -203,6 +220,10 @@ final class CoverageSearch {
      * Whether an arm is known to cover everything, so that only the choice of arms is open.
      */
     private final boolean exhaustive;
+    /**
+     * Whether the match belongs to the standard library, which knows every variant of its enums.
+     */
+    private final boolean library;
     /**
      * Types without a value.
      */
@@ -224,6 +245,18 @@ final class CoverageSearch {
      */
     @NotNull private final Set<String> witnesses = new LinkedHashSet<>();
     /**
+     * Texts of values that only the variants of later versions make, at most one more than are shown.
+     */
+    @NotNull private final Set<String> later = new LinkedHashSet<>();
+    /**
+     * Name of the first enum whose later variants no arm covers, or {@code null}.
+     */
+    @Nullable private String extended;
+    /**
+     * Name of the enum whose later variants the current decisions stand in, or {@code null} outside them.
+     */
+    @Nullable private String beyond;
+    /**
      * Decisions on the way to the current matrix.
      */
     @NotNull private final List<Witness.Step> steps = new ArrayList<>();
@@ -232,9 +265,13 @@ final class CoverageSearch {
      */
     private int silent;
     /**
-     * Units used so far.
+     * Units used so far, outside the search behind the constructor for later variants.
      */
     private long work;
+    /**
+     * Units used so far behind the constructor for later variants.
+     */
+    private long hidden;
     /**
      * Units since the last step of the budget.
      */
@@ -251,14 +288,16 @@ final class CoverageSearch {
      * @param budget the budget of the surrounding check
      * @param maxWork the largest number of units
      * @param exhaustive whether an arm is known to cover everything
+     * @param library whether the match belongs to the standard library, which knows every variant of its enums
      * @throws NullPointerException if a reference is {@code null}
      */
     CoverageSearch(@NotNull final TypeTable types, @NotNull final Budget budget, final long maxWork,
-                   final boolean exhaustive) {
+                   final boolean exhaustive, final boolean library) {
         this.types = Objects.requireNonNull(types, "types");
         this.budget = Objects.requireNonNull(budget, "budget");
         this.maxWork = maxWork;
         this.exhaustive = exhaustive;
+        this.library = library;
         this.emptyTypes = new EmptyTypes(types, this::charge);
     }
 
@@ -304,18 +343,44 @@ final class CoverageSearch {
     }
 
     /**
+     * Returns descriptions of values that only the variants of later versions of an enum of the library make.
+     *
+     * @return the texts in the order they were found, at most {@link MatchChecker#MAX_WITNESSES} and one; empty
+     *         inside the library
+     */
+    @NotNull
+    @Unmodifiable
+    List<String> later() {
+        return List.copyOf(this.later);
+    }
+
+    /**
+     * Returns the name of the first enum of the library whose later variants no arm covers.
+     *
+     * @return the name, or {@code null} when there is none
+     */
+    @Nullable
+    String extended() {
+        return this.extended;
+    }
+
+    /**
      * Pays for work and notices when the bound is reached.
      *
      * @param units the units to pay for
      */
     private void charge(final int units) {
-        this.work += units;
+        if (this.beyond == null) {
+            this.work += units;
+        } else {
+            this.hidden += units;
+        }
         this.unpaid += units;
         while (this.unpaid >= UNITS_PER_STEP) {
             this.unpaid -= UNITS_PER_STEP;
             this.budget.step();
         }
-        if (this.work > this.maxWork) {
+        if (this.work > this.maxWork || (this.beyond != null && this.hidden > this.maxWork)) {
             this.stopped = true;
         }
     }
@@ -385,6 +450,14 @@ final class CoverageSearch {
                 return false;
             }
         }
+        if (this.beyond != null) {
+            // the variants of later versions do not make the match fail today, so they count as covered
+            if (this.wantsWitness() && this.later.size() <= MatchChecker.MAX_WITNESSES) {
+                this.later.add(Witness.render(this.steps));
+                this.extended = this.extended == null ? this.beyond : this.extended;
+            }
+            return false;
+        }
         if (this.wantsWitness()) {
             this.witnesses.add(Witness.render(this.steps));
         }
@@ -428,10 +501,14 @@ final class CoverageSearch {
         }
         boolean open = true;
         for (final Constructor constructor : constructors) {
-            this.charge(1);
+            if (!(constructor.key() instanceof Later)) {
+                this.charge(1);
+            }
             final List<Integer> group = groups.get(constructor.key());
             if (group != null) {
                 uncovered |= this.present(entries, group, free, columns, constructor.shape(), depth);
+            } else if (constructor.key() instanceof final Later later) {
+                this.beyondLater(entries, free, columns, constructor.shape(), later.type(), depth);
             } else if (open) {
                 open = this.missing(entries, free, columns, new Witness.Step(constructor.shape(), false), depth)
                         && this.wantsWitness();
@@ -521,6 +598,32 @@ final class CoverageSearch {
         final boolean uncovered = this.search(rows, parts, depth + 1);
         this.steps.removeLast();
         return uncovered;
+    }
+
+    /**
+     * Searches the values that the variants of later versions of an enum of the library make.
+     *
+     * <p>The work of this search counts toward a bound of its own, so the search for the existing variants keeps the
+     * room it has inside the standard library.
+     *
+     * @param entries the rows with their tests
+     * @param free the positions of the rows without a test, ascending
+     * @param columns the types of the columns
+     * @param shape the constructor that stands for the later variants
+     * @param type the name of the enum
+     * @param depth the number of matrices on the way here
+     */
+    private void beyondLater(@NotNull final List<Entry> entries, @NotNull final List<Integer> free,
+                             @NotNull final Columns columns, @NotNull final Witness.Shape shape,
+                             @NotNull final String type, final int depth) {
+        final String outer = this.beyond;
+        this.beyond = outer == null ? type : outer;
+        this.missing(entries, free, columns, new Witness.Step(shape, false), depth);
+        this.beyond = outer;
+        if (outer == null && this.stopped && this.hidden > this.maxWork && this.work <= this.maxWork) {
+            // the later variants only ever add a warning, so running out of their room leaves the match decided
+            this.stopped = false;
+        }
     }
 
     /**
@@ -846,16 +949,36 @@ final class CoverageSearch {
                     new Constructor(true, Witness.Shape.plain("true")));
         }
         return switch (type.form()) {
-            case VALUE -> DYNAMIC_VALUES;
-            case OPTIONAL -> this.inhabited(List.of(new Constructor(false, Witness.Shape.plain("None")),
-                    new Constructor(true, call("Some", type.arguments().getFirst()))));
-            case RESULT -> this.inhabited(List.of(new Constructor(true, call("Ok", type.arguments().getFirst())),
-                    new Constructor(false, call("Err", type.arguments().getLast()))));
+            case VALUE -> this.extend(DYNAMIC_VALUES, "Value");
+            case OPTIONAL -> this.extend(this.inhabited(List.of(new Constructor(false, Witness.Shape.plain("None")),
+                    new Constructor(true, call("Some", type.arguments().getFirst())))), "Option");
+            case RESULT -> this.extend(this.inhabited(List.of(new Constructor(true,
+                    call("Ok", type.arguments().getFirst())), new Constructor(false,
+                    call("Err", type.arguments().getLast())))), "Result");
             case TUPLE -> List.of(new Constructor(0, new Witness.Shape(Witness.Form.PARENTHESES, "", true, List.of(),
                     type.arguments())));
             case ATOM -> type.declaration() == null ? null : this.declared(type.declaration());
             default -> null;
         };
+    }
+
+    /**
+     * Adds the constructor for the variants of later versions to an enum of the library that its declaration marks
+     * {@code #[non_exhaustive]}, unless the match belongs to the library itself.
+     *
+     * @param constructors the constructors of the variants that exist
+     * @param type the name of the enum in the library
+     * @return the constructors, with the one for later variants last where it applies
+     */
+    @NotNull
+    private List<Constructor> extend(@NotNull final List<Constructor> constructors, @NotNull final String type) {
+        if (this.library || !PreludeNames.isNonExhaustive(type)) {
+            return constructors;
+        }
+        final List<Constructor> result = new ArrayList<>(constructors.size() + 1);
+        result.addAll(constructors);
+        result.add(new Constructor(new Later(type), Witness.Shape.plain(Witness.ANY)));
+        return result;
     }
 
     /**

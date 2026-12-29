@@ -333,6 +333,14 @@ change what is marked experimental; each such change is listed here with the ste
 
 📜 **Scripts**
 
+- Later versions add variants to the script enum `Value`, such as one for dates. A `match` over a `Value` outside the
+  standard library that names every variant of today but has no `_` or `Some(_)` arm gets the warning `XINI2409`
+  (lint `missing-catch-all`), and so does a `let`, `for` or closure parameter pattern that takes every variant apart
+  with `|`. The quick fix "Add a `_` arm that panics (todo())" is never certain and never the preferred
+  one. `@allow("missing-catch-all")` on a function or other item silences the warning; a `match`
+  written directly in `${ ... }` cannot carry it, so add the arm `_` there or move the `match` into a function with
+  the attribute. `Other` is no permanent home for any type. The standard library marks such enums
+  `#[non_exhaustive]`.
 - `#xini 1.1` is accepted. In such a file every value has `to_string()` and `type_name()`. A file with `#xini 1` or
   `#xini 1.0` behaves as before: there the two methods are unknown, and the error suggests raising the header. Raise
   the header when a script needs them.
@@ -626,6 +634,8 @@ change what is marked experimental; each such change is listed here with the ste
   only contains the word, such as `<redacted> later`, is unchanged.
 - `xini format`, its `--help` and `XiniFormatter` say that the layout may change in any 0.x release; pin the XINI
   version that runs `format --check` in CI. The layout becomes stable with 1.0.
+- A `match` over `Value` that lists all eleven variants without a catch-all arm, which 0.1.x accepted silently, now
+  warns with `XINI2409`; add `_ => ...` or `Some(_) => ...` to keep it working when `Value` gains variants.
 - A missing input ends every command with status 3, where `check` and `export` ended with 2. A directory without a file
   to format ends `format` with status 2, as it already ended `check`.
 - A quantity or size is shown in the unit it was written or created with while that unit divides the count:

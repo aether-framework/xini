@@ -348,9 +348,10 @@ public final class ItemCollector {
             }
             for (final SyntaxToken argument : attribute.arguments()) {
                 final String text = argument.text();
-                if (PreludeNames.SHADOWED_CHECK.length() + 2 == text.length()
-                        && PreludeNames.SHADOWED_CHECK.equals(text.substring(1, text.length() - 1))) {
-                    this.allowances.add(new ScriptItems.Allowance(PreludeNames.SHADOWED_CHECK, item.syntax().span()));
+                for (final String lint : List.of(PreludeNames.SHADOWED_CHECK, PreludeNames.MISSING_CATCH_ALL)) {
+                    if (lint.length() + 2 == text.length() && lint.equals(text.substring(1, text.length() - 1))) {
+                        this.allowances.add(new ScriptItems.Allowance(lint, item.syntax().span()));
+                    }
                 }
             }
         }

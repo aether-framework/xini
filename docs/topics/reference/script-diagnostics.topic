@@ -7,7 +7,7 @@
     <show-structure for="chapter" depth="1"/>
     <link-summary id="summary">Script diagnostics from XINI2201 to XINI2814: what each code means and what to do when it appears.</link-summary>
     <web-summary rel="summary"/>
-    <p>The chapters explain 79 codes from <code>XINI2201</code> to <code>XINI2814</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <p>The chapters explain 80 codes from <code>XINI2201</code> to <code>XINI2814</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
     <chapter title="XINI2201: script name not found" id="XINI2201">
         <secondary-label ref="error"/>
         <p>A script uses a name that does not exist where it is written: no local variable, item, import or built-in function that is visible there has it, or the module before <code>::</code> has no such public item. Upper and lower case differ.</p>
@@ -269,6 +269,13 @@
         <p>Add a last arm <code>_</code>, which covers every value without a search, or split the match into several smaller ones that test one part at a time.</p>
         <p>The same limit holds for the pattern of a <code>let</code>, a <code>for</code> or a closure parameter. Take such a value apart in several steps instead.</p>
         <p>For example: a match over a tuple of 24 <code>bool</code> values, each tested with <code>true | false</code>, has more than sixteen million combinations.</p>
+    </chapter>
+    <chapter title="XINI2409: match without an arm for later variants" id="XINI2409">
+        <secondary-label ref="warning"/>
+        <p>A <code>match</code> over an enum of the standard library that later versions extend, such as <code>Value</code>, names every variant of today but has no arm that takes the variants a later version adds. Such a <code>match</code> works now, and stops working once the library gains a variant. The message names the arm to add. The same holds for the pattern of a <code>let</code>, a <code>for</code> or a closure parameter that takes every variant apart with <code>|</code>: it fails once a variant is added, so take the value apart with a <code>match</code> that has an arm <code>_</code>.</p>
+        <p>Add a last arm <code>_</code>, or <code>Some(_)</code> when the value sits in an <code>Option</code>. An arm with a name, such as <code>other => ...</code>, counts as well; an arm with a guard, such as <code>other if ok => ...</code>, does not. A file can silence the warning for one function or other item with <code>@allow("missing-catch-all")</code>. A <code>match</code> written directly in <code>${ ... }</code> belongs to no item and cannot carry <code>@allow</code>: add the arm <code>_</code> there, or move the <code>match</code> into a function of a <code>script</code> block that carries <code>@allow("missing-catch-all")</code>. The lint is named <code>missing-catch-all</code>; a later version may make it an error.</p>
+        <p><code>Other</code> is no catch-all: a type whose values arrive in <code>Other</code> today may get a variant of its own in a later version.</p>
+        <p>For example: <code>match section.get("port") { Some(Value::Int(p)) => p, ..., Some(Value::Other(_)) => 0, None => 0 }</code> lists all eleven variants of <code>Value</code> and still needs a last arm <code>Some(_) => 0</code>.</p>
     </chapter>
     <chapter title="XINI2501: configuration path not found" id="XINI2501">
         <secondary-label ref="error"/>

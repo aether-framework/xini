@@ -25,6 +25,11 @@ script {
     /// [Option::None] and one for the remaining variants; `_` covers both. When a single type is of interest, `if let`
     /// is shorter.
     ///
+    /// Later versions add variants, such as one for dates or for decimal numbers. Outside the standard library a
+    /// `match` over a `Value` therefore needs an arm that takes every variant, such as `_` or `Some(_)`; a `match` that
+    /// names each variant of today without one gets the warning XINI2409. `Other` is no permanent home for any type: a
+    /// type whose values arrive in `Other` today may get a variant of its own in a later version.
+    ///
     /// The number in `Int` is a [long], whatever the type of the key. For a key of type [int], convert it with
     /// `n.to<int>()`.
     ///
@@ -76,6 +81,7 @@ script {
     ///
     /// @see Section::get
     #[intrinsic]
+    #[non_exhaustive]
     pub enum Value {
         Bool(bool), Int(long), UInt(u64), Float(double), Char(char), Text(string), Duration(duration), Size(size),
         List(List<Value>), Map(Map<string, Value>), Other(string),

@@ -88,6 +88,10 @@ public final class LibraryDeclarations {
      * Receiver key of what every quantity type has.
      */
     private static final String QUANTITY = "quantity";
+    /**
+     * Attribute of an enum to which later versions add variants.
+     */
+    private static final String NON_EXHAUSTIVE = "non_exhaustive";
 
     /**
      * Bounds that stand for a group of types in front of a member.
@@ -457,8 +461,14 @@ public final class LibraryDeclarations {
         }
         final boolean intrinsic = attributes.stream().map(LibraryAttributeView::nameToken)
                 .anyMatch(token -> token != null && "intrinsic".equals(token.text()));
+        final boolean nonExhaustive = attributes.stream().map(LibraryAttributeView::nameToken)
+                .anyMatch(token -> token != null && NON_EXHAUSTIVE.equals(token.text()));
+        if (nonExhaustive && kind != Kind.ENUM && kind != Kind.VARIANT) {
+            throw this.refused(syntax, "only an enum can be `" + NON_EXHAUSTIVE + "`");
+        }
         this.result.add(new Declared(id, kind, this.part, row, minor, intrinsic,
-                TextRange.of(this.start(syntax.range().start()), end), name.range()));
+                nonExhaustive && kind == Kind.ENUM, TextRange.of(this.start(syntax.range().start()), end),
+                name.range()));
     }
 
     /**
@@ -620,13 +630,16 @@ public final class LibraryDeclarations {
      * @param row the declaration as a row of the signature table; a member of every quantity type has only its id
      * @param minor minor version of the language that introduced it
      * @param intrinsic whether the declaration itself is marked {@code intrinsic}
+     * @param nonExhaustive whether the declaration is an enum marked {@code non_exhaustive}, to which later versions
+     *        add variants
      * @param range range from the first doc or attribute line to the closing mark; for a variant that of its enum
      * @param name range of the name
      * @author Erik Pförtner
      * @since 0.2.0
      */
     public record Declared(@NotNull String id, @NotNull Kind kind, @NotNull LibraryPart part, @NotNull String row,
-                           int minor, boolean intrinsic, @NotNull TextRange range, @NotNull TextRange name) {
+                           int minor, boolean intrinsic, boolean nonExhaustive, @NotNull TextRange range,
+                           @NotNull TextRange name) {
 
         /**
          * Rejects missing parts.

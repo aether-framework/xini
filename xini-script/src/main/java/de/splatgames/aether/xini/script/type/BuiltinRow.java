@@ -109,7 +109,7 @@ record BuiltinRow(@NotNull BuiltinDeclaration declaration, int minor, @NotNull K
         final boolean complete = switch (kind) {
             case ALIAS -> text.contains(" = ");
             case VARIANT, QUANTITY -> text.indexOf('.') > 0;
-            case FUNCTION, METHOD, CONSTANT, TYPE, ENUM, CAPABILITY -> true;
+            case FUNCTION, METHOD, CONSTANT, TYPE, ENUM, NON_EXHAUSTIVE_ENUM, CAPABILITY -> true;
         };
         if (!complete) {
             throw new IllegalArgumentException("the declaration is not complete");
@@ -172,7 +172,7 @@ record BuiltinRow(@NotNull BuiltinDeclaration declaration, int minor, @NotNull K
     @NotNull
     String name() {
         return switch (this.kind) {
-            case TYPE, ENUM -> this.text;
+            case TYPE, ENUM, NON_EXHAUSTIVE_ENUM -> this.text;
             case ALIAS -> this.text.substring(0, this.text.indexOf(" = "));
             case VARIANT, QUANTITY -> this.text.substring(this.text.indexOf('.') + 1);
             case FUNCTION, METHOD, CONSTANT, CAPABILITY ->
@@ -211,6 +211,11 @@ record BuiltinRow(@NotNull BuiltinDeclaration declaration, int minor, @NotNull K
          * An enum.
          */
         ENUM("enum"),
+        /**
+         * An enum that later versions extend, which its declaration marks {@code #[non_exhaustive]}: outside the
+         * library a {@code match} over it needs an arm that takes every variant.
+         */
+        NON_EXHAUSTIVE_ENUM("non_exhaustive_enum"),
         /**
          * A variant of an enum.
          */

@@ -287,6 +287,7 @@
             <tr><td><a href="script-diagnostics.topic" anchor="XINI2406"><code>XINI2406</code></a></td><td>Error</td><td>range pattern without values</td><td><a href="script-diagnostics.topic"/></td></tr>
             <tr><td><a href="script-diagnostics.topic" anchor="XINI2407"><code>XINI2407</code></a></td><td>Error</td><td>name bound twice in a pattern</td><td><a href="script-diagnostics.topic"/></td></tr>
             <tr><td><a href="script-diagnostics.topic" anchor="XINI2408"><code>XINI2408</code></a></td><td>Error</td><td>match or pattern that is too complex to check</td><td><a href="script-diagnostics.topic"/></td></tr>
+            <tr><td><a href="script-diagnostics.topic" anchor="XINI2409"><code>XINI2409</code></a></td><td>Warning</td><td>match without an arm for later variants</td><td><a href="script-diagnostics.topic"/></td></tr>
             <tr><td><a href="script-diagnostics.topic" anchor="XINI2501"><code>XINI2501</code></a></td><td>Error</td><td>configuration path not found</td><td><a href="script-diagnostics.topic"/></td></tr>
             <tr><td><a href="script-diagnostics.topic" anchor="XINI2502"><code>XINI2502</code></a></td><td>Error</td><td>anchor without a section</td><td><a href="script-diagnostics.topic"/></td></tr>
             <tr><td><a href="script-diagnostics.topic" anchor="XINI2503"><code>XINI2503</code></a></td><td>Error</td><td>`super` above the root section</td><td><a href="script-diagnostics.topic"/></td></tr>

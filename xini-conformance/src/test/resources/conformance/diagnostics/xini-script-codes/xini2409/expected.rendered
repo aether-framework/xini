@@ -1,0 +1,5 @@
+warning[XINI2409]: this `match` has no arm for the variants that later versions add to `Value`; add an arm for `_`
+ --> mem:/input.xini:4:38
+  |
+4 |     fn kind(v: Value) -> int = match v {
+  |                                      ^
