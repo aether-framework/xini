@@ -195,14 +195,15 @@ public interface XiniLiveSection extends XiniSection {
      * <p>A record registered with {@link XiniLoader.Builder#quantity(String, Class)} is also supported, alone or inside
      * a list or map. It is written as a quantity whose type is, in this order: the type the key declares at that
      * position, without its optional flag, if it is a quantity type of the registered name; else the type of the key's
-     * current value there, by the same test; else the first declared type of that name, as
-     * {@link XiniSnapshot#findQuantityType(String)} finds it. A record of a type no file declares is refused with
-     * {@code XINI4001} for a present key and {@code XINI4012} for a new one, and a count outside the base type of the
-     * chosen type with {@code XINI5002}. A quantity equal to the current value changes nothing. Otherwise the count is
-     * written as one amount, with a fraction where needed, in the smallest unit of the old literal that holds it as a
-     * finite decimal, so {@code 1.5kg} set to 2,500 grams becomes {@code 2.5kg}; when no unit of the old literal does,
-     * it is written in the largest unit that holds it exactly, and zero in the base unit. A record whose class is not
-     * registered is an illegal argument.
+     * current value there, by the same test; else the first declared type of that name, as {@link
+     * XiniSnapshot#findQuantityType(String)} finds it. A record of a type no file declares is refused with {@code
+     * XINI4001} for a present key and {@code XINI4012} for a new one, and a count outside the base type of the chosen
+     * type with {@code XINI5002}. A quantity equal to the current value changes nothing. Otherwise the count is written
+     * in the units of the old literal: with whole amounts when they spell it, so {@code 1minute30sec} set to two
+     * minutes becomes {@code 2minute}; else as one amount in the largest of them in which the amount is at least one
+     * and has at most three fraction digits, or as many as the old literal had, so {@code 1.5kg} set to 2,500 grams
+     * becomes {@code 2.5kg}; else in the largest unit that holds it exactly, and zero in the base unit. A record whose
+     * class is not registered is an illegal argument.
      *
      * @param path relative dotted key path
      * @param value supported Java carrier

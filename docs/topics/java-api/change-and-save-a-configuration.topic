@@ -75,10 +75,15 @@
     </chapter>
     <chapter title="Choose the unit of a written quantity" id="unit-of-a-written-quantity">
         <p>The save writes a <tooltip term="quantity">quantity</tooltip> that you set as a literal in a
-            <tooltip term="unit">unit</tooltip> of its type. A literal keeps its unit when the changed count is whole
-            in it, as <code>sec</code> for 80 ticks. Otherwise the save uses the unit of the quantity you set, when it
-            has one that spells the count, and else the largest unit that holds the count exactly, the base unit for
-            zero.
+            <tooltip term="unit">unit</tooltip> of its type. A quantity that names a unit of its own, such as
+            <code>3lb</code>, is written in that unit. A count without a unit takes the units of the old literal: as
+            whole amounts when they hold it, so <code>1minute30sec</code> set to two minutes is written as
+            <code>2minute</code>, and otherwise as one amount with a short fraction in the largest old unit, so
+            <code>1.5kg</code> set to 2500 g is written as <code>2.5kg</code>. The amount must be at least 1 and have
+            at most three digits after the point, or as many as the old literal had. When no old unit qualifies, the
+            save uses the largest unit that holds the count exactly, the base unit for zero. The built-in
+            <code>duration</code> is the exception: it keeps its unit only when the unit divides the new value, so
+            <code>90s</code> never becomes <code>1.5min</code>.
             <a href="read-quantities-as-records.topic#write-a-quantity-back">Read quantities as records</a> shows
             the call.</p>
     </chapter>

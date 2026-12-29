@@ -1,1 +1,1 @@
-{"delay":{"value":90,"unit":"sec"},"l":[{"value":20,"unit":"t"},{"value":40,"unit":"t"}],"o":{"value":40,"unit":"t"},"z":{"value":0,"unit":"sec"}}
+{"delay":{"value":1.5,"unit":"minute"},"l":[{"value":20,"unit":"t"},{"value":40,"unit":"t"}],"o":{"value":40,"unit":"t"},"z":{"value":0,"unit":"sec"}}

@@ -88,6 +88,12 @@ public final class LiteralRespeller {
     private static final int MAX_CANDIDATES = 3;
 
     /**
+     * Maximum INI candidate count: a kept quantity in and out of the old quotes, the value's text in the old quotes,
+     * and the canonical fallback.
+     */
+    private static final int MAX_INI_CANDIDATES = 4;
+
+    /**
      * Prevents construction of the stateless namespace.
      */
     private LiteralRespeller() {
@@ -152,38 +158,55 @@ public final class LiteralRespeller {
     /**
      * Builds INI candidates from text, a unit literal or a canonical scalar literal.
      *
-     * <p>A quantity keeps the unit and the digit groups of the old literal, which is read without its enclosing quotes.
+     * <p>A quantity keeps the units and the digit groups of the old literal, which is read without its enclosing
+     * quotes, unless it names units of its own, first in the old quotes and then without them, since a quoted text
+     * need not read as a quantity. Its own text stays a candidate after them, so a kept spelling that does not read
+     * back still leaves a fallback.
      *
      * @param old prior literal
      * @param value requested value
      * @param rules active profile rules
-     * @return at most two distinct candidates
+     * @return at most four distinct candidates
      */
     @NotNull
     private static List<Candidate> iniCandidates(@Nullable final String old, @NotNull final XiniValue value,
                                                  @NotNull final LexicalRules rules) {
         final String content;
+        String kept = null;
         if (value instanceof XiniValue.Text text) {
             content = text.value();
         } else if (value instanceof XiniValue.Quantity quantity) {
-            final UnitLiterals literals = UnitLiterals.of(quantity.type());
-            final BigInteger count = quantity.value().toBigInteger();
-            final String kept = old == null ? null : styledCount(
-                    enclosingQuote(old) == '\0' ? old : old.substring(1, old.length() - 1), literals, count);
-            content = kept == null ? quantity.value().text() : kept;
+            kept = old == null ? null
+                    : styledQuantity(enclosingQuote(old) == '\0' ? old : old.substring(1, old.length() - 1),
+                    quantity.value());
+            content = quantity.value().text();
         } else {
             content = LiteralClassifier.print(value);
         }
-        if (content == null || content.indexOf('\n') >= 0 || content.indexOf('\r') >= 0) {
+        if (content == null || hasLineBreak(content)) {
             return List.of();
         }
-        final List<Candidate> result = new ArrayList<>(2);
+        final List<Candidate> result = new ArrayList<>(MAX_INI_CANDIDATES);
         if (old != null) {
             final char oldQuote = enclosingQuote(old);
+            if (kept != null && !hasLineBreak(kept)) {
+                add(result, StringSpelling.ini(kept, rules, oldQuote), SpellingStyle.KEPT);
+                add(result, StringSpelling.ini(kept, rules, '\0'), SpellingStyle.KEPT);
+            }
             add(result, StringSpelling.ini(content, rules, oldQuote), SpellingStyle.KEPT);
         }
         add(result, StringSpelling.ini(content, rules, '\0'), SpellingStyle.CANONICAL);
         return List.copyOf(result);
+    }
+
+    /**
+     * Tests whether text contains a line feed or a carriage return.
+     *
+     * @param text the text
+     * @return whether a line break occurs
+     */
+    private static boolean hasLineBreak(@NotNull final String text) {
+        return text.indexOf('\n') >= 0 || text.indexOf('\r') >= 0;
     }
 
     /**
@@ -266,10 +289,10 @@ public final class LiteralRespeller {
                     add(result, Boolean.toString(bool.value()), SpellingStyle.KEPT);
             case XiniValue.DurationValue duration -> add(result, styledCount(old, UnitLiterals.DURATION,
                     durationNanos(duration.value())), SpellingStyle.KEPT);
-            case XiniValue.Size size -> add(result, styledCount(old, UnitLiterals.SIZE, size.bytes()),
+            case XiniValue.Size size -> add(result, ownUnitsAllow(old, writtenUnits(size.sourceText()))
+                    ? styledCount(old, UnitLiterals.SIZE, size.bytes()) : null, SpellingStyle.KEPT);
+            case XiniValue.Quantity quantity -> add(result, styledQuantity(old, quantity.value()),
                     SpellingStyle.KEPT);
-            case XiniValue.Quantity quantity -> add(result, styledCount(old, UnitLiterals.of(quantity.type()),
-                    quantity.value().toBigInteger()), SpellingStyle.KEPT);
             case XiniValue.PeriodValue period -> {
                 if (style.form() == LiteralStyle.Form.PERIOD) {
                     add(result, LiteralClassifier.print(period), SpellingStyle.KEPT);
@@ -308,13 +331,61 @@ public final class LiteralRespeller {
     }
 
     /**
+     * Prints a quantity in the style of an old unit literal, unless the quantity names units of its own.
+     *
+     * @param old prior literal
+     * @param quantity requested quantity
+     * @return old-style literal, or {@code null} when the quantity names other units than the old literal, or when
+     *         {@link #styledCount(String, UnitLiterals, BigInteger)} finds no style to keep
+     */
+    @Nullable
+    private static String styledQuantity(@NotNull final String old, @NotNull final XiniQuantity quantity) {
+        return ownUnitsAllow(old, quantity.writtenUnits())
+                ? styledCount(old, UnitLiterals.of(quantity.type()), quantity.toBigInteger()) : null;
+    }
+
+    /**
+     * Tests whether the units a requested value names leave room for the units of the old literal.
+     *
+     * <p>A value that names no units, because it was made from a count or a record, takes the units of the literal it
+     * replaces; a value that names the old literal's units does too. A value that names other units keeps them.
+     *
+     * @param old prior literal
+     * @param own units the requested value was created or read with, empty when none
+     * @return whether the old literal's units may be used
+     */
+    private static boolean ownUnitsAllow(@NotNull final String old, @NotNull final List<String> own) {
+        return own.isEmpty() || own.equals(writtenUnits(old));
+    }
+
+    /**
+     * Reads the unit names of a unit literal.
+     *
+     * @param literal a literal, or {@code null}
+     * @return the unit names in written order, empty when the text is no unit literal
+     */
+    @NotNull
+    private static List<String> writtenUnits(@Nullable final String literal) {
+        final UnitLiteralShape shape = literal == null ? null : UnitLiteralShape.split(literal);
+        if (shape == null) {
+            return List.of();
+        }
+        final List<String> units = new ArrayList<>(shape.size());
+        for (int index = 0; index < shape.size(); index++) {
+            units.add(shape.unit(index));
+        }
+        return units;
+    }
+
+    /**
      * Prints a count in the style of an old unit literal.
      *
      * <p>A duration keeps the unit of an old literal with one amount when that unit divides the count, also when the
      * old amount had a fraction; otherwise, and for an old compound literal, the canonical unit is used. A size or a
-     * quantity is written as one amount, with a fraction when needed, in the smallest of the old literal's units that
-     * holds the count as a finite decimal, and in the canonical unit when none does: {@code 1.5kg} set to 2,500 grams
-     * becomes {@code 2.5kg}. Regular groups of three digits in an old amount are kept in the integer part in all cases.
+     * quantity is printed as {@link UnitLiterals#printLike(BigInteger, String)} prints it: in the old units with whole
+     * amounts when they spell the count, else as one readable amount in the largest old unit, so {@code 1.5kg} set to
+     * 2,500 grams becomes {@code 2.5kg}, and else in the canonical unit. Regular groups of three digits in an old
+     * amount are kept in the first amount in all cases.
      *
      * @param old prior literal
      * @param literals units of the requested value's type
@@ -345,7 +416,8 @@ public final class LiteralRespeller {
             }
             kept = literals.print(count, units.getFirst());
         } else {
-            kept = literals.printAmount(count, units);
+            final String printed = literals.printLike(count, old);
+            kept = units.containsAll(writtenUnits(printed)) ? printed : null;
         }
         if (!grouped) {
             return kept;
@@ -403,10 +475,10 @@ public final class LiteralRespeller {
     /**
      * Spells a flat one-line list of quantities with the unit of the old element at the same position.
      *
-     * <p>As for a single quantity literal, an old element keeps its unit and digit groups when the new count is a
-     * finite decimal in it. An element without an old counterpart is canonical. Anything else about the old text, a
-     * nested value, a quote, a line break or an element that is no literal of one amount in a unit of the type, leaves
-     * the list to the general rendering.
+     * <p>As for a single quantity literal, an old element keeps its units and digit groups while they give a readable
+     * amount, and a set element with a unit of its own keeps that unit. An element without an old counterpart is
+     * canonical. Anything else about the old text, a nested value, a quote, a line break or an element that is no
+     * literal of one amount in a unit of the type, leaves the list to the general rendering.
      *
      * @param list requested list
      * @param old prior list literal
@@ -435,10 +507,8 @@ public final class LiteralRespeller {
             if (!(list.elements().get(index) instanceof final XiniValue.Quantity quantity)) {
                 return null;
             }
-            final UnitLiterals literals = UnitLiterals.of(quantity.type());
-            final BigInteger count = quantity.value().toBigInteger();
             final String kept = index < oldElements.length
-                    ? styledCount(oldElements[index].strip(), literals, count) : null;
+                    ? styledQuantity(oldElements[index].strip(), quantity.value()) : null;
             final String element = kept == null ? quantity.value().text() : kept;
             if (element == null) {
                 return null;

@@ -2,7 +2,7 @@
 unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
 a: Ticks = 80t
 b: Ticks = 11minute
-c: Ticks = 100sec
+c: Ticks = 1minute40sec
 d: Ticks = 0sec
 e: Ticks = 60sec
 f: Ticks = 2_000t

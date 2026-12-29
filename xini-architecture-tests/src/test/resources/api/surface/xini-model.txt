@@ -1843,7 +1843,7 @@ experimental public final class de.splatgames.aether.xini.model.value.UnitLitera
     public static method of(de.splatgames.aether.xini.model.type.XiniType): UnitLiterals
     public method print(java.math.BigInteger): java.lang.String
     public method print(java.math.BigInteger, java.lang.CharSequence): @Nullable java.lang.String
-    public method printAmount(java.math.BigInteger, java.util.List<? extends java.lang.CharSequence>): @Nullable java.lang.String
+    public method printLike(java.math.BigInteger, @Nullable java.lang.String): java.lang.String
     public method toString(): java.lang.String
     public method type(): de.splatgames.aether.xini.model.type.XiniType
     public method units(): java.util.List<java.lang.String>
@@ -1999,6 +1999,7 @@ stable public final class de.splatgames.aether.xini.model.value.XiniQuantity
     public method unit(): de.splatgames.aether.xini.model.type.XiniUnit
     public method withCount(long): XiniQuantity
     public method withCount(java.math.BigInteger): XiniQuantity
+    public method writtenUnits(): java.util.List<java.lang.String> @ApiStatus.Experimental
 
 stable public record de.splatgames.aether.xini.model.value.XiniQuantity$Amount
     component value
