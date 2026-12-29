@@ -97,7 +97,7 @@ class XiniQuantityTest {
     }
 
     @Test
-    @DisplayName("the amount is exact in the written unit, the smallest of several, or the unit of the text")
+    @DisplayName("the amount is readable in the largest written unit, else exact in the unit of the text")
     void amountInOneUnit() {
         final XiniType length = length();
         final XiniType mass = mass();
@@ -106,8 +106,10 @@ class XiniQuantityTest {
                 () -> assertAmount(XiniQuantity.parse(mass, "1.5kg"), "1.5", "kg"),
                 () -> assertAmount(XiniQuantity.parse(length, "1.5ft"), "1.5", "ft"),
                 () -> assertAmount(XiniQuantity.parse(length, "1ft2inch"), "14", "inch"),
-                () -> assertAmount(XiniQuantity.parse(ticks(), "1minute30sec"), "90", "sec"),
-                () -> assertAmount(XiniQuantity.parse(length, "1m1inch"), "1.0254", "m"),
+                () -> assertAmount(XiniQuantity.parse(ticks(), "1minute30sec"), "1.5", "minute"),
+                () -> assertAmount(XiniQuantity.parse(length, "1m1inch"), "1025400000", "nm"),
+                () -> assertAmount(XiniQuantity.parse(length, "1m1mm"), "1.001", "m"),
+                () -> assertAmount(XiniQuantity.parse(mass, "1.2345kg"), "1.2345", "kg"),
                 () -> assertAmount(XiniQuantity.parse(mass, "1.50kg"), "1.5", "kg"),
                 () -> assertAmount(XiniQuantity.parse(ticks(), "0sec"), "0", "sec"),
                 () -> assertAmount(XiniQuantity.parse(ticks(), "-1.5minute"), "-1.5", "minute"),
@@ -121,13 +123,14 @@ class XiniQuantityTest {
     }
 
     @Test
-    @DisplayName("the smallest written unit that holds the count as a finite decimal wins, else the unit of the text")
+    @DisplayName("the largest written unit with a readable amount wins, else the unit of the text")
     void amountFallsBackWhenTheDecimalDoesNotEnd() {
         final XiniType thirds = XiniType.quantity("Thirds", XiniType.LONG,
                 List.of(XiniUnit.of("p", 1), XiniUnit.of("q", 3), XiniUnit.of("r", 10)));
         assertAll(
                 () -> assertAmount(XiniQuantity.parse(thirds, "1r1q"), "1.3", "r"),
-                () -> assertAmount(XiniQuantity.parse(thirds, "1r2p"), "12", "p"),
+                () -> assertAmount(XiniQuantity.parse(thirds, "1r2p"), "1.2", "r"),
+                () -> assertAmount(XiniQuantity.parse(thirds, "1r").withCount(1), "1", "p"),
                 () -> assertAmount(XiniQuantity.parse(thirds, "1q"), "1", "q"),
                 () -> assertAmount(XiniQuantity.parse(thirds, "1q").withCount(4), "4", "p"),
                 () -> assertThat(XiniQuantity.parse(thirds, "1r1q").text()).isEqualTo("1r1q"),

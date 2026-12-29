@@ -150,18 +150,24 @@ class JsonExportTest {
     }
 
     @Test
-    @DisplayName("a quantity is an object of its exact amount and its written unit, value first")
+    @DisplayName("a quantity is an object of its exact amount and its largest readable written unit, value first")
     void quantities() {
         assertAll(
                 () -> assertThat(compact(UNITS + "delay: Ticks = 1minute30sec\n"))
-                        .isEqualTo("{\"delay\":{\"value\":90,\"unit\":\"sec\"}}\n"),
+                        .isEqualTo("{\"delay\":{\"value\":1.5,\"unit\":\"minute\"}}\n"),
                 () -> assertThat(compact("unit Length: long { nm = 1, mm = 1000000nm }\nw: Length = 254mm\n"))
                         .isEqualTo("{\"w\":{\"value\":254,\"unit\":\"mm\"}}\n"),
                 () -> assertThat(compact("unit Mass: long { g = 1, kg = 1000g }\nm: Mass = 1.5kg\n"))
                         .isEqualTo("{\"m\":{\"value\":1.5,\"unit\":\"kg\"}}\n"),
                 () -> assertThat(compact("unit Length: long { um = 1, inch = 25400um, m = 1000000um }\n"
                         + "w: Length = 1m1inch\n"))
-                        .isEqualTo("{\"w\":{\"value\":1.0254,\"unit\":\"m\"}}\n"),
+                        .isEqualTo("{\"w\":{\"value\":1025400,\"unit\":\"um\"}}\n"),
+                () -> assertThat(compact("unit Length: long { um = 1, inch = 25400um, m = 1000000um }\n"
+                        + "w: Length = 1m254um\n"))
+                        .isEqualTo("{\"w\":{\"value\":1000254,\"unit\":\"um\"}}\n"),
+                () -> assertThat(compact("unit Length: long { um = 1, inch = 25400um, m = 1000000um }\n"
+                        + "w: Length = 0.5inch\n"))
+                        .isEqualTo("{\"w\":{\"value\":0.5,\"unit\":\"inch\"}}\n"),
                 () -> assertThat(compact(UNITS + "z: Ticks = 0minute\nn: Ticks = -40t\n"))
                         .isEqualTo("{\"z\":{\"value\":0,\"unit\":\"minute\"},"
                                 + "\"n\":{\"value\":-40,\"unit\":\"t\"}}\n"));

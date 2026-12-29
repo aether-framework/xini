@@ -72,10 +72,10 @@ public interface ExportSink {
      * <p>A value with a unit, a quantity or a size, is the object {@code {"value": 254, "unit": "mm"}} in its written
      * unit; a duration and a period are ISO-8601 strings. The object always has these two members in this order:
      * {@code value} is the exact amount as a plain decimal number, never rounded, and {@code unit} the unit it counts
-     * in, the one the value was written with, of several the smallest that holds the amount as a finite decimal, as
+     * in, the largest of the units the value was written with in which the amount is readable, else the canonical, as
      * {@link de.splatgames.aether.xini.model.value.XiniQuantity#amount()} and
      * {@link de.splatgames.aether.xini.model.value.XiniValue.Size#amount()} define it. {@code 1.5kg} is
-     * {@code {"value": 1.5, "unit": "kg"}}, {@code 1minute30sec} is {@code {"value": 90, "unit": "sec"}} and
+     * {@code {"value": 1.5, "unit": "kg"}}, {@code 1minute30sec} is {@code {"value": 1.5, "unit": "minute"}} and
      * {@code 10MB} is {@code {"value": 10, "unit": "MB"}}; a computed value uses the unit its text shows, for a size
      * of 2000 bytes {@code kB}. This form does not depend on the base unit of the type, which for a quantity type of
      * the standard library can change in a minor release. Quantities and sizes in lists and maps are such objects

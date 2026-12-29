@@ -29,13 +29,18 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Random;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertAll;
@@ -76,7 +81,7 @@ class SaveQuantityPropertyTest {
     void checksCommittedSeeds() {
         assertAll(
                 () -> assertThat(respelled("single-unit")).isEqualTo("60ua -> 80ua"),
-                () -> assertThat(respelled("compound")).isEqualTo("1uc600ua -> 2ub"),
+                () -> assertThat(respelled("compound")).isEqualTo("1uc600ua -> 40ua"),
                 () -> assertThat(respelled("grouped")).isEqualTo("1_000ua -> 2_000ua"),
                 () -> assertThat(respelled("fraction")).isEqualTo("2.5ub -> 60ub"),
                 () -> assertThat(respelled("override-include")).isEqualTo("10uc -> 1210ua"),
@@ -142,34 +147,113 @@ class SaveQuantityPropertyTest {
     }
 
     /**
-     * Reads a literal without the code under test and compares count, unit and digit groups with the expectation.
+     * Spells the expected literal without the code under test and compares it with the written one.
+     *
+     * <p>The units of the old literal spell the count with whole amounts, filled from the largest down, when they can.
+     * Otherwise the count is one amount in the largest old unit in which the amount is at least one and a finite
+     * decimal with at most three fraction digits, or as many as the old literal had. Otherwise it is one amount in the
+     * largest unit that divides the count. Digit groups of the old literal are kept in the first amount.
      *
      * @param sample generated sample
      * @param literal written literal
      */
     private static void judge(@NotNull final QuantityCorpus.Sample sample, @NotNull final String literal) {
-        assertThat(literal).as("%s", sample).matches("-?[0-9][0-9_]*u[a-d]");
-        final String amount = literal.substring(0, literal.length() - 2);
-        final String unit = literal.substring(literal.length() - 2);
-        final String digits = amount.replace("_", "");
-        assertThat(new BigInteger(digits).multiply(sample.factors().get(unit))).as("%s", sample)
-                .isEqualTo(sample.newCount());
+        final List<String> units = new ArrayList<>();
+        final Matcher unit = Pattern.compile("u[a-d]").matcher(sample.literal());
+        while (unit.find()) {
+            units.add(unit.group());
+        }
+        final Matcher fraction = Pattern.compile("\\.([0-9]+)").matcher(sample.literal());
+        final int allowed = Math.max(3, fraction.find() ? fraction.group(1).length() : 0);
+        final BigInteger count = sample.newCount();
+        final Map<String, BigInteger> factors = sample.factors();
 
-        String expectedUnit = "ua";
-        if (sample.unit() != null && divides(sample.factors().get(sample.unit()), sample.newCount())) {
-            expectedUnit = sample.unit();
-        } else if (sample.newCount().signum() != 0) {
-            for (final Map.Entry<String, BigInteger> candidate : sample.factors().entrySet()) {
-                if (divides(candidate.getValue(), sample.newCount())
-                        && candidate.getValue().compareTo(sample.factors().get(expectedUnit)) > 0) {
-                    expectedUnit = candidate.getKey();
+        String expected = wholeFill(count, units, factors);
+        if (expected == null) {
+            String best = null;
+            for (final String name : units) {
+                final BigInteger factor = factors.get(name);
+                if (count.abs().compareTo(factor) >= 0 && finiteIn(factor, count)
+                        && amountIn(count, factor).scale() <= allowed
+                        && (best == null || factor.compareTo(factors.get(best)) > 0)) {
+                    best = name;
                 }
             }
+            if (best == null) {
+                best = "ua";
+                for (final Map.Entry<String, BigInteger> candidate : factors.entrySet()) {
+                    if (divides(candidate.getValue(), count) && candidate.getValue().compareTo(factors.get(best)) > 0) {
+                        best = candidate.getKey();
+                    }
+                }
+            }
+            expected = amountIn(count, factors.get(best)).toPlainString() + best;
         }
-        assertThat(unit).as("%s", sample).isEqualTo(expectedUnit);
-        final String sign = digits.startsWith("-") ? "-" : "";
-        assertThat(amount).as("%s", sample).isEqualTo(sample.literal().contains("_")
-                ? sign + QuantityCorpus.grouped(digits.substring(sign.length())) : digits);
+        if (sample.literal().contains("_")) {
+            final int start = expected.startsWith("-") ? 1 : 0;
+            int end = start;
+            while (end < expected.length() && Character.isDigit(expected.charAt(end))) {
+                end++;
+            }
+            expected = expected.substring(0, start) + QuantityCorpus.grouped(expected.substring(start, end))
+                    + expected.substring(end);
+        }
+        assertThat(literal).as("%s", sample).isEqualTo(expected);
+    }
+
+    /**
+     * Spells a count with whole amounts in the given units, filled from the first.
+     *
+     * @param count count in base units
+     * @param units unit names in written order
+     * @param factors unit factors by name
+     * @return the literal, or {@code null} when the units leave a remainder
+     */
+    @Nullable
+    private static String wholeFill(@NotNull final BigInteger count, @NotNull final List<String> units,
+                                    @NotNull final Map<String, BigInteger> factors) {
+        if (count.signum() == 0) {
+            return "0" + units.getLast();
+        }
+        final StringBuilder text = new StringBuilder(count.signum() < 0 ? "-" : "");
+        BigInteger rest = count.abs();
+        for (final String name : units) {
+            final BigInteger amount = rest.divide(factors.get(name));
+            rest = rest.mod(factors.get(name));
+            if (amount.signum() != 0) {
+                text.append(amount).append(name);
+            }
+        }
+        return rest.signum() == 0 ? text.toString() : null;
+    }
+
+    /**
+     * Divides a count by a factor whose quotient is a finite decimal.
+     *
+     * @param count count in base units
+     * @param factor positive factor
+     * @return the quotient without trailing zeros and without a negative scale
+     */
+    @NotNull
+    private static BigDecimal amountIn(@NotNull final BigInteger count, @NotNull final BigInteger factor) {
+        final BigDecimal amount = new BigDecimal(count).divide(new BigDecimal(factor)).stripTrailingZeros();
+        return amount.scale() < 0 ? amount.setScale(0) : amount;
+    }
+
+    /**
+     * Tests whether a count divided by a factor has a finite decimal expansion.
+     *
+     * @param factor positive factor
+     * @param count count in base units
+     * @return whether the exact quotient is a finite decimal
+     */
+    private static boolean finiteIn(@NotNull final BigInteger factor, @NotNull final BigInteger count) {
+        try {
+            final BigDecimal quotient = new BigDecimal(count).divide(new BigDecimal(factor));
+            return quotient.signum() == count.signum();
+        } catch (final ArithmeticException nonTerminating) {
+            return false;
+        }
     }
 
     /**

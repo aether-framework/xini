@@ -750,6 +750,15 @@ change what is marked experimental; each such change is listed here with the ste
   as `1000g`, where 0.1.0 showed `1kg`, and `of(type, 10, "inch")` shows `10inch`. A compound literal keeps its units
   when they spell the count. A value made from a plain count still uses the largest unit that holds it exactly.
   Equality is unchanged, so equal quantities can show different texts.
+- Saving a changed quantity or size over an old literal keeps the old units with a short fraction where needed:
+  `1.5kg` set to 2500 g is saved as `2.5kg` and `10MB` set to 2.5 MB as `2.5MB`, where 0.1.x wrote `2500g` and
+  `2500kB`. The old units are used as whole amounts first, so `1minute30sec` set to 1820 ticks is saved as
+  `1minute31sec`; otherwise as one amount in the largest old unit in which it is at least 1 and has at most three
+  digits after the point, or as many as the old literal had. Otherwise the largest unit that divides the value is used
+  as before, so `1kg` set to 1 g is saved as `1g`, not `0.001kg`. A value set with a unit of its own, such as `3lb`,
+  keeps that unit. The built-in `duration` keeps its unit only when it divides the new value, so `90s` is never saved
+  as `1.5min`. Text and JSON export follow the same rule for a value read from a file. An unchanged value still saves
+  byte for byte.
 - A line between the brackets of a list, map or unit declaration that starts with `#if`, `#ifdef`, `#ifndef`, `#elif`,
   `#elifdef`, `#elifndef`, `#else` or `#endif` was read as a comment, so a condition written there left nothing out.
   It is the error `XINI1717`, in a branch that is left out too; write a blank behind the `#` to keep it as a comment.

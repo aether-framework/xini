@@ -355,9 +355,15 @@ public final class UnitLiterals {
     /**
      * Prints a count in the units of a literal it was written as.
      *
-     * <p>The units of the literal are filled from the largest down. When they cannot spell the count with whole
-     * amounts, the result is one amount with a fraction in the smallest of them that holds the count as a finite
-     * decimal, and when none does, or the text is no literal of these units, that of {@link #print(BigInteger)}.
+     * <p>The units of the literal are filled from the largest down: {@code 1minute30sec} written for 2,400 ticks of 20
+     * a second prints as {@code 2minute}. When they cannot spell the count with whole amounts, the result is one amount
+     * in the largest of them in which the amount is readable: the count is zero, or the amount is at least one in
+     * magnitude and a finite decimal with at most three fraction digits, or with no more than the literal's amounts
+     * had, when they had more. {@code 1.5kg} written for 2,500 grams prints as {@code 2.5kg} and {@code 10MB} written
+     * for 2,500,000 bytes as {@code 2.5MB}. When no unit of the literal gives a readable amount, or the text is no
+     * literal of these units, the result is that of {@link #print(BigInteger)}: one gram written as {@code 1kg} prints
+     * as {@code 1g}, not as {@code 0.001kg}. The amounts carry no separators and no trailing zeros. The represented
+     * type's range is not checked.
      *
      * @param count the exact base-unit count
      * @param written the literal the count was written as, or {@code null} when unknown
@@ -367,9 +373,9 @@ public final class UnitLiterals {
      * @since 0.2.0
      */
     @NotNull
-    String printLike(@NotNull final BigInteger count, @Nullable final String written) {
+    public String printLike(@NotNull final BigInteger count, @Nullable final String written) {
         Objects.requireNonNull(count, "count");
-        return this.table.printLike(count, UnitTable.writtenUnits(written));
+        return this.table.printLike(count, UnitTable.writtenUnits(written), UnitTable.amountStyle(written));
     }
 
     /**

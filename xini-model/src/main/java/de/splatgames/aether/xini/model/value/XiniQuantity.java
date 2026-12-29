@@ -19,9 +19,11 @@ package de.splatgames.aether.xini.model.value;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.type.XiniUnit;
 import de.splatgames.aether.xini.model.type.XiniValueKind;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -36,9 +38,10 @@ import java.util.Objects;
  *
  * <p>A quantity remembers the units it was created or read with: {@link #of(XiniType, long, String)},
  * {@link #parse(XiniType, String)} and the value of a unit literal in a file. Its text uses those units while they
- * spell the count with whole amounts, and else one amount with a fraction in the smallest of them that holds the count
- * as a finite decimal, so {@code 1.5kg} stays {@code 1.5kg}. Otherwise, and for a quantity made from a base-unit
- * count, its text uses the largest unit that represents the count exactly, and the base unit for zero. The units
+ * spell the count with whole amounts, and else one amount with a fraction in the largest of them in which the amount
+ * is readable, as {@link #amount()} describes, so {@code 1.5kg} stays {@code 1.5kg}. Otherwise, and for a quantity
+ * made from a base-unit count, its text uses the largest unit that represents the count exactly, and the base unit for
+ * zero. The units
  * are no part of equality: two equal quantities can have different texts.
  *
  * <p>The count is in the base unit of the type. For a type the file declares, that is the base unit the file names. For
@@ -99,6 +102,11 @@ public final class XiniQuantity {
     @NotNull
     private final List<String> written;
     /**
+     * How the amounts of the literal the quantity was read from are spelled, whole for a value made from a count. No
+     * part of equality.
+     */
+    private final UnitTable.AmountStyle style;
+    /**
      * Cached deterministic structural hash.
      */
     private final int hash;
@@ -109,12 +117,15 @@ public final class XiniQuantity {
      * @param type non-optional quantity type
      * @param count exact in-range base-unit count
      * @param written units the quantity was written with, or empty
+     * @param style how the amounts of the written literal are spelled
      */
     private XiniQuantity(@NotNull final XiniType type, @NotNull final BigInteger count,
-                         @NotNull final List<String> written) {
+                         @NotNull final List<String> written,
+                         @NotNull final UnitTable.AmountStyle style) {
         this.type = type;
         this.count = count;
         this.written = written;
+        this.style = style;
         this.hash = finish(mix(mix(1, type.hashCode()), count.hashCode()));
     }
 
@@ -215,7 +226,7 @@ public final class XiniQuantity {
             throw new IllegalArgumentException(preview(count.toString()) + " is out of range for "
                     + preview(normalized.name()) + " over " + preview(base.name()));
         }
-        return new XiniQuantity(normalized, count, List.of());
+        return new XiniQuantity(normalized, count, List.of(), UnitTable.AmountStyle.WHOLE);
     }
 
     /**
@@ -262,7 +273,7 @@ public final class XiniQuantity {
             throw unknownUnit(unit, normalized);
         }
         final XiniQuantity quantity = of(normalized, amount.multiply(resolved.factor()));
-        return new XiniQuantity(quantity.type, quantity.count, List.of(unit));
+        return new XiniQuantity(quantity.type, quantity.count, List.of(unit), UnitTable.AmountStyle.WHOLE);
     }
 
     /**
@@ -353,13 +364,15 @@ public final class XiniQuantity {
     /**
      * Returns the quantity as one exact amount in one unit.
      *
-     * <p>The unit is the first of the units the quantity was written with, tried from the smallest to the largest, in
-     * which the count is a finite decimal; only when none of them is, or the quantity was made from a base-unit count,
-     * it is {@link #unit()}, the largest unit that represents the count exactly. {@code 254mm} is 254 {@code mm},
-     * {@code 1.5kg} is 1.5 {@code kg}, {@code 1minute30sec} is 90 {@code sec} and {@code 1m1inch} is 1.0254
-     * {@code m}. The amount with its unit does not depend on the base unit of the type, which for a quantity type of
-     * the standard library can change in a minor release; it is the stable numeric view, where {@link #count()} is
-     * the count in that base unit.
+     * <p>The unit is the largest of the units the quantity was written with in which the amount is readable: at least
+     * one in magnitude, or below one when the literal had such an amount, and a finite decimal with at most three
+     * fraction digits, or with as many as the written literal had, and any unit for zero. Only when no written unit
+     * gives such an amount, or the quantity was made from a base-unit count, it is {@link #unit()}, the largest unit
+     * that represents the count exactly. {@code 254mm} is 254 {@code mm}, {@code 1.5kg} is 1.5 {@code kg}, {@code
+     * 1minute30sec} is 1.5 {@code minute}, and {@code 1m1inch}, which is 1.0254 {@code m}, has too many fraction digits
+     * for {@code m} and is given in {@link #unit()}. The amount with its unit does not depend on the base unit of the
+     * type, which for a quantity type of the standard library can change in a minor release; it is the stable numeric
+     * view, where {@link #count()} is the count in that base unit.
      *
      * <p>Like {@link #text()}, the result depends on the written units, which are no part of equality: the equal
      * quantities {@code 1.5kg} and {@code 1500g} have different amounts.
@@ -379,8 +392,26 @@ public final class XiniQuantity {
     @Contract(pure = true)
     public Amount amount() {
         final UnitTable table = UnitTable.of(this.type);
-        final int index = table.amountIndex(this.count, this.written);
+        final int index = table.amountIndex(this.count, this.written, this.style);
         return new Amount(table.amount(this.count, index), table.name(index));
+    }
+
+    /**
+     * Returns the units the quantity was created or read with.
+     *
+     * <p>A quantity of {@link #of(XiniType, long, String)} has its one unit, a quantity of
+     * {@link #parse(XiniType, String)} or of a file the units of its literal in written order, and a quantity made from
+     * a base-unit count none. Saving uses them to tell a quantity that names its unit from one that leaves the unit
+     * to the literal it replaces. Like {@link #text()}, they are no part of equality.
+     *
+     * @return the unit names in written order, empty for a quantity made from a base-unit count
+     * @since 0.2.0
+     */
+    @ApiStatus.Experimental
+    @NotNull
+    @Contract(pure = true)
+    public @Unmodifiable List<String> writtenUnits() {
+        return this.written;
     }
 
     /**
@@ -392,7 +423,7 @@ public final class XiniQuantity {
     @NotNull
     @Contract(pure = true)
     public String text() {
-        return UnitTable.of(this.type).printLike(this.count, this.written);
+        return UnitTable.of(this.type).printLike(this.count, this.written, this.style);
     }
 
     /**
@@ -407,7 +438,8 @@ public final class XiniQuantity {
             return this;
         }
         final List<String> units = UnitTable.writtenUnits(literal);
-        return units.isEmpty() ? this : new XiniQuantity(this.type, this.count, units);
+        return units.isEmpty() ? this
+                : new XiniQuantity(this.type, this.count, units, UnitTable.amountStyle(literal));
     }
 
     /**

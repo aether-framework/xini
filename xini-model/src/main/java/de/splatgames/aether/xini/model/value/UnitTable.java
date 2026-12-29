@@ -48,6 +48,11 @@ import java.util.TreeMap;
 final class UnitTable {
 
     /**
+     * Fraction digits one amount may always have to be printed in a unit other than the canonical one.
+     */
+    static final int READABLE_FRACTION = 3;
+
+    /**
      * Duration units expressed as nanoseconds.
      */
     @NotNull
@@ -379,29 +384,88 @@ final class UnitTable {
     }
 
     /**
+     * Reads how the amounts of a literal are spelled.
+     *
+     * @param literal a unit literal, or {@code null}
+     * @return the most fraction digits of an amount and whether an amount is below one in magnitude, or
+     *         {@link AmountStyle#WHOLE} when the text is no unit literal
+     */
+    @NotNull
+    static AmountStyle amountStyle(@Nullable final String literal) {
+        final UnitLiteralShape shape = literal == null ? null : UnitLiteralShape.split(literal);
+        if (shape == null) {
+            return AmountStyle.WHOLE;
+        }
+        int digits = 0;
+        boolean belowOne = false;
+        for (int index = 0; index < shape.size(); index++) {
+            final String amount = shape.amount(index);
+            final int point = amount.indexOf('.');
+            if (point >= 0) {
+                int fraction = 0;
+                for (int at = point + 1; at < amount.length(); at++) {
+                    if (amount.charAt(at) != '_') {
+                        fraction++;
+                    }
+                }
+                digits = Math.max(digits, fraction);
+                belowOne |= amount.substring(0, point).replace("_", "").replace("-", "").replace("+", "")
+                        .chars().allMatch(digit -> digit == '0');
+            }
+        }
+        return new AmountStyle(digits, belowOne);
+    }
+
+    /**
      * Chooses the unit that one exact amount of a count is given in.
      *
-     * <p>The written units known here are tried from the smallest factor to the largest; the first in which the count
-     * is a finite decimal wins. Without such a unit the result is {@link #largestExact(BigInteger)}.
+     * <p>The unit is the largest written unit in which the amount is readable, as
+     * {@link #readableIndex(BigInteger, List, AmountStyle)} decides; without such a unit it is
+     * {@link #largestExact(BigInteger)}.
      *
      * @param count the count in base units
      * @param units the written unit names, possibly empty
+     * @param style how the amounts of the written literal are spelled
      * @return the table index of the chosen unit
      * @throws NullPointerException if {@code count} or {@code units} is {@code null}
      * @throws IllegalStateException if the fallback needs a factor-one base unit and the table has none
      */
-    int amountIndex(@NotNull final BigInteger count, @NotNull final List<String> units) {
+    int amountIndex(@NotNull final BigInteger count, @NotNull final List<String> units,
+                    @NotNull final AmountStyle style) {
+        final int chosen = readableIndex(count, units, style);
+        return chosen >= 0 ? chosen : largestExact(count);
+    }
+
+    /**
+     * Finds the largest of some units in which one amount of a count is readable.
+     *
+     * <p>An amount is readable when the count is zero, or when the amount is at least one in magnitude and is a finite
+     * decimal with at most {@value #READABLE_FRACTION} fraction digits, or with no more than the literal had, when it
+     * had more. An amount below one is readable too when the literal had one, as {@code 0.5inch} has. So 2,500 grams
+     * read in {@code kg} are {@code 2.5kg}, but one gram is not {@code 0.001kg} and 1,000 bytes are not {@code
+     * 0.9765625KiB}. Unit names unknown here are skipped.
+     *
+     * @param count the count in base units
+     * @param units the unit names, possibly empty
+     * @param style how the amounts of the written literal are spelled
+     * @return the table index of the unit, or {@code -1} when the amount is readable in none of the units
+     * @throws NullPointerException if {@code count} or {@code units} is {@code null}
+     */
+    int readableIndex(@NotNull final BigInteger count, @NotNull final List<String> units,
+                    @NotNull final AmountStyle style) {
         Objects.requireNonNull(count, "count");
         Objects.requireNonNull(units, "units");
+        Objects.requireNonNull(style, "style");
+        final int allowed = Math.max(READABLE_FRACTION, style.fraction());
         int chosen = -1;
         for (final String unit : units) {
             final int index = indexOf(unit);
-            if (index >= 0 && endsAsDecimal(count, this.factors[index])
-                    && (chosen < 0 || this.factors[index].compareTo(this.factors[chosen]) < 0)) {
+            if (index >= 0 && (chosen < 0 || this.factors[index].compareTo(this.factors[chosen]) > 0)
+                    && readable(count, this.factors[index], allowed, style.belowOne())) {
                 chosen = index;
             }
         }
-        return chosen >= 0 ? chosen : largestExact(count);
+        return chosen;
     }
 
     /**
@@ -425,25 +489,48 @@ final class UnitTable {
      * Prints a count like a literal it was written as.
      *
      * <p>The written units spell the count with whole amounts when they can, as {@link #printIn(BigInteger, List)}
-     * does; otherwise one amount, with a fraction, in the unit {@link #amountIndex(BigInteger, List)} chooses, which
-     * is the canonical unit when no written unit holds the count as a finite decimal.
+     * does; otherwise one amount, with a fraction, in the unit {@link #amountIndex(BigInteger, List, AmountStyle)}
+     * chooses, which is the canonical unit when the amount is readable in no written unit.
      *
      * @param count the count in base units
      * @param units the written unit names in written order, possibly empty
+     * @param style how the amounts of the written literal are spelled
      * @return the literal without separators
      * @throws NullPointerException if {@code count} or {@code units} is {@code null}
      * @throws IllegalStateException if the result needs a factor-one base unit and the table has none
      */
     @NotNull
-    String printLike(@NotNull final BigInteger count, @NotNull final List<String> units) {
+    String printLike(@NotNull final BigInteger count, @NotNull final List<String> units,
+                    @NotNull final AmountStyle style) {
         Objects.requireNonNull(count, "count");
         Objects.requireNonNull(units, "units");
         final String whole = units.isEmpty() ? null : printIn(count, units);
         if (whole != null) {
             return whole;
         }
-        final int index = amountIndex(count, units);
+        final int index = amountIndex(count, units, style);
         return amount(count, index).toPlainString() + this.names[index];
+    }
+
+    /**
+     * Reports whether one amount of a count in a unit is readable.
+     *
+     * @param count the count in base units
+     * @param factor the positive factor of the unit
+     * @param allowed the largest number of fraction digits
+     * @param belowOne whether an amount below one in magnitude is allowed
+     * @return whether the count is zero, or the amount is at least one in magnitude, or below one where allowed, and
+     *         a finite decimal with at most {@code allowed} fraction digits
+     */
+    private static boolean readable(@NotNull final BigInteger count, @NotNull final BigInteger factor,
+                                    final int allowed, final boolean belowOne) {
+        if (count.signum() == 0) {
+            return true;
+        }
+        if ((!belowOne && count.abs().compareTo(factor) < 0) || !endsAsDecimal(count, factor)) {
+            return false;
+        }
+        return new BigDecimal(count).divide(new BigDecimal(factor)).stripTrailingZeros().scale() <= allowed;
     }
 
     /**
@@ -478,5 +565,21 @@ final class UnitTable {
             result[index] = BigInteger.valueOf(values[index]);
         }
         return result;
+    }
+
+    /**
+     * How the amounts of a written literal are spelled, as far as it widens the readable amounts.
+     *
+     * @param fraction the most digits after the decimal point an amount had, zero when none had a fraction
+     * @param belowOne whether an amount was written below one in magnitude, as {@code 0.5}
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record AmountStyle(int fraction, boolean belowOne) {
+
+        /**
+         * The style of whole amounts, and of a value that was not read from a literal.
+         */
+        static final AmountStyle WHOLE = new AmountStyle(0, false);
     }
 }
