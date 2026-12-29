@@ -18,6 +18,7 @@ package de.splatgames.aether.xini.examples.scenario;
 
 import de.splatgames.aether.xini.Xini;
 import de.splatgames.aether.xini.XiniConfig;
+import de.splatgames.aether.xini.bind.BindOptions;
 import de.splatgames.aether.xini.read.XiniResult;
 import de.splatgames.aether.xini.exception.XiniTypeException;
 import de.splatgames.aether.xini.examples.scenario.GameplayScenario.Rules;
@@ -36,6 +37,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Runs the quantity scenario and checks what it reads, what it refuses and the bytes it saves.
@@ -88,13 +90,17 @@ class GameplayScenarioTest {
     }
 
     @Test
-    @DisplayName("binding the section warns about the untyped key it has no component for")
-    void bindingWarnsForDelay() {
+    @DisplayName("binding the section fails on the untyped key it has no component for, unless asked to warn")
+    void bindingRefusesDelayByDefault() {
         final Path root = ScenarioFiles.copy(this.tempDir, "gameplay", "game.xini");
         final XiniConfig config = Xini.loader()
                 .quantity("Ticks", Ticks.class)
                 .load(root.resolve("game.xini"));
-        final XiniResult<Rules> result = config.section("gameplay").tryBind(Rules.class);
+        final XiniResult<Rules> refused = config.section("gameplay").tryBind(Rules.class);
+        assertEquals(List.of("XINI5053"), refused.codes());
+        assertTrue(refused.hasErrors());
+        final XiniResult<Rules> result = config.section("gameplay")
+                .tryBind(Rules.class, BindOptions.defaults().warnUnknownKeys());
         assertEquals(List.of("XINI5053"), result.codes());
         assertFalse(result.hasErrors());
         assertEquals(new Rules(new Ticks(60), new Ticks(12_000), config.getQuantity("gameplay.grace")),

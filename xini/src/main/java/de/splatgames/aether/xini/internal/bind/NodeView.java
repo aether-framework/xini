@@ -493,7 +493,8 @@ final class NodeView implements XiniNode, NodeAccess {
     }
 
     /**
-     * Binds a nested record using fresh default binding options and a caller lookup.
+     * Binds a nested record using fresh default binding options, the caller lookup and the unknown-key policy of the
+     * enclosing bind.
      *
      * @param type record class
      * @param lookup caller lookup
@@ -513,8 +514,8 @@ final class NodeView implements XiniNode, NodeAccess {
         if (this.usage != null) {
             this.usage.recordSectionRead();
         }
-        return RecordBinder.bindNode(this.session, this.path, type, BindOptions.defaults().withLookup(lookup),
-                this.depth + 1);
+        return RecordBinder.bindNode(this.session, this.path, type,
+                this.session.inheritUnknownKeys(BindOptions.defaults().withLookup(lookup)), this.depth + 1);
     }
 
     /**

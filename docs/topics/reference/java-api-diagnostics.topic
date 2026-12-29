@@ -154,9 +154,9 @@ maxPlayers = 20
 max_players = 30]]></code-block>
     </chapter>
     <chapter title="XINI5053: key that no record component binds" id="XINI5053">
-        <secondary-label ref="warning"/>
-        <p>A direct configuration key or child section is not bound by any component of the target record. This is a warning by default because extra configuration may be intentional.</p>
-        <p>Remove the unused key, add a corresponding component, or explicitly ignore unknown keys. Strict binding raises the same condition as an error when complete shape matching is required.</p>
+        <secondary-label ref="error"/>
+        <p>A direct configuration key or child section is not bound by any component of the target record. This is an error by default, because a key that nothing reads is most often a misspelt one, and binding without it would silently use a default or fail elsewhere.</p>
+        <p>Correct the spelling, remove the unused key, or add a corresponding component. Where extra keys are intended, bind with <code>ignoreUnknownKeys()</code>, or with <code>warnUnknownKeys()</code> to keep them as warnings in the result of <code>tryBind</code>.</p>
         <code-block lang="ini"><![CDATA[#xini 1
 [server]
 port = 8080

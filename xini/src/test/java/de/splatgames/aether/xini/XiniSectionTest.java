@@ -153,8 +153,9 @@ class XiniSectionTest {
         final BindOptions defaults = BindOptions.defaults();
 
         assertAll(
-                () -> assertThat(config.bind("server", HostOnly.class, defaults).host()).isEqualTo("a"),
-                () -> assertThatThrownBy(() -> config.bind("server", HostOnly.class, defaults.strict()))
+                () -> assertThat(config.bind("server", HostOnly.class, defaults.ignoreUnknownKeys()).host())
+                        .isEqualTo("a"),
+                () -> assertThatThrownBy(() -> config.bind("server", HostOnly.class, defaults))
                         .isInstanceOfSatisfying(XiniBindException.class,
                                 failure -> assertThat(failure.code()).isEqualTo("XINI5053")),
                 () -> assertThatThrownBy(() -> config.bind("absent", HostOnly.class, defaults))

@@ -19,6 +19,11 @@ package de.splatgames.aether.xini.examples.tutorial;
 import de.splatgames.aether.xini.Xini;
 import de.splatgames.aether.xini.XiniConfig;
 import de.splatgames.aether.xini.XiniSection;
+// @formatter:off
+// @start region="tutorialPart6Import"
+import de.splatgames.aether.xini.bind.BindOptions;
+// @end
+// @formatter:on
 import org.jetbrains.annotations.NotNull;
 
 import java.nio.file.Path;
@@ -297,6 +302,9 @@ public final class HarborTutorial {
     /**
      * Part 6: binds the section {@code [server]} and its sub-section {@code [server.tls]} to records.
      *
+     * <p>The record leaves out {@code motd}, {@code timeout}, {@code max_upload} and {@code [server.limits]}, so the
+     * call passes over them on purpose; without that option they fail the bind with {@code XINI5053}.
+     *
      * @param configDir the {@code config/} directory
      * @return the bound settings
      * @throws de.splatgames.aether.xini.exception.XiniLoadException if a file cannot be loaded
@@ -309,7 +317,7 @@ public final class HarborTutorial {
                 .quantity("Ticks", Ticks.class)
                 .load(configDir.resolve("server.xini"));
 
-        return config.bind("server", Server.class);
+        return config.bind("server", Server.class, BindOptions.defaults().ignoreUnknownKeys());
     }
     // @end
     // @formatter:on

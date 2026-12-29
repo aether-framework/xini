@@ -387,6 +387,8 @@ stable public final class de.splatgames.aether.xini.bind.BindOptions
     public method relaxesEnums(): boolean
     public method strict(): BindOptions
     public method toString(): java.lang.String
+    public method warnUnknownKeys(): BindOptions
+    public method warnsUnknownKeys(): boolean
     public method withCodec<T>(java.lang.Class<T>, XiniCodec<T>): BindOptions
     public method withLookup(java.lang.invoke.MethodHandles$Lookup): BindOptions
     public method withQuantity<T extends java.lang.Record>(java.lang.String, java.lang.Class<T>): BindOptions

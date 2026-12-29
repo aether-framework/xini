@@ -70,6 +70,12 @@ final class BindSession {
     private final Map<ShapeKey, RecordShape> shapes;
 
     /**
+     * Options of the bind that opened this session, whose unknown-key policy record codecs inherit.
+     */
+    @NotNull
+    private final BindOptions options;
+
+    /**
      * First throwable whose text is not secret-tainted.
      */
     @Nullable
@@ -83,10 +89,59 @@ final class BindSession {
      * @throws NullPointerException if an argument is {@code null}
      */
     BindSession(@NotNull final PublishedState state, @NotNull final ReadView root) {
+        this(state, root, BindOptions.defaults());
+    }
+
+    /**
+     * Creates one fresh session for a bind with explicit options.
+     *
+     * @param state captured state
+     * @param root root facade view
+     * @param options options of the bind that opens the session
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    BindSession(@NotNull final PublishedState state, @NotNull final ReadView root,
+                @NotNull final BindOptions options) {
         this.state = Objects.requireNonNull(state, "state");
         this.root = Objects.requireNonNull(root, "root");
+        this.options = Objects.requireNonNull(options, "options");
         this.diagnostics = new ArrayList<>();
         this.shapes = new HashMap<>();
+    }
+
+    /**
+     * Applies the unknown-key policy of this session's bind to fresh options for a record codec.
+     *
+     * <p>A record codec binds its section with default options and its own lookup. Without this step a codec would
+     * report an unknown key as an error even when the caller asked to ignore unknown keys or to warn about them.
+     *
+     * @param fresh fresh options of the codec
+     * @return {@code fresh} with this session's unknown-key policy
+     * @throws NullPointerException if {@code fresh} is {@code null}
+     */
+    @NotNull
+    BindOptions inheritUnknownKeys(@NotNull final BindOptions fresh) {
+        Objects.requireNonNull(fresh, "fresh");
+        if (this.options.ignoresUnknownKeys()) {
+            return fresh.ignoreUnknownKeys();
+        }
+        if (this.options.warnsUnknownKeys()) {
+            return fresh.warnUnknownKeys();
+        }
+        return fresh.strict();
+    }
+
+    /**
+     * Reports whether the bind that opened this session was given options other than the defaults.
+     *
+     * <p>The lookup does not count, because the overloads without options take one too. The help of an unknown-key
+     * diagnostic names the option alone when the caller already passes options, and otherwise the overload that
+     * takes them.
+     *
+     * @return {@code true} when the options differ from the defaults in more than the lookup
+     */
+    boolean optionsGiven() {
+        return !this.options.equals(BindOptions.defaults().withLookup(this.options.lookup()));
     }
 
     /**
