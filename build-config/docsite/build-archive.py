@@ -11,8 +11,9 @@ The tag's own docs and build tooling are extracted into a fresh temporary direct
 cases fit that version. A small overlay moves the site below archive/X.Y.Z, points its API links at the archived
 JavaDoc, joins it to the version switcher, keeps it out of search results without canonicals or a sitemap, and turns
 its banner into a note that a newer version exists. A tag that tracks a version list gets the one of this checkout,
-where the archived version has its archive address. The tag's build-site.py then builds and checks the site, and its
-exit status is passed on.
+where the archived version has its archive address. The tag's build-site.py then builds and checks the site. The
+build-site.py of this checkout finally removes the frontend's request to another server, which a tag's own script may
+not yet remove, and checks that the site names no unreviewed host.
 
 The command exits with 0 after a clean site, 1 after a failed overlay or build, and 2 for malformed arguments.
 """
@@ -198,6 +199,24 @@ def run_build(root: Path, output: Path) -> int:
         return status if status != 0 else 130
 
 
+def finish_site(repository: Path, site: Path) -> int:
+    """Remove the frontend's webinar request with this checkout's build step and check the site for other servers.
+
+    A tag's own build may already have removed the request; the step then leaves the frontend as it is. The status is
+    0 for a clean site and 1 when the frontend has changed or a script names an unreviewed host.
+    """
+    script = load_module(repository / "build-config/docsite/build-site.py", "checkout_build_site")
+    try:
+        script.neutralise_webinars(site)
+    except (ValueError, OSError) as error:
+        print(f"build-archive: {error}", file=sys.stderr)
+        return 1
+    findings = script.check_fetch_hosts(site, script.bundle_hosts(repository))
+    for check, message in findings:
+        print(f"build-archive: {check}: {message}", file=sys.stderr)
+    return 1 if findings else 0
+
+
 def build(tag: str, version: str, output: Path, current: str | None) -> int:
     """Extract, overlay and build one archived site; the temporary root is removed on every path."""
     if output.exists() and (not output.is_dir() or any(output.iterdir())):
@@ -212,7 +231,8 @@ def build(tag: str, version: str, output: Path, current: str | None) -> int:
             root = Path(work)
             extract(repository, tag, root)
             apply_overlay(root, version, current, versions)
-            return run_build(root, output)
+            status = run_build(root, output)
+            return status if status != 0 else finish_site(repository, output / "site")
         except (OverlayError, OSError, tarfile.TarError, subprocess.TimeoutExpired) as error:
             print(f"build-archive: {error}", file=sys.stderr)
             return 1
@@ -291,6 +311,24 @@ def self_test_current_tree(repository: Path, temporary: Path) -> None:
         raise AssertionError(f"the overlaid current tree is published at {script.published_base(root)}")
     if script.instance_attributes(root).get("id") != PRODUCT_ID or script.versions_service(root) != f"{USER_BASE}/versions.json":
         raise AssertionError("the overlaid current tree lost its product id or its switcher")
+
+
+def self_test_finish_site(repository: Path, temporary: Path) -> None:
+    """Check that a built archive loses the webinar request once and fails on an unknown frontend or host."""
+    script = load_module(repository / "build-config/docsite/build-site.py", "finish_build_site")
+    site = temporary / "finished-site"
+    (site / "frontend").mkdir(parents=True)
+    app = site / "frontend/app.js"
+    app.write_text("var a=1;" + script.WEBINAR_REQUEST, encoding="utf-8")
+    if finish_site(repository, site) != 0 or "resources.jetbrains" in app.read_text(encoding="utf-8"):
+        raise AssertionError("a built archive kept its webinar request")
+    patched = app.read_text(encoding="utf-8")
+    if finish_site(repository, site) != 0 or app.read_text(encoding="utf-8") != patched:
+        raise AssertionError("a site whose own build removed the request was not accepted unchanged")
+    for text in ("var a=1;", 'var a=1;c="";return(0,e.useEffect)((function(){!1?(l(!0),fetch("https://cdn.example.org/")'):
+        app.write_text(text, encoding="utf-8")
+        if finish_site(repository, site) != 1:
+            raise AssertionError(f"an archive with an unknown frontend or host was accepted: {text!r}")
 
 
 def self_test() -> int:
@@ -372,6 +410,7 @@ def self_test() -> int:
             if before != {relative: (root / relative).read_bytes() for relative in files}:
                 raise AssertionError(f"{name}: a failed overlay changed files before it stopped")
         self_test_current_tree(Path(__file__).resolve().parents[2], Path(temporary))
+        self_test_finish_site(Path(__file__).resolve().parents[2], Path(temporary))
     if parse_tag("v0.1.1") != "v0.1.1" or any(parse_tag(tag) for tag in ("0.1.1", "v0.1", "--output=x", "v0.1.1^{}", "v0.1.1\n")):
         raise AssertionError("the tag pattern accepts or rejects the wrong names")
     print("build-archive: self-test passed")
