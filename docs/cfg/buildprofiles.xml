@@ -6,6 +6,7 @@
         <feedback-widget>false</feedback-widget>
         <noindex-content>false</noindex-content>
         <web-root>https://docs.splatgames.de/user/aether/xini</web-root>
+        <versions-switcher>https://docs.splatgames.de/user/aether/xini/versions.json</versions-switcher>
         <generate-canonicals>true</generate-canonicals>
         <enable-contribution>false</enable-contribution>
         <include-in-head>head.html</include-in-head>

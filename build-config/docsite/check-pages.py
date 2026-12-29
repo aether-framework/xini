@@ -48,6 +48,7 @@ BRANDED_PROFILE_FORMS = {
     "download-page": re.compile(r"https://[A-Za-z0-9.-]+/\S*"),
     "download-title": re.compile(r"\S.*"),
     "custom-banner": re.compile(r"\S.*"),
+    "versions-switcher": re.compile(r"https://[A-Za-z0-9.-]+/\S*\.json"),
 }
 PROJECT_MODULES = "xini*"
 BOM_POM = "xini-bom/pom.xml"
@@ -1831,7 +1832,7 @@ def profile_and_variable_findings(root: Path, documents: list[Document]) -> list
         "snippets": {"src": "codeSnippets"},
         "vars": {"src": "v.list"},
         "categories": {"src": "c.list"},
-        "instance": {"src": "xini.tree", "web-path": "/", "version": "0.2.0", "keymaps-mode": "none"},
+        "instance": {"id": "xini", "src": "xini.tree", "web-path": "/", "version": "0.2.0", "keymaps-mode": "none"},
     }
     for tag, attrs in expected_config.items():
         element = config.find(tag)
@@ -1872,6 +1873,10 @@ def profile_and_variable_findings(root: Path, documents: list[Document]) -> list
     for key, form in BRANDED_PROFILE_FORMS.items():
         if key not in actual_profile or not form.fullmatch(actual_profile[key]):
             found.append(Finding(profile_path, 1, "profile", f"profile variable {key} is missing or malformed"))
+    # Every published version fetches the version list from this address, so it stays on the host of the site.
+    switcher_host = urlsplit(actual_profile.get("versions-switcher", "")).netloc
+    if switcher_host != urlsplit(actual_profile.get("web-root", "")).netloc:
+        found.append(Finding(profile_path, 1, "profile", f"versions-switcher must be on the host of web-root, not {switcher_host!r}"))
     if profile.find("sitemap") is None:
         found.append(Finding(profile_path, 1, "profile", "profile needs a <sitemap>, or the builder writes none"))
     footer = profile.find("footer")
@@ -1879,7 +1884,7 @@ def profile_and_variable_findings(root: Path, documents: list[Document]) -> list
         found.append(Finding(profile_path, 1, "profile", "profile copyright differs"))
     forbidden = {
         "algolia-app-id", "algolia-api-key", "algolia-index-name", "search-endpoint", "feedback-url",
-        "analytics-id", "analytics-code", "versions-switcher", "contribute-url", "og-image",
+        "analytics-id", "analytics-code", "contribute-url", "og-image",
         "ignore-problems",
     }
     for element in profile.iter():
@@ -2499,6 +2504,18 @@ def self_test() -> int:
         profile_findings = profile_and_variable_findings(miniature, [])
         if {item.rule for item in profile_findings} != {"profile"}:
             raise AssertionError(f"profile fixture produced {profile_findings}")
+        profile_path.write_bytes((root / "docs/cfg/buildprofiles.xml").read_bytes())
+        if profile_and_variable_findings(miniature, []):
+            raise AssertionError(f"the copied profile produced {profile_and_variable_findings(miniature, [])}")
+        profile_text = profile_path.read_text(encoding="utf-8")
+        switcher_start = profile_text.index("<versions-switcher>https://") + len("<versions-switcher>https://")
+        switcher_end = profile_text.index("/", switcher_start)
+        profile_path.write_text(
+            profile_text[:switcher_start] + "versions.example.org" + profile_text[switcher_end:], encoding="utf-8",
+        )
+        foreign_findings = profile_and_variable_findings(miniature, [])
+        if [(item.rule, "host of web-root" in item.message) for item in foreign_findings] != [("profile", True)]:
+            raise AssertionError(f"a version list on a foreign host produced {foreign_findings}")
         profile_path.write_bytes((root / "docs/cfg/buildprofiles.xml").read_bytes())
         variables_path = miniature / "docs/v.list"
         variables_root = ET.parse(variables_path).getroot()

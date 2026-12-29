@@ -577,6 +577,8 @@
                                     <windowtitle>XINI ${project.version} API</windowtitle>
                                     <excludePackageNames>*.internal:*.internal.*</excludePackageNames>
                                     <notimestamp>true</notimestamp>
+                                    <!-- JavaDoc has no version switcher; the footer links the archived trees of older releases. -->
+                                    <bottom><![CDATA[Copyright &#169; {inceptionYear}&#x2013;{currentYear} {organizationName}. All rights reserved. Older versions: <a href="https://docs.splatgames.de/java/aether/xini/archive/0.1.1/">0.1.1</a>, <a href="https://docs.splatgames.de/java/aether/xini/archive/0.1.0/">0.1.0</a>]]></bottom>
                                     <skippedModules>xini-examples,xini-benchmarks,xini-conformance,xini-architecture-tests</skippedModules>
                                 </configuration>
                             </execution>

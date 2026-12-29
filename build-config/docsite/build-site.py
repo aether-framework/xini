@@ -43,8 +43,10 @@ CSS_URL_RE = re.compile(r"url\(\s*(['\"]?)(.*?)\1\s*\)", re.IGNORECASE | re.DOTA
 CSP_NAME = "Content-Security-Policy"
 DNS_PREFETCH_NAME = "x-dns-prefetch-control"
 FORBIDDEN_CONFIG_KEYS = {
-    "searchAlgoliaId", "searchAlgoliaApiKey", "searchAlgoliaIndexName", "feedbackUrl", "versionsService",
+    "searchAlgoliaId", "searchAlgoliaApiKey", "searchAlgoliaIndexName", "feedbackUrl",
 }
+VERSIONS_FILE = "build-config/docsite/versions.json"
+VERSION_KEYS = {"version", "url", "isCurrent"}
 BASE_RE = re.compile(r"https://[A-Za-z0-9.-]+(?:/[A-Za-z0-9._-]+)*")
 SITE_NAME = "XINI"
 # The names a robots directive can have: the general one, or that of a crawler such as googlebot or googlebot-news.
@@ -382,6 +384,27 @@ def published_base(root: Path) -> str:
     return base
 
 
+def instance_attributes(root: Path) -> dict[str, str]:
+    """Return the attributes of the help instance; its id becomes the product id the version switcher asks for."""
+    path = root / "docs/writerside.cfg"
+    try:
+        instance = ET.parse(path).getroot().find("instance")
+    except (OSError, ET.ParseError) as error:
+        raise ValueError(f"cannot read {path}: {error}") from error
+    if instance is None:
+        raise ValueError(f"{path}: no <instance>")
+    return dict(instance.attrib)
+
+
+def versions_service(root: Path) -> str:
+    """Return the address of the version list that every published version of the site reads."""
+    path = root / "docs/cfg/buildprofiles.xml"
+    try:
+        return (ET.parse(path).getroot().findtext("variables/versions-switcher") or "").strip()
+    except (OSError, ET.ParseError) as error:
+        raise ValueError(f"cannot read {path}: {error}") from error
+
+
 def topic_pages(site: Path) -> list[Path]:
     """Return every built topic page, which is every page at the top level except the landing page."""
     return [path for path in sorted(site.glob("*.html")) if path.name != LANDING_PAGE]
@@ -708,29 +731,99 @@ def check_fonts(site: Path) -> list[tuple[str, str]]:
     return findings
 
 
-def check_config(site: Path) -> list[tuple[str, str]]:
-    """Check privacy and search fields in the generated front-end configuration."""
+def check_config(site: Path, root: Path) -> list[tuple[str, str]]:
+    """Check the generated front-end configuration against the help instance and the build profile of the root."""
+    return check_config_values(
+        site, instance_attributes(root).get("id", ""), versions_service(root), published_base(root),
+    )
+
+
+def check_config_values(site: Path, product_id: str, service: str, base: str) -> list[tuple[str, str]]:
+    """Check privacy, search and version-switcher fields in the generated front-end configuration."""
+    findings: list[tuple[str, str]] = []
+    if not product_id:
+        findings.append(("site-config", "the <instance> in docs/writerside.cfg has no id, so the version switcher stays silent"))
+    service_parts = urlsplit(service)
+    base_parts = urlsplit(base)
+    same_host = (service_parts.scheme, service_parts.netloc) == (base_parts.scheme, base_parts.netloc)
+    if not same_host or not service_parts.path.endswith(".json"):
+        findings.append(("site-config", f"versions-switcher {service!r} is not a .json address on the host of {base!r}"))
     path = site / "config.json"
     try:
         config = load_json(path)
     except ValueError as error:
-        return [("site-config", str(error))]
+        return [*findings, ("site-config", str(error))]
     if not isinstance(config, dict):
-        return [("site-config", "config.json is not an object")]
+        return [*findings, ("site-config", "config.json is not an object")]
     expected = {
-        "productId": "",
+        "productId": product_id,
+        "versionsService": service,
         "feedbackWidget": False,
         "searchService": "custom",
         "searchServiceUrl": "xini-search",
     }
-    findings = [
+    findings.extend(
         ("site-config", f"config.json {key} is {config.get(key)!r}, expected {value!r}")
         for key, value in expected.items()
         if config.get(key) != value
-    ]
+    )
     for key in FORBIDDEN_CONFIG_KEYS:
         if key in config:
             findings.append(("site-config", f"config.json contains forbidden key {key}"))
+    return findings
+
+
+def check_versions(root: Path, site: Path | None) -> list[tuple[str, str]]:
+    """Check the version list of the switcher and, for a built site, that only the current version ships it.
+
+    The list is read by every published version, oldest first; the frontend tags the entry after the current one as an
+    early-access version, so the current entry is the last one.
+    """
+    path = root / VERSIONS_FILE
+    try:
+        entries = load_json(path)
+    except ValueError as error:
+        return [("site-versions", str(error))]
+    if not isinstance(entries, list) or not entries:
+        return [("site-versions", f"{VERSIONS_FILE} must be a non-empty list")]
+    findings: list[tuple[str, str]] = []
+    for index, entry in enumerate(entries):
+        if not isinstance(entry, dict) or set(entry) != VERSION_KEYS:
+            keys = sorted(entry) if isinstance(entry, dict) else type(entry).__name__
+            findings.append(("site-versions", f"entry {index} must have exactly the keys {sorted(VERSION_KEYS)}, has {keys}"))
+            continue
+        if not isinstance(entry["version"], str) or not entry["version"]:
+            findings.append(("site-versions", f"entry {index}: version must be a non-empty string"))
+        url = entry["url"]
+        if not isinstance(url, str) or not url.startswith("/") or not url.endswith("/") or url.startswith("//"):
+            findings.append(("site-versions", f"entry {index}: url {url!r} must be a path that starts and ends with /"))
+        if not isinstance(entry["isCurrent"], bool):
+            findings.append(("site-versions", f"entry {index}: isCurrent must be true or false"))
+    if findings:
+        return findings
+    versions = [entry["version"] for entry in entries]
+    duplicates = sorted({version for version in versions if versions.count(version) > 1})
+    if duplicates:
+        findings.append(("site-versions", f"versions are listed twice: {duplicates}"))
+    current = [index for index, entry in enumerate(entries) if entry["isCurrent"]]
+    if len(current) != 1:
+        findings.append(("site-versions", f"exactly one entry must be current, found {len(current)}"))
+    elif current[0] != len(entries) - 1:
+        findings.append(("site-versions", "the current entry must be the last one"))
+    else:
+        expected_url = urlsplit(published_base(root)).path + "/"
+        if entries[-1]["url"] != expected_url:
+            findings.append(("site-versions", f"current url {entries[-1]['url']!r} differs from web-root path {expected_url!r}"))
+    built = instance_attributes(root).get("version", "")
+    if built not in versions:
+        findings.append(("site-versions", f"the built version {built!r} is not listed"))
+    if site is not None and not findings:
+        shipped = site / "versions.json"
+        if entries[-1]["version"] == built:
+            if not shipped.is_file() or shipped.read_bytes() != path.read_bytes():
+                findings.append(("site-versions", "the current site must ship the tracked versions.json unchanged"))
+        elif shipped.exists():
+            findings.append(("site-versions", "a site of an older version must not ship versions.json"))
     return findings
 
 
@@ -935,7 +1028,7 @@ def run_site_checks(
     findings.extend(check_links(site, allowed_hosts))
     findings.extend(check_css(site))
     findings.extend(check_fonts(site))
-    findings.extend(check_config(site))
+    findings.extend(check_config(site, root))
     findings.extend(check_robots(site))
     findings.extend(check_descriptions(site))
     findings.extend(check_titles(site))
@@ -975,12 +1068,22 @@ def assemble_site(root: Path, output: Path, scratch: Path) -> tuple[Path, Path]:
     base = published_base(root)
     finish_metadata(site, base)
     patch_vendor_files(site, csp_tag, base)
-    findings = run_site_checks(root, site, report, csp_content)
+    findings = check_versions(root, None)
+    if not findings and is_current_version(root):
+        shutil.copy2(root / VERSIONS_FILE, site / "versions.json")
+    findings.extend(check_versions(root, site) if not findings else [])
+    findings.extend(run_site_checks(root, site, report, csp_content))
     if findings:
         for check, message in findings:
             print(f"build-site: [{check}] {message}", file=sys.stderr)
         raise ValueError(f"assembled site has {len(findings)} findings")
     return site, report
+
+
+def is_current_version(root: Path) -> bool:
+    """Tell whether the built version is the current entry of a version list that has already been checked."""
+    entries = load_json(root / VERSIONS_FILE)
+    return isinstance(entries, list) and bool(entries) and entries[-1].get("version") == instance_attributes(root).get("version")
 
 
 def prepare_destination(destination: Path) -> None:
@@ -997,6 +1100,7 @@ def self_test() -> int:
     root = repository_root()
     _, csp_content = csp_values(root)
     published = published_base(root)
+    switcher = versions_service(root)
     with tempfile.TemporaryDirectory(prefix="docsite-build-selftest-") as temporary:
         base = Path(temporary)
         fixture_root = root / "build-config/docsite/selftest"
@@ -1006,6 +1110,11 @@ def self_test() -> int:
             shutil.copytree(source, target)
             for path in (*(target / "site").glob("*.html"), target / "site/sitemap.xml"):
                 path.write_text(path.read_text(encoding="utf-8").replace("@BASE@", published), encoding="utf-8")
+            config_path = target / "site/config.json"
+            if config_path.is_file():
+                config_path.write_text(
+                    config_path.read_text(encoding="utf-8").replace("@VERSIONS@", switcher), encoding="utf-8",
+                )
 
         # The fixture site holds four pages, so it is checked with search cases of its own.
         fixture_checks = partial(run_site_checks, search_cases=fixture_root / "search-cases.tsv")
@@ -1186,6 +1295,66 @@ def self_test() -> int:
             hub_json.write_text(complete, encoding="utf-8")
             if [message for _, message in untitled] != [f"hub.html: starting-page-hub.json has no {field}"]:
                 raise AssertionError(f"hub data without a {field} was accepted: {untitled}")
+
+        # The product id and the version list address, which the version switcher needs and which stay on our host.
+        config_case = base / "site-config-values"
+        copy_fixture(fixture_root / "site-pass", config_case)
+        config_site = config_case / "site"
+        if check_config_values(config_site, "xini", switcher, published):
+            raise AssertionError("the fixture configuration was not accepted")
+        if [check for check, _ in check_config_values(config_site, "", switcher, published)] != ["site-config", "site-config"]:
+            raise AssertionError("an instance without an id was accepted")
+        foreign = "https://versions.example.org/user/aether/xini/versions.json"
+        if [check for check, _ in check_config_values(config_site, "xini", foreign, published)] != ["site-config", "site-config"]:
+            raise AssertionError("a version list on a foreign host was accepted")
+        config_json = config_site / "config.json"
+        config_json.write_text(config_json.read_text(encoding="utf-8").replace('"productId": "xini", ', ""), encoding="utf-8")
+        if [check for check, _ in check_config_values(config_site, "xini", switcher, published)] != ["site-config"]:
+            raise AssertionError("a configuration without a product id was accepted")
+        config_json.write_text('{"productId": "xini", "feedbackUrl": "https://feedback.example.org/"}', encoding="utf-8")
+        if not any("forbidden key feedbackUrl" in message for _, message in check_config_values(config_site, "xini", switcher, published)):
+            raise AssertionError("a forbidden configuration key was accepted")
+
+        versions_root = base / "versions-root"
+        for relative in ("docs/writerside.cfg", "docs/cfg/buildprofiles.xml", VERSIONS_FILE):
+            (versions_root / relative).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(root / relative, versions_root / relative)
+        versions_path = versions_root / VERSIONS_FILE
+        tracked_versions = versions_path.read_text(encoding="utf-8")
+        built_version = instance_attributes(root)["version"]
+        current_path = urlsplit(published).path + "/"
+        if check_versions(versions_root, None):
+            raise AssertionError(f"the tracked version list was rejected: {check_versions(versions_root, None)}")
+        old = {"version": "0.0.1", "url": "/old/0.0.1/", "isCurrent": False}
+        now = {"version": built_version, "url": current_path, "isCurrent": True}
+        for label, payload in (
+            ("an empty list", "[]"),
+            ("malformed JSON", "[{"),
+            ("a missing key", json.dumps([{"version": built_version, "url": current_path}])),
+            ("an extra key", json.dumps([{**now, "versionName": "x"}])),
+            ("two current entries", json.dumps([{**old, "isCurrent": True}, now])),
+            ("a current entry that is not last", json.dumps([now, old])),
+            ("a duplicate version", json.dumps([{**old, "version": built_version}, now])),
+            ("a url without a trailing slash", json.dumps([{**old, "url": "/old/0.0.1"}, now])),
+            ("an unlisted built version", json.dumps([old, {**now, "version": "9.9.9"}])),
+            ("a current url other than web-root", json.dumps([old, {**now, "url": "/elsewhere/"}])),
+        ):
+            versions_path.write_text(payload, encoding="utf-8")
+            if [check for check, _ in check_versions(versions_root, None)][:1] != ["site-versions"]:
+                raise AssertionError(f"a version list with {label} was accepted")
+        versions_path.write_text(tracked_versions, encoding="utf-8")
+        versions_site = base / "versions-site"
+        versions_site.mkdir()
+        if [check for check, _ in check_versions(versions_root, versions_site)] != ["site-versions"]:
+            raise AssertionError("a current site without versions.json was accepted")
+        (versions_site / "versions.json").write_text(tracked_versions, encoding="utf-8")
+        if check_versions(versions_root, versions_site):
+            raise AssertionError("a current site with the tracked versions.json was rejected")
+        versions_path.write_text(json.dumps([
+            old, {**now, "url": "/old/built/", "isCurrent": False}, {"version": "9.9.9", "url": current_path, "isCurrent": True},
+        ]), encoding="utf-8")
+        if not any("must not ship" in message for _, message in check_versions(versions_root, versions_site)):
+            raise AssertionError("an older site that ships versions.json was accepted")
 
         lock = base / "lock"
         with lock.open("a+b") as first, lock.open("a+b") as second:
