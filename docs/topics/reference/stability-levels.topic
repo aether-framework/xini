@@ -134,9 +134,10 @@
                 The public and protected API of every module is pinned in a reviewed listing. A change of a stable
                 signature fails the build until the listing is reviewed.
             </def>
-            <def title="Frozen sealed types and enums" id="frozen-types">
-                The permitted subtypes of <code>XiniConversion.Outcome</code> are fixed in order, and the frozen enums
-                keep their constants in order. A <code>switch</code> over one of them stays exhaustive after an upgrade.
+            <def title="Frozen sealed types and closed enums" id="frozen-types">
+                The permitted subtypes of <code>XiniConversion.Outcome</code> are fixed in order, and the closed enums
+                <code>XiniDiagnostic.Severity</code> and <code>XiniLevel</code> keep their constants in order. A
+                <code>switch</code> over one of them stays exhaustive after an upgrade.
             </def>
             <def title="Growing sealed type" id="growing-types">
                 A minor release can add permitted subtypes to <code>XiniValue</code>. The existing subtypes stay, in
@@ -153,7 +154,8 @@
                 version that runs <code>format --check</code> in your build. The layout becomes stable with 1.0.
             </def>
         </deflist>
-        <p>The following table names the stable enums by what an upgrade does to their constants.</p>
+        <p>Every public enum says in its documentation whether it is open or closed. The following table names
+            them by what an upgrade does to their constants.</p>
         <table style="header-row">
             <tr>
                 <td>Kind</td>
@@ -161,18 +163,19 @@
                 <td>After an upgrade</td>
             </tr>
             <tr id="enums-frozen">
-                <td>Frozen</td>
-                <td><code>XiniDiagnostic.Severity</code>, <code>ScriptMode</code>, <code>XiniValueKind</code>, <code>UnknownKeys</code>,
-                    <code>XiniSaveOptions.CommentRemoval</code>, <code>XiniSaveOptions.Conflict</code>, <code>XiniWritability</code>,
-                    <code>XiniExport.Computed</code>, <code>XiniExport.Order</code>, <code>XiniExport.Secrets</code>,
-                    <code>XiniExport.VolatileValues</code>, <code>XiniLevel</code> and <code>XiniProfile</code></td>
-                <td>The same constants in the same order.</td>
+                <td>Closed</td>
+                <td><code>XiniDiagnostic.Severity</code> and <code>XiniLevel</code></td>
+                <td>The same constants in the same order. Adding one is a major change.</td>
             </tr>
             <tr id="enums-open">
                 <td>Open</td>
-                <td><code>XiniSaveResult.Status</code>, <code>XiniScriptDeniedException.Reason</code>, <code>XiniChange.Cause</code>,
-                    <code>XiniModifier</code> and <code>XiniExport.Format</code></td>
-                <td>Can gain constants, so a <code>switch</code> over them needs a <code>default</code> branch.</td>
+                <td>Every other public enum, among them <code>ScriptMode</code>, <code>XiniValueKind</code>,
+                    <code>UnknownKeys</code>, <code>XiniSaveOptions.Conflict</code>, <code>XiniSaveResult.Status</code>,
+                    <code>XiniScriptDeniedException.Reason</code>, <code>XiniAudit.Kind</code>,
+                    <code>XiniChange.Cause</code>, <code>XiniModifier</code>, <code>XiniProfile</code> and the options of
+                    <code>XiniExport</code></td>
+                <td>Can gain constants in a minor version, so a <code>switch</code> over them needs a
+                    <code>default</code> branch.</td>
             </tr>
             <tr id="enums-codes">
                 <td>Code enums</td>

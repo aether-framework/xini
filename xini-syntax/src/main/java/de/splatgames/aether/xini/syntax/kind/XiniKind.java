@@ -42,6 +42,9 @@ import org.jetbrains.annotations.Nullable;
  * is distinct from the {@link #OPEN} modifier. Exactly one kind has each vocabulary role: {@link #EOF},
  * {@link #ERROR_TOKEN} and {@link #ERROR}.
  *
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+ * {@code default} branch.
+ *
  * <h2>Usage</h2>
  * A kind from another registry maps to {@code null}, which permits an exhaustive switch after a foreign-kind check.
  *

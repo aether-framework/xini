@@ -30,6 +30,9 @@ import org.jetbrains.annotations.Nullable;
  * <p>Identifiers, default severities, summaries and templates are stable API. Warning declarations are not configurable
  * lints. Every constant is immutable and thread-safe, and {@link #toString()} returns its wire identifier.
  *
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+ * {@code default} branch.
+ *
  * @author Erik Pförtner
  * @since 0.1.0
  * @see XiniCodeSpace

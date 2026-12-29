@@ -84,6 +84,9 @@ public final class XiniExport {
     /**
      * The format of the exported text.
      *
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+     * {@code default} branch.
+     *
      * @author Erik Pförtner
      * @since 0.1.0
      */
@@ -103,6 +106,9 @@ public final class XiniExport {
     /**
      * Which value a {@code volatile} key contributes.
      *
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+     * {@code default} branch.
+     *
      * @author Erik Pförtner
      * @since 0.1.0
      */
@@ -121,6 +127,10 @@ public final class XiniExport {
 
     /**
      * What happens to the value of a {@code secret} key.
+     *
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+     * {@code default} branch. The default stays {@link #REDACT}, and a new constant never reveals more than
+     * {@link #REDACT} unless its name says so.
      *
      * @author Erik Pförtner
      * @since 0.1.0
@@ -147,6 +157,9 @@ public final class XiniExport {
 
     /**
      * What happens to a computed key, a key whose value is a script.
+     *
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+     * {@code default} branch.
      *
      * @author Erik Pförtner
      * @since 0.1.0
@@ -190,6 +203,9 @@ public final class XiniExport {
 
     /**
      * The order of keys and sections.
+     *
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+     * {@code default} branch.
      *
      * @author Erik Pförtner
      * @since 0.1.0

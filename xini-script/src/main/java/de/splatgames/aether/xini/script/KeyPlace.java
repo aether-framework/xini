@@ -58,6 +58,9 @@ public record KeyPlace(@NotNull FileKey file, @Nullable ResourceId module, @NotN
     /**
      * Says what a script does with the key it names.
      *
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+     * {@code default} branch.
+     *
      * @author Erik Pförtner
      * @since 0.2.0
      */

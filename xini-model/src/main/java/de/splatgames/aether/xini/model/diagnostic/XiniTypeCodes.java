@@ -32,6 +32,9 @@ import org.jetbrains.annotations.Nullable;
  * <p>Identifiers, default severities, summaries, templates and lint names are stable API. A raising site never binds
  * the text of a value belonging to a secret key to a diagnostic argument.
  *
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+ * {@code default} branch.
+ *
  * <h2>Explanation lookup</h2>
  * <!-- @formatter:off -->
  * {@snippet lang=java id=explainTypeCode :

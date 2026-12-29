@@ -22,6 +22,9 @@ import org.jetbrains.annotations.ApiStatus;
 /**
  * The answer of {@link XiniModelQueries#OVERRIDE_OUTLOOK}.
  *
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+ * {@code default} branch.
+ *
  * @author Erik Pförtner
  * @since 0.2.0
  */

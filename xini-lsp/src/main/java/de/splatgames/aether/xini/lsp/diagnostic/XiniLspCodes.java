@@ -35,6 +35,9 @@ import java.util.Objects;
  * text they quote is a name. {@link #LIBRARY_SOURCE_PROBLEM} and {@link #LIBRARY_LINK_UNRESOLVED} are reported for the
  * source files of the standard library only; their messages name a declaration or a link of such a file.
  *
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+ * {@code default} branch.
+ *
  * <h2>Thread safety</h2>
  * Enum constants and declaration metadata are immutable and thread-safe.
  *
