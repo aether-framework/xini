@@ -63,6 +63,8 @@ class ReadmeQuickStartTest {
      *
      * @param port the computed port
      * @param token the secret token
+     * @author Erik Pförtner
+     * @since 0.2.0
      */
     public record Admin(int port, @NotNull String token) {
     }
@@ -74,6 +76,8 @@ class ReadmeQuickStartTest {
      * @param port the port to listen on
      * @param idle the idle time
      * @param admin the admin section
+     * @author Erik Pförtner
+     * @since 0.2.0
      */
     public record Server(@NotNull String host, int port, @NotNull Duration idle, @NotNull Admin admin) {
     }
@@ -102,6 +106,8 @@ class ReadmeQuickStartTest {
      * @param host the address to listen on
      * @param port the port to listen on
      * @param idle the idle time
+     * @author Erik Pförtner
+     * @since 0.2.0
      */
     public record ServerWithoutAdmin(@NotNull String host, int port, @NotNull Duration idle) {
     }
