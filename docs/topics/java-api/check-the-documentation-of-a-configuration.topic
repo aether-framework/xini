@@ -81,9 +81,10 @@
             </tr>
         </table>
         <p>The documentation check has eight lints. All of them warn by default, except <code>missing-docs</code>,
-            which reports nothing until you set it to <code>WARN</code>. It then reports a file with
-            <code>#module</code> that has no <code>//!</code> lines, and each <code>pub</code> member without
-            <code>///</code> lines.</p>
+            which reports nothing until you set it to <code>WARN</code>. It checks only a file with
+            <code>#module</code>: the module without <code>//!</code> lines and each <code>pub</code> script
+            declaration without <code>///</code> lines. Inside a <code>pub</code> type, it also reports every field,
+            variant and method without them, <code>pub</code> or not.</p>
         <table>
             <tr>
                 <td>Lint</td>
@@ -128,7 +129,7 @@
             <tr>
                 <td><code>missing-docs</code></td>
                 <td><a href="value-and-type-diagnostics.topic" anchor="XINI0128"><code>XINI0128</code></a></td>
-                <td>A module or a <code>pub</code> member without documentation</td>
+                <td>A module or a <code>pub</code> declaration without documentation</td>
             </tr>
         </table>
         <p>Any other name throws <code>IllegalArgumentException</code> at the call, with the message
@@ -140,30 +141,37 @@
             that a file includes with <code>#include 'xini:…'</code>. It runs only when the load has no language
             error, such as a syntax error. Schema errors do not stop it.</p>
         <p>An example is a fenced <code>xini</code> block in a doc comment. The check loads each example as a file
-            beside the documented one and runs none of its scripts. At most 1,024 examples load per check, and
-            together they read at most 16 MiB. Beyond that, the check reports
-            <a href="value-and-type-diagnostics.topic" anchor="XINI0126"><code>XINI0126</code></a>.</p>
+            beside the documented one and runs none of its scripts. One check loads a bounded number of examples, and
+            it stops loading them once they have read a bounded amount of text. It then reports
+            <a href="value-and-type-diagnostics.topic" anchor="XINI0126"><code>XINI0126</code></a>, whose chapter
+            lists the limits.</p>
         <p>The command <code>xini check</code> always runs this check, with the same lints. The Java API runs it
-            only after <code>checkDocumentation(true)</code>, so a file can show documentation warnings in
-            <a href="use-the-command-line-tool.topic">the command-line check</a> and none in your application.</p>
+            only after <code>checkDocumentation(true)</code>, so a file can show documentation warnings on the
+            command line and none in your application.</p>
     </chapter>
     <chapter title="XINI0127: documentation repeats a secret" id="secret-in-documentation">
-        <p>A doc comment that repeats the value of a <code>secret</code> key fails the load with
-            <a href="value-and-type-diagnostics.topic" anchor="XINI0127"><code>XINI0127</code></a>. This holds in
-            every file of the load. The message names the key, and the rendered report never shows the value.</p>
+        <p>When a doc comment repeats the value of a <code>secret</code> key,
+            <a href="value-and-type-diagnostics.topic" anchor="XINI0127"><code>XINI0127</code></a> fails the load.
+            The check reports it in every file of the load except the files of the standard library. The message
+            names the key, and the rendered report never shows the value.</p>
+        <p>The comparison has limits. A value of fewer than four characters, or with fewer than two letters and
+            digits, is not compared. A value matches only as whole words, and a value the file computes is not
+            compared. Like every finding of the check, the error appears only with
+            <code>checkDocumentation(true)</code> and on a load without language errors.</p>
         <p>Remove the value from the comment and describe the key instead. Then load again and check that the
             report holds no <code>XINI0127</code>. No level lowers this error, because it is no lint:
             <code>lint("XINI0127", …)</code> throws <code>IllegalArgumentException</code>, and so does a level for
             <code>XINI0126</code>.</p>
     </chapter>
     <chapter title="No documentation finding appears" id="check-reports-nothing">
-        <p>A load that never shows a documentation finding has one of three causes. Each has its own fix.</p>
+        <p>A load that never shows a documentation finding has one of two causes. Each has its own fix.</p>
         <list>
             <li>The builder lacks <code>checkDocumentation(true)</code>. A call to <code>lint</code> alone does not
                 turn the check on.</li>
-            <li>The file starts with <code>#xini 1</code>, or it is a plain INI file. Raise its <tooltip term="header">header</tooltip> to
-                <code>#xini 1.1</code>.</li>
-            <li>The load has a language error. Fix it, and the check runs on the next load.</li>
+            <li>The load reports a language error, so the check does not run. A <code>///</code> line in a file at
+                <code>#xini 1</code>, for example, is the error
+                <a href="syntax-diagnostics.topic" anchor="XINI0029"><code>XINI0029</code></a>: raise its
+                <tooltip term="header">header</tooltip> to <code>#xini 1.1</code>.</li>
         </list>
         <p>To confirm the setup, run the first sample on the faulty file of the procedure. The report must hold
             <code>XINI0120</code>.</p>
@@ -171,6 +179,7 @@
     <seealso>
         <category ref="tasks">
             <a href="check-a-configuration-against-a-schema.topic">Check a configuration against a schema</a>
+            <a href="use-the-command-line-tool.topic">Check and convert files on the command line</a>
         </category>
         <category ref="reference">
             <a href="value-and-type-diagnostics.topic">Value and type diagnostics</a>

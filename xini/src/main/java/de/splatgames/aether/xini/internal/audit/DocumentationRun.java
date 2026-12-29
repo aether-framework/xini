@@ -167,7 +167,8 @@ public final class DocumentationRun {
      * Returns the code of the lint a name or code names.
      *
      * @param lint name or code
-     * @return the code, one of {@code XINI0103} and {@code XINI0120} to {@code XINI0128}, or {@code null}
+     * @return the code, one of {@code XINI0103}, {@code XINI0120} to {@code XINI0125} and {@code XINI0128}, or
+     *     {@code null}, also for {@code XINI0126} and {@code XINI0127}, which are no lints
      */
     @Nullable
     private static String codeOf(@NotNull final String lint) {

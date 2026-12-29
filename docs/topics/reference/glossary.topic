@@ -30,7 +30,7 @@
             <p>The grammar a file is read with: plain INI or XINI.</p>
         </def>
         <def title="Lint" id="term-lint">
-            <p>A warning with a name, such as missing-docs, whose level a loader or the command line can set.</p>
+            <p>A warning with a name, such as missing-docs, whose level the command line can set; a loader sets the levels of the documentation lints only.</p>
         </def>
         <def title="Loader" id="term-loader">
             <p>The object that loads configurations, all with the same options.</p>
