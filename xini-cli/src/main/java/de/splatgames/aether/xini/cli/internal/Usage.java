@@ -63,8 +63,10 @@ public final class Usage {
             the root loads with the directory operand it was found in as root, or with the working directory
             when it was named as a file. A file named outside the working directory is refused (AN0824); name the
             directory it lies in instead.
-            Exit status: 0 clean, 1 errors, 2 usage or no file found, 3 missing or unreadable input,
-            4 internal error, 130 cancelled.
+            Exit status, the same for every command: 0 success, 1 the command's findings (errors for check and
+            export, a file that would change for format --check, a refusal for migrate), 2 usage or no file
+            found, 3 missing or unreadable input, 4 internal error, 5 a file has errors and does not load (format
+            and migrate), 130 cancelled.
             """;
 
     /**
@@ -101,8 +103,9 @@ public final class Usage {
               --help, -h   print this text
               --           treat every following argument as a file
 
-            Exit status: 0 formatted, 1 a file would change, has a syntax error or does not load, 2 usage or no
-            file found, 3 a file is missing or cannot be read or written, 4 internal error, 130 cancelled.
+            Exit status: 0 formatted, 1 a file would change, 2 usage or no file found, 3 a file is missing or
+            cannot be read or written, 4 internal error, 5 a file has a syntax error or does not load,
+            130 cancelled.
             """;
 
     /**
@@ -128,7 +131,16 @@ public final class Usage {
               --                    treat the following argument as the file
 
             Exit status: 0 migrated, 1 refused, 2 usage, also a directory as the file, 3 a file cannot be read or
-            written, 4 internal error, 130 cancelled.
+            written, 4 internal error, 5 the file does not load at INI level, 130 cancelled.
+            """;
+
+    /**
+     * Exit status line that ends the driver's help of {@code xini check} and {@code xini export}.
+     */
+    @NotNull
+    private static final String DRIVER_STATUS = """
+            Exit status: 0 clean, 1 errors, or a warning under --werror, 2 usage or no file found, 3 missing or
+            unreadable input, 4 internal error, 130 cancelled.
             """;
 
     /**
@@ -168,6 +180,17 @@ public final class Usage {
     @NotNull
     public static String formatText() {
         return FORMAT_TEXT;
+    }
+
+    /**
+     * Returns the exit status line that follows the driver's help of {@code xini check} and {@code xini export}.
+     *
+     * @return one paragraph ending in a line feed
+     * @since 0.2.0
+     */
+    @NotNull
+    public static String driverStatusText() {
+        return DRIVER_STATUS;
     }
 
     /**

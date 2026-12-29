@@ -22,7 +22,6 @@ import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.Severity;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.driver.DriverCodes;
-import de.splatgames.aether.nodes.driver.ExitCode;
 import de.splatgames.aether.nodes.driver.input.InputScanner;
 import de.splatgames.aether.nodes.driver.input.ScanResult;
 import de.splatgames.aether.nodes.driver.input.ScannedUnit;
@@ -95,7 +94,7 @@ public final class FormatCommand {
             for (final String argument : args) {
                 if (options && ("--help".equals(argument) || "-h".equals(argument))) {
                     out.append(Usage.formatText());
-                    return ExitCode.SUCCESS.code();
+                    return ExitStatus.SUCCESS.code();
                 }
                 if (options && "--check".equals(argument)) {
                     check = true;
@@ -105,7 +104,7 @@ public final class FormatCommand {
                     err.append(FileFormatter.rendered(Diagnostic.builder(XiniCliCodes.UNKNOWN_OPTION,
                             XiniCliCodes.UNKNOWN_OPTION.message(Arg.code("option", CliText.shown(argument)),
                                     Arg.code("command", COMMAND))).build()));
-                    return ExitCode.USAGE.code();
+                    return ExitStatus.USAGE.code();
                 } else {
                     try {
                         operands.add(undotted(Path.of(argument), base));
@@ -113,7 +112,7 @@ public final class FormatCommand {
                         err.append(FileFormatter.rendered(Diagnostic.builder(XiniCliCodes.READ_FAILED,
                                 XiniCliCodes.READ_FAILED.message(Arg.code("file", CliText.shown(argument)),
                                         Arg.text("reason", "the name is not a valid path"))).build()));
-                        return ExitCode.ENVIRONMENT.code();
+                        return ExitStatus.UNREADABLE.code();
                     }
                 }
             }
@@ -121,7 +120,7 @@ public final class FormatCommand {
                 err.append(FileFormatter.rendered(Diagnostic.builder(XiniCliCodes.MISSING_OPERAND,
                         XiniCliCodes.MISSING_OPERAND.message(Arg.code("command", COMMAND),
                                 Arg.text("what", "a file or directory"))).build()));
-                return ExitCode.USAGE.code();
+                return ExitStatus.USAGE.code();
             }
             return formatAll(operands, base, check, err, () -> { });
         } catch (final IOException exception) {
@@ -174,36 +173,36 @@ public final class FormatCommand {
                                  @NotNull final Runnable afterFile) throws IOException {
         final Cancellation cancellation = () -> Thread.currentThread().isInterrupted();
         if (Thread.interrupted()) {
-            return ExitCode.CANCELLED.code();
+            return ExitStatus.CANCELLED.code();
         }
         final ScanResult scan = InputScanner.extensions(".xini", ".ini").scan(operands, base);
-        ExitCode status = ExitCode.SUCCESS;
+        ExitStatus status = ExitStatus.SUCCESS;
         for (final Diagnostic diagnostic : scan.diagnostics()) {
             err.append(FileFormatter.rendered(diagnostic));
             if (diagnostic.severity() == Severity.ERROR) {
-                status = status.worst(ExitCode.ENVIRONMENT);
+                status = status.worst(ExitStatus.UNREADABLE);
             }
         }
-        if (scan.units().isEmpty() && status == ExitCode.SUCCESS) {
+        if (scan.units().isEmpty() && status == ExitStatus.SUCCESS) {
             err.append(FileFormatter.rendered(Diagnostic.builder(DriverCodes.NO_INPUT_FILES,
                     DriverCodes.NO_INPUT_FILES.template().bind()).build()));
-            return ExitCode.USAGE.code();
+            return ExitStatus.USAGE.code();
         }
         for (final ScannedUnit unit : scan.units()) {
             if (Thread.interrupted()) {
-                return ExitCode.CANCELLED.code();
+                return ExitStatus.CANCELLED.code();
             }
             final FileFormatter.Outcome outcome;
             try {
                 outcome = FileFormatter.format(unit.path(), base, check, cancellation);
             } catch (final CancelledException _) {
                 Thread.interrupted();
-                return ExitCode.CANCELLED.code();
+                return ExitStatus.CANCELLED.code();
             }
             err.append(outcome.report());
-            if (outcome.status() == ExitCode.CANCELLED) {
+            if (outcome.status() == ExitStatus.CANCELLED) {
                 Thread.interrupted();
-                return ExitCode.CANCELLED.code();
+                return ExitStatus.CANCELLED.code();
             }
             status = status.worst(outcome.status());
             afterFile.run();

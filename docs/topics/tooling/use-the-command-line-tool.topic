@@ -15,8 +15,9 @@
     </list>
     <include from="lib.topic" element-id="cli-jar-source"/>
     <p>Every command ends with an exit status that a build script can test. Status 0 means success and 1 means
-        that a file has an error or the command refused its work. A higher status means a wrong command line, an
-        unreadable file or a defect of XINI. <code>xini --help</code> lists the options; <a href="command-line-options.topic">Command-line options</a> describes each of them.</p>
+        the command's findings: a file with an error for <code>check</code>, a file that would change for
+        <code>format --check</code>, a refused migration. A higher status means a wrong command line, an unreadable
+        file, a defect of XINI, or a file that <code>format</code> or <code>migrate</code> cannot load. <code>xini --help</code> lists the options; <a href="command-line-options.topic">Command-line options</a> describes each of them.</p>
     <p>The following steps check every <path>.xini</path> and <path>.ini</path> file in <path>config</path>.</p>
     <procedure title="Check the files of a directory" id="check-a-directory">
         <step>

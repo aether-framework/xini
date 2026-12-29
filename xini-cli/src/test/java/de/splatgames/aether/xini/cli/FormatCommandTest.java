@@ -131,7 +131,7 @@ class FormatCommandTest {
         Files.writeString(directory.resolve("good.xini"), UNFORMATTED);
         final CliRun run = CliRun.run(directory, "format", "bad.xini", "good.xini");
         assertAll(
-                () -> assertThat(run.status()).isEqualTo(1),
+                () -> assertThat(run.status()).isEqualTo(5),
                 () -> assertThat(run.err()).contains("XINI0010").doesNotContain("C3").doesNotContain("Ã"),
                 () -> assertThat(Files.readAllBytes(directory.resolve("bad.xini"))).isEqualTo(bad),
                 () -> assertThat(Files.readString(directory.resolve("good.xini"))).isEqualTo(FORMATTED));
@@ -178,7 +178,7 @@ class FormatCommandTest {
         for (final String[] args : new String[][]{{"format", "a.xini"}, {"format", "--check", "a.xini"}}) {
             final CliRun run = CliRun.run(directory, args);
             assertAll(
-                    () -> assertThat(run.status()).as(run.err()).isEqualTo(1),
+                    () -> assertThat(run.status()).as(run.err()).isEqualTo(5),
                     () -> assertThat(run.err()).contains("a.xini:").contains("error[XINI"),
                     () -> assertThat(Files.readString(directory.resolve("a.xini"))).isEqualTo(broken));
         }
@@ -191,7 +191,7 @@ class FormatCommandTest {
         Files.writeString(directory.resolve("a.xini"), broken);
         final CliRun run = CliRun.run(directory, "format", "--check", "a.xini");
         assertAll(
-                () -> assertThat(run.status()).as(run.err()).isEqualTo(1),
+                () -> assertThat(run.status()).as(run.err()).isEqualTo(5),
                 () -> assertThat(run.err()).startsWith("a.xini:").contains("error[XINI"));
     }
 
@@ -202,7 +202,7 @@ class FormatCommandTest {
         Files.writeString(directory.resolve("a.xini"), text);
         final CliRun run = CliRun.run(directory, "format", "a.xini");
         assertAll(
-                () -> assertThat(run.status()).as(run.err()).isEqualTo(1),
+                () -> assertThat(run.status()).as(run.err()).isEqualTo(5),
                 () -> assertThat(run.err()).contains("warning[XINI7005]").doesNotContain("XINI0003"),
                 () -> assertThat(Files.readString(directory.resolve("a.xini"))).isEqualTo(text));
     }
@@ -214,7 +214,7 @@ class FormatCommandTest {
         Files.writeString(directory.resolve("a.xini"), text);
         final CliRun run = CliRun.run(directory, "format", "a.xini");
         assertAll(
-                () -> assertThat(run.status()).as(run.err()).isEqualTo(1),
+                () -> assertThat(run.status()).as(run.err()).isEqualTo(5),
                 () -> assertThat(run.err()).contains("error[XINI0003]").contains("error[XINI0050]"),
                 () -> assertThat(Files.readString(directory.resolve("a.xini"))).isEqualTo(text));
     }
@@ -225,7 +225,7 @@ class FormatCommandTest {
         Files.writeString(directory.resolve("a.xini"), "#xini 1\nsecret list = [1, \"hunter2\",\n");
         final CliRun run = CliRun.run(directory, "format", "a.xini");
         assertAll(
-                () -> assertThat(run.status()).isEqualTo(1),
+                () -> assertThat(run.status()).isEqualTo(5),
                 () -> assertThat(run.err()).isNotEmpty().doesNotContain("hunter2"));
     }
 
@@ -267,7 +267,7 @@ class FormatCommandTest {
         Files.writeString(directory.resolve("inc.xini"), "#xini 1\nq = [2,\n");
         final CliRun run = CliRun.run(directory, "format", "--check", "main.xini");
         assertAll(
-                () -> assertThat(run.status()).as(run.err()).isEqualTo(1),
+                () -> assertThat(run.status()).as(run.err()).isEqualTo(5),
                 () -> assertThat(run.err()).contains("main.xini:").doesNotContain("inc.xini:"));
     }
 
@@ -278,7 +278,7 @@ class FormatCommandTest {
         Files.write(directory.resolve("bad.xini"), malformed);
         final CliRun run = CliRun.run(directory, "format", "--check", ".");
         assertAll(
-                () -> assertThat(run.status()).isEqualTo(1),
+                () -> assertThat(run.status()).isEqualTo(5),
                 () -> assertThat(run.err()).startsWith("bad.xini: error[XINI0010]"));
     }
 

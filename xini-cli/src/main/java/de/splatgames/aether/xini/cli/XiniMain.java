@@ -30,7 +30,6 @@ import de.splatgames.aether.nodes.driver.DriverCodes;
 import de.splatgames.aether.nodes.driver.DriverResult;
 import de.splatgames.aether.nodes.driver.DriverInvocation;
 import de.splatgames.aether.nodes.driver.DriverMain;
-import de.splatgames.aether.nodes.driver.ExitCode;
 import de.splatgames.aether.nodes.driver.cli.ArgumentFileExpander;
 import de.splatgames.aether.nodes.driver.cli.ExpandedArguments;
 import de.splatgames.aether.nodes.driver.cli.ParseOutcome;
@@ -43,6 +42,7 @@ import de.splatgames.aether.xini.cli.internal.FormatCommand;
 import de.splatgames.aether.xini.cli.internal.MigrateCommand;
 import de.splatgames.aether.xini.cli.internal.InputGuard;
 import de.splatgames.aether.xini.cli.internal.ExportComputed;
+import de.splatgames.aether.xini.cli.internal.ExitStatus;
 import de.splatgames.aether.xini.cli.internal.OutputCollisions;
 import de.splatgames.aether.xini.cli.internal.Usage;
 import de.splatgames.aether.xini.cli.internal.XiniDriver;
@@ -103,13 +103,17 @@ import java.util.Objects;
  * </ul>
  *
  * <h2>Exit status</h2>
- * {@code 0} when nothing failed; {@code 1} when an error was reported, or a warning under {@code --werror};
+ * Every command shares one table of statuses.
+ * {@code 0} when nothing failed; {@code 1} for the command's findings: an error, or a warning under
+ * {@code --werror}, for {@code check} and {@code export}, a file that would change for {@code format --check}, a
+ * refusal for {@code migrate};
  * {@code 2} for a usage error: an unknown first argument ({@code XINI7100}), no argument ({@code XINI7101}),
  * {@code explain} or {@code --explain} without exactly one code ({@code XINI7102}; {@code explain --help} prints
  * its usage and ends with {@code 0}), {@code check} or {@code export} without input, an export collision
  * ({@code XINI7110}, {@code XINI7112}), an
  * unknown driver option, or an unknown code given to {@code explain}; {@code 3} for unreadable input; {@code 4} for an
- * internal error; {@code 130} for cancellation. {@code explain} ends with {@code 1} when a known code has no
+ * internal error; {@code 5} for a file that has errors and does not load in {@code format} or {@code migrate};
+ * {@code 130} for cancellation. {@code explain} ends with {@code 1} when a known code has no
  * explanation text and its summary is printed instead.
  *
  * <h2>Secrets</h2>
@@ -170,13 +174,13 @@ public final class XiniMain {
             final Path working = Path.of("").toAbsolutePath();
             if (export && refused(driverArguments, working, System.err)) {
                 System.err.flush();
-                System.exit(ExitCode.USAGE.code());
+                System.exit(ExitStatus.USAGE.code());
                 return;
             }
             final InputGuard.Guarded guarded = guard(export, driverArguments, working, System.err);
             if (export && collides(guarded, working, System.err)) {
                 System.err.flush();
-                System.exit(ExitCode.USAGE.code());
+                System.exit(ExitStatus.USAGE.code());
                 return;
             }
             if (guarded.reported() || missingInput(export, guarded, working) || wantsHelp(guarded)) {
@@ -239,11 +243,11 @@ public final class XiniMain {
         final boolean export = isExport(arguments);
         final Path working = workingDirectory.toAbsolutePath();
         if (export && refused(driverArguments, working, err)) {
-            return ExitCode.USAGE.code();
+            return ExitStatus.USAGE.code();
         }
         final InputGuard.Guarded guarded = guard(export, driverArguments, working, err);
         if (export && collides(guarded, working, err)) {
-            return ExitCode.USAGE.code();
+            return ExitStatus.USAGE.code();
         }
         return drive(export, guarded, out, err, workingDirectory);
     }
@@ -362,7 +366,7 @@ public final class XiniMain {
                              @NotNull final Appendable err,
                              @NotNull final Path workingDirectory) {
         if (guarded.arguments() == null) {
-            return ExitCode.COMPILATION_FAILED.code();
+            return ExitStatus.FINDINGS.code();
         }
         final CompilerDriver driver = export ? XiniDriver.createExport() : XiniDriver.create();
         final Path working = workingDirectory.toAbsolutePath();
@@ -373,15 +377,15 @@ public final class XiniMain {
                 .stdout(help ? captured : out)
                 .stderr(err)
                 .build());
-        ExitCode driven = result.exitCode();
+        ExitStatus driven = ExitStatus.of(result.exitCode());
         if (help) {
             named(export, captured, out);
         }
-        if (driven == ExitCode.USAGE && onlyMissingInputs(result)
+        if (driven == ExitStatus.USAGE && onlyMissingInputs(result)
                 && missingInput(export, guarded, working)) {
-            driven = ExitCode.ENVIRONMENT;
+            driven = ExitStatus.UNREADABLE;
         }
-        return guarded.reported() ? ExitCode.COMPILATION_FAILED.worst(driven).code() : driven.code();
+        return guarded.reported() ? ExitStatus.FINDINGS.worst(driven).code() : driven.code();
     }
 
     /**
@@ -402,7 +406,8 @@ public final class XiniMain {
     }
 
     /**
-     * Writes the driver's help with the command in its usage line, which the driver cannot know.
+     * Writes the driver's help with the command in its usage line, which the driver cannot know, followed by the
+     * exit statuses of the command.
      *
      * @param export whether the command is {@code export}
      * @param help the driver's help
@@ -415,6 +420,8 @@ public final class XiniMain {
         try {
             out.append(help.toString().replaceFirst("\\AUsage: xini ",
                     "Usage: xini " + (export ? "export" : "check") + " "));
+            out.append(help.isEmpty() || help.charAt(help.length() - 1) == '\n' ? "" : "\n")
+                    .append(Usage.driverStatusText());
         } catch (final IOException exception) {
             throw new UncheckedIOException(exception);
         }
@@ -563,13 +570,13 @@ public final class XiniMain {
             if (arguments.isEmpty()) {
                 report(Diagnostic.builder(XiniCliCodes.NO_COMMAND, XiniCliCodes.NO_COMMAND.message()).build(), err);
                 err.append(Usage.text());
-                return 2;
+                return ExitStatus.USAGE.code();
             }
             final String command = arguments.getFirst();
             switch (command) {
                 case "--help", "-h", "help" -> {
                     out.append(Usage.text());
-                    return 0;
+                    return ExitStatus.SUCCESS.code();
                 }
                 case "format" -> {
                     return FormatCommand.run(arguments.subList(1, arguments.size()), out, err, working);
@@ -579,26 +586,26 @@ public final class XiniMain {
                 }
                 case "--version" -> {
                     out.append("xini ").append(Xini.version()).append('\n');
-                    return 0;
+                    return ExitStatus.SUCCESS.code();
                 }
                 case "explain", EXPLAIN_OPTION -> {
                     if (arguments.size() == 2 && isHelp(arguments.get(1))) {
                         out.append(Usage.explainText());
-                        return 0;
+                        return ExitStatus.SUCCESS.code();
                     }
                     report(Diagnostic.builder(XiniCliCodes.EXPLAIN_ARITY, XiniCliCodes.EXPLAIN_ARITY.message(
                             Arg.number("count", arguments.size() - 1))).build(), err);
-                    return 2;
+                    return ExitStatus.USAGE.code();
                 }
                 default -> {
                     if (command.startsWith(EXPLAIN_PREFIX)) {
                         report(Diagnostic.builder(XiniCliCodes.EXPLAIN_ARITY, XiniCliCodes.EXPLAIN_ARITY.message(
                                 Arg.number("count", arguments.size()))).build(), err);
-                        return 2;
+                        return ExitStatus.USAGE.code();
                     }
                     report(Diagnostic.builder(XiniCliCodes.UNKNOWN_COMMAND, XiniCliCodes.UNKNOWN_COMMAND.message(
                             Arg.code("command", shown(command)))).build(), err);
-                    return 2;
+                    return ExitStatus.USAGE.code();
                 }
             }
         } catch (final IOException exception) {

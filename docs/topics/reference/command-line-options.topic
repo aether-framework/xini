@@ -286,8 +286,8 @@
             does not load at INI level. It never writes over its input.</p>
     </chapter>
     <chapter title="Exit statuses" id="exit-statuses">
-        <p>Every command ends with one of six statuses. A status with several rows means different things
-            for different commands.</p>
+        <p>Every command ends with one of seven statuses, and each status means the same for every command. Only
+            status 1 depends on what the command reports, so it has a row for each command.</p>
         <table style="header-row">
             <tr>
                 <td>Status and command</td>
@@ -303,15 +303,11 @@
             </tr>
             <tr>
                 <td>1: <code>format</code></td>
-                <td><code>--check</code> finds a file that would change, or a file has a syntax error or does not load</td>
+                <td><code>--check</code> finds a file that would change</td>
             </tr>
             <tr>
                 <td>1: <code>migrate</code>, already a XINI-level file</td>
                 <td>The file already is a XINI-level file, reported as <a href="tooling-diagnostics.topic" anchor="XINI7150"><code>XINI7150</code></a></td>
-            </tr>
-            <tr>
-                <td>1: <code>migrate</code>, not an INI file</td>
-                <td>The file does not load at INI level, reported as <a href="tooling-diagnostics.topic" anchor="XINI7151"><code>XINI7151</code></a></td>
             </tr>
             <tr>
                 <td>1: <code>migrate</code>, target exists</td>
@@ -348,6 +344,14 @@
             <tr id="status-4">
                 <td>4, all commands</td>
                 <td>Internal error; follow <a href="internal-errors.topic">Internal errors</a></td>
+            </tr>
+            <tr id="status-5">
+                <td>5: <code>format</code></td>
+                <td>A file has a syntax error, cannot be decoded or is too large; it is left as it is</td>
+            </tr>
+            <tr>
+                <td>5: <code>migrate</code></td>
+                <td>The file does not load at INI level, reported as <a href="tooling-diagnostics.topic" anchor="XINI7151"><code>XINI7151</code></a></td>
             </tr>
             <tr id="status-130">
                 <td>130, all commands</td>

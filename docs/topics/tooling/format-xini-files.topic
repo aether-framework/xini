@@ -41,8 +41,8 @@
             name of your file. Read the explanation of
             <a href="tooling-diagnostics.topic" anchor="XINI7105"><code>XINI7105</code></a> for details. To fix it,
             run <code>xini format</code> on the same files and commit the result.</p>
-        <p>Exit status 1 also means a file with a syntax error, which the formatter reports and never changes, and a
-            file that cannot be decoded or is too large. An error that only a load finds, such as a missing include,
+        <p>Exit status 5 means a file with a syntax error, which the formatter reports and never changes, or a
+            file that cannot be decoded or is too large; it wins over 1 when both occur. An error that only a load finds, such as a missing include,
             does not fail <code>format</code>; run <code>xini check</code> to find such errors. Status 2 means a wrong
             option or that no file was found, and 3 means a file that is missing or cannot be read or written.
             <code>xini --help</code> lists the options.</p>

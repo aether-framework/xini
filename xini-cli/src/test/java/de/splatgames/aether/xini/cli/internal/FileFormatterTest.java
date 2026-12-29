@@ -17,7 +17,6 @@
 
 package de.splatgames.aether.xini.cli.internal;
 
-import de.splatgames.aether.nodes.driver.ExitCode;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -52,7 +51,7 @@ class FileFormatterTest {
                 Thread.currentThread().interrupt();
                 return false;
             });
-            assertThat(outcome.status()).isEqualTo(ExitCode.CANCELLED);
+            assertThat(outcome.status()).isEqualTo(ExitStatus.CANCELLED);
             assertThat(outcome.report()).isEmpty();
         } finally {
             Thread.interrupted();
@@ -66,7 +65,7 @@ class FileFormatterTest {
         assumeTrue(Files.exists(zero), "needs /dev/zero");
         final FileFormatter.Outcome outcome = assertTimeoutPreemptively(Duration.ofSeconds(60),
                 () -> FileFormatter.format(zero, Path.of("/"), false, () -> false));
-        assertThat(outcome.status()).isEqualTo(ExitCode.COMPILATION_FAILED);
+        assertThat(outcome.status()).isEqualTo(ExitStatus.INPUT_ERRORS);
     }
 
     @Test
@@ -85,7 +84,7 @@ class FileFormatterTest {
                         }
                         Thread.currentThread().interrupt();
                     });
-            assertThat(status).isEqualTo(ExitCode.CANCELLED.code());
+            assertThat(status).isEqualTo(ExitStatus.CANCELLED.code());
             assertThat(err.toString()).isEmpty();
             assertThat(Files.readString(directory.resolve("a.xini"))).isEqualTo("#xini 1\nk = 1\n");
             assertThat(Thread.currentThread().isInterrupted()).isFalse();
@@ -119,7 +118,7 @@ class FileFormatterTest {
         final StringBuilder err = new StringBuilder();
         final int status = FormatCommand.formatAll(List.of(file), directory, false, err, () -> { });
         assertThat(err.toString()).contains("AN0824");
-        assertThat(status).isEqualTo(ExitCode.ENVIRONMENT.code());
+        assertThat(status).isEqualTo(ExitStatus.UNREADABLE.code());
         assertThat(Files.readString(file)).isEqualTo("#xini 1\nk   =    1\n");
     }
 }
