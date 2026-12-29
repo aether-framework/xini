@@ -68,7 +68,7 @@ regions/explainRuntimeCode.java	region	xini-examples/src/main/java/de/splatgames
 regions/explainSaveCode.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/store/io/FileStoreExamples.java	119	2	95
 regions/explainScriptCode.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/script/type/ScriptTypeExamples.java	169	2	99
 regions/explainTypeCode.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/model/type/TypeExamples.java	136	2	88
-regions/explainValueCode.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/model/value/ValueExamples.java	186	2	97
+regions/explainValueCode.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/model/value/ValueExamples.java	205	2	97
 regions/exportFlat.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/store/export/ExportExamples.java	107	3	97
 regions/exportJson.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/store/export/ExportExamples.java	90	3	89
 regions/facadeCancelledLoad.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/LoadExamples.java	246	8	101
@@ -145,7 +145,7 @@ regions/liveSet.java	region	xini-examples/src/main/java/de/splatgames/aether/xin
 regions/liveSetKey.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/LiveExamples.java	91	11	81
 regions/loadLimits.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/model/SnapshotExamples.java	347	1	75
 regions/loadSnapshot.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/model/SnapshotExamples.java	166	15	96
-regions/maskedValue.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/model/value/ValueExamples.java	157	2	74
+regions/maskedValue.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/model/value/ValueExamples.java	176	2	74
 regions/modelDiagnostics.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/model/SnapshotExamples.java	280	15	95
 regions/modelDocumentNames.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/model/SnapshotExamples.java	323	11	85
 regions/modifierKeyword.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/model/modifier/ModifierExamples.java	53	2	76
@@ -161,12 +161,13 @@ regions/parseXini.java	region	xini-examples/src/main/java/de/splatgames/aether/x
 regions/pathBasics.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/model/path/PathExamples.java	51	5	84
 regions/pathStrings.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/model/path/PathExamples.java	69	4	60
 regions/planSet.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/store/EditPlannerExamples.java	68	17	94
-regions/quantityBasics.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/model/value/ValueExamples.java	54	6	67
+regions/quantityAmount.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/model/value/ValueExamples.java	91	4	68
+regions/quantityBasics.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/model/value/ValueExamples.java	55	6	67
 regions/quantityCodecs.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/QuantityExamples.java	193	8	101
 regions/quantityCount.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/QuantityExamples.java	85	7	61
 regions/quantityKey.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/QuantityExamples.java	240	10	77
 regions/quantityLenient.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/QuantityExamples.java	126	7	67
-regions/quantityParse.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/model/value/ValueExamples.java	73	3	71
+regions/quantityParse.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/model/value/ValueExamples.java	74	3	71
 regions/quantityRegistration.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/QuantityExamples.java	169	11	78
 regions/quantityTicksRecord.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/QuantityExamples.java	45	2	33
 regions/quantityTriad.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/QuantityExamples.java	105	9	93
@@ -233,7 +234,7 @@ regions/scriptLimits.java	region	xini-examples/src/main/java/de/splatgames/aethe
 regions/scriptOutcomeSwitch.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/runtime/RuntimeExamples.java	93	6	72
 regions/scriptPolicy.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/runtime/HostExamples.java	60	6	48
 regions/scriptScopesLookup.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/script/ScriptQueryExamples.java	84	3	83
-regions/scriptSource.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/model/value/ValueExamples.java	172	2	79
+regions/scriptSource.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/model/value/ValueExamples.java	191	2	79
 regions/scriptTokens.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/syntax/LexerExamples.java	75	7	75
 regions/secretEntryIsMasked.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/model/modifier/ModifierExamples.java	116	2	65
 regions/sectionChildren.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/SectionExamples.java	198	13	91
@@ -280,9 +281,9 @@ regions/typedWorldEnum.java	region	xini-examples/src/main/java/de/splatgames/aet
 regions/unifyBuiltInGenerics.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/script/type/ScriptTypeExamples.java	80	10	107
 regions/unitLiterals.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/model/value/LiteralExamples.java	126	6	85
 regions/unitShape.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/syntax/UnitLiteralExamples.java	46	5	68
-regions/valueBasics.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/model/value/ValueExamples.java	89	4	79
-regions/valueDisplay.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/model/value/ValueExamples.java	140	4	99
-regions/valueSwitch.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/model/value/ValueExamples.java	107	20	91
+regions/valueBasics.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/model/value/ValueExamples.java	108	4	79
+regions/valueDisplay.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/model/value/ValueExamples.java	159	4	99
+regions/valueSwitch.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/model/value/ValueExamples.java	126	20	91
 regions/wireValue.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/isolation/IsolationExamples.java	159	3	80
 regions/writePolicy.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/store/EditPlannerExamples.java	98	3	70
 regions/xiniCliRun.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/cli/CliExamples.java	50	4	88

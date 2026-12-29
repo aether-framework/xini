@@ -1733,6 +1733,8 @@ stable public record de.splatgames.aether.xini.model.value.XiniConversion$Unpars
     public method value(): XiniValue
 
 stable public final class de.splatgames.aether.xini.model.value.XiniQuantity
+    public method amount(): java.math.BigDecimal
+    public method amountUnit(): de.splatgames.aether.xini.model.type.XiniUnit
     public method count(): long
     public method equals(@Nullable java.lang.Object): boolean
     public method hashCode(): int
