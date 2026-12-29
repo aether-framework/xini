@@ -113,6 +113,8 @@ regions/fileScriptMode.java	region	xini-examples/src/main/java/de/splatgames/aet
 regions/formatOptions.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/format/FormatExamples.java	87	6	91
 regions/formatScript.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/format/FormatExamples.java	65	9	109
 regions/formatXini.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/format/FormatExamples.java	49	3	87
+regions/functionCall.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/ScriptHostExamples.java	171	8	91
+regions/functionInEdit.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/ScriptHostExamples.java	195	13	96
 regions/functionResultTypes.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/script/type/ScriptTypeExamples.java	136	5	94
 regions/grantScriptsAllow.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/ScriptGrantExamples.java	58	4	43
 regions/grantScriptsBelow.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/ScriptGrantExamples.java	100	15	71
@@ -230,10 +232,10 @@ regions/schemaValidateSection.java	region	xini-examples/src/main/java/de/splatga
 regions/scriptCeiling.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/model/header/HeaderExamples.java	100	4	82
 regions/scriptCeilingModule.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/model/header/HeaderExamples.java	179	5	89
 regions/scriptForms.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/syntax/ParserExamples.java	227	6	85
-regions/scriptHostCall.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/ScriptHostExamples.java	65	12	101
-regions/scriptHostEdit.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/ScriptHostExamples.java	116	12	104
-regions/scriptHostRenew.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/ScriptHostExamples.java	143	11	96
-regions/scriptHostWrite.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/ScriptHostExamples.java	92	9	104
+regions/scriptHostCall.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/ScriptHostExamples.java	66	12	101
+regions/scriptHostEdit.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/ScriptHostExamples.java	117	12	104
+regions/scriptHostRenew.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/ScriptHostExamples.java	144	11	96
+regions/scriptHostWrite.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/ScriptHostExamples.java	93	9	104
 regions/scriptLimits.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/runtime/RuntimeExamples.java	75	4	49
 regions/scriptOutcomeSwitch.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/runtime/RuntimeExamples.java	93	6	72
 regions/scriptPolicy.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/runtime/HostExamples.java	60	6	48

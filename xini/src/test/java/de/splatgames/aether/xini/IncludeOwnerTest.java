@@ -177,6 +177,25 @@ class IncludeOwnerTest {
         assertThat(result.diagnostics()).extracting(XiniDiagnostic::code).containsExactly("XINI1403");
     }
 
+    @Test
+    @DisplayName("a memory-set file that names the text root is a cycle when the set has a file of that name too")
+    void setFileOfTheTextRootNameIsACycle() {
+        final XiniLoader loader = Xini.loader()
+                .files(XiniMemoryFiles.of(Map.of(
+                        "db.xini", "#xini 1\n#include 'main.xini'\npool = 8\n",
+                        "main.xini", "#xini 1\nname = set\n")))
+                .build();
+
+        final XiniLoadResult sameName = loader.tryLoad(XiniSource.text("main.xini", "#xini 1\n#include 'db.xini'\n"));
+        final XiniConfig renamed = loader.load(XiniSource.text("start.xini", "#xini 1\n#include 'db.xini'\n"));
+
+        assertAll(
+                () -> assertThat(sameName.diagnostics()).extracting(XiniDiagnostic::code).containsExactly("XINI1406"),
+                () -> assertThat(sameName.diagnostics().getFirst().message()).contains("main.xini"),
+                () -> assertThat(renamed.getString("name")).isEqualTo("set"),
+                () -> assertThat(renamed.getInt("pool")).isEqualTo(8));
+    }
+
     /**
      * Builds a loader rooted at the temporary directory with one memory set that has {@code db.xini}.
      *

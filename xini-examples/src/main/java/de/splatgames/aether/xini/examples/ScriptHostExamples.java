@@ -22,6 +22,7 @@ import de.splatgames.aether.xini.XiniConfig;
 import de.splatgames.aether.xini.call.XiniFunction;
 import de.splatgames.aether.xini.load.XiniMemoryFiles;
 import de.splatgames.aether.xini.load.XiniSource;
+import de.splatgames.aether.xini.model.header.ScriptMode;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.runtime.host.HostResult;
@@ -151,6 +152,59 @@ public final class ScriptHostExamples {
         final String refused = delay.tryCall(3L).diagnostics().getFirst().code();
         final XiniFunction current = delay.isCurrent() ? delay : delay.renew();
         return List.of(refused, current.call(Long.class, 3L, 50L));
+        // @end
+        // @formatter:on
+    }
+
+    /**
+     * Calls a function of the file from the application, once with a fitting argument and once with one that does
+     * not fit its parameter type.
+     *
+     * @return the delay for 3 attempts and the code of the refused call
+     * @since 0.2.0
+     */
+    @NotNull
+    @SuppressWarnings("StringConcatToTextBlock")
+    public static List<Object> functionCall() {
+        // @formatter:off
+        // @start region="functionCall"
+        final String text = "#xini 1\n#scripts allow\n[retry]\n"
+                + "fn delay(attempt: long) -> long = attempt * 100\n";
+        final XiniConfig config = Xini.loader().scripts(ScriptMode.ALLOW).build()
+                .load(XiniSource.text("app.xini", text));
+        final XiniFunction delay = config.function("retry.delay");
+        final long millis = delay.call(Long.class, 3L);                                 // 300
+        final String refused = delay.tryCall("five").diagnostics().getFirst().code();   // XINI5006
+        return List.of(millis, refused);
+        // @end
+        // @formatter:on
+    }
+
+    /**
+     * Calls a writing function through the handle of an edit's transaction, so that its write and the edit's own
+     * write are checked and published together, in lines short enough for a page.
+     *
+     * @return the size the function replaced and the size after the edit
+     * @since 0.2.0
+     */
+    @NotNull
+    @SuppressWarnings("StringConcatToTextBlock")
+    public static List<Object> functionInEdit() {
+        // @formatter:off
+        // @start region="functionInEdit"
+        final ScriptPolicy policy = ScriptPolicy.allow().allowWritesBelow("pool").build();
+        final XiniConfig config = Xini.loader().scripts(policy).build().load(XiniSource.text("app.xini",
+                "#xini 1\n#scripts allow\n[pool]\nsize: int = 8\nmax: int = 64\n"
+                        + "mut fn resize(n: int) -> int {\n"
+                        + "  let old = self.size;\n  self.size = n;\n  old\n}\n"
+                        + "check bounds = self.size <= self.max\n"));
+        final List<Object> seen = new ArrayList<>();
+        config.edit(tx -> {
+            tx.set("pool.max", 100);
+            seen.add(tx.function("pool.resize").call(Integer.class, 90));
+        });
+        seen.add(config.getInt("pool.size"));                               // [8, 90]
+        return seen;
         // @end
         // @formatter:on
     }

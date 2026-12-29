@@ -38,9 +38,11 @@
         </secondary>
         <misc>
             <cards>
-                <title>Load untrusted files safely</title>
+                <title>Run scripts safely</title>
                 <a href="grant-scripts-to-a-file.topic" type="account"
                    summary="Let the computed values of a file run, for every file or only for trusted ones.">Grant scripts to a file</a>
+                <a href="call-a-function-of-a-file.topic" type="development"
+                   summary="Call a function the file declares, with typed arguments, inside an edit and after a reload.">Call a function of a file from Java</a>
                 <a href="limit-what-a-load-may-use.topic" type="settings"
                    summary="Bound the size, files, keys and script work of a load, and read the error a limit reports.">Limit what a load may use</a>
                 <a href="run-scripts-in-an-isolated-process.topic" type="cross-platform"

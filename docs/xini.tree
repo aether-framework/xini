@@ -72,6 +72,7 @@
         </toc-element>
         <toc-element toc-title="Run scripts safely">
             <toc-element topic="grant-scripts-to-a-file.topic"/>
+            <toc-element topic="call-a-function-of-a-file.topic"/>
             <toc-element topic="limit-what-a-load-may-use.topic"/>
             <toc-element topic="run-scripts-in-an-isolated-process.topic"/>
         </toc-element>
