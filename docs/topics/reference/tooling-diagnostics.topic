@@ -7,7 +7,7 @@
     <show-structure for="chapter" depth="1"/>
     <link-summary id="summary">Tooling diagnostics from XINI7000 to XINI7206: what each code means and what to do when it appears.</link-summary>
     <web-summary rel="summary"/>
-    <p>The chapters explain 33 codes from <code>XINI7000</code> to <code>XINI7206</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <p>The chapters explain 34 codes from <code>XINI7000</code> to <code>XINI7206</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
     <chapter title="XINI7000: formatting kept regions with syntax errors unchanged" id="XINI7000">
         <secondary-label ref="info"/>
         <p>This code carries information and needs no action.</p>
@@ -119,7 +119,7 @@
     </chapter>
     <chapter title="XINI7151: the file to migrate does not load at INI level" id="XINI7151">
         <secondary-label ref="error"/>
-        <p><code>xini migrate</code> reads its input as a plain INI file under the chosen profile before it writes anything. The input has errors at that level, so it cannot be migrated. The errors are printed before this message. The command writes nothing and ends with exit status 1.</p>
+        <p><code>xini migrate</code> reads its input as a plain INI file under the chosen profile before it writes anything. The input has errors at that level, so it cannot be migrated. The errors are printed before this message. The command writes nothing and ends with exit status 5.</p>
         <p>For example, a line <code>[server</code> without its closing bracket reports the INI error and then <code>`app.ini` does not load at INI level under profile `ini-1`; nothing was written</code>. Repair the line, or choose the profile the file was written for with <code>--profile windows</code> or <code>--profile configparser</code>.</p>
     </chapter>
     <chapter title="XINI7152: the migration target exists" id="XINI7152">
@@ -130,6 +130,11 @@
     <chapter title="XINI7153: the migrated text has a different model" id="XINI7153">
         <secondary-label ref="bug"/>
         <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="XINI7154: the migration target is the input" id="XINI7154">
+        <secondary-label ref="error"/>
+        <p><code>xini migrate</code> never writes over the file it migrates. The target given with <code>-o</code> is the input itself, directly or through a link, so writing it would destroy the original before anyone could compare the two. This holds with <code>--force</code> too. The command writes nothing and ends with exit status 1.</p>
+        <p>For example, <code>xini migrate -o app.ini app.ini</code> reports <code>`app.ini` is the file that is being migrated; nothing was written</code>. Leave out <code>-o</code> to write <code>app.xini</code> beside the input, or name another target.</p>
     </chapter>
     <chapter title="XINI7200: inactive conditional branch" id="XINI7200">
         <secondary-label ref="hint"/>

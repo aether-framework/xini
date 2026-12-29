@@ -22,7 +22,6 @@ import de.splatgames.aether.nodes.diagnostic.Severity;
 import de.splatgames.aether.nodes.diagnostic.code.DiagnosticCode;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.diagnostic.render.ShortRenderer;
-import de.splatgames.aether.nodes.driver.ExitCode;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.SourceMap;
 import de.splatgames.aether.nodes.source.SourceUnit;
@@ -102,7 +101,7 @@ final class FileFormatter {
      * @author Erik Pförtner
      * @since 0.1.0
      */
-    record Outcome(@NotNull ExitCode status, @NotNull String report) {
+    record Outcome(@NotNull ExitStatus status, @NotNull String report) {
 
         /**
          * Validates the components.
@@ -145,7 +144,7 @@ final class FileFormatter {
                 return facade(file, working, name);
             }
         } catch (final IOException exception) {
-            return failure(XiniCliCodes.READ_FAILED, name, readReason(exception), ExitCode.ENVIRONMENT);
+            return failure(XiniCliCodes.READ_FAILED, name, readReason(exception), ExitStatus.UNREADABLE);
         }
         final LoadResult decoded = XiniResolvers.decoder(StandardCharsets.UTF_8, limit).decode(name, bytes);
         if (!(decoded instanceof final LoadResult.Loaded loaded) || loaded.replacedMalformedInput()) {
@@ -159,11 +158,12 @@ final class FileFormatter {
                 .filter(diagnostic -> diagnostic.severity() == Severity.ERROR
                         || diagnostic.severity() == Severity.BUG)
                 .toList();
+        List<XiniDiagnostic> reported = List.of();
         if (!broken.isEmpty()) {
-            final List<XiniDiagnostic> reported = ownErrors(file, broken);
+            reported = ownErrors(file, broken);
             if (!reported.isEmpty() && !refusedForMarker(parse, reported, cancellation)) {
                 final FileNames names = new FileNames(working);
-                return new Outcome(ExitCode.COMPILATION_FAILED,
+                return new Outcome(ExitStatus.INPUT_ERRORS,
                         shortForm(reported, diagnostic -> shownFile(names, diagnostic, name)));
             }
         }
@@ -183,11 +183,12 @@ final class FileFormatter {
             }
         }
         return switch (result.status()) {
-            case UNCHANGED, INI_LEVEL_KEPT -> new Outcome(ExitCode.SUCCESS, report.toString());
-            case REFUSED -> new Outcome(bug ? ExitCode.INTERNAL_ERROR : ExitCode.COMPILATION_FAILED,
-                    report.toString());
+            case UNCHANGED, INI_LEVEL_KEPT -> new Outcome(ExitStatus.SUCCESS, report.toString());
+            case REFUSED -> bug
+                    ? new Outcome(ExitStatus.INTERNAL_ERROR, report.toString())
+                    : new Outcome(ExitStatus.INPUT_ERRORS, firstError(file, working, name, reported) + report);
             case FORMATTED -> check
-                    ? new Outcome(ExitCode.COMPILATION_FAILED, report + rendered(Diagnostic.builder(
+                    ? new Outcome(ExitStatus.FINDINGS, report + rendered(Diagnostic.builder(
                             XiniCliCodes.NOT_FORMATTED, XiniCliCodes.NOT_FORMATTED.message(
                                     Arg.code("file", name))).build()))
                     : write(file, name, image, result.text(), report.toString());
@@ -300,14 +301,14 @@ final class FileFormatter {
         System.arraycopy(body, 0, bytes, mark.length, body.length);
         final WriteOutcome outcome = AtomicFileWriter.of(XiniFileStore.disk()).write(file, bytes);
         if (outcome.isWritten()) {
-            return new Outcome(ExitCode.SUCCESS, report);
+            return new Outcome(ExitStatus.SUCCESS, report);
         }
         if (outcome.failure() == WriteOutcome.Failure.CANCELLED) {
-            return new Outcome(ExitCode.CANCELLED, report);
+            return new Outcome(ExitStatus.CANCELLED, report);
         }
         final String reason = outcome.reason();
         final Outcome failed = failure(XiniCliCodes.WRITE_FAILED, name,
-                reason == null ? "the write failed" : reason, ExitCode.ENVIRONMENT);
+                reason == null ? "the write failed" : reason, ExitStatus.UNREADABLE);
         return new Outcome(failed.status(), report + failed.report());
     }
 
@@ -339,8 +340,33 @@ final class FileFormatter {
                                   @NotNull final Path working,
                                   @NotNull final String name) {
         final FileNames names = new FileNames(working);
-        return new Outcome(ExitCode.COMPILATION_FAILED,
+        return new Outcome(ExitStatus.INPUT_ERRORS,
                 shortForm(load(file), diagnostic -> shownFile(names, diagnostic, name)));
+    }
+
+    /**
+     * Renders the first error of a file the formatter refuses, so that the refusal names its cause. The errors of the
+     * file's own parse are used when there are any; otherwise the file is loaded through the facade and its first
+     * error, if it has one, is taken. The facade's messages hide secret values.
+     *
+     * @param file the file
+     * @param working the working directory, against which file names are shown
+     * @param name the shown name of the file
+     * @param reported the facade's errors that match the file's own parse, possibly empty
+     * @return the rendered line, or an empty string when the file loads without an error
+     */
+    @Blocking
+    @NotNull
+    private static String firstError(@NotNull final Path file,
+                                     @NotNull final Path working,
+                                     @NotNull final String name,
+                                     @NotNull final List<XiniDiagnostic> reported) {
+        final List<XiniDiagnostic> errors = reported.isEmpty()
+                ? load(file).stream().filter(diagnostic -> diagnostic.severity() == XiniDiagnostic.Severity.ERROR)
+                        .limit(1).toList()
+                : reported.subList(0, 1);
+        final FileNames names = new FileNames(working);
+        return shortForm(errors, diagnostic -> shownFile(names, diagnostic, name));
     }
 
     /**
@@ -440,7 +466,7 @@ final class FileFormatter {
     private static Outcome failure(@NotNull final XiniCliCodes code,
                                    @NotNull final String name,
                                    @NotNull final String reason,
-                                   @NotNull final ExitCode status) {
+                                   @NotNull final ExitStatus status) {
         return new Outcome(status, rendered(Diagnostic.builder(code, code.message(
                 Arg.code("file", name), Arg.text("reason", reason))).build()));
     }

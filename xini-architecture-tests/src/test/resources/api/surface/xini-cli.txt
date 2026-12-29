@@ -28,6 +28,7 @@ stable public enum de.splatgames.aether.xini.cli.diagnostic.XiniCliCodes impleme
     constant NOT_INI
     constant TARGET_EXISTS
     constant MIGRATION_MISMATCH
+    constant TARGET_IS_INPUT
     public method lint(): @Nullable de.splatgames.aether.nodes.diagnostic.code.LintInfo
     public method space(): de.splatgames.aether.nodes.diagnostic.code.CodeSpace
     public method spec(): de.splatgames.aether.nodes.diagnostic.code.CodeSpec

@@ -1,0 +1,2 @@
+exit 1
+error[XINI7154]: `input.ini` is the file that is being migrated; nothing was written

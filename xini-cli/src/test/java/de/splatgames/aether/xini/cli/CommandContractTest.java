@@ -108,7 +108,7 @@ class CommandContractTest {
             final CliRun run = CliRun.run(directory, args);
             assertAll(
                     () -> assertThat(run.status()).as(run.err()).isEqualTo(1),
-                    () -> assertThat(run.err()).contains("XINI7109"),
+                    () -> assertThat(run.err()).contains("XINI7154"),
                     () -> assertThat(Files.readString(input)).isEqualTo(INI));
         }
     }
@@ -126,6 +126,7 @@ class CommandContractTest {
         final CliRun run = CliRun.run(directory, "migrate", "-o", "link.xini", "--force", "in.ini");
         assertAll(
                 () -> assertThat(run.status()).as(run.err()).isEqualTo(1),
+                () -> assertThat(run.err()).contains("XINI7154"),
                 () -> assertThat(Files.readString(input)).isEqualTo(INI));
     }
 
