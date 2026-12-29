@@ -27,7 +27,6 @@ import de.splatgames.aether.xini.script.type.TypeTable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.lang.invoke.MethodHandles;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -38,7 +37,8 @@ import java.util.Set;
  * Gives the script implementation the construction of the type facts, which the public API does not show.
  *
  * <p>The package {@code type} keeps the factories of its tables to itself. It registers its own implementation of
- * {@link Calls} when {@link TypeTable} is initialized, which the first call here makes sure of.
+ * {@link Calls} when {@link TypeTable} is initialized, which the first call here makes sure of by asking for
+ * {@link TypeTable#empty()}.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -93,12 +93,10 @@ public final class TypeAccess {
         if (registered != null) {
             return registered;
         }
-        try {
-            MethodHandles.lookup().ensureInitialized(TypeTable.class);
-        } catch (final IllegalAccessException exception) {
-            throw new AssertionError(exception);
-        }
-        return TypeAccess.calls;
+        // Asking for the empty instance initializes TypeTable, which registers its implementation. The module reaches
+        // no reflection API, so java.lang.invoke cannot do it.
+        Objects.requireNonNull(TypeTable.empty(), "empty");
+        return Objects.requireNonNull(TypeAccess.calls, "TypeTable registers no implementation");
     }
 
     /**
@@ -167,7 +165,7 @@ public final class TypeAccess {
     }
 
     /**
-     * Members of the public package that this class reaches.
+     * Members of the public package that the bridge reaches.
      *
      * @author Erik Pförtner
      * @since 0.2.0

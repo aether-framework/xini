@@ -131,7 +131,7 @@ public final class SnapshotAccess {
     }
 
     /**
-     * Members of the public package that this class reaches.
+     * Members of the public package that the bridge reaches.
      *
      * @author Erik Pförtner
      * @since 0.2.0

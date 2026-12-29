@@ -467,7 +467,7 @@ public final class XiniResolvedSnapshot {
     }
 
     /**
-     * Gives the model implementation the constructors of this class.
+     * Gives the model implementation the constructors of {@link XiniResolvedSnapshot}.
      *
      * @author Erik Pförtner
      * @since 0.2.0
@@ -480,6 +480,18 @@ public final class XiniResolvedSnapshot {
         Calls() {
         }
 
+        /**
+         * Creates a snapshot without written section headers.
+         *
+         * @param load load key
+         * @param loaded whether the root was read
+         * @param truncated whether a limit omitted entries
+         * @param files files root first
+         * @param entries resolved entries in first-definition order
+         * @return a new immutable snapshot
+         * @throws NullPointerException if an argument or element is {@code null}
+         * @throws IllegalArgumentException if loaded state and files disagree or a path is duplicated
+         */
         @Override
         @NotNull
         public XiniResolvedSnapshot snapshot(@NotNull final LoadKey load, final boolean loaded,
@@ -488,6 +500,19 @@ public final class XiniResolvedSnapshot {
             return new XiniResolvedSnapshot(load, loaded, truncated, files, entries);
         }
 
+        /**
+         * Creates a snapshot with its written section headers.
+         *
+         * @param load load key
+         * @param loaded whether the root was read
+         * @param truncated whether a limit omitted entries
+         * @param files files root first
+         * @param entries resolved entries in first-definition order
+         * @param sections written section headers in file and document order
+         * @return a new immutable snapshot
+         * @throws NullPointerException if an argument or element is {@code null}
+         * @throws IllegalArgumentException if loaded state and files disagree or a path is duplicated
+         */
         @Override
         @NotNull
         public XiniResolvedSnapshot snapshot(@NotNull final LoadKey load, final boolean loaded,

@@ -27,6 +27,9 @@ import de.splatgames.aether.xini.model.header.ModuleName;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.type.XiniUnit;
+import de.splatgames.aether.xini.script.check.internal.CheckAccess;
+import de.splatgames.aether.xini.script.hir.HirFunction;
+import de.splatgames.aether.xini.script.hir.HirMethod;
 import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.ScriptScopes;
 import de.splatgames.aether.xini.script.name.UseSite;
@@ -37,6 +40,7 @@ import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.ExternDeclarations;
 import de.splatgames.aether.xini.script.type.PreludeNames;
 import de.splatgames.aether.xini.script.type.TypeTable;
+import de.splatgames.aether.xini.syntax.view.script.declaration.FnDeclView;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -71,6 +75,10 @@ import java.util.function.Supplier;
  */
 @ApiStatus.Experimental
 public final class CheckEnvironment {
+
+    static {
+        CheckAccess.register(new Calls());
+    }
 
     /**
      * File whose bodies are checked.
@@ -833,5 +841,89 @@ public final class CheckEnvironment {
     @Override
     public String toString() {
         return "CheckEnvironment[file=" + this.file + "]";
+    }
+
+    /**
+     * Gives the script implementation the members of the package {@code check} that the public API does not show.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    @SuppressWarnings("removal") // TypeChecker.checkFirstMethod leaves the public API in 1.0, not this code
+    private static final class Calls implements CheckAccess.Calls {
+
+        /**
+         * Creates the implementation that {@link CheckAccess} holds.
+         */
+        Calls() {
+        }
+
+        /**
+         * Returns a copy of an environment that reports the whole start of a construct.
+         *
+         * @param environment environment to copy
+         * @return a copy that reports whole start positions
+         */
+        @Override
+        @NotNull
+        public CheckEnvironment withWholeStarts(@NotNull final CheckEnvironment environment) {
+            return environment.withWholeStarts();
+        }
+
+        /**
+         * Returns a copy of an environment that records the facts at a caret.
+         *
+         * @param environment environment to copy
+         * @param recorder recorder of the caret facts
+         * @return a copy that records the caret facts
+         * @throws NullPointerException if {@code recorder} is {@code null}
+         */
+        @Override
+        @NotNull
+        public CheckEnvironment withCaret(@NotNull final CheckEnvironment environment,
+                @NotNull final CaretRecorder recorder) {
+            return environment.withCaret(recorder);
+        }
+
+        /**
+         * Checks the first body of a function, reporting its findings.
+         *
+         * @param checker checker of the file
+         * @param function the function item
+         * @param declaration its declaration
+         * @return the checked function
+         * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+         * @throws de.splatgames.aether.nodes.control.BudgetExceededException if the budget is exhausted
+         * @throws IllegalStateException if this checker has checked a body already
+         * @throws IllegalArgumentException if {@code function} is not an {@code fn} item or belongs to another file
+         * @throws NullPointerException if an argument is {@code null}
+         */
+        @Override
+        @NotNull
+        public HirFunction checkFirstFunction(@NotNull final TypeChecker checker,
+                @NotNull final XiniSymbol.Item function, @NotNull final FnDeclView declaration) {
+            return checker.checkFirstFunction(function, declaration);
+        }
+
+        /**
+         * Checks the first body of a method, reporting its findings.
+         *
+         * @param checker checker of the file
+         * @param owner the owning struct or enum
+         * @param declaration its declaration
+         * @return the checked method
+         * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+         * @throws de.splatgames.aether.nodes.control.BudgetExceededException if the budget is exhausted
+         * @throws IllegalStateException if this checker has checked a body already
+         * @throws IllegalArgumentException if {@code owner} is neither a struct nor an enum, or belongs to another
+         *         module
+         * @throws NullPointerException if an argument is {@code null}
+         */
+        @Override
+        @NotNull
+        public HirMethod checkFirstMethod(@NotNull final TypeChecker checker, @NotNull final XiniSymbol.Item owner,
+                @NotNull final FnDeclView declaration) {
+            return checker.checkFirstMethod(owner, declaration);
+        }
     }
 }

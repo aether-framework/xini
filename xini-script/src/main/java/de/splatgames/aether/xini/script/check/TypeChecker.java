@@ -181,10 +181,6 @@ import java.util.Set;
 @ApiStatus.Experimental
 public final class TypeChecker {
 
-    static {
-        CheckAccess.register(new Calls());
-    }
-
     /**
      * Number of levels of the typed tree that a body may have; a chain of binary operations counts as one.
      */
@@ -1364,13 +1360,7 @@ public final class TypeChecker {
      */
     @NotNull
     static Span firstLine(@NotNull final SyntaxToken token) {
-        final String text = token.text();
-        int length = 0;
-        while (length < text.length() && text.charAt(length) != '\n' && text.charAt(length) != '\r') {
-            length++;
-        }
-        final Span span = token.span();
-        return length == text.length() ? span : new Span(span.unit(), span.start(), span.start() + length);
+        return CheckAccess.firstLine(token);
     }
 
     /**
@@ -2450,53 +2440,5 @@ public final class TypeChecker {
             node.type = this.inference.isPoisoned(target) ? CheckType.ERROR : target;
         }
         return node;
-    }
-
-    /**
-     * Gives the script implementation the members of this package that the public API does not show.
-     *
-     * @author Erik Pförtner
-     * @since 0.2.0
-     */
-    private static final class Calls implements CheckAccess.Calls {
-
-        /**
-         * Creates the implementation that {@link CheckAccess} holds.
-         */
-        Calls() {
-        }
-
-        @Override
-        @NotNull
-        public CheckEnvironment withWholeStarts(@NotNull final CheckEnvironment environment) {
-            return environment.withWholeStarts();
-        }
-
-        @Override
-        @NotNull
-        public CheckEnvironment withCaret(@NotNull final CheckEnvironment environment,
-                @NotNull final CaretRecorder recorder) {
-            return environment.withCaret(recorder);
-        }
-
-        @Override
-        @NotNull
-        public HirFunction checkFirstFunction(@NotNull final TypeChecker checker,
-                @NotNull final XiniSymbol.Item function, @NotNull final FnDeclView declaration) {
-            return checker.checkFirstFunction(function, declaration);
-        }
-
-        @Override
-        @NotNull
-        public HirMethod checkFirstMethod(@NotNull final TypeChecker checker, @NotNull final XiniSymbol.Item owner,
-                @NotNull final FnDeclView declaration) {
-            return checker.checkFirstMethod(owner, declaration);
-        }
-
-        @Override
-        @NotNull
-        public Span firstLine(@NotNull final SyntaxToken token) {
-            return TypeChecker.firstLine(token);
-        }
     }
 }

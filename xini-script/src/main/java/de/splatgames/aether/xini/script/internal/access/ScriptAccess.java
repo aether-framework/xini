@@ -23,7 +23,6 @@ import de.splatgames.aether.xini.script.ScriptForms;
 import de.splatgames.aether.xini.script.name.KeyDefinition;
 import org.jetbrains.annotations.NotNull;
 
-import java.lang.invoke.MethodHandles;
 import java.util.BitSet;
 import java.util.List;
 import java.util.Map;
@@ -34,7 +33,8 @@ import java.util.Set;
  * Gives the script implementation the factories of the analysis results, which the public API does not show.
  *
  * <p>The root package keeps the factories of its analysis results to itself. It registers its own implementation of
- * {@link Calls} when {@link KeyDependencies} is initialized, which the first call here makes sure of.
+ * {@link Calls} when {@link EffectSet} is initialized, which the first call here makes sure of by reading
+ * {@link EffectSet#NONE}.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -58,9 +58,9 @@ public final class ScriptAccess {
     /**
      * Accepts the implementation of the public package.
      *
-     * <p>Only an implementation from the package of {@link KeyDependencies} is accepted, and only once. KeyDependencies
-     * registers it while it is initialized; an implementation from another package is refused and changes nothing, so
-     * it can neither replace the implementation nor keep KeyDependencies from initializing.
+     * <p>Only an implementation from the package of {@link EffectSet} is accepted, and only once. EffectSet registers
+     * it while it is initialized; an implementation from another package is refused and changes nothing, so it can
+     * neither replace the implementation nor keep EffectSet from initializing.
      *
      * @param implementation implementation inside the public package
      * @throws NullPointerException if {@code implementation} is {@code null}
@@ -69,8 +69,8 @@ public final class ScriptAccess {
      */
     public static synchronized void register(@NotNull final Calls implementation) {
         if (!Objects.requireNonNull(implementation, "implementation").getClass().getPackageName()
-                .equals(KeyDependencies.class.getPackageName())) {
-            throw new IllegalArgumentException("only KeyDependencies registers this access");
+                .equals(EffectSet.class.getPackageName())) {
+            throw new IllegalArgumentException("only EffectSet registers this access");
         }
         if (ScriptAccess.calls != null) {
             throw new IllegalStateException("access is registered already");
@@ -89,12 +89,10 @@ public final class ScriptAccess {
         if (registered != null) {
             return registered;
         }
-        try {
-            MethodHandles.lookup().ensureInitialized(KeyDependencies.class);
-        } catch (final IllegalAccessException exception) {
-            throw new AssertionError(exception);
-        }
-        return ScriptAccess.calls;
+        // Reading the constant initializes EffectSet, which registers the implementation. The module reaches no
+        // reflection API, so java.lang.invoke cannot do it.
+        Objects.requireNonNull(EffectSet.NONE, "NONE");
+        return Objects.requireNonNull(ScriptAccess.calls, "EffectSet registers no implementation");
     }
 
     /**
@@ -151,7 +149,7 @@ public final class ScriptAccess {
     }
 
     /**
-     * Members of the public package that this class reaches.
+     * Members of the public package that the bridge reaches.
      *
      * @author Erik Pförtner
      * @since 0.2.0

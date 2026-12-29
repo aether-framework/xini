@@ -906,7 +906,7 @@ public final class FileEntries {
     }
 
     /**
-     * Gives the model implementation the members of this package that the public API does not show.
+     * Gives the model implementation the members of the package {@code entry} that the public API does not show.
      *
      * @author Erik Pförtner
      * @since 0.2.0
@@ -920,6 +920,18 @@ public final class FileEntries {
         Calls() {
         }
 
+        /**
+         * Builds the entries of a completed or truncated walk.
+         *
+         * @param file queried file
+         * @param declarations declarations in document order
+         * @param sections usable section headers in document order
+         * @param steps charged walk steps
+         * @param termination the reason that entries are absent, when any
+         * @return new immutable entries
+         * @throws NullPointerException if an argument, declaration, section or termination is {@code null}
+         * @throws IllegalArgumentException if declaration ordinals are not strictly ascending or steps are negative
+         */
         @Override
         @NotNull
         public FileEntries entries(@NotNull final FileKey file, @NotNull final List<Declaration> declarations,
@@ -928,6 +940,21 @@ public final class FileEntries {
             return new FileEntries(file, declarations, sections, steps, termination);
         }
 
+        /**
+         * Builds the entries and the source-mask facts of a completed or truncated walk.
+         *
+         * @param file queried file
+         * @param declarations declarations in document order
+         * @param sections usable section headers in document order
+         * @param steps charged walk steps
+         * @param termination the reason that entries are absent, when any
+         * @param maskedRanges ascending, disjoint, non-adjacent value positions to mask
+         * @param maskedRangesComplete whether every secret value position is represented
+         * @return new immutable entries
+         * @throws NullPointerException if an argument or list element is {@code null}
+         * @throws IllegalArgumentException if ordinals are not strictly ascending, steps are negative, or ranges
+         *         overlap
+         */
         @Override
         @NotNull
         public FileEntries entries(@NotNull final FileKey file, @NotNull final List<Declaration> declarations,
@@ -938,6 +965,24 @@ public final class FileEntries {
                     maskedRangesComplete);
         }
 
+        /**
+         * Builds all facts of a walk, including the deferred composites.
+         *
+         * @param file queried file
+         * @param declarations active declarations in document order
+         * @param sections active usable section headers in document order
+         * @param inactive inactive declarations in document order
+         * @param conditional active declaration ordinals that stand in branch bodies
+         * @param steps charged walk steps
+         * @param termination the reason that entries are absent, when any
+         * @param maskedRanges ascending, disjoint, non-adjacent value positions to mask
+         * @param maskedRangesComplete whether every secret value position is represented
+         * @param symbolReferences defined symbol references keyed by active declaration ordinal
+         * @param deferredComposites rejected composites retained for the declaration chain only
+         * @return new immutable entries
+         * @throws NullPointerException if an argument, element, key or value is {@code null}
+         * @throws IllegalArgumentException if ordinals, steps, metadata or ranges are not consistent
+         */
         @Override
         @NotNull
         public FileEntries entries(@NotNull final FileKey file, @NotNull final List<Declaration> declarations,
@@ -950,12 +995,26 @@ public final class FileEntries {
                     maskedRanges, maskedRangesComplete, symbolReferences, deferredComposites);
         }
 
+        /**
+         * Returns the declarations of a path that the declaration chain sees.
+         *
+         * @param entries entries to ask
+         * @param path absolute path
+         * @return the declarations of the chain at that path, in document order
+         */
         @Override
         @NotNull
         public List<Declaration> chainFind(@NotNull final FileEntries entries, @NotNull final XiniPath path) {
             return entries.chainFind(path);
         }
 
+        /**
+         * Returns the composites of a path that wait for the declared-type pass.
+         *
+         * @param entries entries to ask
+         * @param path absolute path
+         * @return the deferred composites at that path, in document order
+         */
         @Override
         @NotNull
         public List<DeferredComposite> deferredFind(@NotNull final FileEntries entries,
@@ -963,17 +1022,41 @@ public final class FileEntries {
             return entries.deferredFind(path);
         }
 
+        /**
+         * Reports whether the walk of the entries ended at its step limit.
+         *
+         * @param entries entries to ask
+         * @return whether the step limit ended the walk
+         */
         @Override
         public boolean stoppedByStepLimit(@NotNull final FileEntries entries) {
             return entries.stoppedByStepLimit();
         }
 
+        /**
+         * Creates the result of a path without a type declaration.
+         *
+         * @param path path of the key
+         * @return a new undeclared result
+         * @throws NullPointerException if {@code path} is {@code null}
+         */
         @Override
         @NotNull
         public DeclaredType undeclared(@NotNull final XiniPath path) {
             return DeclaredType.undeclared(path);
         }
 
+        /**
+         * Creates the result of a path with one agreeing type declaration.
+         *
+         * @param path path of the key
+         * @param type declared type
+         * @param quantity quantity declaration of the type, or {@code null}
+         * @param site the declaration that decides
+         * @param dissenting declarations that disagree with the site
+         * @return a new declared result
+         * @throws NullPointerException if a required argument is {@code null}
+         */
         @Override
         @NotNull
         public DeclaredType declared(@NotNull final XiniPath path, @NotNull final XiniType type,
@@ -982,6 +1065,15 @@ public final class FileEntries {
             return DeclaredType.declared(path, type, quantity, site, dissenting);
         }
 
+        /**
+         * Creates the result of a path whose type declarations conflict.
+         *
+         * @param path path of the key
+         * @param site the declaration that is reported
+         * @param dissenting declarations that disagree with the site
+         * @return a new invalid result
+         * @throws NullPointerException if an argument is {@code null}
+         */
         @Override
         @NotNull
         public DeclaredType invalid(@NotNull final XiniPath path, @NotNull final Declaration site,
@@ -989,11 +1081,28 @@ public final class FileEntries {
             return DeclaredType.invalid(path, site, dissenting);
         }
 
+        /**
+         * Reports whether a declaration is one of the dissenting declarations of a result.
+         *
+         * @param type result to ask
+         * @param declaration declaration to look up
+         * @return whether the declaration disagrees with the deciding one
+         */
         @Override
         public boolean isDissenting(@NotNull final DeclaredType type, @NotNull final Declaration declaration) {
             return type.isDissenting(declaration);
         }
 
+        /**
+         * Creates the provenance of one occurrence of a key.
+         *
+         * @param declaration the occurrence
+         * @param origin its origin
+         * @param occurrence zero-based occurrence index
+         * @param winner whether this occurrence decides the value
+         * @return a new provenance
+         * @throws NullPointerException if an argument is {@code null}
+         */
         @Override
         @NotNull
         public KeyProvenance provenance(@NotNull final Declaration declaration, @NotNull final XiniOrigin origin,
@@ -1001,6 +1110,17 @@ public final class FileEntries {
             return new KeyProvenance(declaration, origin, occurrence, winner);
         }
 
+        /**
+         * Creates a resolved entry with its declared type and modifiers.
+         *
+         * @param path path of the key
+         * @param provenance occurrences in load order
+         * @param declaredType declared type, or {@code null}
+         * @param modifiers effective modifiers
+         * @return a new resolved entry
+         * @throws NullPointerException if a required argument is {@code null}
+         * @throws IllegalArgumentException if the occurrences are inconsistent
+         */
         @Override
         @NotNull
         public ResolvedEntry resolved(@NotNull final XiniPath path, @NotNull final List<KeyProvenance> provenance,

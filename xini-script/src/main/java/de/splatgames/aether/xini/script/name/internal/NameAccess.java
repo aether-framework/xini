@@ -23,7 +23,6 @@ import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import org.jetbrains.annotations.NotNull;
 
-import java.lang.invoke.MethodHandles;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -33,7 +32,8 @@ import java.util.Set;
  * Gives the script implementation the construction and the lookups of scopes, which the public API does not show.
  *
  * <p>The package {@code name} keeps those members to itself. It registers its own implementation of {@link Calls} when
- * {@link ScriptScopes} is initialized, which the first call here makes sure of.
+ * {@link ScriptScopes} is initialized, which the first call here makes sure of by asking for
+ * {@link ScriptScopes#empty()}.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -93,12 +93,10 @@ public final class NameAccess {
         if (registered != null) {
             return registered;
         }
-        try {
-            MethodHandles.lookup().ensureInitialized(ScriptScopes.class);
-        } catch (final IllegalAccessException exception) {
-            throw new AssertionError(exception);
-        }
-        return NameAccess.calls;
+        // Asking for the empty instance initializes ScriptScopes, which registers its implementation. The module
+        // reaches no reflection API, so java.lang.invoke cannot do it.
+        Objects.requireNonNull(ScriptScopes.empty(), "empty");
+        return Objects.requireNonNull(NameAccess.calls, "ScriptScopes registers no implementation");
     }
 
     /**
@@ -226,7 +224,7 @@ public final class NameAccess {
     }
 
     /**
-     * Members of the public package that this class reaches.
+     * Members of the public package that the bridge reaches.
      *
      * @author Erik Pförtner
      * @since 0.2.0

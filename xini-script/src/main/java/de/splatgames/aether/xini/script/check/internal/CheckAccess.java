@@ -25,14 +25,14 @@ import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.syntax.view.script.declaration.FnDeclView;
 import org.jetbrains.annotations.NotNull;
 
-import java.lang.invoke.MethodHandles;
 import java.util.Objects;
 
 /**
  * Gives the script implementation the members of the checker, which the public API does not show.
  *
  * <p>The package {@code check} keeps those members to itself. It registers its own implementation of {@link Calls}
- * when {@link TypeChecker} is initialized, which the first call here makes sure of.
+ * when {@link CheckEnvironment} is initialized. Every call here takes an environment or a checker, which cannot exist
+ * before that, so no call has to initialize the package; the module reaches no reflection API that could.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -56,9 +56,9 @@ public final class CheckAccess {
     /**
      * Accepts the implementation of the public package.
      *
-     * <p>Only an implementation from the package of {@link TypeChecker} is accepted, and only once. TypeChecker
-     * registers it while it is initialized; an implementation from another package is refused and changes nothing, so
-     * it can neither replace the implementation nor keep TypeChecker from initializing.
+     * <p>Only an implementation from the package of {@link CheckEnvironment} is accepted, and only once.
+     * CheckEnvironment registers it while it is initialized; an implementation from another package is refused and
+     * changes nothing, so it can neither replace the implementation nor keep CheckEnvironment from initializing.
      *
      * @param implementation implementation inside the public package
      * @throws NullPointerException if {@code implementation} is {@code null}
@@ -67,8 +67,8 @@ public final class CheckAccess {
      */
     public static synchronized void register(@NotNull final Calls implementation) {
         if (!Objects.requireNonNull(implementation, "implementation").getClass().getPackageName()
-                .equals(TypeChecker.class.getPackageName())) {
-            throw new IllegalArgumentException("only TypeChecker registers this access");
+                .equals(CheckEnvironment.class.getPackageName())) {
+            throw new IllegalArgumentException("only CheckEnvironment registers this access");
         }
         if (CheckAccess.calls != null) {
             throw new IllegalStateException("access is registered already");
@@ -77,22 +77,19 @@ public final class CheckAccess {
     }
 
     /**
-     * Returns the registered implementation, after initializing the public package if necessary.
+     * Returns the registered implementation.
      *
+     * <p>The argument is an environment or a checker; that it exists proves that {@link CheckEnvironment} has been
+     * initialized and has registered its implementation.
+     *
+     * @param initialized environment or checker of the call
      * @return registered implementation
+     * @throws NullPointerException if {@code initialized} is {@code null}
      */
     @NotNull
-    private static Calls calls() {
-        final Calls registered = CheckAccess.calls;
-        if (registered != null) {
-            return registered;
-        }
-        try {
-            MethodHandles.lookup().ensureInitialized(TypeChecker.class);
-        } catch (final IllegalAccessException exception) {
-            throw new AssertionError(exception);
-        }
-        return CheckAccess.calls;
+    private static Calls calls(@NotNull final Object initialized) {
+        Objects.requireNonNull(initialized, "initialized");
+        return Objects.requireNonNull(CheckAccess.calls, "CheckEnvironment registers no implementation");
     }
 
     /**
@@ -103,7 +100,7 @@ public final class CheckAccess {
      */
     @NotNull
     public static CheckEnvironment withWholeStarts(@NotNull final CheckEnvironment environment) {
-        return calls().withWholeStarts(environment);
+        return calls(environment).withWholeStarts(environment);
     }
 
     /**
@@ -117,7 +114,7 @@ public final class CheckAccess {
     @NotNull
     public static CheckEnvironment withCaret(@NotNull final CheckEnvironment environment,
             @NotNull final CaretRecorder recorder) {
-        return calls().withCaret(environment, recorder);
+        return calls(environment).withCaret(environment, recorder);
     }
 
     /**
@@ -136,7 +133,7 @@ public final class CheckAccess {
     @NotNull
     public static HirFunction checkFirstFunction(@NotNull final TypeChecker checker,
             @NotNull final XiniSymbol.Item function, @NotNull final FnDeclView declaration) {
-        return calls().checkFirstFunction(checker, function, declaration);
+        return calls(checker).checkFirstFunction(checker, function, declaration);
     }
 
     /**
@@ -156,23 +153,31 @@ public final class CheckAccess {
     @NotNull
     public static HirMethod checkFirstMethod(@NotNull final TypeChecker checker, @NotNull final XiniSymbol.Item owner,
             @NotNull final FnDeclView declaration) {
-        return calls().checkFirstMethod(checker, owner, declaration);
+        return calls(checker).checkFirstMethod(checker, owner, declaration);
     }
 
     /**
-     * Returns the span of the first line of a token.
+     * Returns the span of a token up to its first line break, which a text in triple quotes has inside it.
+     *
+     * <p>The checker marks a construct this way, and so do the item and key checks.
      *
      * @param token the token
-     * @return the span of the first line of the token
+     * @return its span, or the part of it that lies on its first line
      * @throws NullPointerException if {@code token} is {@code null}
      */
     @NotNull
     public static Span firstLine(@NotNull final SyntaxToken token) {
-        return calls().firstLine(token);
+        final String text = token.text();
+        int length = 0;
+        while (length < text.length() && text.charAt(length) != '\n' && text.charAt(length) != '\r') {
+            length++;
+        }
+        final Span span = token.span();
+        return length == text.length() ? span : new Span(span.unit(), span.start(), span.start() + length);
     }
 
     /**
-     * Members of the public package that this class reaches.
+     * Members of the public package that the bridge reaches.
      *
      * @author Erik Pförtner
      * @since 0.2.0
@@ -232,15 +237,5 @@ public final class CheckAccess {
         @NotNull
         HirMethod checkFirstMethod(@NotNull final TypeChecker checker, @NotNull final XiniSymbol.Item owner,
                 @NotNull final FnDeclView declaration);
-
-        /**
-         * Returns the span of the first line of a token.
-         *
-         * @param token the token
-         * @return the span of the first line of the token
-         * @throws NullPointerException if {@code token} is {@code null}
-         */
-        @NotNull
-        Span firstLine(@NotNull final SyntaxToken token);
     }
 }

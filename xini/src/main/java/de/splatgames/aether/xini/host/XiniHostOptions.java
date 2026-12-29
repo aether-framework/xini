@@ -213,7 +213,7 @@ public final class XiniHostOptions {
      * @return new options with the token
      * @throws NullPointerException if {@code cancellation} is {@code null}
      * @deprecated the facade states no type of Aether Nodes; use {@link #cancelWhen(XiniCancellation)}, which takes
-     *             the same lambda or method reference; this method will be removed in 1.0
+     *             the same lambda or method reference; removed in 1.0
      */
     @NotNull
     @CheckReturnValue
@@ -346,8 +346,7 @@ public final class XiniHostOptions {
      *
      * @return the token given to {@link #cancellation(Cancellation)}, a framework token that asks the token given to
      *         {@link #cancelWhen(XiniCancellation)}, or {@link Cancellation#NONE} when none was set
-     * @deprecated the facade states no type of Aether Nodes; use {@link #cancelledWhen()}; this method will be removed
-     *             in 1.0
+     * @deprecated the facade states no type of Aether Nodes; use {@link #cancelledWhen()}; removed in 1.0
      */
     @NotNull
     @Contract(pure = true)

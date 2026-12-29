@@ -163,6 +163,16 @@ public final class KnownDocuments {
         Calls() {
         }
 
+        /**
+         * Finds the document that a parse would give.
+         *
+         * @param known documents of the previous load
+         * @param image content of the file
+         * @param unit source unit of the file in the new graph
+         * @param options options that the file would be parsed with
+         * @return the document with {@code unit} as its unit, or {@code null} when the file has to be parsed
+         * @throws NullPointerException if an argument is {@code null}
+         */
         @Override
         @Nullable
         public XiniDocument find(@NotNull final KnownDocuments known, @NotNull final XiniFileImage image,
@@ -170,6 +180,13 @@ public final class KnownDocuments {
             return known.find(image, unit, options);
         }
 
+        /**
+         * Keeps the documents of a finished graph and drops all others.
+         *
+         * @param known documents to update
+         * @param next loaded documents of the graph
+         * @throws NullPointerException if {@code next} or an element is {@code null}
+         */
         @Override
         public void replace(@NotNull final KnownDocuments known, @NotNull final List<XiniDocument> next) {
             known.replace(next);

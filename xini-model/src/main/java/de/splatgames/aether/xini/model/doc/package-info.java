@@ -17,7 +17,7 @@
 /**
  * Checks the doc comments of a load: links, tags, examples, limits, secrets and missing file docs.
  *
- * <p>Experimental: the modules of XINI share this package, which is why it is public. It is not meant for
+ * <p>Experimental: the modules of XINI share the package, which is why it is public. It is not meant for
  * applications and may change in a minor release.
  *
  * @author Erik Pförtner

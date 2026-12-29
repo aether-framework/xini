@@ -16,8 +16,6 @@
 
 package de.splatgames.aether.xini.script;
 
-import de.splatgames.aether.xini.model.path.XiniPath;
-import de.splatgames.aether.xini.script.internal.access.ScriptAccess;
 import de.splatgames.aether.xini.script.name.KeyDefinition;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -31,7 +29,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 
 /**
  * Tells which keys the scripts of a load need.
@@ -51,10 +48,6 @@ import java.util.Set;
  */
 @ApiStatus.Experimental
 public final class KeyDependencies {
-
-    static {
-        ScriptAccess.register(new Calls());
-    }
 
     /**
      * Definition behind each node, {@code null} for an item of a {@code script} block.
@@ -239,45 +232,5 @@ public final class KeyDependencies {
     @Override
     public String toString() {
         return "KeyDependencies[" + this.edges.length + " nodes]";
-    }
-
-    /**
-     * Gives the script implementation the members of this package that the public API does not show.
-     *
-     * @author Erik Pförtner
-     * @since 0.2.0
-     */
-    @SuppressWarnings("removal")
-    private static final class Calls implements ScriptAccess.Calls {
-
-        /**
-         * Creates the implementation that {@link ScriptAccess} holds.
-         */
-        Calls() {
-        }
-
-        @Override
-        @NotNull
-        public KeyDependencies dependencies(@NotNull final List<KeyDefinition> definitions,
-                @NotNull final BitSet values, @NotNull final int[][] edges, @NotNull final BitSet cyclic) {
-            return KeyDependencies.create(definitions, values, edges, cyclic);
-        }
-
-        @Override
-        @NotNull
-        public ScriptEffects effects(@NotNull final Map<KeyDefinition, EffectSet> keys,
-                @NotNull final Map<ItemRef, EffectSet> items, @NotNull final Set<KeyDefinition> declared,
-                @NotNull final Map<KeyDefinition, List<XiniPath>> writes,
-                @NotNull final Map<KeyDefinition, List<KeyDefinition>> writingCalls) {
-            return ScriptEffects.create(keys, items, declared, writes, writingCalls);
-        }
-
-        @Override
-        @NotNull
-        public ScriptForms forms(@NotNull final List<ScriptForms.Form> forms,
-                @NotNull final Map<XiniPath, ScriptForms.Form> winners,
-                @NotNull final Map<XiniPath, List<ScriptForms.Reader>> readers) {
-            return ScriptForms.create(forms, winners, readers);
-        }
     }
 }

@@ -667,7 +667,7 @@ public final class TypeTable implements TypeMembers {
     }
 
     /**
-     * Gives the script implementation the members of this package that the public API does not show.
+     * Gives the script implementation the members of the package {@code type} that the public API does not show.
      *
      * @author Erik Pförtner
      * @since 0.2.0
@@ -681,6 +681,21 @@ public final class TypeTable implements TypeMembers {
         Calls() {
         }
 
+        /**
+         * Creates the type table of an analysed graph.
+         *
+         * @param structs struct types per item
+         * @param enums enum types per item
+         * @param aliases alias targets per item
+         * @param constants constant types per item
+         * @param signatures function signatures per item
+         * @param methods methods per owner
+         * @param fileTypes types per file
+         * @param resolvers type resolvers per file
+         * @param quantities quantity declarations per item
+         * @return a new immutable table
+         * @throws NullPointerException if a map, key or value is {@code null}
+         */
         @Override
         @NotNull
         public TypeTable table(@NotNull final Map<XiniSymbol.Item, TypeTable.StructType> structs,
@@ -696,6 +711,17 @@ public final class TypeTable implements TypeMembers {
                 quantities);
         }
 
+        /**
+         * Creates the bindings of the extern declarations.
+         *
+         * @param functions bound functions
+         * @param clocks files that bind the clock
+         * @param randoms files that bind the random source
+         * @param variables bound variables per file
+         * @return new immutable bindings
+         * @throws IllegalArgumentException if one declaration is bound twice
+         * @throws NullPointerException if a collection, a key, a value or an element is {@code null}
+         */
         @Override
         @NotNull
         public ExternBindings bindings(@NotNull final Collection<ExternBindings.Function> functions,
@@ -704,6 +730,18 @@ public final class TypeTable implements TypeMembers {
             return ExternBindings.create(functions, clocks, randoms, variables);
         }
 
+        /**
+         * Creates the extern declarations of one file.
+         *
+         * @param volatileFunctions functions declared volatile
+         * @param rejectedFunctions functions that were rejected
+         * @param clock the clock request, or {@code null}
+         * @param random the random request, or {@code null}
+         * @param variables requested variables
+         * @return new immutable declarations
+         * @throws IllegalArgumentException if two requests name one variable
+         * @throws NullPointerException if a collection or an element is {@code null}
+         */
         @Override
         @NotNull
         public ExternDeclarations declarations(@NotNull final Set<String> volatileFunctions,
