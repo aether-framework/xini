@@ -29,6 +29,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -76,7 +77,7 @@ class SaveQuantityPropertyTest {
     void checksCommittedSeeds() {
         assertAll(
                 () -> assertThat(respelled("single-unit")).isEqualTo("60ua -> 80ua"),
-                () -> assertThat(respelled("compound")).isEqualTo("1uc600ua -> 2ub"),
+                () -> assertThat(respelled("compound")).isEqualTo("1uc600ua -> 40ua"),
                 () -> assertThat(respelled("grouped")).isEqualTo("1_000ua -> 2_000ua"),
                 () -> assertThat(respelled("fraction")).isEqualTo("2.5ub -> 60ub"),
                 () -> assertThat(respelled("override-include")).isEqualTo("10uc -> 1210ua"),
@@ -144,21 +145,25 @@ class SaveQuantityPropertyTest {
     /**
      * Reads a literal without the code under test and compares count, unit and digit groups with the expectation.
      *
+     * <p>The expected unit is the old literal's unit when the new count is a finite decimal in it. An old compound
+     * literal always names the base unit {@code ua}, the smallest of its units, which holds every count. Otherwise the
+     * expected unit is the largest that divides the count.
+     *
      * @param sample generated sample
      * @param literal written literal
      */
     private static void judge(@NotNull final QuantityCorpus.Sample sample, @NotNull final String literal) {
-        assertThat(literal).as("%s", sample).matches("-?[0-9][0-9_]*u[a-d]");
+        assertThat(literal).as("%s", sample).matches("-?[0-9][0-9_]*(\\.[0-9]*[1-9])?u[a-d]");
         final String amount = literal.substring(0, literal.length() - 2);
         final String unit = literal.substring(literal.length() - 2);
         final String digits = amount.replace("_", "");
-        assertThat(new BigInteger(digits).multiply(sample.factors().get(unit))).as("%s", sample)
-                .isEqualTo(sample.newCount());
+        assertThat(new BigDecimal(digits).multiply(new BigDecimal(sample.factors().get(unit)))).as("%s", sample)
+                .isEqualByComparingTo(new BigDecimal(sample.newCount()));
 
         String expectedUnit = "ua";
-        if (sample.unit() != null && divides(sample.factors().get(sample.unit()), sample.newCount())) {
+        if (sample.unit() != null && finiteIn(sample.factors().get(sample.unit()), sample.newCount())) {
             expectedUnit = sample.unit();
-        } else if (sample.newCount().signum() != 0) {
+        } else if (sample.unit() != null && sample.newCount().signum() != 0) {
             for (final Map.Entry<String, BigInteger> candidate : sample.factors().entrySet()) {
                 if (divides(candidate.getValue(), sample.newCount())
                         && candidate.getValue().compareTo(sample.factors().get(expectedUnit)) > 0) {
@@ -168,8 +173,27 @@ class SaveQuantityPropertyTest {
         }
         assertThat(unit).as("%s", sample).isEqualTo(expectedUnit);
         final String sign = digits.startsWith("-") ? "-" : "";
+        final int point = digits.indexOf('.');
+        final String whole = point < 0 ? digits.substring(sign.length()) : digits.substring(sign.length(), point);
+        final String fraction = point < 0 ? "" : digits.substring(point);
         assertThat(amount).as("%s", sample).isEqualTo(sample.literal().contains("_")
-                ? sign + QuantityCorpus.grouped(digits.substring(sign.length())) : digits);
+                ? sign + QuantityCorpus.grouped(whole) + fraction : digits);
+    }
+
+    /**
+     * Tests whether a count divided by a factor has a finite decimal expansion.
+     *
+     * @param factor positive factor
+     * @param count count in base units
+     * @return whether the exact quotient is a finite decimal
+     */
+    private static boolean finiteIn(@NotNull final BigInteger factor, @NotNull final BigInteger count) {
+        try {
+            final BigDecimal quotient = new BigDecimal(count).divide(new BigDecimal(factor));
+            return quotient.signum() == count.signum();
+        } catch (final ArithmeticException nonTerminating) {
+            return false;
+        }
     }
 
     /**

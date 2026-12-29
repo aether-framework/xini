@@ -136,8 +136,9 @@ class QuantityWriteTest {
     @ParameterizedTest
     @CsvSource({
             "60t, 80, 80t", "10minute, 13200, 11minute", "10minute, 1210, 1210t", "1minute30sec, 2000, 100sec",
-            "5sec, 0, 0sec", "60t, -40, -40t", "2.5sec, 1200, 60sec", "1_000t, 2000, 2_000t"})
-    @DisplayName("a changed quantity keeps its unit when whole in it, else takes the largest exact unit")
+            "5sec, 0, 0sec", "60t, -40, -40t", "2.5sec, 1200, 60sec", "1_000t, 2000, 2_000t",
+            "2.5sec, 1201, 60.05sec", "10minute, 1800, 1.5minute"})
+    @DisplayName("a changed quantity keeps its unit when a finite decimal in it, else takes the largest exact unit")
     void aChangedQuantityPicksItsUnit(@NotNull final String literal, final long count,
                                       @NotNull final String written) {
         final XiniMemoryFiles files = XiniMemoryFiles.of(Map.of("app.xini", UNITS + "delay: Ticks = " + literal
@@ -239,7 +240,7 @@ class QuantityWriteTest {
     }
 
     @Test
-    @DisplayName("a list element keeps its own unit when the new count is whole in it, like a single literal")
+    @DisplayName("a list element keeps its own unit when the count is a finite decimal in it, like a single literal")
     void aListElementKeepsItsUnit() {
         final XiniMemoryFiles files = XiniMemoryFiles.of(Map.of("app.xini", UNITS
                 + "lm: List<Ticks> = [5t]\nmixed: List<Ticks> = [3sec, 2sec, 1t]\n"));
@@ -248,7 +249,7 @@ class QuantityWriteTest {
         config.set("mixed", List.of(new Ticks(40L), new Ticks(5L), new Ticks(60L), new Ticks(7L)));
         config.save();
         assertThat(files.text("app.xini")).contains("lm: List<Ticks> = [20t]\n")
-                .contains("mixed: List<Ticks> = [2sec, 5t, 60t, 7t]\n");
+                .contains("mixed: List<Ticks> = [2sec, 0.25sec, 60t, 7t]\n");
     }
 
     @Test

@@ -284,6 +284,29 @@ class UnitLiteralsTest {
     }
 
     @Test
+    @DisplayName("an amount is printed in the smallest given unit that holds the count as a finite decimal")
+    void printingOneAmount() {
+        final List<String> megabytes = List.of("MB");
+        assertAll(
+                () -> assertThat(UnitLiterals.SIZE.printAmount(BigInteger.valueOf(2_500_000), megabytes))
+                        .isEqualTo("2.5MB"),
+                () -> assertThat(UnitLiterals.SIZE.printAmount(BigInteger.valueOf(2_000_000), megabytes))
+                        .isEqualTo("2MB"),
+                () -> assertThat(UnitLiterals.SIZE.printAmount(BigInteger.ZERO, megabytes)).isEqualTo("0MB"),
+                () -> assertThat(UnitLiterals.SIZE.printAmount(BigInteger.valueOf(1_536), List.of("MiB", "KiB")))
+                        .isEqualTo("1.5KiB"),
+                () -> assertThat(UnitLiterals.SIZE.printAmount(BigInteger.valueOf(1_536), List.of("XB")))
+                        .isNull(),
+                () -> assertThat(UnitLiterals.SIZE.printAmount(BigInteger.ONE, List.of())).isNull(),
+                () -> assertThat(UnitLiterals.DURATION.printAmount(BigInteger.valueOf(-90_000_000_000L),
+                        List.of("min"))).isEqualTo("-1.5min"),
+                () -> assertThat(UnitLiterals.DURATION.printAmount(BigInteger.valueOf(1_000_000_000L),
+                        List.of("min"))).isNull(),
+                () -> assertThatThrownBy(() -> UnitLiterals.SIZE.printAmount(BigInteger.ONE, null))
+                        .isInstanceOf(NullPointerException.class));
+    }
+
+    @Test
     @DisplayName("printing selects the largest exact unit and requested exact units")
     void printing() {
         assertAll(

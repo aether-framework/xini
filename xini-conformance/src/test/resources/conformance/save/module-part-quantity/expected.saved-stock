@@ -1,5 +1,5 @@
 #xini 1
 #module shop
 [stock]
-wait: Ticks = 1t
+wait: Ticks = 0.05sec
 keep: Ticks = 1sec ; keep

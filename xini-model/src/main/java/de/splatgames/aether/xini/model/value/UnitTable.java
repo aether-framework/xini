@@ -391,17 +391,32 @@ final class UnitTable {
      * @throws IllegalStateException if the fallback needs a factor-one base unit and the table has none
      */
     int amountIndex(@NotNull final BigInteger count, @NotNull final List<String> units) {
+        final int chosen = decimalIndex(count, units);
+        return chosen >= 0 ? chosen : largestExact(count);
+    }
+
+    /**
+     * Finds the smallest of some units in which a count is a finite decimal.
+     *
+     * <p>Unit names unknown here are skipped.
+     *
+     * @param count the count in base units
+     * @param units the unit names, possibly empty
+     * @return the table index of the unit, or {@code -1} when no given unit holds the count as a finite decimal
+     * @throws NullPointerException if {@code count} or {@code units} is {@code null}
+     */
+    int decimalIndex(@NotNull final BigInteger count, @NotNull final List<? extends CharSequence> units) {
         Objects.requireNonNull(count, "count");
         Objects.requireNonNull(units, "units");
         int chosen = -1;
-        for (final String unit : units) {
+        for (final CharSequence unit : units) {
             final int index = indexOf(unit);
             if (index >= 0 && endsAsDecimal(count, this.factors[index])
                     && (chosen < 0 || this.factors[index].compareTo(this.factors[chosen]) < 0)) {
                 chosen = index;
             }
         }
-        return chosen >= 0 ? chosen : largestExact(count);
+        return chosen;
     }
 
     /**

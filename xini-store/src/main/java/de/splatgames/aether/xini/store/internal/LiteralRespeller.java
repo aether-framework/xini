@@ -308,27 +308,46 @@ public final class LiteralRespeller {
     }
 
     /**
-     * Prints a count in the style of an old unit literal with one amount.
+     * Prints a count in the style of an old unit literal.
      *
-     * <p>The old unit stays when it divides the count, also when the old amount had a fraction; otherwise the canonical
-     * unit is used. Regular groups of three digits in the old amount are kept in both cases. A compound literal has no
-     * style to keep, since its parts are not rebuilt.
+     * <p>A duration keeps the unit of an old literal with one amount when that unit divides the count, also when the
+     * old amount had a fraction; otherwise, and for an old compound literal, the canonical unit is used. A size or a
+     * quantity is written as one amount, with a fraction when needed, in the smallest of the old literal's units that
+     * holds the count as a finite decimal, and in the canonical unit when none does: {@code 1.5kg} set to 2,500 grams
+     * becomes {@code 2.5kg}. Regular groups of three digits in an old amount are kept in the integer part in all cases.
      *
      * @param old prior literal
      * @param literals units of the requested value's type
      * @param count requested count in base units
-     * @return old-style literal, or {@code null} when the old text is no literal of one amount in a unit of the type,
-     *         or when nothing of its style applies to the count
+     * @return old-style literal, or {@code null} when the old text is no literal in units of the type, or when nothing
+     *         of its style applies to the count
      */
     @Nullable
     private static String styledCount(@NotNull final String old, @NotNull final UnitLiterals literals,
                                       @NotNull final BigInteger count) {
         final UnitLiteralShape shape = UnitLiteralShape.split(old);
-        if (shape == null || shape.size() != 1 || literals.factor(shape.unit(0)) == null) {
+        if (shape == null) {
             return null;
         }
-        final String kept = literals.print(count, shape.unit(0));
-        if (!isGroupedByThree(shape.amount(0))) {
+        final List<String> units = new ArrayList<>(shape.size());
+        boolean grouped = false;
+        for (int index = 0; index < shape.size(); index++) {
+            if (literals.factor(shape.unit(index)) == null) {
+                return null;
+            }
+            units.add(shape.unit(index));
+            grouped |= isGroupedByThree(shape.amount(index));
+        }
+        final String kept;
+        if (literals.type().equals(XiniType.DURATION)) {
+            if (units.size() != 1) {
+                return null;
+            }
+            kept = literals.print(count, units.getFirst());
+        } else {
+            kept = literals.printAmount(count, units);
+        }
+        if (!grouped) {
             return kept;
         }
         final String printed = kept == null ? literals.print(count) : kept;
@@ -384,10 +403,10 @@ public final class LiteralRespeller {
     /**
      * Spells a flat one-line list of quantities with the unit of the old element at the same position.
      *
-     * <p>As for a single quantity literal, an old element keeps its unit and digit groups when the new count is whole
-     * in it. An element without an old counterpart is canonical. Anything else about the old text, a nested value, a
-     * quote, a line break or an element that is no literal of one amount in a unit of the type, leaves the list
-     * to the general rendering.
+     * <p>As for a single quantity literal, an old element keeps its unit and digit groups when the new count is a
+     * finite decimal in it. An element without an old counterpart is canonical. Anything else about the old text, a
+     * nested value, a quote, a line break or an element that is no literal of one amount in a unit of the type, leaves
+     * the list to the general rendering.
      *
      * @param list requested list
      * @param old prior list literal

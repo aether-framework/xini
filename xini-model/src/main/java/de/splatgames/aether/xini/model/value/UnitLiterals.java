@@ -373,6 +373,27 @@ public final class UnitLiterals {
     }
 
     /**
+     * Prints a count as one exact amount in the smallest of some units that holds it as a finite decimal.
+     *
+     * <p>The amount carries no trailing zeros and no separators, and a whole amount no fraction: {@code 2500000}
+     * bytes in {@code MB} print as {@code 2.5MB}, {@code 2000000} as {@code 2MB}. A count of zero prints as zero in the
+     * smallest known unit. Names that are no unit here are skipped. The represented type's range is not checked.
+     *
+     * @param count the exact base-unit count
+     * @param units the candidate case-sensitive unit names, in any order
+     * @return the amount and unit, or {@code null} when no given unit holds the count as a finite decimal
+     * @throws NullPointerException if {@code count} or {@code units} is {@code null}
+     * @since 0.2.0
+     */
+    @Nullable
+    public String printAmount(@NotNull final BigInteger count, @NotNull final List<? extends CharSequence> units) {
+        Objects.requireNonNull(count, "count");
+        Objects.requireNonNull(units, "units");
+        final int index = this.table.decimalIndex(count, units);
+        return index < 0 ? null : this.table.amount(count, index).toPlainString() + this.table.name(index);
+    }
+
+    /**
      * Prints an exact count in one requested case-sensitive unit.
      *
      * @param count the exact base-unit count
