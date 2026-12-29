@@ -48,7 +48,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>The oracle migrates every {@code .ini} input of the INI groups under its profile, and each input of
  * {@code profile-matrix} under every profile: an input that loads at INI level migrates with exit status 0 to a file
  * that loads at XINI level to the same section paths and the same string view of every entry, and that holds no
- * directive line but the marker. An input with an error at INI level exits with status 1 and {@code XINI7151} and
+ * directive line but the marker. An input with an error at INI level exits with status 5 and {@code XINI7151} and
  * writes nothing. The golden directories below {@code migrate/text/<profile>/} pair a whole {@code .ini} file with
  * its migrated {@code .xini} text, and the directory cases below {@code migrate/bytes/} pin the exact bytes written,
  * line terminators, byte order mark and end-of-file character included. Both also run the oracle's checks.
@@ -219,7 +219,7 @@ final class MigrateConformanceTest {
      *
      * <p>An input that loads at INI level under the profile must exit with status 0 and write a file whose XINI model
      * equals the INI model and which holds no directive line but the marker, behind a first line {@code #!} at most.
-     * Any other input must exit with status 1, print {@code XINI7151} last and write nothing.
+     * Any other input must exit with status 5, print {@code XINI7151} last and write nothing.
      *
      * @param label label of the input in a message
      * @param input exact input bytes
@@ -255,7 +255,7 @@ final class MigrateConformanceTest {
         final byte[] written = run.written();
         if (expected == null) {
             final List<String> codes = run.codes();
-            if (run.status() != 1 || written != null || codes.isEmpty() || !codes.getLast().equals("XINI7151")
+            if (run.status() != 5 || written != null || codes.isEmpty() || !codes.getLast().equals("XINI7151")
                     || codes.indexOf("XINI7151") != codes.size() - 1) {
                 return label + ": a refusal with XINI7151 expected, got status " + run.status() + ", codes " + codes
                         + (written == null ? ", nothing written" : ", a written file");
