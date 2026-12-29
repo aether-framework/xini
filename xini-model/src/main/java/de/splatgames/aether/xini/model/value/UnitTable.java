@@ -353,7 +353,8 @@ final class UnitTable {
     /**
      * Prints a count in the units a literal was written with, filled from the largest down.
      *
-     * <p>A count of zero is written in the smallest of the units.
+     * <p>A unit whose amount is zero is left out, and a count of zero is written in the smallest of the units. The
+     * units of the result are those {@link #spelledUnits(BigInteger, List)} names.
      *
      * @param count the count in base units
      * @param units unit names in descending-factor order, not empty
@@ -381,6 +382,44 @@ final class UnitTable {
             return null;
         }
         return count.signum() == 0 ? "0" + units.getLast() : text.toString();
+    }
+
+    /**
+     * Names the units that spell a count with whole amounts, which are the units {@link #printIn(BigInteger, List)}
+     * writes.
+     *
+     * <p>The written units are filled from the largest down, and a unit whose amount is zero is not named. A count of
+     * zero names the smallest written unit alone. This is the one place that decides which of the written units a
+     * count is given in when they spell it: the literal and the single amount of a quantity both follow it, so a
+     * literal that is printed and read again names the same units as before.
+     *
+     * @param count the count in base units
+     * @param units unit names in descending-factor order, not empty
+     * @return the named units in written order, never empty, or {@code null} when a unit is unknown here or the units
+     *         cannot spell the count exactly
+     * @throws NullPointerException if {@code count} or {@code units} is {@code null}
+     */
+    @Nullable
+    List<String> spelledUnits(@NotNull final BigInteger count, @NotNull final List<String> units) {
+        Objects.requireNonNull(count, "count");
+        Objects.requireNonNull(units, "units");
+        final List<String> spelled = new ArrayList<>(units.size());
+        BigInteger remaining = count.abs();
+        for (final String unit : units) {
+            final int index = indexOf(unit);
+            if (index < 0) {
+                return null;
+            }
+            final BigInteger[] parts = remaining.divideAndRemainder(this.factors[index]);
+            if (parts[0].signum() != 0) {
+                spelled.add(unit);
+            }
+            remaining = parts[1];
+        }
+        if (remaining.signum() != 0) {
+            return null;
+        }
+        return count.signum() == 0 ? List.of(units.getLast()) : List.copyOf(spelled);
     }
 
     /**
@@ -419,9 +458,16 @@ final class UnitTable {
     /**
      * Chooses the unit that one exact amount of a count is given in.
      *
-     * <p>The unit is the largest written unit in which the amount is readable, as
-     * {@link #readableIndex(BigInteger, List, AmountStyle)} decides; without such a unit it is
+     * <p>When the written units spell the count with whole amounts, the unit is one of those the spelling names, as
+     * {@link #spelledUnits(BigInteger, List)} lists them: the largest of them in which the amount is readable with
+     * whole-amount style, and for a count of zero the smallest written unit. A written unit with a zero amount is
+     * never chosen, and the fraction digits of the written literal do not widen the choice, because the spelling shows
+     * neither. Otherwise the unit is the largest written unit in which the amount is readable, as
+     * {@link #readableIndex(BigInteger, List, AmountStyle)} decides. Without such a unit it is
      * {@link #largestExact(BigInteger)}.
+     *
+     * <p>{@link #printLike(BigInteger, List, AmountStyle)} writes exactly the units the choice is made from, so the
+     * choice is the same for a literal and for the literal printed and read again.
      *
      * @param count the count in base units
      * @param units the written unit names, possibly empty
@@ -432,7 +478,9 @@ final class UnitTable {
      */
     int amountIndex(@NotNull final BigInteger count, @NotNull final List<String> units,
                     @NotNull final AmountStyle style) {
-        final int chosen = readableIndex(count, units, style);
+        final List<String> spelled = units.isEmpty() ? null : spelledUnits(count, units);
+        final int chosen = spelled == null ? readableIndex(count, units, style)
+                : readableIndex(count, spelled, AmountStyle.WHOLE);
         return chosen >= 0 ? chosen : largestExact(count);
     }
 

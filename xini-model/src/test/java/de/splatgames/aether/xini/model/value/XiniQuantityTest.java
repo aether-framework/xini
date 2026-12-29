@@ -22,6 +22,7 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.List;
 
@@ -143,6 +144,74 @@ class XiniQuantityTest {
         final XiniType type = XiniType.quantity("Count", XiniType.sized(64, false),
                 List.of(XiniUnit.of("c", 1), XiniUnit.of("dozen", 12)));
         assertAmount(XiniQuantity.of(type, new BigInteger("18446744073709551615")), "18446744073709551615", "c");
+    }
+
+    @Test
+    @DisplayName("the amount and the literal name the same unit for zero and for a compound with a zero part")
+    void amountAndTextNameTheSameUnits() {
+        final XiniType mass = mass();
+        assertAll(
+                () -> assertThat(XiniQuantity.parse(ticks(), "0minute0sec").text()).isEqualTo("0sec"),
+                () -> assertAmount(XiniQuantity.parse(ticks(), "0minute0sec"), "0", "sec"),
+                () -> assertAmount(XiniQuantity.parse(ticks(), "0minute"), "0", "minute"),
+                () -> assertThat(XiniQuantity.parse(mass, "0kg0g").text()).isEqualTo("0g"),
+                () -> assertAmount(XiniQuantity.parse(mass, "0kg0g"), "0", "g"),
+                () -> assertThat(XiniQuantity.parse(mass, "1kg0g2mg").text()).isEqualTo("1kg2mg"),
+                () -> assertAmount(XiniQuantity.parse(mass, "1kg0g2mg"), "1000002", "mg"),
+                () -> assertAmount(XiniQuantity.parse(mass, "1kg2mg"), "1000002", "mg"),
+                () -> assertThat(XiniQuantity.parse(mass, "0kg500g").text()).isEqualTo("500g"),
+                () -> assertAmount(XiniQuantity.parse(mass, "0kg500g"), "500", "g"),
+                () -> assertAmount(XiniQuantity.parse(mass, "1kg0g"), "1", "kg"),
+                () -> assertAmount(XiniQuantity.parse(mass, "-1kg0g2mg"), "-1000002", "mg"));
+    }
+
+    @Test
+    @DisplayName("a literal that is printed and read again has the same literal and the same amount")
+    void theLiteralReadAgainGivesTheSameAmount() {
+        final XiniType coarse = XiniType.quantity("Coarse", XiniType.LONG, List.of(XiniUnit.of("p", 1),
+                XiniUnit.of("q", 3), XiniUnit.of("r", 10), XiniUnit.of("big", 100_000)));
+        final List<String> masses = List.of("1kg0g2mg", "0kg0g", "0kg", "1.5kg", "1.2345kg", "1.50kg", "0.5kg",
+                "0.0005kg", "1kg500g", "1kg0.5g", "1kg500.0000g", "1lb", "1lb1g", "-1kg0g2mg", "1_000kg", "0lb0ug",
+                "2kg0g0mg0ug", "1g1ug", "1500.250g");
+        final List<String> coarses = List.of("1big1.0000r", "1big0r1p", "1r1q", "1r2p", "0big0q", "1big0.3r",
+                "1q1p", "0.1r", "1.00000big");
+        assertAll(
+                () -> assertThat(masses).allSatisfy(literal -> assertStable(mass(), literal)),
+                () -> assertThat(coarses).allSatisfy(literal -> assertStable(coarse, literal)),
+                () -> assertAmount(XiniQuantity.parse(coarse, "1big1.0000r"), "10001", "r"));
+    }
+
+    /**
+     * Asserts that the literal of a parsed quantity reads back with the same literal and the same amount.
+     */
+    private static void assertStable(@NotNull final XiniType type, @NotNull final String literal) {
+        final XiniQuantity first = XiniQuantity.parse(type, literal);
+        final XiniQuantity again = XiniQuantity.parse(type, first.text());
+        assertAll(literal,
+                () -> assertThat(again).isEqualTo(first),
+                () -> assertThat(again.text()).isEqualTo(first.text()),
+                () -> assertThat(again.amount()).isEqualTo(first.amount()));
+    }
+
+    @Test
+    @DisplayName("an amount strips trailing zeros, so equal numbers in one unit are equal amounts")
+    void amountsAreEqualByNumber() {
+        final XiniQuantity.Amount amount = new XiniQuantity.Amount(new BigDecimal("1.50"), "kg");
+        assertAll(
+                () -> assertThat(amount).isEqualTo(new XiniQuantity.Amount(new BigDecimal("1.5"), "kg"))
+                        .hasSameHashCodeAs(new XiniQuantity.Amount(new BigDecimal("1.5"), "kg")),
+                () -> assertThat(amount.value().scale()).isEqualTo(1),
+                () -> assertThat(new XiniQuantity.Amount(new BigDecimal("2E+3"), "g").value().toString())
+                        .isEqualTo("2000"),
+                () -> assertThat(new XiniQuantity.Amount(new BigDecimal("0.000"), "g"))
+                        .isEqualTo(new XiniQuantity.Amount(BigDecimal.ZERO, "g")),
+                () -> assertThat(new XiniQuantity.Amount(new BigDecimal("0E+5"), "g").value().scale()).isZero(),
+                () -> assertThat(amount).isNotEqualTo(new XiniQuantity.Amount(new BigDecimal("1.5"), "g")),
+                () -> assertThat(amount).isNotEqualTo(new XiniQuantity.Amount(new BigDecimal("1.51"), "kg")),
+                () -> assertThat(XiniQuantity.parse(mass(), "1.50kg").amount()).isEqualTo(amount),
+                () -> assertThatNullPointerException().isThrownBy(() -> new XiniQuantity.Amount(null, "kg")),
+                () -> assertThatNullPointerException()
+                        .isThrownBy(() -> new XiniQuantity.Amount(BigDecimal.ONE, null)));
     }
 
     /**

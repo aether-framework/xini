@@ -152,7 +152,8 @@ class SaveQuantityPropertyTest {
      * <p>The units of the old literal spell the count with whole amounts, filled from the largest down, when they can.
      * Otherwise the count is one amount in the largest old unit in which the amount is at least one and a finite
      * decimal with at most three fraction digits, or as many as the old literal had. Otherwise it is one amount in the
-     * largest unit that divides the count. Digit groups of the old literal are kept in the first amount.
+     * largest unit that divides the count. Digit groups of the old literal are kept in the first amount of a literal
+     * in the old units, and not carried into a unit the old literal does not have.
      *
      * @param sample generated sample
      * @param literal written literal
@@ -169,6 +170,7 @@ class SaveQuantityPropertyTest {
         final Map<String, BigInteger> factors = sample.factors();
 
         String expected = wholeFill(count, units, factors);
+        boolean oldUnits = true;
         if (expected == null) {
             String best = null;
             for (final String name : units) {
@@ -188,8 +190,9 @@ class SaveQuantityPropertyTest {
                 }
             }
             expected = amountIn(count, factors.get(best)).toPlainString() + best;
+            oldUnits = units.contains(best);
         }
-        if (sample.literal().contains("_")) {
+        if (sample.literal().contains("_") && oldUnits) {
             final int start = expected.startsWith("-") ? 1 : 0;
             int end = start;
             while (end < expected.length() && Character.isDigit(expected.charAt(end))) {

@@ -364,15 +364,24 @@ public final class XiniQuantity {
     /**
      * Returns the quantity as one exact amount in one unit.
      *
-     * <p>The unit is the largest of the units the quantity was written with in which the amount is readable: at least
-     * one in magnitude, or below one when the literal had such an amount, and a finite decimal with at most three
-     * fraction digits, or with as many as the written literal had, and any unit for zero. Only when no written unit
-     * gives such an amount, or the quantity was made from a base-unit count, it is {@link #unit()}, the largest unit
-     * that represents the count exactly. {@code 254mm} is 254 {@code mm}, {@code 1.5kg} is 1.5 {@code kg}, {@code
-     * 1minute30sec} is 1.5 {@code minute}, and {@code 1m1inch}, which is 1.0254 {@code m}, has too many fraction digits
-     * for {@code m} and is given in {@link #unit()}. The amount with its unit does not depend on the base unit of the
-     * type, which for a quantity type of the standard library can change in a minor release; it is the stable numeric
-     * view, where {@link #count()} is the count in that base unit.
+     * <p>The unit is one of the units {@link #text()} writes. When the written units spell the count with whole
+     * amounts, it is the largest of the units with an amount other than zero in which the single amount is at least
+     * one and a finite decimal with at most three fraction digits: {@code 254mm} is 254 {@code mm}, {@code
+     * 1minute30sec} is 1.5 {@code minute}, and {@code 1kg0g2mg}, whose literal is {@code 1kg2mg}, is 1000002 {@code
+     * mg}, since {@code g} has no amount and 1.000002 {@code kg} has too many fraction digits. A count of zero is given
+     * in the smallest written unit, as its literal is: {@code 0h0min} is {@code 0min} and 0 {@code min}. When the
+     * written units do not spell the count with whole amounts, as in {@code 1.5kg}, the unit is the largest written
+     * unit in which the amount is readable: at least one in magnitude, or below one when the literal had such an
+     * amount, and a finite decimal with at most three fraction digits, or with as many as the written literal had.
+     * Only when no written unit gives such an amount, or the quantity was made from a base-unit count, it is the
+     * largest unit that represents the count exactly, the base unit for zero: {@code 1m1inch}, which is 1.0254 {@code
+     * m}, has too many fraction digits for {@code m} and is no finite decimal in {@code inch}, so it is given in
+     * {@link #unit()}.
+     *
+     * <p>Because {@link #text()} and the amount follow one rule, the literal read again gives the same amount in the
+     * same unit. The amount with its unit does not depend on the base unit of the type, which for a quantity type of
+     * the standard library can change in a minor release; it is the stable numeric view, where {@link #count()} is the
+     * count in that base unit.
      *
      * <p>Like {@link #text()}, the result depends on the written units, which are no part of equality: the equal
      * quantities {@code 1.5kg} and {@code 1500g} have different amounts.
@@ -417,6 +426,10 @@ public final class XiniQuantity {
     /**
      * Returns the literal of the quantity: in the units it was written with while they spell the count with whole
      * amounts, else one amount in the unit {@link #amount()} gives, such as {@code 1.5kg}.
+     *
+     * <p>A written unit whose amount is zero is left out, and zero is written in the smallest written unit: {@code
+     * 1kg0g2mg} is {@code 1kg2mg} and {@code 0h0min} is {@code 0min}. {@link #amount()} names one of the units of
+     * this literal, and the literal read again has the same literal and the same amount.
      *
      * @return the literal without separators
      */
@@ -607,11 +620,15 @@ public final class XiniQuantity {
     /**
      * One exact amount of a quantity and the unit it counts in.
      *
-     * <p>The value is exact and never rounded, but it carries no written scale: trailing zeros are stripped, so
-     * {@code 1.50kg} has the value 1.5 and a whole amount has no fraction digits. Compare values with
-     * {@link BigDecimal#compareTo(BigDecimal)} rather than {@link BigDecimal#equals(Object)}.
+     * <p>The value is exact and never rounded, and it carries no written scale: the constructor strips trailing zeros,
+     * so {@code 1.50} becomes 1.5, a whole amount such as {@code 2E+3} becomes 2000 with scale zero, and zero has
+     * scale zero. Two amounts are therefore equal exactly when their numbers and their unit names are equal:
+     * {@code new Amount(new BigDecimal("1.50"), "kg")} equals {@code new Amount(new BigDecimal("1.5"), "kg")} and has
+     * the same hash code. The unit is the case-exact name of a unit of the quantity's type; the type is not part of the
+     * amount, so amounts of different types with equal numbers and unit names are equal.
      *
-     * @param value the exact amount, negative for a negative count
+     * @param value the exact amount without trailing zeros and without a negative scale, negative for a negative
+     *              count
      * @param unit the name of the unit
      * @author Erik Pförtner
      * @since 0.2.0
@@ -619,7 +636,7 @@ public final class XiniQuantity {
     public record Amount(@NotNull BigDecimal value, @NotNull String unit) {
 
         /**
-         * Rejects missing parts.
+         * Rejects missing parts and strips the trailing zeros of the value, so that equality is by number.
          *
          * @throws NullPointerException if {@code value} or {@code unit} is {@code null}
          */
@@ -627,6 +644,10 @@ public final class XiniQuantity {
         public Amount {
             Objects.requireNonNull(value, "value");
             Objects.requireNonNull(unit, "unit");
+            value = value.signum() == 0 ? BigDecimal.ZERO : value.stripTrailingZeros();
+            if (value.scale() < 0) {
+                value = value.setScale(0);
+            }
         }
     }
 }

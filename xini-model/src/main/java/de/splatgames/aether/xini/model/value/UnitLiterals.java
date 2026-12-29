@@ -359,7 +359,10 @@ public final class UnitLiterals {
      * a second prints as {@code 2minute}. When they cannot spell the count with whole amounts, the result is one amount
      * in the largest of them in which the amount is readable: the count is zero, or the amount is at least one in
      * magnitude and a finite decimal with at most three fraction digits, or with no more than the literal's amounts
-     * had, when they had more. {@code 1.5kg} written for 2,500 grams prints as {@code 2.5kg} and {@code 10MB} written
+     * had, when they had more. An amount below one in magnitude is readable only when the literal had such an amount:
+     * {@code 0.5kg} written for 250 grams prints as {@code 0.25kg}, {@code 1kg} written for them as {@code 250g}. A
+     * unit whose amount is zero is left out, and zero is one amount in the smallest unit of the literal.
+     * {@code 1.5kg} written for 2,500 grams prints as {@code 2.5kg} and {@code 10MB} written
      * for 2,500,000 bytes as {@code 2.5MB}. When no unit of the literal gives a readable amount, or the text is no
      * literal of these units, the result is that of {@link #print(BigInteger)}: one gram written as {@code 1kg} prints
      * as {@code 1g}, not as {@code 0.001kg}. The amounts carry no separators and no trailing zeros. The represented

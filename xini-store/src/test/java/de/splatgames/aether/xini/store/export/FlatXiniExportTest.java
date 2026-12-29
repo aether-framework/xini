@@ -275,6 +275,51 @@ class FlatXiniExportTest {
     }
 
     @Test
+    @DisplayName("the JSON export of a flat export that was loaded again is the JSON export of the file")
+    void jsonIsStableOverAFlatRoundTrip() {
+        final String source = """
+                #xini 1
+                unit Mass: long { mg = 1, g = 1000mg, kg = 1000g }
+                unit Length: long { um = 1, inch = 25400um, m = 1000000um }
+                a: Mass = 1kg0g2mg
+                b: Mass = 0kg0g
+                c: Mass = 1.5kg
+                d: Mass = 1kg500g
+                e: Mass = 1.2345kg
+                f: Mass = 0.5kg
+                g: Mass = 0kg500g
+                h: Length = 1m1inch
+                i: Length = 0m0inch
+                l: List<Mass> = [1kg0g2mg, 0kg0g]
+                s: size = 0MB
+                t: size = 1_500kB
+                u: size = 1.5KiB
+                v: List<size> = [0kB, 1.50MB]
+                """;
+        final String json = ExportFixtures.text(source, XiniExport.json().withIndent(0));
+        final String text = flat(source, XiniExport.flatXini());
+
+        assertThat(json).contains("\"a\":{\"value\":1000002,\"unit\":\"mg\"}",
+                "\"b\":{\"value\":0,\"unit\":\"g\"}", "\"d\":{\"value\":1.5,\"unit\":\"kg\"}",
+                "\"g\":{\"value\":500,\"unit\":\"g\"}", "\"i\":{\"value\":0,\"unit\":\"inch\"}",
+                "\"s\":{\"value\":0,\"unit\":\"MB\"}", "\"t\":{\"value\":1500,\"unit\":\"kB\"}",
+                "\"v\":[{\"value\":0,\"unit\":\"kB\"},{\"value\":1.5,\"unit\":\"MB\"}]");
+        assertThat(text).contains("a: Mass = 1kg2mg\n", "b: Mass = 0g\n", "g: Mass = 500g\n", "i: Length = 0inch\n",
+                "s: size = 0MB\n", "t: size = 1500kB\n", "v: List<size> = [0kB, 1.5MB]\n");
+        assertThat(ExportFixtures.text(text, XiniExport.json().withIndent(0))).isEqualTo(json);
+        assertThat(flat(text, XiniExport.flatXini())).isEqualTo(text);
+    }
+
+    @Test
+    @DisplayName("a duration is written in the largest unit that divides it, whatever unit it was written in")
+    void durationsFollowTheirOwnRule() {
+        final String text = flat("#xini 1\na: duration = 1.5h\nb: duration = 90s\nc: duration = 120s\n"
+                + "d: size = 1.5KiB\n", XiniExport.flatXini());
+        assertThat(text).isEqualTo("#xini 1\n\na: duration = 90min\nb: duration = 90s\nc: duration = 2min\n"
+                + "d: size = 1.5KiB\n");
+    }
+
+    @Test
     @DisplayName("an empty value in a collection of quantities is read back")
     void emptyCollections() {
         final String text = flat("#xini 1\nunit Ticks: long { t = 1, sec = 20t }\nl: List<Ticks> = []\n"

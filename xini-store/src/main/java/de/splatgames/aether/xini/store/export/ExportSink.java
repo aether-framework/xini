@@ -77,9 +77,12 @@ public interface ExportSink {
      * {@link de.splatgames.aether.xini.model.value.XiniValue.Size#amount()} define it. {@code 1.5kg} is
      * {@code {"value": 1.5, "unit": "kg"}}, {@code 1minute30sec} is {@code {"value": 1.5, "unit": "minute"}} and
      * {@code 10MB} is {@code {"value": 10, "unit": "MB"}}; a computed value uses the unit its text shows, for a size
-     * of 2000 bytes {@code kB}. This form does not depend on the base unit of the type, which for a quantity type of
-     * the standard library can change in a minor release. Quantities and sizes in lists and maps are such objects
-     * too. JSON carries no type, so two quantity types with a unit of the same name give the same object.
+     * of 2000 bytes {@code kB}. The unit follows what the flattened export writes: a unit whose part is zero counts
+     * for neither, and zero is given in the smallest written unit, so the JSON of a flattened export that is loaded
+     * again equals the JSON of its source. This form does not depend on the base unit of the type, which for a
+     * quantity type of the standard library can change in a minor release. Quantities and sizes in lists and maps
+     * are such objects too. JSON carries no type, so two quantity types with a unit of the same name give the same
+     * object.
      *
      * <p>Integers above 2<sup>53</sup>, such as a {@code long} or {@code u64} near its limit, are exact JSON numbers
      * with all digits. RFC 8259 section 6 counts only the precision of IEEE 754 doubles as interoperable: a reader
@@ -100,6 +103,10 @@ public interface ExportSink {
      * {@code unit} declaration per quantity type in use, the keys that lie before the first section,
      * then one block per section. Each key carries its modifiers, its type annotation and its value in the canonical
      * spelling. A value that has no spelling in a file, such as a named type, is refused with {@code XINI4103}.
+     *
+     * <p>A quantity or a size keeps the units it was written with, as its text shows them. The built-in
+     * {@code duration} follows its own rule: it is written in the largest unit that divides it, so {@code 1.5h} is
+     * written as {@code 90min} where {@code 1.5KiB} stays {@code 1.5KiB}.
      *
      * @return the flattened-XINI sink
      */
