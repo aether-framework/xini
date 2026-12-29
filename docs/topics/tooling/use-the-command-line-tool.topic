@@ -76,8 +76,10 @@
             <code>wait: Length = 254mm</code> becomes <code>"wait": {"value": 254, "unit": "mm"}</code>, and
             <code>1.5kg</code> becomes <code>{"value": 1.5, "unit": "kg"}</code>. The amount is exact and counts in the
             unit you wrote, the smallest one of a value such as <code>1minute30sec</code>, which becomes
-            <code>{"value": 90, "unit": "sec"}</code>. A <code>size</code> is its number of bytes, a
-            <code>duration</code> an ISO-8601 text such as <code>"PT30S"</code>.</p>
+            <code>{"value": 90, "unit": "sec"}</code>. A <code>size</code> is such an object too:
+            <code>10MB</code> becomes <code>{"value": 10, "unit": "MB"}</code>. A <code>duration</code> is an ISO-8601
+            text such as <code>"PT30S"</code>, a <code>period</code> one such as <code>"P1Y2M"</code>. JSON carries no
+            type, so two quantity types with a unit of the same name give the same object.</p>
         <p>Integers are written with all their digits, also above 2<sup>53</sup>, such as a <code>long</code> near its
             limit. A JSON reader that keeps numbers as doubles, as JavaScript does, rounds them without a word;
             RFC 8259 promises no more than the precision of a double. Read such keys with a parser that keeps

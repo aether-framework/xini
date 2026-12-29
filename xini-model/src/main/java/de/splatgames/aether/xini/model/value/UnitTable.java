@@ -23,6 +23,7 @@ import de.splatgames.aether.xini.model.type.XiniValueKind;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -375,6 +376,93 @@ final class UnitTable {
             return null;
         }
         return count.signum() == 0 ? "0" + units.getLast() : text.toString();
+    }
+
+    /**
+     * Chooses the unit that one exact amount of a count is given in.
+     *
+     * <p>The written units known here are tried from the smallest factor to the largest; the first in which the count
+     * is a finite decimal wins. Without such a unit the result is {@link #largestExact(BigInteger)}.
+     *
+     * @param count the count in base units
+     * @param units the written unit names, possibly empty
+     * @return the table index of the chosen unit
+     * @throws NullPointerException if {@code count} or {@code units} is {@code null}
+     * @throws IllegalStateException if the fallback needs a factor-one base unit and the table has none
+     */
+    int amountIndex(@NotNull final BigInteger count, @NotNull final List<String> units) {
+        Objects.requireNonNull(count, "count");
+        Objects.requireNonNull(units, "units");
+        int chosen = -1;
+        for (final String unit : units) {
+            final int index = indexOf(unit);
+            if (index >= 0 && endsAsDecimal(count, this.factors[index])
+                    && (chosen < 0 || this.factors[index].compareTo(this.factors[chosen]) < 0)) {
+                chosen = index;
+            }
+        }
+        return chosen >= 0 ? chosen : largestExact(count);
+    }
+
+    /**
+     * Divides a count by the factor at an index, exactly.
+     *
+     * @param count the count in base units
+     * @param index a table index whose factor gives a finite decimal for the count
+     * @return the amount with trailing zeros stripped and no negative scale
+     * @throws NullPointerException if {@code count} is {@code null}
+     * @throws ArithmeticException if the amount is no finite decimal
+     */
+    @NotNull
+    BigDecimal amount(@NotNull final BigInteger count, final int index) {
+        Objects.requireNonNull(count, "count");
+        final BigDecimal amount = new BigDecimal(count).divide(new BigDecimal(this.factors[index]))
+                .stripTrailingZeros();
+        return amount.scale() < 0 ? amount.setScale(0) : amount;
+    }
+
+    /**
+     * Prints a count like a literal it was written as.
+     *
+     * <p>The written units spell the count with whole amounts when they can, as {@link #printIn(BigInteger, List)}
+     * does; otherwise one amount, with a fraction, in the unit {@link #amountIndex(BigInteger, List)} chooses, which
+     * is the canonical unit when no written unit holds the count as a finite decimal.
+     *
+     * @param count the count in base units
+     * @param units the written unit names in written order, possibly empty
+     * @return the literal without separators
+     * @throws NullPointerException if {@code count} or {@code units} is {@code null}
+     * @throws IllegalStateException if the result needs a factor-one base unit and the table has none
+     */
+    @NotNull
+    String printLike(@NotNull final BigInteger count, @NotNull final List<String> units) {
+        Objects.requireNonNull(count, "count");
+        Objects.requireNonNull(units, "units");
+        final String whole = units.isEmpty() ? null : printIn(count, units);
+        if (whole != null) {
+            return whole;
+        }
+        final int index = amountIndex(count, units);
+        return amount(count, index).toPlainString() + this.names[index];
+    }
+
+    /**
+     * Reports whether a count divided by a factor is a finite decimal.
+     *
+     * <p>That holds when the factor, reduced by the common divisor, has no prime factor other than two and five.
+     *
+     * @param count the dividend
+     * @param factor the positive divisor
+     * @return whether the quotient has a finite decimal expansion
+     */
+    private static boolean endsAsDecimal(@NotNull final BigInteger count, @NotNull final BigInteger factor) {
+        BigInteger rest = factor.divide(factor.gcd(count));
+        rest = rest.shiftRight(rest.getLowestSetBit());
+        final BigInteger five = BigInteger.valueOf(5);
+        while (rest.mod(five).signum() == 0) {
+            rest = rest.divide(five);
+        }
+        return rest.equals(BigInteger.ONE);
     }
 
     /**

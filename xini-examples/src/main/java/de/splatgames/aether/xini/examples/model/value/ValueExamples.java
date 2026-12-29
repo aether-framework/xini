@@ -25,7 +25,6 @@ import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniCodeSpace;
 import org.jetbrains.annotations.NotNull;
 
-import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.List;
 
@@ -88,10 +87,8 @@ public final class ValueExamples {
     public static List<Object> quantityAmount() {
         // @formatter:off
         // @start region="quantityAmount"
-        final XiniQuantity grace = XiniQuantity.parse(ticks(), "1.5minute");
-        final BigDecimal amount = grace.amount();
-        final String unit = grace.amountUnit().name();
-        return List.of(amount.toPlainString(), unit);
+        final XiniQuantity.Amount grace = XiniQuantity.parse(ticks(), "1.5minute").amount();
+        return List.of(grace.value().toPlainString(), grace.unit());
         // @end
         // @formatter:on
     }

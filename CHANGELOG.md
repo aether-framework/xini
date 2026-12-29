@@ -10,6 +10,9 @@ change what is marked experimental; each such change is listed here with the ste
 
 ### ✨ Added
 
+- `XiniQuantity.amount()` and `XiniValue.Size.amount()` return a value as one exact amount in its written unit, the new
+  record `XiniQuantity.Amount(BigDecimal value, String unit)`: `1.5kg` is 1.5 `kg`, `10MB` is 10 `MB`. It is the view
+  the JSON export writes, and unlike `XiniQuantity.count()` it does not depend on the base unit of the type.
 🖊️ **Editors**
 
 - Names in documentation comments, such as `[List::push]`, `[port]` or the name behind `@see`, link to what they
@@ -632,13 +635,19 @@ change what is marked experimental; each such change is listed here with the ste
 - Host resolvers answer the includes of the files that no memory set, class-path member or disk root of the loader
   has, whatever the scheme of their identities. Two members that supply a file of the same identity in one load are
   `XINI1423` rather than one silently standing in for the other. Absolute includes and `xini:` modules are unchanged.
-- The JSON export, `XiniExport.json()` and `xini export --format json`, writes a quantity as an object of its exact
-  amount and its unit, always `value` before `unit`, where it wrote the count in the base unit: `w: Length = 254mm`
-  was `"w": 254000000` and is `"w": {"value": 254, "unit": "mm"}`; `1.5kg` is `{"value": 1.5, "unit": "kg"}` and
-  `1minute30sec` is `{"value": 90, "unit": "sec"}`, in the smallest written unit. A quantity computed without a
-  written unit counts in the unit its text shows. Quantities in lists and maps are such objects; sizes, durations and
-  periods are unchanged. The new `XiniQuantity.amount()` and `amountUnit()` give the same view in Java. Integers above
-  2^53 stay exact JSON numbers; the documentation now says that readers which parse numbers as doubles round them.
+- **Breaking for JSON consumers:** the JSON export, `XiniExport.json()` and `xini export --format json`, writes a
+  value with a unit, a quantity or a size, as an object of its exact amount and its written unit, always `value`
+  before `unit`, where it wrote a number of base units or bytes. `w: Length = 254mm` was `"w": 254000000` and is
+  `"w": {"value": 254, "unit": "mm"}`; `s: size = 10MB` was `"s": 10000000` and is `"s": {"value": 10, "unit": "MB"}`;
+  `1.5kg` is `{"value": 1.5, "unit": "kg"}`. Of several written units the smallest that holds the amount as a finite
+  decimal counts it: `1minute30sec` is `{"value": 90, "unit": "sec"}`, `1m1inch` is `{"value": 1.0254, "unit": "m"}`.
+  A value computed without a written unit counts in the unit its text shows, a size of 2000 bytes in `kB`. Quantities
+  and sizes in lists and maps are such objects; durations and periods stay ISO-8601 strings. Integers above 2^53 stay
+  exact JSON numbers; the documentation now says that readers which parse numbers as doubles round them.
+- The text of a quantity or a size whose written units cannot spell a changed count with whole amounts is one amount
+  with a fraction in its written unit where it was the largest unit that divides the count: `1.5ft` was `18inch` and
+  is `1.5ft`, `1.50kg` was `1500g` and is `1.5kg`, `1.5KiB` was `1536B` and is `1.5KiB`. The flattened XINI
+  export follows the text. Unchanged literals still save byte for byte.
 - `xini export --format xini` and a flattened export with `XiniExport.Secrets.REDACT` write a secret key as
   `secret password: string = <redacted>`, where they wrote `secret password = "***"`. The key keeps its declared type
   when the flattened file can name it: a built-in type, a quantity type the file declares, and lists, maps and

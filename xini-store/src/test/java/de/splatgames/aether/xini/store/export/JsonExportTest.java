@@ -138,7 +138,15 @@ class JsonExportTest {
     @Test
     @DisplayName("a size is its byte count")
     void sizes() {
-        assertThat(compact("s: size = 4KiB\n")).isEqualTo("{\"s\":4096}\n");
+        assertAll(
+                () -> assertThat(compact("s: size = 4KiB\n")).isEqualTo("{\"s\":{\"value\":4,\"unit\":\"KiB\"}}\n"),
+                () -> assertThat(compact("s: size = 10MB\n")).isEqualTo("{\"s\":{\"value\":10,\"unit\":\"MB\"}}\n"),
+                () -> assertThat(compact("s: size = 1.5KiB\n"))
+                        .isEqualTo("{\"s\":{\"value\":1.5,\"unit\":\"KiB\"}}\n"),
+                () -> assertThat(compact("s: size = 1.50MB\n"))
+                        .isEqualTo("{\"s\":{\"value\":1.5,\"unit\":\"MB\"}}\n"),
+                () -> assertThat(compact("s: List<size> = [1kB, 2B]\n"))
+                        .isEqualTo("{\"s\":[{\"value\":1,\"unit\":\"kB\"},{\"value\":2,\"unit\":\"B\"}]}\n"));
     }
 
     @Test
@@ -151,6 +159,9 @@ class JsonExportTest {
                         .isEqualTo("{\"w\":{\"value\":254,\"unit\":\"mm\"}}\n"),
                 () -> assertThat(compact("unit Mass: long { g = 1, kg = 1000g }\nm: Mass = 1.5kg\n"))
                         .isEqualTo("{\"m\":{\"value\":1.5,\"unit\":\"kg\"}}\n"),
+                () -> assertThat(compact("unit Length: long { um = 1, inch = 25400um, m = 1000000um }\n"
+                        + "w: Length = 1m1inch\n"))
+                        .isEqualTo("{\"w\":{\"value\":1.0254,\"unit\":\"m\"}}\n"),
                 () -> assertThat(compact(UNITS + "z: Ticks = 0minute\nn: Ticks = -40t\n"))
                         .isEqualTo("{\"z\":{\"value\":0,\"unit\":\"minute\"},"
                                 + "\"n\":{\"value\":-40,\"unit\":\"t\"}}\n"));

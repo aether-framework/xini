@@ -65,19 +65,21 @@ public interface ExportSink {
      *
      * <p>Sections become objects and keys become members, in document order. A key that is also a section is an
      * object whose first member is {@code "$value"}; a path segment that starts with {@code $} is written with one more
-     * {@code $}, so that {@code "$value"} stays unambiguous. Integers are written with all digits, a duration and a
-     * period as ISO-8601 strings, a size as its byte count, a date or time as ISO-8601, and NaN and the infinities as
-     * the strings {@code "NaN"}, {@code "Infinity"} and {@code "-Infinity"}. A value of a script-declared structured
-     * type cannot be written and is refused with {@code XINI4103}.
+     * {@code $}, so that {@code "$value"} stays unambiguous. Integers are written with all digits, a date or time as
+     * ISO-8601, and NaN and the infinities as the strings {@code "NaN"}, {@code "Infinity"} and {@code "-Infinity"}. A
+     * value of a script-declared structured type cannot be written and is refused with {@code XINI4103}.
      *
-     * <p>A quantity is the object {@code {"value": 254, "unit": "mm"}}, always with these two members in this order:
+     * <p>A value with a unit, a quantity or a size, is the object {@code {"value": 254, "unit": "mm"}} in its written
+     * unit; a duration and a period are ISO-8601 strings. The object always has these two members in this order:
      * {@code value} is the exact amount as a plain decimal number, never rounded, and {@code unit} the unit it counts
-     * in, the one the value was written with, the smallest of several, as
-     * {@link de.splatgames.aether.xini.model.value.XiniQuantity#amountUnit()} defines it. {@code 1.5kg} is
-     * {@code {"value": 1.5, "unit": "kg"}} and {@code 1minute30sec} is {@code {"value": 90, "unit": "sec"}}; a
-     * computed quantity uses the unit its text shows. This form does not depend on the base unit of the type, which
-     * for a quantity type of the standard library can change in a minor release. Quantities in lists and maps are
-     * such objects too.
+     * in, the one the value was written with, of several the smallest that holds the amount as a finite decimal, as
+     * {@link de.splatgames.aether.xini.model.value.XiniQuantity#amount()} and
+     * {@link de.splatgames.aether.xini.model.value.XiniValue.Size#amount()} define it. {@code 1.5kg} is
+     * {@code {"value": 1.5, "unit": "kg"}}, {@code 1minute30sec} is {@code {"value": 90, "unit": "sec"}} and
+     * {@code 10MB} is {@code {"value": 10, "unit": "MB"}}; a computed value uses the unit its text shows, for a size
+     * of 2000 bytes {@code kB}. This form does not depend on the base unit of the type, which for a quantity type of
+     * the standard library can change in a minor release. Quantities and sizes in lists and maps are such objects
+     * too. JSON carries no type, so two quantity types with a unit of the same name give the same object.
      *
      * <p>Integers above 2<sup>53</sup>, such as a {@code long} or {@code u64} near its limit, are exact JSON numbers
      * with all digits. RFC 8259 section 6 counts only the precision of IEEE 754 doubles as interoperable: a reader

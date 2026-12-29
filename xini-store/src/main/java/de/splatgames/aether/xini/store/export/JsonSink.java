@@ -49,9 +49,9 @@ import java.util.Objects;
  * would otherwise grow past the limit before anything could stop it.
  *
  * <p>Scalars: integers of every width with all digits; floats with the shortest decimal that reads back the same
- * float; NaN and the infinities as strings, because JSON has no number for them; a quantity as the object
- * {@code {"value": amount, "unit": "name"}} of {@link XiniQuantity#amount()} and {@link XiniQuantity#amountUnit()};
- * durations and periods as ISO-8601 strings; sizes as their byte count; dates and times in ISO-8601. A value of a
+ * float; NaN and the infinities as strings, because JSON has no number for them; a quantity or a size as the object
+ * {@code {"value": amount, "unit": "name"}} of {@link XiniQuantity#amount()} or {@link XiniValue.Size#amount()};
+ * durations and periods as ISO-8601 strings; dates and times in ISO-8601. A value of a
  * script-declared structured type is refused with {@code XINI4103}.
  *
  * <p>The sink holds no state and is thread-safe.
@@ -287,8 +287,8 @@ final class JsonSink implements ExportSink {
             case final XiniValue.Typed typed -> events.string(typed.value());
             case final XiniValue.DurationValue duration -> events.string(duration.value().toString());
             case final XiniValue.PeriodValue period -> events.string(period.value().toString());
-            case final XiniValue.Size size -> events.number(JsonNumber.of(new BigDecimal(size.bytes())));
-            case final XiniValue.Quantity quantity -> walkQuantity(quantity.value(), events);
+            case final XiniValue.Size size -> walkAmount(size.amount(), events);
+            case final XiniValue.Quantity quantity -> walkAmount(quantity.value().amount(), events);
             case final XiniValue.Temporal temporal -> events.string(temporal(temporal));
             case final XiniValue.ListValue list -> {
                 events.beginArray();
@@ -314,19 +314,19 @@ final class JsonSink implements ExportSink {
     }
 
     /**
-     * Reports a quantity as the object of its exact amount and its unit, in this order.
+     * Reports a quantity or a size as the object of its exact amount and its unit, in this order.
      *
      * <p>The amount is written as a plain decimal, so a whole amount has no fraction and no exponent.
      *
-     * @param quantity the quantity
+     * @param amount the amount and its unit
      * @param events the receiver
      */
-    private static void walkQuantity(@NotNull final XiniQuantity quantity, @NotNull final Events events) {
+    private static void walkAmount(@NotNull final XiniQuantity.Amount amount, @NotNull final Events events) {
         events.beginObject();
         events.name(QUANTITY_VALUE);
-        events.number(JsonNumber.parse(quantity.amount().toPlainString()));
+        events.number(JsonNumber.parse(amount.value().toPlainString()));
         events.name(QUANTITY_UNIT);
-        events.string(quantity.amountUnit().name());
+        events.string(amount.unit());
         events.endObject();
     }
 

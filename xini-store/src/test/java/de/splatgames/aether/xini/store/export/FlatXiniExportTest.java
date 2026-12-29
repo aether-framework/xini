@@ -268,7 +268,7 @@ class FlatXiniExportTest {
         final String text = flat(source, XiniExport.flatXini());
 
         assertThat(text).contains("a: Length = 254mm\n", "b: Length = 3048mm\n", "c: Length = 10inch\n",
-                "d: Length = 12700um\n", "l: List<Length> = [120inch, 254mm]\n", "s: size = 1024KB\n",
+                "d: Length = 0.5inch\n", "l: List<Length> = [120inch, 254mm]\n", "s: size = 1024KB\n",
                 "t: size = 1000KiB\n");
         assertEquivalent(ExportFixtures.load(source), ExportFixtures.load(text));
         assertThat(flat(text, XiniExport.flatXini())).isEqualTo(text);

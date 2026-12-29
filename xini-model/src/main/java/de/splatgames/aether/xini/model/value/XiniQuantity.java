@@ -36,9 +36,10 @@ import java.util.Objects;
  *
  * <p>A quantity remembers the units it was created or read with: {@link #of(XiniType, long, String)},
  * {@link #parse(XiniType, String)} and the value of a unit literal in a file. Its text uses those units while they
- * spell the count exactly. Otherwise, and for a quantity made from a base-unit count, its text uses the largest unit
- * that represents the count exactly, and the base unit for zero. The units are no part of equality: two equal
- * quantities can have different texts.
+ * spell the count with whole amounts, and else one amount with a fraction in the smallest of them that holds the count
+ * as a finite decimal, so {@code 1.5kg} stays {@code 1.5kg}. Otherwise, and for a quantity made from a base-unit
+ * count, its text uses the largest unit that represents the count exactly, and the base unit for zero. The units
+ * are no part of equality: two equal quantities can have different texts.
  *
  * <p>The count is in the base unit of the type. For a type the file declares, that is the base unit the file names. For
  * a quantity type of the standard library, such as {@code Length}, the base unit is no part of the compatibility
@@ -350,69 +351,48 @@ public final class XiniQuantity {
     }
 
     /**
-     * Returns the unit that {@link #amount()} counts in.
+     * Returns the quantity as one exact amount in one unit.
      *
-     * <p>That is the unit the quantity was written with, the smallest one when it was written with several, as long as
-     * the count is a finite decimal in it; otherwise it is {@link #unit()}, the largest unit that represents the count
-     * exactly. A quantity made from a base-unit count therefore uses the unit its {@link #text()} shows.
+     * <p>The unit is the first of the units the quantity was written with, tried from the smallest to the largest, in
+     * which the count is a finite decimal; only when none of them is, or the quantity was made from a base-unit count,
+     * it is {@link #unit()}, the largest unit that represents the count exactly. {@code 254mm} is 254 {@code mm},
+     * {@code 1.5kg} is 1.5 {@code kg}, {@code 1minute30sec} is 90 {@code sec} and {@code 1m1inch} is 1.0254
+     * {@code m}. The amount with its unit does not depend on the base unit of the type, which for a quantity type of
+     * the standard library can change in a minor release; it is the stable numeric view, where {@link #count()} is
+     * the count in that base unit.
+     *
+     * <p>Like {@link #text()}, the result depends on the written units, which are no part of equality: the equal
+     * quantities {@code 1.5kg} and {@code 1500g} have different amounts.
      *
      * <!-- @formatter:off -->
      * {@snippet lang=java id=quantityAmount :
-     * final XiniQuantity grace = XiniQuantity.parse(ticks(), "1.5minute");
-     * final BigDecimal amount = grace.amount();
-     * final String unit = grace.amountUnit().name();
-     * return List.of(amount.toPlainString(), unit);
+     * final XiniQuantity.Amount grace = XiniQuantity.parse(ticks(), "1.5minute").amount();
+     * return List.of(grace.value().toPlainString(), grace.unit());
      * }
      * <!-- @formatter:on -->
      *
-     * @return the unit of the amount
+     * @return the exact amount and the name of its unit
      * @since 0.2.0
-     * @see #amount()
+     * @see Amount
      */
     @NotNull
     @Contract(pure = true)
-    public XiniUnit amountUnit() {
-        if (!this.written.isEmpty()) {
-            final XiniUnit unit = this.type.findUnit(this.written.getLast());
-            if (unit != null && endsAsDecimal(this.count, unit.factor())) {
-                return unit;
-            }
-        }
-        return unit();
+    public Amount amount() {
+        final UnitTable table = UnitTable.of(this.type);
+        final int index = table.amountIndex(this.count, this.written);
+        return new Amount(table.amount(this.count, index), table.name(index));
     }
 
     /**
-     * Returns the exact amount of the quantity in {@link #amountUnit()}, never rounded.
-     *
-     * <p>The amount with its unit is the stable view of a quantity: {@code 254mm} is 254 in {@code mm},
-     * {@code 1.5kg} is 1.5 in {@code kg} and {@code 1minute30sec} is 90 in {@code sec}, whatever the base unit of
-     * the type is. A whole amount has no fraction digits.
-     *
-     * @return the exact amount, negative for a negative count
-     * @since 0.2.0
-     * @see #amountUnit()
-     */
-    @NotNull
-    @Contract(pure = true)
-    public BigDecimal amount() {
-        final BigDecimal amount = new BigDecimal(this.count)
-                .divide(new BigDecimal(amountUnit().factor()))
-                .stripTrailingZeros();
-        return amount.scale() < 0 ? amount.setScale(0) : amount;
-    }
-
-    /**
-     * Returns the literal of the quantity: in the units it was written with while they spell the count exactly, and
-     * otherwise one amount in the largest exact unit.
+     * Returns the literal of the quantity: in the units it was written with while they spell the count with whole
+     * amounts, else one amount in the unit {@link #amount()} gives, such as {@code 1.5kg}.
      *
      * @return the literal without separators
      */
     @NotNull
     @Contract(pure = true)
     public String text() {
-        final UnitTable table = UnitTable.of(this.type);
-        final String inUnits = this.written.isEmpty() ? null : table.printIn(this.count, this.written);
-        return inUnits != null ? inUnits : table.print(this.count);
+        return UnitTable.of(this.type).printLike(this.count, this.written);
     }
 
     /**
@@ -488,26 +468,6 @@ public final class XiniQuantity {
     @Override
     public String toString() {
         return text();
-    }
-
-    /**
-     * Reports whether a count divided by a factor is a finite decimal.
-     *
-     * <p>The quotient ends when the factor, reduced by what it shares with the count, has no prime factor but 2 and 5.
-     *
-     * @param count the count in base units
-     * @param factor the positive unit factor
-     * @return {@code true} when the quotient has finitely many digits
-     */
-    private static boolean endsAsDecimal(@NotNull final BigInteger count, @NotNull final BigInteger factor) {
-        BigInteger rest = factor.divide(factor.gcd(count));
-        final int twos = rest.getLowestSetBit();
-        rest = rest.shiftRight(twos);
-        final BigInteger five = BigInteger.valueOf(5);
-        while (rest.mod(five).signum() == 0) {
-            rest = rest.divide(five);
-        }
-        return rest.equals(BigInteger.ONE);
     }
 
     /**
@@ -610,5 +570,31 @@ public final class XiniQuantity {
      */
     private static int finish(final int hash) {
         return hash ^ (hash >>> 15);
+    }
+
+    /**
+     * One exact amount of a quantity and the unit it counts in.
+     *
+     * <p>The value is exact and never rounded, but it carries no written scale: trailing zeros are stripped, so
+     * {@code 1.50kg} has the value 1.5 and a whole amount has no fraction digits. Compare values with
+     * {@link BigDecimal#compareTo(BigDecimal)} rather than {@link BigDecimal#equals(Object)}.
+     *
+     * @param value the exact amount, negative for a negative count
+     * @param unit the name of the unit
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    public record Amount(@NotNull BigDecimal value, @NotNull String unit) {
+
+        /**
+         * Rejects missing parts.
+         *
+         * @throws NullPointerException if {@code value} or {@code unit} is {@code null}
+         */
+        @SuppressWarnings("RequireJavadocComplete")
+        public Amount {
+            Objects.requireNonNull(value, "value");
+            Objects.requireNonNull(unit, "unit");
+        }
     }
 }

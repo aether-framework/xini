@@ -72,7 +72,13 @@ class XiniQuantityTest {
                 () -> assertThat(XiniQuantity.of(length, 254, "mm").text()).isEqualTo("254mm"),
                 () -> assertThat(XiniQuantity.of(length, 0, "inch").text()).isEqualTo("0inch"),
                 () -> assertThat(XiniQuantity.parse(length, "1ft2inch").text()).isEqualTo("1ft2inch"),
-                () -> assertThat(XiniQuantity.parse(length, "1.5ft").text()).isEqualTo("18inch"));
+                () -> assertThat(XiniQuantity.parse(length, "1.5ft").text()).isEqualTo("1.5ft"),
+                () -> assertThat(XiniQuantity.parse(mass, "1.50kg").text()).isEqualTo("1.5kg"),
+                () -> assertThat(XiniQuantity.parse(length, "1m1inch").text()).isEqualTo("1m1inch"),
+                () -> assertThat(new XiniValue.Quantity(XiniQuantity.of(length, 1_016_000_000L), "1ft2inch").value()
+                        .text()).isEqualTo("3ft4inch"),
+                () -> assertThat(new XiniValue.Quantity(XiniQuantity.of(length, 1_000_000_000L), "1ft").value()
+                        .text()).isEqualTo("1m"));
     }
 
     @Test
@@ -101,6 +107,8 @@ class XiniQuantityTest {
                 () -> assertAmount(XiniQuantity.parse(length, "1.5ft"), "1.5", "ft"),
                 () -> assertAmount(XiniQuantity.parse(length, "1ft2inch"), "14", "inch"),
                 () -> assertAmount(XiniQuantity.parse(ticks(), "1minute30sec"), "90", "sec"),
+                () -> assertAmount(XiniQuantity.parse(length, "1m1inch"), "1.0254", "m"),
+                () -> assertAmount(XiniQuantity.parse(mass, "1.50kg"), "1.5", "kg"),
                 () -> assertAmount(XiniQuantity.parse(ticks(), "0sec"), "0", "sec"),
                 () -> assertAmount(XiniQuantity.parse(ticks(), "-1.5minute"), "-1.5", "minute"),
                 () -> assertAmount(XiniQuantity.of(length, 10, "inch"), "10", "inch"),
@@ -113,13 +121,17 @@ class XiniQuantityTest {
     }
 
     @Test
-    @DisplayName("a written unit that cannot hold the count as a finite decimal yields to the unit of the text")
+    @DisplayName("the smallest written unit that holds the count as a finite decimal wins, else the unit of the text")
     void amountFallsBackWhenTheDecimalDoesNotEnd() {
         final XiniType thirds = XiniType.quantity("Thirds", XiniType.LONG,
                 List.of(XiniUnit.of("p", 1), XiniUnit.of("q", 3), XiniUnit.of("r", 10)));
         assertAll(
-                () -> assertAmount(XiniQuantity.parse(thirds, "1r1q"), "13", "p"),
-                () -> assertAmount(XiniQuantity.parse(thirds, "1r2p"), "12", "p"));
+                () -> assertAmount(XiniQuantity.parse(thirds, "1r1q"), "1.3", "r"),
+                () -> assertAmount(XiniQuantity.parse(thirds, "1r2p"), "12", "p"),
+                () -> assertAmount(XiniQuantity.parse(thirds, "1q"), "1", "q"),
+                () -> assertAmount(XiniQuantity.parse(thirds, "1q").withCount(4), "4", "p"),
+                () -> assertThat(XiniQuantity.parse(thirds, "1r1q").text()).isEqualTo("1r1q"),
+                () -> assertThat(XiniQuantity.parse(thirds, "1q").withCount(4).text()).isEqualTo("4p"));
     }
 
     @Test
@@ -136,8 +148,8 @@ class XiniQuantityTest {
     private static void assertAmount(@NotNull final XiniQuantity quantity, @NotNull final String amount,
                                      @NotNull final String unit) {
         assertAll(
-                () -> assertThat(quantity.amount().toPlainString()).isEqualTo(amount),
-                () -> assertThat(quantity.amountUnit().name()).isEqualTo(unit));
+                () -> assertThat(quantity.amount().value().toPlainString()).isEqualTo(amount),
+                () -> assertThat(quantity.amount().unit()).isEqualTo(unit));
     }
 
     @Test
@@ -149,8 +161,41 @@ class XiniQuantityTest {
                 () -> assertThat(printed("1000MB")).isEqualTo("1000MB"),
                 () -> assertThat(printed("0KB")).isEqualTo("0KB"),
                 () -> assertThat(printed("0KiB")).isEqualTo("0KiB"),
-                () -> assertThat(printed("1.5KiB")).isEqualTo("1536B"),
-                () -> assertThat(LiteralClassifier.print(XiniValue.ofSize(1_024))).isEqualTo("1KiB"));
+                () -> assertThat(printed("1.5KiB")).isEqualTo("1.5KiB"),
+                () -> assertThat(printed("1.50MB")).isEqualTo("1.5MB"),
+                () -> assertThat(LiteralClassifier.print(XiniValue.ofSize(1_024))).isEqualTo("1KiB"),
+                () -> assertThat(LiteralClassifier.print(XiniValue.ofSize(2_000))).isEqualTo("2kB"));
+    }
+
+    @Test
+    @DisplayName("a size gives its amount in the written unit, or in the unit its text prints")
+    void sizeAmounts() {
+        assertAll(
+                () -> assertSizeAmount(sized("10MB"), "10", "MB"),
+                () -> assertSizeAmount(sized("1.5KiB"), "1.5", "KiB"),
+                () -> assertSizeAmount(sized("1.50MB"), "1.5", "MB"),
+                () -> assertSizeAmount(sized("0B"), "0", "B"),
+                () -> assertSizeAmount(XiniValue.ofSize(2_000), "2", "kB"),
+                () -> assertSizeAmount(XiniValue.ofSize(1_536), "1536", "B"),
+                () -> assertSizeAmount(XiniValue.ofSize(Long.MAX_VALUE), "9223372036854775807", "B"));
+    }
+
+    /**
+     * Classifies a size literal.
+     */
+    @NotNull
+    private static XiniValue.Size sized(@NotNull final String literal) {
+        return (XiniValue.Size) LiteralClassifier.classify(literal).value();
+    }
+
+    /**
+     * Asserts the plain amount and the unit name of a size.
+     */
+    private static void assertSizeAmount(@NotNull final XiniValue.Size size, @NotNull final String amount,
+                                         @NotNull final String unit) {
+        assertAll(
+                () -> assertThat(size.amount().value().toPlainString()).isEqualTo(amount),
+                () -> assertThat(size.amount().unit()).isEqualTo(unit));
     }
 
     /**
