@@ -204,6 +204,27 @@ public final class ClasspathSource implements RawSource {
     }
 
     /**
+     * Reports whether this member has the file an identity names.
+     *
+     * <p>Two loaders can share one prefix, so the prefix alone does not say which of them a file came from. Only the
+     * member whose loader has the file holds it; the identity of a file no loader of the chain has, such as one a host
+     * resolver hands out, is held by no class-path member.
+     *
+     * @param resource the identity to classify
+     * @return {@code true} for an identity below the prefix whose file this member's loader has
+     * @throws NullPointerException if {@code resource} is {@code null}
+     * @since 0.2.0
+     */
+    @Override
+    public boolean holds(@NotNull final ResourceId resource) {
+        if (!this.owns(resource)) {
+            return false;
+        }
+        final String path = this.pathBelowRoot(resource);
+        return isValidPath(path) && this.exists(path);
+    }
+
+    /**
      * Resolves a lexical request below this member's root.
      *
      * @param request the request spelling

@@ -68,7 +68,7 @@ class XiniAuditTest {
     @DisplayName("every include is a row whose code is that of its diagnostic; a refused request is a failed row")
     void classifiesIncludes() {
         final XiniMemoryFiles files = XiniMemoryFiles.of(Map.of(
-                "b.xini", "#xini 1\n#include 'root.xini'\n#include 'c.xini'\n",
+                "b.xini", "#xini 1\n#include 'b.xini'\n#include 'c.xini'\n",
                 "c.xini", "#xini 1\nc = 1\n"));
         final XiniAudit audit = Xini.loader().files(files).audit(XiniSource.text("root.xini", """
                 #xini 1
@@ -89,7 +89,7 @@ class XiniAuditTest {
                         .contains(tuple("none.xini", true, Outcome.MISSING_OPTIONAL, null),
                                 tuple("none.xini", false, Outcome.MISSING, "XINI1403"),
                                 tuple("b.xini", false, Outcome.ENTERED, null),
-                                tuple("root.xini", false, Outcome.CYCLE, "XINI1406"),
+                                tuple("b.xini", false, Outcome.CYCLE, "XINI1406"),
                                 tuple("nul .txt", false, Outcome.FAILED, "XINI1401"),
                                 tuple("xini:std", false, Outcome.FAILED, "XINI1417"))
                         .hasSize(8),

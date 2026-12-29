@@ -22,6 +22,7 @@ import de.splatgames.aether.nodes.source.resource.ResourceResolver;
 import de.splatgames.aether.nodes.source.resource.ResourceResolvers;
 import de.splatgames.aether.xini.Xini;
 import de.splatgames.aether.xini.XiniConfig;
+import de.splatgames.aether.xini.XiniDiagnostic;
 import de.splatgames.aether.xini.edit.XiniEditResult;
 import de.splatgames.aether.xini.load.XiniLoadResult;
 import de.splatgames.aether.xini.load.XiniLoader;
@@ -70,17 +71,16 @@ class XiniHostOptionsTest {
     private static final String ROOT = "#xini 1\n#include 'resource-root.xini'\n#include 'host-only.xini'\n";
 
     @Test
-    @DisplayName("a host resolver answers after the class-path resources and its keys are never written")
-    void hostResolverAnswersAfterResourcesAndItsKeysAreNeverWritten() {
+    @DisplayName("a text root takes its includes from the one host resolver and its keys are never written")
+    void textRootTakesItsIncludesFromTheOneHostResolver() {
         final XiniConfig config = Xini.loader()
-                .resources(Xini.class)
                 .host(XiniHostOptions.none().resolver(hostFiles()))
                 .load(root());
 
         final XiniEditResult refused = config.trySet("hostKey", 2);
         final XiniWriteException failure = assertThrows(XiniWriteException.class, refused::orThrow);
         assertAll(
-                () -> assertThat(config.getString("origin")).isEqualTo("classpath"),
+                () -> assertThat(config.getString("origin")).isEqualTo("host"),
                 () -> assertThat(config.getInt("hostKey")).isEqualTo(1),
                 () -> assertThat(refused.changed()).isFalse(),
                 () -> assertThat(failure.reason()).isEqualTo(XiniWritability.SOURCE_IS_RESOURCE),
@@ -88,17 +88,35 @@ class XiniHostOptionsTest {
     }
 
     @Test
-    @DisplayName("several host resolvers are asked in call order")
-    void hostResolversAreAskedInCallOrder() {
-        final ResourceResolver first = ResourceResolvers.inMemory(Map.of("/host-only.xini", "hostKey = 7\n"));
-        final XiniConfig config = Xini.loader()
+    @DisplayName("a text root is refused when the class path and a host resolver could both answer its includes")
+    void textRootWithClassPathAndHostIsRefused() {
+        final XiniLoadResult result = Xini.loader()
                 .resources(Xini.class)
-                .host(XiniHostOptions.none().resolver(first).resolver(hostFiles()))
-                .load(root());
+                .host(XiniHostOptions.none().resolver(hostFiles()))
+                .tryLoad(root());
 
-        assertAll(
-                () -> assertThat(config.getInt("hostKey")).isEqualTo(7),
-                () -> assertThat(config.getString("origin")).isEqualTo("classpath"));
+        assertThat(result.diagnostics()).extracting(XiniDiagnostic::code).containsOnly("XINI1423");
+    }
+
+    @Test
+    @DisplayName("a text root is refused when two host resolvers could answer its includes")
+    void textRootWithTwoHostResolversIsRefused() {
+        final ResourceResolver first = ResourceResolvers.inMemory(Map.of("/host-only.xini", "hostKey = 7\n"));
+        final XiniLoadResult result = Xini.loader()
+                .host(XiniHostOptions.none().resolver(first).resolver(hostFiles()))
+                .tryLoad(root());
+
+        assertThat(result.diagnostics()).extracting(XiniDiagnostic::code).containsOnly("XINI1423");
+    }
+
+    @Test
+    @DisplayName("a memory root never takes a missing include from a host resolver")
+    void memoryRootDoesNotReachTheHost() {
+        final XiniLoadResult result = Xini.loader()
+                .host(XiniHostOptions.none().resolver(hostFiles()))
+                .tryLoad(XiniSource.memory(XiniMemoryFiles.of(Map.of("app.xini", ROOT)), "app.xini"));
+
+        assertThat(result.diagnostics()).extracting(XiniDiagnostic::code).containsExactly("XINI1403", "XINI1403");
     }
 
     @Test
@@ -345,12 +363,12 @@ class XiniHostOptionsTest {
     }
 
     /**
-     * Returns the in-memory root that includes both files.
+     * Returns the text root that includes both files; text has no place of its own, so its one include member answers.
      *
      * @return a new source
      */
     @NotNull
     private static XiniSource root() {
-        return XiniSource.memory(XiniMemoryFiles.of(Map.of("app.xini", ROOT)), "app.xini");
+        return XiniSource.text("app.xini", ROOT);
     }
 }

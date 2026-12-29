@@ -30,8 +30,8 @@
  * <li>{@link de.splatgames.aether.xini.examples.scenario.MutationScenario}: live changes, a read-only and a volatile
  * key, and a save.</li>
  * <li>{@link de.splatgames.aether.xini.examples.scenario.SymbolsScenario}: preprocessor symbols from the host.</li>
- * <li>{@link de.splatgames.aether.xini.examples.scenario.IncludesScenario}: includes inside a root jail and a
- * class-path resource.</li>
+ * <li>{@link de.splatgames.aether.xini.examples.scenario.IncludesScenario}: includes inside a root jail and a save
+ * into the included file.</li>
  * <li>{@link de.splatgames.aether.xini.examples.scenario.GameplayScenario}: a quantity type with units of its own,
  * a registered record and a save.</li>
  * <li>{@link de.splatgames.aether.xini.examples.scenario.ModesScenario}: a computed value under the three script modes

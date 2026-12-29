@@ -79,7 +79,9 @@ public final class LoadSession implements ResourceResolver {
      * @throws NullPointerException if {@code wrapped} is {@code null}
      */
     public LoadSession(@NotNull final ResourceResolver wrapped, final boolean drives) {
-        this.wrapped = Objects.requireNonNull(wrapped, "wrapped");
+        Objects.requireNonNull(wrapped, "wrapped");
+        // every load remembers on its own which member each file came from
+        this.wrapped = wrapped instanceof final ChainResolver chain ? new ChainResolver(chain.members()) : wrapped;
         this.drives = drives;
     }
 

@@ -65,14 +65,14 @@ class ScenarioHygieneTest {
             "symbols/app.xini",
             "includes/app.xini",
             "includes/conf.d/database.xini",
+            "includes/defaults.xini",
             "gameplay/game.xini",
             "modes/config/pool.xini",
             "plugins/server.xini",
             "plugins/chat/plugin.xini",
             "plugins/metrics/plugin.xini",
             "functions/retry.xini",
-            "writes/config/retry.xini",
-            "defaults.xini");
+            "writes/config/retry.xini");
 
     /**
      * An absolute path after a separator or at the start of a line: a Unix root followed by a name or a hidden name,

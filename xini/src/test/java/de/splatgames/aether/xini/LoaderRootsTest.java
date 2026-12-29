@@ -144,11 +144,11 @@ class LoaderRootsTest {
     }
 
     @Test
-    void diskMemberPrecedesTheConfiguredClassPathMember() throws IOException {
+    void diskIncludeIsNeverAnsweredByTheConfiguredClassPathMember() throws IOException {
         final Path root = Files.writeString(this.tempDir.resolve("root.xini"),
                 "#include 'resource-root.xini'\n", StandardCharsets.UTF_8);
         final XiniLoader loader = Xini.loader().resources(LoaderRootsTest.class).build();
-        assertThat(loader.load(root).getString("origin")).isEqualTo("classpath");
+        assertThat(loader.tryLoad(root).codes()).contains("XINI1403");
         Files.writeString(this.tempDir.resolve("resource-root.xini"), "origin = disk\n", StandardCharsets.UTF_8);
         assertThat(loader.load(root).getString("origin")).isEqualTo("disk");
     }

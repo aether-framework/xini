@@ -598,6 +598,20 @@ change what is marked experimental; each such change is listed here with the ste
   result of `tryBind`. `BindOptions.defaults().isStrict()` is now `true`. A record codec from `XiniCodecs.recordOf`
   follows the unknown-key option of the bind it runs in, and `get` or `find` with a record class, which take no
   options, report unknown keys as errors too. `BindOptions.toString()` names the enum option.
+- A relative `#include` is resolved only where the including file lives: a file on disk takes its includes from the
+  disk, a file of a memory set from that set, a class-path file through its own class loader below its own prefix.
+  0.1.x asked every other member of the loader in turn, so a deleted or misspelled local file was silently replaced
+  by a class-path or memory file of the same name, and `#include?` no longer skipped it. A missing include is now
+  `XINI1403` naming the path, and `#include?` skips it. Each file is read from the member that resolved it.
+- Text loaded through `XiniSource.text`, `bytes` or `stream` has no place of its own. Its relative includes resolve
+  only when the loader has exactly one place for them: one memory set, one class-path member or one host resolver;
+  the disk never answers them. With several, each of its includes, `#include?` as well, is the new error `XINI1423`.
+  A host whose files took defaults from several members loads the root from the member it belongs to, with
+  `XiniSource.file`, `resource` or `memory`, or supplies one host resolver that implements the search it wants.
+  `XiniResolvers.standalone` creates such a text member for a hand-built chain.
+- Host resolvers answer the includes of the files that no memory set, class-path member or disk root of the loader
+  has, whatever the scheme of their identities. Two members that supply a file of the same identity in one load are
+  `XINI1423` rather than one silently standing in for the other. Absolute includes and `xini:` modules are unchanged.
 - A missing input ends every command with status 3, where `check` and `export` ended with 2. A directory without a file
   to format ends `format` with status 2, as it already ended `check`.
 - A quantity or size is shown in the unit it was written or created with while that unit divides the count:

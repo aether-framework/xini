@@ -204,6 +204,7 @@ stable public enum de.splatgames.aether.xini.model.diagnostic.XiniIncludeCodes i
     constant MALFORMED_LIBRARY_REQUEST
     constant LIBRARY_INTEGRITY
     constant ALWAYS_LOADED_INCLUDE
+    constant INCLUDE_AMBIGUOUS
     public method lint(): @Nullable de.splatgames.aether.nodes.diagnostic.code.LintInfo
     public method space(): de.splatgames.aether.nodes.diagnostic.code.CodeSpace
     public method spec(): de.splatgames.aether.nodes.diagnostic.code.CodeSpec
@@ -693,6 +694,7 @@ experimental public enum de.splatgames.aether.xini.model.load.IncludeEdgeInfo$Fa
     constant UNKNOWN_LIBRARY_MODULE
     constant MALFORMED_LIBRARY_REQUEST
     constant UNKNOWN_PREFIX
+    constant AMBIGUOUS
     public static method isPrefixed(java.lang.String): boolean @ApiStatus.Internal
     public static method ofPrefixed(java.lang.String): @Nullable IncludeEdgeInfo$Failure @ApiStatus.Internal
     public static method valueOf(java.lang.String): IncludeEdgeInfo$Failure
@@ -856,6 +858,7 @@ experimental public final class de.splatgames.aether.xini.model.load.XiniResolve
     public static method read(de.splatgames.aether.nodes.source.resource.ResourceSnapshot, de.splatgames.aether.nodes.source.ResourceId): de.splatgames.aether.xini.model.source.FileRead
     public static method read(de.splatgames.aether.nodes.source.resource.ResourceSnapshot, de.splatgames.aether.nodes.source.ResourceId, de.splatgames.aether.nodes.control.Cancellation): de.splatgames.aether.xini.model.source.FileRead
     public static method snapshot(de.splatgames.aether.nodes.source.resource.ResourceResolver): de.splatgames.aether.nodes.source.resource.ResourceSnapshot
+    public static method standalone(java.lang.String, byte[], de.splatgames.aether.nodes.source.load.SourceLoader): de.splatgames.aether.nodes.source.resource.ResourceResolver
 
 experimental public final class de.splatgames.aether.xini.model.load.XiniSourceGraph @ApiStatus.Experimental
     public method documents(): java.util.List<XiniDocument>

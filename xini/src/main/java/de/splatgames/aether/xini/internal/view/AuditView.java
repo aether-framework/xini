@@ -260,6 +260,7 @@ public final class AuditView implements XiniAudit {
             case RESERVED_SCHEME -> XiniIncludeCodes.RESERVED_SCHEME;
             case NOT_FOUND -> XiniIncludeCodes.INCLUDE_NOT_FOUND;
             case DENIED -> XiniIncludeCodes.INCLUDE_OUTSIDE_ROOTS;
+            case AMBIGUOUS -> XiniIncludeCodes.INCLUDE_AMBIGUOUS;
             case UNREADABLE -> XiniIncludeCodes.FILE_UNREADABLE;
             case MALFORMED -> XiniSyntaxCodes.MALFORMED_INPUT;
             case FILE_TOO_LARGE -> XiniIncludeCodes.FILE_TOO_LARGE;
