@@ -596,6 +596,13 @@ change what is marked experimental; each such change is listed here with the ste
 
 ### 🔄 Changed
 
+- Every public enum of the API states in its documentation whether it is open or closed. All of them are open,
+  so a later minor version may add constants: `XiniScriptDeniedException.Reason`, `UnknownKeys`, `XiniAudit.Outcome`
+  and `XiniAudit.Kind`, `XiniSaveResult.Status`, `WriteOutcome.Status` and `WriteOutcome.Failure`,
+  `XiniSaveOptions.Conflict`, `IncludeEdgeInfo.Failure`, `ScriptMode`, `XiniValueKind`, `XiniLevel`, `XiniProfile`,
+  the options of `XiniExport` and `XiniSaveOptions`, the code enums of each module and the rest. A `switch` over one
+  of them keeps a `default` branch. Earlier documentation called several of them frozen. `XiniDiagnostic.Severity` is
+  the one closed enum: its constants are the complete set, and adding one is a major change.
 - A `#feature` line naming a feature that has become stable or deprecated is the warning `XINI0227` instead of an
   error, for the running release line and for every older one, whatever its stage word. A configuration file written
   while the feature was unfinished keeps loading after the library is upgraded. The message says whether the feature

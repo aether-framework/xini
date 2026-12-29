@@ -214,6 +214,9 @@ public final class ScriptForms {
     /**
      * Names the shape of a script in a section.
      *
+     * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+     * {@code default} branch.
+     *
      * @author Erik Pförtner
      * @since 0.1.0
      */

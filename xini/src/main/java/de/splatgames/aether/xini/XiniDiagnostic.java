@@ -173,8 +173,9 @@ public interface XiniDiagnostic {
     /**
      * Classifies a facade diagnostic without exposing framework types.
      *
-     * <p>The declaration order and constant set are frozen. Framework informational and hint diagnostics both map to
-     * {@link #NOTE}.
+     * <p>Framework informational and hint diagnostics both map to {@link #NOTE}.
+     *
+     * <p>This enum is closed: its constants are the complete set, and adding one is a major change.
      *
      * @author Erik Pförtner
      * @since 0.1.0

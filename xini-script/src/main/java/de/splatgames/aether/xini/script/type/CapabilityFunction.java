@@ -31,6 +31,9 @@ import java.util.Objects;
  * <p>A script calls them through a module name, as in {@code clock::now()}. The file declares the capability with an
  * {@code extern} item and the host grants it; without both no function of the capability can run.
  *
+ * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+ * {@code default} branch.
+ *
  * <h2>Thread safety</h2>
  * Constants are immutable and thread-safe.
  *

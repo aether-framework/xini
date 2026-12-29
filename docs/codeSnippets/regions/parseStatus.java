@@ -5,4 +5,5 @@ return switch (parse.status()) {
     case EMPTY -> "empty";
     case INCOMPLETE -> "continue";
     case INVALID -> "reject";
+    default -> "unknown";
 };

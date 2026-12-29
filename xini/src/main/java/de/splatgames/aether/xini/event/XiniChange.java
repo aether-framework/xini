@@ -62,7 +62,8 @@ public interface XiniChange {
     /**
      * Names the operation that published a change.
      *
-     * <p>Constants may be added in later versions. A {@code switch} over a cause keeps a {@code default} branch.
+     * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+     * {@code default} branch.
      *
      * @author Erik Pförtner
      * @since 0.1.0

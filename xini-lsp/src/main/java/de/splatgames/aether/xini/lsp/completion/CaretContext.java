@@ -68,6 +68,9 @@ sealed interface CaretContext {
     /**
      * Arguments of directives that have a fixed set of words.
      *
+     * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+     * {@code default} branch.
+     *
      * @author Erik Pförtner
      * @since 0.2.0
      */

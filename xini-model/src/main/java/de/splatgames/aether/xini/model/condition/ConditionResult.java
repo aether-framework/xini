@@ -246,6 +246,9 @@ public final class ConditionResult {
     /**
      * Classifies a branch after structural checking and conditional evaluation.
      *
+     * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+     * {@code default} branch.
+     *
      * @author Erik Pförtner
      * @since 0.1.0
      */

@@ -30,6 +30,9 @@ import org.jetbrains.annotations.NotNull;
  * configuration value. A merging save reports {@link #CHANGE_DROPPED} as an error, because it then writes nothing.
  * A save raises {@link #KEEPS_CHANGING} as well.
  *
+ * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+ * {@code default} branch.
+ *
  * @author Erik Pförtner
  * @since 0.1.0
  * @see XiniCodeSpace

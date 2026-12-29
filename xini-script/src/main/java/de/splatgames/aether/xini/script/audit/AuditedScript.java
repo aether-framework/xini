@@ -165,6 +165,9 @@ public record AuditedScript(@NotNull ResourceId file,
     /**
      * Classifies a script site.
      *
+     * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+     * {@code default} branch.
+     *
      * @author Erik Pförtner
      * @since 0.1.0
      */

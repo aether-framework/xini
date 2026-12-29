@@ -24,6 +24,9 @@ import org.jetbrains.annotations.Contract;
  * <p>The verdict separates persistent source limitations from language and policy restrictions. Enum constants are
  * immutable and thread-safe.
  *
+ * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+ * {@code default} branch.
+ *
  * @author Erik Pförtner
  * @since 0.1.0
  */

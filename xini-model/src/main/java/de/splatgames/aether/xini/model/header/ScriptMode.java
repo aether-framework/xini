@@ -26,8 +26,10 @@ import java.util.Objects;
  * Selects how a file exposes and executes the script forms it defines.
  *
  * <p>The declaration order is the strictness order {@link #DENY} before {@link #TEXT} before {@link #ALLOW}. A file
- * requests a mode and its host grants a ceiling; the stricter mode applies. Callers that switch over the constants keep
- * a {@code default} branch so a later minor release can add a mode.
+ * requests a mode and its host grants a ceiling; the stricter mode applies.
+ *
+ * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+ * {@code default} branch.
  *
  * <h2>Usage</h2>
  * <!-- @formatter:off -->

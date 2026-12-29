@@ -25,6 +25,9 @@ import org.jetbrains.annotations.NotNull;
  * <p>{@link #NOT} is the logical negation on {@code boolean} and the bitwise complement on integers; the type of the
  * operand tells which one a back end runs.
  *
+ * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+ * {@code default} branch.
+ *
  * @author Erik Pförtner
  * @since 0.1.0
  * @see BinaryOperator

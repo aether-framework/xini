@@ -41,6 +41,9 @@ import java.util.Objects;
  * {@link #ALREADY_XINI} to {@link #MIGRATION_MISMATCH}. A file named in a message is shown relative to the working
  * directory, with control and format characters replaced.
  *
+ * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+ * {@code default} branch.
+ *
  * <h2>Thread safety</h2>
  * Enum constants and declaration metadata are immutable and thread-safe.
  *

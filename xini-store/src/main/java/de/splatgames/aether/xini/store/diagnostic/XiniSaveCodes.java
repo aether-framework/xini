@@ -29,6 +29,9 @@ import org.jetbrains.annotations.NotNull;
  * <p>Identifiers, default severities, summaries and templates are stable API. None of the declarations is a
  * configurable lint. Each constant is immutable and thread-safe, and {@link #toString()} returns the wire identifier.
  *
+ * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+ * {@code default} branch.
+ *
  * <h2>Explanation lookup</h2>
  * <!-- @formatter:off -->
  * {@snippet lang=java id=explainSaveCode :

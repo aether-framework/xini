@@ -55,6 +55,9 @@ public final class InferredValue {
     /**
      * Names the parsed source form independently of inference success.
      *
+     * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+     * {@code default} branch.
+     *
      * @author Erik Pförtner
      * @since 0.1.0
      */
@@ -96,6 +99,9 @@ public final class InferredValue {
 
     /**
      * Names the terminal result category.
+     *
+     * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+     * {@code default} branch.
      *
      * @author Erik Pförtner
      * @since 0.1.0

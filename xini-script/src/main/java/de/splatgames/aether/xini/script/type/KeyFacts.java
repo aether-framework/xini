@@ -95,6 +95,9 @@ public record KeyFacts(@NotNull ResourceId file, @NotNull Form form, @NotNull Ch
     /**
      * Classifies a definition.
      *
+     * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+     * {@code default} branch.
+     *
      * @author Erik Pförtner
      * @since 0.1.0
      */

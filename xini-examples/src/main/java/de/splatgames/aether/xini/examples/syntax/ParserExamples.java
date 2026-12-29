@@ -87,6 +87,7 @@ public final class ParserExamples {
             case EMPTY -> "empty";
             case INCOMPLETE -> "continue";
             case INVALID -> "reject";
+            default -> "unknown";
         };
         // @end
         // @formatter:on

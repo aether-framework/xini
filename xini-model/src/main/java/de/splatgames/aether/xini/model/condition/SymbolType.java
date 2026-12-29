@@ -26,6 +26,9 @@ import org.jetbrains.annotations.NotNull;
  * <p>The three kinds are closed for language version 1. Keywords are lower-case spellings used in diagnostics. Enum
  * values are immutable and thread-safe.
  *
+ * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+ * {@code default} branch.
+ *
  * @author Erik Pförtner
  * @since 0.1.0
  * @see SymbolValue
