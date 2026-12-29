@@ -241,9 +241,8 @@ public final class ScriptItems {
      * @throws IllegalArgumentException if an item is in the wrong list or the combined size is too large
      * @since 0.2.0
      */
-    @ApiStatus.Internal
     @NotNull
-    public static ScriptItems collected(@NotNull final ResourceId file,
+    static ScriptItems collected(@NotNull final ResourceId file,
                                         @NotNull final List<Declaration> declarations,
                                         @NotNull final List<ImplBlock> impls, @NotNull final List<UseItem> uses,
                                         @NotNull final List<Declaration> capabilities,

@@ -32,6 +32,7 @@ import de.splatgames.aether.xini.script.name.ScriptScopes;
 import de.splatgames.aether.xini.script.name.UseSite;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
+import de.splatgames.aether.xini.script.name.internal.NameAccess;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.ExternDeclarations;
 import de.splatgames.aether.xini.script.type.PreludeNames;
@@ -292,8 +293,7 @@ public final class CheckEnvironment {
      * @since 0.2.0
      */
     @NotNull
-    @ApiStatus.Internal
-    public CheckEnvironment withWholeStarts() {
+    CheckEnvironment withWholeStarts() {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
                 this.diagnostics, this.budget, this.configuration, this.masked, true, this.externs,
                 this.quantities, this.minor, this.modules, this.allowances, this.caret, this.useSite);
@@ -381,8 +381,7 @@ public final class CheckEnvironment {
      * @since 0.2.0
      */
     @NotNull
-    @ApiStatus.Internal
-    public CheckEnvironment withCaret(@NotNull final CaretRecorder recorder) {
+    CheckEnvironment withCaret(@NotNull final CaretRecorder recorder) {
         return new CheckEnvironment(this.file, this.scopes, this.types, this.symbols, this.annotations,
                 this.diagnostics, this.budget, this.configuration, this.masked, this.wholeStarts,
                 this.externs, this.quantities,
@@ -628,7 +627,7 @@ public final class CheckEnvironment {
             }
             final List<XiniSymbol.Item> items = new ArrayList<>();
             for (final XiniSymbol symbol : this.scopes.exports(module.getValue())) {
-                if (looked++ >= ScriptScopes.MAX_SUGGESTION_CANDIDATES) {
+                if (looked++ >= NameAccess.SUGGESTION_CANDIDATES) {
                     return null;
                 }
                 if (symbol instanceof final XiniSymbol.Item item && item.kind() == ItemKind.QUANTITY) {

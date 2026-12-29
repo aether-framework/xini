@@ -25,6 +25,7 @@ import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.ScriptModuleNames;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
+import de.splatgames.aether.xini.script.name.internal.NameAccess;
 import de.splatgames.aether.xini.script.type.CapabilityFunction;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.ExternDeclarations;
@@ -215,8 +216,8 @@ final class ExternTyping {
             if (!declared.isRejected(name)) {
                 final String near = this.reports.showsHelp()
                         && resolution instanceof Resolution.NotFound<XiniSymbol>
-                        ? NearNames.closest(name, this.environment.scopes()
-                        .spelledLike(this.environment.file(), XiniNamespace.EXTERN, name).stream()
+                        ? NearNames.closest(name, NameAccess.spelledLike(this.environment.scopes(),
+                        this.environment.file(), XiniNamespace.EXTERN, name).stream()
                         .map(symbol -> symbol.name().text()).toList()) : null;
                 this.reports.hostFunctionNotDeclared(calleeSpan, name,
                         near == null ? null : NearNames.question(HOST + "::" + near));

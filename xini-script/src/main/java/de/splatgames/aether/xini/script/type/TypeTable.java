@@ -17,21 +17,25 @@
 package de.splatgames.aether.xini.script.type;
 
 import de.splatgames.aether.nodes.source.ResourceId;
+import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
 import de.splatgames.aether.xini.model.type.TypeResolver;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
+import de.splatgames.aether.xini.script.type.internal.TypeAccess;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Stores lowered types and signatures for the script declarations of one load.
@@ -49,6 +53,10 @@ import java.util.Objects;
  */
 @ApiStatus.Experimental
 public final class TypeTable implements TypeMembers {
+
+    static {
+        TypeAccess.register(new Calls());
+    }
     /**
      * Empty table singleton.
      */
@@ -156,8 +164,10 @@ public final class TypeTable implements TypeMembers {
      * @param resolvers derived model resolvers by file
      * @return immutable type table
      * @throws NullPointerException if a map, key, value, or nested list element is {@code null}
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     @NotNull
     public static TypeTable create(@NotNull final Map<XiniSymbol.Item, StructType> structs,
                                    @NotNull final Map<XiniSymbol.Item, EnumType> enums,
@@ -184,8 +194,10 @@ public final class TypeTable implements TypeMembers {
      * @param quantities unit declarations by quantity item
      * @return immutable table
      * @throws NullPointerException if a map, key or value is {@code null}
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     @NotNull
     public static TypeTable create(@NotNull final Map<XiniSymbol.Item, StructType> structs,
                                    @NotNull final Map<XiniSymbol.Item, EnumType> enums,
@@ -651,6 +663,53 @@ public final class TypeTable implements TypeMembers {
             if (!ScriptIdentifiers.isNormalized(name)) {
                 throw new IllegalArgumentException("name must be NFC");
             }
+        }
+    }
+
+    /**
+     * Gives the script implementation the members of this package that the public API does not show.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    @SuppressWarnings("removal")
+    private static final class Calls implements TypeAccess.Calls {
+
+        /**
+         * Creates the implementation that {@link TypeAccess} holds.
+         */
+        Calls() {
+        }
+
+        @Override
+        @NotNull
+        public TypeTable table(@NotNull final Map<XiniSymbol.Item, TypeTable.StructType> structs,
+                @NotNull final Map<XiniSymbol.Item, TypeTable.EnumType> enums,
+                @NotNull final Map<XiniSymbol.Item, CheckType> aliases,
+                @NotNull final Map<XiniSymbol.Item, CheckType> constants,
+                @NotNull final Map<XiniSymbol.Item, FunctionSignature> signatures,
+                @NotNull final Map<XiniSymbol.Item, List<TypeTable.MethodType>> methods,
+                @NotNull final Map<ResourceId, List<XiniSymbol.Item>> fileTypes,
+                @NotNull final Map<ResourceId, TypeResolver> resolvers,
+                @NotNull final Map<XiniSymbol.Item, QuantityDeclaration> quantities) {
+            return TypeTable.create(structs, enums, aliases, constants, signatures, methods, fileTypes, resolvers,
+                quantities);
+        }
+
+        @Override
+        @NotNull
+        public ExternBindings bindings(@NotNull final Collection<ExternBindings.Function> functions,
+                @NotNull final Set<ResourceId> clocks, @NotNull final Set<ResourceId> randoms,
+                @NotNull final Map<ResourceId, ? extends Collection<String>> variables) {
+            return ExternBindings.create(functions, clocks, randoms, variables);
+        }
+
+        @Override
+        @NotNull
+        public ExternDeclarations declarations(@NotNull final Set<String> volatileFunctions,
+                @NotNull final Set<String> rejectedFunctions, @Nullable final Span clock, @Nullable final Span random,
+                @NotNull final List<ExternDeclarations.Variable> variables) {
+            return ExternDeclarations.create(volatileFunctions, rejectedFunctions, clock, random, variables);
         }
     }
 }

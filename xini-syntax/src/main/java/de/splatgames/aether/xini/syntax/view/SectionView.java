@@ -75,10 +75,21 @@ public record SectionView(@NotNull SyntaxNode syntax) implements AstView {
 
     /**
      * Describes ordinary section nodes for file accessors.
+     *
+     * <p>{@code ConditionalBranchView} keeps its own copy of this one-line type, since it lies in another package.
+     */
+    @NotNull
+    static final ViewType<SectionView> SECTION_TYPE = ViewType.of(XiniKind.SECTION.kind(), SectionView::new);
+
+    /**
+     * Describes ordinary section nodes for file accessors.
+     *
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     @NotNull
-    public static final ViewType<SectionView> NAMED_TYPE = ViewType.of(XiniKind.SECTION.kind(), SectionView::new);
+    public static final ViewType<SectionView> NAMED_TYPE = SECTION_TYPE;
 
     /**
      * Validates that the wrapped node is one of the two section forms.

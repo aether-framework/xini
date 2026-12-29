@@ -17,14 +17,18 @@
 package de.splatgames.aether.xini.model.entry;
 
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.xini.model.XiniOrigin;
 import de.splatgames.aether.xini.model.condition.SymbolReference;
+import de.splatgames.aether.xini.model.internal.access.EntryAccess;
 import de.splatgames.aether.xini.model.internal.entry.ModelReports;
 import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.modifier.ModifierSet;
 import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.query.FileKey;
+import de.splatgames.aether.xini.model.type.QuantityDeclaration;
 import de.splatgames.aether.xini.model.type.TypeRef;
+import de.splatgames.aether.xini.model.type.XiniType;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
@@ -55,6 +59,10 @@ import java.util.Set;
  */
 @ApiStatus.Experimental
 public final class FileEntries {
+
+    static {
+        EntryAccess.register(new Calls());
+    }
 
     /**
      * Queried file.
@@ -149,8 +157,10 @@ public final class FileEntries {
      * @param termination the reason that entries are absent, when any
      * @throws NullPointerException if an argument, declaration or termination is {@code null}
      * @throws IllegalArgumentException if declaration ordinals are not strictly ascending or steps are negative
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     public FileEntries(@NotNull final FileKey file, @NotNull final List<Declaration> declarations,
                 @Range(from = 0, to = Long.MAX_VALUE) final long steps, @NotNull final WalkTermination termination) {
         this(file, declarations, List.of(), List.of(), new BitSet(), steps, termination, List.of(), true,
@@ -167,8 +177,10 @@ public final class FileEntries {
      * @param termination the reason that entries are absent, when any
      * @throws NullPointerException if an argument, declaration, section or termination is {@code null}
      * @throws IllegalArgumentException if declaration ordinals are not strictly ascending or steps are negative
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     public FileEntries(@NotNull final FileKey file, @NotNull final List<Declaration> declarations,
                 @NotNull final List<SectionDeclaration> sections,
                 @Range(from = 0, to = Long.MAX_VALUE) final long steps, @NotNull final WalkTermination termination) {
@@ -189,8 +201,10 @@ public final class FileEntries {
      * @throws NullPointerException if an argument or list element is {@code null}
      * @throws IllegalArgumentException if declaration ordinals are not strictly ascending, steps are negative, or
      *                                  ranges are not ascending, disjoint, and non-adjacent
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     public FileEntries(@NotNull final FileKey file, @NotNull final List<Declaration> declarations,
                 @NotNull final List<SectionDeclaration> sections,
                 @Range(from = 0, to = Long.MAX_VALUE) final long steps, @NotNull final WalkTermination termination,
@@ -213,8 +227,10 @@ public final class FileEntries {
      * @throws IllegalArgumentException if declaration ordinals are not strictly ascending, an inactive or section
      *                                  ordinal differs from its index, a conditional bit is out of bounds, or steps are
      *                                  negative
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     public FileEntries(@NotNull final FileKey file, @NotNull final List<Declaration> declarations,
                 @NotNull final List<SectionDeclaration> sections, @NotNull final List<Declaration> inactive,
                 @NotNull final BitSet conditional, @Range(from = 0, to = Long.MAX_VALUE) final long steps,
@@ -241,8 +257,10 @@ public final class FileEntries {
      * @throws IllegalArgumentException if declaration ordinals are not strictly ascending, an inactive or section
      *                                  ordinal differs from its index, steps are negative, metadata is out of bounds,
      *                                  or ranges are not ascending, disjoint, and non-adjacent
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     public FileEntries(@NotNull final FileKey file, @NotNull final List<Declaration> declarations,
                 @NotNull final List<SectionDeclaration> sections, @NotNull final List<Declaration> inactive,
                 @NotNull final BitSet conditional, @Range(from = 0, to = Long.MAX_VALUE) final long steps,
@@ -539,7 +557,6 @@ public final class FileEntries {
      *
      * @return the immutable list of written keys
      */
-    @ApiStatus.Internal
     @NotNull
     @Unmodifiable
     public List<Declaration> writtenKeys() {
@@ -565,8 +582,10 @@ public final class FileEntries {
      * @param path normalized path to find
      * @return deferred composites in source order
      * @throws NullPointerException if {@code path} is {@code null}
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     @NotNull
     @Unmodifiable
     public List<DeferredComposite> deferredFind(@NotNull final XiniPath path) {
@@ -631,7 +650,6 @@ public final class FileEntries {
      *
      * @return immutable candidate path list in first-occurrence order
      */
-    @ApiStatus.Internal
     @NotNull
     @Unmodifiable
     public List<XiniPath> chainPaths() {
@@ -657,8 +675,10 @@ public final class FileEntries {
      * @param path normalized path to find
      * @return immutable occurrence list for declaration-chain processing
      * @throws NullPointerException if {@code path} is {@code null}
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     @NotNull
     @Unmodifiable
     public List<Declaration> chainFind(@NotNull final XiniPath path) {
@@ -695,8 +715,10 @@ public final class FileEntries {
      * its exhaustion. Other incomplete outcomes still charge the steps that the walk accepted.
      *
      * @return whether the load-step limit stopped the walk
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     public boolean stoppedByStepLimit() { return this.termination == WalkTermination.STEP_LIMIT; }
 
     /**
@@ -877,5 +899,109 @@ public final class FileEntries {
          * An invalid path was skipped while the walk continued.
          */
         SKIPPED_ENTRIES
+    }
+
+    /**
+     * Gives the model implementation the members of this package that the public API does not show.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    @SuppressWarnings("removal")
+    private static final class Calls implements EntryAccess.Calls {
+
+        /**
+         * Creates the implementation that {@link EntryAccess} holds.
+         */
+        Calls() {
+        }
+
+        @Override
+        @NotNull
+        public FileEntries entries(@NotNull final FileKey file, @NotNull final List<Declaration> declarations,
+                @NotNull final List<SectionDeclaration> sections, final long steps,
+                @NotNull final WalkTermination termination) {
+            return new FileEntries(file, declarations, sections, steps, termination);
+        }
+
+        @Override
+        @NotNull
+        public FileEntries entries(@NotNull final FileKey file, @NotNull final List<Declaration> declarations,
+                @NotNull final List<SectionDeclaration> sections, final long steps,
+                @NotNull final WalkTermination termination, @NotNull final List<Span> maskedRanges,
+                final boolean maskedRangesComplete) {
+            return new FileEntries(file, declarations, sections, steps, termination, maskedRanges,
+                    maskedRangesComplete);
+        }
+
+        @Override
+        @NotNull
+        public FileEntries entries(@NotNull final FileKey file, @NotNull final List<Declaration> declarations,
+                @NotNull final List<SectionDeclaration> sections, @NotNull final List<Declaration> inactive,
+                @NotNull final BitSet conditional, final long steps, @NotNull final WalkTermination termination,
+                @NotNull final List<Span> maskedRanges, final boolean maskedRangesComplete,
+                @NotNull final Map<Integer, SymbolReference> symbolReferences,
+                @NotNull final List<DeferredComposite> deferredComposites) {
+            return new FileEntries(file, declarations, sections, inactive, conditional, steps, termination,
+                    maskedRanges, maskedRangesComplete, symbolReferences, deferredComposites);
+        }
+
+        @Override
+        @NotNull
+        public List<Declaration> chainFind(@NotNull final FileEntries entries, @NotNull final XiniPath path) {
+            return entries.chainFind(path);
+        }
+
+        @Override
+        @NotNull
+        public List<DeferredComposite> deferredFind(@NotNull final FileEntries entries,
+                @NotNull final XiniPath path) {
+            return entries.deferredFind(path);
+        }
+
+        @Override
+        public boolean stoppedByStepLimit(@NotNull final FileEntries entries) {
+            return entries.stoppedByStepLimit();
+        }
+
+        @Override
+        @NotNull
+        public DeclaredType undeclared(@NotNull final XiniPath path) {
+            return DeclaredType.undeclared(path);
+        }
+
+        @Override
+        @NotNull
+        public DeclaredType declared(@NotNull final XiniPath path, @NotNull final XiniType type,
+                @Nullable final QuantityDeclaration quantity, @NotNull final Declaration site,
+                @NotNull final List<Declaration> dissenting) {
+            return DeclaredType.declared(path, type, quantity, site, dissenting);
+        }
+
+        @Override
+        @NotNull
+        public DeclaredType invalid(@NotNull final XiniPath path, @NotNull final Declaration site,
+                @NotNull final List<Declaration> dissenting) {
+            return DeclaredType.invalid(path, site, dissenting);
+        }
+
+        @Override
+        public boolean isDissenting(@NotNull final DeclaredType type, @NotNull final Declaration declaration) {
+            return type.isDissenting(declaration);
+        }
+
+        @Override
+        @NotNull
+        public KeyProvenance provenance(@NotNull final Declaration declaration, @NotNull final XiniOrigin origin,
+                final int occurrence, final boolean winner) {
+            return new KeyProvenance(declaration, origin, occurrence, winner);
+        }
+
+        @Override
+        @NotNull
+        public ResolvedEntry resolved(@NotNull final XiniPath path, @NotNull final List<KeyProvenance> provenance,
+                @Nullable final XiniType declaredType, @NotNull final ModifierSet modifiers) {
+            return new ResolvedEntry(path, provenance, declaredType, modifiers);
+        }
     }
 }

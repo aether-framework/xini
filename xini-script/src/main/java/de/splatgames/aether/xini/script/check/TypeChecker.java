@@ -28,6 +28,7 @@ import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.nodes.syntax.view.AstView;
 import de.splatgames.aether.xini.model.library.LibraryModules;
+import de.splatgames.aether.xini.script.check.internal.CheckAccess;
 import de.splatgames.aether.xini.script.hir.BinaryOperator;
 import de.splatgames.aether.xini.script.hir.HirExpr;
 import de.splatgames.aether.xini.script.hir.HirFunction;
@@ -41,35 +42,33 @@ import de.splatgames.aether.xini.script.name.ScriptScopes;
 import de.splatgames.aether.xini.script.name.XiniEdge;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
+import de.splatgames.aether.xini.script.name.internal.NameAccess;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.FunctionSignature;
 import de.splatgames.aether.xini.script.type.PreludeNames;
 import de.splatgames.aether.xini.script.type.TypeTable;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.lex.UnitLiteralShape;
+import de.splatgames.aether.xini.syntax.view.script.body.FunctionBodyView;
+import de.splatgames.aether.xini.syntax.view.script.declaration.ConstDeclView;
+import de.splatgames.aether.xini.syntax.view.script.declaration.FnDeclView;
+import de.splatgames.aether.xini.syntax.view.script.declaration.ImplDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.ParamListView;
+import de.splatgames.aether.xini.syntax.view.script.declaration.ParamView;
 import de.splatgames.aether.xini.syntax.view.script.expression.AnchorExprView;
-import de.splatgames.aether.xini.syntax.view.script.statement.AssignStmtView;
 import de.splatgames.aether.xini.syntax.view.script.expression.BinaryExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.BlockExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.BreakExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.CallExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.ClosureExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.ContinueExprView;
-import de.splatgames.aether.xini.syntax.view.script.statement.EmptyStmtView;
-import de.splatgames.aether.xini.syntax.view.script.statement.ExprStmtView;
 import de.splatgames.aether.xini.syntax.view.script.expression.ExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.FieldExprView;
-import de.splatgames.aether.xini.syntax.view.script.declaration.ConstDeclView;
-import de.splatgames.aether.xini.syntax.view.script.declaration.FnDeclView;
 import de.splatgames.aether.xini.syntax.view.script.expression.ForExprView;
-import de.splatgames.aether.xini.syntax.view.script.body.FunctionBodyView;
 import de.splatgames.aether.xini.syntax.view.script.expression.IfArmView;
 import de.splatgames.aether.xini.syntax.view.script.expression.IfExprView;
-import de.splatgames.aether.xini.syntax.view.script.declaration.ImplDeclView;
 import de.splatgames.aether.xini.syntax.view.script.expression.IndexExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.LetConditionView;
-import de.splatgames.aether.xini.syntax.view.script.statement.LetStmtView;
 import de.splatgames.aether.xini.syntax.view.script.expression.ListExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.LiteralExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.LoopExprView;
@@ -77,18 +76,21 @@ import de.splatgames.aether.xini.syntax.view.script.expression.MapExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.MatchExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.MethodCallExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.NameExprView;
-import de.splatgames.aether.xini.syntax.view.script.declaration.ParamView;
 import de.splatgames.aether.xini.syntax.view.script.expression.ParenExprView;
-import de.splatgames.aether.xini.syntax.view.script.pattern.PatternView;
 import de.splatgames.aether.xini.syntax.view.script.expression.PrefixExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.ReturnExprView;
-import de.splatgames.aether.xini.syntax.view.script.statement.StmtView;
 import de.splatgames.aether.xini.syntax.view.script.expression.StructExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.TemplateExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.TryExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.TupleExprView;
-import de.splatgames.aether.xini.syntax.view.script.type.TypeView;
 import de.splatgames.aether.xini.syntax.view.script.expression.WhileExprView;
+import de.splatgames.aether.xini.syntax.view.script.pattern.PatternView;
+import de.splatgames.aether.xini.syntax.view.script.statement.AssignStmtView;
+import de.splatgames.aether.xini.syntax.view.script.statement.EmptyStmtView;
+import de.splatgames.aether.xini.syntax.view.script.statement.ExprStmtView;
+import de.splatgames.aether.xini.syntax.view.script.statement.LetStmtView;
+import de.splatgames.aether.xini.syntax.view.script.statement.StmtView;
+import de.splatgames.aether.xini.syntax.view.script.type.TypeView;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -178,6 +180,10 @@ import java.util.Set;
  */
 @ApiStatus.Experimental
 public final class TypeChecker {
+
+    static {
+        CheckAccess.register(new Calls());
+    }
 
     /**
      * Number of levels of the typed tree that a body may have; a chain of binary operations counts as one.
@@ -433,8 +439,7 @@ public final class TypeChecker {
      * @since 0.2.0
      */
     @NotNull
-    @ApiStatus.Internal
-    public HirFunction checkFirstFunction(@NotNull final XiniSymbol.Item function,
+    HirFunction checkFirstFunction(@NotNull final XiniSymbol.Item function,
                                           @NotNull final FnDeclView declaration) {
         return this.function(function, declaration, true);
     }
@@ -509,8 +514,10 @@ public final class TypeChecker {
      * @throws IllegalStateException if this checker has checked a body already
      * @throws de.splatgames.aether.nodes.control.BudgetExceededException if the budget is exhausted
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     @NotNull
     public HirMethod checkFirstMethod(@NotNull final XiniSymbol.Item owner, @NotNull final FnDeclView declaration) {
         return this.method(owner, declaration, true);
@@ -534,7 +541,7 @@ public final class TypeChecker {
         if (owner.kind() != ItemKind.STRUCT && owner.kind() != ItemKind.ENUM) {
             throw new IllegalArgumentException("not a struct or an enum: " + owner.kind());
         }
-        if (!this.environment.scopes().moduleFiles(this.environment.file()).contains(owner.file())) {
+        if (!NameAccess.moduleFiles(this.environment.scopes(), this.environment.file()).contains(owner.file())) {
             throw new IllegalArgumentException("the type belongs to another module");
         }
         this.begin();
@@ -1309,7 +1316,6 @@ public final class TypeChecker {
      * @throws NullPointerException if {@code node} is {@code null}
      * @since 0.2.0
      */
-    @ApiStatus.Internal
     public static boolean spansLines(@NotNull final SyntaxNode node) {
         return spansLines(node.text());
     }
@@ -1322,7 +1328,6 @@ public final class TypeChecker {
      * @throws NullPointerException if {@code text} is {@code null}
      * @since 0.2.0
      */
-    @ApiStatus.Internal
     public static boolean spansLines(@NotNull final String text) {
         return text.indexOf('\n') >= 0 || text.indexOf('\r') >= 0;
     }
@@ -1336,7 +1341,6 @@ public final class TypeChecker {
      * @throws NullPointerException if {@code node} is {@code null}
      * @since 0.2.0
      */
-    @ApiStatus.Internal
     @NotNull
     public static Span mark(@NotNull final SyntaxNode node) {
         final SyntaxToken token;
@@ -1358,9 +1362,8 @@ public final class TypeChecker {
      * @throws NullPointerException if {@code token} is {@code null}
      * @since 0.2.0
      */
-    @ApiStatus.Internal
     @NotNull
-    public static Span firstLine(@NotNull final SyntaxToken token) {
+    static Span firstLine(@NotNull final SyntaxToken token) {
         final String text = token.text();
         int length = 0;
         while (length < text.length() && text.charAt(length) != '\n' && text.charAt(length) != '\r') {
@@ -2447,5 +2450,53 @@ public final class TypeChecker {
             node.type = this.inference.isPoisoned(target) ? CheckType.ERROR : target;
         }
         return node;
+    }
+
+    /**
+     * Gives the script implementation the members of this package that the public API does not show.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private static final class Calls implements CheckAccess.Calls {
+
+        /**
+         * Creates the implementation that {@link CheckAccess} holds.
+         */
+        Calls() {
+        }
+
+        @Override
+        @NotNull
+        public CheckEnvironment withWholeStarts(@NotNull final CheckEnvironment environment) {
+            return environment.withWholeStarts();
+        }
+
+        @Override
+        @NotNull
+        public CheckEnvironment withCaret(@NotNull final CheckEnvironment environment,
+                @NotNull final CaretRecorder recorder) {
+            return environment.withCaret(recorder);
+        }
+
+        @Override
+        @NotNull
+        public HirFunction checkFirstFunction(@NotNull final TypeChecker checker,
+                @NotNull final XiniSymbol.Item function, @NotNull final FnDeclView declaration) {
+            return checker.checkFirstFunction(function, declaration);
+        }
+
+        @Override
+        @NotNull
+        public HirMethod checkFirstMethod(@NotNull final TypeChecker checker, @NotNull final XiniSymbol.Item owner,
+                @NotNull final FnDeclView declaration) {
+            return checker.checkFirstMethod(owner, declaration);
+        }
+
+        @Override
+        @NotNull
+        public Span firstLine(@NotNull final SyntaxToken token) {
+            return TypeChecker.firstLine(token);
+        }
     }
 }

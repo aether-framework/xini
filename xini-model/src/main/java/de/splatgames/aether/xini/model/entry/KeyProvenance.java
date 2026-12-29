@@ -67,8 +67,10 @@ public final class KeyProvenance {
      * @param winner winner flag
      * @throws NullPointerException if a reference is {@code null}
      * @throws IllegalArgumentException if {@code occurrence} is negative
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     public KeyProvenance(@NotNull final Declaration declaration, @NotNull final XiniOrigin origin,
                   @Range(from = 0, to = Integer.MAX_VALUE) final int occurrence, final boolean winner) {
         this.declaration = Objects.requireNonNull(declaration, "declaration");

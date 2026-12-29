@@ -46,6 +46,7 @@ import de.splatgames.aether.xini.script.check.CheckEnvironment;
 import de.splatgames.aether.xini.script.check.CheckedBody;
 import de.splatgames.aether.xini.script.check.ConfigurationFacts;
 import de.splatgames.aether.xini.script.check.TypeChecker;
+import de.splatgames.aether.xini.script.check.internal.CheckAccess;
 import de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes;
 import de.splatgames.aether.xini.script.hir.HirExpr;
 import de.splatgames.aether.xini.script.internal.item.CheckEnvironments;
@@ -177,8 +178,8 @@ public final class KeyChecks {
         final ReadSet reads = collect(context, definition, script, copy, diagnostics, budget);
         final Facts facts = facts(context, file.load(), reads);
         return script(definition, script.kind(), copy, context.get(KeyQueries.KEY_OUTLINE, definition),
-                CheckEnvironments.forFile(context, file.load(), file.resource(), diagnostics, budget)
-                        .withConfiguration(facts).withCaret(recorder), facts, diagnostics) != null;
+                CheckAccess.withCaret(CheckEnvironments.forFile(context, file.load(), file.resource(), diagnostics,
+                        budget).withConfiguration(facts), recorder), facts, diagnostics) != null;
     }
 
     /**
@@ -281,7 +282,7 @@ public final class KeyChecks {
             return marked.span();
         }
         final SyntaxNode start = tail == null ? Objects.requireNonNull(marked.parent(), "parent") : marked;
-        return TypeChecker.firstLine(Objects.requireNonNull(start.firstToken(), "firstToken"));
+        return CheckAccess.firstLine(Objects.requireNonNull(start.firstToken(), "firstToken"));
     }
 
     /**

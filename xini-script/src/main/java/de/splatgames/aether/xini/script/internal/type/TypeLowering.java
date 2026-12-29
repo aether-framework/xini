@@ -28,19 +28,20 @@ import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.model.header.ModuleName;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
-import de.splatgames.aether.xini.script.diagnostic.PreludeReports;
 import de.splatgames.aether.xini.script.diagnostic.ArgumentReports;
+import de.splatgames.aether.xini.script.diagnostic.PreludeReports;
 import de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes;
 import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.ModuleHints;
 import de.splatgames.aether.xini.script.name.NearNames;
 import de.splatgames.aether.xini.script.name.Repair;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
-import de.splatgames.aether.xini.script.name.ScriptScopes;
 import de.splatgames.aether.xini.script.name.ScriptModuleNames;
+import de.splatgames.aether.xini.script.name.ScriptScopes;
 import de.splatgames.aether.xini.script.name.UseSite;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
+import de.splatgames.aether.xini.script.name.internal.NameAccess;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.PreludeNames;
 import de.splatgames.aether.xini.script.type.TypeNames;
@@ -426,7 +427,7 @@ final class TypeLowering {
         // a lookup in a module ranks a bounded list; the file is searched through the names spelled like this one
         final List<XiniSymbol> suggestions = !(resolution instanceof final Resolution.NotFound<XiniSymbol> missing)
                 ? List.of() : module != null ? missing.suggestions() : NameSuggestions.rank(missing.name(),
-                this.scopes.spelledLike(this.file, XiniNamespace.TYPE, missing.name().text()));
+                NameAccess.spelledLike(this.scopes, this.file, XiniNamespace.TYPE, missing.name().text()));
         Repair repair = module == null && !this.masked
                 ? ModuleHints.importOf(this.scopes, this.file, span, need(name), this.useSite, List::of) : null;
         if (repair == null && !suggestions.isEmpty()) {

@@ -424,7 +424,6 @@ public final class XiniLanguage {
      * @since 0.2.0
      */
     @NotNull
-    @ApiStatus.Internal
     @Contract(pure = true)
     public static XiniLanguage library() {
         return XINI_LIBRARY;

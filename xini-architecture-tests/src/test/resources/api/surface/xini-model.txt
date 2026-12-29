@@ -24,8 +24,8 @@ stable public final class de.splatgames.aether.xini.model.XiniOrigin
     public method toString(): java.lang.String
 
 experimental public final class de.splatgames.aether.xini.model.XiniResolvedSnapshot @ApiStatus.Experimental
-    public constructor(de.splatgames.aether.xini.model.query.LoadKey, boolean, boolean, java.util.List<XiniFile>, java.util.List<de.splatgames.aether.xini.model.entry.ResolvedEntry>) @ApiStatus.Internal
-    public constructor(de.splatgames.aether.xini.model.query.LoadKey, boolean, boolean, java.util.List<XiniFile>, java.util.List<de.splatgames.aether.xini.model.entry.ResolvedEntry>, java.util.List<de.splatgames.aether.xini.model.modifier.SectionDeclaration>) @ApiStatus.Internal
+    public constructor(de.splatgames.aether.xini.model.query.LoadKey, boolean, boolean, java.util.List<XiniFile>, java.util.List<de.splatgames.aether.xini.model.entry.ResolvedEntry>) @ApiStatus.Internal @Deprecated
+    public constructor(de.splatgames.aether.xini.model.query.LoadKey, boolean, boolean, java.util.List<XiniFile>, java.util.List<de.splatgames.aether.xini.model.entry.ResolvedEntry>, java.util.List<de.splatgames.aether.xini.model.modifier.SectionDeclaration>) @ApiStatus.Internal @Deprecated
     public method childSections(de.splatgames.aether.xini.model.path.XiniPath): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
     public method contains(de.splatgames.aether.xini.model.path.XiniPath): boolean
     public method entries(): java.util.List<de.splatgames.aether.xini.model.entry.ResolvedEntry>
@@ -368,20 +368,20 @@ experimental public final class de.splatgames.aether.xini.model.document.Documen
     public static method section(de.splatgames.aether.xini.syntax.view.SectionView, de.splatgames.aether.xini.syntax.XiniLevel, int, int, de.splatgames.aether.nodes.control.Cancellation): @Nullable de.splatgames.aether.xini.model.path.XiniPath
 
 experimental public final class de.splatgames.aether.xini.model.entry.DeclaredType @ApiStatus.Experimental
-    public static method declared(de.splatgames.aether.xini.model.path.XiniPath, de.splatgames.aether.xini.model.type.XiniType, @Nullable de.splatgames.aether.xini.model.type.QuantityDeclaration, de.splatgames.aether.xini.model.modifier.Declaration, java.util.List<de.splatgames.aether.xini.model.modifier.Declaration>): DeclaredType @ApiStatus.Internal
+    public static method declared(de.splatgames.aether.xini.model.path.XiniPath, de.splatgames.aether.xini.model.type.XiniType, @Nullable de.splatgames.aether.xini.model.type.QuantityDeclaration, de.splatgames.aether.xini.model.modifier.Declaration, java.util.List<de.splatgames.aether.xini.model.modifier.Declaration>): DeclaredType @ApiStatus.Internal @Deprecated
     public method dissenting(): java.util.List<de.splatgames.aether.xini.model.modifier.Declaration>
     public method equals(@Nullable java.lang.Object): boolean
     public method hashCode(): int
-    public static method invalid(de.splatgames.aether.xini.model.path.XiniPath, de.splatgames.aether.xini.model.modifier.Declaration, java.util.List<de.splatgames.aether.xini.model.modifier.Declaration>): DeclaredType @ApiStatus.Internal
+    public static method invalid(de.splatgames.aether.xini.model.path.XiniPath, de.splatgames.aether.xini.model.modifier.Declaration, java.util.List<de.splatgames.aether.xini.model.modifier.Declaration>): DeclaredType @ApiStatus.Internal @Deprecated
     public method isDeclared(): boolean
-    public method isDissenting(de.splatgames.aether.xini.model.modifier.Declaration): boolean @ApiStatus.Internal
+    public method isDissenting(de.splatgames.aether.xini.model.modifier.Declaration): boolean @ApiStatus.Internal @Deprecated
     public method path(): de.splatgames.aether.xini.model.path.XiniPath
     public method quantity(): @Nullable de.splatgames.aether.xini.model.type.QuantityDeclaration
     public method site(): @Nullable de.splatgames.aether.xini.model.modifier.Declaration
     public method status(): DeclaredType$Status
     public method toString(): java.lang.String
     public method type(): @Nullable de.splatgames.aether.xini.model.type.XiniType
-    public static method undeclared(de.splatgames.aether.xini.model.path.XiniPath): DeclaredType @ApiStatus.Internal
+    public static method undeclared(de.splatgames.aether.xini.model.path.XiniPath): DeclaredType @ApiStatus.Internal @Deprecated
 
 experimental public enum de.splatgames.aether.xini.model.entry.DeclaredType$Status @ApiStatus.Experimental
     constant UNDECLARED
@@ -391,15 +391,15 @@ experimental public enum de.splatgames.aether.xini.model.entry.DeclaredType$Stat
     public static method values(): DeclaredType$Status[]
 
 experimental public final class de.splatgames.aether.xini.model.entry.FileEntries @ApiStatus.Experimental
-    public constructor(de.splatgames.aether.xini.model.query.FileKey, java.util.List<de.splatgames.aether.xini.model.modifier.Declaration>, long, FileEntries$WalkTermination) @ApiStatus.Internal
-    public constructor(de.splatgames.aether.xini.model.query.FileKey, java.util.List<de.splatgames.aether.xini.model.modifier.Declaration>, java.util.List<de.splatgames.aether.xini.model.modifier.SectionDeclaration>, long, FileEntries$WalkTermination) @ApiStatus.Internal
-    public constructor(de.splatgames.aether.xini.model.query.FileKey, java.util.List<de.splatgames.aether.xini.model.modifier.Declaration>, java.util.List<de.splatgames.aether.xini.model.modifier.SectionDeclaration>, long, FileEntries$WalkTermination, java.util.List<de.splatgames.aether.nodes.source.Span>, boolean) @ApiStatus.Internal
-    public constructor(de.splatgames.aether.xini.model.query.FileKey, java.util.List<de.splatgames.aether.xini.model.modifier.Declaration>, java.util.List<de.splatgames.aether.xini.model.modifier.SectionDeclaration>, java.util.List<de.splatgames.aether.xini.model.modifier.Declaration>, java.util.BitSet, long, FileEntries$WalkTermination) @ApiStatus.Internal
-    public constructor(de.splatgames.aether.xini.model.query.FileKey, java.util.List<de.splatgames.aether.xini.model.modifier.Declaration>, java.util.List<de.splatgames.aether.xini.model.modifier.SectionDeclaration>, java.util.List<de.splatgames.aether.xini.model.modifier.Declaration>, java.util.BitSet, long, FileEntries$WalkTermination, java.util.List<de.splatgames.aether.nodes.source.Span>, boolean, java.util.Map<java.lang.Integer, de.splatgames.aether.xini.model.condition.SymbolReference>, java.util.List<FileEntries$DeferredComposite>) @ApiStatus.Internal
-    public method chainFind(de.splatgames.aether.xini.model.path.XiniPath): java.util.List<de.splatgames.aether.xini.model.modifier.Declaration> @ApiStatus.Internal
-    public method chainPaths(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath> @ApiStatus.Internal
+    public constructor(de.splatgames.aether.xini.model.query.FileKey, java.util.List<de.splatgames.aether.xini.model.modifier.Declaration>, long, FileEntries$WalkTermination) @ApiStatus.Internal @Deprecated
+    public constructor(de.splatgames.aether.xini.model.query.FileKey, java.util.List<de.splatgames.aether.xini.model.modifier.Declaration>, java.util.List<de.splatgames.aether.xini.model.modifier.SectionDeclaration>, long, FileEntries$WalkTermination) @ApiStatus.Internal @Deprecated
+    public constructor(de.splatgames.aether.xini.model.query.FileKey, java.util.List<de.splatgames.aether.xini.model.modifier.Declaration>, java.util.List<de.splatgames.aether.xini.model.modifier.SectionDeclaration>, long, FileEntries$WalkTermination, java.util.List<de.splatgames.aether.nodes.source.Span>, boolean) @ApiStatus.Internal @Deprecated
+    public constructor(de.splatgames.aether.xini.model.query.FileKey, java.util.List<de.splatgames.aether.xini.model.modifier.Declaration>, java.util.List<de.splatgames.aether.xini.model.modifier.SectionDeclaration>, java.util.List<de.splatgames.aether.xini.model.modifier.Declaration>, java.util.BitSet, long, FileEntries$WalkTermination) @ApiStatus.Internal @Deprecated
+    public constructor(de.splatgames.aether.xini.model.query.FileKey, java.util.List<de.splatgames.aether.xini.model.modifier.Declaration>, java.util.List<de.splatgames.aether.xini.model.modifier.SectionDeclaration>, java.util.List<de.splatgames.aether.xini.model.modifier.Declaration>, java.util.BitSet, long, FileEntries$WalkTermination, java.util.List<de.splatgames.aether.nodes.source.Span>, boolean, java.util.Map<java.lang.Integer, de.splatgames.aether.xini.model.condition.SymbolReference>, java.util.List<FileEntries$DeferredComposite>) @ApiStatus.Internal @Deprecated
+    public method chainFind(de.splatgames.aether.xini.model.path.XiniPath): java.util.List<de.splatgames.aether.xini.model.modifier.Declaration> @ApiStatus.Internal @Deprecated
+    public method chainPaths(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
     public method declarations(): java.util.List<de.splatgames.aether.xini.model.modifier.Declaration>
-    public method deferredFind(de.splatgames.aether.xini.model.path.XiniPath): java.util.List<FileEntries$DeferredComposite> @ApiStatus.Internal
+    public method deferredFind(de.splatgames.aether.xini.model.path.XiniPath): java.util.List<FileEntries$DeferredComposite> @ApiStatus.Internal @Deprecated
     public method equals(@Nullable java.lang.Object): boolean
     public method file(): de.splatgames.aether.xini.model.query.FileKey
     public method find(de.splatgames.aether.xini.model.path.XiniPath): java.util.List<de.splatgames.aether.xini.model.modifier.Declaration>
@@ -415,15 +415,15 @@ experimental public final class de.splatgames.aether.xini.model.entry.FileEntrie
     public method sections(): java.util.List<de.splatgames.aether.xini.model.modifier.SectionDeclaration>
     public method size(): int
     public method steps(): long
-    public method stoppedByStepLimit(): boolean @ApiStatus.Internal
+    public method stoppedByStepLimit(): boolean @ApiStatus.Internal @Deprecated
     public method symbolReference(de.splatgames.aether.xini.model.modifier.Declaration): @Nullable de.splatgames.aether.xini.model.condition.SymbolReference
     public method symbolReferenceCount(): int
     public method toString(): java.lang.String
     public method withheldPaths(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
-    public method writtenKeys(): java.util.List<de.splatgames.aether.xini.model.modifier.Declaration> @ApiStatus.Internal
+    public method writtenKeys(): java.util.List<de.splatgames.aether.xini.model.modifier.Declaration>
 
 experimental public final class de.splatgames.aether.xini.model.entry.KeyProvenance @ApiStatus.Experimental
-    public constructor(de.splatgames.aether.xini.model.modifier.Declaration, de.splatgames.aether.xini.model.XiniOrigin, int, boolean) @ApiStatus.Internal
+    public constructor(de.splatgames.aether.xini.model.modifier.Declaration, de.splatgames.aether.xini.model.XiniOrigin, int, boolean) @ApiStatus.Internal @Deprecated
     public method declaration(): de.splatgames.aether.xini.model.modifier.Declaration
     public method equals(@Nullable java.lang.Object): boolean
     public method hashCode(): int
@@ -434,9 +434,9 @@ experimental public final class de.splatgames.aether.xini.model.entry.KeyProvena
     public method value(): @Nullable de.splatgames.aether.xini.model.value.XiniValue
 
 experimental public final class de.splatgames.aether.xini.model.entry.ResolvedEntry @ApiStatus.Experimental
-    public constructor(de.splatgames.aether.xini.model.path.XiniPath, java.util.List<KeyProvenance>) @ApiStatus.Internal
-    public constructor(de.splatgames.aether.xini.model.path.XiniPath, java.util.List<KeyProvenance>, @Nullable de.splatgames.aether.xini.model.type.XiniType) @ApiStatus.Internal
-    public constructor(de.splatgames.aether.xini.model.path.XiniPath, java.util.List<KeyProvenance>, @Nullable de.splatgames.aether.xini.model.type.XiniType, de.splatgames.aether.xini.model.modifier.ModifierSet) @ApiStatus.Internal
+    public constructor(de.splatgames.aether.xini.model.path.XiniPath, java.util.List<KeyProvenance>) @ApiStatus.Internal @Deprecated
+    public constructor(de.splatgames.aether.xini.model.path.XiniPath, java.util.List<KeyProvenance>, @Nullable de.splatgames.aether.xini.model.type.XiniType) @ApiStatus.Internal @Deprecated
+    public constructor(de.splatgames.aether.xini.model.path.XiniPath, java.util.List<KeyProvenance>, @Nullable de.splatgames.aether.xini.model.type.XiniType, de.splatgames.aether.xini.model.modifier.ModifierSet) @ApiStatus.Internal @Deprecated
     public method declaredType(): @Nullable de.splatgames.aether.xini.model.type.XiniType
     public method equals(@Nullable java.lang.Object): boolean
     public method hasValue(): boolean
@@ -548,7 +548,7 @@ experimental public final class de.splatgames.aether.xini.model.header.ModuleNam
     public method differsOnlyByCase(ModuleName): boolean
     public method equals(@Nullable java.lang.Object): boolean
     public method hashCode(): int
-    public static method lookup(java.lang.String): @Nullable ModuleName @ApiStatus.Internal
+    public static method lookup(java.lang.String): @Nullable ModuleName
     public static method of(java.lang.String): ModuleName
     public method partCount(): int
     public method text(): java.lang.String
@@ -697,8 +697,8 @@ experimental public enum de.splatgames.aether.xini.model.load.IncludeEdgeInfo$Fa
     constant MALFORMED_LIBRARY_REQUEST
     constant UNKNOWN_PREFIX
     constant AMBIGUOUS
-    public static method isPrefixed(java.lang.String): boolean @ApiStatus.Internal
-    public static method ofPrefixed(java.lang.String): @Nullable IncludeEdgeInfo$Failure @ApiStatus.Internal
+    public static method isPrefixed(java.lang.String): boolean
+    public static method ofPrefixed(java.lang.String): @Nullable IncludeEdgeInfo$Failure
     public static method valueOf(java.lang.String): IncludeEdgeInfo$Failure
     public static method values(): IncludeEdgeInfo$Failure[]
 
@@ -768,8 +768,6 @@ experimental public enum de.splatgames.aether.xini.model.load.IncludePathCheck$R
 experimental public final class de.splatgames.aether.xini.model.load.KnownDocuments @ApiStatus.Experimental
     public static method create(): KnownDocuments
     public static method create(java.util.function.Function<? super de.splatgames.aether.nodes.source.text.SourceText, de.splatgames.aether.xini.syntax.XiniParse>): KnownDocuments
-    public method find(de.splatgames.aether.xini.model.source.XiniFileImage, de.splatgames.aether.nodes.source.SourceUnit, XiniLoadOptions): @Nullable XiniDocument @ApiStatus.Internal
-    public method replace(java.util.List<XiniDocument>): void @ApiStatus.Internal
     public method toString(): java.lang.String
 
 stable public final class de.splatgames.aether.xini.model.load.LoadLimits
@@ -818,6 +816,7 @@ experimental public final class de.splatgames.aether.xini.model.load.XiniDocumen
     public method toString(): java.lang.String
     public method unit(): de.splatgames.aether.nodes.source.SourceUnit
     public method view(): @Nullable de.splatgames.aether.xini.syntax.view.FileView
+    public method withText(java.lang.String): XiniDocument
     public method withText(java.lang.String, de.splatgames.aether.nodes.control.Cancellation): XiniDocument
 
 experimental public final class de.splatgames.aether.xini.model.load.XiniLoadOptions @ApiStatus.Experimental
@@ -1140,7 +1139,7 @@ experimental public final class de.splatgames.aether.xini.model.query.XiniModelQ
     public static final field OPEN_PERMITS: de.splatgames.aether.nodes.pipeline.query.QueryDef<OpenPermit, java.lang.Boolean>
     public static final field OVERRIDE_OUTLOOK: de.splatgames.aether.nodes.pipeline.query.QueryDef<OverrideProbe, OverrideOutlook>
     public static final field QUANTITY_TYPES: de.splatgames.aether.nodes.pipeline.query.QueryDef<FileKey, de.splatgames.aether.xini.model.type.QuantityTypes>
-    public static final field SCRIPTS_ASSUMED: de.splatgames.aether.nodes.pipeline.query.InputDef<LoadKey, java.lang.Boolean> @ApiStatus.Internal
+    public static final field SCRIPTS_ASSUMED: de.splatgames.aether.nodes.pipeline.query.InputDef<LoadKey, java.lang.Boolean>
     public static final field SCRIPT_MODE: de.splatgames.aether.nodes.pipeline.query.QueryDef<FileKey, de.splatgames.aether.xini.model.header.EffectiveScriptMode>
     public static final field SNAPSHOT: de.splatgames.aether.nodes.pipeline.query.QueryDef<LoadKey, de.splatgames.aether.xini.model.XiniResolvedSnapshot>
     public static final field SOURCE_GRAPH: de.splatgames.aether.nodes.pipeline.query.QueryDef<LoadKey, de.splatgames.aether.xini.model.load.XiniSourceGraph>

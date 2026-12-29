@@ -24,7 +24,6 @@ import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.script.expression.BlockExprView;
 import de.splatgames.aether.xini.syntax.view.script.expression.ExprView;
 import de.splatgames.aether.xini.syntax.view.script.type.TypeView;
-import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -82,7 +81,6 @@ public record FnDeclView(@NotNull SyntaxNode syntax) implements ScriptItemView {
      * @since 0.2.0
      */
     @NotNull
-    @ApiStatus.Internal
     @Contract(value = "-> new", pure = true)
     public @Unmodifiable List<LibraryAttributeView> libraryAttributes() {
         return NodeAccess.children(this.syntax, LibraryAttributeView.TYPE);
@@ -97,7 +95,6 @@ public record FnDeclView(@NotNull SyntaxNode syntax) implements ScriptItemView {
      * @since 0.2.0
      */
     @Nullable
-    @ApiStatus.Internal
     @Contract(pure = true)
     public TypeParamListView typeParameters() {
         return NodeAccess.child(this.syntax, TypeParamListView.TYPE, 0);
@@ -112,7 +109,6 @@ public record FnDeclView(@NotNull SyntaxNode syntax) implements ScriptItemView {
      * @since 0.2.0
      */
     @Nullable
-    @ApiStatus.Internal
     @Contract(pure = true)
     public WhereClauseView whereClause() {
         return NodeAccess.child(this.syntax, WhereClauseView.TYPE, 0);

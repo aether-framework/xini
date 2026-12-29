@@ -119,9 +119,11 @@ public final class ScriptEffects {
      * @param declared section scripts whose own file says {@code secret}
      * @return an immutable copy
      * @throws NullPointerException if an argument, a key or a value is {@code null}
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @NotNull
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     public static ScriptEffects create(@NotNull final Map<KeyDefinition, EffectSet> keys,
                                        @NotNull final Map<ItemRef, EffectSet> items,
                                        @NotNull final Set<KeyDefinition> declared) {
@@ -141,9 +143,11 @@ public final class ScriptEffects {
      * @param writingCalls the {@code mut fn} each section script calls itself, in the order of the text
      * @return an immutable copy
      * @throws NullPointerException if an argument, a key, a value or an element is {@code null}
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @NotNull
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     public static ScriptEffects create(@NotNull final Map<KeyDefinition, EffectSet> keys,
                                        @NotNull final Map<ItemRef, EffectSet> items,
                                        @NotNull final Set<KeyDefinition> declared,

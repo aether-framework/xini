@@ -48,6 +48,7 @@ import de.splatgames.aether.xini.script.name.ScriptModuleNames;
 import de.splatgames.aether.xini.script.name.ScriptScopes;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
+import de.splatgames.aether.xini.script.name.internal.NameAccess;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.PreludeNames;
 import org.jetbrains.annotations.ApiStatus;
@@ -220,7 +221,7 @@ public final class ScopeBuilder {
                 final ResourceId target = modules.getOrDefault(viewer, Map.of()).get(use.module());
                 if (target == null) {
                     if (exported == null) {
-                        exported = ScriptScopes.create(analysed, declarations, Map.of(), spans, exports, modules,
+                        exported = NameAccess.scopes(analysed, declarations, Map.of(), spans, exports, modules,
                                 Map.of(), Map.of(), Map.of(), byDoor);
                     }
                     moduleNotVisible(context, exported, viewer, use, reports);
@@ -306,7 +307,7 @@ public final class ScopeBuilder {
                 preludeImports.put(viewer, members);
             }
         }
-        return ScriptScopes.create(analysed, declarations, imports, spans, exports, modules, preludeImports, minors,
+        return NameAccess.scopes(analysed, declarations, imports, spans, exports, modules, preludeImports, minors,
                 rejected, byDoor);
     }
 
@@ -526,7 +527,7 @@ public final class ScopeBuilder {
                 context.checkCancelled();
                 if (declaration.isAccepted() && declaration.isPublic()) {
                     candidates.add(declaration.symbol());
-                    if (candidates.size() == ScriptScopes.MAX_SUGGESTION_CANDIDATES) {
+                    if (candidates.size() == NameAccess.SUGGESTION_CANDIDATES) {
                         break search;
                     }
                 }

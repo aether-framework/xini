@@ -462,6 +462,12 @@ change what is marked experimental; each such change is listed here with the ste
 - Not in this release: a flattened export does not carry functions, constants, structs or enums, so a key whose
   script names one is refused with `XINI4106`; the conformance cases for reloading such exports and for library
   presets in an export are not there yet either.
+- `XiniDocument.withText(String)` edits a document without a cancellation token, so an edit names no framework type.
+- Members of `xini-syntax`, `xini-model` and `xini-script` that other XINI modules or the editor plugins use are now
+  experimental API instead of internal: the library lexer and grammar entries, the library attribute, type parameter
+  and `where` views, `FileEntries.chainPaths` and `writtenKeys`, `ModuleName.lookup`, the prefixed include failure,
+  `XiniModelQueries.SCRIPTS_ASSUMED`, `XiniScriptQueries.CARET_TYPES` and `KEY_CHOICES`, `TypeChecker.mark` and
+  `spansLines`, and the editor lookups of `ScriptScopes`.
 
 ### ⚠️ Deprecated
 
@@ -474,6 +480,15 @@ change what is marked experimental; each such change is listed here with the ste
   type, and use `XiniRender.plain().maxDiagnostics()` for the limit.
 - `XiniLanguage.VERSION_MAJOR` and `VERSION_MINOR`: a caller's compiler copies their value into the caller. Use
   `XiniLanguage.versionMajor()` and `versionMinor()`.
+- Members marked internal in the layer modules, for removal in 1.0. They were never meant for applications; the
+  values they build come from loading and checking a file.
+  - `xini-model`: the constructors of `XiniResolvedSnapshot`, `FileEntries`, `KeyProvenance` and `ResolvedEntry`,
+    `DeclaredType.declared`, `invalid`, `undeclared` and `isDissenting`, and `FileEntries.chainFind`,
+    `deferredFind` and `stoppedByStepLimit`.
+  - `xini-script`: `KeyDependencies.create`, `ScriptEffects.create` (both), `ScriptForms.create`,
+    `TypeTable.create` (both), `ExternBindings.create`, `ExternDeclarations.create`, `ScriptScopes.create` and
+    `ScriptScopes.MAX_SUGGESTION_CANDIDATES`, and `TypeChecker.checkFirstMethod`.
+  - `xini-syntax`: `SectionView.NAMED_TYPE`.
 
 ### 🐛 Fixed
 

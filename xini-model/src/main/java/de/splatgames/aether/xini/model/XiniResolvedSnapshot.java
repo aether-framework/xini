@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.model;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.xini.model.entry.KeyProvenance;
 import de.splatgames.aether.xini.model.entry.ResolvedEntry;
+import de.splatgames.aether.xini.model.internal.access.SnapshotAccess;
 import de.splatgames.aether.xini.model.internal.entry.SectionIndex;
 import de.splatgames.aether.xini.model.internal.merge.LoadedXiniFile;
 import de.splatgames.aether.xini.model.modifier.Declaration;
@@ -77,6 +78,10 @@ import java.util.Objects;
  */
 @ApiStatus.Experimental
 public final class XiniResolvedSnapshot {
+
+    static {
+        SnapshotAccess.register(new Calls());
+    }
 
     /**
      * Load query key.
@@ -137,8 +142,10 @@ public final class XiniResolvedSnapshot {
      * @param entries resolved entries in first-definition order
      * @throws NullPointerException if an argument or element is {@code null}
      * @throws IllegalArgumentException if loaded state and files disagree or a path is duplicated
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     public XiniResolvedSnapshot(@NotNull final LoadKey load, final boolean loaded, final boolean truncated,
                          @NotNull final List<XiniFile> files, @NotNull final List<ResolvedEntry> entries) {
         this(load, loaded, truncated, files, entries, List.of());
@@ -155,8 +162,10 @@ public final class XiniResolvedSnapshot {
      * @param sections written section headers in file and document order
      * @throws NullPointerException if an argument or element is {@code null}
      * @throws IllegalArgumentException if loaded state and files disagree or a path is duplicated
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     public XiniResolvedSnapshot(@NotNull final LoadKey load, final boolean loaded, final boolean truncated,
                          @NotNull final List<XiniFile> files, @NotNull final List<ResolvedEntry> entries,
                          @NotNull final List<SectionDeclaration> sections) {
@@ -455,5 +464,36 @@ public final class XiniResolvedSnapshot {
             end--;
         }
         return value.substring(0, end) + "...";
+    }
+
+    /**
+     * Gives the model implementation the constructors of this class.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private static final class Calls implements SnapshotAccess.Calls {
+
+        /**
+         * Creates the implementation that {@link SnapshotAccess} holds.
+         */
+        Calls() {
+        }
+
+        @Override
+        @NotNull
+        public XiniResolvedSnapshot snapshot(@NotNull final LoadKey load, final boolean loaded,
+                final boolean truncated, @NotNull final List<XiniFile> files,
+                @NotNull final List<ResolvedEntry> entries) {
+            return new XiniResolvedSnapshot(load, loaded, truncated, files, entries);
+        }
+
+        @Override
+        @NotNull
+        public XiniResolvedSnapshot snapshot(@NotNull final LoadKey load, final boolean loaded,
+                final boolean truncated, @NotNull final List<XiniFile> files,
+                @NotNull final List<ResolvedEntry> entries, @NotNull final List<SectionDeclaration> sections) {
+            return new XiniResolvedSnapshot(load, loaded, truncated, files, entries, sections);
+        }
     }
 }

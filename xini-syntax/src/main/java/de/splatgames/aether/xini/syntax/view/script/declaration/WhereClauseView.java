@@ -38,7 +38,7 @@ import java.util.List;
  * @author Erik Pförtner
  * @since 0.2.0
  */
-@ApiStatus.Internal
+@ApiStatus.Experimental
 public record WhereClauseView(@NotNull SyntaxNode syntax) implements AstView {
 
     /**

@@ -26,6 +26,7 @@ import de.splatgames.aether.xini.model.condition.SymbolReference;
 import de.splatgames.aether.xini.model.condition.XiniSymbols;
 import de.splatgames.aether.xini.model.diagnostic.XiniValueCodes;
 import de.splatgames.aether.xini.model.entry.DeclaredType;
+import de.splatgames.aether.xini.model.internal.access.EntryAccess;
 import de.splatgames.aether.xini.model.internal.merge.ModelProviders;
 import de.splatgames.aether.xini.model.internal.quantity.NameableQuantities;
 import de.splatgames.aether.xini.model.load.XiniDocument;
@@ -125,7 +126,7 @@ public final class ConformanceStep {
         Declaration candidate = declaration;
         XiniValue value = candidate.value();
         if (document.level() == XiniLevel.XINI && value == null && deferredUnits) {
-            if (declared.status() == DeclaredType.Status.INVALID || declared.isDissenting(candidate)) {
+            if (declared.status() == DeclaredType.Status.INVALID || EntryAccess.isDissenting(declared, candidate)) {
                 return candidate;
             }
             final ValueView composite = composite(document, candidate, cancellation);
@@ -190,7 +191,7 @@ public final class ConformanceStep {
             }
             return candidate;
         }
-        if (declared.status() == DeclaredType.Status.INVALID || declared.isDissenting(candidate)) {
+        if (declared.status() == DeclaredType.Status.INVALID || EntryAccess.isDissenting(declared, candidate)) {
             return candidate;
         }
         if (declared.status() == DeclaredType.Status.UNDECLARED) {

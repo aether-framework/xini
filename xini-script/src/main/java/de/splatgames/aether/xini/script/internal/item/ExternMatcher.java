@@ -36,6 +36,7 @@ import de.splatgames.aether.xini.model.value.DecodedString;
 import de.splatgames.aether.xini.model.value.StringLiterals;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.check.TypeChecker;
+import de.splatgames.aether.xini.script.check.internal.CheckAccess;
 import de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes;
 import de.splatgames.aether.xini.script.internal.syntax.ScriptNodes;
 import de.splatgames.aether.xini.script.name.ItemKind;
@@ -53,6 +54,7 @@ import de.splatgames.aether.xini.script.type.TypeMembers;
 import de.splatgames.aether.xini.script.type.TypeRules;
 import de.splatgames.aether.xini.script.type.TypeTable;
 import de.splatgames.aether.xini.script.type.TypeVerdict;
+import de.splatgames.aether.xini.script.type.internal.TypeAccess;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.script.declaration.ExternCapabilityDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.ExternFnDeclView;
@@ -187,7 +189,7 @@ public final class ExternMatcher {
             matcher.poll();
             matcher.matchFile(file);
         }
-        return ExternBindings.create(matcher.functions, matcher.clocks, matcher.randoms, matcher.variables);
+        return TypeAccess.bindings(matcher.functions, matcher.clocks, matcher.randoms, matcher.variables);
     }
 
     /**
@@ -341,7 +343,7 @@ public final class ExternMatcher {
             this.report(Diagnostic.builder(XiniScriptCodes.TYPE_NOT_HOST_PASSABLE,
                             XiniScriptCodes.TYPE_NOT_HOST_PASSABLE.message(Arg.text("type", verdict.phrase())))
                     .primary(TypeChecker.spansLines(view.syntax())
-                            ? TypeChecker.firstLine(Objects.requireNonNull(view.syntax().firstToken(), "firstToken"))
+                            ? CheckAccess.firstLine(Objects.requireNonNull(view.syntax().firstToken(), "firstToken"))
                             : view.syntax().span(), null));
         }
         return false;

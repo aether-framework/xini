@@ -191,7 +191,6 @@ public final class XiniModelQueries {
      *
      * @since 0.2.0
      */
-    @ApiStatus.Internal
     @NotNull
     public static final InputDef<LoadKey, Boolean> SCRIPTS_ASSUMED = InputDef.of("xini.model.scriptsAssumed");
 

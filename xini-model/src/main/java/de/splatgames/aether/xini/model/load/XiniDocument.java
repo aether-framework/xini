@@ -311,6 +311,24 @@ public final class XiniDocument {
     }
 
     /**
+     * Returns an edited copy reparsed with the retained source and language choices, without cancellation.
+     *
+     * <p>Behaves like {@link #withText(String, Cancellation)} with a token that is never cancelled, so an application
+     * can edit a document without naming a framework type.
+     *
+     * @param text complete edited decoded text
+     * @return a new immutable edited document
+     * @throws NullPointerException if {@code text} is {@code null}
+     * @throws de.splatgames.aether.nodes.source.SourceLimitException if {@code text} exceeds the framework source limit
+     * @since 0.2.0
+     */
+    @NotNull
+    @CheckReturnValue
+    public XiniDocument withText(@NotNull final String text) {
+        return this.withText(text, Cancellation.NONE);
+    }
+
+    /**
      * Returns an edited copy reparsed with the retained source and language choices.
      *
      * <p>Level detection runs again so adding or removing a marker can change an automatically selected level, and

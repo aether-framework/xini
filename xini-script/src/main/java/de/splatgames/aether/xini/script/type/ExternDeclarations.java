@@ -120,8 +120,10 @@ public final class ExternDeclarations {
      * @return immutable declarations
      * @throws NullPointerException if a collection or an element is {@code null}
      * @throws IllegalArgumentException if two requests name one variable
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     @NotNull
     public static ExternDeclarations create(@NotNull final Set<String> volatileFunctions,
                                             @NotNull final Set<String> rejectedFunctions, @Nullable final Span clock,

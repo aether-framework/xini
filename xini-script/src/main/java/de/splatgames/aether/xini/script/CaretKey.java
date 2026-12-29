@@ -33,7 +33,7 @@ import java.util.Objects;
  * @since 0.2.0
  * @see XiniScriptQueries#CARET_TYPES
  */
-@ApiStatus.Internal
+@ApiStatus.Experimental
 public record CaretKey(@NotNull FileKey file, int offset) {
 
     /**

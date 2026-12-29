@@ -23,7 +23,6 @@ import de.splatgames.aether.xini.syntax.internal.NodeAccess;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.script.expression.ExprView;
 import de.splatgames.aether.xini.syntax.view.script.type.TypeView;
-import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -81,7 +80,6 @@ public record ConstDeclView(@NotNull SyntaxNode syntax) implements ScriptItemVie
      * @since 0.2.0
      */
     @NotNull
-    @ApiStatus.Internal
     @Contract(value = "-> new", pure = true)
     public @Unmodifiable List<LibraryAttributeView> libraryAttributes() {
         return NodeAccess.children(this.syntax, LibraryAttributeView.TYPE);

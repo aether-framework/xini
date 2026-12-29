@@ -29,6 +29,8 @@ import de.splatgames.aether.xini.model.entry.DeclaredType;
 import de.splatgames.aether.xini.model.entry.FileEntries;
 import de.splatgames.aether.xini.model.entry.KeyProvenance;
 import de.splatgames.aether.xini.model.entry.ResolvedEntry;
+import de.splatgames.aether.xini.model.internal.access.EntryAccess;
+import de.splatgames.aether.xini.model.internal.access.SnapshotAccess;
 import de.splatgames.aether.xini.model.internal.entry.ConformanceStep;
 import de.splatgames.aether.xini.model.internal.entry.ModelReports;
 import de.splatgames.aether.xini.model.internal.entry.ScriptItemPaths;
@@ -136,9 +138,9 @@ final class LayerMerge {
                 if (descendingRanks.size() == options.limits().maxKeys()) {
                     truncated = true;
                     if (!reported) {
-                        final List<Declaration> declarations = entries.chainFind(path);
+                        final List<Declaration> declarations = EntryAccess.chainFind(entries, path);
                         ModelReports.limit(context.diagnostics(), declarations.isEmpty()
-                                        ? entries.deferredFind(path).getFirst().keySpan()
+                                        ? EntryAccess.deferredFind(entries, path).getFirst().keySpan()
                                         : declarations.getFirst().keySpan(), document.unit().name(),
                                 options.limits().maxKeys(), "keys",
                                 "raise the limit with `LoadLimits.withMaxKeys(int)`");
@@ -190,7 +192,7 @@ final class LayerMerge {
                         || declaration.modifiers().contains(XiniModifier.OVERRIDE);
             }
             for (final XiniPath path : entries.chainPaths()) {
-                for (final FileEntries.DeferredComposite deferred : entries.deferredFind(path)) {
+                for (final FileEntries.DeferredComposite deferred : EntryAccess.deferredFind(entries, path)) {
                     if ((occurrence & 1_023) == 0) {
                         context.checkCancelled();
                     }
@@ -259,7 +261,8 @@ final class LayerMerge {
                 return false;
             }
             final FileKey file = new FileKey(reference.load(), image.resource());
-            final List<Declaration> found = context.get(XiniModelQueries.FILE_ENTRIES, file).chainFind(path);
+            final List<Declaration> found =
+                    EntryAccess.chainFind(context.get(XiniModelQueries.FILE_ENTRIES, file), path);
             if (context.get(ScriptItemPaths.OF, file).contains(path) || lower == rank && !found.isEmpty()) {
                 return false;
             }
@@ -304,7 +307,8 @@ final class LayerMerge {
         }
         final FileEntries entries = context.get(XiniModelQueries.FILE_ENTRIES,
                 new FileKey(reference.load(), image.resource()));
-        return entries.chainFind(reference.path()).isEmpty() && entries.deferredFind(reference.path()).isEmpty()
+        return EntryAccess.chainFind(entries, reference.path()).isEmpty()
+                && EntryAccess.deferredFind(entries, reference.path()).isEmpty()
                 ? new int[0] : new int[]{0};
     }
 
@@ -393,8 +397,9 @@ final class LayerMerge {
             final XiniFileImage image = Objects.requireNonNull(document.image(), "loaded image");
             final FileKey file = new FileKey(reference.load(), image.resource());
             final FileEntries entries = context.get(XiniModelQueries.FILE_ENTRIES, file);
-            final List<Declaration> inFile = entries.chainFind(reference.path());
-            final List<FileEntries.DeferredComposite> deferredInFile = entries.deferredFind(reference.path());
+            final List<Declaration> inFile = EntryAccess.chainFind(entries, reference.path());
+            final List<FileEntries.DeferredComposite> deferredInFile =
+                    EntryAccess.deferredFind(entries, reference.path());
             if (inFile.isEmpty() && deferredInFile.isEmpty()) {
                 continue;
             }
@@ -458,13 +463,13 @@ final class LayerMerge {
         }
         final DeclaredType declared = hasAnnotation
                 ? context.get(XiniModelQueries.DECLARED_TYPE, reference)
-                : DeclaredType.undeclared(reference.path());
+                : EntryAccess.undeclared(reference.path());
         final int[] reportCounter = {reports};
         final List<Declaration> conformed = new ArrayList<>(conformanceOccurrences.size());
         final List<XiniDocument> conformedDocuments = new ArrayList<>(conformanceOccurrences.size());
         final List<ConformedSite> accepted = new ArrayList<>(conformanceOccurrences.size());
         final List<Declaration> conformedLocals = new ArrayList<>();
-        DeclaredType localType = DeclaredType.undeclared(reference.path());
+        DeclaredType localType = EntryAccess.undeclared(reference.path());
         final boolean masksSecrets = MessageMasking.masks(context, reference.load());
         for (int index = 0; index < prepared.size(); index++) {
             if ((index & 1_023) == 0) {
@@ -660,7 +665,7 @@ final class LayerMerge {
             entriesByResource.put(loaded.resource(), fileEntries);
             sections.addAll(fileEntries.sections());
             truncated |= fileEntries.isTruncated();
-            stepReported |= fileEntries.stoppedByStepLimit();
+            stepReported |= EntryAccess.stoppedByStepLimit(fileEntries);
             used = saturatedAdd(used, fileEntries.steps());
         }
         final int dependencyBound = Math.max(0, DEPENDENCY_ALLOWANCE - 2 * files.size());
@@ -684,8 +689,8 @@ final class LayerMerge {
                     final int[] ranks = pathIndex.ranks(omitted);
                     final XiniDocument document = graph.documents().get(ranks[ranks.length - 1]);
                     final XiniFileImage image = Objects.requireNonNull(document.image(), "loaded image");
-                    final Declaration declaration = Objects.requireNonNull(
-                            entriesByResource.get(image.resource()), "file entries").chainFind(omitted).getFirst();
+                    final Declaration declaration = EntryAccess.chainFind(Objects.requireNonNull(
+                            entriesByResource.get(image.resource()), "file entries"), omitted).getFirst();
                     ModelReports.limit(context.diagnostics(), declaration.keySpan(), document.unit().name(), maximum,
                             "load steps", "raise the limit with `LoadLimits.withMaxLoadSteps(long)`");
                     truncated = true;
@@ -714,13 +719,13 @@ final class LayerMerge {
                 final Declaration declaration = chain.occurrences().get(occurrence);
                 final LoadedXiniFile file = Objects.requireNonNull(byResource.get(declaration.resource()),
                         "defining file descriptor");
-                provenance.add(new KeyProvenance(declaration,
+                provenance.add(EntryAccess.provenance(declaration,
                         XiniOrigin.of(file, declaration.line(), declaration.column(), false), occurrence,
                         occurrence == chain.winnerIndex()));
             }
-            entries.add(new ResolvedEntry(chain.path(), provenance, chain.declaredType(), chain.modifiers()));
+            entries.add(EntryAccess.resolved(chain.path(), provenance, chain.declaredType(), chain.modifiers()));
         }
-        return new XiniResolvedSnapshot(key, true, truncated, files, entries, sections);
+        return SnapshotAccess.snapshot(key, true, truncated, files, entries, sections);
     }
 
     /**
