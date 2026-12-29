@@ -559,6 +559,13 @@
         <!-- Aggregates the JavaDoc of the published modules below target/reports/apidocs; runs in the root only. -->
         <profile>
             <id>javadoc-site</id>
+            <properties>
+                <!--
+                    JavaDoc has no version switcher; the footer links the archived trees of older releases, newest
+                    first. A property, so that the build of an archived tree can pass its own footer with -D.
+                -->
+                <xini.javadoc.bottom><![CDATA[Copyright &#169; {inceptionYear}&#x2013;{currentYear} {organizationName}. All rights reserved. Older versions: <a href="https://docs.splatgames.de/java/aether/xini/archive/0.1.1/">0.1.1</a>, <a href="https://docs.splatgames.de/java/aether/xini/archive/0.1.0/">0.1.0</a>]]></xini.javadoc.bottom>
+            </properties>
             <build>
                 <plugins>
                     <plugin>
@@ -577,6 +584,7 @@
                                     <windowtitle>XINI ${project.version} API</windowtitle>
                                     <excludePackageNames>*.internal:*.internal.*</excludePackageNames>
                                     <notimestamp>true</notimestamp>
+                                    <bottom>${xini.javadoc.bottom}</bottom>
                                     <skippedModules>xini-examples,xini-benchmarks,xini-conformance,xini-architecture-tests</skippedModules>
                                 </configuration>
                             </execution>
