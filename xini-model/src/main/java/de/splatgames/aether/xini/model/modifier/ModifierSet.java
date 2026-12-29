@@ -196,11 +196,25 @@ public final class ModifierSet {
     }
 
     /**
-     * Returns the flags in the order in which XINI text writes them.
+     * Returns every modifier in the order in which XINI text writes them.
      *
      * <p>The order is {@code deprecated}, {@code required}, {@code local}, {@code override}, {@code open},
      * {@code final}, {@code secret}, {@code read-only}, {@code volatile}. A writer that follows it produces text that
      * the XINI formatter leaves as it is.
+     *
+     * @return an unmodifiable list of all modifiers
+     * @since 0.2.0
+     */
+    @NotNull
+    @Contract(pure = true)
+    public static @Unmodifiable List<XiniModifier> writtenOrder() {
+        return List.of(FORMAT_ORDER);
+    }
+
+    /**
+     * Returns the flags in the order in which XINI text writes them.
+     *
+     * <p>The order is that of {@link #writtenOrder()}.
      *
      * @return an unmodifiable list, empty when no flag is set
      * @since 0.2.0

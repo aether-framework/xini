@@ -755,10 +755,13 @@ build that names the framework version itself, as the Maven check of XINI files 
   `IllegalStateException` instead of the internal error `XINI5011`.
 - A handle of the configuration that calls a `mut fn` inside `edit` is still refused with `IllegalStateException`; the
   message now names `tx.function(path)`. A `mut fn` called through the transaction's handle, refused before, now runs.
-- `toString()` of a `XiniValue` is the value as it would stand in a file: `50`, `"a"`, `[1, 2]`, `{a = 1}`, `5s`,
+- `toString()` of a `XiniValue` is the value as it would stand in a file: `50`, `"a"`, `[1, 2]`, `{ a = 1 }`, `5s`,
   `64MiB`, cut after 256 characters, where it used to be a description such as `Int[int 50]`. A secret is still `***`,
   and a script shows its length and place, `${ <23 characters at a.xini:6:12> }`, never its
   source. Code that parsed the old form has to read the value through `text()` or its accessors instead.
+- A map is written `{ a = 1 }`, with a space inside its braces as `xini format` writes it, wherever XINI produces the
+  text itself: `text()` of a map value and of the lists and structs that hold one, unless the value keeps the spelling
+  of its file, `toString()` and the values of script results.
 - A loaded file needs less memory, most of all when it defines the same keys many times.
 
 💻 **Command line and formatter**

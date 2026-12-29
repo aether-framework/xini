@@ -87,6 +87,34 @@ class UnresolvedIncludePlanTest {
                 .isEqualTo(PlanResult.Outcome.PLANNED);
     }
 
+    @Test
+    @DisplayName("replacing a computed expression is refused while an included file is missing")
+    void refusesAScriptReplacement() {
+        final EditPlanner planner = planner(Map.of("app.xini",
+                "#xini 1\n#include 'base.xini'\nsum: int = ${ 1 + 2 }\n"));
+
+        assertRefused(planner.planReplaceScript(XiniPath.of("sum"), XiniValue.of(4), ChangeLog.empty()));
+    }
+
+    @Test
+    @DisplayName("an optional include of a file that cannot be decoded refuses the change")
+    void refusesForAnOptionalIncludeThatCannotBeRead() {
+        final Map<String, byte[]> files = new LinkedHashMap<>();
+        files.put("app.xini", "#xini 1\n#include? 'base.xini'\nport = 1\n".getBytes(StandardCharsets.UTF_8));
+        files.put("base.xini", new byte[]{'k', ' ', '=', ' ', (byte) 0xFF, (byte) 0xFE, '\n'});
+
+        assertRefused(plannerOf(files).planSet(XiniPath.of("port"), XiniValue.of(2), ChangeLog.empty()));
+    }
+
+    @Test
+    @DisplayName("an include cycle refuses the change")
+    void refusesForAnIncludeCycle() {
+        final EditPlanner planner = planner(Map.of("app.xini", ROOT,
+                "base.xini", "#xini 1\n#include 'app.xini'\n"));
+
+        assertRefused(planner.planSet(XiniPath.of("port"), XiniValue.of(2), ChangeLog.empty()));
+    }
+
     /**
      * Asserts that a result is the refusal for a missing include.
      *
@@ -108,6 +136,17 @@ class UnresolvedIncludePlanTest {
     private static EditPlanner planner(@NotNull final Map<String, String> files) {
         final Map<String, byte[]> bytes = new LinkedHashMap<>();
         files.forEach((name, text) -> bytes.put(name, text.getBytes(StandardCharsets.UTF_8)));
+        return plannerOf(bytes);
+    }
+
+    /**
+     * Loads {@code app.xini} from memory files of raw bytes and builds a planner for it.
+     *
+     * @param bytes file names to file content
+     * @return the planner
+     */
+    @NotNull
+    private static EditPlanner plannerOf(@NotNull final Map<String, byte[]> bytes) {
         final SourceLoader decoder = XiniResolvers.decoder(StandardCharsets.UTF_8,
                 LoadLimits.defaults().maxFileBytes());
         final ResourceResolver resolver = XiniResolvers.memory(bytes, decoder);

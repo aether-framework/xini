@@ -510,8 +510,8 @@ public final class LiteralRespeller {
      * when one of its elements is no literal in units of the type, as in a malformed list, is written in its own
      * text, which is the canonical one for a value made from a count. The layout is the one
      * {@link #oldComposite(XiniValue, String, WalkCounter, OldElements)} keeps and no more: an old literal on one
-     * line is written on one line with normalised spacing, one blank after each comma and none inside the brackets,
-     * with canonical map keys and without a trailing comma.
+     * line is written on one line with normalised spacing, one blank after each comma, none inside the brackets of a
+     * list and one inside the braces of a map that has an entry, with canonical map keys and without a trailing comma.
      *
      * @param value requested list or map
      * @param old prior literal, which starts with the opening bracket of the same kind

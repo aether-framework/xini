@@ -49,8 +49,8 @@ iterate_order = ${ let mut s = ""; for (k, v) in ["z": 1, "a": 2] { s = s + k + 
 int_keys = ${ let m: Map<int, string> = [2: "b", 1: "a"]; m[1] + m[2] }
 empty = ${ let m: Map<string, int> = [:]; m.len() }
 ---
-a.literal = Map<string, int> {http = 80, https = 443}
-a.order_kept = Map<string, int> {z = 1, a = 2, m = 3}
+a.literal = Map<string, int> { http = 80, https = 443 }
+a.order_kept = Map<string, int> { z = 1, a = 2, m = 3 }
 a.index = int 443
 a.index_absent ! XINI3005 [a.index_absent]
 a.get_present = int 80

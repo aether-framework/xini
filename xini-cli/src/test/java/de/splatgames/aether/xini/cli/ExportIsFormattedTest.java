@@ -16,6 +16,8 @@
 
 package de.splatgames.aether.xini.cli;
 
+import de.splatgames.aether.xini.model.modifier.ModifierSet;
+import de.splatgames.aether.xini.model.modifier.XiniModifier;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -40,29 +42,69 @@ class ExportIsFormattedTest {
     @Test
     @DisplayName("the export of every modifier combination passes format --check")
     void everyModifierCombinationIsExportedFormatted(@TempDir @NotNull final Path directory) throws IOException {
-        final StringBuilder source = new StringBuilder("#xini 1\n\n");
+        final StringBuilder base = new StringBuilder("#xini 1\n\n");
+        final StringBuilder source = new StringBuilder("#xini 1\n#include \"base.xini\"\n\n");
         int key = 0;
-        for (final String access : List.of("", "read-only", "volatile")) {
-            for (final String secret : List.of("", "secret")) {
-                {
+        for (final String required : List.of("", "required")) {
+            for (final String access : List.of("", "read-only", "volatile")) {
+                for (final String secret : List.of("", "secret")) {
                     for (final String deprecated : List.of("", "deprecated(\"gone\")")) {
-                        final List<String> words = new ArrayList<>(List.of(access, secret, deprecated));
+                        if (!required.isEmpty() && !deprecated.isEmpty()) {
+                            continue;
+                        }
+                        final List<String> words = new ArrayList<>(List.of(required, access, secret, deprecated));
                         words.removeIf(String::isEmpty);
                         key++;
-                        source.append(String.join(" ", words)).append(words.isEmpty() ? "" : " ")
-                                .append('k').append(key).append(" = \"v\"\n");
+                        final String prefix = String.join(" ", words) + (words.isEmpty() ? "" : " ");
+                        if (required.isEmpty()) {
+                            source.append(prefix).append('k').append(key).append(" = \"v\"\n");
+                        } else {
+                            base.append(prefix).append('k').append(key).append(": string\n");
+                            source.append("override k").append(key).append(" = \"v\"\n");
+                        }
                     }
                 }
             }
         }
+        Files.writeString(directory.resolve("base.xini"), base.toString());
         Files.writeString(directory.resolve("a.xini"), source.toString());
         final CliRun export = CliRun.run(directory, "export", "--format", "xini", "-o", "out", "a.xini");
         assertThat(export.status()).as(export.err()).isZero();
-        assertThat(Files.readString(directory.resolve("out/a.xini")).lines().filter(line -> line.startsWith("k")
-                || line.contains(" k"))).hasSize(key);
+        final String written = Files.readString(directory.resolve("out/a.xini"));
+        assertThat(written.lines().filter(line -> line.startsWith("k") || line.contains(" k"))).hasSize(key);
         final CliRun check = CliRun.run(directory, "format", "--check", "out/a.xini");
-        assertThat(check.status()).as(check.out() + check.err()
-                + Files.readString(directory.resolve("out/a.xini"))).isZero();
+        assertThat(check.status()).as(check.out() + check.err() + written).isZero();
+    }
+
+    @Test
+    @DisplayName("the formatter keeps every pair of modifiers in the order in which XINI writes them")
+    void formatterKeepsTheWrittenOrderOfEveryPair(@TempDir @NotNull final Path directory) throws IOException {
+        final List<XiniModifier> order = ModifierSet.writtenOrder();
+        final StringBuilder source = new StringBuilder("#xini 1\n\n");
+        int key = 0;
+        for (int first = 0; first < order.size(); first++) {
+            for (int second = first + 1; second < order.size(); second++) {
+                key++;
+                source.append(written(order.get(first))).append(' ').append(written(order.get(second)))
+                        .append(" k").append(key).append(" = 1\n");
+            }
+        }
+        Files.writeString(directory.resolve("pairs.xini"), source.toString());
+
+        final CliRun check = CliRun.run(directory, "format", "--check", "pairs.xini");
+
+        assertThat(check.status()).as(check.out() + check.err()).isZero();
+    }
+
+    /**
+     * Returns a modifier as a file writes it, with the message that {@code deprecated} needs.
+     *
+     * @param modifier the modifier
+     * @return its text
+     */
+    @NotNull
+    private static String written(@NotNull final XiniModifier modifier) {
+        return modifier == XiniModifier.DEPRECATED ? modifier.keyword() + "(\"gone\")" : modifier.keyword();
     }
 
     @Test
