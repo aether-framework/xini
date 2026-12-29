@@ -383,8 +383,6 @@ public final class XiniSaveResult {
     /**
      * Names what happened to one file.
      *
-     * <p>Later versions may add constants, so a {@code switch} over them needs a default branch.
-     *
      * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
      * {@code default} branch.
      *

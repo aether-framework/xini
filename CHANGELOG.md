@@ -596,13 +596,17 @@ change what is marked experimental; each such change is listed here with the ste
 
 ### 🔄 Changed
 
-- Every public enum of the API states in its documentation whether it is open or closed. All of them are open,
-  so a later minor version may add constants: `XiniScriptDeniedException.Reason`, `UnknownKeys`, `XiniAudit.Outcome`
-  and `XiniAudit.Kind`, `XiniSaveResult.Status`, `WriteOutcome.Status` and `WriteOutcome.Failure`,
-  `XiniSaveOptions.Conflict`, `IncludeEdgeInfo.Failure`, `ScriptMode`, `XiniValueKind`, `XiniLevel`, `XiniProfile`,
-  the options of `XiniExport` and `XiniSaveOptions`, the code enums of each module and the rest. A `switch` over one
-  of them keeps a `default` branch. Earlier documentation called several of them frozen. `XiniDiagnostic.Severity` is
-  the one closed enum: its constants are the complete set, and adding one is a major change.
+- Every public enum of the API states in its documentation whether it is open or closed. An open enum may gain
+  constants in a later minor version, so a `switch` over it keeps a `default` branch; a closed enum keeps its
+  constants, and adding one is a major change. `XiniLevel` and `XiniDiagnostic.Severity` are closed, every other
+  public enum is open, among them `XiniScriptDeniedException.Reason`, `XiniAudit.Outcome`, `XiniAudit.Kind`,
+  `XiniSaveResult.Status`, `WriteOutcome.Status`, `WriteOutcome.Failure`, `IncludeEdgeInfo.Failure` and the code
+  enums of each module. Compatibility note: 0.1 documented thirteen enums as frozen. Eleven of them are open now:
+  `ScriptMode`, `XiniValueKind`, `UnknownKeys`, `XiniProfile`, `XiniWritability`, `XiniSaveOptions.CommentRemoval`,
+  `XiniSaveOptions.Conflict`, `XiniExport.Computed`, `XiniExport.Order`, `XiniExport.Secrets` and
+  `XiniExport.VolatileValues`; an exhaustive `switch` over one of them needs a `default` branch to survive a later
+  minor version. `XiniLevel` and `XiniDiagnostic.Severity` stay closed. The default of `XiniExport.Secrets` stays
+  `REDACT`, and a new constant never reveals more than `REDACT` unless its name says so.
 - A `#feature` line naming a feature that has become stable or deprecated is the warning `XINI0227` instead of an
   error, for the running release line and for every older one, whatever its stage word. A configuration file written
   while the feature was unfinished keeps loading after the library is upgraded. The message says whether the feature

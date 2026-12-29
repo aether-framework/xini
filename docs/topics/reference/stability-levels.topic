@@ -134,10 +134,10 @@
                 The public and protected API of every module is pinned in a reviewed listing. A change of a stable
                 signature fails the build until the listing is reviewed.
             </def>
-            <def title="Frozen sealed types and enums" id="frozen-types">
-                The permitted subtypes of <code>XiniConversion.Outcome</code> are fixed in order, and the closed enum
-                <code>XiniDiagnostic.Severity</code> keeps its constants in order. A <code>switch</code> over one of
-                them stays exhaustive after an upgrade.
+            <def title="Frozen sealed types and closed enums" id="frozen-types">
+                The permitted subtypes of <code>XiniConversion.Outcome</code> are fixed in order, and the closed enums
+                <code>XiniDiagnostic.Severity</code> and <code>XiniLevel</code> keep their constants in order. A
+                <code>switch</code> over one of them stays exhaustive after an upgrade.
             </def>
             <def title="Growing sealed type" id="growing-types">
                 A minor release can add permitted subtypes to <code>XiniValue</code>. The existing subtypes stay, in
@@ -164,7 +164,7 @@
             </tr>
             <tr id="enums-frozen">
                 <td>Closed</td>
-                <td><code>XiniDiagnostic.Severity</code></td>
+                <td><code>XiniDiagnostic.Severity</code> and <code>XiniLevel</code></td>
                 <td>The same constants in the same order. Adding one is a major change.</td>
             </tr>
             <tr id="enums-open">
@@ -172,7 +172,7 @@
                 <td>Every other public enum, among them <code>ScriptMode</code>, <code>XiniValueKind</code>,
                     <code>UnknownKeys</code>, <code>XiniSaveOptions.Conflict</code>, <code>XiniSaveResult.Status</code>,
                     <code>XiniScriptDeniedException.Reason</code>, <code>XiniAudit.Kind</code>,
-                    <code>XiniChange.Cause</code>, <code>XiniModifier</code>, <code>XiniLevel</code> and the options of
+                    <code>XiniChange.Cause</code>, <code>XiniModifier</code>, <code>XiniProfile</code> and the options of
                     <code>XiniExport</code></td>
                 <td>Can gain constants in a minor version, so a <code>switch</code> over them needs a
                     <code>default</code> branch.</td>

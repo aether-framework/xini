@@ -197,8 +197,7 @@ class FrozenApiTest {
         for (final ApiSurface.EnumType type : stableEnums.values()) {
             final EnumPin pin = parsed.entries().get(type.binaryName());
             if (pin == null) {
-                final String required = "frozen " + type.binaryName() + " = "
-                        + String.join(", ", type.constants());
+                final String required = "open " + type.binaryName();
                 findings.add(type.binaryName() + " is a stable enum without a frozen/open classification; add `"
                         + required + "` to " + ENUM_RESOURCE + " at its sorted position");
             } else if (pin.frozen() && !type.constants().equals(pin.constants())) {
@@ -406,8 +405,8 @@ class FrozenApiTest {
             final ApiSurface.EnumType type = enumeration("p.Mode", "A", "B");
 
             assertThat(enumViolations(List.of(type), List.of()))
-                    .containsExactly("p.Mode is a stable enum without a frozen/open classification; add `frozen "
-                            + "p.Mode = A, B` to " + ENUM_RESOURCE + " at its sorted position");
+                    .containsExactly("p.Mode is a stable enum without a frozen/open classification; add `open "
+                            + "p.Mode` to " + ENUM_RESOURCE + " at its sorted position");
             assertThat(enumViolations(List.of(type), List.of("frozen p.Mode = A, C")))
                     .containsExactly("p.Mode constants are [A, B] but the frozen pin says [A, C]; replace its line "
                             + "in " + ENUM_RESOURCE + " with `frozen p.Mode = A, B`");

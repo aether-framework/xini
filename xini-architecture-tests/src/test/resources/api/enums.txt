@@ -16,7 +16,7 @@ open de.splatgames.aether.xini.store.export.XiniExport$Format
 open de.splatgames.aether.xini.store.export.XiniExport$Order
 open de.splatgames.aether.xini.store.export.XiniExport$Secrets
 open de.splatgames.aether.xini.store.export.XiniExport$VolatileValues
-open de.splatgames.aether.xini.syntax.XiniLevel
+frozen de.splatgames.aether.xini.syntax.XiniLevel = INI, XINI
 open de.splatgames.aether.xini.syntax.lifecycle.FeatureStage$Stage
 open de.splatgames.aether.xini.syntax.lifecycle.XiniFeatureStage
 open de.splatgames.aether.xini.syntax.profile.XiniProfile
