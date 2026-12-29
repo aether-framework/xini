@@ -18,7 +18,7 @@
  * Answers navigation requests on a XINI document: hover, definition, references, include links and formatting.
  *
  * <p>Types are public only so the neighboring registration package can compose them. They are implementation details
- * of the experimental language-server API.
+ * of the language server.
  *
  * @author Erik Pförtner
  * @since 0.1.0

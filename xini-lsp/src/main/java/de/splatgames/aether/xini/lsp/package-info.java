@@ -15,10 +15,21 @@
  */
 
 /**
- * Serves XINI and INI syntax features over the Language Server Protocol.
+ * Serves XINI and INI editor features over the Language Server Protocol.
  *
- * <p>The language-server API is experimental. It provides the reusable language registration and executable server
- * builder without exposing editor transport details.
+ * <p>{@code xini-lsp} is a server, not a Java library. The start command,
+ * {@code java -jar xini-lsp-<version>-all.jar [--stdio|--socket=PORT]} with the options that {@link
+ * de.splatgames.aether.xini.lsp.XiniServer#main(String[])} documents, and the standard Language Server Protocol are
+ * stable. The custom {@code xini/...} methods of the server are experimental until XINI 1.0. Its Java types are
+ * internal to the server: apart
+ * from the two entry points below, every type and member is marked {@code ApiStatus.Internal} or lies in a package with
+ * that mark, may change in any release, and is left out of the compatibility comparison between releases. Code that
+ * needs XINI in Java depends on the library artifact {@code xini} instead.
+ *
+ * <p>Two main methods are the supported entry points: {@link de.splatgames.aether.xini.lsp.XiniServer#main(String[])},
+ * the main class of the jar, and {@link de.splatgames.aether.xini.lsp.LibraryExport#main(String[])}, which an editor
+ * build starts to write the texts of the standard library for an editor that shows them without a running server.
+ * Both stay experimental as Java declarations.
  *
  * @author Erik Pförtner
  * @since 0.1.0

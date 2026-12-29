@@ -489,7 +489,9 @@ public final class ApiSurface {
     /**
      * Tells by which mark an accessible class outside a package named {@code internal} is internal.
      *
-     * <p>A class in a package with an {@code internal} segment is internal by its place and carries no mark here.
+     * <p>A class in a package with an {@code internal} segment is internal by its place and carries no mark here. The
+     * mark of the package wins over a mark of the class, because the package line of a listing already covers every
+     * class in it.
      *
      * @param data accessible class to classify
      * @param classes all parsed classes
@@ -504,6 +506,9 @@ public final class ApiSurface {
         if (containsInternalSegment(packageName)) {
             return InternalMark.NONE;
         }
+        if (packages.getOrDefault(packageName, PackageStatus.NONE).internal()) {
+            return InternalMark.PACKAGE;
+        }
         ClassData current = data;
         while (current != null) {
             if (hasAnnotation(current.model(), INTERNAL)) {
@@ -511,8 +516,7 @@ public final class ApiSurface {
             }
             current = enclosing(current, classes);
         }
-        return packages.getOrDefault(packageName, PackageStatus.NONE).internal()
-                ? InternalMark.PACKAGE : InternalMark.NONE;
+        return InternalMark.NONE;
     }
 
     /**
@@ -746,12 +750,12 @@ public final class ApiSurface {
         NONE,
 
         /**
-         * {@code ApiStatus.Internal} on the class or on a class that encloses it.
+         * {@code ApiStatus.Internal} on the class or on a class that encloses it, in a package without the mark.
          */
         TYPE,
 
         /**
-         * {@code ApiStatus.Internal} on the package.
+         * {@code ApiStatus.Internal} on the package, whether or not the class carries the mark as well.
          */
         PACKAGE
     }

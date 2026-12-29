@@ -34,6 +34,8 @@
 
     <properties>
         <aether.automatic.module.name>de.splatgames.aether.xini.lsp</aether.automatic.module.name>
+        <!-- A server, not a library: its contract is the protocol and the start command, and its Java types are
+             internal, so the API comparison between releases skips it. -->
         <japicmp.skip>true</japicmp.skip>
     </properties>
 

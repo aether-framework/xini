@@ -312,6 +312,15 @@
         <p>The exit status is 0 after an orderly shutdown. It is 1 after a failed connection or a session that ends
             without one, and 2 for wrong arguments.</p>
     </chapter>
+    <chapter title="What an upgrade keeps" id="contract">
+        <p>The server is a program you start, not a Java library. Two things are stable: the start commands
+            <code>java -jar XINI_LSP_JAR --stdio</code> and <code>--socket=PORT</code>, and the standard Language Server
+            Protocol. Its Java classes are internal, so do not call them from your code. For XINI in Java, add the
+            library <code>%facade%</code>.</p>
+        <p>The custom methods named <code>xini/...</code> are experimental until XINI 1.0. The
+            <a href="stability-levels.topic" anchor="module-xini-lsp">stability levels</a> list what this means for
+            each module.</p>
+    </chapter>
     <seealso>
         <category ref="tasks">
             <a href="format-xini-files.topic">Format XINI files</a>

@@ -273,7 +273,7 @@ A program declares `xini` and nothing else. The other modules are there when you
 | `xini-isolation` | Optional: runs scripts in separate worker processes |
 | `xini-format` | The formatter, as a library |
 | `xini-cli` | The command-line tool |
-| `xini-lsp` | The language server behind the editor plugins |
+| `xini-lsp` | The language server behind the editor plugins: a program you start, its Java classes are internal |
 | `xini-bom` | Aligns the versions when you use more than one module |
 | `xini-syntax`, `xini-model`, `xini-script`, `xini-runtime`, `xini-store` | The layers behind `xini`; it brings them along |
 

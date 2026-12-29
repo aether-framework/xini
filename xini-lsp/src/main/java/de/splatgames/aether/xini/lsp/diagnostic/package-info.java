@@ -17,13 +17,14 @@
 /**
  * Declares the XINI diagnostic codes raised by the language server itself.
  *
- * <p>The identifiers are stable like every XINI code; the types follow the experimental status of the language-server
- * API.
+ * <p>The identifiers are stable like every XINI code: a client sees them in the diagnostics the server publishes. The
+ * Java type that declares them is internal to the server like every other type of the module.
  *
  * @author Erik Pförtner
  * @since 0.1.0
  */
 @ApiStatus.Experimental
+@ApiStatus.Internal
 package de.splatgames.aether.xini.lsp.diagnostic;
 
 import org.jetbrains.annotations.ApiStatus;

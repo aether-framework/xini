@@ -27,7 +27,6 @@ package de.splatgames.aether.xini.host
 package de.splatgames.aether.xini.isolation
 package de.splatgames.aether.xini.isolation.wire
 package de.splatgames.aether.xini.lsp
-package de.splatgames.aether.xini.lsp.diagnostic
 package de.splatgames.aether.xini.model.doc
 package de.splatgames.aether.xini.runtime.backend
 package de.splatgames.aether.xini.runtime.builtin

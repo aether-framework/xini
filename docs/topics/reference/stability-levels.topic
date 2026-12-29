@@ -27,7 +27,8 @@
             </tr>
             <tr id="internal">
                 <td>Internal</td>
-                <td>A package with an <code>internal</code> segment, marked <code>@ApiStatus.Internal</code></td>
+                <td>A package with an <code>internal</code> segment, marked <code>@ApiStatus.Internal</code>; any other
+                    package marked <code>@ApiStatus.Internal</code>; or a type or member that carries the mark itself</td>
                 <td>Everything, without notice.</td>
             </tr>
         </table>
@@ -91,8 +92,10 @@
             </tr>
             <tr id="module-xini-lsp">
                 <td><code>xini-lsp</code></td>
-                <td>None</td>
-                <td>The whole module, including its codes</td>
+                <td>The start command, the standard Language Server Protocol and the codes <code>XINI7200</code> to
+                    <code>XINI7299</code></td>
+                <td>The custom <code>xini/...</code> methods until XINI 1.0 and the main classes <code>XiniServer</code>
+                    and <code>LibraryExport</code>, while every other Java type is internal</td>
             </tr>
         </table>
         <p>The experimental members of stable facade types cover audits, script hosts, write policies and direct

@@ -36,7 +36,6 @@ import de.splatgames.aether.xini.lsp.internal.LibraryDocuments;
 import de.splatgames.aether.xini.lsp.navigation.XiniHover;
 import de.splatgames.aether.xini.model.library.LibraryPart;
 import de.splatgames.aether.xini.model.library.LibraryTexts;
-import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -57,7 +56,10 @@ import java.util.stream.Stream;
 /**
  * Writes the texts of the standard library and what the language server knows about them into a directory.
  *
- * <p>An editor that shows the library without a running server packs the result. The directory receives:
+ * <p>An editor that shows the library without a running server packs the result. Its build starts the export with
+ * {@code java -cp xini-lsp-<version>-all.jar de.splatgames.aether.xini.lsp.LibraryExport <directory>}; this command and
+ * {@link #main(String[])} are, beside the server's own main class, the entry points of the module. The directory
+ * receives:
  *
  * <ul>
  *   <li>{@code xini-library/<path>.xini}: the text with the address {@code xini:<path>};
@@ -90,7 +92,6 @@ import java.util.stream.Stream;
  * @author Erik Pförtner
  * @since 0.2.0
  */
-@ApiStatus.Internal
 public final class LibraryExport {
 
     /**

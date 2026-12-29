@@ -347,6 +347,100 @@ class ApiListingTest {
     }
 
     @Test
+    @DisplayName("lists a marked type alone and folds a marked package with its marked types into one line")
+    void foldsAMarkedPackageWithItsMarkedTypes() throws IOException {
+        final Repository repository = this.repository("folded");
+        this.compile(repository, "p/Marked.java", """
+                package p;
+                import org.jetbrains.annotations.ApiStatus;
+                @ApiStatus.Internal
+                public final class Marked {
+                    private Marked() { }
+                    public static void call() { }
+                }
+                """, "q/package-info.java", """
+                @org.jetbrains.annotations.ApiStatus.Internal
+                package q;
+                """, "q/Plain.java", """
+                package q;
+                public final class Plain {
+                    public static void call() { }
+                }
+                """, "q/AlsoMarked.java", """
+                package q;
+                import org.jetbrains.annotations.ApiStatus;
+                @ApiStatus.Internal
+                public final class AlsoMarked {
+                    public static void call() { }
+                }
+                """);
+
+        assertThat(this.render(repository)).isEqualTo(HEADER + """
+
+                internal public final class p.Marked @ApiStatus.Internal
+                    public static method call(): void
+
+                internal package q
+                """);
+    }
+
+    @Test
+    @DisplayName("folds a nested class of a marked type into the line of its marked package")
+    void foldsANestedClassInAMarkedPackage() throws IOException {
+        final Repository repository = this.repository("nested");
+        this.compile(repository, "q/package-info.java", """
+                @org.jetbrains.annotations.ApiStatus.Internal
+                package q;
+                """, "q/Outer.java", """
+                package q;
+                import org.jetbrains.annotations.ApiStatus;
+                @ApiStatus.Internal
+                public final class Outer {
+                    private Outer() { }
+                    public static final class Inner {
+                        private Inner() { }
+                        public static void call() { }
+                    }
+                }
+                """);
+
+        assertThat(this.render(repository)).isEqualTo(HEADER + """
+
+                internal package q
+                """);
+    }
+
+    @Test
+    @DisplayName("lists a marked type in full when no package of the module carries the mark")
+    void listsAMarkedTypeInAModuleWithoutMarkedPackages() throws IOException {
+        final Repository repository = this.repository("unfolded");
+        this.compile(repository, "p/Marked.java", """
+                package p;
+                import org.jetbrains.annotations.ApiStatus;
+                @ApiStatus.Internal
+                public final class Marked {
+                    private Marked() { }
+                    public static void call() { }
+                }
+                """, "p/Open.java", """
+                package p;
+                public final class Open {
+                    private Open() { }
+                    public static void call() { }
+                }
+                """);
+
+        assertThat(this.render(repository)).isEqualTo(HEADER + """
+
+                internal public final class p.Marked @ApiStatus.Internal
+                    public static method call(): void
+
+                stable public final class p.Open
+                    public static method call(): void
+                """);
+    }
+
+    @Test
     @DisplayName("omits internal inaccessible synthetic and bridge members")
     void omitsInternalInaccessibleSyntheticAndBridgeMembers() throws IOException {
         final Repository repository = this.repository("omissions");

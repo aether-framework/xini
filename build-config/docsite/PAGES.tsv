@@ -55,7 +55,7 @@ TL-hub	tooling	-	0	tooling/tooling.topic	hub	Tooling	DOC6	done	7f598ce66	0	150	-
 TL-format	tooling	-	10	tooling/format-xini-files.topic	howto	Format XINI files	DOC6	done	1f584fd7e	200	900	-	region:formatXini;region:formatOptions;type:format.XiniFormatter;case:tooling/format	-
 TL-cli	tooling	-	20	tooling/use-the-command-line-tool.topic	howto	Check and convert files on the command line	DOC6	done	1f584fd7e	200	900	-	region:xiniCliRun;type:cli.XiniMain;case:migrate;case:export	-
 TL-maven	tooling	-	30	tooling/use-xini-in-a-maven-build.topic	howto	Use XINI in a Maven build	DOC6	done	1feb13f63	200	900	-	file:xini-bom/pom.xml;file:xini/pom.xml	-
-TL-lsp	tooling	-	40	tooling/connect-an-editor-to-the-language-server.topic	howto	Connect an editor to the language server	DOC6	done	1f584fd7e	200	900	-	region:xiniServerBuilder;region:xiniLanguageFeatures;type:lsp.XiniServer;case:tooling/outline	-
+TL-lsp	tooling	-	40	tooling/connect-an-editor-to-the-language-server.topic	howto	Connect an editor to the language server	DOC6	done	1f584fd7e	200	900	-	type:lsp.XiniServer;case:tooling/outline	-
 TL-vscode	tooling	-	50	tooling/edit-xini-in-vs-code.topic	howto	Edit XINI files in VS Code	DOC6	done	1feb13f63	200	900	-	file:editors/vscode/README.md	TL-lsp
 TL-intellij	tooling	-	60	tooling/edit-xini-in-intellij.topic	howto	Edit XINI files in IntelliJ IDEA	DOC6	done	1feb13f63	200	900	-	file:editors/intellij/README.md	TL-lsp
 RF-hub	reference	-	0	reference/reference.topic	hub	Reference	DOC6	done	037caa7da	0	150	-	-	-
