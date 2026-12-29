@@ -286,8 +286,9 @@
             does not load at INI level. It never writes over its input.</p>
     </chapter>
     <chapter title="Exit statuses" id="exit-statuses">
-        <p>Every command ends with one of seven statuses, and each status means the same for every command. Only
-            status 1 depends on what the command reports, so it has a row for each command.</p>
+        <p>Every command ends with one of seven statuses, and each status means the same for every command. A
+            status that only some commands can return, or whose cause differs by command, has a row for each of
+            them.</p>
         <table style="header-row">
             <tr>
                 <td>Status and command</td>
@@ -315,7 +316,7 @@
             </tr>
             <tr>
                 <td>1: <code>migrate</code>, target is the input</td>
-                <td>The target is the file that is being migrated, reported as <a href="tooling-diagnostics.topic" anchor="XINI7109"><code>XINI7109</code></a></td>
+                <td>The target is the file that is being migrated, reported as <a href="tooling-diagnostics.topic" anchor="XINI7154"><code>XINI7154</code></a></td>
             </tr>
             <tr>
                 <td>1: <code>explain</code></td>
@@ -338,8 +339,9 @@
                 <td>An input lies in the output directory, reported as <a href="tooling-diagnostics.topic" anchor="XINI7112"><code>XINI7112</code></a></td>
             </tr>
             <tr id="status-3">
-                <td>3, all commands</td>
-                <td>A file is missing or cannot be read or written</td>
+                <td>3: <code>check</code>, <code>export</code>, <code>format</code>, <code>migrate</code></td>
+                <td>A file is missing or cannot be read or written, reported for a write as
+                    <a href="tooling-diagnostics.topic" anchor="XINI7109"><code>XINI7109</code></a></td>
             </tr>
             <tr id="status-4">
                 <td>4, all commands</td>
@@ -347,20 +349,22 @@
             </tr>
             <tr id="status-5">
                 <td>5: <code>format</code></td>
-                <td>A file has a syntax error, cannot be decoded or is too large; it is left as it is</td>
+                <td>A file has a syntax error, cannot be decoded or is too large, or the formatter refuses it, as with
+                    <a href="tooling-diagnostics.topic" anchor="XINI7005"><code>XINI7005</code></a>; the file is left
+                    as it is and its first error is printed</td>
             </tr>
             <tr>
                 <td>5: <code>migrate</code></td>
                 <td>The file does not load at INI level, reported as <a href="tooling-diagnostics.topic" anchor="XINI7151"><code>XINI7151</code></a></td>
             </tr>
             <tr id="status-130">
-                <td>130, all commands</td>
+                <td>130: <code>check</code>, <code>export</code>, <code>format</code>, <code>migrate</code></td>
                 <td>Canceled</td>
             </tr>
         </table>
         <p>The command line reports its own problems with the codes
             <a href="tooling-diagnostics.topic" anchor="XINI7100"><code>XINI7100</code></a> to <code>XINI7112</code>
-            and <code>XINI7150</code> to <code>XINI7153</code>.</p>
+            and <code>XINI7150</code> to <code>XINI7154</code>.</p>
     </chapter>
     <seealso style="cards">
         <category ref="reference">

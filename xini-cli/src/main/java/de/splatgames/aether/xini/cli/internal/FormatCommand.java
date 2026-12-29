@@ -45,7 +45,8 @@ import java.util.Objects;
  * file is formatted on its own: a file that cannot be read, decoded or written is reported and the others are still
  * formatted. A missing input ends the run with status 3, and a run that finds no file at all with status 2, as
  * {@code check} does. The run is silent on success. With {@code --check} nothing is written and every file that would
- * change is reported. An interrupt is honoured between files and ends the run with status 130.
+ * change is reported. An interrupt is honoured between files and ends the run with status 130, unless an
+ * earlier file already set a status that ranks above cancellation, such as 3 or 4.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -190,19 +191,19 @@ public final class FormatCommand {
         }
         for (final ScannedUnit unit : scan.units()) {
             if (Thread.interrupted()) {
-                return ExitStatus.CANCELLED.code();
+                return status.worst(ExitStatus.CANCELLED).code();
             }
             final FileFormatter.Outcome outcome;
             try {
                 outcome = FileFormatter.format(unit.path(), base, check, cancellation);
             } catch (final CancelledException _) {
                 Thread.interrupted();
-                return ExitStatus.CANCELLED.code();
+                return status.worst(ExitStatus.CANCELLED).code();
             }
             err.append(outcome.report());
             if (outcome.status() == ExitStatus.CANCELLED) {
                 Thread.interrupted();
-                return ExitStatus.CANCELLED.code();
+                return status.worst(ExitStatus.CANCELLED).code();
             }
             status = status.worst(outcome.status());
             afterFile.run();

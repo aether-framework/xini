@@ -94,6 +94,23 @@ class FileFormatterTest {
     }
 
     @Test
+    @DisplayName("an interrupt after a missing file keeps status 3, which ranks above cancellation")
+    void interruptKeepsAWorseStatus(@TempDir @NotNull final Path directory) throws IOException {
+        Files.writeString(directory.resolve("a.xini"), "#xini 1\nk   =    1\n");
+        Files.writeString(directory.resolve("b.xini"), "#xini 1\nk   =    2\n");
+        final StringBuilder err = new StringBuilder();
+        try {
+            final int status = FormatCommand.formatAll(List.of(directory.resolve("missing.xini"),
+                    directory.resolve("a.xini"), directory.resolve("b.xini")), directory, false, err,
+                    () -> Thread.currentThread().interrupt());
+            assertThat(status).as(err.toString()).isEqualTo(3);
+            assertThat(Files.readString(directory.resolve("b.xini"))).isEqualTo("#xini 1\nk   =    2\n");
+        } finally {
+            Thread.interrupted();
+        }
+    }
+
+    @Test
     @DisplayName("a scan warning does not set exit status 3")
     void scanWarningKeepsStatusZero(@TempDir @NotNull final Path directory) throws IOException {
         Files.writeString(directory.resolve("a.xini"), "#xini 1\nk = 1\n");

@@ -64,9 +64,10 @@ public final class Usage {
             when it was named as a file. A file named outside the working directory is refused (AN0824); name the
             directory it lies in instead.
             Exit status, the same for every command: 0 success, 1 the command's findings (errors for check and
-            export, a file that would change for format --check, a refusal for migrate), 2 usage or no file
-            found, 3 missing or unreadable input, 4 internal error, 5 a file has errors and does not load (format
-            and migrate), 130 cancelled.
+            export, a file that would change for format --check, a refusal for migrate, a known code without
+            explanation text for explain), 2 usage or no file found, 3 missing or unreadable input, 4 internal
+            error, 5 a file has errors, does not load or is refused by the formatter (format and migrate),
+            130 cancelled. `xini <command> --help` names the statuses of each command.
             """;
 
     /**
@@ -80,7 +81,7 @@ public final class Usage {
             Prints the explanation of one diagnostic code: a XINI code such as XINI0001 or an Aether Nodes code
             such as AN0891. The identifier is matched without regard to ASCII case.
             Exit status: 0 explained, 1 a known code without explanation text, 2 an unknown code or a wrong count
-            of arguments.
+            of arguments, 4 internal error.
             """;
 
     /**
@@ -91,9 +92,9 @@ public final class Usage {
             Usage: xini format [--check] <files or directories>
 
             Formats .xini files in place. Directories expand to the .xini and .ini files below them, the same
-            files that check sees. INI-level files are kept byte for byte. A file with a syntax error is reported
-            and left as it is. A byte-order mark, the charset and the line endings of a file are kept. Nothing is
-            printed when every file is formatted.
+            files that check sees. INI-level files are kept byte for byte. A file with a syntax error, or one the
+            formatter refuses, is reported with its first error and left as it is. A byte-order mark, the charset
+            and the line endings of a file are kept. Nothing is printed when every file is formatted.
 
             The layout is not stable before XINI 1.0: any 0.x release may change it, so pin the XINI version
             that runs format --check in CI. The layout becomes stable with 1.0.
@@ -104,8 +105,8 @@ public final class Usage {
               --           treat every following argument as a file
 
             Exit status: 0 formatted, 1 a file would change, 2 usage or no file found, 3 a file is missing or
-            cannot be read or written, 4 internal error, 5 a file has a syntax error or does not load,
-            130 cancelled.
+            cannot be read or written, 4 internal error, 5 a file has a syntax error, does not load or is refused
+            by the formatter, and its first error is printed, 130 cancelled.
             """;
 
     /**

@@ -601,9 +601,13 @@ change what is marked experimental; each such change is listed here with the ste
   cancelled. `xini format` and `xini format --check` end with 5 instead of 1 for a file that has a syntax error,
   cannot be decoded, is too large or is refused by the formatter, so 1 from `format --check` means only that a file
   would change. `xini migrate` ends with 5 instead of 1 when the file does not load at INI level (`XINI7151`); a
-  refusal because the file already is XINI or the target exists stays 1. `check`, `export` and `explain` keep their
-  statuses, and the help of `check` and `export` now lists them. A script that treats any non-zero status of
-  `format` or `migrate` as failure needs no change; one that tests for 1 accepts 5 as well.
+  refusal because the file already is XINI or the target exists stays 1. `xini migrate -o app.ini app.ini`, a target
+  that is the input, is now the refusal `XINI7154` with status 1 instead of `XINI7109`, which keeps meaning a file
+  that could not be written, with status 3. A file the formatter refuses (`XINI7005`) is now reported with its first
+  load error before the refusal. When `xini format` is cancelled after a missing file, it ends with 3 instead of
+  130, as `check` and `export` do. `check`, `export` and `explain` keep their statuses, and the help of every
+  command now lists them. A script that treats any non-zero status of `format` or `migrate` as failure needs no
+  change; one that tests for 1 accepts 5 as well.
 - A `#feature` line naming a feature that has become stable or deprecated is the warning `XINI0227` instead of an
   error, for the running release line and for every older one, whatever its stage word. A configuration file written
   while the feature was unfinished keeps loading after the library is upgraded. The message says whether the feature

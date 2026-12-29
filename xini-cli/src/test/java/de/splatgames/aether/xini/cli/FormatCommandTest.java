@@ -196,14 +196,14 @@ class FormatCommandTest {
     }
 
     @Test
-    @DisplayName("a marker that layout would move into place is the reason, not only an error")
+    @DisplayName("a marker that layout would move into place is named as the reason, after the error it causes")
     void markerRefusalIsNamed(@TempDir @NotNull final Path directory) throws IOException {
         final String text = "\n#xini 1\nk = 1\n";
         Files.writeString(directory.resolve("a.xini"), text);
         final CliRun run = CliRun.run(directory, "format", "a.xini");
         assertAll(
                 () -> assertThat(run.status()).as(run.err()).isEqualTo(5),
-                () -> assertThat(run.err()).contains("warning[XINI7005]").doesNotContain("XINI0003"),
+                () -> assertThat(run.err()).containsSubsequence("error[XINI0003]", "warning[XINI7005]"),
                 () -> assertThat(Files.readString(directory.resolve("a.xini"))).isEqualTo(text));
     }
 

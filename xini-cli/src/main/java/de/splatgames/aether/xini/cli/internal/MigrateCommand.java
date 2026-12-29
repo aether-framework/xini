@@ -280,7 +280,8 @@ public final class MigrateCommand {
                     yield fail(err, XiniCliCodes.WRITE_FAILED, targetName, FileFormatter.readReason(exception));
                 }
                 if (input) {
-                    fail(err, XiniCliCodes.WRITE_FAILED, targetName, "it is the file that is being migrated");
+                    err.append(FileFormatter.rendered(Diagnostic.builder(XiniCliCodes.TARGET_IS_INPUT,
+                            XiniCliCodes.TARGET_IS_INPUT.message(Arg.code("file", targetName))).build()));
                     yield ExitStatus.FINDINGS.code();
                 }
                 yield write(target, targetName, text.xini(), image.mark().length > 0, force, err);

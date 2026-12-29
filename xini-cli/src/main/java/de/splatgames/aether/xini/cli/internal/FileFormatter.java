@@ -158,8 +158,9 @@ final class FileFormatter {
                 .filter(diagnostic -> diagnostic.severity() == Severity.ERROR
                         || diagnostic.severity() == Severity.BUG)
                 .toList();
+        List<XiniDiagnostic> reported = List.of();
         if (!broken.isEmpty()) {
-            final List<XiniDiagnostic> reported = ownErrors(file, broken);
+            reported = ownErrors(file, broken);
             if (!reported.isEmpty() && !refusedForMarker(parse, reported, cancellation)) {
                 final FileNames names = new FileNames(working);
                 return new Outcome(ExitStatus.INPUT_ERRORS,
@@ -183,8 +184,9 @@ final class FileFormatter {
         }
         return switch (result.status()) {
             case UNCHANGED, INI_LEVEL_KEPT -> new Outcome(ExitStatus.SUCCESS, report.toString());
-            case REFUSED -> new Outcome(bug ? ExitStatus.INTERNAL_ERROR : ExitStatus.INPUT_ERRORS,
-                    report.toString());
+            case REFUSED -> bug
+                    ? new Outcome(ExitStatus.INTERNAL_ERROR, report.toString())
+                    : new Outcome(ExitStatus.INPUT_ERRORS, firstError(file, working, name, reported) + report);
             case FORMATTED -> check
                     ? new Outcome(ExitStatus.FINDINGS, report + rendered(Diagnostic.builder(
                             XiniCliCodes.NOT_FORMATTED, XiniCliCodes.NOT_FORMATTED.message(
@@ -340,6 +342,31 @@ final class FileFormatter {
         final FileNames names = new FileNames(working);
         return new Outcome(ExitStatus.INPUT_ERRORS,
                 shortForm(load(file), diagnostic -> shownFile(names, diagnostic, name)));
+    }
+
+    /**
+     * Renders the first error of a file the formatter refuses, so that the refusal names its cause. The errors of the
+     * file's own parse are used when there are any; otherwise the file is loaded through the facade and its first
+     * error, if it has one, is taken. The facade's messages hide secret values.
+     *
+     * @param file the file
+     * @param working the working directory, against which file names are shown
+     * @param name the shown name of the file
+     * @param reported the facade's errors that match the file's own parse, possibly empty
+     * @return the rendered line, or an empty string when the file loads without an error
+     */
+    @Blocking
+    @NotNull
+    private static String firstError(@NotNull final Path file,
+                                     @NotNull final Path working,
+                                     @NotNull final String name,
+                                     @NotNull final List<XiniDiagnostic> reported) {
+        final List<XiniDiagnostic> errors = reported.isEmpty()
+                ? load(file).stream().filter(diagnostic -> diagnostic.severity() == XiniDiagnostic.Severity.ERROR)
+                        .limit(1).toList()
+                : reported.subList(0, 1);
+        final FileNames names = new FileNames(working);
+        return shortForm(errors, diagnostic -> shownFile(names, diagnostic, name));
     }
 
     /**
