@@ -30,7 +30,7 @@ import org.jetbrains.annotations.ApiStatus;
  * <p>Documentation lines above the entry, written {@code ///}, always leave with it: above the next entry they would
  * document that one.
  *
- * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
  * {@code default} branch.
  *
  * @author Erik Pförtner

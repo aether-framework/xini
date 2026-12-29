@@ -25,7 +25,7 @@ import org.jetbrains.annotations.NotNull;
  * <p>Each modifier belongs to exactly one semantic class: protective, override-control, or definition. Constants are
  * ordered in language-reference order.
  *
- * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
  * {@code default} branch.
  *
  * <h2>Usage</h2>

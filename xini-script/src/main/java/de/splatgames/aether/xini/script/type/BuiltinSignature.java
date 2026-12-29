@@ -264,7 +264,7 @@ public final class BuiltinSignature {
     /**
      * Tells how a script uses a built-in.
      *
-     * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
      * {@code default} branch.
      *
      * @author Erik Pförtner
@@ -292,7 +292,7 @@ public final class BuiltinSignature {
      * and {@link #DISPLAYABLE}. No name occurs twice for one type, except that a built-in of a nearer receiver hides
      * the one that {@link #ANY} has under the same name.
      *
-     * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
      * {@code default} branch.
      *
      * @author Erik Pförtner
@@ -545,7 +545,7 @@ public final class BuiltinSignature {
     /**
      * Limits the types that a type parameter can stand for.
      *
-     * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
      * {@code default} branch.
      *
      * @author Erik Pförtner

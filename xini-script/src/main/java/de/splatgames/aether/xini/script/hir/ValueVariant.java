@@ -28,7 +28,7 @@ import java.util.Objects;
  *
  * <p>The constants stand in the order in which the language declares the variants. Every variant holds one value.
  *
- * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
  * {@code default} branch.
  *
  * @author Erik Pförtner

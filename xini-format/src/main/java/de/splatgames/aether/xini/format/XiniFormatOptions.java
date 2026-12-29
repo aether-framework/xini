@@ -361,7 +361,7 @@ public final class XiniFormatOptions {
     /**
      * Selects the output line terminator.
      *
-     * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
      * {@code default} branch.
      *
      * @author Erik Pförtner
@@ -390,7 +390,7 @@ public final class XiniFormatOptions {
     /**
      * Selects whether INI-level layout is eligible for formatting.
      *
-     * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
      * {@code default} branch.
      *
      * @author Erik Pförtner

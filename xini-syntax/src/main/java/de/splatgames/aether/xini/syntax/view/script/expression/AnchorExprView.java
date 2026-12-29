@@ -40,7 +40,7 @@ public record AnchorExprView(@NotNull SyntaxNode syntax) implements ExprView {
     /**
      * Classifies script anchor keywords.
      *
-     * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
      * {@code default} branch.
      *
      * @author Erik Pförtner

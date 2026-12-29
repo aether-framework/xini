@@ -221,7 +221,7 @@ public final class HostResult {
     /**
      * Names the three outcomes of a host function.
      *
-     * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
      * {@code default} branch.
      *
      * @author Erik Pförtner

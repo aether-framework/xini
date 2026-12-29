@@ -43,7 +43,7 @@ public final class WriteOutcome {
     /**
      * Classifies how the call completed.
      *
-     * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
      * {@code default} branch.
      *
      * @author Erik Pförtner
@@ -70,7 +70,7 @@ public final class WriteOutcome {
     /**
      * Classifies a failed write without exposing a path or file content.
      *
-     * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
      * {@code default} branch.
      *
      * @author Erik Pförtner

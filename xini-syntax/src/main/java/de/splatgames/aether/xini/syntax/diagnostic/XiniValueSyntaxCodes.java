@@ -30,7 +30,7 @@ import org.jetbrains.annotations.Nullable;
  * <p>Identifiers, default severities, summaries and templates are stable API. No declaration is a configurable lint.
  * Each constant is immutable and thread-safe, and {@link #toString()} returns the wire identifier.
  *
- * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
  * {@code default} branch.
  *
  * @author Erik Pförtner

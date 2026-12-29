@@ -29,7 +29,7 @@ import org.jetbrains.annotations.NotNull;
  * <p>Identifiers, severities, summaries and message templates are stable API. Applications normally compare the string
  * identifier exposed by an exception rather than importing this declaration enum.
  *
- * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
  * {@code default} branch.
  *
  * <h2>Explanation lookup</h2>

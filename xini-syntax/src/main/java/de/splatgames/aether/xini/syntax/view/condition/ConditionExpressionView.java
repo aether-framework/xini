@@ -49,7 +49,7 @@ public record ConditionExpressionView(@NotNull SyntaxNode syntax) implements Ast
     /**
      * Classifies condition expression node forms.
      *
-     * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
      * {@code default} branch.
      *
      * @author Erik Pförtner

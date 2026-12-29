@@ -663,7 +663,7 @@ public final class ModuleTable {
     /**
      * Distinguishes exact duplicate names from collisions caused only by ASCII letter case.
      *
-     * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
      * {@code default} branch.
      *
      * @author Erik Pförtner

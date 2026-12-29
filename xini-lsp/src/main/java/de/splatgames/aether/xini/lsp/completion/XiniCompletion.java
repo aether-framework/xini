@@ -48,7 +48,7 @@ import java.util.stream.Stream;
  * holds everything that may stand at the caret, in the order in which it is meant; the editor filters it by the typed
  * word.
  *
- * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
  * {@code default} branch.
  *
  * <h2>Thread safety</h2>

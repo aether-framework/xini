@@ -60,12 +60,12 @@ class EnumOpennessTest {
      * Sentence that declares an enum open for constants added in minor versions.
      */
     static final String OPEN = "Constants may be added in later minor versions. "
-            + "A {@code switch} over this enum keeps a {@code default} branch.";
+            + "A {@code switch} over the constants keeps a {@code default} branch.";
 
     /**
      * Sentence that declares an enum closed.
      */
-    static final String CLOSED = "This enum is closed: its constants are the complete set, and adding one is a major "
+    static final String CLOSED = "The constants are closed: they are the complete set, and adding one is a major "
             + "change.";
 
     /**
@@ -78,7 +78,8 @@ class EnumOpennessTest {
     @DisplayName("every published public enum declares itself open or closed")
     void everyPublishedEnumStatesItsOpenness() {
         assertThat(scan(Repository.current()))
-                .as("public enums without a statement; add to the JavaDoc of each either \"%s\" or \"%s\"", OPEN, CLOSED)
+                .as("public enums without a statement; add to the JavaDoc of each either \"%s\" or \"%s\"",
+                        OPEN, CLOSED)
                 .isEmpty();
     }
 
@@ -239,7 +240,7 @@ class EnumOpennessTest {
                         /**
                          * Kinds.
                          *
-                         * <p>Constants may be added in later minor versions. A {@code switch} over this enum
+                         * <p>Constants may be added in later minor versions. A {@code switch} over the constants
                          * keeps a {@code default} branch.
                          */
                         public enum Kind { A }
@@ -247,7 +248,7 @@ class EnumOpennessTest {
                         /**
                          * Levels.
                          *
-                         * <p>This enum is closed: its constants are the complete set, and adding one is a major change.
+                         * <p>The constants are closed: they are the complete set, and adding one is a major change.
                          */
                         public enum Level { B }
                     }

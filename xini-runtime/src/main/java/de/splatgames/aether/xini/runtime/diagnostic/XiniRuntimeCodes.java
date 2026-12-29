@@ -35,7 +35,7 @@ import java.util.Objects;
  * note. {@link #INTERNAL_FAILURE} is a bug diagnostic for a defect that escapes a run boundary. All other declarations
  * have error severity.
  *
- * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
  * {@code default} branch.
  *
  * <h2>Explanation lookup</h2>

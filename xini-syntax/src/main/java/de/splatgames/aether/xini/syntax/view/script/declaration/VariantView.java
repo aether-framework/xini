@@ -114,7 +114,7 @@ public record VariantView(@NotNull SyntaxNode syntax) implements AstView {
     /**
      * Identifies the three surface forms of an enumeration variant.
      *
-     * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
      * {@code default} branch.
      *
      * @author Erik Pförtner

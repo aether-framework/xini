@@ -344,7 +344,7 @@ public final class LiteralStyle {
     /**
      * Names the grammar that matched a complete bare value.
      *
-     * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
      * {@code default} branch.
      *
      * @author Erik Pförtner
@@ -401,7 +401,7 @@ public final class LiteralStyle {
     /**
      * Describes the case of hexadecimal letter digits.
      *
-     * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
      * {@code default} branch.
      *
      * @author Erik Pförtner

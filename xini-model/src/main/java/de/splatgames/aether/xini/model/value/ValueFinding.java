@@ -199,7 +199,7 @@ public record ValueFinding(@NotNull Kind kind, int start, int end, int relatedSt
     /**
      * Names the closed set of value observations understood by the model diagnostic binder.
      *
-     * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
      * {@code default} branch.
      *
      * @author Erik Pförtner

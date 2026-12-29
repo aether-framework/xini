@@ -52,7 +52,7 @@ public record ConditionalBranchView(@NotNull SyntaxNode syntax) implements AstVi
     /**
      * Classifies conditional branch positions.
      *
-     * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
      * {@code default} branch.
      *
      * @author Erik Pförtner

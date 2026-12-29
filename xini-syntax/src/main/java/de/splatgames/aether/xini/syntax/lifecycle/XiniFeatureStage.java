@@ -27,7 +27,7 @@ import java.util.Locale;
  * {@code #feature} line; {@link #STABLE} and {@link #DEPRECATED} features need no request; {@link #WITHDRAWN} and
  * {@link #REMOVED} are ends, and naming such a feature is an error that says when and why.
  *
- * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
  * {@code default} branch.
  *
  * @author Erik Pförtner

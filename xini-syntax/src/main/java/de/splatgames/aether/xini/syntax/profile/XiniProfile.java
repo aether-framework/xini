@@ -31,7 +31,7 @@ import java.util.Objects;
  * the frozen reference profile, {@link #WINDOWS} follows the Win32 profile functions and {@link #CONFIGPARSER} follows
  * Python's {@code configparser} without interpolation.
  *
- * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
  * {@code default} branch.
  *
  * <h2>Names</h2>

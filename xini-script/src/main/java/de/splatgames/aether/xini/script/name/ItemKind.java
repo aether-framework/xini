@@ -25,7 +25,7 @@ import org.jetbrains.annotations.NotNull;
  * <p>Each kind fixes its lookup namespace, diagnostic phrase, and whether the language permits direct {@code pub}
  * visibility. Enum values are immutable and thread-safe.
  *
- * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
  * {@code default} branch.
  *
  * @author Erik Pförtner

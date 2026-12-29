@@ -28,7 +28,7 @@ import java.util.Objects;
  * <p>The declaration order is the strictness order {@link #DENY} before {@link #TEXT} before {@link #ALLOW}. A file
  * requests a mode and its host grants a ceiling; the stricter mode applies.
  *
- * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
  * {@code default} branch.
  *
  * <h2>Usage</h2>

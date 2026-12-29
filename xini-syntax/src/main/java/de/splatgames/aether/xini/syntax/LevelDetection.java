@@ -49,7 +49,7 @@ public final class LevelDetection {
     /**
      * Identifies the rule that selected the effective language level.
      *
-     * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
      * {@code default} branch.
      *
      * @author Erik Pförtner
@@ -79,7 +79,7 @@ public final class LevelDetection {
     /**
      * Classifies the marker candidate in its permitted source position.
      *
-     * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
      * {@code default} branch.
      *
      * @author Erik Pförtner

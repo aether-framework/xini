@@ -154,7 +154,7 @@ public sealed interface XiniMode extends LexMode {
         /**
          * Identifies the grammar that owns a type-syntax region.
          *
-         * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+         * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
          * {@code default} branch.
          *
          * @author Erik Pförtner
@@ -448,7 +448,7 @@ public sealed interface XiniMode extends LexMode {
         /**
          * Identifies the script form whose end the lexer controls.
          *
-         * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+         * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
          * {@code default} branch.
          *
          * @author Erik Pförtner
@@ -505,7 +505,7 @@ public sealed interface XiniMode extends LexMode {
         /**
          * Identifies the delimiter form of a template.
          *
-         * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+         * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
          * {@code default} branch.
          *
          * @author Erik Pförtner

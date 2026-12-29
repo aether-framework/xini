@@ -34,7 +34,7 @@ import java.util.Objects;
  * token, comment or value text in their messages. Framework formatter conditions are translated to these declarations,
  * and the framework identifier appears only in a note.
  *
- * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
  * {@code default} branch.
  *
  * <h2>Thread safety</h2>

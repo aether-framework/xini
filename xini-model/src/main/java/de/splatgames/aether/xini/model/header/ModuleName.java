@@ -309,7 +309,7 @@ public final class ModuleName implements Comparable<ModuleName> {
      * <p>The declaration order is the validation order used by {@link ModuleName#check(String)}. Values are immutable
      * and thread-safe.
      *
-     * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
      * {@code default} branch.
      *
      * @author Erik Pförtner

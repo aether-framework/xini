@@ -32,7 +32,7 @@ import java.util.Objects;
  * {@link #U64} carrier stores the unsigned number as its 64-bit pattern, so negative Java values represent numbers from
  * 2<sup>63</sup> through 2<sup>64</sup> minus one. Conversion methods reject non-canonical carriers.
  *
- * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
  * {@code default} branch.
  *
  * <h2>Thread safety</h2>

@@ -77,7 +77,7 @@ public sealed interface IncludePathCheck permits IncludePathCheck.Accepted, Incl
     /**
      * Classifies where an accepted path obtains its root.
      *
-     * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
      * {@code default} branch.
      *
      * @author Erik Pförtner
@@ -105,7 +105,7 @@ public sealed interface IncludePathCheck permits IncludePathCheck.Accepted, Incl
     /**
      * Identifies the first include-path rule that rejected a spelling.
      *
-     * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
      * {@code default} branch.
      *
      * @author Erik Pförtner

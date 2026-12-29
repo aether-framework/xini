@@ -24,7 +24,7 @@ package de.splatgames.aether.xini.syntax;
  *
  * <p>The constant set is frozen. Values are immutable and thread-safe.
  *
- * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
  * {@code default} branch.
  *
  * @author Erik Pförtner

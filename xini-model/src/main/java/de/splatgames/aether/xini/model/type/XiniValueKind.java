@@ -26,7 +26,7 @@ package de.splatgames.aether.xini.model.type;
  * {@link #SCRIPT} or {@link #SECRET}. A switch intended to remain source-compatible with later minor releases keeps a
  * default branch.
  *
- * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
  * {@code default} branch.
  *
  * <h2>Thread safety</h2>

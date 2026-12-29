@@ -175,7 +175,7 @@ public interface XiniDiagnostic {
      *
      * <p>Framework informational and hint diagnostics both map to {@link #NOTE}.
      *
-     * <p>This enum is closed: its constants are the complete set, and adding one is a major change.
+     * <p>The constants are closed: they are the complete set, and adding one is a major change.
      *
      * @author Erik Pförtner
      * @since 0.1.0

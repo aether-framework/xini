@@ -42,7 +42,7 @@ import java.util.Set;
  * belongs to. No parameter is marked when the call has more arguments than the function takes. Outside the parentheses
  * of a call, and for a callee that the checker does not know, there is no answer.
  *
- * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
  * {@code default} branch.
  *
  * <h2>Thread safety</h2>

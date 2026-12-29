@@ -31,7 +31,7 @@ import java.util.Objects;
  * {@code double}. Every operation rounds back to the selected width before publishing its result. An {@link #F64}
  * carrier accepts every {@code double} value unchanged.
  *
- * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
  * {@code default} branch.
  *
  * <h2>Thread safety</h2>

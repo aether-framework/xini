@@ -360,7 +360,7 @@ public final class IncludeEdgeInfo {
     /**
      * Classifies how an include request affected the graph.
      *
-     * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
      * {@code default} branch.
      *
      * @author Erik Pförtner
@@ -389,7 +389,7 @@ public final class IncludeEdgeInfo {
     /**
      * Classifies the reason a failed include edge was rejected.
      *
-     * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
      * {@code default} branch.
      *
      * @author Erik Pförtner

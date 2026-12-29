@@ -27,7 +27,7 @@ import org.jetbrains.annotations.Contract;
  * host resolver supplies decoded text only. Writability is decided by the store
  * rather than by this classification.
  *
- * <p>Constants may be added in later minor versions. A {@code switch} over this enum keeps a
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
  * {@code default} branch.
  *
  * <h2>Thread safety</h2>
