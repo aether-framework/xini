@@ -82,7 +82,7 @@
     </chapter>
     <chapter title="XINI7107: a command was given no operand" id="XINI7107">
         <secondary-label ref="error"/>
-        <p>A command was given no operand: it needs at least one file or directory to work on. The command does nothing and ends with exit status 2.</p>
+        <p>A command was given no operand it can work on: it needs at least one file or directory, and <code>xini migrate</code> exactly one regular file. Standard input (<code>-</code>) is not read, and <code>xini migrate</code> takes neither a directory nor a named pipe or another special file. The command does nothing and ends with exit status 2.</p>
         <p>For example, <code>xini format</code> alone reports <code>`format` needs a file or directory</code>. Name the files, or a directory such as <code>.</code> to format every <code>.xini</code> and <code>.ini</code> file below it.</p>
     </chapter>
     <chapter title="XINI7108: a file cannot be read" id="XINI7108">
@@ -133,8 +133,8 @@
     </chapter>
     <chapter title="XINI7154: the migration target is the input" id="XINI7154">
         <secondary-label ref="error"/>
-        <p><code>xini migrate</code> never writes over the file it migrates. The target given with <code>-o</code> is the input itself, directly or through a link, so writing it would destroy the original before anyone could compare the two. This holds with <code>--force</code> too. The command writes nothing and ends with exit status 1.</p>
-        <p>For example, <code>xini migrate -o app.ini app.ini</code> reports <code>`app.ini` is the file that is being migrated; nothing was written</code>. Leave out <code>-o</code> to write <code>app.xini</code> beside the input, or name another target.</p>
+        <p><code>xini migrate</code> never writes over the file it migrates. The target is the input itself, so writing it would destroy the original before anyone could compare the two. This happens when <code>-o</code> names the input, directly or through a link, and when the default target beside the input, such as <code>app.xini</code> for <code>app.ini</code>, is a symbolic or hard link to it. This holds with <code>--force</code> too. The command writes nothing and ends with exit status 1.</p>
+        <p>For example, <code>xini migrate -o app.ini app.ini</code> reports <code>`app.ini` is the file that is being migrated; nothing was written</code>. Leave out <code>-o</code> to write <code>app.xini</code> beside the input, or name another target. When the default target is a link to the input, remove the link or name another target with <code>-o</code>.</p>
     </chapter>
     <chapter title="XINI7200: inactive conditional branch" id="XINI7200">
         <secondary-label ref="hint"/>

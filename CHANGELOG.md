@@ -653,6 +653,13 @@ change what is marked experimental; each such change is listed here with the ste
   130, as `check` and `export` do. `check`, `export` and `explain` keep their statuses, and the help of every
   command now lists them. A script that treats any non-zero status of `format` or `migrate` as failure needs no
   change; one that tests for 1 accepts 5 as well.
+- An operand a command does not take is a usage error with status 2 in every command: `xini format` ends with 2
+  instead of 3 for a file outside the working directory and for a named pipe or another special file, and
+  `xini migrate` ends with 2 instead of 3 for a named pipe, now reported as `XINI7107`. A missing file beside such an
+  operand ends `check` and `export` with 3 instead of 2, as it ends `format`. `xini check -` and `xini export -`
+  say that standard input is not read (`XINI7107`) instead of that the input `-` does not exist. A failure that no
+  command expects ends `format`, `migrate` and the other commands with status 4 and one line that names the failure
+  without its message, where `format` and `migrate` printed a stack trace and ended with 1.
 - Every public enum of the API states in its documentation whether it is open or closed. An open enum may gain
   constants in a later minor version, so a `switch` over it keeps a `default` branch; a closed enum keeps its
   constants, and adding one is a major change. `XiniLevel` and `XiniDiagnostic.Severity` are closed, every other

@@ -127,7 +127,7 @@ class FileFormatterTest {
     }
 
     @Test
-    @DisplayName("an operand outside the working directory is refused by the scan with status 3")
+    @DisplayName("an operand outside the working directory is refused by the scan with status 2, as check does")
     void operandOutsideWorkingDirectoryIsRefused(@TempDir @NotNull final Path directory,
                                                  @TempDir @NotNull final Path elsewhere) throws IOException {
         final Path file = elsewhere.resolve("o.xini");
@@ -135,7 +135,7 @@ class FileFormatterTest {
         final StringBuilder err = new StringBuilder();
         final int status = FormatCommand.formatAll(List.of(file), directory, false, err, () -> { });
         assertThat(err.toString()).contains("AN0824");
-        assertThat(status).isEqualTo(ExitStatus.UNREADABLE.code());
+        assertThat(status).isEqualTo(ExitStatus.USAGE.code());
         assertThat(Files.readString(file)).isEqualTo("#xini 1\nk   =    1\n");
     }
 }

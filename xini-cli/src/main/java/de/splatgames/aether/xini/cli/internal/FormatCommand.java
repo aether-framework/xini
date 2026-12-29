@@ -43,10 +43,13 @@ import java.util.Objects;
  *
  * <p>Directories expand to the same {@code .xini} and {@code .ini} files that {@code check} sees, in its order. Each
  * file is formatted on its own: a file that cannot be read, decoded or written is reported and the others are still
- * formatted. A missing input ends the run with status 3, and a run that finds no file at all with status 2, as
- * {@code check} does. The run is silent on success. With {@code --check} nothing is written and every file that would
- * change is reported. An interrupt is honoured between files and ends the run with status 130, unless an
- * earlier file already set a status that ranks above cancellation, such as 3 or 4.
+ * formatted. A missing or unreadable input ends the run with status 3; an operand the command does not take, such as
+ * a file outside the working directory or a named pipe, and a run that finds no file at all end it with status 2, as
+ * {@code check} does, and 3 wins when both occur. The run is silent on success. With {@code --check} nothing is
+ * written and every file that would change is reported. An interrupt of the running thread, which a program that
+ * embeds the command line can send, is honoured between files and ends the run with status 130, unless an earlier
+ * file already set a status that ranks above cancellation, such as 3 or 4. The command installs no signal handler:
+ * a process that is interrupted from a terminal is ended by the Java runtime.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -181,7 +184,7 @@ public final class FormatCommand {
         for (final Diagnostic diagnostic : scan.diagnostics()) {
             err.append(FileFormatter.rendered(diagnostic));
             if (diagnostic.severity() == Severity.ERROR) {
-                status = status.worst(ExitStatus.UNREADABLE);
+                status = status.worst(ScanStatuses.of(diagnostic));
             }
         }
         if (scan.units().isEmpty() && status == ExitStatus.SUCCESS) {

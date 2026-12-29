@@ -22,20 +22,24 @@ import de.splatgames.aether.xini.load.XiniLimits;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 /**
  * Verifies the one exit status table of every command: each status a command can return, and its help naming them.
@@ -224,6 +228,56 @@ class ExitStatusTableTest {
     }
 
     @Test
+    @DisplayName("an operand a command does not take is 2 in every command: outside the working directory, a pipe")
+    void refusedOperands(@TempDir @NotNull final Path directory) throws IOException, InterruptedException {
+        final Path base = directory.toRealPath();
+        final Path work = Files.createDirectory(base.resolve("work"));
+        Files.createDirectory(base.resolve("other"));
+        Files.writeString(base.resolve("other/o.xini"), CLEAN);
+        Files.createDirectory(work.resolve("empty"));
+        final Map<String, CliRun> runs = new LinkedHashMap<>();
+        runs.put("check outside", CliRun.run(work, "check", "../other/o.xini"));
+        runs.put("export outside", CliRun.run(work, "export", "--format", "json", "-o", "out1", "../other/o.xini"));
+        runs.put("format outside", CliRun.run(work, "format", "../other/o.xini"));
+        runs.put("format --check outside", CliRun.run(work, "format", "--check", "../other/o.xini"));
+        runs.put("check empty", CliRun.run(work, "check", "empty"));
+        runs.put("export empty", CliRun.run(work, "export", "--format", "json", "-o", "out2", "empty"));
+        runs.put("format empty", CliRun.run(work, "format", "empty"));
+        runs.put("migrate directory", CliRun.run(work, "migrate", "empty"));
+        if (pipe(work.resolve("pipe.xini")) && pipe(work.resolve("pipe.ini"))) {
+            runs.put("check pipe", bounded(work, "check", "pipe.xini"));
+            runs.put("export pipe", bounded(work, "export", "--format", "json", "-o", "out3", "pipe.xini"));
+            runs.put("format pipe", bounded(work, "format", "pipe.xini"));
+            runs.put("format --check pipe", bounded(work, "format", "--check", "pipe.xini"));
+            runs.put("migrate pipe", bounded(work, "migrate", "pipe.ini"));
+        }
+        assertAll(runs.entrySet().stream().map(run -> (Executable) () -> assertThat(run.getValue().status())
+                .as(run.getKey() + ": " + run.getValue().err()).isEqualTo(2)));
+        assertThat(Files.readString(base.resolve("other/o.xini"))).isEqualTo(CLEAN);
+    }
+
+    @Test
+    @DisplayName("a missing input is 3 beside an operand the command does not take and beside a file with errors")
+    void missingOutranksRefusedOperands(@TempDir @NotNull final Path directory) throws IOException {
+        final Path base = directory.toRealPath();
+        final Path work = Files.createDirectory(base.resolve("work"));
+        Files.createDirectory(base.resolve("other"));
+        Files.writeString(base.resolve("other/o.xini"), CLEAN);
+        Files.writeString(work.resolve("broken.xini"), BROKEN);
+        final Map<String, CliRun> runs = new LinkedHashMap<>();
+        for (final String other : List.of("../other/o.xini", "broken.xini")) {
+            runs.put("check " + other, CliRun.run(work, "check", "missing.xini", other));
+            runs.put("check, missing last, " + other, CliRun.run(work, "check", other, "missing.xini"));
+            runs.put("export " + other, CliRun.run(work, "export", "--format", "json", "-o", "out", "missing.xini",
+                    other));
+            runs.put("format --check " + other, CliRun.run(work, "format", "--check", "missing.xini", other));
+            runs.put("format " + other, CliRun.run(work, "format", other, "missing.xini"));
+        }
+        assertAll(runs.entrySet().stream().map(run -> (Executable) () -> assertThat(run.getValue().status())
+                .as(run.getKey() + ": " + run.getValue().err()).isEqualTo(3)));
+    }
+
+    @Test
     @DisplayName("the help of every command names each exit status that command can return")
     void helpNamesTheStatuses(@TempDir @NotNull final Path directory) {
         final Map<List<String>, List<Integer>> statuses = new LinkedHashMap<>();
@@ -243,6 +297,36 @@ class ExitStatusTableTest {
                     .map(match -> Integer.valueOf(match.group(1))).toList();
             assertThat(named).as(command.toString()).isEqualTo(codes);
         });
+    }
+
+    /**
+     * Creates a named pipe without a writer where the platform has them.
+     *
+     * @param pipe path of the pipe
+     * @return whether the pipe was created; {@code false} on a file system without POSIX attributes
+     * @throws IOException if the tool cannot be started
+     * @throws InterruptedException if the test is interrupted
+     */
+    private static boolean pipe(@NotNull final Path pipe) throws IOException, InterruptedException {
+        if (!pipe.getFileSystem().supportedFileAttributeViews().contains("posix")) {
+            return false;
+        }
+        final Process process = new ProcessBuilder("mkfifo", pipe.toString()).start();
+        assertThat(process.waitFor(10, TimeUnit.SECONDS)).isTrue();
+        assertThat(process.exitValue()).isZero();
+        return true;
+    }
+
+    /**
+     * Runs one command within a bound, because a command that opened a pipe without a writer would wait for ever.
+     *
+     * @param directory working directory
+     * @param args command-line arguments
+     * @return the outcome
+     */
+    @NotNull
+    private static CliRun bounded(@NotNull final Path directory, @NotNull final String... args) {
+        return assertTimeoutPreemptively(Duration.ofSeconds(60), () -> CliRun.run(directory, args));
     }
 
     /**

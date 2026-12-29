@@ -327,6 +327,18 @@
                 <td>Usage error, or a directory without a file to work on</td>
             </tr>
             <tr>
+                <td>2: <code>check</code>, <code>export</code>, <code>format</code>, <code>migrate</code>, operand not taken</td>
+                <td>Standard input (<code>-</code>), or a file that is not a regular file, such as a named pipe</td>
+            </tr>
+            <tr>
+                <td>2: <code>check</code>, <code>export</code>, <code>format</code>, file outside</td>
+                <td>A file outside the working directory, reported as <code>AN0824</code></td>
+            </tr>
+            <tr>
+                <td>2: <code>migrate</code>, directory</td>
+                <td>A directory in place of the file</td>
+            </tr>
+            <tr>
                 <td>2: <code>explain</code></td>
                 <td>An unknown code, or not exactly one code</td>
             </tr>
@@ -345,7 +357,7 @@
             </tr>
             <tr id="status-4">
                 <td>4, all commands</td>
-                <td>Internal error; follow <a href="internal-errors.topic">Internal errors</a></td>
+                <td>Internal error, reported in one line; follow <a href="internal-errors.topic">Internal errors</a></td>
             </tr>
             <tr id="status-5">
                 <td>5: <code>format</code></td>
@@ -362,6 +374,13 @@
                 <td>Canceled</td>
             </tr>
         </table>
+        <p>A run can meet several of these conditions. Status 3 wins over 2 and over 5: a missing file beside a
+            file outside the working directory ends the run with 3. A usage error in the options ends the run
+            before any file is read, with 2.</p>
+        <p>The commands install no signal handler. <code>Ctrl+C</code> in a terminal makes the Java runtime end
+            the process with status 130, whatever the command had found until then. A Java program that runs the
+            command line can interrupt the thread of the run instead. A status 3 or 4 that the run had reached is
+            kept then.</p>
         <p>The command line reports its own problems with the codes
             <a href="tooling-diagnostics.topic" anchor="XINI7100"><code>XINI7100</code></a> to <code>XINI7112</code>
             and <code>XINI7150</code> to <code>XINI7154</code>.</p>

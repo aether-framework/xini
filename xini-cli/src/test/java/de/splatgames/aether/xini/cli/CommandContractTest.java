@@ -72,6 +72,24 @@ class CommandContractTest {
     }
 
     @Test
+    @DisplayName("check and export say that standard input is not read, and still take a file that is named -")
+    void dashIsNotReportedAsMissing(@TempDir @NotNull final Path directory) throws IOException {
+        final CliRun check = CliRun.run(directory, "check", "-");
+        final CliRun beside = CliRun.run(directory, "check", "-", "nope.xini");
+        final CliRun export = CliRun.run(directory, "export", "--format", "json", "-o", "out", "-");
+        final CliRun help = CliRun.run(directory, "check", "--help", "-");
+        for (final CliRun run : List.of(check, beside, export)) {
+            assertAll(
+                    () -> assertThat(run.status()).as(run.err()).isEqualTo(2),
+                    () -> assertThat(run.err()).contains("XINI7107", "standard input").doesNotContain("AN0820"));
+        }
+        assertThat(help.status()).as(help.err()).isZero();
+        Files.writeString(directory.resolve("-"), "#xini 1\nk = 1\n");
+        final CliRun named = CliRun.run(directory, "check", "-");
+        assertThat(named.err()).doesNotContain("XINI7107");
+    }
+
+    @Test
     @DisplayName("a usage error stays status 2 when an input is missing too")
     void usageErrorWinsOverMissingInput(@TempDir @NotNull final Path directory) {
         for (final String command : List.of("check", "export")) {
@@ -128,6 +146,61 @@ class CommandContractTest {
                 () -> assertThat(run.status()).as(run.err()).isEqualTo(1),
                 () -> assertThat(run.err()).contains("XINI7154"),
                 () -> assertThat(Files.readString(input)).isEqualTo(INI));
+    }
+
+    @Test
+    @DisplayName("migrate refuses its default target when that is a symbolic or hard link to its input")
+    void migrateKeepsItsInputThroughADefaultTargetLink(@TempDir @NotNull final Path directory) throws IOException {
+        final Path soft = Files.createDirectory(directory.resolve("soft"));
+        final Path hard = Files.createDirectory(directory.resolve("hard"));
+        Files.writeString(soft.resolve("app.ini"), INI);
+        Files.writeString(hard.resolve("app.ini"), INI);
+        try {
+            Files.createSymbolicLink(soft.resolve("app.xini"), soft.resolve("app.ini"));
+            Files.createLink(hard.resolve("app.xini"), hard.resolve("app.ini"));
+        } catch (final IOException | UnsupportedOperationException exception) {
+            assumeTrue(false, "no links");
+        }
+        for (final Path work : List.of(soft, hard)) {
+            for (final String[] args : new String[][]{{"migrate", "app.ini"}, {"migrate", "--force", "app.ini"}}) {
+                final CliRun run = CliRun.run(work, args);
+                assertAll(
+                        () -> assertThat(run.status()).as(work + ": " + run.err()).isEqualTo(1),
+                        () -> assertThat(run.err()).contains("XINI7154").doesNotContain("XINI7152"),
+                        () -> assertThat(Files.readString(work.resolve("app.ini"))).isEqualTo(INI));
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("migrate refuses a target that names its input through a directory that does not exist")
+    void migrateKeepsItsInputThroughAMissingSegment(@TempDir @NotNull final Path directory) throws IOException {
+        final Path input = directory.resolve("in.ini");
+        Files.writeString(input, INI);
+        for (final String target : List.of("./sub/../in.ini", "sub/deep/../../in.ini")) {
+            final CliRun run = CliRun.run(directory, "migrate", "-o", target, "--force", "in.ini");
+            assertAll(
+                    () -> assertThat(run.status()).as(target + ": " + run.err()).isEqualTo(1),
+                    () -> assertThat(run.err()).contains("XINI7154").doesNotContain("XINI7109"),
+                    () -> assertThat(Files.readString(input)).isEqualTo(INI),
+                    () -> assertThat(directory.resolve("sub")).doesNotExist());
+        }
+    }
+
+    @Test
+    @DisplayName("a file that does not migrate is reported for that, not for a target that is the input")
+    void refusalOfTheFileComesBeforeTheTarget(@TempDir @NotNull final Path directory) throws IOException {
+        Files.writeString(directory.resolve("broken.ini"), "[server\nk = v\n");
+        Files.writeString(directory.resolve("already.ini"), "#xini 1\nk = 1\n");
+        final CliRun broken = CliRun.run(directory, "migrate", "--force", "-o", "broken.ini", "broken.ini");
+        final CliRun already = CliRun.run(directory, "migrate", "--force", "-o", "already.ini", "already.ini");
+        assertAll(
+                () -> assertThat(broken.status()).as(broken.err()).isEqualTo(5),
+                () -> assertThat(broken.err()).contains("XINI7151").doesNotContain("XINI7154"),
+                () -> assertThat(already.status()).as(already.err()).isEqualTo(1),
+                () -> assertThat(already.err()).contains("XINI7150").doesNotContain("XINI7154"),
+                () -> assertThat(Files.readString(directory.resolve("broken.ini"))).isEqualTo("[server\nk = v\n"),
+                () -> assertThat(Files.readString(directory.resolve("already.ini"))).isEqualTo("#xini 1\nk = 1\n"));
     }
 
     @Test
