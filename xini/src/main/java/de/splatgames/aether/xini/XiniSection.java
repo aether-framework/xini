@@ -85,9 +85,11 @@ import java.util.Objects;
  *
  * <p>A path may hold both a value and descendants. {@link #toTree()} then stores the value under {@code $value} before
  * the descendants. An actual path segment with that name is quoted and does not collide. Untyped listings keep secret
- * values masked. Computed keys are listed in every script mode; their values are available only in effective text mode,
- * as {@link de.splatgames.aether.xini.model.value.ScriptText} objects rather than strings. Listings never execute
- * scripts.
+ * values masked. Key listings name computed keys in every script mode. Without an option, {@link #toMap()} and
+ * {@link #toTree()} follow the effective script mode of the file: under {@code allow} they run the script of every
+ * computed key, under {@code text} they give a {@link de.splatgames.aether.xini.model.value.ScriptText} object rather
+ * than a string, and under {@code deny} they fail with {@code XINI5004}. Only {@link XiniExport.Computed#OMIT OMIT}
+ * and {@link XiniExport.Computed#SOURCE SOURCE} guarantee that a listing runs no script.
  * <!-- @formatter:off -->
  * {@snippet lang=java id=facadeSections :
  * final XiniConfig config = Xini.parse("#xini 1\n[server]\nhost = \"0.0.0.0\"\nport = 8080\n"
@@ -1549,7 +1551,8 @@ public interface XiniSection {
      * <!-- @formatter:off -->
      * {@snippet lang=java id=readTypeToken :
      * final XiniConfig config = Xini.parse("#xini 1\n[s]\nmatrix: List<List<int>> = [[1], [2, 3]]\n");
-     * final List<List<Integer>> matrix = config.get("s.matrix", new XiniTypeToken<List<List<Integer>>>() { });
+     * final List<List<Integer>> matrix = config.get("s.matrix",
+     *         new XiniTypeToken<List<List<Integer>>>() { });
      * return matrix;
      * }
      * <!-- @formatter:on -->
@@ -2084,7 +2087,12 @@ public interface XiniSection {
      *       {@code allow} in the file of every listed computed key.</li>
      * </ul>
      * A {@code secret} computed key stays a masked {@link XiniValue.Secret}, whose {@code toString()} is {@code ***},
-     * under {@code EVALUATE} and {@code SOURCE}; neither its value nor its script leaves through this view.
+     * under {@code EVALUATE} and {@code SOURCE}; neither its value nor its script leaves through this view. Under
+     * {@code SOURCE}, once a file of the load writes {@code secret} anywhere, before a key, a function or a field,
+     * every computed key of a file whose effective script mode is not {@code allow} is masked the same way, because
+     * such a script was never checked for what it reads. Under {@code EVALUATE} in script mode {@code text}, any
+     * other computed key is a {@link de.splatgames.aether.xini.model.value.ScriptText} holding its script as the file
+     * writes it.
      * <!-- @formatter:off -->
      * {@snippet lang=java id=facadeComputedListings :
      * final XiniConfig config = Xini.loader().scripts(ScriptMode.TEXT).load(XiniSource.text("app.xini",
@@ -2120,7 +2128,7 @@ public interface XiniSection {
      * <p>The tree has the shape of {@link #toTree()}, built from the values that {@link #toMap(XiniExport.Computed)}
      * gives for the same option: a key that the option leaves out is not in the tree, and a section that only such
      * keys made appear is not in it either. A script under {@code SOURCE} is a {@code String}, never wrapped under
-     * {@code $map}.
+     * {@code $map}, and is masked under the same rule as in {@link #toMap(XiniExport.Computed)}.
      *
      * @param computed how computed keys appear
      * @return unmodifiable nested insertion-ordered map

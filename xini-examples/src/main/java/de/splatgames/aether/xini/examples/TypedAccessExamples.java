@@ -245,4 +245,26 @@ public final class TypedAccessExamples {
         // @end
         // @formatter:on
     }
+
+    /**
+     * Refuses a declared int through {@code getString} when the loader reads strings strictly.
+     *
+     * @return the code of the refusal and the value that the matching getter reads
+     * @since 0.2.0
+     */
+    @NotNull
+    public static List<Object> typedStrictStrings() {
+        // @formatter:off
+        // @start region="typedStrictStrings"
+        final XiniConfig config = Xini.loader().strictStrings()
+                .load(XiniSource.text("server.xini", "#xini 1\n[server]\nport: int = 8080\n"));
+        try {
+            config.getString("server.port");
+            return List.of("unexpected");
+        } catch (final XiniTypeException exception) {
+            return List.of(exception.code(), config.getInt("server.port"));
+        }
+        // @end
+        // @formatter:on
+    }
 }
