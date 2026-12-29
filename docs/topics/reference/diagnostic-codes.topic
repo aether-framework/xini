@@ -51,7 +51,7 @@
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0224"><code>XINI0224</code></a></td><td>Error</td><td>`#feature` line for another release line</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0225"><code>XINI0225</code></a></td><td>Error</td><td>feature requested at the wrong stage</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0226"><code>XINI0226</code></a></td><td>Error</td><td>withdrawn or removed feature</td><td><a href="syntax-diagnostics.topic"/></td></tr>
-            <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0227"><code>XINI0227</code></a></td><td>Error</td><td>`#feature` line for a stable feature</td><td><a href="syntax-diagnostics.topic"/></td></tr>
+            <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0227"><code>XINI0227</code></a></td><td>Warning</td><td>`#feature` line for a stable feature</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0228"><code>XINI0228</code></a></td><td>Error</td><td>feature that is not enabled</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0229"><code>XINI0229</code></a></td><td>Error</td><td>too many `#feature` lines</td><td><a href="syntax-diagnostics.topic"/></td></tr>
             <tr><td><a href="syntax-diagnostics.topic" anchor="XINI0230"><code>XINI0230</code></a></td><td>Warning</td><td>comment that looks like a directive</td><td><a href="syntax-diagnostics.topic"/></td></tr>

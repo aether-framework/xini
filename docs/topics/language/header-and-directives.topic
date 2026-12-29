@@ -175,6 +175,24 @@
             <a href="value-and-type-diagnostics.topic" anchor="XINI1100"><code>XINI1100</code></a> there. The check
             reads those scripts without running them, and reports no such finding.</p>
     </chapter>
+    <chapter title="Feature requests" id="feature-lines">
+        <p>A <code>#feature</code> line asks for an unfinished language feature and names the release line its author
+            read the feature in, such as <code>#feature preview units.nautical for 0.3</code>. The feature is on only
+            when the host grants it as well.</p>
+        <p>A line for another release line is
+            <a href="syntax-diagnostics.topic" anchor="XINI0224"><code>XINI0224</code></a> while the feature is still
+            preview or experimental, because its meaning may have changed, and once it is withdrawn or removed. Once the feature is stable or deprecated, a
+            line for the running or an older release line is only the warning
+            <a href="syntax-diagnostics.topic" anchor="XINI0227"><code>XINI0227</code></a>, whatever its stage word: a
+            file on disk keeps loading when the host upgrades XINI. The message says whether the feature is stable or
+            deprecated, and names the successor of a deprecated one. Remove the line, and declare the
+            <code>#xini</code> version the help names when the file declares a lower one. A line for a newer release
+            line always stays an error.</p>
+        <p>The lint <code>stable-feature</code> controls the warning. The command line sets it with
+            <code>-A</code>, <code>-W</code>, <code>-D</code> or <code>-F stable-feature</code>, and a host that runs
+            its own query evaluator sets it in the evaluator's diagnostic policy. The <code>lint</code> method of the
+            loader builder sets only the lints of the documentation check.</p>
+    </chapter>
     <chapter title="Reserved directive names" id="reserved">
         <p>Eleven names have no function in language version 1 and are errors, in the header and in the body.
             <code>#once</code> and <code>#pragma</code> are

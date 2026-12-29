@@ -576,6 +576,13 @@ change what is marked experimental; each such change is listed here with the ste
 
 ### 🔄 Changed
 
+- A `#feature` line naming a feature that has become stable or deprecated is the warning `XINI0227` instead of an
+  error, for the running release line and for every older one, whatever its stage word. A configuration file written
+  while the feature was unfinished keeps loading after the library is upgraded. The message says whether the feature
+  is stable or deprecated and names the successor of a deprecated one. An older line stays the error `XINI0224` while
+  the feature is still preview or experimental and once it is withdrawn or removed, and a newer line always does. The
+  lint `stable-feature` sets the level of the warning on the command line (`-A`, `-W`, `-D`, `-F`) and in a query
+  evaluator's diagnostic policy; `XiniLoader.Builder.lint` takes only the lints of the documentation check.
 - A missing input ends every command with status 3, where `check` and `export` ended with 2. A directory without a file
   to format ends `format` with status 2, as it already ended `check`.
 - A quantity or size is shown in the unit it was written or created with while that unit divides the count:

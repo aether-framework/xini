@@ -36,6 +36,10 @@ import java.util.Objects;
  * a withdrawn or removed feature ({@code XINI0226}), a stable or deprecated one ({@code XINI0227}), an unknown name
  * ({@code XINI0223}), the stage word ({@code XINI0225}) and the language version ({@code XINI0008}). An older release
  * line with an unknown name is a misspelling and goes to the unknown-name check, because names are never forgotten.
+ * A stable or deprecated feature requested for the running or an older release line is only the warning
+ * {@code XINI0227}: the file sits on disk while the host upgrades the library, and the upgrade must not break it. The
+ * stage word does not matter then either. The errors stay for an unfinished feature of an older line, whose meaning
+ * may have changed, and for every newer line.
  * Whether the host grants the feature is decided after the parse, where the grant is known. No message quotes anything
  * but the name, the stage words and release lines, so no value of the file reaches a diagnostic.
  *
@@ -76,6 +80,9 @@ final class FeatureLines {
         final String running = table.releaseLine();
         final XiniFeature feature = table.find(name);
         final int direction = FeatureNames.compareLines(Objects.requireNonNull(line, "line"), running);
+        if (direction < 0 && feature != null && finished(effective(feature, fileMajor))) {
+            return stable(feature, effective(feature, fileMajor), name, fileMajor, fileMinor, span);
+        }
         if (direction > 0 || direction < 0 && feature != null) {
             return otherLine(feature, written, name, line, running, fileMajor, span);
         }
@@ -94,15 +101,8 @@ final class FeatureLines {
             }
             return builder.build();
         }
-        if (stage == XiniFeatureStage.STABLE || stage == XiniFeatureStage.DEPRECATED) {
-            final String version = feature.languageVersion();
-            return Diagnostic.builder(XiniDirectiveCodes.STABLE_FEATURE,
-                            XiniDirectiveCodes.STABLE_FEATURE.message(Arg.code("name", name),
-                                    Arg.text("line", since(feature, XiniFeatureStage.STABLE))))
-                    .primary(span, null)
-                    .help(version == null ? "remove this line"
-                            : "remove this line and declare `#xini " + version + "`")
-                    .build();
+        if (finished(stage)) {
+            return stable(feature, stage, name, fileMajor, fileMinor, span);
         }
         if (stage != written) {
             return Diagnostic.builder(XiniDirectiveCodes.WRONG_FEATURE_STAGE,
@@ -114,8 +114,7 @@ final class FeatureLines {
                     .build();
         }
         final String needed = feature.languageVersion();
-        if (needed != null && (fileMajor < FeatureNames.major(needed)
-                || fileMajor == FeatureNames.major(needed) && fileMinor < FeatureNames.minor(needed))) {
+        if (needed != null && below(fileMajor, fileMinor, needed)) {
             return Diagnostic.builder(XiniSyntaxCodes.NEEDS_VERSION, XiniSyntaxCodes.NEEDS_VERSION.message(
                             Arg.code("member", name), Arg.text("n", needed),
                             Arg.text("m", fileMajor + "." + fileMinor)))
@@ -149,21 +148,17 @@ final class FeatureLines {
         } else {
             final XiniFeatureStage stage = effective(feature, fileMajor);
             final String quoted = "`" + name + "`";
-            help = switch (stage) {
-                case EXPERIMENTAL, PREVIEW -> stage == written
+            // A finished stage never gets here: check reports it as XINI0227 before it asks for this report.
+            if (stage == XiniFeatureStage.EXPERIMENTAL || stage == XiniFeatureStage.PREVIEW) {
+                help = stage == written
                         ? quoted + " is still " + stage.word() + " in XINI " + running
                         + "; read its changes in the release notes of " + running + ", then write `for " + running
                         + "`"
                         : quoted + " is " + stage.word() + " in XINI " + running + "; write `#feature " + stage.word()
                         + " " + name + " for " + running + "` after reading its changes";
-                case STABLE, DEPRECATED -> feature.languageVersion() == null
-                        ? quoted + " is " + stage.word() + " since XINI " + since(feature, stage) + "; remove this line"
-                        : quoted + " is " + stage.word() + " since XINI " + since(feature, stage) + " at `#xini "
-                        + feature.languageVersion() + "`; remove this line and declare `#xini "
-                        + feature.languageVersion() + "`";
-                case WITHDRAWN, REMOVED -> quoted + " was " + stage.word() + " in XINI " + feature.since() + ": "
-                        + reason(feature);
-            };
+            } else {
+                help = quoted + " was " + stage.word() + " in XINI " + feature.since() + ": " + reason(feature);
+            }
         }
         return Diagnostic.builder(XiniDirectiveCodes.OTHER_RELEASE_LINE,
                         XiniDirectiveCodes.OTHER_RELEASE_LINE.message(Arg.text("line", line),
@@ -171,6 +166,52 @@ final class FeatureLines {
                 .primary(span, null)
                 .help(help)
                 .build();
+    }
+
+    /**
+     * Builds the warning of a line that names a stable or deprecated feature.
+     *
+     * <p>The release line of the request does not matter as long as it is not newer than the running one: a file
+     * that requested the feature while it was unfinished keeps loading once the feature is part of the language. The
+     * message names the stage the file sees and the line that reached it; a deprecated feature also names its
+     * successor. The help asks for a {@code #xini} version only when the file declares a lower one.
+     *
+     * @param feature table entry
+     * @param stage stage the file sees the entry at, stable or deprecated
+     * @param name feature name
+     * @param fileMajor major language version the file declares
+     * @param fileMinor minor language version the file declares
+     * @param span span of the whole line
+     * @return the {@code XINI0227} warning with the help that removes the line
+     */
+    @NotNull
+    private static Diagnostic stable(@NotNull final XiniFeature feature, @NotNull final XiniFeatureStage stage,
+                                     @NotNull final String name, final int fileMajor, final int fileMinor,
+                                     @NotNull final Span span) {
+        final String version = feature.languageVersion();
+        final Diagnostic.Builder builder = Diagnostic.builder(XiniDirectiveCodes.STABLE_FEATURE,
+                        XiniDirectiveCodes.STABLE_FEATURE.message(Arg.code("name", name),
+                                Arg.text("stage", stage.word()), Arg.text("line", since(feature, stage))))
+                .primary(span, null)
+                .help(version == null || !below(fileMajor, fileMinor, version) ? "remove this line"
+                        : "remove this line and declare `#xini " + version + "`");
+        if (stage == XiniFeatureStage.DEPRECATED && feature.successor() != null) {
+            final Diagnostic.Builder _ = builder.help("the successor is `" + feature.successor() + "`");
+        }
+        return builder.build();
+    }
+
+    /**
+     * Tells whether a declared language version is lower than a needed one.
+     *
+     * @param fileMajor major language version the file declares
+     * @param fileMinor minor language version the file declares
+     * @param needed needed language version, such as {@code 1.1}
+     * @return whether the declared version is lower than {@code needed}
+     */
+    private static boolean below(final int fileMajor, final int fileMinor, @NotNull final String needed) {
+        final int major = FeatureNames.major(needed);
+        return fileMajor < major || fileMajor == major && fileMinor < FeatureNames.minor(needed);
     }
 
     /**
@@ -191,6 +232,16 @@ final class FeatureLines {
                 .help(close != null ? "did you mean `" + close + "`?"
                         : "this release has no feature of that name")
                 .build();
+    }
+
+    /**
+     * Tells whether a stage belongs to a finished feature that a file may use without a request.
+     *
+     * @param stage stage a file sees an entry at
+     * @return whether the stage is stable or deprecated
+     */
+    private static boolean finished(@NotNull final XiniFeatureStage stage) {
+        return stage == XiniFeatureStage.STABLE || stage == XiniFeatureStage.DEPRECATED;
     }
 
     /**

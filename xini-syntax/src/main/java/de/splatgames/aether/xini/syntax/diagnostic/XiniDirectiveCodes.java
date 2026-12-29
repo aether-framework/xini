@@ -124,12 +124,19 @@ public enum XiniDirectiveCodes implements CodeDeclaration {
             "feature {name} was {end} in XINI {line}: {reason}")),
 
     /**
-     * Reports a {@code #feature} line that names a stable or deprecated feature, which needs no request.
+     * Warns about a {@code #feature} line that names a stable or deprecated feature, which needs no request.
+     *
+     * <p>The line may name the running release line or an older one: a file written while the feature was unfinished
+     * keeps loading after the library makes it stable. The message names the stage, stable or deprecated. The lint
+     * {@code stable-feature} controls the warning: the command line sets it with {@code -A}, {@code -W}, {@code -D}
+     * or {@code -F}, and a query evaluator with its diagnostic policy. The loader's {@code lint} method sets only the
+     * lints of the documentation check.
      *
      * @since 0.2.0
      */
-    STABLE_FEATURE(CodeSpec.of("XINI0227", Severity.ERROR, "`#feature` line for a stable feature",
-            "feature {name} is stable since XINI {line} and needs no `#feature` line")),
+    STABLE_FEATURE(CodeSpec.of("XINI0227", Severity.WARNING, "`#feature` line for a stable feature",
+            "feature {name} is {stage} since XINI {line} and needs no `#feature` line"),
+            new LintInfo("stable-feature", LintLevel.WARN, null)),
 
     /**
      * Reports a form of an experimental or preview feature that is not enabled for its file.
@@ -203,9 +210,9 @@ public enum XiniDirectiveCodes implements CodeDeclaration {
     }
 
     /**
-     * Returns the near-miss lint policy when applicable.
+     * Returns the lint policy when applicable.
      *
-     * @return lint metadata for {@link #DIRECTIVE_NEAR_MISS}, otherwise {@code null}
+     * @return lint metadata for {@link #DIRECTIVE_NEAR_MISS} and {@link #STABLE_FEATURE}, otherwise {@code null}
      */
     @Nullable
     @Override
