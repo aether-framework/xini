@@ -121,6 +121,12 @@ public final class XiniHostOptions {
     private final XiniCancellation cancellation;
 
     /**
+     * The same token as a framework token, converted once so that every call returns one object.
+     */
+    @NotNull
+    private final Cancellation frameworkCancellation;
+
+    /**
      * Settings of a state image, empty when none were given.
      */
     @NotNull
@@ -153,6 +159,7 @@ public final class XiniHostOptions {
                             @NotNull final List<XiniPath> removed) {
         this.resolvers = resolvers;
         this.cancellation = cancellation;
+        this.frameworkCancellation = Cancellations.toNodes(cancellation);
         this.settings = Collections.unmodifiableSequencedMap(new TreeMap<>(settings));
         this.values = values;
         this.removed = removed;
@@ -345,14 +352,15 @@ public final class XiniHostOptions {
      * Returns the token that cancels loads, reloads and saves as a framework token.
      *
      * @return the token given to {@link #cancellation(Cancellation)}, a framework token that asks the token given to
-     *         {@link #cancelWhen(XiniCancellation)}, or {@link Cancellation#NONE} when none was set
+     *         {@link #cancelWhen(XiniCancellation)}, or {@link Cancellation#NONE} when none was set; the same object on
+     *         every call of these options
      * @deprecated the facade states no type of Aether Nodes; use {@link #cancelledWhen()}; removed in 1.0
      */
     @NotNull
     @Contract(pure = true)
     @Deprecated(since = "0.2.0", forRemoval = true)
     public Cancellation cancellation() {
-        return Cancellations.toNodes(this.cancellation);
+        return this.frameworkCancellation;
     }
 
     /**

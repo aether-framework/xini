@@ -50,12 +50,15 @@
             </tr>
             <tr id="module-xini">
                 <td><code>xini</code></td>
-                <td>The root package and the packages <code>bind</code>, <code>diagnostic</code>, <code>event</code> and <code>schema</code></td>
-                <td>The packages <code>audit</code> and <code>host</code>, the root types <code>XiniFunction</code> and <code>XiniCallResult</code>, and the members listed for the facade</td>
+                <td>The root package and the packages <code>bind</code>, <code>diagnostic</code>, <code>edit</code>,
+                    <code>event</code>, <code>exception</code> with <code>XiniCancelledException</code>,
+                    <code>live</code>, <code>load</code>, <code>read</code> and <code>schema</code></td>
+                <td>The packages <code>audit</code> and <code>host</code>, the package <code>call</code> with
+                    <code>XiniFunction</code> and <code>XiniCallResult</code>, and the members listed for the facade</td>
             </tr>
             <tr id="module-xini-model">
                 <td><code>xini-model</code></td>
-                <td><code>XiniFile</code>, <code>XiniOrigin</code>, <code>XiniPath</code>, <code>XiniType</code>, <code>XiniUnit</code>,
+                <td><code>XiniCancellation</code>, <code>XiniFile</code>, <code>XiniOrigin</code>, <code>XiniPath</code>, <code>XiniType</code>, <code>XiniUnit</code>,
                     <code>XiniValue</code> with its variants, <code>XiniQuantity</code>, <code>XiniConversion</code> with its nested types,
                     <code>ScriptText</code>, <code>ScriptMode</code>, <code>XiniModifier</code>, <code>XiniValueKind</code>,
                     <code>LoadLimits</code> and the code enums</td>
@@ -63,9 +66,10 @@
             </tr>
             <tr id="module-xini-syntax">
                 <td><code>xini-syntax</code></td>
-                <td><code>XiniLevel</code>, <code>XiniProfile</code>, <code>SyntaxLimits</code> and the code enums</td>
+                <td><code>XiniLevel</code>, <code>XiniProfile</code>, <code>SyntaxLimits</code>, the code enums and
+                    <code>XiniCodeSpace</code></td>
                 <td><code>XiniLanguage</code>, <code>XiniParse</code>, <code>XiniParseOptions</code>, <code>LexicalRules</code>, the packages <code>kind</code>,
-                    <code>lex</code>, <code>parse</code> and <code>view</code>, and the members <code>keyIdentity</code>,
+                    <code>lex</code>, <code>lifecycle</code>, <code>parse</code> and <code>view</code>, and the members <code>keyIdentity</code>,
                     <code>lexicalRules</code> and <code>sectionIdentity</code> of <code>XiniProfile</code></td>
             </tr>
             <tr id="module-xini-store">

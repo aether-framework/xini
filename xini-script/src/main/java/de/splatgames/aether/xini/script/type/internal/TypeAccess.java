@@ -66,6 +66,10 @@ public final class TypeAccess {
      * it while it is initialized; an implementation from another package is refused and changes nothing, so it can
      * neither replace the implementation nor keep TypeTable from initializing.
      *
+     * <p>The check tells packages apart by name, which is all the class path offers: a class that another jar declares
+     * in the same package passes it. It keeps a mistaken caller out and is no defence against code that shares the
+     * class path.
+     *
      * @param implementation implementation inside the public package
      * @throws NullPointerException if {@code implementation} is {@code null}
      * @throws IllegalArgumentException if {@code implementation} lies in another package

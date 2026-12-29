@@ -39,6 +39,7 @@ import de.splatgames.aether.xini.exception.XiniTypeException;
 import de.splatgames.aether.xini.exception.XiniWriteException;
 import de.splatgames.aether.xini.internal.access.EditResults;
 import de.splatgames.aether.xini.internal.access.Exceptions;
+import de.splatgames.aether.xini.internal.bridge.Cancellations;
 import de.splatgames.aether.xini.internal.access.ReloadResults;
 import de.splatgames.aether.xini.internal.bind.Encoded;
 import de.splatgames.aether.xini.internal.bind.KeyWrites;
@@ -794,6 +795,8 @@ public final class LiveConfig extends ReadView implements XiniConfig {
             return Exceptions.save(keepsChanging(state), List.of()).result();
         } catch (final CancelledException cancelled) {
             throw Exceptions.cancelled(cancelled);
+        } catch (final RuntimeException failure) {
+            throw Cancellations.unchanged(failure);
         }
     }
 
@@ -989,6 +992,8 @@ public final class LiveConfig extends ReadView implements XiniConfig {
             this.saves.saveTo(this.stateOutsideEdit(SAVE_IN_EDIT), file);
         } catch (final CancelledException cancelled) {
             throw Exceptions.cancelled(cancelled);
+        } catch (final RuntimeException failure) {
+            throw Cancellations.unchanged(failure);
         }
     }
 
@@ -1061,6 +1066,8 @@ public final class LiveConfig extends ReadView implements XiniConfig {
             return ReloadResults.failed(Exceptions.load(previousKept(keepsChanging(state))));
         } catch (final CancelledException cancelled) {
             throw Exceptions.cancelled(cancelled);
+        } catch (final RuntimeException failure) {
+            throw Cancellations.unchanged(failure);
         }
     }
 
@@ -1093,6 +1100,8 @@ public final class LiveConfig extends ReadView implements XiniConfig {
             }
         } catch (final CancelledException cancelled) {
             throw Exceptions.cancelled(cancelled);
+        } catch (final RuntimeException failure) {
+            throw Cancellations.unchanged(failure);
         }
     }
 
@@ -1188,6 +1197,8 @@ public final class LiveConfig extends ReadView implements XiniConfig {
             throw Exceptions.save(keepsChanging(state), List.of());
         } catch (final CancelledException cancelled) {
             throw Exceptions.cancelled(cancelled);
+        } catch (final RuntimeException failure) {
+            throw Cancellations.unchanged(failure);
         }
     }
 
