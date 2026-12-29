@@ -75,6 +75,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -215,7 +216,14 @@ final class HoverChecks {
                 html(file, call));
         final Map<String, String> pages = new LinkedHashMap<>();
         for (final Map.Entry<String, String> hover : HOVERS.entrySet()) {
-            pages.put(hover.getKey(), html(file, SHOP.indexOf(hover.getValue()) + 1));
+            final int offset = SHOP.indexOf(hover.getValue()) + 1;
+            // The plugin waits only a moment for the server, so a busy server gives no page at the first question.
+            final AtomicReference<String> page = new AtomicReference<>("");
+            LibraryIdeCheck.await(() -> {
+                page.set(html(file, offset));
+                return !page.get().isEmpty();
+            });
+            pages.put(hover.getKey(), page.get());
         }
         this.expectParts(pages, "hover-function", "AllIcons.Nodes.Function", ">script<", "withDelivery",
                 "Adds the costs of delivery", "Params:", "<code>", "Returns:", "shop.xini, line");

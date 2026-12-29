@@ -183,7 +183,7 @@ class XiniResolversChainTest {
             final ResourceId base = ((ResourceLookup.Found) fileSystem.resolve(includer.toString(), null)).resource();
 
             assertThat(chain.resolve("other.xini", base)).isEqualTo(
-                    new ResourceLookup.NotFound(List.of(root.toUri() + "other.xini")));
+                    new ResourceLookup.NotFound(List.of(ResourceId.file(root.resolve("other.xini")).canonical())));
         }
     }
 
