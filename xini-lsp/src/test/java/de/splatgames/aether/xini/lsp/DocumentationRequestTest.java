@@ -27,7 +27,11 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -125,6 +129,30 @@ final class DocumentationRequestTest {
         try (LspTestClient client = start("#xini 1\nport: u16 = 80\n")) {
             assertThat(ask(client, URI, 1, 7)).contains("\"kind\":\"type\"", "\"since\":\"1.0\"",
                     "\"place\":{\"text\":\"xini:prelude › ").doesNotContain("\"foot\"");
+        }
+    }
+
+    @Test
+    @DisplayName("beside an include, a library type and a documented section answer at once")
+    void libraryTypeAndSection(@TempDir @NotNull final Path directory) throws IOException {
+        Files.writeString(directory.resolve("base.xini"), "#xini 1.1\n[server]\nport: int = 80\n");
+        final String shop = """
+                #xini 1.1
+                #include 'base.xini'
+
+                /// Prices and what is added to them.
+                [prices]
+                limit: int = 250
+                """;
+        final Path file = Files.writeString(directory.resolve("shop.xini"), shop);
+        final String uri = file.toUri().toString();
+        try (LspTestClient client = LspTestClient.start(XiniServer.builder(), Duration.ofSeconds(20))) {
+            client.initialize(ClientCapabilityPresets.vscodeLike());
+            client.open(uri, "xini", shop);
+
+            assertThat(ask(client, uri, 5, 8)).contains("\"place\":{\"text\":\"xini:prelude › ", "\"since\":");
+            assertThat(ask(client, uri, 4, 2)).contains("\"kind\":\"section\"",
+                    "\"text\":\"Prices and what is added to them.\"");
         }
     }
 
