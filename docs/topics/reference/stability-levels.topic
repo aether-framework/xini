@@ -189,7 +189,7 @@
     </chapter>
     <chapter title="The reference profile" id="ini-1">
         <p>The reference profile <code>INI-1</code> reads a plain INI file: sections, <code>key = value</code> lines and
-            comments that start with <code>#</code> or <code>;</code>. It is frozen from %version% on.</p>
+            comments that start with <code>#</code> or <code>;</code>. It is frozen since the first release of XINI.</p>
         <table style="header-row">
             <tr>
                 <td>Guarantee</td>
@@ -229,7 +229,7 @@
             </tr>
             <tr id="reserved-lifecycle">
                 <td>Reserved directive names</td>
-                <td><code>#elifdef</code> and <code>#elifndef</code> in <code>#xini 1</code>, <code>#once</code>, <code>#open</code>, <code>#pragma</code>, <code>#preview</code>, <code>#require</code>, <code>#schema</code>, <code>#strict</code>, <code>#unsafe</code></td>
+                <td><code>#elifdef</code> and <code>#elifndef</code> in <code>#xini 1</code>, <code>#open</code>, <code>#preview</code>, <code>#require</code>, <code>#schema</code>, <code>#strict</code>, <code>#unsafe</code></td>
                 <td><a href="syntax-diagnostics.topic" anchor="XINI0221"><code>XINI0221</code></a></td>
             </tr>
             <tr id="reserved-attribute">
@@ -239,7 +239,7 @@
             </tr>
             <tr id="reserved-include-prefix">
                 <td>Standard library includes</td>
-                <td>An include target that starts with <code>xini:</code>, in any case; it is never looked up, not even when the include is optional</td>
+                <td>An include target that starts with <code>xini:</code>, in a file with <code>#xini 1</code>; it is never looked up as a file</td>
                 <td><a href="header-and-include-diagnostics.topic" anchor="XINI1417"><code>XINI1417</code></a></td>
             </tr>
             <tr id="reserved-annotation">

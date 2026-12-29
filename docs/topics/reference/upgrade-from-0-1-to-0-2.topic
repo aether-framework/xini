@@ -1,0 +1,294 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="upgrade-from-0-1-to-0-2" title="Upgrade from 0.1 to 0.2">
+    <link-summary id="summary">Look up what XINI 0.2 changes for a program, a file or a script written for 0.1, and the step for each change.</link-summary>
+    <web-summary rel="summary"/>
+    <p>Look up what version 0.2 changes for a program, a file or a script written for 0.1, with the step for each change.</p>
+    <chapter title="Java API" id="java-api">
+        <p>These changes concern a program that loads, binds, changes or saves a configuration. The first row breaks the most programs: a record bind is strict by default.</p>
+        <table style="header-row">
+            <tr>
+                <td>Change</td>
+                <td>How you notice</td>
+                <td>What to do</td>
+            </tr>
+            <tr id="strict-bind">
+                <td>Binding a record fails on a key or subsection that no component binds.</td>
+                <td>Error <a href="java-api-diagnostics.topic" anchor="XINI5053"><code>XINI5053</code></a> from <code>bind</code>, <code>tryBind</code>, <code>get</code> and <code>find</code></td>
+                <td>Add the component, or bind with <code>BindOptions.defaults().ignoreUnknownKeys()</code> or <code>warnUnknownKeys()</code>.</td>
+            </tr>
+            <tr id="cancelled-exception">
+                <td>A canceled load, reload or save throws <code>XiniCancelledException</code>, which is a <code>XiniException</code>.</td>
+                <td>Code <a href="java-api-diagnostics.topic" anchor="XINI5014"><code>XINI5014</code></a>; a <code>catch</code> of the framework exception no longer matches</td>
+                <td>Catch <code>XiniCancelledException</code> before <code>XiniException</code>.</td>
+            </tr>
+            <tr id="cancel-when">
+                <td><code>XiniHostOptions.cancellation</code> is deprecated for removal in 1.0.</td>
+                <td>A deprecation warning of the compiler</td>
+                <td>Call <code>cancelWhen(XiniCancellation)</code> and <code>cancelledWhen()</code>.</td>
+            </tr>
+            <tr id="value-to-string">
+                <td><code>XiniValue.toString()</code> is the value as it stands in a file.</td>
+                <td><code>50</code> where 0.1 gave <code>Int[int 50]</code></td>
+                <td>Read the value through <code>text()</code> or its accessors.</td>
+            </tr>
+            <tr id="handle-signature">
+                <td>A function handle whose function changed its types fails with another code.</td>
+                <td><a href="java-api-diagnostics.topic" anchor="XINI5013"><code>XINI5013</code></a> where 0.1 reported <code>XINI5005</code></td>
+                <td>Compare the code <code>XINI5013</code>, or renew the handle with <code>renew()</code>.</td>
+            </tr>
+            <tr id="try-edit-failure">
+                <td><code>tryEdit</code> returns the failure of a call through the handle of the transaction.</td>
+                <td>No exception leaves <code>tryEdit</code> for such a call</td>
+                <td>Read the result of <code>tryEdit</code>.</td>
+            </tr>
+            <tr id="reentrant-call">
+                <td>A host function that calls a function of the configuration it is evaluating is refused.</td>
+                <td><code>IllegalStateException</code> where 0.1 reported <a href="java-api-diagnostics.topic" anchor="XINI5011"><code>XINI5011</code></a></td>
+                <td>Call the function after the evaluation ends.</td>
+            </tr>
+            <tr id="char-arguments">
+                <td>A <code>char</code> passed to <code>set</code>, <code>define</code> or <code>XiniSymbols.builder()</code> is text.</td>
+                <td><code>x</code> where 0.1 wrote <code>120</code>, once the code is compiled again</td>
+                <td>Pass <code>(int) c</code> for the number.</td>
+            </tr>
+            <tr id="open-enums">
+                <td>Eleven enums that 0.1 documented as frozen are open, and <code>XiniValue</code> can gain subtypes.</td>
+                <td>Nothing reports it until a later version adds a constant</td>
+                <td>Give every <code>switch</code> over them a <code>default</code> branch.</td>
+            </tr>
+            <tr id="save-to-directory">
+                <td><code>saveTo</code> into another directory refuses a file whose relative include would not resolve there.</td>
+                <td>Error <a href="save-and-export-diagnostics.topic" anchor="XINI4044"><code>XINI4044</code></a></td>
+                <td>Save beside the loaded file.</td>
+            </tr>
+            <tr id="secret-source-lines">
+                <td>The source lines of a diagnostic show a secret as the fixed text <code>***</code>.</td>
+                <td>A report on a secret ends where it starts, in every output format</td>
+                <td>Do not read the length of a secret from a span.</td>
+            </tr>
+            <tr id="language-version-constants">
+                <td><code>XiniLanguage.VERSION_MAJOR</code> and <code>VERSION_MINOR</code> are deprecated.</td>
+                <td>A deprecation warning of the compiler</td>
+                <td>Call <code>versionMajor()</code> and <code>versionMinor()</code>.</td>
+            </tr>
+            <tr id="internal-members">
+                <td>Members that are marked internal are deprecated for removal in 1.0.</td>
+                <td>A deprecation warning of the compiler</td>
+                <td>Catch <code>XiniException</code> and read its code; do not build results yourself.</td>
+            </tr>
+            <tr id="lsp-classes">
+                <td>The Java classes of <code>xini-lsp</code> are internal.</td>
+                <td>The <a href="stability-levels.topic" anchor="module-xini-lsp">stability level</a> of the module</td>
+                <td>Depend on <code>xini</code>, and let an editor start the server.</td>
+            </tr>
+        </table>
+    </chapter>
+    <chapter title="Files and language" id="files">
+        <p>These changes concern the text of a XINI file. A file at INI level is not affected by any of them.</p>
+        <table style="header-row">
+            <tr>
+                <td>Change</td>
+                <td>How you notice</td>
+                <td>What to do</td>
+            </tr>
+            <tr id="bare-redacted">
+                <td>A value that is exactly the bare text <code>&lt;redacted&gt;</code> does not load.</td>
+                <td>Error <a href="value-and-type-diagnostics.topic" anchor="XINI1033"><code>XINI1033</code></a></td>
+                <td>Write <code>"&lt;redacted&gt;"</code> to keep the text, or write the real value.</td>
+            </tr>
+            <tr id="directive-in-brackets">
+                <td>A conditional directive between the brackets of a list, map or unit declaration is an error.</td>
+                <td>Error <a href="syntax-diagnostics.topic" anchor="XINI1717"><code>XINI1717</code></a>; 0.1 read the line as a comment</td>
+                <td>Write a blank behind the <code>#</code>, or move the condition out of the brackets.</td>
+            </tr>
+            <tr id="feature-in-inactive-group">
+                <td>A <code>#feature</code> line in a conditional group that is not active is an error.</td>
+                <td><a href="syntax-diagnostics.topic" anchor="XINI0211"><code>XINI0211</code></a> in the header and <code>XINI0210</code> behind it</td>
+                <td>Remove the line, or move it into the header outside the group.</td>
+            </tr>
+            <tr id="elifdef-inactive">
+                <td><code>#elifdef</code> and <code>#elifndef</code> in an inactive branch of a <code>#xini 1</code> file are errors.</td>
+                <td>Error <a href="syntax-diagnostics.topic" anchor="XINI0221"><code>XINI0221</code></a> where 0.1 gave the warning <code>XINI1716</code></td>
+                <td>Declare <code>#xini 1.1</code>, or write <code>#elif defined(NAME)</code>.</td>
+            </tr>
+            <tr id="kb-warning">
+                <td>A size written in <code>KB</code> warns.</td>
+                <td>Warning <a href="value-and-type-diagnostics.topic" anchor="XINI1034"><code>XINI1034</code></a>, an error under <code>--werror</code></td>
+                <td>Write <code>kB</code> for 1000 bytes or <code>KiB</code> for 1024, or pass <code>--allow decimal-kilobyte</code>.</td>
+            </tr>
+            <tr id="kb-unit-name">
+                <td><code>kB</code> is a unit of <code>size</code>, so a quantity type cannot declare a unit of that name.</td>
+                <td>Error <a href="value-and-type-diagnostics.topic" anchor="XINI1124"><code>XINI1124</code></a></td>
+                <td>Rename the unit.</td>
+            </tr>
+            <tr id="secret-key-section">
+                <td>A <code>secret</code> key beside a section of the same path that is not secret warns.</td>
+                <td>Warning <a href="value-and-type-diagnostics.topic" anchor="XINI1306"><code>XINI1306</code></a>, an error under <code>--werror</code></td>
+                <td>Write <code>secret [db]</code>, or pass <code>-A secret-key-section</code>.</td>
+            </tr>
+            <tr id="pragma-once">
+                <td><code>#pragma</code> and <code>#once</code> have a code of their own.</td>
+                <td><a href="syntax-diagnostics.topic" anchor="XINI0242"><code>XINI0242</code></a> where 0.1 reported <code>XINI0221</code></td>
+                <td>Compare the code <code>XINI0242</code>, or remove the line.</td>
+            </tr>
+            <tr id="reworded-messages">
+                <td>The most frequent messages are reworded.</td>
+                <td>The codes are the same; the texts differ</td>
+                <td>Compare codes, not message texts.</td>
+            </tr>
+        </table>
+    </chapter>
+    <chapter title="Includes" id="includes">
+        <p>Version 0.1 asked every member of the loader in turn for a relative include. Version 0.2 asks only the member that owns the including file, so a missing file is an error.</p>
+        <table style="header-row">
+            <tr>
+                <td>Change</td>
+                <td>How you notice</td>
+                <td>What to do</td>
+            </tr>
+            <tr id="include-owner">
+                <td>A relative include is looked up only where the including file lives.</td>
+                <td>Error <a href="header-and-include-diagnostics.topic" anchor="XINI1403"><code>XINI1403</code></a>; <code>#include?</code> skips the file</td>
+                <td>Put the file beside the including one, or load the root from the member that holds it.</td>
+            </tr>
+            <tr id="include-text-root">
+                <td>Text from <code>XiniSource.text</code>, <code>bytes</code> or <code>stream</code> resolves includes only with exactly one place for them.</td>
+                <td>Error <a href="header-and-include-diagnostics.topic" anchor="XINI1423"><code>XINI1423</code></a></td>
+                <td>Load the root with <code>XiniSource.file</code>, <code>resource</code> or <code>memory</code>, or supply one host resolver.</td>
+            </tr>
+            <tr id="include-same-identity">
+                <td>Two members that supply a file of the same identity in one load are refused.</td>
+                <td>Error <code>XINI1423</code></td>
+                <td>Keep the file in one member.</td>
+            </tr>
+            <tr id="include-invisible-characters">
+                <td>An include path with a bidirectional control or an invisible character is refused.</td>
+                <td>Error <a href="header-and-include-diagnostics.topic" anchor="XINI1401"><code>XINI1401</code></a></td>
+                <td>Remove the character from the path and from the file name.</td>
+            </tr>
+        </table>
+    </chapter>
+    <chapter title="Exports and the text of values" id="exports">
+        <p>These changes concern a program that reads an export or the text of a quantity. No diagnostic reports most of them, so compare the output of both versions.</p>
+        <table style="header-row">
+            <tr>
+                <td>Change</td>
+                <td>How you notice</td>
+                <td>What to do</td>
+            </tr>
+            <tr id="json-quantity">
+                <td>The JSON export writes a quantity or a size as an object of amount and unit.</td>
+                <td><code>{"value": 254, "unit": "mm"}</code> where 0.1 wrote <code>254000000</code></td>
+                <td>Read the members <code>value</code> and <code>unit</code>.</td>
+            </tr>
+            <tr id="xini-export-secret">
+                <td>The XINI export writes a redacted secret as the bare value <code>&lt;redacted&gt;</code>.</td>
+                <td><code>"***"</code> in 0.1; the exported file does not load (<code>XINI1033</code>)</td>
+                <td>Write the real value before you load the export; JSON exports still write <code>***</code>.</td>
+            </tr>
+            <tr id="quantity-text">
+                <td>A quantity or a size shows the unit it was written with.</td>
+                <td><code>1000g</code> where 0.1 showed <code>1kg</code></td>
+                <td>Compare quantities by value, not by text.</td>
+            </tr>
+            <tr id="quantity-save">
+                <td>A changed quantity or size is saved in the units of the old literal.</td>
+                <td><code>2.5kg</code> where 0.1 wrote <code>2500g</code></td>
+                <td>Nothing, unless a program compares the saved text.</td>
+            </tr>
+            <tr id="size-without-unit">
+                <td>A size without a written unit prints <code>kB</code>.</td>
+                <td><code>1kB</code> where 0.1 printed <code>1KB</code></td>
+                <td>Read a file saved that way with version %version% or later.</td>
+            </tr>
+        </table>
+    </chapter>
+    <chapter title="Scripts" id="scripts">
+        <p>These changes concern the scripts of a file. They apply in every language version, and a script that is checked but never called is affected too.</p>
+        <table style="header-row">
+            <tr>
+                <td>Change</td>
+                <td>How you notice</td>
+                <td>What to do</td>
+            </tr>
+            <tr id="value-match">
+                <td>A <code>match</code> over <code>Value</code> that names every variant without a catch-all arm warns.</td>
+                <td>Warning <a href="script-diagnostics.topic" anchor="XINI2409"><code>XINI2409</code></a></td>
+                <td>Add the arm <code>_ =&gt; ...</code>.</td>
+            </tr>
+            <tr id="function-types">
+                <td>Function types are checked, also in a script that never runs.</td>
+                <td>A type error at the call</td>
+                <td>Pass a function of the declared type.</td>
+            </tr>
+            <tr id="extern-function-type">
+                <td>An <code>extern fn</code> with a function type in its signature is refused.</td>
+                <td>Error <a href="script-diagnostics.topic" anchor="XINI2615"><code>XINI2615</code></a></td>
+                <td>Pass plain values across the host boundary.</td>
+            </tr>
+            <tr id="other-language-words">
+                <td><code>async</code>, <code>await</code>, <code>try</code>, <code>catch</code>, <code>throw</code> and <code>yield</code> have another code.</td>
+                <td><a href="syntax-diagnostics.topic" anchor="XINI2106"><code>XINI2106</code></a> where 0.1 reported <code>XINI2105</code></td>
+                <td>Compare the code <code>XINI2106</code>; its help says what to write.</td>
+            </tr>
+            <tr id="script-attribute">
+                <td>An attribute <code>#[...]</code> in a script has another code.</td>
+                <td><a href="syntax-diagnostics.topic" anchor="XINI0052"><code>XINI0052</code></a> where 0.1 reported <code>XINI2004</code></td>
+                <td>Compare the code <code>XINI0052</code>, or remove the attribute.</td>
+            </tr>
+        </table>
+    </chapter>
+    <chapter title="Command line, editors and build" id="tools">
+        <p>These changes concern a build script, an editor and a project file. The page <a href="command-line-options.topic">Command-line options</a> lists every exit status.</p>
+        <table style="header-row">
+            <tr>
+                <td>Change</td>
+                <td>How you notice</td>
+                <td>What to do</td>
+            </tr>
+            <tr id="status-input-errors">
+                <td><code>xini format</code> and <code>xini migrate</code> end with status 5 for a file that does not load.</td>
+                <td>Status 5 where 0.1 ended with 1</td>
+                <td>Test for 5 in a script that tested for 1.</td>
+            </tr>
+            <tr id="status-missing-input">
+                <td>Every command ends with status 3 for a missing input.</td>
+                <td>Status 3 where <code>check</code> and <code>export</code> ended with 2</td>
+                <td>Test for 3 in a script that tested for 2.</td>
+            </tr>
+            <tr id="migrate-onto-input">
+                <td><code>xini migrate</code> with the input as its target is a refusal with status 1.</td>
+                <td><a href="tooling-diagnostics.topic" anchor="XINI7154"><code>XINI7154</code></a> where 0.1 reported <code>XINI7109</code></td>
+                <td>Name another target.</td>
+            </tr>
+            <tr id="formatter-layout">
+                <td>The layout of the formatter can change in any 0.x release.</td>
+                <td><code>format --check</code> reports files after an upgrade</td>
+                <td>Pin the XINI version that runs <code>format --check</code>, and format again after an upgrade.</td>
+            </tr>
+            <tr id="plugin-id">
+                <td>The IntelliJ plugin has the id <code>%group%</code>.</td>
+                <td>The IDE lists the plugin with the former id as a different plugin</td>
+                <td>Uninstall the former plugin, then install the plugin from the Marketplace.</td>
+            </tr>
+            <tr id="nodes-version">
+                <td>XINI %version% builds on Aether Nodes %nodes-version%.</td>
+                <td>A build that names the framework version itself resolves two versions</td>
+                <td>Set that version to %nodes-version%, as in <a href="use-xini-in-a-maven-build.topic">the Maven check</a>.</td>
+            </tr>
+        </table>
+    </chapter>
+    <chapter title="What stays the same" id="what-stays">
+        <p>Code that uses only stable API of version 0.1 compiles and links against %version% unchanged. An INI file loads as before, and XINI still needs Java %java%.</p>
+        <p>The tables list where the same code or the same file acts differently. Every other behavior of stable API is the same in both versions.</p>
+    </chapter>
+    <seealso style="cards">
+        <category ref="reference">
+            <a href="diagnostic-codes.topic" summary="Find every diagnostic code, its severity and its explanation.">Diagnostic codes</a>
+            <a href="reference.topic" summary="Find every lookup page of XINI in one place.">Reference</a>
+        </category>
+    </seealso>
+</topic>

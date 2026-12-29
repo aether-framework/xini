@@ -389,7 +389,7 @@ public final class JavaValueConversion {
      * Reports text of the application that holds half of a surrogate pair.
      *
      * @author Erik Pförtner
-     * @since 0.1.2
+     * @since 0.2.0
      */
     public static final class UnpairedText extends IllegalArgumentException {
 

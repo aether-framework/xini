@@ -299,11 +299,9 @@
             <code>null</code>, and you need not wait for it.</p>
     </chapter>
     <chapter title="What the server does not offer" id="not-in-this-version">
-        <p>Version %version% lacks these features. The editor shows no menu entry for them.</p>
-        <list>
-            <li>Usages and highlights of names in denied scripts, except those of <code>#define</code> symbols</li>
-            <li>Semantic color deltas; the server sends every color again</li>
-        </list>
+        <p>Version %version% lacks semantic color deltas. The server sends every color again after a change.</p>
+        <p>Usages and highlights of names in scripts do not depend on the script mode. The server answers them the
+            same whether the file requests <code>#scripts allow</code> or not.</p>
     </chapter>
     <chapter title="Connect over a socket" id="connect-over-a-socket">
         <p>Standard input and output is the default. For an editor that listens on a port, such as 5007, start the

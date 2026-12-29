@@ -100,14 +100,22 @@
             functions, constants, types and imports. Lines that start with <code>///</code> or <code>//!</code> are
             <a href="lexical-structure.topic" anchor="documentation-comments">documentation comments</a>.
         </p>
+        <p>Version 1.1 changes these other parts of the language.</p>
+        <list>
+            <li>The directives <a href="conditionals.topic" anchor="elifdef"><code>#elifdef</code> and <code>#elifndef</code></a> work.</li>
+            <li>An include with the prefix <code>xini:</code> loads a <a href="includes-and-named-files.topic" anchor="standard-library">module of the standard library</a>.</li>
+            <li>A path that starts with <code>xini.prelude::</code> always means the built-in function or type.</li>
+            <li>A comment line that starts with <code>#experimental</code> is the warning <a href="syntax-diagnostics.topic" anchor="XINI0230"><code>XINI0230</code></a>.</li>
+            <li>The script words <code>priv</code>, <code>crate</code> and <code>static</code> are the error <a href="syntax-diagnostics.topic" anchor="XINI2106"><code>XINI2106</code></a>, which says what to write.</li>
+        </list>
         <p>
-            Everything else stays as it is. A file with <code>#xini 1</code> or <code>#xini 1.0</code> behaves as
-            before: there, the two methods are unknown and the error
+            Everything else stays as it is. In a file with <code>#xini 1</code> or <code>#xini 1.0</code> these forms
+            keep their meaning of that version. There, the two methods are unknown and the error
             <a href="script-diagnostics.topic" anchor="XINI2209"><code>XINI2209</code></a> suggests raising the header.
         </p>
         <p>
             Raise the header to <code>#xini 1.1</code> when a script needs one of the two methods or an own name that a
-            built-in function or type has. Documentation comments need it too. The version of a
+            built-in function or type has. Documentation comments and the standard library need it too. The version of a
             file counts for the scripts it contains. A condition such as <code>#if xini.minor &gt;= 1</code> changes
             its result when the header is raised.
         </p>
