@@ -7,7 +7,7 @@
     <show-structure for="chapter" depth="1"/>
     <link-summary id="summary">Save and export diagnostics from XINI4000 to XINI4106: what each code means and what to do when it appears.</link-summary>
     <web-summary rel="summary"/>
-    <p>The chapters explain 31 codes from <code>XINI4000</code> to <code>XINI4106</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <p>The chapters explain 32 codes from <code>XINI4000</code> to <code>XINI4106</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
     <chapter title="XINI4000: key or section is read-only" id="XINI4000">
         <secondary-label ref="error"/>
         <p>A read-only modifier protects this key or an enclosing section from value changes and removal. The planner preserves that protection even when a write policy would choose another file.</p>
@@ -62,6 +62,11 @@
         <secondary-label ref="error"/>
         <p>A new key that holds a quantity, or a list or map of quantities, needs a type annotation that is meaningful from the target file. No matching local declaration or visible public qualified declaration was found.</p>
         <p>Declare the quantity type in the target, export it from a named visible module, or choose a target that can already name it. The planner does not invent an ambiguous annotation.</p>
+    </chapter>
+    <chapter title="XINI4013: a configuration with an include that could not be loaded cannot be changed" id="XINI4013">
+        <secondary-label ref="error"/>
+        <p>A file that the configuration includes could not be loaded, so what it declares is unknown. A change planned without it could define a key a second time, or write over a key that the missing file protects with a modifier such as <code>read-only</code> or <code>final</code>. Nothing is written.</p>
+        <p>Make the included file available, or remove or correct the <code>#include</code> line, and load again. Use <code>#include?</code> for a file that is allowed to be absent.</p>
     </chapter>
     <chapter title="XINI4031: file changed on disk since it was loaded" id="XINI4031">
         <secondary-label ref="error"/>

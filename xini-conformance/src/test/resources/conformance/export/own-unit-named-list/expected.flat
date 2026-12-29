@@ -5,4 +5,4 @@ unit List: int { li = 1 }
 a: List = 3li
 b: xini.prelude::List<List> = [1li, 2li]
 c: xini.prelude::List<int> = [4]
-d: Map<string, int> = {x = 1}
+d: Map<string, int> = { x = 1 }

@@ -24,7 +24,7 @@ g = ${ let mut sum = 0; for (_, v) in ["a": 4, "b": 5] { sum += v; } sum }
 h = ${ "a,b".split(",").len() }
 ---
 t.a = List<int> [1, 2]
-t.b = Map<string, int> {k = 1}
+t.b = Map<string, int> { k = 1 }
 t.c = int 2
 t.d = int 0
 t.e = int 9

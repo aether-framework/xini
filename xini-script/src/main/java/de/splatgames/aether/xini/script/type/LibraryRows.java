@@ -90,19 +90,19 @@ final class LibraryRows {
 0 23325 24183 24152 24158 method mut List.insert(i: int, x: T) -> ()
 0 24193 24926 24901 24907 method mut List.remove(i: int) -> ()
 @xini:prelude/collections/map
-0 638 3311 3301 3304 type Map
-0 3348 3729 3712 3715 method Map.len() -> int
-0 3739 4151 4128 4136 method Map.is_empty() -> bool
-0 4161 4839 4817 4820 method Map.get(k: K) -> V?
-0 4849 5452 5419 5431 method Map.contains_key(k: K) -> bool
-0 5462 5984 5962 5966 method Map.keys() -> List<K>
-0 5994 6524 6500 6506 method Map.values() -> List<V>
-0 6534 7116 7086 7093 method Map.entries() -> List<(K, V)>
-0 7126 7857 7814 7819 method Map.merge(other: Map<K, V>) -> Map<K, V>
-0 7867 8526 8478 8488 method Map.map_values<U>(f: (V) -> U) -> Map<K, U>
-0 8536 9162 9115 9121 method Map.filter(p: (K, V) -> bool) -> Map<K, V>
-0 9172 9935 9906 9912 method mut Map.insert(k: K, v: V) -> ()
-0 9945 10579 10556 10562 method mut Map.remove(k: K) -> ()
+0 638 3313 3303 3306 type Map
+0 3350 3731 3714 3717 method Map.len() -> int
+0 3741 4153 4130 4138 method Map.is_empty() -> bool
+0 4163 4841 4819 4822 method Map.get(k: K) -> V?
+0 4851 5454 5421 5433 method Map.contains_key(k: K) -> bool
+0 5464 5986 5964 5968 method Map.keys() -> List<K>
+0 5996 6526 6502 6508 method Map.values() -> List<V>
+0 6536 7118 7088 7095 method Map.entries() -> List<(K, V)>
+0 7128 7859 7816 7821 method Map.merge(other: Map<K, V>) -> Map<K, V>
+0 7869 8528 8480 8490 method Map.map_values<U>(f: (V) -> U) -> Map<K, U>
+0 8538 9164 9117 9123 method Map.filter(p: (K, V) -> bool) -> Map<K, V>
+0 9174 9937 9908 9914 method mut Map.insert(k: K, v: V) -> ()
+0 9947 10581 10558 10564 method mut Map.remove(k: K) -> ()
 @xini:prelude/config/section
 0 594 2912 2904 2911 type Section
 0 2941 3725 3698 3702 method Section.keys() -> List<string>

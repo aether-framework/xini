@@ -298,6 +298,7 @@ stable public enum de.splatgames.aether.xini.store.diagnostic.XiniWriteCodes imp
     constant OUTSIDE_GRAPH
     constant DEPRECATED_WRITTEN
     constant QUANTITY_TYPE_UNNAMED
+    constant INCLUDE_UNRESOLVED
     public method space(): de.splatgames.aether.nodes.diagnostic.code.CodeSpace
     public method spec(): de.splatgames.aether.nodes.diagnostic.code.CodeSpec
     public method toString(): java.lang.String
