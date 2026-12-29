@@ -96,15 +96,21 @@
             <step>
                 <p>Check: the call returns <code>25565</code> and <code>42</code>, so the include of
                     <code>world.xini</code> was found in the same set. Diagnostics name such a file
-                    <code>mem:/server.xini</code>. A file resolves its includes only where it lives: a file of a
-                    memory set in that set, a file on disk on the disk, a class-path file on the class path. Text has
-                    no place of its own: its includes resolve only when the loader has exactly one place for them,
-                    one <code>files</code> set, one <code>resources</code> member or one host resolver. With several,
-                    each include of the text is
-                    <a href="header-and-include-diagnostics.topic#XINI1423"><code>XINI1423</code></a>; load the root
-                    from the place it belongs to instead.</p>
+                    <code>mem:/server.xini</code>.</p>
             </step>
         </procedure>
+        <p>A file resolves its includes only where it lives. A file of a memory set looks in that set, a file on
+            disk on the disk, and a class-path file on the class path.</p>
+        <p>Text has no place of its own. Its includes resolve only when the loader has exactly one place for them:
+            one <code>files</code> set, one <code>resources</code> member or one host resolver. An include is
+            <a href="header-and-include-diagnostics.topic#XINI1423"><code>XINI1423</code></a> in two cases:</p>
+        <list>
+            <li>The root is text and the loader has several places for its includes. An optional include is refused
+                too.</li>
+            <li>The include names a file that another place of the loader already supplied. A file of the set that
+                includes the name of the text is such a case.</li>
+        </list>
+        <p>Load the root from the place it belongs to instead.</p>
     </chapter>
     <chapter title="XINI1405: the file cannot be read" id="file-cannot-be-read">
         <p>The most common failure is a path that does not lead to the file. The load reports

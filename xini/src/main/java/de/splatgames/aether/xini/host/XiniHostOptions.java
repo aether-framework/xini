@@ -42,7 +42,8 @@ import java.util.TreeSet;
 import java.util.function.Function;
 
 /**
- * Collects the loader settings that are stated in Aether Nodes types.
+ * Collects the settings a host gives a loader beyond its builder: framework resolvers, a cancellation token, and
+ * the settings and live changes of a state image.
  *
  * <p>A host hands the options to {@link de.splatgames.aether.xini.load.XiniLoader.Builder#host(XiniHostOptions)}. A
  * later call of {@code host(..)} replaces the options of an earlier one as a whole; options are never merged.

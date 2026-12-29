@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="call-a-function-of-a-file" title="Call a function of a file from Java">
+    <primary-label ref="experimental"/>
+    <link-summary id="summary">Call a fn or mut fn key of a configuration file from Java with typed arguments, inside an
+        edit and after a reload.</link-summary>
+    <web-summary rel="summary"/>
+    <p>Call a function that a configuration file declares, such as a retry delay per attempt, and get its result as
+        a Java value. The file must run its scripts, and your <tooltip term="loader">loader</tooltip> must grant
+        them.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>You need the <code>xini</code> dependency and a loader that grants
+            scripts, as <a href="grant-scripts-to-a-file.topic">Grant scripts to a file</a> shows. The file asks for
+            scripts with <code>#scripts allow</code>.</p>
+        <p>A function is a key that the file declares with <code>fn</code> or <code>mut fn</code>
+            (<a href="script-syntax.topic" anchor="forms">Script forms</a>). The first example declares
+            <code>fn delay(attempt: long) -> long</code> in the section <code>[retry]</code>, so its
+            <tooltip term="path">path</tooltip> is <code>retry.delay</code>.</p>
+    </chapter>
+    <p>The procedure opens a handle for the function and calls it twice.</p>
+    <procedure title="Call a function of the file" id="call-a-function">
+        <step>
+            <p>Load the file with a loader that grants scripts, here with <code>scripts(ScriptMode.ALLOW)</code>.</p>
+        </step>
+        <step>
+            <p>Open a handle with <code>function</code> and the path of the key. Call it with the Java class of the
+                result, followed by the arguments in the order of the parameters.</p>
+            <code-block lang="java" src="regions/functionCall.java"/>
+        </step>
+        <step>
+            <p>Run the code. It returns <code>300</code> and
+                <a href="java-api-diagnostics.topic" anchor="XINI5006"><code>XINI5006</code></a>: the first call
+                computed <code>3 * 100</code>, and the second passed a string for a <code>long</code>.</p>
+        </step>
+    </procedure>
+    <p>An argument that does not fit its parameter is refused before anything runs. <code>call</code> throws the
+        refusal, and <code>tryCall</code> returns it as a result, as in the example. A returned <code>Err</code>, a
+        trap or an exceeded script limit is a failure: both <code>call</code> forms throw
+        <code>XiniScriptFailedException</code>.</p>
+    <p>Keep the handle and call it as often as you need. A handle of the configuration is thread-safe and calls the
+        current state of the file each time. A handle of a <tooltip term="snapshot">snapshot</tooltip> calls the state
+        of that snapshot.
+        <a href="%api%/de/splatgames/aether/xini/call/XiniFunction.html"><code>XiniFunction</code></a> lists every
+        member.</p>
+    <chapter title="Call a writing function inside an edit" id="function-in-edit">
+        <p>A <code>mut fn</code> writes keys of its file, and your loader must allow those writes. Inside
+            <code>edit</code>, open the handle from the transaction with <code>tx.function(path)</code>, so the
+            writes of the function join the edit.</p>
+        <code-block lang="java" src="regions/functionInEdit.java"/>
+        <p>The example returns <code>[8, 90]</code>: the size before the call and the size after the edit. Mind three
+            points:</p>
+        <list>
+            <li>The edit raises <code>max</code> to 100 first. Checks run once, when the edit commits, so the check
+                <code>bounds</code> sees both writes.</li>
+            <li>The writes of the function and of the edit publish together, or not at all. A broken check fails the
+                edit with <a href="java-api-diagnostics.topic" anchor="XINI4010"><code>XINI4010</code></a>.</li>
+            <li>A handle of the configuration refuses a <code>mut fn</code> inside <code>edit</code> with
+                <code>IllegalStateException</code>. Without the write grant, the call is
+                <a href="java-api-diagnostics.topic" anchor="XINI5009"><code>XINI5009</code></a>.</li>
+        </list>
+        <p>A transaction handle works only on the thread of the callback and only while it runs. Outside an edit,
+            call a <code>mut fn</code> through <code>config.function</code>; each call is then a change of its
+            own.</p>
+    </chapter>
+    <chapter title="XINI5013: the function changed after a reload" id="signature-changed">
+        <p>The most likely failure follows a reload. A handle fixes the parameter and result types when you open it.
+            When the file then declares the function with other types, every call through the old handle is
+            <a href="java-api-diagnostics.topic" anchor="XINI5013"><code>XINI5013</code></a>.</p>
+        <code-block lang="java" src="regions/scriptHostRenew.java"/>
+        <p>The example returns <code>[XINI5013, 150]</code>. The reload added the parameter <code>base</code>, so the
+            old handle refused <code>tryCall(3L)</code>. <code>isCurrent()</code> tells this before a call. Open a
+            current handle with <code>renew()</code>, and pass the arguments of the changed signature.</p>
+        <p>A changed body or a renamed parameter keeps the handle current. Making a function secret, or no longer
+            secret, counts as a change of its signature. A function that became a plain value is
+            <a href="java-api-diagnostics.topic" anchor="XINI5005"><code>XINI5005</code></a>, both for a call and for
+            <code>renew()</code>.</p>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="change-and-save-a-configuration.topic">Change and save a configuration</a>
+            <a href="reload-a-configuration.topic">Reload a configuration and follow changes</a>
+            <a href="limit-what-a-load-may-use.topic">Limit what a load may use</a>
+        </category>
+        <category ref="reference">
+            <a href="script-security.topic" anchor="writes">Script security</a>
+        </category>
+    </seealso>
+</topic>
