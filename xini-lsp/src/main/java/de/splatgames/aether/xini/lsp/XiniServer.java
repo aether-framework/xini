@@ -38,6 +38,7 @@ import de.splatgames.aether.xini.lsp.internal.LibraryDocuments;
 import de.splatgames.aether.xini.model.library.LibraryPart;
 import de.splatgames.aether.xini.model.library.LibraryTexts;
 import de.splatgames.aether.xini.syntax.XiniParseOptions;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Blocking;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
@@ -53,12 +54,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * deadlines, diagnostics debounce, transport limits and all other host settings retain their framework defaults. No
  * tracing is enabled, so the server does not log configuration text.
  *
- * <h2>Embedding</h2>
- * <!-- @formatter:off -->
- * {@snippet lang=java id=xiniServerBuilder :
- * return XiniServer.builder().build().features().languageId();
- * }
- * <!-- @formatter:on -->
+ * <h2>Entry point</h2>
+ * The server is started as a process, {@code java -jar xini-lsp-<version>-all.jar}, and {@link #main(String[])} is the
+ * main class of that jar; its options are the supported way to start the server. Every other member is internal to the
+ * server and may change in any release.
  *
  * <p>Each builder is fresh and thread-confined. A built server can run only once; create another builder for another
  * session.
@@ -73,11 +72,13 @@ public final class XiniServer {
     /**
      * Identity advertised to Language Server Protocol clients.
      */
+    @ApiStatus.Internal
     public static final String SERVER_NAME = "xini-lsp";
 
     /**
      * Version advertised to Language Server Protocol clients.
      */
+    @ApiStatus.Internal
     public static final String SERVER_VERSION = "0.2.0";
 
     /**
@@ -114,6 +115,7 @@ public final class XiniServer {
      * @return a new server builder
      */
     @NotNull
+    @ApiStatus.Internal
     @Contract("-> new")
     public static LanguageServer.Builder builder() {
         final ClientFrames frames = new ClientFrames();
@@ -183,6 +185,7 @@ public final class XiniServer {
      * @throws NullPointerException if {@code features} is {@code null}
      */
     @NotNull
+    @ApiStatus.Internal
     @Contract("_ -> new")
     public static LanguageServer.Builder builder(@NotNull final LanguageFeatures features) {
         return builder(features, new KeyOverridesRequest());

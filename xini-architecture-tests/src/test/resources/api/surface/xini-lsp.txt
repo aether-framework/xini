@@ -1,265 +1,30 @@
 # Public and protected API of xini-lsp as compiled: one block per type, members indented. Generated, never edited.
 # A difference is an API change. Review it, then run: timeout 300 mvn -B -pl xini-architecture-tests -am clean verify -Daether.expect=update -Dtest='ApiSurfaceGoldenTest,ExperimentalApiTest' -Dsurefire.failIfNoSpecifiedTests=false
 
-internal public final class de.splatgames.aether.xini.lsp.LibraryExport @ApiStatus.Internal
+experimental public final class de.splatgames.aether.xini.lsp.LibraryExport
     public static method main(java.lang.String[]): void throws java.io.IOException
 
-experimental public final class de.splatgames.aether.xini.lsp.XiniLanguageFeatures
+internal public final class de.splatgames.aether.xini.lsp.XiniLanguageFeatures @ApiStatus.Internal
     public static final field LANGUAGE_ID: java.lang.String = "xini"
     public static method builder(de.splatgames.aether.xini.syntax.XiniParseOptions): de.splatgames.aether.nodes.ide.LanguageFeatures$Builder
     public static method create(): de.splatgames.aether.nodes.ide.LanguageFeatures
     public static method create(de.splatgames.aether.xini.syntax.XiniParseOptions): de.splatgames.aether.nodes.ide.LanguageFeatures
 
 experimental public final class de.splatgames.aether.xini.lsp.XiniServer
-    public static final field SERVER_NAME: java.lang.String = "xini-lsp"
-    public static final field SERVER_VERSION: java.lang.String = "0.2.0"
-    public static method builder(): de.splatgames.aether.nodes.lsp.LanguageServer$Builder
-    public static method builder(de.splatgames.aether.nodes.ide.LanguageFeatures): de.splatgames.aether.nodes.lsp.LanguageServer$Builder
+    public static final field SERVER_NAME: java.lang.String = "xini-lsp" @ApiStatus.Internal
+    public static final field SERVER_VERSION: java.lang.String = "0.2.0" @ApiStatus.Internal
+    public static method builder(): de.splatgames.aether.nodes.lsp.LanguageServer$Builder @ApiStatus.Internal
+    public static method builder(de.splatgames.aether.nodes.ide.LanguageFeatures): de.splatgames.aether.nodes.lsp.LanguageServer$Builder @ApiStatus.Internal
     public static method main(java.lang.String[]): void
-
-internal public final class de.splatgames.aether.xini.lsp.analysis.EditorSymbols @ApiStatus.Internal
-    public static final field PREFIX: java.lang.String = "xini.symbols."
-
-internal public interface de.splatgames.aether.xini.lsp.analysis.IncludingTexts @ApiStatus.Internal
-    public method mention(de.splatgames.aether.nodes.ide.FeatureContext, java.util.regex.Pattern, java.util.function.BooleanSupplier): boolean
-
-internal public final class de.splatgames.aether.xini.lsp.analysis.ModuleDoors @ApiStatus.Internal
-    public static final field DOOR: java.lang.String = "module.xini"
-    public static method door(de.splatgames.aether.nodes.ide.FeatureContext): @Nullable de.splatgames.aether.nodes.ide.VfsPath
-    public static method moduleName(java.lang.String, de.splatgames.aether.nodes.control.Cancellation): @Nullable java.lang.String
-    public static method siblings(XiniEditorLoad, de.splatgames.aether.nodes.source.ResourceId): java.util.List<de.splatgames.aether.nodes.source.ResourceId>
-
-internal public final class de.splatgames.aether.xini.lsp.analysis.ValueSelection @ApiStatus.Internal
-    public static final field PREFIX: java.lang.String = "quickfix.xini.select"
-    public static method kind(int, int): de.splatgames.aether.nodes.ide.assist.CodeActionKind
-    public static method of(java.util.List<de.splatgames.aether.nodes.diagnostic.suggest.TextEdit>, java.lang.String): de.splatgames.aether.nodes.ide.assist.CodeActionKind
-
-internal public final class de.splatgames.aether.xini.lsp.analysis.XiniCodeActions implements de.splatgames.aether.nodes.ide.assist.CodeActionProvider @ApiStatus.Internal
-    public constructor(IncludingTexts, java.util.function.LongSupplier, XiniDiagnostics)
-    public constructor(IncludingTexts, java.util.function.LongSupplier, XiniDiagnostics, java.util.function.Consumer<java.lang.String>)
-    public method actions(de.splatgames.aether.nodes.ide.FeatureContext, de.splatgames.aether.nodes.ide.assist.CodeActionRequest, java.util.List<de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic>): java.util.List<de.splatgames.aether.nodes.ide.assist.CodeAction>
-
-internal public final class de.splatgames.aether.xini.lsp.analysis.XiniDiagnostics implements de.splatgames.aether.nodes.ide.diagnostics.DiagnosticsProvider @ApiStatus.Internal
-    public static final field INSTANCE: XiniDiagnostics
-    public static final field MAX_DIAGNOSTICS: int = 1000
-    public method diagnostics(de.splatgames.aether.nodes.ide.FeatureContext, de.splatgames.aether.nodes.diagnostic.report.Diagnostics): void
-    public static method marking(java.util.function.BooleanSupplier): XiniDiagnostics
-
-internal public final class de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad implements java.lang.AutoCloseable @ApiStatus.Internal
-    public method cancellation(): de.splatgames.aether.nodes.control.Cancellation
-    public static method changedFiles(de.splatgames.aether.nodes.ide.FeatureContext): java.util.List<de.splatgames.aether.nodes.ide.VfsPath>
-    public method close(): void
-    public method document(): @Nullable de.splatgames.aether.nodes.source.ResourceId
-    public method evaluator(): de.splatgames.aether.nodes.pipeline.query.QueryEngine
-    public method graph(): de.splatgames.aether.xini.model.load.XiniSourceGraph
-    public method hostSpan(de.splatgames.aether.nodes.source.Span): @Nullable de.splatgames.aether.nodes.source.Span
-    public method isLoaded(): boolean
-    public method isThroughDoor(): boolean
-    public method kept<T>(java.lang.Class<T>, java.util.function.Supplier<T>): T
-    public method key(): de.splatgames.aether.xini.model.query.LoadKey
-    public method locate(de.splatgames.aether.nodes.source.Span): @Nullable de.splatgames.aether.nodes.ide.FileRange
-    public static method open(de.splatgames.aether.nodes.ide.FeatureContext): XiniEditorLoad
-    public static method open(de.splatgames.aether.nodes.ide.FeatureContext, de.splatgames.aether.nodes.ide.VfsPath): XiniEditorLoad
-    public static method openEdited(de.splatgames.aether.nodes.ide.FeatureContext, de.splatgames.aether.nodes.ide.VfsPath, java.util.Map<de.splatgames.aether.nodes.source.ResourceId, java.lang.String>): XiniEditorLoad
-    public static method openForHelp(de.splatgames.aether.nodes.ide.FeatureContext): XiniEditorLoad
-    public static method openForHelp(de.splatgames.aether.nodes.ide.FeatureContext, de.splatgames.aether.nodes.ide.VfsPath): XiniEditorLoad
-    public static method openShared(de.splatgames.aether.nodes.ide.FeatureContext, de.splatgames.aether.nodes.ide.VfsPath): XiniEditorLoad
-    public method own(): @Nullable de.splatgames.aether.xini.model.load.XiniDocument
-    public method rootFile(): de.splatgames.aether.xini.model.query.FileKey
-
-experimental public enum de.splatgames.aether.xini.lsp.diagnostic.XiniLspCodes implements de.splatgames.aether.nodes.diagnostic.code.CodeDeclaration
-    constant INACTIVE_BRANCH
-    constant DIAGNOSTICS_OMITTED
-    constant UNUSED_NAME
-    constant LIBRARY_SOURCE_PROBLEM
-    constant LIBRARY_LINK_UNRESOLVED
-    constant ALSO_IN_PRELUDE
-    constant REDUNDANT_VARIABLE
-    public method lint(): @Nullable de.splatgames.aether.nodes.diagnostic.code.LintInfo
-    public method space(): de.splatgames.aether.nodes.diagnostic.code.CodeSpace
-    public method spec(): de.splatgames.aether.nodes.diagnostic.code.CodeSpec
-    public method toString(): java.lang.String
-    public static method valueOf(java.lang.String): XiniLspCodes
-    public static method values(): XiniLspCodes[]
-
-internal public final class de.splatgames.aether.xini.lsp.hint.XiniInlayHints implements de.splatgames.aether.nodes.ide.hints.InlayHintProvider @ApiStatus.Internal
-    public static final field INSTANCE: XiniInlayHints
-    public method hints(de.splatgames.aether.nodes.ide.FeatureContext, de.splatgames.aether.nodes.source.text.TextRange): java.util.List<de.splatgames.aether.nodes.ide.hints.InlayHint>
-
-internal public final class de.splatgames.aether.xini.lsp.navigation.ClosedIncludingTexts implements de.splatgames.aether.xini.lsp.analysis.IncludingTexts @ApiStatus.Internal
-    public constructor()
-    public constructor(java.util.concurrent.Executor, java.util.function.LongSupplier)
-    public method mention(de.splatgames.aether.nodes.ide.FeatureContext, java.util.regex.Pattern, java.util.function.BooleanSupplier): boolean
-    public method observe(de.splatgames.aether.nodes.ide.FeatureContext): void
-
-internal public final class de.splatgames.aether.xini.lsp.navigation.IncludingFiles @ApiStatus.Internal
-    public constructor()
-    public method connected(java.util.Collection<de.splatgames.aether.nodes.ide.VfsPath>, java.util.Collection<de.splatgames.aether.nodes.ide.VfsPath>, java.util.function.Function<? super de.splatgames.aether.nodes.ide.VfsPath, de.splatgames.aether.nodes.source.text.SourceText>, de.splatgames.aether.nodes.control.Cancellation): java.util.Set<de.splatgames.aether.nodes.ide.VfsPath>
-    public method find(de.splatgames.aether.nodes.ide.VfsPath, java.util.List<IncludingFiles$Open>, java.util.List<java.nio.file.Path>, de.splatgames.aether.nodes.control.Cancellation, java.util.function.BooleanSupplier): IncludingFiles$Found
-    public static method isConfigurationName(java.lang.String): boolean
-    public static method shared(): IncludingFiles
-    public static method writtenPath(de.splatgames.aether.xini.syntax.view.directive.IncludeDirectiveView): @Nullable java.lang.String
-
-internal public record de.splatgames.aether.xini.lsp.navigation.IncludingFiles$Found @ApiStatus.Internal
-    component roots
-    component complete
-    component unread
-    public constructor(java.util.List<de.splatgames.aether.nodes.ide.VfsPath>, boolean, @Nullable java.nio.file.Path)
-    public method complete(): boolean
-    public final method equals(java.lang.Object): boolean
-    public final method hashCode(): int
-    public method roots(): java.util.List<de.splatgames.aether.nodes.ide.VfsPath>
-    public final method toString(): java.lang.String
-    public method unread(): @Nullable java.nio.file.Path
-
-internal public static final class de.splatgames.aether.xini.lsp.navigation.IncludingFiles$Open @ApiStatus.Internal
-    public constructor(de.splatgames.aether.nodes.ide.VfsPath, de.splatgames.aether.nodes.source.text.SourceText)
-    public method path(): de.splatgames.aether.nodes.ide.VfsPath
-    public method text(): de.splatgames.aether.nodes.source.text.SourceText
-
-internal public final class de.splatgames.aether.xini.lsp.navigation.InlayHints @ApiStatus.Internal
-    public static method of(de.splatgames.aether.nodes.ide.FeatureContext, de.splatgames.aether.nodes.source.text.TextRange): java.util.List<de.splatgames.aether.nodes.ide.hints.InlayHint>
-
-internal public final class de.splatgames.aether.xini.lsp.navigation.ItemTexts @ApiStatus.Internal
-    public static method builtInDocumentation(de.splatgames.aether.nodes.ide.FeatureContext, java.lang.String): @Nullable de.splatgames.aether.nodes.ide.navigation.Markup
-    public static method definedAt(de.splatgames.aether.nodes.source.ResourceId, int): java.lang.String
-    public static method definingFile(de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad, de.splatgames.aether.xini.script.name.ConfigurationTarget$Key): de.splatgames.aether.nodes.source.ResourceId
-    public static method directive(java.lang.String): java.lang.String
-    public static method discouraged(java.lang.String, java.lang.String): boolean
-    public static method documentation(de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad, de.splatgames.aether.nodes.source.ResourceId, de.splatgames.aether.nodes.source.Span): @Nullable de.splatgames.aether.xini.model.library.LibraryDoc
-    public static method in(de.splatgames.aether.nodes.source.ResourceId): java.lang.String
-    public static method itemDocumentation(de.splatgames.aether.nodes.ide.FeatureContext, de.splatgames.aether.nodes.source.ResourceId, java.lang.String): @Nullable de.splatgames.aether.nodes.ide.navigation.Markup
-    public static method key(de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad, de.splatgames.aether.xini.model.modifier.Declaration, de.splatgames.aether.xini.model.modifier.Declaration): java.lang.String
-    public static method keyDocumentation(de.splatgames.aether.nodes.ide.FeatureContext, de.splatgames.aether.nodes.source.ResourceId, de.splatgames.aether.xini.model.path.XiniPath): @Nullable de.splatgames.aether.nodes.ide.navigation.Markup
-    public static method memberDocumentation(de.splatgames.aether.nodes.ide.FeatureContext, de.splatgames.aether.nodes.source.ResourceId, java.lang.String): @Nullable de.splatgames.aether.nodes.ide.navigation.Markup
-    public static method modifier(de.splatgames.aether.xini.model.modifier.XiniModifier): java.lang.String
-    public static method nameOf(de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad, de.splatgames.aether.xini.script.name.XiniSymbol$Item): @Nullable java.lang.String
-    public static method origin(de.splatgames.aether.xini.model.condition.XiniSymbols$Origin): java.lang.String
-    public static method parameters(de.splatgames.aether.xini.syntax.view.item.FunctionItemView): java.util.List<de.splatgames.aether.xini.syntax.view.script.declaration.ParamView>
-    public static method quantity(de.splatgames.aether.xini.model.type.QuantityDeclaration): java.lang.String
-    public static method scriptMode(de.splatgames.aether.xini.model.header.ScriptMode): java.lang.String
-    public static method sectionFunction(de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad, de.splatgames.aether.nodes.source.ResourceId, de.splatgames.aether.xini.model.path.XiniPath): @Nullable de.splatgames.aether.xini.syntax.view.item.FunctionItemView
-    public static method sectionFunction(de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad, de.splatgames.aether.xini.script.name.ConfigurationTarget$Key): @Nullable de.splatgames.aether.xini.syntax.view.item.FunctionItemView
-    public static method sectionItemPath(de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad, de.splatgames.aether.nodes.source.ResourceId, de.splatgames.aether.nodes.syntax.SyntaxNode): @Nullable de.splatgames.aether.xini.model.path.XiniPath
-    public static method takes(de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad, de.splatgames.aether.xini.model.modifier.Declaration, java.lang.String): boolean
-    public static method typeDocumentation(de.splatgames.aether.nodes.ide.FeatureContext, de.splatgames.aether.nodes.source.ResourceId, java.lang.String): @Nullable de.splatgames.aether.nodes.ide.navigation.Markup
-    public static method units(de.splatgames.aether.xini.lsp.analysis.XiniEditorLoad, de.splatgames.aether.xini.model.modifier.Declaration): java.util.Map<java.lang.String, java.lang.String>
-    public static method units(de.splatgames.aether.xini.model.type.QuantityDeclaration): java.util.Map<java.lang.String, java.lang.String>
-    public static method units(de.splatgames.aether.xini.model.type.XiniType): java.util.Map<java.lang.String, java.lang.String>
-    public static method variant(de.splatgames.aether.xini.script.type.TypeTable$Variant): java.lang.String
-
-internal public record de.splatgames.aether.xini.lsp.navigation.KeyOverrides @ApiStatus.Internal
-    component complete
-    component keys
-    public static final field EMPTY: KeyOverrides
-    public constructor(boolean, java.util.List<KeyOverrides$Key>)
-    public method complete(): boolean
-    public final method equals(java.lang.Object): boolean
-    public final method hashCode(): int
-    public method keys(): java.util.List<KeyOverrides$Key>
-    public static method of(de.splatgames.aether.nodes.ide.FeatureContext, java.util.List<de.splatgames.aether.nodes.ide.VfsPath>, boolean, java.util.function.BooleanSupplier): KeyOverrides
-    public final method toString(): java.lang.String
-
-internal public record de.splatgames.aether.xini.lsp.navigation.KeyOverrides$Key @ApiStatus.Internal
-    component name
-    component range
-    component overrides
-    component overriddenBy
-    public constructor(java.lang.String, de.splatgames.aether.nodes.ide.FileRange, java.util.List<de.splatgames.aether.nodes.ide.FileRange>, java.util.List<de.splatgames.aether.nodes.ide.FileRange>)
-    public final method equals(java.lang.Object): boolean
-    public final method hashCode(): int
-    public method name(): java.lang.String
-    public method overriddenBy(): java.util.List<de.splatgames.aether.nodes.ide.FileRange>
-    public method overrides(): java.util.List<de.splatgames.aether.nodes.ide.FileRange>
-    public method range(): de.splatgames.aether.nodes.ide.FileRange
-    public final method toString(): java.lang.String
-
-internal public record de.splatgames.aether.xini.lsp.navigation.NameUses @ApiStatus.Internal
-    component places
-    component reason
-    public constructor(java.util.List<NameUses$Place>, @Nullable java.lang.String)
-    public final method equals(java.lang.Object): boolean
-    public final method hashCode(): int
-    public method isComplete(): boolean
-    public method places(): java.util.List<NameUses$Place>
-    public method reason(): @Nullable java.lang.String
-    public final method toString(): java.lang.String
-
-internal public record de.splatgames.aether.xini.lsp.navigation.NameUses$Place
-    component range
-    component inactive
-    public constructor(de.splatgames.aether.nodes.ide.FileRange, boolean)
-    public final method equals(java.lang.Object): boolean
-    public final method hashCode(): int
-    public method inactive(): boolean
-    public method range(): de.splatgames.aether.nodes.ide.FileRange
-    public final method toString(): java.lang.String
-
-internal public final class de.splatgames.aether.xini.lsp.navigation.Renames @ApiStatus.Internal
-    public static method prepare(de.splatgames.aether.nodes.ide.FeatureContext, int): @Nullable de.splatgames.aether.nodes.ide.rename.RenamePreparation
-    public static method rename(de.splatgames.aether.nodes.ide.FeatureContext, de.splatgames.aether.nodes.ide.rename.RenameTarget, java.lang.String): de.splatgames.aether.nodes.ide.rename.RenameResult
-
-internal public final class de.splatgames.aether.xini.lsp.navigation.XiniDefinition implements de.splatgames.aether.nodes.ide.navigation.DefinitionProvider @ApiStatus.Internal
-    public static final field INSTANCE: XiniDefinition
-    public method definition(de.splatgames.aether.nodes.ide.FeatureContext, int): java.util.List<de.splatgames.aether.nodes.ide.navigation.NavigationTarget>
-
-internal public final class de.splatgames.aether.xini.lsp.navigation.XiniDocumentHighlights implements de.splatgames.aether.nodes.ide.navigation.DocumentHighlightProvider @ApiStatus.Internal
-    public static final field INSTANCE: XiniDocumentHighlights
-    public method documentHighlights(de.splatgames.aether.nodes.ide.FeatureContext, int): java.util.List<de.splatgames.aether.nodes.ide.navigation.DocumentHighlight>
-
-internal public final class de.splatgames.aether.xini.lsp.navigation.XiniFormatting implements de.splatgames.aether.nodes.ide.format.FormattingProvider @ApiStatus.Internal
-    public static final field INSTANCE: XiniFormatting
-    public method format(de.splatgames.aether.nodes.ide.FeatureContext, de.splatgames.aether.nodes.ide.format.FormattingOptions): @Nullable java.lang.String
-    public method formatRange(de.splatgames.aether.nodes.ide.FeatureContext, de.splatgames.aether.nodes.source.text.TextRange, de.splatgames.aether.nodes.ide.format.FormattingOptions): @Nullable java.lang.String
-    public static method outcome(de.splatgames.aether.nodes.source.SourceUnit, @Nullable java.util.List<de.splatgames.aether.nodes.source.text.TextRange>, int, boolean, de.splatgames.aether.nodes.control.Cancellation): XiniFormatting$Outcome
-
-internal public record de.splatgames.aether.xini.lsp.navigation.XiniFormatting$Outcome
-    component text
-    component reason
-    public constructor(@Nullable java.lang.String, @Nullable java.lang.String)
-    public final method equals(java.lang.Object): boolean
-    public final method hashCode(): int
-    public method reason(): @Nullable java.lang.String
-    public method text(): @Nullable java.lang.String
-    public final method toString(): java.lang.String
-
-internal public final class de.splatgames.aether.xini.lsp.navigation.XiniHover implements de.splatgames.aether.nodes.ide.navigation.HoverProvider @ApiStatus.Internal
-    public static final field INSTANCE: XiniHover
-    public method hover(de.splatgames.aether.nodes.ide.FeatureContext, int): @Nullable de.splatgames.aether.nodes.ide.navigation.Hover
-    public static method page(de.splatgames.aether.nodes.ide.FeatureContext, int): @Nullable XiniHover$Page
-
-internal public static final class de.splatgames.aether.xini.lsp.navigation.XiniHover$Page
-    public method json(@Nullable de.splatgames.aether.nodes.lsp.protocol.LspRange, java.util.function.Function<de.splatgames.aether.nodes.ide.FileRange, de.splatgames.aether.nodes.lsp.protocol.LspLocation>): de.splatgames.aether.nodes.json.JsonObject
-    public method range(): de.splatgames.aether.nodes.source.text.TextRange
-
-internal public final class de.splatgames.aether.xini.lsp.navigation.XiniInactiveOutline implements de.splatgames.aether.nodes.ide.structure.SymbolProvider @ApiStatus.Internal
-    public static final field INSTANCE: XiniInactiveOutline
-    public method symbols(de.splatgames.aether.nodes.ide.FeatureContext): java.util.List<de.splatgames.aether.nodes.ide.structure.DocumentSymbol>
-
-internal public final class de.splatgames.aether.xini.lsp.navigation.XiniLinks implements de.splatgames.aether.nodes.ide.structure.DocumentLinkProvider @ApiStatus.Internal
-    public static final field INSTANCE: XiniLinks
-    public method links(de.splatgames.aether.nodes.ide.FeatureContext): java.util.List<de.splatgames.aether.nodes.ide.structure.DocumentLink>
-
-internal public final class de.splatgames.aether.xini.lsp.navigation.XiniReferences implements de.splatgames.aether.nodes.ide.navigation.ReferencesProvider @ApiStatus.Internal
-    public static final field INSTANCE: XiniReferences
-    public method find(de.splatgames.aether.nodes.ide.FeatureContext, int, boolean): de.splatgames.aether.nodes.ide.navigation.References
-    public method references(de.splatgames.aether.nodes.ide.FeatureContext, int, boolean): java.util.List<de.splatgames.aether.nodes.ide.FileRange>
-    public static method uses(de.splatgames.aether.nodes.ide.FeatureContext, int): NameUses
-
-internal public final class de.splatgames.aether.xini.lsp.navigation.XiniSemanticTokens implements de.splatgames.aether.nodes.ide.highlight.HighlightProvider @ApiStatus.Internal
-    public static final field FIELD: de.splatgames.aether.nodes.ide.highlight.HighlightKind
-    public static final field INSTANCE: XiniSemanticTokens
-    public static final field KINDS: java.util.List<de.splatgames.aether.nodes.ide.highlight.HighlightKind>
-    public static final field MODULE: de.splatgames.aether.nodes.ide.highlight.HighlightKind
-    public static final field UNIT: de.splatgames.aether.nodes.ide.highlight.HighlightKind
-    public static final field WILDCARD: de.splatgames.aether.nodes.ide.highlight.HighlightKind
-    public method highlight(de.splatgames.aether.nodes.ide.FeatureContext, @Nullable de.splatgames.aether.nodes.source.text.TextRange, de.splatgames.aether.nodes.ide.highlight.HighlightSink): void
-
-internal public final class de.splatgames.aether.xini.lsp.rename.XiniRename implements de.splatgames.aether.nodes.ide.rename.RenameProvider @ApiStatus.Internal
-    public static final field INSTANCE: XiniRename
-    public method prepare(de.splatgames.aether.nodes.ide.FeatureContext, int): @Nullable de.splatgames.aether.nodes.ide.rename.RenamePreparation
-    public method rename(de.splatgames.aether.nodes.ide.FeatureContext, de.splatgames.aether.nodes.ide.rename.RenameTarget, java.lang.String): de.splatgames.aether.nodes.ide.rename.RenameResult
 
 internal package de.splatgames.aether.xini.lsp.analysis
 
 internal package de.splatgames.aether.xini.lsp.completion
+
+internal package de.splatgames.aether.xini.lsp.diagnostic
+
+internal package de.splatgames.aether.xini.lsp.hint
+
+internal package de.splatgames.aether.xini.lsp.navigation
+
+internal package de.splatgames.aether.xini.lsp.rename

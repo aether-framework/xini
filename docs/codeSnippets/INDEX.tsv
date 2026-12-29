@@ -288,8 +288,6 @@ regions/wireValue.java	region	xini-examples/src/main/java/de/splatgames/aether/x
 regions/writePolicy.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/store/EditPlannerExamples.java	98	3	70
 regions/xiniCliRun.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/cli/CliExamples.java	50	4	88
 regions/xiniIsolation.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/isolation/IsolationExamples.java	84	10	91
-regions/xiniLanguageFeatures.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/lsp/LspExamples.java	51	1	54
-regions/xiniServerBuilder.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/lsp/LspExamples.java	65	1	60
 regions/xiniTokens.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/syntax/LexerExamples.java	110	7	89
 samples/export-secret-input.xini	sample	xini-conformance/src/test/resources/conformance/export/secret-redact-indented/input.xini	1	6	36
 samples/export-secret-json.json	sample	xini-conformance/src/test/resources/conformance/export/secret-redact-indented/expected.json	1	7	17

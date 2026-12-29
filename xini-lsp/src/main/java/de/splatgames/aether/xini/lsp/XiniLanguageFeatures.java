@@ -42,6 +42,7 @@ import de.splatgames.aether.xini.syntax.XiniLanguage;
 import de.splatgames.aether.xini.syntax.XiniParseOptions;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.lex.XiniLexer;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 
@@ -112,13 +113,6 @@ import java.util.Set;
  * ending in {@code .ini} selects INI, with ASCII case ignored. Every other URI selects INI. The complete URI spelling
  * is examined, so a suffix followed by query text does not count as an extension.
  *
- * <h2>Usage</h2>
- * <!-- @formatter:off -->
- * {@snippet lang=java id=xiniLanguageFeatures :
- * return XiniLanguageFeatures.create().fileExtensions();
- * }
- * <!-- @formatter:on -->
- *
  * <h2>Secrets</h2>
  * The file is open in the editor, so the features answer beside {@code secret} as everywhere else: nothing is hidden or
  * shortened. No script is evaluated while providing features.
@@ -131,6 +125,7 @@ import java.util.Set;
  * @since 0.1.0
  * @see de.splatgames.aether.xini.syntax.XiniLanguage
  */
+@ApiStatus.Internal
 public final class XiniLanguageFeatures {
 
     /**

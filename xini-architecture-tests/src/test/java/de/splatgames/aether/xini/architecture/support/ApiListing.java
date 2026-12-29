@@ -93,8 +93,9 @@ public final class ApiListing {
      * Renders the accessible API of one module.
      *
      * <p>A type marked {@code ApiStatus.Internal} outside a package named {@code internal} is listed as
-     * {@code internal}, and a package with that mark as one {@code internal package} line, so that such a mark is
-     * seen in review; a type in a package named {@code internal} is not listed.
+     * {@code internal}, and a package with that mark as one {@code internal package} line that stands for every type
+     * in it, marked or not, so that such a mark is seen in review; a type in a package named {@code internal} is not
+     * listed.
      *
      * @param surface scanned API surface
      * @param module module artifact id

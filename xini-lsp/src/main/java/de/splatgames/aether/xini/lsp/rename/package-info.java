@@ -18,7 +18,7 @@
  * Renames names of XINI files from an editor.
  *
  * <p>The type is public only so the neighboring registration package can compose it. It is an implementation detail of
- * the experimental language-server API.
+ * the language server.
  *
  * @author Erik Pförtner
  * @since 0.2.0

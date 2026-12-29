@@ -19,7 +19,7 @@
  *
  * <p>{@code CaretContext} says what may stand at the caret, and one source per
  * kind of item answers it. Types are public only so the neighboring registration package can compose them. They are
- * implementation details of the experimental language-server API.
+ * implementation details of the language server.
  *
  * @author Erik Pförtner
  * @since 0.2.0
