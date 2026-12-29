@@ -879,13 +879,13 @@ experimental public record de.splatgames.aether.xini.syntax.lex.XiniMode$Value i
     public final method hashCode(): int
     public final method toString(): java.lang.String
 
-stable public annotation de.splatgames.aether.xini.syntax.lifecycle.FeatureStage
+experimental public annotation de.splatgames.aether.xini.syntax.lifecycle.FeatureStage @ApiStatus.Experimental
     public method feature(): java.lang.String
     public method replacement(): java.lang.String default ""
     public method since(): java.lang.String
     public method stage(): FeatureStage$Stage
 
-stable public enum de.splatgames.aether.xini.syntax.lifecycle.FeatureStage$Stage
+experimental public enum de.splatgames.aether.xini.syntax.lifecycle.FeatureStage$Stage @ApiStatus.Experimental
     constant EXPERIMENTAL
     constant PREVIEW
     constant DEPRECATED
@@ -937,7 +937,7 @@ experimental public record de.splatgames.aether.xini.syntax.lifecycle.XiniFeatur
     public method stage(): XiniFeatureStage
     public final method toString(): java.lang.String
 
-stable public enum de.splatgames.aether.xini.syntax.lifecycle.XiniFeatureStage
+experimental public enum de.splatgames.aether.xini.syntax.lifecycle.XiniFeatureStage @ApiStatus.Experimental
     constant EXPERIMENTAL
     constant PREVIEW
     constant STABLE

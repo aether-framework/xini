@@ -58,6 +58,10 @@ public final class ReadResults {
      * it while it is initialized; an implementation from another package is refused and changes nothing, so it can
      * neither replace the implementation nor keep XiniResult from initializing.
      *
+     * <p>The check tells packages apart by name, which is all the class path offers: a class that another jar declares
+     * in the same package passes it. It keeps a mistaken caller out and is no defence against code that shares the
+     * class path.
+     *
      * @param implementation implementation inside the public package
      * @throws NullPointerException if {@code implementation} is {@code null}
      * @throws IllegalArgumentException if {@code implementation} lies in another package
@@ -78,6 +82,8 @@ public final class ReadResults {
      * Returns the registered implementation, after initializing the public package if necessary.
      *
      * @return registered implementation
+     * @throws IllegalStateException if the public type has registered no implementation, which happens only while
+     *         its own initialization is still running on this thread
      */
     @NotNull
     private static Calls calls() {
@@ -90,7 +96,11 @@ public final class ReadResults {
         } catch (final IllegalAccessException exception) {
             throw new AssertionError(exception);
         }
-        return ReadResults.calls;
+        final Calls initialized = ReadResults.calls;
+        if (initialized == null) {
+            throw new IllegalStateException("XiniResult registered no access; it is still initializing");
+        }
+        return initialized;
     }
 
     /**

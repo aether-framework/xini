@@ -15,6 +15,7 @@
  */
 package de.splatgames.aether.xini.syntax.lifecycle;
 
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 
@@ -33,6 +34,7 @@ import java.util.Locale;
  * @author Erik Pförtner
  * @since 0.2.0
  */
+@ApiStatus.Experimental
 public enum XiniFeatureStage {
 
     /**

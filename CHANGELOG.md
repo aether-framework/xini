@@ -304,7 +304,8 @@ change what is marked experimental; each such change is listed here with the ste
   reports a module without a file doc and every `pub` script member without a doc comment (`XINI0128`). A host sets
   the levels with the new `XiniLoader.Builder.lint(name, level)` and `XiniLintLevel`. `FORBID`, like `-F`, is an
   error that no later level lowers. Later releases may add levels and feature stages: a `switch` over
-  `XiniLintLevel`, `XiniFeatureStage` or `FeatureStage.Stage` keeps a `default` branch.
+  `XiniLintLevel`, `XiniFeatureStage` or `FeatureStage.Stage` keeps a `default` branch. `FeatureStage`, its `Stage`
+  and `XiniFeatureStage` are experimental, like the rest of the package `lifecycle` of `xini-syntax`.
 - The language server and the IntelliJ plugin show the findings of the documentation check while you type, as the
   editor shows broken Javadoc in Java, and offer the quick fix "Change to `server.port`" on a link with a typo.
 - The formatter indents documentation lines like the line they describe. When an edit through the Java API removes a key, its
@@ -473,7 +474,9 @@ change what is marked experimental; each such change is listed here with the ste
   `spansLines`, and the editor lookups of `ScriptScopes`.
 - `XiniCancellation`, a cancellation token of XINI's own: `XiniHostOptions.cancelWhen(XiniCancellation)` sets it and
   `cancelledWhen()` reads it, so a host stops a load without naming a type of Aether Nodes. A lambda such as
-  `stop::get` is a token.
+  `stop::get` is a token. `XiniCancellation` and `XiniCancelledException` are stable. A token is asked often and
+  possibly from several threads, so it answers fast and does not throw; an exception it throws all the same reaches
+  the caller of the load, reload or save as the same object.
 - `XiniDocument` is an experimental advanced API built on Aether Nodes, and its JavaDoc now says so: it gives the
   framework's syntax tree, source unit and diagnostics and takes the framework's cancellation token.
 - New experimental API in the layer modules: `XiniLanguage.library()`, `ImplDeclView.constants()` and `receiver()`,
@@ -488,7 +491,8 @@ change what is marked experimental; each such change is listed here with the ste
 ### ⚠️ Deprecated
 
 - `XiniHostOptions.cancellation(Cancellation)` and `cancellation()`, for removal in 1.0: they name a type of Aether
-  Nodes. Use `cancelWhen(XiniCancellation)` and `cancelledWhen()`.
+  Nodes. Use `cancelWhen(XiniCancellation)` and `cancelledWhen()`. Until then `cancellation()` returns the same
+  object on every call of the same options.
 - The internal types of 0.1.1 `SecretPayloads`, `SecretSummaries` and `ScriptModuleNames`, and the internal nested
   types `FileEntries.DeferredComposite`, `FileEntries.WalkTermination` and `LiteralStyle.Builder`, for removal in 1.0.
   They were never meant for applications.
@@ -501,7 +505,9 @@ change what is marked experimental; each such change is listed here with the ste
   were never meant for applications; catch `XiniException` and read its code instead of the internal exception
   type, and use `XiniRender.plain().maxDiagnostics()` for the limit.
 - `XiniLanguage.VERSION_MAJOR` and `VERSION_MINOR`: a caller's compiler copies their value into the caller. Use
-  `XiniLanguage.versionMajor()` and `versionMinor()`.
+  `XiniLanguage.versionMajor()` and `versionMinor()`. The two fields are no longer compile-time constants, so that a
+  newly compiled caller reads them from the library: a `case` label or an annotation value that names one no longer
+  compiles.
 - Members marked internal in the layer modules, for removal in 1.0. They were never meant for applications; the
   values they build come from loading and checking a file.
   - `xini-model`: the constructors of `XiniResolvedSnapshot`, `FileEntries`, `KeyProvenance` and `ResolvedEntry`,

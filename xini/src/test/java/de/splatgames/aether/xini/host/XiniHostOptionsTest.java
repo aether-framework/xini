@@ -42,6 +42,7 @@ import de.splatgames.aether.xini.runtime.host.ScriptPolicy;
 import de.splatgames.aether.xini.script.type.FunctionResultType;
 import de.splatgames.aether.xini.script.type.HostSignature;
 import de.splatgames.aether.xini.store.XiniWritability;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -56,6 +57,7 @@ import java.io.Serial;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -63,6 +65,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -216,6 +219,135 @@ class XiniHostOptionsTest {
                 () -> assertThat(XiniHostOptions.none().cancelWhen(() -> true).cancellation().isCancelled()).isTrue(),
                 () -> assertThat(XiniHostOptions.none().cancellation(() -> true).cancelledWhen().isCancelled())
                         .isTrue());
+    }
+
+    @Test
+    @SuppressWarnings("removal")
+    @DisplayName("the framework view of a token of XINI is the same object on every call")
+    void frameworkViewOfATokenIsStable() {
+        final XiniHostOptions options = XiniHostOptions.none().cancelWhen(() -> false);
+
+        assertAll(
+                () -> assertThat(options.cancellation()).isSameAs(options.cancellation()),
+                () -> assertThat(options.cancellation()).isNotSameAs(Cancellation.NONE),
+                () -> assertThat(options.cancellation().isCancelled()).isFalse());
+    }
+
+    @Test
+    @DisplayName("an exception of the token reaches the caller of a load and a reload unchanged")
+    void throwingTokenReachesTheCallerOfLoadAndReload() {
+        final IllegalStateException fault = new IllegalStateException("token broke");
+        final AtomicBoolean broken = new AtomicBoolean(true);
+        final XiniCancellation token = () -> {
+            if (broken.get()) {
+                throw fault;
+            }
+            return false;
+        };
+        final XiniMemoryFiles files = XiniMemoryFiles.of(Map.of("app.xini", "#xini 1\nk = 1\n"));
+        final XiniLoader loader = Xini.loader().host(XiniHostOptions.none().cancelWhen(token)).build();
+
+        final Throwable loaded = catchThrowable(() -> loader.load(XiniSource.memory(files, "app.xini")));
+        final Throwable tried = catchThrowable(() -> loader.tryLoad(XiniSource.memory(files, "app.xini")));
+        broken.set(false);
+        final XiniConfig config = loader.load(XiniSource.memory(files, "app.xini"));
+        final long revision = config.snapshot().revision();
+        broken.set(true);
+        final Throwable reloaded = catchThrowable(config::reload);
+        final Throwable triedReload = catchThrowable(config::tryReload);
+
+        assertAll(
+                () -> assertThat(loaded).isSameAs(fault),
+                () -> assertThat(tried).isSameAs(fault),
+                () -> assertThat(reloaded).isSameAs(fault),
+                () -> assertThat(triedReload).isSameAs(fault),
+                () -> assertThat(config.getInt("k")).isEqualTo(1),
+                () -> assertThat(config.snapshot().revision()).isEqualTo(revision));
+    }
+
+    @Test
+    @DisplayName("an exception of the token reaches the caller of a save unchanged and no file is written")
+    void throwingTokenReachesTheCallerOfSave(@TempDir @NotNull final Path directory) throws IOException {
+        final Path file = directory.resolve("app.xini");
+        Files.writeString(file, "#xini 1\nk = 1\nsecret password = \"hunter2\"\n", StandardCharsets.UTF_8);
+        final IllegalStateException fault = new IllegalStateException("token broke");
+        final AtomicBoolean broken = new AtomicBoolean();
+        final XiniConfig config = Xini.loader()
+                .host(XiniHostOptions.none().cancelWhen(() -> {
+                    if (broken.get()) {
+                        throw fault;
+                    }
+                    return false;
+                }))
+                .load(XiniSource.file(file));
+        config.set("k", 2);
+
+        broken.set(true);
+        final Throwable saved = catchThrowable(config::save);
+        final Throwable tried = catchThrowable(config::trySave);
+        broken.set(false);
+
+        assertAll(
+                () -> assertThat(saved).isSameAs(fault),
+                () -> assertThat(tried).isSameAs(fault),
+                () -> assertThat(fault.getSuppressed()).isEmpty(),
+                () -> assertThat(Files.readString(file, StandardCharsets.UTF_8)).contains("k = 1"),
+                () -> assertThat(config.hasUnsavedChanges()).isTrue());
+        config.save();
+        assertThat(Files.readString(file, StandardCharsets.UTF_8)).contains("k = 2");
+    }
+
+    @Test
+    @DisplayName("an exception of the token at any of its questions reaches the caller unchanged")
+    void throwingTokenReachesTheCallerAtEveryQuestion(@TempDir @NotNull final Path directory) throws IOException {
+        final Path file = directory.resolve("app.xini");
+        final String text = "#xini 1\n#scripts allow\n#include? \"more.xini\"\nsecret password = \"hunter2\"\n"
+                + "[s]\na: int = 1\nd: int = ${ self.a + 1 }\nlimit: duration = 5s\nhosts = [\"a\", \"b\"]\n";
+        Files.writeString(file, text, StandardCharsets.UTF_8);
+        Files.writeString(directory.resolve("more.xini"), "#xini 1\n[t]\nb: int = 2\n", StandardCharsets.UTF_8);
+        final List<String> findings = new ArrayList<>();
+        int questions = 0;
+        boolean threw = true;
+        for (int breakAt = 1; threw && breakAt <= 5_000; breakAt++) {
+            final IllegalStateException fault = new IllegalStateException("token broke");
+            final AtomicInteger asked = new AtomicInteger();
+            final AtomicInteger limit = new AtomicInteger(Integer.MAX_VALUE);
+            final AtomicBoolean thrown = new AtomicBoolean();
+            final XiniLoader loader = Xini.loader().scripts(ScriptMode.ALLOW)
+                    .host(XiniHostOptions.none().cancelWhen(() -> {
+                        if (asked.incrementAndGet() >= limit.get()) {
+                            thrown.set(true);
+                            throw fault;
+                        }
+                        return false;
+                    })).build();
+            limit.set(breakAt);
+            final int at = breakAt;
+            final ThrowingCallable operation = () -> {
+                final XiniConfig config = loader.load(XiniSource.file(file));
+                config.getInt("s.d");
+                config.reload();
+                config.set("s.a", 3);
+                config.save();
+            };
+            final Throwable failure = catchThrowable(operation);
+            threw = thrown.get();
+            questions = asked.get();
+            if (threw && failure != fault) {
+                findings.add("question " + at + ": " + failure);
+            }
+            if (!threw && failure != null) {
+                findings.add("without a broken token: " + failure);
+            }
+            if (fault.getSuppressed().length != 0 || fault.getCause() != null) {
+                findings.add("question " + at + " changed the exception of the token");
+            }
+            Files.writeString(file, text, StandardCharsets.UTF_8);
+        }
+
+        assertThat(findings).isEmpty();
+        assertThat(threw).as("the sweep reached the end of the operation").isFalse();
+        assertThat(questions).as("questions of one load, reload and save").isGreaterThan(3);
     }
 
     @Test

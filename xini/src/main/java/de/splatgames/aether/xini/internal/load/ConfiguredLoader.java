@@ -23,6 +23,7 @@ import de.splatgames.aether.xini.audit.XiniAudit;
 import de.splatgames.aether.xini.exception.XiniCancelledException;
 import de.splatgames.aether.xini.exception.XiniLoadException;
 import de.splatgames.aether.xini.internal.access.Exceptions;
+import de.splatgames.aether.xini.internal.bridge.Cancellations;
 import de.splatgames.aether.xini.internal.access.LoadResults;
 import de.splatgames.aether.xini.internal.audit.AuditSession;
 import de.splatgames.aether.xini.internal.audit.DocumentationRun;
@@ -290,6 +291,8 @@ public final class ConfiguredLoader implements XiniLoader {
             outcome = LoadSession.load(this.settings, spec.root(), this.validator());
         } catch (final CancelledException cancelled) {
             throw Exceptions.cancelled(cancelled);
+        } catch (final RuntimeException failure) {
+            throw Cancellations.unchanged(failure);
         }
         if (!outcome.isLoaded()) {
             return LoadResults.failed(outcome.failure());
@@ -335,6 +338,8 @@ public final class ConfiguredLoader implements XiniLoader {
             return new AuditView(AuditSession.audit(this.settings, spec.root(), this.documentation));
         } catch (final CancelledException cancelled) {
             throw Exceptions.cancelled(cancelled);
+        } catch (final RuntimeException failure) {
+            throw Cancellations.unchanged(failure);
         }
     }
 

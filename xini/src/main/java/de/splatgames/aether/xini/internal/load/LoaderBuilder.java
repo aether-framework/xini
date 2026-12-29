@@ -560,7 +560,7 @@ public final class LoaderBuilder implements XiniLoader.Builder {
     public XiniLoader.Builder host(@NotNull final XiniHostOptions options) {
         Objects.requireNonNull(options, "options");
         final Function<List<QuantityTypes>, Map<XiniPath, XiniValue>> values = options.liveValues();
-        LoadSettings next = this.settings.withHost(options.resolvers(), Cancellations.toNodes(options.cancelledWhen()),
+        LoadSettings next = this.settings.withHost(options.resolvers(), Cancellations.guarded(options.cancelledWhen()),
                 values == null ? null : new HostChanges(values, options.liveRemovals()));
         if (!options.settings().isEmpty()) {
             next = ImageSettings.apply(next, options.settings());
