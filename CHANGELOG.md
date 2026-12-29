@@ -712,7 +712,11 @@ change what is marked experimental; each such change is listed here with the ste
 - The text of a quantity or a size whose written units cannot spell a changed count with whole amounts is one amount
   with a fraction in its written unit where it was the largest unit that divides the count: `1.5ft` was `18inch` and
   is `1.5ft`, `1.50kg` was `1500g` and is `1.5kg`, `1.5KiB` was `1536B` and is `1.5KiB`. The flattened XINI
-  export follows the text. Unchanged literals still save byte for byte.
+  export follows the text, and the amount of the JSON export names the same units, so the JSON export of a flattened
+  file equals that of its source: a unit whose part is zero is left out of both, and zero is written in the smallest
+  written unit. The built-in `duration` follows its own rule in both exports: the flattened export writes it in
+  the largest unit that divides it, `1.5h` as `90min`, and the JSON export as an ISO-8601 string. Unchanged literals
+  still save byte for byte.
 - `xini export --format xini` and a flattened export with `XiniExport.Secrets.REDACT` write a secret key as
   `secret password: string = <redacted>`, where they wrote `secret password = "***"`. The key keeps its declared type
   when the flattened file can name it: a built-in type, a quantity type the file declares, and lists, maps and
@@ -754,11 +758,18 @@ change what is marked experimental; each such change is listed here with the ste
   `1.5kg` set to 2500 g is saved as `2.5kg` and `10MB` set to 2.5 MB as `2.5MB`, where 0.1.x wrote `2500g` and
   `2500kB`. The old units are used as whole amounts first, so `1minute30sec` set to 1820 ticks is saved as
   `1minute31sec`; otherwise as one amount in the largest old unit in which it is at least 1 and has at most three
-  digits after the point, or as many as the old literal had. Otherwise the largest unit that divides the value is used
+  digits after the point, or as many as the old literal had. An amount below 1 is written only where the old literal
+  had one, so `0.5kg` set to 250 g is saved as `0.25kg`. Otherwise the largest unit that divides the value is used
   as before, so `1kg` set to 1 g is saved as `1g`, not `0.001kg`. A value set with a unit of its own, such as `3lb`,
-  keeps that unit. The built-in `duration` keeps its unit only when it divides the new value, so `90s` is never saved
-  as `1.5min`. Text and JSON export follow the same rule for a value read from a file. An unchanged value still saves
-  byte for byte.
+  keeps that unit, also over an old literal with digit groups: the groups of `1_000kg` are kept only in a literal in
+  the old units. Setting a quantity equal to the old one in another unit changes nothing, since equality is by
+  amount. The rule holds for each direct element of a list and each value of a map, of quantities and of sizes, in
+  every layout the save keeps: an element is matched with the old element at its position, a map value with the old
+  value of its key. A list or map on one line is written again with one space after each comma and none inside the
+  brackets; an element in a nested list or map, a map value under a new key and a list the save cannot split are
+  written in the largest unit that divides them. A size in a file without a header keeps its unit the same way. The
+  built-in `duration` keeps its unit only when it divides the new value, so `90s` is never saved as `1.5min`. Text
+  and JSON export follow the same rule for a value read from a file. An unchanged value still saves byte for byte.
 - A line between the brackets of a list, map or unit declaration that starts with `#if`, `#ifdef`, `#ifndef`, `#elif`,
   `#elifdef`, `#elifndef`, `#else` or `#endif` was read as a comment, so a condition written there left nothing out.
   It is the error `XINI1717`, in a branch that is left out too; write a blank behind the `#` to keep it as a comment.

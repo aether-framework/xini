@@ -1052,10 +1052,11 @@ public sealed interface XiniValue
          * Returns the size as one exact amount in one unit.
          *
          * <p>The unit is chosen as {@link XiniQuantity#amount()} chooses it: the largest unit of the source spelling in
-         * which the amount is readable, at least one with at most three fraction digits or as many as the spelling had,
-         * and otherwise the largest unit that divides the count, as {@link #text()} prints a size without source
-         * spelling. {@code 10MB} is 10 {@code MB}, {@code 1.5KiB} is 1.5 {@code KiB} and a computed 2000 bytes is 2
-         * {@code kB}.
+         * which the amount is readable, at least one, or below one when the spelling is, with at most three fraction
+         * digits or as many as the spelling had, and otherwise the largest unit that divides the count, as
+         * {@link #text()} prints a size without source spelling. {@code 10MB} is 10 {@code MB}, {@code 1.5KiB} is 1.5
+         * {@code KiB}, {@code 0MB} is 0 {@code MB} and a computed 2000 bytes is 2 {@code kB}. The unit is one the
+         * canonical literal of the size names, so that literal read again gives the same amount.
          *
          * @return the exact amount and the name of its unit
          * @since 0.2.0
