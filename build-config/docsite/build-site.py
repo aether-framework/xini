@@ -478,9 +478,11 @@ def finish_metadata(site: Path, base: str) -> None:
     """
     version_prefix = re.compile(re.escape(base) + r"//[^/\s\"<]+/")
     sitemap = site / "sitemap.xml"
-    sitemap.write_text(
-        version_prefix.sub(base + "/", sitemap.read_text(encoding="utf-8")), encoding="utf-8", newline="\n",
-    )
+    # The site of an older version is built without a sitemap.
+    if sitemap.is_file():
+        sitemap.write_text(
+            version_prefix.sub(base + "/", sitemap.read_text(encoding="utf-8")), encoding="utf-8", newline="\n",
+        )
     for path in topic_pages(site):
         text = version_prefix.sub(base + "/", path.read_text(encoding="utf-8"))
         parsed = parse_html(path)
@@ -522,8 +524,12 @@ def finish_metadata(site: Path, base: str) -> None:
         path.write_text(head + head_end + body, encoding="utf-8", newline="\n")
 
 
-def patch_vendor_files(site: Path, csp_tag: str, base: str) -> None:
-    """Remove unused vendor files, the external CSS URL, and the scripted redirect."""
+def patch_vendor_files(site: Path, csp_tag: str, base: str, archived: bool = False) -> None:
+    """Remove unused vendor files, the external CSS URL, and the scripted redirect.
+
+    The landing page of the current version names the start page as its canonical address; the one of an older version
+    keeps search engines out instead, like its pages.
+    """
     app_css = site / "frontend/app.css"
     css = app_css.read_text(encoding="utf-8")
     external = "url(https://resources.jetbrains.com/help/img/grazie-browser-extension/grazie_logo.png)"
@@ -559,7 +565,7 @@ def patch_vendor_files(site: Path, csp_tag: str, base: str) -> None:
         "<!doctype html>\n<html lang=\"en-US\"><head><meta charset=\"utf-8\">\n"
         + csp_tag + "\n"
         + "<title>XINI documentation</title>\n"
-        + f'<link rel="canonical" href="{base}/{START_PAGE}">\n'
+        + ('<meta name="robots" content="noindex">\n' if archived else f'<link rel="canonical" href="{base}/{START_PAGE}">\n')
         + f'<meta http-equiv="refresh" content="{LANDING_REFRESH}">\n'
         + f'</head><body><a href="{START_PAGE}">Open XINI documentation</a></body></html>\n'
     )
@@ -810,13 +816,15 @@ def check_versions(root: Path, site: Path | None) -> list[tuple[str, str]]:
         findings.append(("site-versions", f"exactly one entry must be current, found {len(current)}"))
     elif current[0] != len(entries) - 1:
         findings.append(("site-versions", "the current entry must be the last one"))
-    else:
-        expected_url = urlsplit(published_base(root)).path + "/"
-        if entries[-1]["url"] != expected_url:
-            findings.append(("site-versions", f"current url {entries[-1]['url']!r} differs from web-root path {expected_url!r}"))
     built = instance_attributes(root).get("version", "")
     if built not in versions:
         findings.append(("site-versions", f"the built version {built!r} is not listed"))
+    else:
+        # The switcher opens a version at its listed path, so the built site has to be published exactly there.
+        expected_url = urlsplit(published_base(root)).path + "/"
+        built_url = entries[versions.index(built)]["url"]
+        if built_url != expected_url:
+            findings.append(("site-versions", f"url {built_url!r} of version {built!r} differs from web-root path {expected_url!r}"))
     if site is not None and not findings:
         shipped = site / "versions.json"
         if entries[-1]["version"] == built:
@@ -827,12 +835,41 @@ def check_versions(root: Path, site: Path | None) -> list[tuple[str, str]]:
     return findings
 
 
-def check_robots(site: Path) -> list[tuple[str, str]]:
-    """Reject every robots directive that keeps a page out of search results."""
+def check_archive_profile(root: Path, archived: bool) -> list[tuple[str, str]]:
+    """Require the build-profile settings that fit the site: indexed with canonicals and a sitemap, or none of them.
+
+    The current version is the one search engines should find. The site of an older version keeps them out and names
+    no canonical address, so that it does not compete with the current pages.
+    """
+    path = root / "docs/cfg/buildprofiles.xml"
+    try:
+        profile = ET.parse(path).getroot()
+    except (OSError, ET.ParseError) as error:
+        return [("site-archive", f"cannot read {path}: {error}")]
+    noindex = (profile.findtext("variables/noindex-content") or "false").strip()
+    canonicals = (profile.findtext("variables/generate-canonicals") or "false").strip()
+    sitemap = profile.find("sitemap") is not None
+    expected = ("true", "false", False) if archived else ("false", "true", True)
+    if (noindex, canonicals, sitemap) != expected:
+        kind = "an older version" if archived else "the current version"
+        return [(
+            "site-archive",
+            f"the site of {kind} needs noindex-content {expected[0]}, generate-canonicals {expected[1]} and "
+            f"{'a' if expected[2] else 'no'} <sitemap>; the profile has {noindex}, {canonicals} and "
+            f"{'a' if sitemap else 'no'} <sitemap>",
+        )]
+    return []
+
+
+def check_robots(site: Path, archived: bool = False) -> list[tuple[str, str]]:
+    """Reject every robots directive that keeps a page out of search results, or require one on an archived site."""
     findings: list[tuple[str, str]] = []
     for path in sorted(site.rglob("*.html")):
         directives = {part.strip().lower() for value in parse_html(path).robots for part in value.split(",")}
-        if directives & {"noindex", "none"}:
+        hidden = bool(directives & {"noindex", "none"})
+        if archived and not hidden and path.parent == site and path.name != LANDING_PAGE:
+            findings.append(("site-robots", f"{path.relative_to(site)} of an older version lets search engines in"))
+        elif hidden and not archived:
             findings.append(("site-robots", f"{path.relative_to(site)} keeps search engines out: {sorted(directives)}"))
     return findings
 
@@ -924,24 +961,27 @@ def check_hub_text(site: Path) -> list[tuple[str, str]]:
     return findings
 
 
-def check_addresses(site: Path, base: str) -> list[tuple[str, str]]:
-    """Require the published address of each page as its canonical link and its shared address."""
+def check_addresses(site: Path, base: str, archived: bool = False) -> list[tuple[str, str]]:
+    """Require the published address of each page as its shared address, and as its canonical link unless archived."""
     findings: list[tuple[str, str]] = []
     for path in topic_pages(site):
         parsed = parse_html(path)
         expected = [f"{base}/{path.name}"]
-        for name, values in (
-            ("canonical link", parsed.canonical_addresses()), ("og:url", parsed.named_metadata("og:url")),
+        for name, values, wanted in (
+            ("canonical link", parsed.canonical_addresses(), [] if archived else expected),
+            ("og:url", parsed.named_metadata("og:url"), expected),
         ):
-            if values != expected:
-                findings.append(("site-address", f"{path.name} has {name} {values}, expected {expected}"))
+            if values != wanted:
+                findings.append(("site-address", f"{path.name} has {name} {values}, expected {wanted}"))
         if f"{base}//" in path.read_text(encoding="utf-8"):
             findings.append(("site-address", f"{path.name} holds an address with an empty path segment"))
     return findings
 
 
-def check_sitemap(site: Path, base: str) -> list[tuple[str, str]]:
-    """Require a sitemap that lists the published address of every topic page once, and nothing else."""
+def check_sitemap(site: Path, base: str, archived: bool = False) -> list[tuple[str, str]]:
+    """Require a sitemap that lists the published address of every topic page once, or none on an archived site."""
+    if archived:
+        return [("site-sitemap", "the site of an older version ships sitemap.xml")] if (site / "sitemap.xml").exists() else []
     try:
         sitemap = ET.parse(site / "sitemap.xml").getroot()
     except (OSError, ET.ParseError) as error:
@@ -954,7 +994,7 @@ def check_sitemap(site: Path, base: str) -> list[tuple[str, str]]:
     return []
 
 
-def check_landing(site: Path, base: str) -> list[tuple[str, str]]:
+def check_landing(site: Path, base: str, archived: bool = False) -> list[tuple[str, str]]:
     """Require a landing page that leads to the start page at once, without a script, and keeps the link."""
     path = site / LANDING_PAGE
     if not path.is_file():
@@ -962,7 +1002,7 @@ def check_landing(site: Path, base: str) -> list[tuple[str, str]]:
     parsed = parse_html(path)
     if (
         parsed.refresh_targets() != [LANDING_REFRESH]
-        or parsed.canonical_addresses() != [f"{base}/{START_PAGE}"]
+        or parsed.canonical_addresses() != ([] if archived else [f"{base}/{START_PAGE}"])
         or parsed.anchors != [START_PAGE]
         or any(tag == "script" for tag, _ in parsed.tags)
     ):
@@ -1009,8 +1049,9 @@ def run_site_checks(
     required_pages: set[str] | None = None,
     include_search: bool = True,
     search_cases: Path | None = None,
+    archived: bool = False,
 ) -> list[tuple[str, str]]:
-    """Run every assembled-site check and return tagged findings."""
+    """Run every assembled-site check and return tagged findings; an archived site is held to the archive rules."""
     base = published_base(root)
     findings = report_findings(report)
     for path in sorted(site.rglob("*.html")):
@@ -1029,14 +1070,14 @@ def run_site_checks(
     findings.extend(check_css(site))
     findings.extend(check_fonts(site))
     findings.extend(check_config(site, root))
-    findings.extend(check_robots(site))
+    findings.extend(check_robots(site, archived))
     findings.extend(check_descriptions(site))
     findings.extend(check_titles(site))
     findings.extend(check_structured_data(site, base))
     findings.extend(check_hub_text(site))
-    findings.extend(check_addresses(site, base))
-    findings.extend(check_sitemap(site, base))
-    findings.extend(check_landing(site, base))
+    findings.extend(check_addresses(site, base, archived))
+    findings.extend(check_sitemap(site, base, archived))
+    findings.extend(check_landing(site, base, archived))
     if include_search:
         findings.extend(check_search(root, site, search_cases))
     findings.extend(check_pages(site, required_pages if required_pages is not None else expected_page_files(root)))
@@ -1066,13 +1107,15 @@ def assemble_site(root: Path, output: Path, scratch: Path) -> tuple[Path, Path]:
     write_search_index(site, search_archive)
     csp_tag, csp_content = csp_values(root)
     base = published_base(root)
-    finish_metadata(site, base)
-    patch_vendor_files(site, csp_tag, base)
     findings = check_versions(root, None)
-    if not findings and is_current_version(root):
+    archived = not findings and not is_current_version(root)
+    finish_metadata(site, base)
+    patch_vendor_files(site, csp_tag, base, archived)
+    if not findings and not archived:
         shutil.copy2(root / VERSIONS_FILE, site / "versions.json")
     findings.extend(check_versions(root, site) if not findings else [])
-    findings.extend(run_site_checks(root, site, report, csp_content))
+    findings.extend(check_archive_profile(root, archived))
+    findings.extend(run_site_checks(root, site, report, csp_content, archived=archived))
     if findings:
         for check, message in findings:
             print(f"build-site: [{check}] {message}", file=sys.stderr)
@@ -1337,7 +1380,7 @@ def self_test() -> int:
             ("a duplicate version", json.dumps([{**old, "version": built_version}, now])),
             ("a url without a trailing slash", json.dumps([{**old, "url": "/old/0.0.1"}, now])),
             ("an unlisted built version", json.dumps([old, {**now, "version": "9.9.9"}])),
-            ("a current url other than web-root", json.dumps([old, {**now, "url": "/elsewhere/"}])),
+            ("a built url other than web-root", json.dumps([old, {**now, "url": "/elsewhere/"}])),
         ):
             versions_path.write_text(payload, encoding="utf-8")
             if [check for check, _ in check_versions(versions_root, None)][:1] != ["site-versions"]:
@@ -1351,10 +1394,41 @@ def self_test() -> int:
         if check_versions(versions_root, versions_site):
             raise AssertionError("a current site with the tracked versions.json was rejected")
         versions_path.write_text(json.dumps([
-            old, {**now, "url": "/old/built/", "isCurrent": False}, {"version": "9.9.9", "url": current_path, "isCurrent": True},
+            old, {**now, "isCurrent": False}, {"version": "9.9.9", "url": "/newer/", "isCurrent": True},
         ]), encoding="utf-8")
+        if check_versions(versions_root, None):
+            raise AssertionError(f"the version list of an older version was rejected: {check_versions(versions_root, None)}")
+        if is_current_version(versions_root):
+            raise AssertionError("an older version was taken for the current one")
         if not any("must not ship" in message for _, message in check_versions(versions_root, versions_site)):
             raise AssertionError("an older site that ships versions.json was accepted")
+        (versions_site / "versions.json").unlink()
+        if check_versions(versions_root, versions_site):
+            raise AssertionError("an older site without versions.json was rejected")
+
+        # The current profile fits a current site only; an older version is built without index, canonicals and sitemap.
+        if check_archive_profile(root, False):
+            raise AssertionError(f"the current build profile was rejected: {check_archive_profile(root, False)}")
+        if [check for check, _ in check_archive_profile(root, True)] != ["site-archive"]:
+            raise AssertionError("the current build profile was accepted for an older version")
+        archived_case = base / "site-archived"
+        copy_fixture(fixture_root / "site-pass", archived_case)
+        archived_site = archived_case / "site"
+        archived_checks = partial(fixture_checks, root, archived_site, archived_case / "report.json", csp_content, {"home.html"})
+        expected_archive_checks = {"site-robots", "site-address", "site-sitemap", "site-landing"}
+        if {check for check, _ in archived_checks(archived=True)} != expected_archive_checks:
+            raise AssertionError(f"a current site passed as an older one: {archived_checks(archived=True)}")
+        for name in ("home.html", "index.html"):
+            page = archived_site / name
+            page.write_text(
+                re.sub(r'<link rel="canonical" href="[^"]*">', '<meta name="robots" content="noindex">', page.read_text(encoding="utf-8")),
+                encoding="utf-8",
+            )
+        (archived_site / "sitemap.xml").unlink()
+        if archived_checks(archived=True):
+            raise AssertionError(f"an archived site was rejected: {archived_checks(archived=True)}")
+        if {check for check, _ in archived_checks()} != expected_archive_checks:
+            raise AssertionError(f"an archived site passed as the current one: {archived_checks()}")
 
         lock = base / "lock"
         with lock.open("a+b") as first, lock.open("a+b") as second:

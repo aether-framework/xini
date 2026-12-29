@@ -532,7 +532,8 @@ def owner_actions(root: Path) -> list[str]:
     actions.append("inspect the publication bundle (-DskipPublishing=true) and publish it")
     actions.append(
         "publish the documentation site and the aggregated JavaDoc at the addresses of docs/v.list, keeping their archive/ folders;"
-        " build-config/docsite/build-archive.py builds the site of the previous release for archive/<version>"
+        " build-config/docsite/build-archive.py builds the site of the previous release for archive/<version>;"
+        " .github/RELEASING.md lists the files that name the version"
     )
     return actions
 
