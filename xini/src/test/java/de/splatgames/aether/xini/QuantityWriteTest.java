@@ -135,9 +135,10 @@ class QuantityWriteTest {
 
     @ParameterizedTest
     @CsvSource({
-            "60t, 80, 80t", "10minute, 13200, 11minute", "10minute, 1210, 1210t", "1minute30sec, 2000, 100sec",
-            "5sec, 0, 0sec", "60t, -40, -40t", "2.5sec, 1200, 60sec", "1_000t, 2000, 2_000t"})
-    @DisplayName("a changed quantity keeps its unit when whole in it, else takes the largest exact unit")
+            "60t, 80, 80t", "10minute, 13200, 11minute", "10minute, 1210, 1210t", "1minute30sec, 2000, 1minute40sec",
+            "5sec, 0, 0sec", "60t, -40, -40t", "2.5sec, 1200, 60sec", "1_000t, 2000, 2_000t",
+            "2.5sec, 1201, 60.05sec", "10minute, 1800, 1.5minute", "2sec, 1, 1t"})
+    @DisplayName("a changed quantity keeps its units, with a short fraction if needed, else the largest exact unit")
     void aChangedQuantityPicksItsUnit(@NotNull final String literal, final long count,
                                       @NotNull final String written) {
         final XiniMemoryFiles files = XiniMemoryFiles.of(Map.of("app.xini", UNITS + "delay: Ticks = " + literal
@@ -239,7 +240,7 @@ class QuantityWriteTest {
     }
 
     @Test
-    @DisplayName("a list element keeps its own unit when the new count is whole in it, like a single literal")
+    @DisplayName("a list element keeps its own unit like a single literal")
     void aListElementKeepsItsUnit() {
         final XiniMemoryFiles files = XiniMemoryFiles.of(Map.of("app.xini", UNITS
                 + "lm: List<Ticks> = [5t]\nmixed: List<Ticks> = [3sec, 2sec, 1t]\n"));

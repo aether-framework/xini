@@ -30,10 +30,14 @@ import java.util.Objects;
 /**
  * Declares the diagnostics the XINI language server adds to those of the model.
  *
- * <p>Identifiers, severities, summaries and message templates are stable API. Most are editor
- * presentation, not findings about the file: a library load of the same file never reports them, and the only source
- * text they quote is a name. {@link #LIBRARY_SOURCE_PROBLEM} and {@link #LIBRARY_LINK_UNRESOLVED} are reported for the
- * source files of the standard library only; their messages name a declaration or a link of such a file.
+ * <p>The identifiers of these codes and their explanations are stable; the Java type that declares them is internal to
+ * the server and may change in any release. Most are editor presentation, not findings about the file: a library
+ * load of the same file never reports them, and the only source text they quote is a name.
+ * {@link #LIBRARY_SOURCE_PROBLEM} and {@link #LIBRARY_LINK_UNRESOLVED} are reported for the source files of the
+ * standard library only; their messages name a declaration or a link of such a file.
+ *
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+ * {@code default} branch.
  *
  * <h2>Thread safety</h2>
  * Enum constants and declaration metadata are immutable and thread-safe.

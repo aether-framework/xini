@@ -15,12 +15,12 @@
  */
 
 /**
- * Demonstrates language-feature registration and embedded XINI server construction.
+ * Reaches members of the public packages that their signatures must not show.
  *
  * @author Erik Pförtner
- * @since 0.1.0
+ * @since 0.2.0
  */
-@ApiStatus.Experimental
-package de.splatgames.aether.xini.examples.lsp;
+@ApiStatus.Internal
+package de.splatgames.aether.xini.script.check.internal;
 
 import org.jetbrains.annotations.ApiStatus;

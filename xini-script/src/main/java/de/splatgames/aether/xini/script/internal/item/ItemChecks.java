@@ -32,6 +32,7 @@ import de.splatgames.aether.xini.script.check.CaretRecorder;
 import de.splatgames.aether.xini.script.check.CheckEnvironment;
 import de.splatgames.aether.xini.script.check.CheckedBody;
 import de.splatgames.aether.xini.script.check.TypeChecker;
+import de.splatgames.aether.xini.script.check.internal.CheckAccess;
 import de.splatgames.aether.xini.script.hir.HirFunction;
 import de.splatgames.aether.xini.script.hir.HirMethod;
 import de.splatgames.aether.xini.script.internal.key.KeyChecks;
@@ -44,6 +45,7 @@ import de.splatgames.aether.xini.script.name.ScriptItems;
 import de.splatgames.aether.xini.script.name.ScriptScopes;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
+import de.splatgames.aether.xini.script.name.internal.NameAccess;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.syntax.view.script.declaration.ConstDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.FnDeclView;
@@ -176,14 +178,14 @@ public final class ItemChecks {
             recorder.before(collect(context, found.file(), found, before, diagnostics, budget).at(before.span()));
         }
         final ReadSet reads = collect(context, found.file(), found, copy, diagnostics, budget);
-        final CheckEnvironment environment = environment(context, found.file(), reads, diagnostics, budget)
-                .withCaret(recorder);
+        final CheckEnvironment environment = CheckAccess.withCaret(
+                environment(context, found.file(), reads, diagnostics, budget), recorder);
         if (found.symbol().kind() == ItemKind.CONST) {
             constant(environment, found.symbol(), new ConstDeclView(copy));
         } else if (key.owner() == null) {
-            TypeChecker.create(environment).checkFirstFunction(found.symbol(), new FnDeclView(copy));
+            CheckAccess.checkFirstFunction(TypeChecker.create(environment), found.symbol(), new FnDeclView(copy));
         } else {
-            TypeChecker.create(environment).checkFirstMethod(found.symbol(), new FnDeclView(copy));
+            CheckAccess.checkFirstMethod(TypeChecker.create(environment), found.symbol(), new FnDeclView(copy));
         }
         return true;
     }
@@ -240,7 +242,8 @@ public final class ItemChecks {
         if (key.owner() == null || !(found.view() instanceof final FnDeclView view)) {
             throw missing(key, "method");
         }
-        return TypeChecker.create(environment(context, key, found)).checkFirstMethod(found.symbol(), view);
+        return CheckAccess.checkFirstMethod(TypeChecker.create(environment(context, key, found)), found.symbol(),
+                view);
     }
 
     /**
@@ -361,7 +364,7 @@ public final class ItemChecks {
         if (type == null || type.kind() != ItemKind.STRUCT && type.kind() != ItemKind.ENUM) {
             return null;
         }
-        final List<ResourceId> files = scopes.moduleFiles(type.file());
+        final List<ResourceId> files = NameAccess.moduleFiles(scopes, type.file());
         if (!files.contains(key.file().resource())) {
             final ScriptItems.Method own = items.findMethod(key.owner(), key.name());
             if (own != null) {

@@ -162,7 +162,7 @@ public final class GraphLoad {
                             final XiniLoadOptions documentOptions = unit == rootUnit ? options
                                     : options.withForcedLevel(null);
                             final XiniDocument kept = known == null ? null
-                                    : known.find(image, unit, documentOptions);
+                                    : KnownDocumentsAccess.find(known, image, unit, documentOptions);
                             final XiniDocument document = kept != null ? kept
                                     : XiniDocument.parse(image, unit, documentOptions, token);
                             loadOrder.add(document);
@@ -226,7 +226,7 @@ public final class GraphLoad {
         final boolean complete = !framework.budgetExhausted();
         final XiniSourceGraph graph = XiniSourceGraph.of(documents, edges, complete, sources);
         if (known != null) {
-            known.replace(documents);
+            KnownDocumentsAccess.replace(known, documents);
         }
         return new Result(graph, loadOrder, facts, requestLimitSite, requestLimitCode);
     }

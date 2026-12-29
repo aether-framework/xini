@@ -29,6 +29,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import java.lang.invoke.MethodHandles;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Gives the implementation access to the results of edits and saves whose creation the public API does not show.
@@ -58,10 +59,24 @@ public final class EditResults {
     /**
      * Accepts the implementation of the public package.
      *
+     * <p>Only an implementation from the package of {@link XiniEditResult} is accepted, and only once. XiniEditResult
+     * registers it while it is initialized; an implementation from another package is refused and changes nothing, so
+     * it can neither replace the implementation nor keep XiniEditResult from initializing.
+     *
+     * <p>The check tells packages apart by name, which is all the class path offers: a class that another jar declares
+     * in the same package passes it. It keeps a mistaken caller out and is no defence against code that shares the
+     * class path.
+     *
      * @param implementation implementation inside the public package
+     * @throws NullPointerException if {@code implementation} is {@code null}
+     * @throws IllegalArgumentException if {@code implementation} lies in another package
      * @throws IllegalStateException if an implementation is registered already
      */
-    public static void register(@NotNull final Calls implementation) {
+    public static synchronized void register(@NotNull final Calls implementation) {
+        if (!Objects.requireNonNull(implementation, "implementation").getClass().getPackageName()
+                .equals(XiniEditResult.class.getPackageName())) {
+            throw new IllegalArgumentException("only XiniEditResult registers this access");
+        }
         if (EditResults.calls != null) {
             throw new IllegalStateException("access is registered already");
         }
@@ -72,6 +87,8 @@ public final class EditResults {
      * Returns the registered implementation, after initializing the public package if necessary.
      *
      * @return registered implementation
+     * @throws IllegalStateException if the public type has registered no implementation, which happens only while
+     *         its own initialization is still running on this thread
      */
     @NotNull
     private static Calls calls() {
@@ -84,7 +101,11 @@ public final class EditResults {
         } catch (final IllegalAccessException exception) {
             throw new AssertionError(exception);
         }
-        return EditResults.calls;
+        final Calls initialized = EditResults.calls;
+        if (initialized == null) {
+            throw new IllegalStateException("XiniEditResult registered no access; it is still initializing");
+        }
+        return initialized;
     }
 
     /**

@@ -30,7 +30,7 @@ import de.splatgames.aether.nodes.syntax.green.GreenToken;
 import de.splatgames.aether.nodes.syntax.green.GreenTrivia;
 import de.splatgames.aether.xini.model.type.AnnotationNames;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
-import de.splatgames.aether.xini.script.name.ScriptModuleNames;
+import de.splatgames.aether.xini.script.name.ReservedModules;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.lex.DocLineNames;
@@ -186,7 +186,7 @@ final class SyntaxPaint {
         }
         final String name = ScriptIdentifiers.normalize(token.text());
         if (!reference.qualifier().isEmpty()) {
-            return CheckType.isBuiltInName(name) && ScriptModuleNames.isPrelude(String.join(".",
+            return CheckType.isBuiltInName(name) && ReservedModules.isPrelude(String.join(".",
                     reference.qualifier().stream().map(SyntaxToken::text).toList())) ? name : null;
         }
         final AnnotationNames.Meaning meaning = CheckType.isPrimitiveName(name) ? null : names.find(name);

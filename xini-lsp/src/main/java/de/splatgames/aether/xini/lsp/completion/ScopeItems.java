@@ -29,7 +29,7 @@ import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.check.CaretTypes;
 import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.ScriptItems;
-import de.splatgames.aether.xini.script.name.ScriptModuleNames;
+import de.splatgames.aether.xini.script.name.ReservedModules;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.BuiltinSignature;
 import de.splatgames.aether.xini.script.type.BuiltinSignatures;
@@ -362,7 +362,7 @@ final class ScopeItems {
                 DeclaredItems.builtIn(caret, items, function, function.name());
             } else if (caret.minor() >= PreludeNames.RANKED_SINCE) {
                 DeclaredItems.builtIn(caret, items, function,
-                        ScriptModuleNames.PRELUDE + DeclaredItems.SEPARATOR + function.name());
+                        ReservedModules.PRELUDE + DeclaredItems.SEPARATOR + function.name());
             }
         }
         items.closeByName();

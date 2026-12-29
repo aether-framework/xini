@@ -21,7 +21,7 @@ import de.splatgames.aether.xini.internal.failure.Bounded;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.type.XiniValueKind;
 import de.splatgames.aether.xini.model.value.LiteralClassifier;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniConversion;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import org.jetbrains.annotations.ApiStatus;
@@ -390,7 +390,7 @@ public final class TypedReads {
     private static XiniConversion.Outcome conversion(@NotNull final XiniValue value,
                                                       @NotNull final XiniType requested,
                                                       final boolean lenient) {
-        return lenient ? SecretPayloads.convertLenient(value, requested) : SecretPayloads.convert(value, requested);
+        return lenient ? SecretValues.convertLenient(value, requested) : SecretValues.convert(value, requested);
     }
 
     /**
@@ -412,7 +412,7 @@ public final class TypedReads {
             return stored;
         }
         if (stored instanceof final XiniValue.Secret secret) {
-            return XiniValue.secret(LiteralClassifier.accessValue(SecretPayloads.reveal(secret)));
+            return XiniValue.secret(LiteralClassifier.accessValue(SecretValues.reveal(secret)));
         }
         return LiteralClassifier.accessValue(stored);
     }
@@ -574,7 +574,7 @@ public final class TypedReads {
                     || revealed instanceof XiniValue.Struct) {
                 return mismatch(target, target.expected(), value.type().name(), "", false, null);
             }
-            final XiniConversion.Outcome converted = SecretPayloads.convert(value, XiniType.STRING);
+            final XiniConversion.Outcome converted = SecretValues.convert(value, XiniType.STRING);
             if (!(converted instanceof final XiniConversion.Converted success)) {
                 return mismatch(target, target.expected(), value.type().name(), "", false, null);
             }
@@ -677,7 +677,7 @@ public final class TypedReads {
      */
     @NotNull
     private static XiniValue reveal(@NotNull final XiniValue value) {
-        return SecretPayloads.unmask(value);
+        return SecretValues.unmask(value);
     }
 
     /**

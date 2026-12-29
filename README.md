@@ -71,7 +71,7 @@ idle: duration = 5min
 
 [server.admin]
 port: int = ${ root.server.port + 1 } # computed from the other port
-secret token = "not-in-any-log" # shown as *** in messages and exports
+secret token = "not-in-any-log" # never shown in messages and exports
 
 [gameplay]
 respawn: Ticks = 3sec # 60 ticks
@@ -121,7 +121,7 @@ secret and does not load, the report names the place and leaves the text of the 
 <dependency>
     <groupId>de.splatgames.aether.xini</groupId>
     <artifactId>xini</artifactId>
-    <version>0.1.1</version>
+    <version>0.2.0</version>
 </dependency>
 ```
 
@@ -130,12 +130,12 @@ secret and does not load, the report names the place and leaves the text of the 
 
 ```groovy
 // Groovy
-implementation 'de.splatgames.aether.xini:xini:0.1.1'
+implementation 'de.splatgames.aether.xini:xini:0.2.0'
 ```
 
 ```kotlin
 // Kotlin
-implementation("de.splatgames.aether.xini:xini:0.1.1")
+implementation("de.splatgames.aether.xini:xini:0.2.0")
 ```
 
 </details>
@@ -161,11 +161,17 @@ A file without scripts needs less: `Xini.load(path)`.
 ### 3. Bind a section to a record
 
 ```java
-public record Server(String host, int port, Duration idle) { }
+public record Admin(int port, String token) { }
+
+public record Server(String host, int port, Duration idle, Admin admin) { }
 
 Server server = config.bind("server", Server.class);
-// Server[host=0.0.0.0, port=8080, idle=PT5M]
+server.idle();           // PT5M
+server.admin().port();   // 8081
 ```
+
+Every key needs its component: a key that the record does not know, such as a misspelled `prot`, stops the bind with
+an error instead of being skipped.
 
 ### 4. Change it and save
 
@@ -195,12 +201,13 @@ The file differs in one line. The comments are still there:
 | 📏 | Units, also of your own, such as game ticks | [Give a number its unit](https://docs.splatgames.de/user/aether/xini/give-a-number-its-unit.html) |
 | 🧩 | One configuration in several files | [Split a configuration into files](https://docs.splatgames.de/user/aether/xini/split-a-configuration-into-files.html) |
 | 🔀 | Other values for test and production | [Choose values by environment](https://docs.splatgames.de/user/aether/xini/choose-values-by-environment.html) |
-| 🙈 | Secrets that messages and exports show as `***` | [Mark a value as secret](https://docs.splatgames.de/user/aether/xini/mark-a-value-as-secret.html) |
+| 🙈 | Secrets that no message and no export shows | [Mark a value as secret](https://docs.splatgames.de/user/aether/xini/mark-a-value-as-secret.html) |
 | ☕ | Sections as Java records | [Bind a section to records](https://docs.splatgames.de/user/aether/xini/bind-a-configuration-to-records.html) |
 | ✅ | A schema that finds missing keys and wrong values in one load | [Check a file against a schema](https://docs.splatgames.de/user/aether/xini/check-a-configuration-against-a-schema.html) |
 | 💾 | Saving without losing comments or layout | [Change and save a file](https://docs.splatgames.de/user/aether/xini/change-and-save-a-configuration.html) |
 | 🔄 | Reloading when the file changes on disk | [Reload a configuration](https://docs.splatgames.de/user/aether/xini/reload-a-configuration.html) |
 | 🧮 | Values computed from other values | [Compute a value with a script](https://docs.splatgames.de/user/aether/xini/compute-a-value-with-a-script.html) |
+| 📚 | Ready-made units and checks: `#include 'xini:units'` in a file with `#xini 1.1` | [Includes and named files](https://docs.splatgames.de/user/aether/xini/includes-and-named-files.html) |
 
 Coming from INI? [Migrate from INI](https://docs.splatgames.de/user/aether/xini/migrate-from-ini.html) takes one file at
 a time.
@@ -226,24 +233,24 @@ limits.
 
 ## 🖥️ Command Line and Maven
 
-The command-line tool is one jar, `xini-cli-0.1.1-all.jar`, from the
+The command-line tool is one jar, `xini-cli-0.2.0-all.jar`, from the
 [releases page](https://github.com/aether-framework/xini/releases):
 
 ```bash
 # every problem of every file
-java -jar xini-cli-0.1.1-all.jar check config
+java -jar xini-cli-0.2.0-all.jar check config
 
 # format the files in place
-java -jar xini-cli-0.1.1-all.jar format config
+java -jar xini-cli-0.2.0-all.jar format config
 
 # write legacy/client.xini from it
-java -jar xini-cli-0.1.1-all.jar migrate legacy/client.ini
+java -jar xini-cli-0.2.0-all.jar migrate legacy/client.ini
 
 # write the values as JSON
-java -jar xini-cli-0.1.1-all.jar export --format json --omit-computed -o build/json config
+java -jar xini-cli-0.2.0-all.jar export --format json --omit-computed -o build/json config
 
 # what does this code mean?
-java -jar xini-cli-0.1.1-all.jar explain XINI1102
+java -jar xini-cli-0.2.0-all.jar explain XINI1102
 ```
 
 The tool never runs a script, so an export leaves computed values out. `check` ends with exit status 1 when a file has
@@ -255,13 +262,14 @@ message.
 
 | Editor | What you need | Guide |
 |---|---|---|
-| **IntelliJ IDEA** 2026.2 or later | [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/37502-xini) or `xini-intellij-0.1.1.zip` | [Edit XINI in IntelliJ IDEA](https://docs.splatgames.de/user/aether/xini/edit-xini-in-intellij.html) |
-| **VS Code** 1.91 or later | `xini-0.1.1.vsix` | [Edit XINI in VS Code](https://docs.splatgames.de/user/aether/xini/edit-xini-in-vs-code.html) |
-| Any editor with a language client | `xini-lsp-0.1.1-all.jar` | [Connect an editor](https://docs.splatgames.de/user/aether/xini/connect-an-editor-to-the-language-server.html) |
+| **IntelliJ IDEA** 2026.2 or later | [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/37502-xini) or `xini-intellij-0.2.0.zip` | [Edit XINI in IntelliJ IDEA](https://docs.splatgames.de/user/aether/xini/edit-xini-in-intellij.html) |
+| **VS Code** 1.91 or later | `xini-0.2.0.vsix` | [Edit XINI in VS Code](https://docs.splatgames.de/user/aether/xini/edit-xini-in-vs-code.html) |
+| Any editor with a language client | `xini-lsp-0.2.0-all.jar` | [Connect an editor](https://docs.splatgames.de/user/aether/xini/connect-an-editor-to-the-language-server.html) |
 
-All three files are on the [releases page](https://github.com/aether-framework/xini/releases). You get errors while you
-type, semantic colours, hover, go to definition across included files, find references, highlighting of every use of a
-key, an outline, folding and formatting. The plugins need Java 25 to start the server.
+The IntelliJ plugin installs from the Marketplace; all three files are on the
+[releases page](https://github.com/aether-framework/xini/releases) too. You get errors while you type, completion, quick
+fixes, rename, semantic colours, hover with documentation, go to definition across included files, find references,
+highlighting of every use of a key, an outline, folding and formatting. The plugins need Java 25 to start the server.
 
 ## 📦 Modules
 
@@ -273,7 +281,7 @@ A program declares `xini` and nothing else. The other modules are there when you
 | `xini-isolation` | Optional: runs scripts in separate worker processes |
 | `xini-format` | The formatter, as a library |
 | `xini-cli` | The command-line tool |
-| `xini-lsp` | The language server behind the editor plugins |
+| `xini-lsp` | The language server behind the editor plugins: a program you start, its Java classes are internal |
 | `xini-bom` | Aligns the versions when you use more than one module |
 | `xini-syntax`, `xini-model`, `xini-script`, `xini-runtime`, `xini-store` | The layers behind `xini`; it brings them along |
 
@@ -291,13 +299,15 @@ tooling in plain Java.
 
 ## 🧭 Project Status
 
-Version 0.1.1 is the current release.
+Version 0.2.0 is the current release. Coming from 0.1? The page
+[Upgrade from 0.1 to 0.2](https://docs.splatgames.de/user/aether/xini/upgrade-from-0-1-to-0-2.html) lists what changes
+for your program and your files, and [CHANGELOG.md](CHANGELOG.md) has every detail.
 
 | | What it covers |
 |---|---|
 | ✅ **Stable** | The configuration API: loading, reading, binding, schemas, change events and saving |
 | 🧪 **Experimental** | The script host and audit API, direct document access, the isolation module, the command-line tool, the formatter, the language server and the editor plugins. They can change in any release |
-| 🔜 **Not in 0.1.1** | Completion, rename and quick fixes in the editors |
+| 🔜 **Not in 0.2.0** | A flattened XINI export of keys whose scripts use functions, constants, structs or enums of the file |
 
 The layer modules are experimental except for the types named on the page
 [Stability levels](https://docs.splatgames.de/user/aether/xini/stability-levels.html).

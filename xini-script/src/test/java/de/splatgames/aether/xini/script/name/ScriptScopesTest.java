@@ -406,6 +406,7 @@ class ScriptScopesTest {
 
     @Test
     @DisplayName("scope hashes contain stable declaration data but no scope identity")
+    @SuppressWarnings("removal")
     void hashesStableData() {
         final ResourceId file = ResourceId.parse("mem:/hash.xini");
         final XiniSymbol.Item symbol = new XiniSymbol.Item(Name.of("Endpoint"), ItemKind.STRUCT, file);

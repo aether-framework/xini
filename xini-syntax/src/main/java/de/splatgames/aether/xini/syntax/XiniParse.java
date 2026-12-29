@@ -152,6 +152,7 @@ public final class XiniParse {
      *             case EMPTY -> "empty";
      *             case INCOMPLETE -> "continue";
      *             case INVALID -> "reject";
+     *             default -> "unknown";
      *         };
      * }
      * <!-- @formatter:on -->

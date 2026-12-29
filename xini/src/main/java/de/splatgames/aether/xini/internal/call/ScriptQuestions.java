@@ -31,7 +31,7 @@ import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
 import de.splatgames.aether.xini.model.modifier.XiniModifier;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.value.ScriptText;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.script.ScriptForms;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
@@ -146,7 +146,7 @@ public final class ScriptQuestions {
             }
             final XiniValue value = Objects.requireNonNull(read.value(), "computed value");
             if (value instanceof XiniValue.Secret) {
-                return masked(((XiniValue.Script) SecretPayloads.unmask(value)).script());
+                return masked(((XiniValue.Script) SecretValues.unmask(value)).script());
             }
             return ((XiniValue.Script) value).script();
         }

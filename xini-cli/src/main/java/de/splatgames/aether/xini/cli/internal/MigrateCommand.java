@@ -20,7 +20,6 @@ import de.splatgames.aether.nodes.control.CancelledException;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.diagnostic.message.Message;
-import de.splatgames.aether.nodes.driver.ExitCode;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.load.LoadResult;
 import de.splatgames.aether.xini.Xini;
@@ -102,8 +101,9 @@ public final class MigrateCommand {
      * @param out     standard output, which receives the usage text and the result of {@code -o -}
      * @param err     standard error, which receives every diagnostic
      * @param working the working directory against which operands resolve
-     * @return {@code 0} migrated, {@code 1} refused, {@code 2} usage, {@code 3} unreadable or unwritable file,
-     *         {@code 4} internal error, {@code 130} cancelled
+     * @return {@code 0} migrated, {@code 1} refused, {@code 2} usage, also an operand that is a directory or not a
+     *         regular file, {@code 3} missing, unreadable or unwritable file,
+     *         {@code 4} internal error, {@code 5} a file that does not load at INI level, {@code 130} cancelled
      * @throws NullPointerException if an argument is {@code null}
      * @throws UncheckedIOException if a stream fails
      */
@@ -142,7 +142,7 @@ public final class MigrateCommand {
                     operands.add(argument);
                 } else if (attached == null && ("--help".equals(argument) || "-h".equals(argument))) {
                     out.append(Usage.migrateText());
-                    return ExitCode.SUCCESS.code();
+                    return ExitStatus.SUCCESS.code();
                 } else if ("--".equals(argument)) {
                     options = false;
                 } else if (attached == null && "--force".equals(argument)) {
@@ -186,7 +186,7 @@ public final class MigrateCommand {
                 err.append(FileFormatter.rendered(Diagnostic.builder(XiniCliCodes.READ_FAILED,
                         XiniCliCodes.READ_FAILED.message(Arg.code("file", CliText.shown(operands.getFirst())),
                                 Arg.text("reason", "the name is not a valid path"))).build()));
-                return ExitCode.ENVIRONMENT.code();
+                return ExitStatus.UNREADABLE.code();
             }
             return migrate(file, target, base, profile, force, "-".equals(output), out, err);
         } catch (final IOException exception) {
@@ -220,7 +220,7 @@ public final class MigrateCommand {
         final String name = CliText.clean(FileFormatter.shownName(file, base));
         final String targetName = CliText.clean(FileFormatter.shownName(target, base));
         if (Thread.interrupted()) {
-            return ExitCode.CANCELLED.code();
+            return ExitStatus.CANCELLED.code();
         }
         if (Files.isDirectory(file)) {
             return usage(err, XiniCliCodes.MISSING_OPERAND.message(Arg.code("command", COMMAND),
@@ -230,7 +230,9 @@ public final class MigrateCommand {
         final byte[] bytes;
         if (Files.exists(file) && !Files.isRegularFile(file)) {
             // opening a named pipe without a writer would block for ever
-            return fail(err, XiniCliCodes.READ_FAILED, name, "it is not a regular file");
+            return usage(err, XiniCliCodes.MISSING_OPERAND.message(Arg.code("command", COMMAND),
+                    Arg.text("what", "a regular file, not a pipe, a device or another special file")),
+                    XiniCliCodes.MISSING_OPERAND);
         }
         try (InputStream input = Files.newInputStream(file)) {
             bytes = input.readNBytes((int) Math.min(Integer.MAX_VALUE - 8L, limit + 1L));
@@ -253,7 +255,7 @@ public final class MigrateCommand {
                     () -> Thread.currentThread().isInterrupted());
         } catch (final CancelledException _) {
             Thread.interrupted();
-            return ExitCode.CANCELLED.code();
+            return ExitStatus.CANCELLED.code();
         }
         return switch (migrated) {
             case Migration.Refused refusal -> switch (refusal.code()) {
@@ -266,12 +268,12 @@ public final class MigrateCommand {
                     err.append(FileFormatter.rendered(Diagnostic.builder(XiniCliCodes.MIGRATION_MISMATCH,
                             XiniCliCodes.MIGRATION_MISMATCH.message(Arg.code("file", name),
                                     Arg.code("path", CliText.shown(refusal.path())))).build()));
-                    yield ExitCode.INTERNAL_ERROR.code();
+                    yield ExitStatus.INTERNAL_ERROR.code();
                 }
             };
             case Migration.Text text when console -> {
                 out.append(text.xini());
-                yield ExitCode.SUCCESS.code();
+                yield ExitStatus.SUCCESS.code();
             }
             case Migration.Text text -> {
                 final boolean input;
@@ -281,8 +283,9 @@ public final class MigrateCommand {
                     yield fail(err, XiniCliCodes.WRITE_FAILED, targetName, FileFormatter.readReason(exception));
                 }
                 if (input) {
-                    fail(err, XiniCliCodes.WRITE_FAILED, targetName, "it is the file that is being migrated");
-                    yield ExitCode.COMPILATION_FAILED.code();
+                    err.append(FileFormatter.rendered(Diagnostic.builder(XiniCliCodes.TARGET_IS_INPUT,
+                            XiniCliCodes.TARGET_IS_INPUT.message(Arg.code("file", targetName))).build()));
+                    yield ExitStatus.FINDINGS.code();
                 }
                 yield write(target, targetName, text.xini(), image.mark().length > 0, force, err);
             }
@@ -311,7 +314,7 @@ public final class MigrateCommand {
         if (!force && Files.exists(target)) {
             err.append(FileFormatter.rendered(Diagnostic.builder(XiniCliCodes.TARGET_EXISTS,
                     XiniCliCodes.TARGET_EXISTS.message(Arg.code("file", name))).build()));
-            return ExitCode.COMPILATION_FAILED.code();
+            return ExitStatus.FINDINGS.code();
         }
         final byte[] body = text.getBytes(StandardCharsets.UTF_8);
         final byte[] prefix = mark ? UTF_8_MARK : new byte[0];
@@ -320,11 +323,11 @@ public final class MigrateCommand {
         System.arraycopy(body, 0, bytes, prefix.length, body.length);
         final WriteOutcome outcome = AtomicFileWriter.of(XiniFileStore.disk()).write(target, bytes);
         if (outcome.isWritten()) {
-            return ExitCode.SUCCESS.code();
+            return ExitStatus.SUCCESS.code();
         }
         if (outcome.failure() == WriteOutcome.Failure.CANCELLED) {
             Thread.interrupted();
-            return ExitCode.CANCELLED.code();
+            return ExitStatus.CANCELLED.code();
         }
         final String reason = outcome.reason();
         return fail(err, XiniCliCodes.WRITE_FAILED, name, reason == null ? "the write failed" : reason);
@@ -333,6 +336,11 @@ public final class MigrateCommand {
     /**
      * Reports whether writing the target would replace the input, directly or through a link.
      *
+     * <p>A target whose name leads through a directory that does not exist, as {@code sub/../app.ini} without
+     * {@code sub}, names no file for the file system. It is compared without its {@code .} and {@code ..} segments
+     * then, so the user is told that the target is the input and not that a file cannot be written. A target that
+     * exists is compared as the file system resolves it, because {@code ..} behind a link leads elsewhere.
+     *
      * @param file the input, which exists
      * @param target the target
      * @return whether both name one file
@@ -340,7 +348,11 @@ public final class MigrateCommand {
      */
     @Blocking
     private static boolean isInput(@NotNull final Path file, @NotNull final Path target) throws IOException {
-        return Files.exists(target) && Files.isSameFile(file, target);
+        if (Files.exists(target)) {
+            return Files.isSameFile(file, target);
+        }
+        final Path plain = target.normalize();
+        return !plain.equals(target) && Files.exists(plain) && Files.isSameFile(file, plain);
     }
 
     /**
@@ -390,7 +402,7 @@ public final class MigrateCommand {
                              @NotNull final Message message,
                              @NotNull final XiniCliCodes code) throws IOException {
         err.append(FileFormatter.rendered(Diagnostic.builder(code, message).build()));
-        return ExitCode.USAGE.code();
+        return ExitStatus.USAGE.code();
     }
 
     /**
@@ -400,7 +412,7 @@ public final class MigrateCommand {
      * @param code    {@link XiniCliCodes#ALREADY_XINI} or {@link XiniCliCodes#NOT_INI}
      * @param name    the shown name of the input
      * @param profile the profile
-     * @return {@code 1}
+     * @return {@code 5} for {@link XiniCliCodes#NOT_INI}, whose file has errors, otherwise {@code 1}
      * @throws IOException if {@code err} fails
      */
     private static int refused(@NotNull final Appendable err,
@@ -411,7 +423,7 @@ public final class MigrateCommand {
                 ? code.message(Arg.code("file", name), Arg.code("profile", profile.id()))
                 : code.message(Arg.code("file", name));
         err.append(FileFormatter.rendered(Diagnostic.builder(code, message).build()));
-        return ExitCode.COMPILATION_FAILED.code();
+        return (code == XiniCliCodes.NOT_INI ? ExitStatus.INPUT_ERRORS : ExitStatus.FINDINGS).code();
     }
 
     /**
@@ -430,6 +442,6 @@ public final class MigrateCommand {
                             @NotNull final String reason) throws IOException {
         err.append(FileFormatter.rendered(Diagnostic.builder(code, code.message(Arg.code("file", name),
                 Arg.text("reason", reason))).build()));
-        return ExitCode.ENVIRONMENT.code();
+        return ExitStatus.UNREADABLE.code();
     }
 }

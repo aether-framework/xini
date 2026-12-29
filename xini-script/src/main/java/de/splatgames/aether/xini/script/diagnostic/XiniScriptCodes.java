@@ -33,6 +33,9 @@ import org.jetbrains.annotations.Nullable;
  * <p>Identifiers, severities, summaries and templates are stable API. Placeholders do not contain formatting markup;
  * raising sites choose a typed argument or the exact plain phrase supplied by a type verdict.
  *
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+ * {@code default} branch.
+ *
  * <h2>Explanation lookup</h2>
  * <!-- @formatter:off -->
  * {@snippet lang=java id=explainScriptCode :

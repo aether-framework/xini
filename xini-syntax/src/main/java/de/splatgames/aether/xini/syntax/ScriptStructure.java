@@ -26,6 +26,9 @@ import org.jetbrains.annotations.ApiStatus;
  * expression, statement and item nodes and whether script syntax diagnostics are raised. Values are immutable and
  * thread-safe.
  *
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+ * {@code default} branch.
+ *
  * @author Erik Pförtner
  * @since 0.1.0
  */

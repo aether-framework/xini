@@ -43,7 +43,7 @@ import java.util.Objects;
  * @author Erik Pförtner
  * @since 0.2.0
  */
-@ApiStatus.Internal
+@ApiStatus.Experimental
 public record LibraryAttributeView(@NotNull SyntaxNode syntax) implements AstView {
 
     /**

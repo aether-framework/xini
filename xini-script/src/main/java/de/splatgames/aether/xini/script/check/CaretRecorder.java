@@ -41,11 +41,14 @@ import java.util.stream.Collectors;
  * <h2>Thread safety</h2>
  * The instance belongs to the thread of its checker and serves one body.
  *
+ * <p>Experimental: the modules of XINI share this type, which is why it is public. It is not meant for applications
+ * and may change in a minor release.
+ *
  * @author Erik Pförtner
  * @since 0.2.0
  * @see CheckEnvironment#withCaret(CaretRecorder)
  */
-@ApiStatus.Internal
+@ApiStatus.Experimental
 public final class CaretRecorder {
 
     /**

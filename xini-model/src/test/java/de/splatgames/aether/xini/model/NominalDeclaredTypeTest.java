@@ -124,6 +124,7 @@ final class NominalDeclaredTypeTest {
 
     @Test
     @DisplayName("results that differ only in their declaration are not equal")
+    @SuppressWarnings("removal")
     void equalsDistinguishesDeclarations() {
         final ModelLoads.Load load = QuantityFixtures.load(
                 "input.xini", "#xini 1\n#include 'base.xini'\nunit Ticks { t = 1 }\nk: Ticks = 1t\n",

@@ -73,6 +73,7 @@ class MatchCheckerTest {
     private static final XiniSymbol.Item POINT = item("Point", ItemKind.STRUCT);
     private static final XiniSymbol.Item HOLDER = item("Holder", ItemKind.STRUCT);
     private static final XiniSymbol.Item MAX = item("MAX", ItemKind.CONST);
+    @SuppressWarnings("removal")
     private static final TypeTable TYPES = TypeTable.create(
             Map.of(POINT, new TypeTable.StructType(POINT, List.of(new TypeTable.Field("a", CheckType.BOOLEAN),
                             new TypeTable.Field("b", CheckType.BOOLEAN))),
@@ -353,6 +354,7 @@ class MatchCheckerTest {
 
     @Test
     @DisplayName("finding the declarations without a value costs time in proportion to their size")
+    @SuppressWarnings("removal")
     void findsEmptyDeclarationsInOnePass() {
         final int count = 4_000;
         final List<XiniSymbol.Item> items = new ArrayList<>();

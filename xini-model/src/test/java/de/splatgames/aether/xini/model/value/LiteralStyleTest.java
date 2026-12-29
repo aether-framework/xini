@@ -28,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertAll;
  * @author Erik Pförtner
  * @since 0.1.0
  */
+@SuppressWarnings("removal") // the deprecated nested types leave the public API in 1.0, not this code
 class LiteralStyleTest {
 
     @Test

@@ -26,7 +26,7 @@ import de.splatgames.aether.xini.model.value.Conformance;
 import de.splatgames.aether.xini.model.value.InferredValue;
 import de.splatgames.aether.xini.model.value.LiteralClassifier;
 import de.splatgames.aether.xini.model.value.LiteralStyle;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.UnitLiterals;
 import de.splatgames.aether.xini.model.value.ValueInference;
 import de.splatgames.aether.xini.model.value.XiniConversion;
@@ -57,6 +57,7 @@ import java.time.temporal.TemporalAccessor;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -86,6 +87,12 @@ public final class LiteralRespeller {
      * Maximum candidate count including the canonical fallback.
      */
     private static final int MAX_CANDIDATES = 3;
+
+    /**
+     * Maximum INI candidate count: a kept quantity or size in and out of the old quotes, the value's text in the old
+     * quotes, and the canonical fallback.
+     */
+    private static final int MAX_INI_CANDIDATES = 4;
 
     /**
      * Prevents construction of the stateless namespace.
@@ -131,7 +138,7 @@ public final class LiteralRespeller {
         Objects.requireNonNull(types, "types");
         Objects.requireNonNull(cancellation, "cancellation");
         cancellation.checkCancelled();
-        final XiniValue revealed = SecretPayloads.unmask(value);
+        final XiniValue revealed = SecretValues.unmask(value);
         if (revealed instanceof XiniValue.Script || revealed instanceof XiniValue.Typed
                 || revealed instanceof XiniValue.Struct) {
             return unrepresentable();
@@ -152,38 +159,57 @@ public final class LiteralRespeller {
     /**
      * Builds INI candidates from text, a unit literal or a canonical scalar literal.
      *
-     * <p>A quantity keeps the unit and the digit groups of the old literal, which is read without its enclosing quotes.
+     * <p>A quantity or a size keeps the units and the digit groups of the old literal, which is read without its
+     * enclosing quotes, unless it names units of its own, first in the old quotes and then without them, since a
+     * quoted text need not read as a quantity or a size. Its own text stays a candidate after them, so a kept spelling
+     * that does not read back still leaves a fallback. The rule is the one of a XINI-level file, as
+     * {@link #styledCount(String, UnitLiterals, BigInteger)} states it.
      *
      * @param old prior literal
      * @param value requested value
      * @param rules active profile rules
-     * @return at most two distinct candidates
+     * @return at most four distinct candidates
      */
     @NotNull
     private static List<Candidate> iniCandidates(@Nullable final String old, @NotNull final XiniValue value,
                                                  @NotNull final LexicalRules rules) {
         final String content;
+        String kept = null;
         if (value instanceof XiniValue.Text text) {
             content = text.value();
         } else if (value instanceof XiniValue.Quantity quantity) {
-            final UnitLiterals literals = UnitLiterals.of(quantity.type());
-            final BigInteger count = quantity.value().toBigInteger();
-            final String kept = old == null ? null : styledCount(
-                    enclosingQuote(old) == '\0' ? old : old.substring(1, old.length() - 1), literals, count);
-            content = kept == null ? quantity.value().text() : kept;
+            kept = old == null ? null : styledQuantity(unquoted(old), quantity.value());
+            content = quantity.value().text();
+        } else if (value instanceof XiniValue.Size size) {
+            kept = old == null ? null : styledSize(unquoted(old), size);
+            content = LiteralClassifier.print(value);
         } else {
             content = LiteralClassifier.print(value);
         }
-        if (content == null || content.indexOf('\n') >= 0 || content.indexOf('\r') >= 0) {
+        if (content == null || hasLineBreak(content)) {
             return List.of();
         }
-        final List<Candidate> result = new ArrayList<>(2);
+        final List<Candidate> result = new ArrayList<>(MAX_INI_CANDIDATES);
         if (old != null) {
             final char oldQuote = enclosingQuote(old);
+            if (kept != null && !hasLineBreak(kept)) {
+                add(result, StringSpelling.ini(kept, rules, oldQuote), SpellingStyle.KEPT);
+                add(result, StringSpelling.ini(kept, rules, '\0'), SpellingStyle.KEPT);
+            }
             add(result, StringSpelling.ini(content, rules, oldQuote), SpellingStyle.KEPT);
         }
         add(result, StringSpelling.ini(content, rules, '\0'), SpellingStyle.CANONICAL);
         return List.copyOf(result);
+    }
+
+    /**
+     * Tests whether text contains a line feed or a carriage return.
+     *
+     * @param text the text
+     * @return whether a line break occurs
+     */
+    private static boolean hasLineBreak(@NotNull final String text) {
+        return text.indexOf('\n') >= 0 || text.indexOf('\r') >= 0;
     }
 
     /**
@@ -234,12 +260,13 @@ public final class LiteralRespeller {
             return;
         }
         if (old.startsWith("[") && value instanceof final XiniValue.ListValue list) {
-            add(result, quantityList(list, old), SpellingStyle.KEPT);
-            add(result, oldComposite(value, old, counter), SpellingStyle.KEPT);
+            add(result, styledComposite(list, old, counter), SpellingStyle.KEPT);
+            add(result, oldComposite(value, old, counter, null), SpellingStyle.KEPT);
             return;
         }
         if (old.startsWith("{") && value instanceof XiniValue.MapValue) {
-            add(result, oldComposite(value, old, counter), SpellingStyle.KEPT);
+            add(result, styledComposite(value, old, counter), SpellingStyle.KEPT);
+            add(result, oldComposite(value, old, counter, null), SpellingStyle.KEPT);
             return;
         }
         final LiteralStyle style = LiteralClassifier.classify(old).style();
@@ -266,10 +293,9 @@ public final class LiteralRespeller {
                     add(result, Boolean.toString(bool.value()), SpellingStyle.KEPT);
             case XiniValue.DurationValue duration -> add(result, styledCount(old, UnitLiterals.DURATION,
                     durationNanos(duration.value())), SpellingStyle.KEPT);
-            case XiniValue.Size size -> add(result, styledCount(old, UnitLiterals.SIZE, size.bytes()),
+            case XiniValue.Size size -> add(result, styledSize(old, size), SpellingStyle.KEPT);
+            case XiniValue.Quantity quantity -> add(result, styledQuantity(old, quantity.value()),
                     SpellingStyle.KEPT);
-            case XiniValue.Quantity quantity -> add(result, styledCount(old, UnitLiterals.of(quantity.type()),
-                    quantity.value().toBigInteger()), SpellingStyle.KEPT);
             case XiniValue.PeriodValue period -> {
                 if (style.form() == LiteralStyle.Form.PERIOD) {
                     add(result, LiteralClassifier.print(period), SpellingStyle.KEPT);
@@ -308,30 +334,119 @@ public final class LiteralRespeller {
     }
 
     /**
-     * Prints a count in the style of an old unit literal with one amount.
+     * Prints a quantity in the style of an old unit literal, unless the quantity names units of its own.
      *
-     * <p>The old unit stays when it divides the count, also when the old amount had a fraction; otherwise the canonical
-     * unit is used. Regular groups of three digits in the old amount are kept in both cases. A compound literal has no
-     * style to keep, since its parts are not rebuilt.
+     * @param old prior literal
+     * @param quantity requested quantity
+     * @return old-style literal, or {@code null} when the quantity names other units than the old literal, or when
+     *         {@link #styledCount(String, UnitLiterals, BigInteger)} finds no style to keep
+     */
+    @Nullable
+    private static String styledQuantity(@NotNull final String old, @NotNull final XiniQuantity quantity) {
+        return ownUnitsAllow(old, quantity.writtenUnits())
+                ? styledCount(old, UnitLiterals.of(quantity.type()), quantity.toBigInteger()) : null;
+    }
+
+    /**
+     * Prints a size in the style of an old unit literal, unless the size names units of its own.
+     *
+     * @param old prior literal
+     * @param size requested size
+     * @return old-style literal, or {@code null} when the size names other units than the old literal, or when
+     *         {@link #styledCount(String, UnitLiterals, BigInteger)} finds no style to keep
+     */
+    @Nullable
+    private static String styledSize(@NotNull final String old, @NotNull final XiniValue.Size size) {
+        return ownUnitsAllow(old, writtenUnits(size.sourceText()))
+                ? styledCount(old, UnitLiterals.SIZE, size.bytes()) : null;
+    }
+
+    /**
+     * Tests whether the units a requested value names leave room for the units of the old literal.
+     *
+     * <p>A value that names no units, because it was made from a count or a record, takes the units of the literal it
+     * replaces; a value that names the old literal's units does too. A value that names other units keeps them.
+     *
+     * @param old prior literal
+     * @param own units the requested value was created or read with, empty when none
+     * @return whether the old literal's units may be used
+     */
+    private static boolean ownUnitsAllow(@NotNull final String old, @NotNull final List<String> own) {
+        return own.isEmpty() || own.equals(writtenUnits(old));
+    }
+
+    /**
+     * Reads the unit names of a unit literal.
+     *
+     * @param literal a literal, or {@code null}
+     * @return the unit names in written order, empty when the text is no unit literal
+     */
+    @NotNull
+    private static List<String> writtenUnits(@Nullable final String literal) {
+        final UnitLiteralShape shape = literal == null ? null : UnitLiteralShape.split(literal);
+        if (shape == null) {
+            return List.of();
+        }
+        final List<String> units = new ArrayList<>(shape.size());
+        for (int index = 0; index < shape.size(); index++) {
+            units.add(shape.unit(index));
+        }
+        return units;
+    }
+
+    /**
+     * Prints a count in the style of an old unit literal.
+     *
+     * <p>A duration keeps the unit of an old literal with one amount when that unit divides the count, also when the
+     * old amount had a fraction; otherwise, and for an old compound literal, the canonical unit is used. A size or a
+     * quantity is printed as {@link UnitLiterals#printLike(BigInteger, String)} prints it: in the old units with whole
+     * amounts when they spell the count, else as one readable amount in the largest old unit, so {@code 1.5kg} set to
+     * 2,500 grams becomes {@code 2.5kg}. An amount is readable when it is at least one in magnitude and a finite
+     * decimal with at most three fraction digits, or with as many as the old literal had; an amount below one is
+     * readable only when the old literal had an amount below one, so {@code 0.5kg} set to one gram becomes {@code
+     * 0.001kg} while {@code 1kg} set to one gram does not.
+     *
+     * <p>Nothing of the old literal is kept when the count needs a unit the old literal does not have: the result is
+     * {@code null} then, and the caller writes the value's own text. Regular groups of three digits in an old amount
+     * are kept in the first amount of a result in the old units and never carried into another unit, so a value that
+     * names a unit of its own is written the same whether the old literal was grouped or not.
      *
      * @param old prior literal
      * @param literals units of the requested value's type
      * @param count requested count in base units
-     * @return old-style literal, or {@code null} when the old text is no literal of one amount in a unit of the type,
-     *         or when nothing of its style applies to the count
+     * @return old-style literal, or {@code null} when the old text is no literal in units of the type, or when the old
+     *         units do not apply to the count
      */
     @Nullable
     private static String styledCount(@NotNull final String old, @NotNull final UnitLiterals literals,
                                       @NotNull final BigInteger count) {
         final UnitLiteralShape shape = UnitLiteralShape.split(old);
-        if (shape == null || shape.size() != 1 || literals.factor(shape.unit(0)) == null) {
+        if (shape == null) {
             return null;
         }
-        final String kept = literals.print(count, shape.unit(0));
-        if (!isGroupedByThree(shape.amount(0))) {
+        final List<String> units = new ArrayList<>(shape.size());
+        boolean grouped = false;
+        for (int index = 0; index < shape.size(); index++) {
+            if (literals.factor(shape.unit(index)) == null) {
+                return null;
+            }
+            units.add(shape.unit(index));
+            grouped |= isGroupedByThree(shape.amount(index));
+        }
+        final String kept;
+        if (literals.type().equals(XiniType.DURATION)) {
+            if (units.size() != 1) {
+                return null;
+            }
+            kept = literals.print(count, units.getFirst());
+        } else {
+            final String printed = literals.printLike(count, old);
+            kept = units.containsAll(writtenUnits(printed)) ? printed : null;
+        }
+        if (!grouped || kept == null) {
             return kept;
         }
-        final String printed = kept == null ? literals.print(count) : kept;
+        final String printed = kept;
         final int start = printed.startsWith("-") ? 1 : 0;
         int end = start;
         while (end < printed.length() && printed.charAt(end) >= '0' && printed.charAt(end) <= '9') {
@@ -374,7 +489,7 @@ public final class LiteralRespeller {
      */
     @Nullable
     private static String canonical(@NotNull final XiniValue value, @NotNull final WalkCounter counter) {
-        final XiniValue revealed = SecretPayloads.unmask(value);
+        final XiniValue revealed = SecretValues.unmask(value);
         if (revealed instanceof XiniValue.ListValue || revealed instanceof XiniValue.MapValue) {
             return canonicalComposite(revealed, counter);
         }
@@ -382,51 +497,91 @@ public final class LiteralRespeller {
     }
 
     /**
-     * Spells a flat one-line list of quantities with the unit of the old element at the same position.
+     * Spells a list or a map whose quantities and sizes follow the unit rule of a single literal.
      *
-     * <p>As for a single quantity literal, an old element keeps its unit and digit groups when the new count is whole
-     * in it. An element without an old counterpart is canonical. Anything else about the old text, a nested value, a
-     * quote, a line break or an element that is no literal of one amount in a unit of the type, leaves the list
-     * to the general rendering.
+     * <p>Each direct element of a list is spelled against the old element at the same position, and each direct value
+     * of a map against the old value of the same key: as for a single literal, it keeps the old units and digit
+     * groups while they give whole amounts or a readable amount, and an element that names a unit of its own keeps
+     * that unit. This holds for a list or a map on one line and over several lines, with and without a trailing
+     * comma, and for sizes as for quantities.
      *
-     * @param list requested list
-     * @param old prior list literal
-     * @return the list literal, or {@code null} when the list or the old text is not of the simple form
+     * <p>The limits: an element without an old counterpart, an element of a list or map nested in this one, and
+     * every element when the old text cannot be split into elements, because it holds a comment or a text block, or
+     * when one of its elements is no literal in units of the type, as in a malformed list, is written in its own
+     * text, which is the canonical one for a value made from a count. The layout is the one
+     * {@link #oldComposite(XiniValue, String, WalkCounter, OldElements)} keeps and no more: an old literal on one
+     * line is written on one line with normalised spacing, one blank after each comma and none inside the brackets,
+     * with canonical map keys and without a trailing comma.
+     *
+     * @param value requested list or map
+     * @param old prior literal, which starts with the opening bracket of the same kind
+     * @param counter cancellation counter
+     * @return the literal, or {@code null} when no direct element is a quantity or a size, the old text cannot be
+     *         split or holds an element in no unit of the type, or an element is unsupported
      */
     @Nullable
-    private static String quantityList(@NotNull final XiniValue.ListValue list, @NotNull final String old) {
-        if (list.elements().isEmpty() || old.length() < 2 || !old.endsWith("]") || old.indexOf('\n') >= 0
-                || old.indexOf('\r') >= 0 || old.indexOf('"') >= 0 || old.indexOf('\'') >= 0
-                || old.indexOf('{') >= 0 || old.indexOf('[', 1) >= 0) {
+    private static String styledComposite(@NotNull final XiniValue value, @NotNull final String old,
+                                          @NotNull final WalkCounter counter) {
+        final UnitLiterals literals = elementUnits(value, counter);
+        if (literals == null) {
             return null;
         }
-        final String[] oldElements = old.substring(1, old.length() - 1).split(",", -1);
-        if (!(list.elements().getFirst() instanceof final XiniValue.Quantity first)) {
-            return null;
-        }
-        final UnitLiterals oldLiterals = UnitLiterals.of(first.type());
-        for (final String oldElement : oldElements) {
-            final UnitLiteralShape shape = UnitLiteralShape.split(oldElement.strip());
-            if (shape == null || shape.size() != 1 || oldLiterals.factor(shape.unit(0)) == null) {
-                return null;
+        final OldElements olds = OldElements.read(old, value instanceof XiniValue.ListValue);
+        return olds == null || !olds.areLiteralsOf(literals) ? null : oldComposite(value, old, counter, olds);
+    }
+
+    /**
+     * Returns the units of the first direct element of a list, or direct value of a map, that is a quantity or a size.
+     *
+     * @param value requested list or map
+     * @param counter cancellation counter
+     * @return the units the unit rule applies with, or {@code null} when no direct element has a unit
+     */
+    @Nullable
+    private static UnitLiterals elementUnits(@NotNull final XiniValue value, @NotNull final WalkCounter counter) {
+        final Iterable<? extends XiniValue> elements = value instanceof final XiniValue.ListValue list
+                ? list.elements() : ((XiniValue.MapValue) value).entries().values();
+        for (final XiniValue element : elements) {
+            counter.step();
+            final XiniValue revealed = SecretValues.unmask(element);
+            if (revealed instanceof final XiniValue.Quantity quantity) {
+                return UnitLiterals.of(quantity.type());
+            }
+            if (revealed instanceof XiniValue.Size) {
+                return UnitLiterals.SIZE;
             }
         }
-        final StringBuilder text = new StringBuilder("[");
-        for (int index = 0; index < list.elements().size(); index++) {
-            if (!(list.elements().get(index) instanceof final XiniValue.Quantity quantity)) {
-                return null;
+        return null;
+    }
+
+    /**
+     * Spells one direct element of a list or map, against its old element when there is one.
+     *
+     * @param value requested element
+     * @param old the old element text, or {@code null} when the element has no old counterpart or the unit rule is
+     *            not applied
+     * @param counter cancellation counter
+     * @return a quantity or size in the style of its old element where that applies, else the canonical literal, or
+     *         {@code null} when the element is unsupported
+     */
+    @Nullable
+    private static String element(@NotNull final XiniValue value, @Nullable final String old,
+                                  @NotNull final WalkCounter counter) {
+        if (old != null) {
+            final XiniValue revealed = SecretValues.unmask(value);
+            final String kept;
+            if (revealed instanceof final XiniValue.Quantity quantity) {
+                kept = styledQuantity(old, quantity.value());
+            } else if (revealed instanceof final XiniValue.Size size) {
+                kept = styledSize(old, size);
+            } else {
+                kept = null;
             }
-            final UnitLiterals literals = UnitLiterals.of(quantity.type());
-            final BigInteger count = quantity.value().toBigInteger();
-            final String kept = index < oldElements.length
-                    ? styledCount(oldElements[index].strip(), literals, count) : null;
-            final String element = kept == null ? quantity.value().text() : kept;
-            if (element == null) {
-                return null;
+            if (kept != null) {
+                return kept;
             }
-            text.append(index == 0 ? "" : ", ").append(element);
         }
-        return text.append(']').toString();
+        return canonical(value, counter);
     }
 
     /**
@@ -475,7 +630,7 @@ public final class LiteralRespeller {
         XiniValue current = root;
         while (true) {
             counter.step();
-            final XiniValue revealed = SecretPayloads.unmask(current);
+            final XiniValue revealed = SecretValues.unmask(current);
             if (revealed instanceof XiniValue.ListValue list) {
                 if (!parts.add("[")) {
                     return null;
@@ -568,16 +723,23 @@ public final class LiteralRespeller {
     /**
      * Renders a list or map with the prior one-line or multiline layout.
      *
+     * <p>Of an old literal on one line only that it is on one line is kept: the spacing is the canonical one and a
+     * trailing comma is dropped. Of an old literal over several lines the line ending, the indentation of the first
+     * element and of the closing bracket and a trailing comma are kept, with one element on each line; comments and
+     * blank lines inside it are not.
+     *
      * @param value requested composite
      * @param old prior composite literal
      * @param counter cancellation counter
+     * @param olds the old elements that direct quantities and sizes are spelled against, or {@code null} to spell
+     *             every element canonically
      * @return complete composite spelling, or {@code null} for an unsupported element
      */
     @Nullable
     private static String oldComposite(@NotNull final XiniValue value, @NotNull final String old,
-                                       @NotNull final WalkCounter counter) {
-        if (old.indexOf('\n') < 0 && old.indexOf('\r') < 0) {
-            return canonicalComposite(value, counter);
+                                       @NotNull final WalkCounter counter, @Nullable final OldElements olds) {
+        if (!hasLineBreak(old)) {
+            return olds == null ? canonicalComposite(value, counter) : oneLine(value, olds, counter);
         }
         final String ending = lineEnding(old);
         final String elementIndent = firstElementIndentation(old);
@@ -591,7 +753,8 @@ public final class LiteralRespeller {
         if (value instanceof XiniValue.ListValue list) {
             for (int index = 0; index < list.elements().size(); index++) {
                 counter.step();
-                final String element = canonical(list.elements().get(index), counter);
+                final String element = element(list.elements().get(index),
+                        olds == null ? null : olds.at(index), counter);
                 if (element == null || !parts.add(elementIndent) || !parts.add(element)
                         || ((index + 1 < list.elements().size() || trailing) && !parts.add(","))
                         || !parts.add(ending)) {
@@ -604,7 +767,8 @@ public final class LiteralRespeller {
             for (final Map.Entry<String, XiniValue> entry : map.entries().entrySet()) {
                 counter.step();
                 final String key = canonicalKey(entry.getKey());
-                final String element = canonical(entry.getValue(), counter);
+                final String element = element(entry.getValue(),
+                        olds == null ? null : olds.of(entry.getKey()), counter);
                 if (key == null || element == null || !parts.add(elementIndent) || !parts.add(key)
                         || !parts.add(" = ") || !parts.add(element)
                         || ((index + 1 < map.entries().size() || trailing) && !parts.add(","))
@@ -618,6 +782,46 @@ public final class LiteralRespeller {
             return null;
         }
         return parts.join();
+    }
+
+    /**
+     * Renders a list or map on one line, each direct element against its old element.
+     *
+     * @param value requested composite
+     * @param olds the old elements
+     * @param counter cancellation counter
+     * @return the literal with one blank after each comma, or {@code null} for an unsupported element
+     */
+    @Nullable
+    private static String oneLine(@NotNull final XiniValue value, @NotNull final OldElements olds,
+                                  @NotNull final WalkCounter counter) {
+        final Parts parts = new Parts();
+        final boolean isList = value instanceof XiniValue.ListValue;
+        if (!parts.add(isList ? "[" : "{")) {
+            return null;
+        }
+        int index = 0;
+        if (value instanceof final XiniValue.ListValue list) {
+            for (final XiniValue item : list.elements()) {
+                counter.step();
+                final String element = element(item, olds.at(index), counter);
+                if (element == null || (index > 0 && !parts.add(", ")) || !parts.add(element)) {
+                    return null;
+                }
+                index++;
+            }
+        } else {
+            for (final Map.Entry<String, XiniValue> entry : ((XiniValue.MapValue) value).entries().entrySet()) {
+                counter.step();
+                final String element = element(entry.getValue(), olds.of(entry.getKey()), counter);
+                if (element == null || (index > 0 && !parts.add(", ")) || !addMapKey(parts, entry.getKey())
+                        || !parts.add(element)) {
+                    return null;
+                }
+                index++;
+            }
+        }
+        return parts.add(isList ? "]" : "}") ? parts.join() : null;
     }
 
     /**
@@ -918,7 +1122,7 @@ public final class LiteralRespeller {
             if (conformance.conforms() && conformance.value() != null) {
                 compared = conformance.value();
             } else if (desired instanceof XiniValue.Quantity && inferred instanceof XiniValue.Text) {
-                final XiniConversion.Outcome conversion = SecretPayloads.convertLenient(inferred, declaredType);
+                final XiniConversion.Outcome conversion = SecretValues.convertLenient(inferred, declaredType);
                 if (!(conversion instanceof final XiniConversion.Converted converted)
                         || !(converted.value() instanceof final XiniQuantity quantity)) {
                     return false;
@@ -997,8 +1201,8 @@ public final class LiteralRespeller {
                 continue;
             }
             final ValuePair pair = (ValuePair) task;
-            final XiniValue left = SecretPayloads.unmask(pair.left());
-            final XiniValue right = SecretPayloads.unmask(pair.right());
+            final XiniValue left = SecretValues.unmask(pair.left());
+            final XiniValue right = SecretValues.unmask(pair.right());
             if (left instanceof XiniValue.Decimal decimal && !(right instanceof XiniValue.Decimal)) {
                 if (decimalCompatible(decimal, right)) {
                     continue;
@@ -1148,6 +1352,17 @@ public final class LiteralRespeller {
     @NotNull
     private static Spelling unrepresentable() {
         return new Spelling(SpellingStyle.UNREPRESENTABLE, null);
+    }
+
+    /**
+     * Returns an old INI literal without its enclosing quote pair.
+     *
+     * @param old prior literal
+     * @return the text between the quotes, or the literal itself when it has none
+     */
+    @NotNull
+    private static String unquoted(@NotNull final String old) {
+        return enclosingQuote(old) == '\0' ? old : old.substring(1, old.length() - 1);
     }
 
     /**
@@ -1544,6 +1759,182 @@ public final class LiteralRespeller {
          */
         private boolean keysMatch() {
             return this.keysMatch;
+        }
+    }
+
+    /**
+     * The element texts of an old list literal, or the value texts of an old map literal by their written key.
+     *
+     * <p>The texts are only a hint for the units and digit groups of a new element: every candidate built from them is
+     * parsed and compared with the requested value before it is written.
+     *
+     * @param elements the old list elements in order, empty for a map
+     * @param values the old map values by key text as written, quotes included, empty for a list
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record OldElements(@NotNull List<String> elements, @NotNull Map<String, String> values) {
+
+        /**
+         * Splits an old list or map literal into its direct elements.
+         *
+         * <p>Brackets and quoted strings are skipped over. A text block, a comment or unbalanced brackets end the
+         * attempt, since then a comma need not separate two elements.
+         *
+         * @param old prior literal that starts with its opening bracket
+         * @param list whether the literal is a list and not a map
+         * @return the elements, or {@code null} when the text cannot be split reliably
+         */
+        @Nullable
+        private static OldElements read(@NotNull final String old, final boolean list) {
+            if (old.length() < 2 || old.charAt(old.length() - 1) != (list ? ']' : '}')) {
+                return null;
+            }
+            final List<String> pieces = split(old.substring(1, old.length() - 1), ',');
+            if (pieces == null) {
+                return null;
+            }
+            if (pieces.getLast().isEmpty()) {
+                pieces.removeLast();
+            }
+            final Map<String, String> values = new HashMap<>();
+            for (final String piece : pieces) {
+                if (piece.isEmpty()) {
+                    return null;
+                }
+                if (!list) {
+                    final List<String> sides = split(piece, '=');
+                    if (sides == null || sides.size() != 2 || sides.getFirst().isEmpty()
+                            || sides.getLast().isEmpty()) {
+                        return null;
+                    }
+                    values.put(sides.getFirst(), sides.getLast());
+                }
+            }
+            return list ? new OldElements(List.copyOf(pieces), Map.of()) : new OldElements(List.of(), values);
+        }
+
+        /**
+         * Tests whether every old element that is no nested list or map is a literal in given units.
+         *
+         * <p>An old text with an element in an unknown unit, or with one that is no unit literal, is malformed or of
+         * another type; its other elements are then no reliable hint either.
+         *
+         * @param literals the units of the requested elements
+         * @return whether the old elements can serve as hints
+         */
+        private boolean areLiteralsOf(@NotNull final UnitLiterals literals) {
+            final Iterable<String> texts = this.values.isEmpty() ? this.elements : this.values.values();
+            for (final String text : texts) {
+                if (text.startsWith("[") || text.startsWith("{")) {
+                    continue;
+                }
+                final UnitLiteralShape shape = UnitLiteralShape.split(text);
+                if (shape == null) {
+                    return false;
+                }
+                for (int index = 0; index < shape.size(); index++) {
+                    if (literals.factor(shape.unit(index)) == null) {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
+
+        /**
+         * Returns the old list element at a position.
+         *
+         * @param index zero-based position
+         * @return the element text, or {@code null} when the old list was shorter
+         */
+        @Nullable
+        private String at(final int index) {
+            return index < this.elements.size() ? this.elements.get(index) : null;
+        }
+
+        /**
+         * Returns the old map value of a key, written bare, quoted or raw.
+         *
+         * @param key decoded map key
+         * @return the value text, or {@code null} when the old map had no such key
+         */
+        @Nullable
+        private String of(@NotNull final String key) {
+            String found = this.values.get(key);
+            if (found == null) {
+                final String quoted = StringSpelling.quoted(key);
+                found = quoted == null ? null : this.values.get(quoted);
+            }
+            return found != null ? found : this.values.get("'" + key + "'");
+        }
+
+        /**
+         * Splits text at a separator outside brackets and quoted strings.
+         *
+         * @param body text between two brackets, or one map entry
+         * @param separator the separating character
+         * @return the stripped pieces, at least one, or {@code null} when the text holds a text block, a comment, an
+         *         unterminated string or unbalanced brackets
+         */
+        @Nullable
+        private static List<String> split(@NotNull final String body, final char separator) {
+            final List<String> pieces = new ArrayList<>();
+            int depth = 0;
+            int start = 0;
+            int index = 0;
+            while (index < body.length()) {
+                final char character = body.charAt(index);
+                if (character == '"' || character == '\'') {
+                    if (body.startsWith(Character.toString(character).repeat(3), index)) {
+                        return null;
+                    }
+                    index = closingQuote(body, index);
+                    if (index < 0) {
+                        return null;
+                    }
+                } else if (character == '[' || character == '{' || character == '(') {
+                    depth++;
+                } else if (character == ']' || character == '}' || character == ')') {
+                    depth--;
+                    if (depth < 0) {
+                        return null;
+                    }
+                } else if (character == '#' || character == ';' || (character == '/' && index + 1 < body.length()
+                        && (body.charAt(index + 1) == '/' || body.charAt(index + 1) == '*'))) {
+                    return null;
+                } else if (character == separator && depth == 0) {
+                    pieces.add(body.substring(start, index).strip());
+                    start = index + 1;
+                }
+                index++;
+            }
+            if (depth != 0) {
+                return null;
+            }
+            pieces.add(body.substring(start).strip());
+            return pieces;
+        }
+
+        /**
+         * Finds the quote that closes a one-line string.
+         *
+         * @param body the text
+         * @param open index of the opening quote
+         * @return index of the closing quote, or {@code -1} when the string does not end
+         */
+        private static int closingQuote(@NotNull final String body, final int open) {
+            final char quote = body.charAt(open);
+            for (int index = open + 1; index < body.length(); index++) {
+                final char character = body.charAt(index);
+                if (character == quote) {
+                    return index;
+                }
+                if (character == '\\' && quote == '"') {
+                    index++;
+                }
+            }
+            return -1;
         }
     }
 

@@ -41,7 +41,7 @@ import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.secret.MessageMasking;
 import de.splatgames.aether.xini.model.type.XiniUnit;
 import de.splatgames.aether.xini.model.value.LiteralClassifier;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.UnitLiterals;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.syntax.lex.UnitLiteralShape;
@@ -192,7 +192,7 @@ public final class UntypedUnitLints {
         }
         final XiniValue declared = Objects.requireNonNull(declaration.value(), "value");
         final XiniValue value = declared instanceof final XiniValue.Secret secret
-                ? SecretPayloads.reveal(secret) : declared;
+                ? SecretValues.reveal(secret) : declared;
         if (!LiteralClassifier.isBareText(value)) {
             return null;
         }

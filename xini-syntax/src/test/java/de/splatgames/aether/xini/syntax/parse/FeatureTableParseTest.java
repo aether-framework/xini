@@ -29,7 +29,7 @@ import de.splatgames.aether.xini.syntax.diagnostic.XiniDirectiveCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.lex.XiniLexer;
-import de.splatgames.aether.xini.syntax.lifecycle.FeatureTable;
+import de.splatgames.aether.xini.syntax.lifecycle.ConformanceTables;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
@@ -134,7 +134,7 @@ final class FeatureTableParseTest {
     private static List<Diagnostic> parse(@NotNull final String text, @Nullable final Diagnostics given) {
         final XiniLexer lexer = XiniLexer.xini();
         final Language language = Language.builder("xini", XiniKind.VOCABULARY, lexer.lexer())
-                .tree(XiniKind.FILE, XiniGrammar.xiniChecking(FeatureTable.conformance()), XiniGrammar::file)
+                .tree(XiniKind.FILE, XiniGrammar.xiniChecking(ConformanceTables.conformance()), XiniGrammar::file)
                 .triviaPolicy(TriviaPolicy.sameLine())
                 .codes(XiniSyntaxCodes.class)
                 .codes(XiniDirectiveCodes.class)

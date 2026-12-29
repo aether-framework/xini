@@ -15,6 +15,7 @@
  */
 package de.splatgames.aether.xini.syntax.lifecycle;
 
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 
@@ -23,15 +24,17 @@ import java.util.Locale;
 /**
  * Names the stage a feature has in one release.
  *
- * <p>Stages may be added in later versions. A {@code switch} over a stage keeps a {@code default} branch.
- *
  * <p>{@link #EXPERIMENTAL} and {@link #PREVIEW} are the unfinished stages a file may request with a
  * {@code #feature} line; {@link #STABLE} and {@link #DEPRECATED} features need no request; {@link #WITHDRAWN} and
  * {@link #REMOVED} are ends, and naming such a feature is an error that says when and why.
  *
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+ * {@code default} branch.
+ *
  * @author Erik Pförtner
  * @since 0.2.0
  */
+@ApiStatus.Experimental
 public enum XiniFeatureStage {
 
     /**

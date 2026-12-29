@@ -299,11 +299,9 @@
             <code>null</code>, and you need not wait for it.</p>
     </chapter>
     <chapter title="What the server does not offer" id="not-in-this-version">
-        <p>Version %version% lacks these features. The editor shows no menu entry for them.</p>
-        <list>
-            <li>Usages and highlights of names in denied scripts, except those of <code>#define</code> symbols</li>
-            <li>Semantic color deltas; the server sends every color again</li>
-        </list>
+        <p>Version %version% lacks semantic color deltas. The server sends every color again after a change.</p>
+        <p>Usages and highlights of names in scripts do not depend on the script mode. The server answers them the
+            same whether the file requests <code>#scripts allow</code> or not.</p>
     </chapter>
     <chapter title="Connect over a socket" id="connect-over-a-socket">
         <p>Standard input and output is the default. For an editor that listens on a port, such as 5007, start the
@@ -311,6 +309,15 @@
         <code-block lang="shell" src="commands/lsp-socket.sh"/>
         <p>The exit status is 0 after an orderly shutdown. It is 1 after a failed connection or a session that ends
             without one, and 2 for wrong arguments.</p>
+    </chapter>
+    <chapter title="What an upgrade keeps" id="contract">
+        <p>The server is a program you start, not a Java library. Two things are stable: the start commands
+            <code>java -jar XINI_LSP_JAR --stdio</code> and <code>--socket=PORT</code>, and the standard Language Server
+            Protocol. Its Java classes are internal, so do not call them from your code. For XINI in Java, add the
+            library <code>%facade%</code>.</p>
+        <p>The custom methods named <code>xini/...</code> are experimental until XINI 1.0. The
+            <a href="stability-levels.topic" anchor="module-xini-lsp">stability levels</a> list what this means for
+            each module.</p>
     </chapter>
     <seealso>
         <category ref="tasks">

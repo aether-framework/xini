@@ -177,8 +177,9 @@
     </chapter>
     <chapter title="Feature requests" id="feature-lines">
         <p>A <code>#feature</code> line asks for an unfinished language feature and names the release line its author
-            read the feature in, such as <code>#feature preview units.nautical for 0.3</code>. The feature is on only
-            when the host grants it as well.</p>
+            read the feature in, such as <code>#feature preview units.nautical for 0.2</code>. The feature is on only
+            when the host grants it as well. Version %version% ships no unfinished feature, so every such line names
+            an unknown feature and is an error.</p>
         <p>A line for another release line is
             <a href="syntax-diagnostics.topic" anchor="XINI0224"><code>XINI0224</code></a> while the feature is still
             preview or experimental, because its meaning may have changed, and once it is withdrawn or removed. Once the feature is stable or deprecated, a

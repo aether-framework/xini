@@ -25,6 +25,7 @@ import de.splatgames.aether.xini.model.query.LoadKey;
 import de.splatgames.aether.xini.script.ItemRef;
 import de.splatgames.aether.xini.script.KeyDependencies;
 import de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes;
+import de.splatgames.aether.xini.script.internal.access.ScriptAccess;
 import de.splatgames.aether.xini.script.internal.effect.Components;
 import de.splatgames.aether.xini.script.internal.effect.EffectNodes;
 import de.splatgames.aether.xini.script.internal.graph.GraphNodes.Role;
@@ -223,7 +224,7 @@ public final class DependencyGraph {
         for (int number = 0; number < edges.length; number++) {
             cyclic.set(number, reported.get(components.of()[number]));
         }
-        return KeyDependencies.create(definitions, values, edges, cyclic);
+        return ScriptAccess.dependencies(definitions, values, edges, cyclic);
     }
 
     /**

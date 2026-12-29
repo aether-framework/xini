@@ -19,7 +19,7 @@ package de.splatgames.aether.xini.internal.state;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.xini.internal.read.EntryRead;
 import de.splatgames.aether.xini.model.path.XiniPath;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.runtime.eval.ConfigurationView;
 import de.splatgames.aether.xini.script.type.KeyFacts;
@@ -213,7 +213,7 @@ public final class LiveView implements ConfigurationView {
             return read.kind() == EntryRead.Kind.COMPUTED ? loaded : null;
         }
         final XiniValue shown = read.value();
-        final XiniValue value = SecretPayloads.unmask(shown);
+        final XiniValue value = SecretValues.unmask(shown);
         if (value instanceof XiniValue.Script) {
             return loaded;
         }

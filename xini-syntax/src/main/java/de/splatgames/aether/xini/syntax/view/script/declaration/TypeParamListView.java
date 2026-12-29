@@ -42,7 +42,7 @@ import java.util.Objects;
  * @author Erik Pförtner
  * @since 0.2.0
  */
-@ApiStatus.Internal
+@ApiStatus.Experimental
 public record TypeParamListView(@NotNull SyntaxNode syntax) implements AstView {
 
     /**
@@ -93,7 +93,7 @@ public record TypeParamListView(@NotNull SyntaxNode syntax) implements AstView {
      * @author Erik Pförtner
      * @since 0.2.0
      */
-    @ApiStatus.Internal
+    @ApiStatus.Experimental
     public record TypeParam(@NotNull String name, @Nullable String bound) {
 
         /**

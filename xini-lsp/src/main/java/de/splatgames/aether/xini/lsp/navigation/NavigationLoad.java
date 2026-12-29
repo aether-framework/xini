@@ -64,7 +64,7 @@ import de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes;
 import de.splatgames.aether.xini.script.name.ConfigurationTarget;
 import de.splatgames.aether.xini.script.name.ItemKind;
 import de.splatgames.aether.xini.script.name.ScriptItems;
-import de.splatgames.aether.xini.script.name.ScriptModuleNames;
+import de.splatgames.aether.xini.script.name.ReservedModules;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
 import de.splatgames.aether.xini.script.type.BuiltinDeclaration;
 import de.splatgames.aether.xini.script.type.BuiltinSignatures;
@@ -1317,7 +1317,7 @@ final class NavigationLoad implements AutoCloseable {
      * Describes a module of the standard library: its header line, the documentation of its {@code module.xini} and the
      * version that added it.
      *
-     * <p>The prelude is named {@value ScriptModuleNames#PRELUDE} everywhere, a capability module by its bare name such
+     * <p>The prelude is named {@value ReservedModules#PRELUDE} everywhere, a capability module by its bare name such
      * as {@code clock}. A bare name counts only for a module that the host provides; the modules written in XINI are
      * reached with their full path, so a bare {@code checks} that no file declares has no page. The page has the name
      * of the module as its place and not the address of the file.
@@ -1330,9 +1330,9 @@ final class NavigationLoad implements AutoCloseable {
     @Nullable
     static DocPage libraryModuleHover(@NotNull final FeatureContext context,
                                       @NotNull final Site.ModulePart part) {
-        final boolean prelude = ScriptModuleNames.isPrelude(part.module());
+        final boolean prelude = ReservedModules.isPrelude(part.module());
         if (part.target() != null
-                || !prelude && (part.imported() || !ScriptModuleNames.isReserved(part.module()))) {
+                || !prelude && (part.imported() || !ReservedModules.isReserved(part.module()))) {
             return null;
         }
         final String module = "xini:" + (prelude ? "prelude" : part.module());

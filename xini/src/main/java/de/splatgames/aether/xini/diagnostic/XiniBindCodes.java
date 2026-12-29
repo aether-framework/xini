@@ -29,6 +29,9 @@ import org.jetbrains.annotations.NotNull;
  * <p>Identifiers, severities, summaries and message templates are stable API. Binding reports all problems it can find
  * in one result so callers can repair a complete record shape at once.
  *
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+ * {@code default} branch.
+ *
  * @author Erik Pförtner
  * @since 0.1.0
  * @see XiniCodeSpace

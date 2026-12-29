@@ -26,6 +26,9 @@ import org.jetbrains.annotations.NotNull;
  * operand does not decide the result. Every other operator evaluates both operands, left to right. The null-coalescing
  * operator {@code ??} is not an operator of this enumeration.
  *
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+ * {@code default} branch.
+ *
  * @author Erik Pförtner
  * @since 0.1.0
  * @see UnaryOperator

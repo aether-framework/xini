@@ -17,6 +17,7 @@ member de.splatgames.aether.xini.load.XiniLoader$Builder#host(Lde/splatgames/aet
 member de.splatgames.aether.xini.load.XiniLoader$Builder#scripts(Lde/splatgames/aether/xini/runtime/host/ScriptPolicy;)Lde/splatgames/aether/xini/load/XiniLoader$Builder;
 member de.splatgames.aether.xini.load.XiniLoader$Builder#writePolicy(Lde/splatgames/aether/xini/store/XiniWritePolicy;)Lde/splatgames/aether/xini/load/XiniLoader$Builder;
 member de.splatgames.aether.xini.model.XiniFile#versionMinor()I
+member de.splatgames.aether.xini.model.value.XiniQuantity#writtenUnits()Ljava/util/List;
 member de.splatgames.aether.xini.syntax.profile.XiniProfile#keyIdentity(Ljava/lang/String;)Ljava/lang/String;
 member de.splatgames.aether.xini.syntax.profile.XiniProfile#lexicalRules()Lde/splatgames/aether/xini/syntax/profile/LexicalRules;
 member de.splatgames.aether.xini.syntax.profile.XiniProfile#sectionIdentity(Ljava/lang/String;)Ljava/lang/String;
@@ -27,7 +28,7 @@ package de.splatgames.aether.xini.host
 package de.splatgames.aether.xini.isolation
 package de.splatgames.aether.xini.isolation.wire
 package de.splatgames.aether.xini.lsp
-package de.splatgames.aether.xini.lsp.diagnostic
+package de.splatgames.aether.xini.model.doc
 package de.splatgames.aether.xini.runtime.backend
 package de.splatgames.aether.xini.runtime.builtin
 package de.splatgames.aether.xini.runtime.compile
@@ -81,6 +82,11 @@ type de.splatgames.aether.xini.model.header.ModuleName
 type de.splatgames.aether.xini.model.header.ModuleTable
 type de.splatgames.aether.xini.model.header.ScriptCeiling
 type de.splatgames.aether.xini.model.header.XiniHeader
+type de.splatgames.aether.xini.model.library.FileDocs
+type de.splatgames.aether.xini.model.library.LibraryDoc
+type de.splatgames.aether.xini.model.library.LibraryModules
+type de.splatgames.aether.xini.model.library.LibraryPart
+type de.splatgames.aether.xini.model.library.LibraryTexts
 type de.splatgames.aether.xini.model.load.IncludeEdgeInfo
 type de.splatgames.aether.xini.model.load.IncludePathCheck
 type de.splatgames.aether.xini.model.load.KnownDocuments
@@ -103,6 +109,8 @@ type de.splatgames.aether.xini.model.query.OpenPermit
 type de.splatgames.aether.xini.model.query.OverrideOutlook
 type de.splatgames.aether.xini.model.query.OverrideProbe
 type de.splatgames.aether.xini.model.query.XiniModelQueries
+type de.splatgames.aether.xini.model.secret.MessageMasking
+type de.splatgames.aether.xini.model.secret.SecretReports
 type de.splatgames.aether.xini.model.source.ContentHash
 type de.splatgames.aether.xini.model.source.FileRead
 type de.splatgames.aether.xini.model.source.OriginKind
@@ -120,6 +128,7 @@ type de.splatgames.aether.xini.model.value.InferredValue
 type de.splatgames.aether.xini.model.value.LiteralClassifier
 type de.splatgames.aether.xini.model.value.LiteralFinding
 type de.splatgames.aether.xini.model.value.LiteralStyle
+type de.splatgames.aether.xini.model.value.SecretValues
 type de.splatgames.aether.xini.model.value.StringLiterals
 type de.splatgames.aether.xini.model.value.UnitLiterals
 type de.splatgames.aether.xini.model.value.ValueFinding
@@ -133,6 +142,8 @@ type de.splatgames.aether.xini.runtime.ScriptOutcome
 type de.splatgames.aether.xini.runtime.ScriptStats
 type de.splatgames.aether.xini.runtime.diagnostic.NestingLimitExceeded
 type de.splatgames.aether.xini.runtime.diagnostic.XiniTrap
+type de.splatgames.aether.xini.script.diagnostic.ArgumentReports
+type de.splatgames.aether.xini.script.diagnostic.PreludeReports
 type de.splatgames.aether.xini.store.ChangeLog
 type de.splatgames.aether.xini.store.EditPlanner
 type de.splatgames.aether.xini.store.PendingChange
@@ -155,7 +166,15 @@ type de.splatgames.aether.xini.syntax.ScriptStructure
 type de.splatgames.aether.xini.syntax.XiniLanguage
 type de.splatgames.aether.xini.syntax.XiniParse
 type de.splatgames.aether.xini.syntax.XiniParseOptions
+type de.splatgames.aether.xini.syntax.diagnostic.ExpectedTexts
+type de.splatgames.aether.xini.syntax.diagnostic.MessageTexts
+type de.splatgames.aether.xini.syntax.diagnostic.MissingPieces
+type de.splatgames.aether.xini.syntax.diagnostic.ModifierHelp
+type de.splatgames.aether.xini.syntax.diagnostic.SecretWord
+type de.splatgames.aether.xini.syntax.diagnostic.TextFixes
+type de.splatgames.aether.xini.syntax.lifecycle.FeatureStage
 type de.splatgames.aether.xini.syntax.lifecycle.FeatureTable
 type de.splatgames.aether.xini.syntax.lifecycle.ReleaseLine
 type de.splatgames.aether.xini.syntax.lifecycle.XiniFeature
+type de.splatgames.aether.xini.syntax.lifecycle.XiniFeatureStage
 type de.splatgames.aether.xini.syntax.profile.LexicalRules

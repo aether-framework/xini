@@ -23,6 +23,7 @@ import de.splatgames.aether.xini.exception.XiniLoadException;
 import de.splatgames.aether.xini.host.XiniHostOptions;
 import de.splatgames.aether.xini.internal.access.LoadResults;
 import de.splatgames.aether.xini.internal.audit.DocumentationRun;
+import de.splatgames.aether.xini.internal.bridge.Cancellations;
 import de.splatgames.aether.xini.internal.quantity.QuantityRecord;
 import de.splatgames.aether.xini.internal.script.ImageSettings;
 import de.splatgames.aether.xini.internal.session.ClasspathMember;
@@ -559,7 +560,7 @@ public final class LoaderBuilder implements XiniLoader.Builder {
     public XiniLoader.Builder host(@NotNull final XiniHostOptions options) {
         Objects.requireNonNull(options, "options");
         final Function<List<QuantityTypes>, Map<XiniPath, XiniValue>> values = options.liveValues();
-        LoadSettings next = this.settings.withHost(options.resolvers(), options.cancellation(),
+        LoadSettings next = this.settings.withHost(options.resolvers(), Cancellations.guarded(options.cancelledWhen()),
                 values == null ? null : new HostChanges(values, options.liveRemovals()));
         if (!options.settings().isEmpty()) {
             next = ImageSettings.apply(next, options.settings());

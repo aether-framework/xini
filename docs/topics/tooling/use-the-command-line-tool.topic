@@ -15,8 +15,9 @@
     </list>
     <include from="lib.topic" element-id="cli-jar-source"/>
     <p>Every command ends with an exit status that a build script can test. Status 0 means success and 1 means
-        that a file has an error or the command refused its work. A higher status means a wrong command line, an
-        unreadable file or a defect of XINI. <code>xini --help</code> lists the options; <a href="command-line-options.topic">Command-line options</a> describes each of them.</p>
+        the command's findings: a file with an error for <code>check</code>, a file that would change for
+        <code>format --check</code>, a refused migration. A higher status means a wrong command line, an unreadable
+        file, a defect of XINI, or a file that <code>format</code> or <code>migrate</code> cannot load. <code>xini --help</code> lists the options; <a href="command-line-options.topic">Command-line options</a> describes each of them.</p>
     <p>The following steps check every <path>.xini</path> and <path>.ini</path> file in <path>config</path>.</p>
     <procedure title="Check the files of a directory" id="check-a-directory">
         <step>
@@ -72,6 +73,19 @@
             <a href="value-and-type-diagnostics.topic" anchor="XINI1033"><code>XINI1033</code></a> until you put the
             real value in its place. With <code>--secrets omit</code>, secret keys are left out; no option writes their
             values.</p>
+        <p>A value with a unit is written as an object of its amount and its unit, always in this order:
+            <code>wait: Length = 254mm</code> becomes <code>"wait": {"value": 254, "unit": "mm"}</code>, and
+            <code>1.5kg</code> becomes <code>{"value": 1.5, "unit": "kg"}</code>. The amount is exact and counts in the
+            unit you wrote. A value written in several units counts in the largest of them that gives a readable
+            amount: <code>1minute30sec</code> becomes <code>{"value": 1.5, "unit": "minute"}</code>. When no written
+            unit gives one, the object names the canonical unit of the type. A <code>size</code> is such an object too:
+            <code>10MB</code> becomes <code>{"value": 10, "unit": "MB"}</code>. A <code>duration</code> is an ISO-8601
+            text such as <code>"PT30S"</code>, a <code>period</code> one such as <code>"P1Y2M"</code>. JSON carries no
+            type, so two quantity types with a unit of the same name give the same object.</p>
+        <p>Integers are written with all their digits, also above 2<sup>53</sup>, such as a <code>long</code> near its
+            limit. A JSON reader that keeps numbers as doubles, as JavaScript does, rounds them without a word;
+            RFC 8259 promises no more than the precision of a double. Read such keys with a parser that keeps
+            big integers.</p>
         <p>A key whose value is a script fails its file with
             <a href="save-and-export-diagnostics.topic" anchor="XINI4100"><code>XINI4100</code></a>. Add
             <code>--omit-computed</code> or <code>--computed omit</code> to leave such keys out. The command line runs

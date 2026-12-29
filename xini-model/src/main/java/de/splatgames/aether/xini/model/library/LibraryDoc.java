@@ -49,6 +49,9 @@ import java.util.SequencedMap;
  * <p>Every method accepts any text, reports no error and takes time linear in the length of the text. Instances are
  * immutable and thread-safe.
  *
+ * <p>Experimental: the modules of XINI share this type, which is why it is public. It is not meant for applications
+ * and may change in a minor release.
+ *
  * @param markdown the description without the comment marks, examples and the cost paragraph included; empty when there
  *                 is no doc comment
  * @param summary the first paragraph of the description; empty when the description begins with anything else
@@ -66,7 +69,7 @@ import java.util.SequencedMap;
  * @see LibraryTexts
  * @see FileDocs
  */
-@ApiStatus.Internal
+@ApiStatus.Experimental
 public record LibraryDoc(@NotNull String markdown,
                          @NotNull String summary,
                          @Nullable String cost,
@@ -230,7 +233,7 @@ public record LibraryDoc(@NotNull String markdown,
      * @author Erik Pförtner
      * @since 0.2.0
      */
-    @ApiStatus.Internal
+    @ApiStatus.Experimental
     public record Tag(@NotNull String name, @NotNull String text, @NotNull TextRange range,
                       @Nullable TextRange stray, boolean miss) {
 
@@ -258,7 +261,7 @@ public record LibraryDoc(@NotNull String markdown,
      * @author Erik Pförtner
      * @since 0.2.0
      */
-    @ApiStatus.Internal
+    @ApiStatus.Experimental
     public record Author(@NotNull String name, @Nullable String url) {
 
         /**
@@ -394,7 +397,7 @@ public record LibraryDoc(@NotNull String markdown,
      * @author Erik Pförtner
      * @since 0.2.0
      */
-    @ApiStatus.Internal
+    @ApiStatus.Experimental
     public record Example(@NotNull String info, @NotNull String text, @NotNull TextRange range) {
 
         /**

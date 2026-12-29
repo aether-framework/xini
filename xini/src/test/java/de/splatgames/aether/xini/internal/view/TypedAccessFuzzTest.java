@@ -28,7 +28,7 @@ import de.splatgames.aether.xini.load.XiniSource;
 import de.splatgames.aether.xini.model.entry.ResolvedEntry;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.type.XiniValueKind;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import org.jetbrains.annotations.NotNull;
 
@@ -104,7 +104,7 @@ class TypedAccessFuzzTest {
                 return;
             }
         }
-        final XiniValue payload = SecretPayloads.unmask(value);
+        final XiniValue payload = SecretValues.unmask(value);
         if (payload instanceof XiniValue.Script) {
             return;
         }

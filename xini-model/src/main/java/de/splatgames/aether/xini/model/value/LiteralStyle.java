@@ -344,6 +344,9 @@ public final class LiteralStyle {
     /**
      * Names the grammar that matched a complete bare value.
      *
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+     * {@code default} branch.
+     *
      * @author Erik Pförtner
      * @since 0.1.0
      */
@@ -398,6 +401,9 @@ public final class LiteralStyle {
     /**
      * Describes the case of hexadecimal letter digits.
      *
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+     * {@code default} branch.
+     *
      * @author Erik Pförtner
      * @since 0.1.0
      */
@@ -426,8 +432,10 @@ public final class LiteralStyle {
      *
      * @author Erik Pförtner
      * @since 0.1.0
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     public static final class Builder {
         /**
          * Matched form.

@@ -46,7 +46,7 @@ import de.splatgames.aether.xini.model.load.XiniSourceGraph;
 import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.modifier.SectionDeclaration;
 import de.splatgames.aether.xini.model.source.OriginKind;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.syntax.ScriptStructure;
 import de.splatgames.aether.xini.syntax.XiniLanguage;
@@ -93,10 +93,13 @@ import java.util.regex.Pattern;
  *
  * <p>The class has no state and is thread-safe.
  *
+ * <p>Experimental: the modules of XINI share this type, which is why it is public. It is not meant for applications
+ * and may change in a minor release.
+ *
  * @author Erik Pförtner
  * @since 0.2.0
  */
-@ApiStatus.Internal
+@ApiStatus.Experimental
 public final class DocumentationCheck {
 
     /**
@@ -413,7 +416,7 @@ public final class DocumentationCheck {
             open.add(value);
         }
         while (!open.isEmpty()) {
-            final XiniValue current = SecretPayloads.unmask(open.pop());
+            final XiniValue current = SecretValues.unmask(open.pop());
             if (current instanceof XiniValue.Script) {
                 return true;
             }
@@ -516,7 +519,7 @@ public final class DocumentationCheck {
                             @Nullable final Span span, @Nullable final XiniValue value) {
             final String written = span == null || span.range().end() > document.text().length() ? ""
                     : document.text().substring(span.range().start(), span.range().end());
-            final String read = value != null && SecretPayloads.unmask(value) instanceof final XiniValue.Text text
+            final String read = value != null && SecretValues.unmask(value) instanceof final XiniValue.Text text
                     ? text.value() : null;
             final String measured = read != null ? read : written;
             final String compared = SecretMatcher.normalized(measured);

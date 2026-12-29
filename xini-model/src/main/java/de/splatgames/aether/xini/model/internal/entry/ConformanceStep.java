@@ -26,6 +26,7 @@ import de.splatgames.aether.xini.model.condition.SymbolReference;
 import de.splatgames.aether.xini.model.condition.XiniSymbols;
 import de.splatgames.aether.xini.model.diagnostic.XiniValueCodes;
 import de.splatgames.aether.xini.model.entry.DeclaredType;
+import de.splatgames.aether.xini.model.internal.access.EntryAccess;
 import de.splatgames.aether.xini.model.internal.merge.ModelProviders;
 import de.splatgames.aether.xini.model.internal.quantity.NameableQuantities;
 import de.splatgames.aether.xini.model.load.XiniDocument;
@@ -38,7 +39,7 @@ import de.splatgames.aether.xini.model.value.ElementConformance;
 import de.splatgames.aether.xini.model.value.InferredValue;
 import de.splatgames.aether.xini.model.value.LiteralClassifier;
 import de.splatgames.aether.xini.model.value.LiteralFinding;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.ValueFinding;
 import de.splatgames.aether.xini.model.value.ValueInference;
 import de.splatgames.aether.xini.model.value.XiniValue;
@@ -125,7 +126,7 @@ public final class ConformanceStep {
         Declaration candidate = declaration;
         XiniValue value = candidate.value();
         if (document.level() == XiniLevel.XINI && value == null && deferredUnits) {
-            if (declared.status() == DeclaredType.Status.INVALID || declared.isDissenting(candidate)) {
+            if (declared.status() == DeclaredType.Status.INVALID || EntryAccess.isDissenting(declared, candidate)) {
                 return candidate;
             }
             final ValueView composite = composite(document, candidate, cancellation);
@@ -168,7 +169,7 @@ public final class ConformanceStep {
                 return declaration;
             }
             final boolean secret = value instanceof XiniValue.Secret;
-            final XiniValue payload = secret ? SecretPayloads.reveal((XiniValue.Secret) value) : value;
+            final XiniValue payload = secret ? SecretValues.reveal((XiniValue.Secret) value) : value;
             final XiniValue classified = LiteralClassifier.accessValue(payload);
             final boolean masked = secret && masksSecrets;
             final Conformance conformance = LiteralClassifier.conform(masked ? XiniValue.secret(classified)
@@ -184,13 +185,13 @@ public final class ConformanceStep {
             final XiniValue result = Objects.requireNonNull(conformance.value(), "conformance.value");
             return candidate.withValue(secret && !masked ? XiniValue.secret(result) : result);
         }
-        if (isRedacted(value instanceof final XiniValue.Secret secret ? SecretPayloads.reveal(secret) : value)) {
+        if (isRedacted(value instanceof final XiniValue.Secret secret ? SecretValues.reveal(secret) : value)) {
             if (reserve(diagnostics, document, reports)) {
                 TypeReports.redacted(diagnostics, candidate);
             }
             return candidate;
         }
-        if (declared.status() == DeclaredType.Status.INVALID || declared.isDissenting(candidate)) {
+        if (declared.status() == DeclaredType.Status.INVALID || EntryAccess.isDissenting(declared, candidate)) {
             return candidate;
         }
         if (declared.status() == DeclaredType.Status.UNDECLARED) {
@@ -233,7 +234,7 @@ public final class ConformanceStep {
     @NotNull
     private static Declaration seen(@NotNull final Declaration declaration, final boolean masksSecrets) {
         return !masksSecrets && declaration.value() instanceof final XiniValue.Secret secret
-                ? declaration.withValue(SecretPayloads.reveal(secret)) : declaration;
+                ? declaration.withValue(SecretValues.reveal(secret)) : declaration;
     }
 
     /**

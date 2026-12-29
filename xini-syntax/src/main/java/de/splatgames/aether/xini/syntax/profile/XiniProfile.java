@@ -31,6 +31,9 @@ import java.util.Objects;
  * the frozen reference profile, {@link #WINDOWS} follows the Win32 profile functions and {@link #CONFIGPARSER} follows
  * Python's {@code configparser} without interpolation.
  *
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+ * {@code default} branch.
+ *
  * <h2>Names</h2>
  * The reference profile compares section and key names after NFC normalization. The {@code configparser} profile does
  * the same for sections and additionally lower-cases keys with the root locale. The Windows profile folds both kinds of

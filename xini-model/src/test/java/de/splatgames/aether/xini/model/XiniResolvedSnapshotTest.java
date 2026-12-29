@@ -60,6 +60,7 @@ class XiniResolvedSnapshotTest {
 
     @Test
     @DisplayName("snapshot equality includes written section headers")
+    @SuppressWarnings("removal")
     void equalityIncludesSectionDeclarations() {
         final ModelLoads.Load firstLoad = ModelLoads.load("app.xini", "k = 1\n[a]\n");
         final ModelLoads.Load secondLoad = ModelLoads.load("app.xini", "k = 1\n[b]\n");

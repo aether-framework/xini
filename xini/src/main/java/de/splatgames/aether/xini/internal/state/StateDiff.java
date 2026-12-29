@@ -23,7 +23,7 @@ import de.splatgames.aether.xini.model.entry.ResolvedEntry;
 import de.splatgames.aether.xini.model.modifier.ModifierSet;
 import de.splatgames.aether.xini.model.modifier.OpenTarget;
 import de.splatgames.aether.xini.model.path.XiniPath;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniConversion;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import org.jetbrains.annotations.ApiStatus;
@@ -286,7 +286,7 @@ public final class StateDiff {
      */
     @Nullable
     private static Object carrier(@NotNull final XiniValue value) {
-        return SecretPayloads.convert(value, value.type()) instanceof final XiniConversion.Converted converted
+        return SecretValues.convert(value, value.type()) instanceof final XiniConversion.Converted converted
                 ? converted.value() : null;
     }
 
@@ -298,6 +298,6 @@ public final class StateDiff {
      */
     @NotNull
     private static XiniValue reveal(@NotNull final XiniValue value) {
-        return SecretPayloads.unmask(value);
+        return SecretValues.unmask(value);
     }
 }

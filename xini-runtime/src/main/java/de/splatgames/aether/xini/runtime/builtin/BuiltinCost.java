@@ -69,6 +69,9 @@ public record BuiltinCost(@NotNull Steps steps, @NotNull Allocation allocation) 
     /**
      * Defines the closed work-step formulas used by reviewed built-ins.
      *
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+     * {@code default} branch.
+     *
      * @author Erik Pförtner
      * @since 0.1.0
      */
@@ -183,6 +186,9 @@ public record BuiltinCost(@NotNull Steps steps, @NotNull Allocation allocation) 
 
     /**
      * Defines the closed allocation-unit formulas used by reviewed built-ins.
+     *
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+     * {@code default} branch.
      *
      * @author Erik Pförtner
      * @since 0.1.0

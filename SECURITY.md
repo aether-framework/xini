@@ -4,7 +4,7 @@ XINI is a configuration file format and language. A program that loads a XINI fi
 follows the includes that text names and, when both the file and the program agree, runs scripts contained in it. This
 policy says what XINI is designed to guarantee in that position, what it does not, and how to report a problem.
 
-The model below describes version `0.1.1`. The script host API and the isolation module are experimental in that
+The model below describes version `0.2.0`. The script host API and the isolation module are experimental in that
 version: their API can change, the rules below still apply to them.
 
 ---
@@ -13,7 +13,8 @@ version: their API can change, the rules below still apply to them.
 
 | Version | Support status | End of support |
 | --- | --- | --- |
-| 0.1.x | ✅ Active support | - |
+| 0.2.x | ✅ Active support | - |
+| 0.1.x | ❌ Ended | With the release of 0.2.0 |
 
 Security fixes are released for the latest minor line. If you are on an older one, **upgrade before reporting**: the fix
 is published for the current line only.
@@ -73,6 +74,16 @@ We follow coordinated disclosure and will not publish before a fix is available,
   them. The command-line tool reads includes below the directory given with `--root`, by default the working directory.
   For a file outside that directory it uses the directory operand the file was found in, or the working directory for a
   file named directly.
+- **An include is answered where the including file lives.** A relative include of a file on disk is read from the
+  disk, that of a file in a memory set from that set, that of a class-path file through its own class loader. No other
+  source of the loader stands in for a file that is missing (`XINI1403`), so a file of the same name elsewhere cannot
+  take its place. Text without a place of its own, loaded as text, bytes or a stream, has its includes resolved only
+  when exactly one source of the loader can answer them (`XINI1423`).
+- **Standard library modules come from the XINI jar.** A file with `#xini 1.1` can include `xini:units` and
+  `xini:checks`. Their text is read from the jar of XINI and from nowhere else: not from the disk, the application's
+  class path or a host resolver. Each module is compared with the SHA-256 hash it was built with, and a module that
+  differs is refused (`XINI1421`). The functions of `xini:checks` are scripts and run under the same rule as the
+  scripts of the file: only when the file requests it and the host grants it.
 - **Secret values are masked** in diagnostics of the library and the command-line tool and their source lines,
   exception messages, string representations, change events, audit records, the output of the command-line tool, and
   exports unless the program asks for the values. The places where a secret is readable are listed next.
@@ -112,7 +123,8 @@ shows the value in its generated `toString`.
   CLASS retention.
 - Banned libraries are rejected by the build (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 - The artefacts on Maven Central are GPG-signed. The VS Code extension and the IntelliJ plugin on the releases page are
-  not.
+  not. The IntelliJ plugin is also on the JetBrains Marketplace; the XINI release key does not sign it there
+  either.
 
 ### 🔑 Signing key
 
@@ -126,7 +138,7 @@ The public key is in [`KEYS`](KEYS) at the root of this repository. It is the re
 
 ```bash
 gpg --keyserver keyserver.ubuntu.com --recv-keys 37B59B93DC756EE8
-gpg --verify xini-0.1.1.jar.asc xini-0.1.1.jar
+gpg --verify xini-0.2.0.jar.asc xini-0.2.0.jar
 ```
 
 Check the fingerprint against a source that is not this repository, such as the keyserver: whoever could replace a file

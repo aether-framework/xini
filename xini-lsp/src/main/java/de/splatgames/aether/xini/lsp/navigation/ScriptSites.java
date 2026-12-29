@@ -60,7 +60,7 @@ import de.splatgames.aether.xini.script.name.ReadSet;
 import de.splatgames.aether.xini.script.name.ReadSite;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.ScriptItems;
-import de.splatgames.aether.xini.script.name.ScriptModuleNames;
+import de.splatgames.aether.xini.script.name.ReservedModules;
 import de.splatgames.aether.xini.script.name.ScriptScopes;
 import de.splatgames.aether.xini.script.name.WriteSite;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
@@ -704,7 +704,7 @@ final class ScriptSites {
                              final boolean owner) {
         final String name = ScriptIdentifiers.normalize(token.text());
         final String module = moduleName(qualifier);
-        final boolean prelude = ScriptModuleNames.isPrelude(module);
+        final boolean prelude = ReservedModules.isPrelude(module);
         final boolean rebound = owner && this.scopes.minor(this.file) < PreludeNames.RANKED_SINCE
                 && this.imports(name);
         final String builtIn;

@@ -1224,7 +1224,7 @@ class EditPlannerTest {
                     () -> assertThat(saved(state, set(state, "a", XiniValue.of(5)), 0))
                             .isEqualTo(source.replace("a = 1", "a = 5")),
                     () -> assertThat(saved(state, set(state, "m", map), 0))
-                            .isEqualTo(source.replace("{x = 20t}", "{x = 1minute}")),
+                            .isEqualTo(source.replace("{x = 20t}", "{x = 1200t}")),
                     () -> assertThat(saved(state, set(state, "b", XiniValue.of(3)), 0))
                             .isEqualTo(source.replace("b = 2", "b = 3")));
         }

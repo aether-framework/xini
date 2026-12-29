@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.model.load;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.SourceUnit;
 import de.splatgames.aether.nodes.source.text.SourceText;
+import de.splatgames.aether.xini.model.load.internal.KnownDocumentsAccess;
 import de.splatgames.aether.xini.model.source.XiniFileImage;
 import de.splatgames.aether.xini.syntax.XiniParse;
 import org.jetbrains.annotations.ApiStatus;
@@ -47,6 +48,10 @@ import java.util.function.Function;
  */
 @ApiStatus.Experimental
 public final class KnownDocuments {
+
+    static {
+        KnownDocumentsAccess.register(new Calls());
+    }
 
     /**
      * The documents of the last graph by their file.
@@ -103,8 +108,7 @@ public final class KnownDocuments {
      * @throws NullPointerException if an argument is {@code null}
      */
     @Nullable
-    @ApiStatus.Internal
-    public XiniDocument find(@NotNull final XiniFileImage image, @NotNull final SourceUnit unit,
+    XiniDocument find(@NotNull final XiniFileImage image, @NotNull final SourceUnit unit,
                              @NotNull final XiniLoadOptions options) {
         Objects.requireNonNull(image, "image");
         Objects.requireNonNull(unit, "unit");
@@ -123,8 +127,7 @@ public final class KnownDocuments {
      * @param next loaded documents of the graph
      * @throws NullPointerException if {@code next} or an element is {@code null}
      */
-    @ApiStatus.Internal
-    public void replace(@NotNull final List<XiniDocument> next) {
+    void replace(@NotNull final List<XiniDocument> next) {
         final Map<ResourceId, XiniDocument> replaced = HashMap.newHashMap(Objects.requireNonNull(next, "next").size());
         for (final XiniDocument document : next) {
             final XiniFileImage image = Objects.requireNonNull(document, "document").image();
@@ -144,5 +147,49 @@ public final class KnownDocuments {
     @Override
     public String toString() {
         return "KnownDocuments[" + this.documents.size() + "]";
+    }
+
+    /**
+     * Gives the load implementation the lookup and the replacement of known documents.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private static final class Calls implements KnownDocumentsAccess.Calls {
+
+        /**
+         * Creates the implementation that {@link KnownDocumentsAccess} holds.
+         */
+        Calls() {
+        }
+
+        /**
+         * Finds the document that a parse would give.
+         *
+         * @param known documents of the previous load
+         * @param image content of the file
+         * @param unit source unit of the file in the new graph
+         * @param options options that the file would be parsed with
+         * @return the document with {@code unit} as its unit, or {@code null} when the file has to be parsed
+         * @throws NullPointerException if an argument is {@code null}
+         */
+        @Override
+        @Nullable
+        public XiniDocument find(@NotNull final KnownDocuments known, @NotNull final XiniFileImage image,
+                @NotNull final SourceUnit unit, @NotNull final XiniLoadOptions options) {
+            return known.find(image, unit, options);
+        }
+
+        /**
+         * Keeps the documents of a finished graph and drops all others.
+         *
+         * @param known documents to update
+         * @param next loaded documents of the graph
+         * @throws NullPointerException if {@code next} or an element is {@code null}
+         */
+        @Override
+        public void replace(@NotNull final KnownDocuments known, @NotNull final List<XiniDocument> next) {
+            known.replace(next);
+        }
     }
 }

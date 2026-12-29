@@ -80,15 +80,15 @@ class SpecialFileCommandTest {
     }
 
     @Test
-    @DisplayName("migrate refuses a named pipe")
+    @DisplayName("migrate refuses a named pipe as an operand it does not take, with status 2")
     void migrateOfAPipe(@TempDir @NotNull final Path directory) throws IOException, InterruptedException {
         final Path work = directory.toRealPath();
         pipe(work.resolve("old.ini"));
 
         final CliRun run = bounded(work, "migrate", "old.ini");
 
-        assertThat(run.status()).isEqualTo(3);
-        assertThat(run.err()).contains("XINI7108", "not a regular file");
+        assertThat(run.status()).isEqualTo(2);
+        assertThat(run.err()).contains("XINI7107", "a regular file");
     }
 
     @Test

@@ -53,6 +53,7 @@ class ExternDeclarationsTest {
 
     @Test
     @DisplayName("collections are copied and variables are found by their exact name")
+    @SuppressWarnings("removal")
     void copiesCollections() {
         final Set<String> changing = new HashSet<>(Set.of("f"));
         final Set<String> rejected = new HashSet<>(Set.of("g"));
@@ -77,6 +78,7 @@ class ExternDeclarationsTest {
 
     @Test
     @DisplayName("null and a repeated variable are refused")
+    @SuppressWarnings("removal")
     void refusesInvalidArguments() {
         assertThatNullPointerException().isThrownBy(
                 () -> ExternDeclarations.create(null, Set.of(), null, null, List.of()));
@@ -98,6 +100,7 @@ class ExternDeclarationsTest {
 
     @Test
     @DisplayName("equal declarations are equal and the text names no variable")
+    @SuppressWarnings("removal")
     void comparesByContent() {
         final ExternDeclarations first = ExternDeclarations.create(Set.of("f", "g"), Set.of(), span(1), span(2),
                 List.of(variable("SECRET_NAME", 3)));

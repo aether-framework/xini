@@ -20,7 +20,6 @@ package de.splatgames.aether.xini.cli;
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.Severity;
-import de.splatgames.aether.nodes.diagnostic.code.DiagnosticCode;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.diagnostic.render.ColorMode;
 import de.splatgames.aether.nodes.diagnostic.render.HumanRenderer;
@@ -30,7 +29,6 @@ import de.splatgames.aether.nodes.driver.DriverCodes;
 import de.splatgames.aether.nodes.driver.DriverResult;
 import de.splatgames.aether.nodes.driver.DriverInvocation;
 import de.splatgames.aether.nodes.driver.DriverMain;
-import de.splatgames.aether.nodes.driver.ExitCode;
 import de.splatgames.aether.nodes.driver.cli.ArgumentFileExpander;
 import de.splatgames.aether.nodes.driver.cli.ExpandedArguments;
 import de.splatgames.aether.nodes.driver.cli.ParseOutcome;
@@ -43,7 +41,9 @@ import de.splatgames.aether.xini.cli.internal.FormatCommand;
 import de.splatgames.aether.xini.cli.internal.MigrateCommand;
 import de.splatgames.aether.xini.cli.internal.InputGuard;
 import de.splatgames.aether.xini.cli.internal.ExportComputed;
+import de.splatgames.aether.xini.cli.internal.ExitStatus;
 import de.splatgames.aether.xini.cli.internal.OutputCollisions;
+import de.splatgames.aether.xini.cli.internal.ScanStatuses;
 import de.splatgames.aether.xini.cli.internal.Usage;
 import de.splatgames.aether.xini.cli.internal.XiniDriver;
 import org.jetbrains.annotations.Blocking;
@@ -103,14 +103,27 @@ import java.util.Objects;
  * </ul>
  *
  * <h2>Exit status</h2>
- * {@code 0} when nothing failed; {@code 1} when an error was reported, or a warning under {@code --werror};
+ * Every command shares one table of statuses.
+ * {@code 0} when nothing failed; {@code 1} for the command's findings: an error, or a warning under
+ * {@code --werror}, for {@code check} and {@code export}, a file that would change for {@code format --check}, a
+ * refusal for {@code migrate};
  * {@code 2} for a usage error: an unknown first argument ({@code XINI7100}), no argument ({@code XINI7101}),
  * {@code explain} or {@code --explain} without exactly one code ({@code XINI7102}; {@code explain --help} prints
  * its usage and ends with {@code 0}), {@code check} or {@code export} without input, an export collision
  * ({@code XINI7110}, {@code XINI7112}), an
- * unknown driver option, or an unknown code given to {@code explain}; {@code 3} for unreadable input; {@code 4} for an
- * internal error; {@code 130} for cancellation. {@code explain} ends with {@code 1} when a known code has no
+ * unknown driver option, an unknown code given to {@code explain}, or an operand a command does not take: standard
+ * input ({@code -}), a file outside the working directory in {@code check}, {@code export} and {@code format}, or
+ * one that is not a regular file, such as a named pipe; {@code 3} for an input that is missing or cannot be read
+ * and for a file that cannot be written, which wins over {@code 2} when a run finds both among its operands;
+ * {@code 4} for an internal error, reported in one line without the message of the failure;
+ * {@code 5} for a file that has errors and does not load in {@code format} or {@code migrate};
+ * {@code 130} for cancellation. {@code explain} ends with {@code 1} when a known code has no
  * explanation text and its summary is printed instead.
+ *
+ * <p>A run is cancelled by interrupting the thread that calls {@link #run(List, Appendable, Appendable, Path)},
+ * which {@code format} and {@code migrate} honour, and {@code check} and {@code export} of the process are cancelled
+ * when the process is asked to shut down. No command installs a signal handler: a process interrupted from a
+ * terminal is ended by the Java runtime, which makes its status {@code 130} as well.
  *
  * <h2>Secrets</h2>
  * A unit that is not valid UTF-8 is reported through the facade alone, before the driver runs, because the driver would
@@ -164,36 +177,55 @@ public final class XiniMain {
     @Blocking
     public static void main(@NotNull final String @NotNull [] args) {
         final List<String> arguments = List.of(args);
-        final List<String> driverArguments = driverArguments(arguments);
-        if (driverArguments != null) {
-            final boolean export = isExport(arguments);
-            final Path working = Path.of("").toAbsolutePath();
-            if (export && refused(driverArguments, working, System.err)) {
-                System.err.flush();
-                System.exit(ExitCode.USAGE.code());
-                return;
-            }
-            final InputGuard.Guarded guarded = guard(export, driverArguments, working, System.err);
-            if (export && collides(guarded, working, System.err)) {
-                System.err.flush();
-                System.exit(ExitCode.USAGE.code());
-                return;
-            }
-            if (guarded.reported() || missingInput(export, guarded, working) || wantsHelp(guarded)) {
-                final int status = drive(export, guarded, System.out, System.err, working);
-                System.out.flush();
-                System.err.flush();
-                System.exit(status);
-                return;
-            }
-            DriverMain.exit(export ? XiniDriver.createExport() : XiniDriver.create(),
-                    driverArguments.toArray(String[]::new));
+        final Path working = Path.of("").toAbsolutePath();
+        Integer status;
+        try {
+            status = beforeDriver(arguments, System.out, System.err, working);
+        } catch (final RuntimeException | Error failure) {
+            status = internalError(arguments, failure, System.err);
+        }
+        if (status == null) {
+            DriverMain.exit(isExport(arguments) ? XiniDriver.createExport() : XiniDriver.create(),
+                    Objects.requireNonNull(driverArguments(arguments), "driver arguments").toArray(String[]::new));
             return;
         }
-        final int status = dispatch(arguments, System.out, System.err, Path.of("").toAbsolutePath());
         System.out.flush();
         System.err.flush();
         System.exit(status);
+    }
+
+    /**
+     * Answers a command line of the process, unless the driver's process entry point has to run it.
+     *
+     * @param arguments command-line arguments
+     * @param out the standard output
+     * @param err the standard error
+     * @param working absolute working directory
+     * @return the exit status, or {@code null} when the driver's process entry point runs the command line
+     * @throws UncheckedIOException if a destination rejects the text
+     */
+    @Nullable
+    @Blocking
+    private static Integer beforeDriver(@NotNull final List<String> arguments,
+                                        @NotNull final Appendable out,
+                                        @NotNull final Appendable err,
+                                        @NotNull final Path working) {
+        final List<String> driverArguments = driverArguments(arguments);
+        if (driverArguments == null) {
+            return dispatch(arguments, out, err, working);
+        }
+        final boolean export = isExport(arguments);
+        if (export && refused(driverArguments, working, err)) {
+            return ExitStatus.USAGE.code();
+        }
+        final InputGuard.Guarded guarded = guard(export, driverArguments, working, err);
+        if (standardInput(export, guarded, working, err) || export && collides(guarded, working, err)) {
+            return ExitStatus.USAGE.code();
+        }
+        if (guarded.reported() || missingInput(export, guarded, working) || wantsHelp(guarded)) {
+            return drive(export, guarded, out, err, working);
+        }
+        return null;
     }
 
     /**
@@ -222,6 +254,8 @@ public final class XiniMain {
      * @return exit status between {@code 0} and {@code 130}
      * @throws NullPointerException if an argument or an element of {@code args} is {@code null}
      * @throws UncheckedIOException if a dispatcher message cannot be written to {@code out} or {@code err}
+     * @throws VirtualMachineError if the virtual machine fails other than by a stack overflow; every other failure
+     *                             that no command expects is reported in one line and returned as status {@code 4}
      */
     @Blocking
     public static int run(@NotNull final List<String> args,
@@ -232,20 +266,96 @@ public final class XiniMain {
         Objects.requireNonNull(out, "out");
         Objects.requireNonNull(err, "err");
         Objects.requireNonNull(workingDirectory, "workingDirectory");
-        final List<String> driverArguments = driverArguments(arguments);
-        if (driverArguments == null) {
-            return dispatch(arguments, out, err, workingDirectory.toAbsolutePath());
+        try {
+            final List<String> driverArguments = driverArguments(arguments);
+            if (driverArguments == null) {
+                return dispatch(arguments, out, err, workingDirectory.toAbsolutePath());
+            }
+            final boolean export = isExport(arguments);
+            final Path working = workingDirectory.toAbsolutePath();
+            if (export && refused(driverArguments, working, err)) {
+                return ExitStatus.USAGE.code();
+            }
+            final InputGuard.Guarded guarded = guard(export, driverArguments, working, err);
+            if (standardInput(export, guarded, working, err) || export && collides(guarded, working, err)) {
+                return ExitStatus.USAGE.code();
+            }
+            return drive(export, guarded, out, err, workingDirectory);
+        } catch (final UncheckedIOException failure) {
+            throw failure;
+        } catch (final RuntimeException | Error failure) {
+            return internalError(arguments, failure, err);
         }
-        final boolean export = isExport(arguments);
-        final Path working = workingDirectory.toAbsolutePath();
-        if (export && refused(driverArguments, working, err)) {
-            return ExitCode.USAGE.code();
+    }
+
+    /**
+     * Reports a failure that no command expects and returns the status of an internal error.
+     *
+     * <p>The report is one line: the code of the driver's internal error, the command, the type of the failure and
+     * the place it was thrown at. The message of the failure is left out, because it can quote the text of a file,
+     * and with it a secret; so is the stack trace. A virtual-machine error other than a stack overflow is thrown
+     * again, as nothing can be said about a run after it.
+     *
+     * @param arguments command-line arguments
+     * @param failure the failure
+     * @param err destination of the report
+     * @return {@code 4}
+     * @throws VirtualMachineError if {@code failure} is one and no stack overflow
+     */
+    private static int internalError(@NotNull final List<String> arguments,
+                                     @NotNull final Throwable failure,
+                                     @NotNull final Appendable err) {
+        if (failure instanceof final VirtualMachineError fatal && !(failure instanceof StackOverflowError)) {
+            throw fatal;
         }
-        final InputGuard.Guarded guarded = guard(export, driverArguments, working, err);
-        if (export && collides(guarded, working, err)) {
-            return ExitCode.USAGE.code();
+        final String command = arguments.isEmpty() ? "xini" : shown(arguments.getFirst());
+        final StackTraceElement[] trace = failure.getStackTrace();
+        final String place = trace.length == 0 ? "at an unknown place"
+                : "at " + trace[0].getClassName() + "." + trace[0].getMethodName()
+                        + (trace[0].getLineNumber() > 0 ? ":" + trace[0].getLineNumber() : "");
+        try {
+            err.append("internal error[").append(DriverCodes.INTERNAL_DRIVER_ERROR.id()).append("]: `")
+                    .append(command).append("` failed with ").append(failure.getClass().getName()).append(' ')
+                    .append(place).append("; this is a defect of XINI, please report it\n");
+        } catch (final IOException | RuntimeException _) {
+            // The status still tells what happened when the report cannot be written.
         }
-        return drive(export, guarded, out, err, workingDirectory);
+        return ExitStatus.INTERNAL_ERROR.code();
+    }
+
+    /**
+     * Reports the operand {@code -}, which stands for standard input and which no command reads.
+     *
+     * <p>The driver would report it as an input that does not exist. A file that really has this name is left to the
+     * driver.
+     *
+     * @param export whether the command is {@code export}
+     * @param guarded the guarded arguments
+     * @param working the absolute working directory
+     * @param err destination of the report
+     * @return {@code true} when the operand was reported and the run must not start
+     * @throws UncheckedIOException if the destination rejects the text
+     */
+    @Blocking
+    private static boolean standardInput(final boolean export,
+                                         @NotNull final InputGuard.Guarded guarded,
+                                         @NotNull final Path working,
+                                         @NotNull final Appendable err) {
+        if (wantsHelp(guarded)) {
+            return false;
+        }
+        final ParsedOptions options = options(export, guarded, working);
+        if (options == null || !options.operands().contains("-") || !Files.notExists(working.resolve("-"))) {
+            return false;
+        }
+        try {
+            report(Diagnostic.builder(XiniCliCodes.MISSING_OPERAND, XiniCliCodes.MISSING_OPERAND.message(
+                    Arg.code("command", export ? "export" : "check"),
+                    Arg.text("what", "a file or directory; standard input (`-`) is not read"))).build(), err);
+        } catch (final IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
+        return true;
     }
 
     /**
@@ -362,7 +472,7 @@ public final class XiniMain {
                              @NotNull final Appendable err,
                              @NotNull final Path workingDirectory) {
         if (guarded.arguments() == null) {
-            return ExitCode.COMPILATION_FAILED.code();
+            return ExitStatus.FINDINGS.code();
         }
         final CompilerDriver driver = export ? XiniDriver.createExport() : XiniDriver.create();
         final Path working = workingDirectory.toAbsolutePath();
@@ -373,36 +483,37 @@ public final class XiniMain {
                 .stdout(help ? captured : out)
                 .stderr(err)
                 .build());
-        ExitCode driven = result.exitCode();
+        ExitStatus driven = ExitStatus.of(result.exitCode());
         if (help) {
             named(export, captured, out);
         }
-        if (driven == ExitCode.USAGE && onlyMissingInputs(result)
+        if (driven == ExitStatus.USAGE && missingAmongScanErrors(result)
                 && missingInput(export, guarded, working)) {
-            driven = ExitCode.ENVIRONMENT;
+            driven = ExitStatus.UNREADABLE;
         }
-        return guarded.reported() ? ExitCode.COMPILATION_FAILED.worst(driven).code() : driven.code();
+        return guarded.reported() ? ExitStatus.FINDINGS.worst(driven).code() : driven.code();
     }
 
     /**
-     * Reports whether every error of a driver run is about an input that does not exist, so no other usage error is
-     * among them.
+     * Reports whether a driver run found an input that does not exist and no error other than those of the scan of
+     * its operands, so no error of the command line itself is among them.
+     *
+     * <p>An operand the command does not take, such as a file outside the working directory, may stand beside the
+     * missing one: the missing input decides, as in {@code format}.
      *
      * @param result the driver's result
-     * @return whether there is such an error and no other one
+     * @return whether an input is missing and every error is one of the scan
      */
-    private static boolean onlyMissingInputs(@NotNull final DriverResult result) {
+    private static boolean missingAmongScanErrors(@NotNull final DriverResult result) {
         final List<Diagnostic> errors = result.diagnostics().stream()
                 .filter(diagnostic -> diagnostic.severity() == Severity.ERROR)
                 .toList();
-        return !errors.isEmpty() && errors.stream().allMatch(diagnostic -> {
-            final DiagnosticCode code = diagnostic.code();
-            return code != null && DriverCodes.INPUT_NOT_FOUND.id().equals(code.id());
-        });
+        return errors.stream().anyMatch(ScanStatuses::isMissing) && errors.stream().allMatch(ScanStatuses::isOfScan);
     }
 
     /**
-     * Writes the driver's help with the command in its usage line, which the driver cannot know.
+     * Writes the driver's help with the command in its usage line, which the driver cannot know, followed by the
+     * exit statuses of the command.
      *
      * @param export whether the command is {@code export}
      * @param help the driver's help
@@ -415,6 +526,8 @@ public final class XiniMain {
         try {
             out.append(help.toString().replaceFirst("\\AUsage: xini ",
                     "Usage: xini " + (export ? "export" : "check") + " "));
+            out.append(help.isEmpty() || help.charAt(help.length() - 1) == '\n' ? "" : "\n")
+                    .append(Usage.driverStatusText());
         } catch (final IOException exception) {
             throw new UncheckedIOException(exception);
         }
@@ -448,9 +561,6 @@ public final class XiniMain {
                                         @NotNull final Path working) {
         final ParsedOptions options = options(export, guarded, working);
         if (options == null) {
-            return false;
-        }
-        if (options.operands().contains("-")) {
             return false;
         }
         for (final String operand : options.operands()) {
@@ -563,13 +673,13 @@ public final class XiniMain {
             if (arguments.isEmpty()) {
                 report(Diagnostic.builder(XiniCliCodes.NO_COMMAND, XiniCliCodes.NO_COMMAND.message()).build(), err);
                 err.append(Usage.text());
-                return 2;
+                return ExitStatus.USAGE.code();
             }
             final String command = arguments.getFirst();
             switch (command) {
                 case "--help", "-h", "help" -> {
                     out.append(Usage.text());
-                    return 0;
+                    return ExitStatus.SUCCESS.code();
                 }
                 case "format" -> {
                     return FormatCommand.run(arguments.subList(1, arguments.size()), out, err, working);
@@ -579,26 +689,26 @@ public final class XiniMain {
                 }
                 case "--version" -> {
                     out.append("xini ").append(Xini.version()).append('\n');
-                    return 0;
+                    return ExitStatus.SUCCESS.code();
                 }
                 case "explain", EXPLAIN_OPTION -> {
                     if (arguments.size() == 2 && isHelp(arguments.get(1))) {
                         out.append(Usage.explainText());
-                        return 0;
+                        return ExitStatus.SUCCESS.code();
                     }
                     report(Diagnostic.builder(XiniCliCodes.EXPLAIN_ARITY, XiniCliCodes.EXPLAIN_ARITY.message(
                             Arg.number("count", arguments.size() - 1))).build(), err);
-                    return 2;
+                    return ExitStatus.USAGE.code();
                 }
                 default -> {
                     if (command.startsWith(EXPLAIN_PREFIX)) {
                         report(Diagnostic.builder(XiniCliCodes.EXPLAIN_ARITY, XiniCliCodes.EXPLAIN_ARITY.message(
                                 Arg.number("count", arguments.size()))).build(), err);
-                        return 2;
+                        return ExitStatus.USAGE.code();
                     }
                     report(Diagnostic.builder(XiniCliCodes.UNKNOWN_COMMAND, XiniCliCodes.UNKNOWN_COMMAND.message(
                             Arg.code("command", shown(command)))).build(), err);
-                    return 2;
+                    return ExitStatus.USAGE.code();
                 }
             }
         } catch (final IOException exception) {

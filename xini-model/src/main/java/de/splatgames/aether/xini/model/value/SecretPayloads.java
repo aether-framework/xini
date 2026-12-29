@@ -32,8 +32,7 @@ import java.util.Objects;
  * codec's {@code XiniNode.revealedValue()}, the typed call of a secret function, the arguments of a host function it
  * granted to scripts, the saved file, the document, an export that reveals secrets and the isolation wire. Those paths
  * live in other modules than the value, and a module may not import another module's {@code internal} package; this
- * type is the one seam between them. It is public because the class path offers nothing narrower, carries
- * {@link ApiStatus.Internal} so it is no part of the API, and is not named by any public signature of the library.
+ * type was the one seam between them; {@link SecretValues} has taken its place.
  *
  * <p>Nothing checks the caller. Class-path code can always reach internals, by this type or by reflection with
  * {@code setAccessible}, so the rule is API hygiene and not a sandbox against host Java code.
@@ -43,8 +42,10 @@ import java.util.Objects;
  *
  * @author Erik Pförtner
  * @since 0.1.0
+ * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
  */
 @ApiStatus.Internal
+@Deprecated(since = "0.2.0", forRemoval = true)
 public final class SecretPayloads {
 
     /**
@@ -64,7 +65,7 @@ public final class SecretPayloads {
     @NotNull
     public static XiniValue reveal(@NotNull final XiniValue.Secret secret) {
         Objects.requireNonNull(secret, "secret");
-        return secret.reveal();
+        return SecretValues.reveal(secret);
     }
 
     /**
@@ -78,7 +79,7 @@ public final class SecretPayloads {
     @Nullable
     @Contract("null -> null; !null -> !null")
     public static XiniValue unmask(@Nullable final XiniValue value) {
-        return value instanceof final XiniValue.Secret secret ? secret.reveal() : value;
+        return SecretValues.unmask(value);
     }
 
     /**
@@ -95,7 +96,7 @@ public final class SecretPayloads {
     public static XiniConversion.Outcome convert(@NotNull final XiniValue value, @NotNull final XiniType requested) {
         Objects.requireNonNull(value, "value");
         Objects.requireNonNull(requested, "requested");
-        return XiniConversion.internal(value, requested, false);
+        return SecretValues.convert(value, requested);
     }
 
     /**
@@ -111,6 +112,6 @@ public final class SecretPayloads {
                                                         @NotNull final XiniType requested) {
         Objects.requireNonNull(value, "value");
         Objects.requireNonNull(requested, "requested");
-        return XiniConversion.internal(value, requested, true);
+        return SecretValues.convertLenient(value, requested);
     }
 }

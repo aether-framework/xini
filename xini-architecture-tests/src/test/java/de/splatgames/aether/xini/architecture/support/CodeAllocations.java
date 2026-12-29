@@ -342,7 +342,7 @@ public final class CodeAllocations {
                 allocation("format.diagnostic.XiniFormatCodes", "format",
                         range(7_000, 7_008, "formatter")),
                 allocation("cli.diagnostic.XiniCliCodes", "cli",
-                        range(7_100, 7_112, "command line"), range(7_150, 7_153, "command line")),
+                        range(7_100, 7_112, "command line"), range(7_150, 7_154, "command line")),
                 allocation("lsp.diagnostic.XiniLspCodes", "lsp",
                         range(7_200, 7_206, "language server")));
     }

@@ -50,7 +50,18 @@ import java.util.List;
 public record ConditionalBranchView(@NotNull SyntaxNode syntax) implements AstView {
 
     /**
+     * Describes ordinary section nodes, as the package-private type of {@link SectionView} does for the file view.
+     *
+     * <p>Duplicated: {@code SectionView.SECTION_TYPE} has the same kind and factory. A change to one is made to both.
+     */
+    @NotNull
+    private static final ViewType<SectionView> SECTION_TYPE = ViewType.of(XiniKind.SECTION.kind(), SectionView::new);
+
+    /**
      * Classifies conditional branch positions.
+     *
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+     * {@code default} branch.
      *
      * @author Erik Pförtner
      * @since 0.1.0
@@ -197,7 +208,7 @@ public record ConditionalBranchView(@NotNull SyntaxNode syntax) implements AstVi
     @NotNull
     @Contract(value = "-> new", pure = true)
     public @Unmodifiable List<SectionView> sections() {
-        return this.children(SectionView.NAMED_TYPE);
+        return this.children(ConditionalBranchView.SECTION_TYPE);
     }
 
     /**

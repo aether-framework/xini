@@ -130,9 +130,8 @@ public final class FeatureTable {
      * @return the test table; the same instance on every call
      */
     @NotNull
-    @ApiStatus.Internal
     @Contract(pure = true)
-    public static FeatureTable conformance() {
+    static FeatureTable conformance() {
         return CONFORMANCE;
     }
 

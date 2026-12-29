@@ -33,7 +33,7 @@ import de.splatgames.aether.xini.model.XiniOrigin;
 import de.splatgames.aether.xini.model.XiniResolvedSnapshot;
 import de.splatgames.aether.xini.model.entry.ResolvedEntry;
 import de.splatgames.aether.xini.model.path.XiniPath;
-import de.splatgames.aether.xini.model.secret.SecretSummaries;
+import de.splatgames.aether.xini.model.secret.SecretReports;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -506,7 +506,7 @@ public final class PublishedState {
      * @return whether the load declares, or may declare, something secret
      */
     public boolean writesSecret() {
-        return SecretSummaries.writtenSecret(
+        return SecretReports.writtenSecret(
                 this.evaluator.get(XiniModelQueries.SOURCE_GRAPH, this.snapshot.load()),
                 DiagnosticList.of(List.of()), Cancellation.NONE);
     }

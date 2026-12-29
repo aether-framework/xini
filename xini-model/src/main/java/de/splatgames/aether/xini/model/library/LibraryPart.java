@@ -29,6 +29,9 @@ import java.util.Objects;
  * identity of a part is the id of the module and the path of the part, such as {@code xini:clock/time} and
  * {@code xini:prelude/collections/list}. Immutable and thread-safe.
  *
+ * <p>Experimental: the modules of XINI share this type, which is why it is public. It is not meant for applications
+ * and may change in a minor release.
+ *
  * @param resource identity of the part, with the scheme {@code xini}
  * @param module id of the module the part belongs to, such as {@code prelude}
  * @param text the text as written, with lines that end in U+000A; offsets into it count UTF-16 code units
@@ -36,7 +39,7 @@ import java.util.Objects;
  * @since 0.2.0
  * @see LibraryTexts
  */
-@ApiStatus.Internal
+@ApiStatus.Experimental
 public record LibraryPart(@NotNull ResourceId resource, @NotNull String module, @NotNull String text) {
 
     /**

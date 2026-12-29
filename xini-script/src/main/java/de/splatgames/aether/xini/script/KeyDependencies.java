@@ -106,9 +106,11 @@ public final class KeyDependencies {
      * @return an immutable copy
      * @throws NullPointerException if an argument is {@code null}
      * @throws IllegalArgumentException if the number of definitions differs from the number of nodes in {@code edges}
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @NotNull
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     public static KeyDependencies create(@NotNull final List<KeyDefinition> definitions,
                                          @NotNull final BitSet values, @NotNull final int[][] edges,
                                          @NotNull final BitSet cyclic) {

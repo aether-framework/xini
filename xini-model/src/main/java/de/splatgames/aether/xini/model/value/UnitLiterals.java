@@ -355,8 +355,18 @@ public final class UnitLiterals {
     /**
      * Prints a count in the units of a literal it was written as.
      *
-     * <p>The units of the literal are filled from the largest down. When a literal of these units is not available, or
-     * its units cannot spell the count exactly, the result is that of {@link #print(BigInteger)}.
+     * <p>The units of the literal are filled from the largest down: {@code 1minute30sec} written for 2,400 ticks of 20
+     * a second prints as {@code 2minute}. When they cannot spell the count with whole amounts, the result is one amount
+     * in the largest of them in which the amount is readable: the count is zero, or the amount is at least one in
+     * magnitude and a finite decimal with at most three fraction digits, or with no more than the literal's amounts
+     * had, when they had more. An amount below one in magnitude is readable only when the literal had such an amount:
+     * {@code 0.5kg} written for 250 grams prints as {@code 0.25kg}, {@code 1kg} written for them as {@code 250g}. A
+     * unit whose amount is zero is left out, and zero is one amount in the smallest unit of the literal.
+     * {@code 1.5kg} written for 2,500 grams prints as {@code 2.5kg} and {@code 10MB} written
+     * for 2,500,000 bytes as {@code 2.5MB}. When no unit of the literal gives a readable amount, or the text is no
+     * literal of these units, the result is that of {@link #print(BigInteger)}: one gram written as {@code 1kg} prints
+     * as {@code 1g}, not as {@code 0.001kg}. The amounts carry no separators and no trailing zeros. The represented
+     * type's range is not checked.
      *
      * @param count the exact base-unit count
      * @param written the literal the count was written as, or {@code null} when unknown
@@ -366,11 +376,9 @@ public final class UnitLiterals {
      * @since 0.2.0
      */
     @NotNull
-    String printLike(@NotNull final BigInteger count, @Nullable final String written) {
+    public String printLike(@NotNull final BigInteger count, @Nullable final String written) {
         Objects.requireNonNull(count, "count");
-        final List<String> units = UnitTable.writtenUnits(written);
-        final String inUnits = units.isEmpty() ? null : this.table.printIn(count, units);
-        return inUnits != null ? inUnits : this.print(count);
+        return this.table.printLike(count, UnitTable.writtenUnits(written), UnitTable.amountStyle(written));
     }
 
     /**
@@ -616,6 +624,9 @@ public final class UnitLiterals {
 
     /**
      * Names every terminal result of unit-literal evaluation.
+     *
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+     * {@code default} branch.
      *
      * @author Erik Pförtner
      * @since 0.1.0

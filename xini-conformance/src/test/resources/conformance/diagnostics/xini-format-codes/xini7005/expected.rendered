@@ -1,2 +1,3 @@
-exit 1
+exit 5
+input.xini:1:2: error[XINI0003]: `#xini` must be on the first line of the file, or on the second after a `#!` line
 input.xini:1:1: warning[XINI7005]: formatting would move a `#xini` line into the marker position; the file was left unchanged

@@ -17,7 +17,6 @@
 
 package de.splatgames.aether.xini.cli.internal;
 
-import de.splatgames.aether.nodes.driver.ExitCode;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -52,7 +51,7 @@ class FileFormatterTest {
                 Thread.currentThread().interrupt();
                 return false;
             });
-            assertThat(outcome.status()).isEqualTo(ExitCode.CANCELLED);
+            assertThat(outcome.status()).isEqualTo(ExitStatus.CANCELLED);
             assertThat(outcome.report()).isEmpty();
         } finally {
             Thread.interrupted();
@@ -66,7 +65,7 @@ class FileFormatterTest {
         assumeTrue(Files.exists(zero), "needs /dev/zero");
         final FileFormatter.Outcome outcome = assertTimeoutPreemptively(Duration.ofSeconds(60),
                 () -> FileFormatter.format(zero, Path.of("/"), false, () -> false));
-        assertThat(outcome.status()).isEqualTo(ExitCode.COMPILATION_FAILED);
+        assertThat(outcome.status()).isEqualTo(ExitStatus.INPUT_ERRORS);
     }
 
     @Test
@@ -85,10 +84,27 @@ class FileFormatterTest {
                         }
                         Thread.currentThread().interrupt();
                     });
-            assertThat(status).isEqualTo(ExitCode.CANCELLED.code());
+            assertThat(status).isEqualTo(ExitStatus.CANCELLED.code());
             assertThat(err.toString()).isEmpty();
             assertThat(Files.readString(directory.resolve("a.xini"))).isEqualTo("#xini 1\nk = 1\n");
             assertThat(Thread.currentThread().isInterrupted()).isFalse();
+        } finally {
+            Thread.interrupted();
+        }
+    }
+
+    @Test
+    @DisplayName("an interrupt after a missing file keeps status 3, which ranks above cancellation")
+    void interruptKeepsAWorseStatus(@TempDir @NotNull final Path directory) throws IOException {
+        Files.writeString(directory.resolve("a.xini"), "#xini 1\nk   =    1\n");
+        Files.writeString(directory.resolve("b.xini"), "#xini 1\nk   =    2\n");
+        final StringBuilder err = new StringBuilder();
+        try {
+            final int status = FormatCommand.formatAll(List.of(directory.resolve("missing.xini"),
+                    directory.resolve("a.xini"), directory.resolve("b.xini")), directory, false, err,
+                    () -> Thread.currentThread().interrupt());
+            assertThat(status).as(err.toString()).isEqualTo(3);
+            assertThat(Files.readString(directory.resolve("b.xini"))).isEqualTo("#xini 1\nk   =    2\n");
         } finally {
             Thread.interrupted();
         }
@@ -111,7 +127,7 @@ class FileFormatterTest {
     }
 
     @Test
-    @DisplayName("an operand outside the working directory is refused by the scan with status 3")
+    @DisplayName("an operand outside the working directory is refused by the scan with status 2, as check does")
     void operandOutsideWorkingDirectoryIsRefused(@TempDir @NotNull final Path directory,
                                                  @TempDir @NotNull final Path elsewhere) throws IOException {
         final Path file = elsewhere.resolve("o.xini");
@@ -119,7 +135,7 @@ class FileFormatterTest {
         final StringBuilder err = new StringBuilder();
         final int status = FormatCommand.formatAll(List.of(file), directory, false, err, () -> { });
         assertThat(err.toString()).contains("AN0824");
-        assertThat(status).isEqualTo(ExitCode.ENVIRONMENT.code());
+        assertThat(status).isEqualTo(ExitStatus.USAGE.code());
         assertThat(Files.readString(file)).isEqualTo("#xini 1\nk   =    1\n");
     }
 }

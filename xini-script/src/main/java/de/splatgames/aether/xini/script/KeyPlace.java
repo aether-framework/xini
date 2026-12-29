@@ -39,7 +39,7 @@ import java.util.Objects;
  * @since 0.2.0
  * @see XiniScriptQueries#KEY_CHOICES
  */
-@ApiStatus.Internal
+@ApiStatus.Experimental
 public record KeyPlace(@NotNull FileKey file, @Nullable ResourceId module, @NotNull XiniPath section,
                        @Nullable XiniPath own, @NotNull Use use) {
 
@@ -58,9 +58,13 @@ public record KeyPlace(@NotNull FileKey file, @Nullable ResourceId module, @NotN
     /**
      * Says what a script does with the key it names.
      *
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+     * {@code default} branch.
+     *
      * @author Erik Pförtner
      * @since 0.2.0
      */
+    @ApiStatus.Experimental
     public enum Use {
         /**
          * It reads or calls the key.

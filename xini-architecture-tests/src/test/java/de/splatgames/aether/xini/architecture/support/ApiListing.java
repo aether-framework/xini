@@ -48,6 +48,8 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * Renders a deterministic text listing of a compiled module's accessible API.
@@ -88,7 +90,12 @@ public final class ApiListing {
     }
 
     /**
-     * Renders the accessible non-internal API of one module.
+     * Renders the accessible API of one module.
+     *
+     * <p>A type marked {@code ApiStatus.Internal} outside a package named {@code internal} is listed as
+     * {@code internal}, and a package with that mark as one {@code internal package} line that stands for every type
+     * in it, marked or not, so that such a mark is seen in review; a type in a package named {@code internal} is not
+     * listed.
      *
      * @param surface scanned API surface
      * @param module module artifact id
@@ -104,14 +111,26 @@ public final class ApiListing {
                 .append(" as compiled: one block per type, members indented. Generated, never edited.\n")
                 .append("# A difference is an API change. Review it, then run: ")
                 .append(regenerationCommand()).append('\n');
+        final Set<String> internalPackages = new TreeSet<>();
         for (final ApiSurface.ApiClass apiClass : surface.classes()) {
-            if (!module.equals(apiClass.module()) || apiClass.stability() == ApiSurface.Stability.INTERNAL) {
+            if (!module.equals(apiClass.module())) {
+                continue;
+            }
+            if (apiClass.internalMark() == ApiSurface.InternalMark.PACKAGE) {
+                internalPackages.add(packageName(apiClass.binaryName()));
+                continue;
+            }
+            if (apiClass.stability() == ApiSurface.Stability.INTERNAL
+                    && apiClass.internalMark() != ApiSurface.InternalMark.TYPE) {
                 continue;
             }
             result.append('\n').append(renderType(apiClass)).append('\n');
             for (final String member : renderMembers(apiClass)) {
                 result.append("    ").append(member).append('\n');
             }
+        }
+        for (final String packageName : internalPackages) {
+            result.append("\ninternal package ").append(packageName).append('\n');
         }
         return result.toString();
     }
@@ -140,7 +159,11 @@ public final class ApiListing {
         final int flags = model.flags().flagsMask();
         final String packageName = packageName(apiClass.binaryName());
         final StringBuilder line = new StringBuilder();
-        line.append(apiClass.stability() == ApiSurface.Stability.STABLE ? "stable" : "experimental")
+        line.append(switch (apiClass.stability()) {
+            case STABLE -> "stable";
+            case EXPERIMENTAL -> "experimental";
+            case INTERNAL -> "internal";
+        })
                 .append(' ').append(access(apiClass.accessFlags()));
         if (kind == TypeKind.CLASS && has(apiClass.accessFlags(), ClassFile.ACC_STATIC)) {
             line.append(" static");
@@ -207,7 +230,7 @@ public final class ApiListing {
         final List<String> result = new ArrayList<>();
         for (final FieldModel field : model.fields()) {
             if (has(field.flags().flagsMask(), ClassFile.ACC_ENUM)) {
-                result.add("constant " + field.fieldName().stringValue());
+                result.add("constant " + field.fieldName().stringValue() + renderMarks(field));
             }
         }
         final RecordAttribute record = model.findAttribute(Attributes.record()).orElse(null);

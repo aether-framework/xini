@@ -48,7 +48,7 @@ import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.type.XiniValueKind;
 import de.splatgames.aether.xini.model.value.Conformance;
 import de.splatgames.aether.xini.model.value.LiteralClassifier;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniConversion;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.runtime.ScriptFailure;
@@ -242,7 +242,7 @@ public final class FunctionCalls {
      */
     @NotNull
     private static XiniValue exactReal(@NotNull final XiniValue value, @NotNull final XiniType target) {
-        if (SecretPayloads.convert(value, target) instanceof XiniConversion.Converted(final Object carrier)
+        if (SecretValues.convert(value, target) instanceof XiniConversion.Converted(final Object carrier)
                 && carrier instanceof final Number number) {
             return new XiniValue.Real(number.doubleValue(), target, false, null);
         }
@@ -469,7 +469,7 @@ public final class FunctionCalls {
             }
             final Ran ran = this.run(state, arguments);
             final XiniValue value = Objects.requireNonNull(ran.value(), "value");
-            final XiniValue revealed = SecretPayloads.unmask(value);
+            final XiniValue revealed = SecretValues.unmask(value);
             if (record != null) {
                 return this.registered(state, record, resultType, revealed);
             }
@@ -733,7 +733,7 @@ public final class FunctionCalls {
                 }
                 if (argument instanceof final XiniValue.Secret secret) {
                     // the executor needs the real value; no message ever shows it
-                    argument = SecretPayloads.reveal(secret);
+                    argument = SecretValues.reveal(secret);
                 }
                 final TypeTable.StructType struct = argument instanceof Record && !(argument instanceof XiniValue)
                         && state.quantityRecords().find(argument.getClass()) == null

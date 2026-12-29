@@ -38,8 +38,11 @@ import java.util.Objects;
  * {@code format} reports {@link #NOT_FORMATTED} to {@link #WRITE_FAILED}; {@code export} reports
  * {@link #OUTPUT_COLLISION}, {@link #INPUT_IN_OUTPUT} and, for {@code --computed source} with {@code --format json},
  * {@link #BAD_OPTION_VALUE} before its driver starts; {@code migrate} reports {@link #BAD_OPTION_VALUE} and
- * {@link #ALREADY_XINI} to {@link #MIGRATION_MISMATCH}. A file named in a message is shown relative to the working
+ * {@link #ALREADY_XINI} to {@link #TARGET_IS_INPUT}. A file named in a message is shown relative to the working
  * directory, with control and format characters replaced.
+ *
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+ * {@code default} branch.
  *
  * <h2>Thread safety</h2>
  * Enum constants and declaration metadata are immutable and thread-safe.
@@ -169,7 +172,16 @@ public enum XiniCliCodes implements CodeDeclaration {
      */
     MIGRATION_MISMATCH(CodeSpec.of("XINI7153", Severity.BUG,
             "the migrated text has a different model",
-            "the migrated text differs from {file} at {path}; nothing was written"));
+            "the migrated text differs from {file} at {path}; nothing was written")),
+
+    /**
+     * Reports a migration target that is the input itself, directly or through a link; nothing is written.
+     *
+     * @since 0.2.0
+     */
+    TARGET_IS_INPUT(CodeSpec.of("XINI7154", Severity.ERROR,
+            "the migration target is the input",
+            "{file} is the file that is being migrated; nothing was written"));
 
     /**
      * Immutable declaration metadata.

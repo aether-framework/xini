@@ -41,7 +41,7 @@ import java.util.concurrent.locks.ReentrantLock;
  * processes. An entry exists only while a thread holds or awaits its lock.
  *
  * @author Erik Pförtner
- * @since 0.1.2
+ * @since 0.2.0
  */
 @ApiStatus.Internal
 public final class TargetLocks {
@@ -143,7 +143,7 @@ public final class TargetLocks {
      *
      * @param targets locked files
      * @author Erik Pförtner
-     * @since 0.1.2
+     * @since 0.2.0
      */
     public record Held(@NotNull List<Path> targets) implements AutoCloseable {
 
@@ -164,7 +164,7 @@ public final class TargetLocks {
      * One lock and the number of threads that hold or await it.
      *
      * @author Erik Pförtner
-     * @since 0.1.2
+     * @since 0.2.0
      */
     private static final class Entry {
 

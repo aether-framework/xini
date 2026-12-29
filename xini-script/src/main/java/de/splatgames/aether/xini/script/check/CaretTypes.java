@@ -52,7 +52,7 @@ import java.util.Objects;
  * @author Erik Pförtner
  * @since 0.2.0
  */
-@ApiStatus.Internal
+@ApiStatus.Experimental
 public record CaretTypes(@Nullable CheckType receiver, @Nullable XiniPath section, boolean changeable,
                          @Nullable CheckType expected, @NotNull @Unmodifiable List<Local> locals,
                          @Nullable Call call, boolean mutating) {
@@ -83,6 +83,7 @@ public record CaretTypes(@Nullable CheckType receiver, @Nullable XiniPath sectio
      * @author Erik Pförtner
      * @since 0.2.0
      */
+    @ApiStatus.Experimental
     public record Local(@NotNull String name, @NotNull CheckType type, boolean parameter, boolean assignable) {
 
         /**
@@ -105,6 +106,7 @@ public record CaretTypes(@Nullable CheckType receiver, @Nullable XiniPath sectio
      * @author Erik Pförtner
      * @since 0.2.0
      */
+    @ApiStatus.Experimental
     public record Call(@NotNull Callee callee, int argument) {
 
         /**
@@ -124,6 +126,7 @@ public record CaretTypes(@Nullable CheckType receiver, @Nullable XiniPath sectio
      * @author Erik Pförtner
      * @since 0.2.0
      */
+    @ApiStatus.Experimental
     public sealed interface Callee {
 
         /**
@@ -133,6 +136,7 @@ public record CaretTypes(@Nullable CheckType receiver, @Nullable XiniPath sectio
          * @author Erik Pförtner
          * @since 0.2.0
          */
+        @ApiStatus.Experimental
         record Item(@NotNull XiniSymbol.Item item) implements Callee {
         }
 
@@ -144,6 +148,7 @@ public record CaretTypes(@Nullable CheckType receiver, @Nullable XiniPath sectio
          * @author Erik Pförtner
          * @since 0.2.0
          */
+        @ApiStatus.Experimental
         record Method(@NotNull XiniSymbol.Item owner, @NotNull String name) implements Callee {
         }
 
@@ -156,6 +161,7 @@ public record CaretTypes(@Nullable CheckType receiver, @Nullable XiniPath sectio
          * @author Erik Pförtner
          * @since 0.2.0
          */
+        @ApiStatus.Experimental
         record Builtin(@NotNull BuiltinSignature signature, @NotNull @Unmodifiable Map<String, CheckType> types)
                 implements Callee {
 
@@ -178,6 +184,7 @@ public record CaretTypes(@Nullable CheckType receiver, @Nullable XiniPath sectio
          * @author Erik Pförtner
          * @since 0.2.0
          */
+        @ApiStatus.Experimental
         record Capability(@NotNull CapabilityFunction function) implements Callee {
         }
 
@@ -189,6 +196,7 @@ public record CaretTypes(@Nullable CheckType receiver, @Nullable XiniPath sectio
          * @author Erik Pförtner
          * @since 0.2.0
          */
+        @ApiStatus.Experimental
         record Key(@NotNull ConfigurationTarget.Key key, @NotNull CheckType type) implements Callee {
         }
 
@@ -200,6 +208,7 @@ public record CaretTypes(@Nullable CheckType receiver, @Nullable XiniPath sectio
          * @author Erik Pförtner
          * @since 0.2.0
          */
+        @ApiStatus.Experimental
         record Variant(@NotNull XiniSymbol.Item owner, @NotNull String name) implements Callee {
         }
 
@@ -211,6 +220,7 @@ public record CaretTypes(@Nullable CheckType receiver, @Nullable XiniPath sectio
          * @author Erik Pförtner
          * @since 0.2.0
          */
+        @ApiStatus.Experimental
         record Constructor(@NotNull String name, @NotNull CheckType type) implements Callee {
         }
 
@@ -222,6 +232,7 @@ public record CaretTypes(@Nullable CheckType receiver, @Nullable XiniPath sectio
          * @author Erik Pförtner
          * @since 0.2.0
          */
+        @ApiStatus.Experimental
         record Value(@NotNull String name, @NotNull CheckType type) implements Callee {
         }
     }

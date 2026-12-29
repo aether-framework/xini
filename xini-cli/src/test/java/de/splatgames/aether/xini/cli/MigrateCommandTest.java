@@ -126,7 +126,7 @@ class MigrateCommandTest {
         Files.writeString(directory.resolve("app.ini"), "[server\nk = v\n");
         final CliRun run = CliRun.run(directory, "migrate", "--profile", "windows", "app.ini");
         assertAll(
-                () -> assertThat(run.status()).isEqualTo(1),
+                () -> assertThat(run.status()).isEqualTo(5),
                 () -> assertThat(run.err()).startsWith("app.ini:1:").contains("error[XINI0020]")
                         .endsWith("error[XINI7151]: `app.ini` does not load at INI level under profile `windows`;"
                                 + " nothing was written\n"),

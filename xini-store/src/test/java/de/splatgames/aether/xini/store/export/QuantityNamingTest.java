@@ -18,9 +18,12 @@ package de.splatgames.aether.xini.store.export;
 
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.xini.model.XiniResolvedSnapshot;
+import de.splatgames.aether.xini.model.entry.ResolvedEntry;
 import de.splatgames.aether.xini.model.header.ScriptCeiling;
+import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.type.XiniUnit;
+import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.store.internal.TypeSpelling;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
@@ -29,6 +32,7 @@ import org.junit.jupiter.api.Test;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -68,7 +72,7 @@ class QuantityNamingTest {
                 () -> assertThat(result.text()).isEqualTo("#xini 1\n\nunit Ticks: long { t = 1, sec = 20 }\n"
                         + "unit Ticks2: long { t = 1, sec = 10 }\n\na: Ticks = 3sec\nb: Ticks2 = 3sec\n"),
                 () -> assertThat(ExportFixtures.export(snapshot, XiniExport.json().withIndent(0)).text())
-                        .isEqualTo("{\"a\":60,\"b\":30}\n"));
+                        .isEqualTo("{\"a\":{\"value\":3,\"unit\":\"sec\"},\"b\":{\"value\":3,\"unit\":\"sec\"}}\n"));
     }
 
     @Test
@@ -102,8 +106,19 @@ class QuantityNamingTest {
                 "unit Ticks: long { t = 1, sec = 10t }\nb: Ticks = 3sec\n");
         final XiniResolvedSnapshot reloaded = ExportFixtures.load(
                 ExportFixtures.export(snapshot, XiniExport.flatXini()).text());
-        assertThat(ExportFixtures.export(reloaded, XiniExport.json().withIndent(0)).text())
-                .isEqualTo("{\"a\":60,\"b\":30}\n");
+        assertAll(
+                () -> assertThat(count(reloaded, "a")).isEqualTo(60L),
+                () -> assertThat(count(reloaded, "b")).isEqualTo(30L),
+                () -> assertThat(ExportFixtures.export(reloaded, XiniExport.json().withIndent(0)).text())
+                        .isEqualTo("{\"a\":{\"value\":3,\"unit\":\"sec\"},\"b\":{\"value\":3,\"unit\":\"sec\"}}\n"));
+    }
+
+    /**
+     * Reads the base-unit count of a quantity key.
+     */
+    private static long count(@NotNull final XiniResolvedSnapshot snapshot, @NotNull final String key) {
+        final ResolvedEntry entry = Objects.requireNonNull(snapshot.find(XiniPath.of(key)), key);
+        return ((XiniValue.Quantity) Objects.requireNonNull(entry.value(), key)).value().count();
     }
 
     @Test

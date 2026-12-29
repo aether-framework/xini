@@ -55,7 +55,7 @@ TL-hub	tooling	-	0	tooling/tooling.topic	hub	Tooling	DOC6	done	7f598ce66	0	150	-
 TL-format	tooling	-	10	tooling/format-xini-files.topic	howto	Format XINI files	DOC6	done	1f584fd7e	200	900	-	region:formatXini;region:formatOptions;type:format.XiniFormatter;case:tooling/format	-
 TL-cli	tooling	-	20	tooling/use-the-command-line-tool.topic	howto	Check and convert files on the command line	DOC6	done	1f584fd7e	200	900	-	region:xiniCliRun;type:cli.XiniMain;case:migrate;case:export	-
 TL-maven	tooling	-	30	tooling/use-xini-in-a-maven-build.topic	howto	Use XINI in a Maven build	DOC6	done	1feb13f63	200	900	-	file:xini-bom/pom.xml;file:xini/pom.xml	-
-TL-lsp	tooling	-	40	tooling/connect-an-editor-to-the-language-server.topic	howto	Connect an editor to the language server	DOC6	done	1f584fd7e	200	900	-	region:xiniServerBuilder;region:xiniLanguageFeatures;type:lsp.XiniServer;case:tooling/outline	-
+TL-lsp	tooling	-	40	tooling/connect-an-editor-to-the-language-server.topic	howto	Connect an editor to the language server	DOC6	done	1f584fd7e	200	900	-	type:lsp.XiniServer;case:tooling/outline	-
 TL-vscode	tooling	-	50	tooling/edit-xini-in-vs-code.topic	howto	Edit XINI files in VS Code	DOC6	done	1feb13f63	200	900	-	file:editors/vscode/README.md	TL-lsp
 TL-intellij	tooling	-	60	tooling/edit-xini-in-intellij.topic	howto	Edit XINI files in IntelliJ IDEA	DOC6	done	1feb13f63	200	900	-	file:editors/intellij/README.md	TL-lsp
 RF-hub	reference	-	0	reference/reference.topic	hub	Reference	DOC6	done	037caa7da	0	150	-	-	-
@@ -73,4 +73,5 @@ RF-cli	reference	-	110	reference/command-line-options.topic	reference	Command-li
 RF-limits	reference	-	120	reference/limits-and-defaults.topic	reference	Limits and defaults	DOC6	done	14bf64f10	-	-	-	type:load.XiniLimits;type:model.load.LoadLimits;type:isolation.IsolationSettings	CF10-diagnostics-limits-groups
 RF-profiles	reference	-	130	reference/loader-profile-differences.topic	reference	Loader profile differences	DOC6	done	7f598ce66	-	-	-	case:profile-matrix;case:profile-windows;case:profile-configparser	CF12-windows-profile-freeze
 RF-stability	reference	-	140	reference/stability-levels.topic	reference	Stability levels and reserved syntax	DOC6	done	037caa7da	-	-	-	file:xini-architecture-tests/src/test/resources/api/experimental.txt;file:xini-architecture-tests/src/test/resources/api/sealed-types.txt;file:xini-architecture-tests/src/test/resources/api/enums.txt;file:xini-architecture-tests/src/test/java/de/splatgames/aether/xini/architecture/ExperimentalApiTest.java;case:ini-1/inert;case:core/reserved/xini.diagnostics.corpus;case:header/catalogue/reserved.diagnostics.corpus;case:include/reserved-scheme;codes:XiniDirectiveCodes;codes:XiniSyntaxCodes	-
+RF-upgrade	reference	-	145	reference/upgrade-from-0-1-to-0-2.topic	reference	Upgrade from 0.1 to 0.2	DOC6	done	-	-	-	-	file:CHANGELOG.md	-
 RF-glossary	reference	-	150	reference/glossary.topic	reference	Glossary	DOC0	generated	-	-	-	-	file:docs/cfg/glossary.xml	-

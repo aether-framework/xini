@@ -19,7 +19,7 @@ import de.splatgames.aether.xini.exception.XiniScriptFailedException;
 import de.splatgames.aether.xini.exception.XiniTypeException;
 import de.splatgames.aether.xini.load.XiniSource;
 import de.splatgames.aether.xini.model.header.ScriptMode;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.read.XiniResult;
 import org.jetbrains.annotations.NotNull;
@@ -62,7 +62,7 @@ final class ComputedSecretTest {
                 () -> assertThat(config.tryGet("s.n", Integer.class).valueOrThrow()).isEqualTo(42),
                 () -> assertThat(value).isInstanceOf(XiniValue.Secret.class),
                 () -> assertThat(value.toString()).doesNotContain("hunter2"),
-                () -> assertThat(SecretPayloads.reveal((XiniValue.Secret) value)).isEqualTo(XiniValue.of("hunter2")),
+                () -> assertThat(SecretValues.reveal((XiniValue.Secret) value)).isEqualTo(XiniValue.of("hunter2")),
                 () -> assertThat(config.getValue("s.n")).isInstanceOf(XiniValue.Secret.class));
     }
 

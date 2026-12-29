@@ -80,10 +80,6 @@
         </dependency>
         <dependency>
             <groupId>de.splatgames.aether.xini</groupId>
-            <artifactId>xini-lsp</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>de.splatgames.aether.xini</groupId>
             <artifactId>xini-cli</artifactId>
         </dependency>
         <dependency>

@@ -18,7 +18,7 @@ package de.splatgames.aether.xini.syntax.parse;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.Severity;
 import de.splatgames.aether.nodes.source.Span;
-import de.splatgames.aether.xini.syntax.lifecycle.FeatureTable;
+import de.splatgames.aether.xini.syntax.lifecycle.ConformanceTables;
 import de.splatgames.aether.xini.syntax.lifecycle.XiniFeatureStage;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -204,7 +204,7 @@ final class FeatureLinesTest {
     @Nullable
     private static Diagnostic check(@NotNull final XiniFeatureStage written, @NotNull final String name,
                                     @NotNull final String line, final int major, final int minor) {
-        return FeatureLines.check(FeatureTable.conformance(), written, name, line, major, minor, SPAN);
+        return FeatureLines.check(ConformanceTables.conformance(), written, name, line, major, minor, SPAN);
     }
 
     /**

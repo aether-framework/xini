@@ -51,11 +51,14 @@ import java.util.Set;
  *
  * <p>The methods report no error and accept the tree of a broken file.
  *
+ * <p>Experimental: the modules of XINI share this type, which is why it is public. It is not meant for applications
+ * and may change in a minor release.
+ *
  * @author Erik Pförtner
  * @since 0.2.0
  * @see LibraryDoc
  */
-@ApiStatus.Internal
+@ApiStatus.Experimental
 public final class FileDocs {
 
     /**
@@ -309,7 +312,7 @@ public final class FileDocs {
      * @author Erik Pförtner
      * @since 0.2.0
      */
-    @ApiStatus.Internal
+    @ApiStatus.Experimental
     public record Comment(@NotNull LibraryDoc doc, @NotNull @Unmodifiable List<Line> lines,
                           @NotNull @Unmodifiable List<LibraryDoc.Tag> tags, @Nullable SyntaxToken target) {
 
@@ -335,7 +338,7 @@ public final class FileDocs {
      * @author Erik Pförtner
      * @since 0.2.0
      */
-    @ApiStatus.Internal
+    @ApiStatus.Experimental
     public record Line(@NotNull String text, int start, boolean code) {
 
         /**

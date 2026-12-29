@@ -36,6 +36,9 @@ import java.util.Objects;
  * carried by the payload. Framework transport failures are reported by the isolation executor with their framework code
  * in a note rather than as the primary code.
  *
+ * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+ * {@code default} branch.
+ *
  * <h2>Thread safety</h2>
  * Enum constants and declaration metadata are immutable and thread-safe.
  *

@@ -360,6 +360,9 @@ public final class IncludeEdgeInfo {
     /**
      * Classifies how an include request affected the graph.
      *
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+     * {@code default} branch.
+     *
      * @author Erik Pförtner
      * @since 0.1.0
      */
@@ -385,6 +388,9 @@ public final class IncludeEdgeInfo {
 
     /**
      * Classifies the reason a failed include edge was rejected.
+     *
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+     * {@code default} branch.
      *
      * @author Erik Pförtner
      * @since 0.1.0
@@ -476,7 +482,6 @@ public final class IncludeEdgeInfo {
          * @throws NullPointerException if {@code written} is {@code null}
          * @since 0.2.0
          */
-        @ApiStatus.Internal
         @Contract(pure = true)
         public static boolean isPrefixed(@NotNull final String written) {
             return PrefixedRequest.classify(written, Set.of()) != null;
@@ -490,7 +495,6 @@ public final class IncludeEdgeInfo {
          * @throws NullPointerException if {@code written} is {@code null}
          * @since 0.2.0
          */
-        @ApiStatus.Internal
         @Nullable
         @Contract(pure = true)
         public static Failure ofPrefixed(@NotNull final String written) {

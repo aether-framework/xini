@@ -28,6 +28,7 @@ import org.jetbrains.annotations.NotNull;
 
 import org.jetbrains.annotations.Nullable;
 import java.lang.invoke.MethodHandles;
+import java.util.Objects;
 
 /**
  * Gives the implementation access to the results of loads and the files in memory where the public API shows none.
@@ -57,10 +58,24 @@ public final class LoadResults {
     /**
      * Accepts the implementation of the public package.
      *
+     * <p>Only an implementation from the package of {@link XiniLoadResult} is accepted, and only once. XiniLoadResult
+     * registers it while it is initialized; an implementation from another package is refused and changes nothing, so
+     * it can neither replace the implementation nor keep XiniLoadResult from initializing.
+     *
+     * <p>The check tells packages apart by name, which is all the class path offers: a class that another jar declares
+     * in the same package passes it. It keeps a mistaken caller out and is no defence against code that shares the
+     * class path.
+     *
      * @param implementation implementation inside the public package
+     * @throws NullPointerException if {@code implementation} is {@code null}
+     * @throws IllegalArgumentException if {@code implementation} lies in another package
      * @throws IllegalStateException if an implementation is registered already
      */
-    public static void register(@NotNull final Calls implementation) {
+    public static synchronized void register(@NotNull final Calls implementation) {
+        if (!Objects.requireNonNull(implementation, "implementation").getClass().getPackageName()
+                .equals(XiniLoadResult.class.getPackageName())) {
+            throw new IllegalArgumentException("only XiniLoadResult registers this access");
+        }
         if (LoadResults.calls != null) {
             throw new IllegalStateException("access is registered already");
         }
@@ -71,6 +86,8 @@ public final class LoadResults {
      * Returns the registered implementation, after initializing the public package if necessary.
      *
      * @return registered implementation
+     * @throws IllegalStateException if the public type has registered no implementation, which happens only while
+     *         its own initialization is still running on this thread
      */
     @NotNull
     private static Calls calls() {
@@ -83,7 +100,11 @@ public final class LoadResults {
         } catch (final IllegalAccessException exception) {
             throw new AssertionError(exception);
         }
-        return LoadResults.calls;
+        final Calls initialized = LoadResults.calls;
+        if (initialized == null) {
+            throw new IllegalStateException("XiniLoadResult registered no access; it is still initializing");
+        }
+        return initialized;
     }
 
     /**

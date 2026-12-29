@@ -20,7 +20,7 @@ import de.splatgames.aether.xini.model.entry.ResolvedEntry;
 import de.splatgames.aether.xini.model.XiniResolvedSnapshot;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.type.XiniType;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniConversion;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.syntax.XiniLevel;
@@ -138,7 +138,7 @@ public final class SnapshotReads {
                     : EntryRead.absent(entry, false, false);
         }
         final XiniValue protectedValue = entry.isSecret() ? XiniValue.secret(stored) : stored;
-        final XiniValue revealed = SecretPayloads.unmask(protectedValue);
+        final XiniValue revealed = SecretValues.unmask(protectedValue);
         return revealed instanceof XiniValue.Script ? EntryRead.computed(entry, protectedValue, false, iniLevel)
                 : EntryRead.value(entry, protectedValue, false, iniLevel);
     }
@@ -174,11 +174,11 @@ public final class SnapshotReads {
         if (value == null) {
             return StringRead.absent(section);
         }
-        final XiniValue unmasked = SecretPayloads.unmask(value);
+        final XiniValue unmasked = SecretValues.unmask(value);
         if (unmasked instanceof XiniValue.Script) {
             return StringRead.computed();
         }
-        final XiniConversion.Outcome converted = SecretPayloads.convert(unmasked, XiniType.STRING);
+        final XiniConversion.Outcome converted = SecretValues.convert(unmasked, XiniType.STRING);
         if (converted instanceof final XiniConversion.Converted success) {
             return StringRead.value((String) success.value());
         }

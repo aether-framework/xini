@@ -18,7 +18,7 @@ package de.splatgames.aether.xini.internal.state;
 
 import de.splatgames.aether.xini.model.XiniResolvedSnapshot;
 import de.splatgames.aether.xini.model.path.XiniPath;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.store.ChangeLog;
 import de.splatgames.aether.xini.store.PendingChange;
@@ -182,7 +182,7 @@ public final class LiveLayer {
         for (final Map.Entry<XiniPath, XiniValue> change : Objects.requireNonNull(values, "values").entrySet()) {
             final XiniPath path = Objects.requireNonNull(change.getKey(), "changed key");
             final XiniValue value = Objects.requireNonNull(change.getValue(), "changed value");
-            if (path.isRoot() || SecretPayloads.unmask(value) instanceof XiniValue.Script) {
+            if (path.isRoot() || SecretValues.unmask(value) instanceof XiniValue.Script) {
                 throw new IllegalArgumentException("a live change names a key and holds data");
             }
             changes.put(path, new Overlay(value, snapshot.find(path) == null));

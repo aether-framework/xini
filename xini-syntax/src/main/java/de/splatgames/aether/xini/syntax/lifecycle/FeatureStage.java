@@ -15,6 +15,7 @@
  */
 package de.splatgames.aether.xini.syntax.lifecycle;
 
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
 import java.lang.annotation.Documented;
@@ -33,6 +34,7 @@ import java.lang.annotation.Target;
  * @author Erik Pförtner
  * @since 0.2.0
  */
+@ApiStatus.Experimental
 @Documented
 @Retention(RetentionPolicy.CLASS)
 @Target({ElementType.TYPE, ElementType.METHOD, ElementType.CONSTRUCTOR, ElementType.FIELD})
@@ -74,11 +76,13 @@ public @interface FeatureStage {
     /**
      * The stages that carry a mark. Stable needs none.
      *
-     * <p>Stages may be added in later versions. A {@code switch} over a stage keeps a {@code default} branch.
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+     * {@code default} branch.
      *
      * @author Erik Pförtner
      * @since 0.2.0
      */
+    @ApiStatus.Experimental
     enum Stage {
         /**
          * The feature is experimental: try it, do not depend on it.

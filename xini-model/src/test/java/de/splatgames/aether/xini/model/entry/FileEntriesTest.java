@@ -56,6 +56,7 @@ class FileEntriesTest {
 
     @Test
     @DisplayName("section lists participate in file-entry equality and constructor validation")
+    @SuppressWarnings("removal")
     void sectionListsAreStructuralAndValidated() {
         final ModelLoads.Load load = ModelLoads.load("app.xini", "[a]\nk = 1\n");
         final FileEntries read = load.evaluator().get(XiniModelQueries.FILE_ENTRIES,
@@ -122,6 +123,7 @@ class FileEntriesTest {
 
     @Test
     @DisplayName("inactive ordinals and conditional bits are validated independently")
+    @SuppressWarnings("removal")
     void activityMetadataIsValidated() {
         final ModelLoads.Load load = ModelLoads.load("app.xini", """
                 #xini 1
@@ -192,6 +194,7 @@ class FileEntriesTest {
 
     @Test
     @DisplayName("symbol references are looked up only for declarations belonging to the result")
+    @SuppressWarnings("removal")
     void symbolReferenceLookup() {
         final ModelLoads.Load load = ModelLoads.load("app.xini", "#xini 1\n#define PORT 8080\nport = ${PORT}\n");
         final FileEntries entries = load.evaluator().get(XiniModelQueries.FILE_ENTRIES,
@@ -217,6 +220,7 @@ class FileEntriesTest {
 
     @Test
     @DisplayName("symbol-reference classification participates in structural equality")
+    @SuppressWarnings("removal")
     void equalityIncludesSymbolReferences() {
         final ModelLoads.Load load = ModelLoads.load("app.xini", "#xini 1\n#define PORT 8080\nport = ${PORT}\n");
         final FileEntries entries = load.evaluator().get(XiniModelQueries.FILE_ENTRIES,
@@ -232,6 +236,7 @@ class FileEntriesTest {
 
     @Test
     @DisplayName("deferred unit elements are retained without becoming file declarations")
+    @SuppressWarnings("removal")
     void deferredUnitElementsAreIndexed() {
         final ModelLoads.Load load = ModelLoads.load("app.xini", "#xini 1\nplain = [1]\nwaves = [20t]\nlast = 1\n");
         final FileKey file = new FileKey(load.key(), load.key().root());

@@ -35,7 +35,7 @@ import java.util.Objects;
  * @since 0.2.0
  * @see XiniScriptQueries#KEY_CHOICES
  */
-@ApiStatus.Internal
+@ApiStatus.Experimental
 public record KeyChoice(@NotNull String name, @Nullable ConfigurationTarget.Key key, boolean section) {
 
     /**

@@ -75,10 +75,23 @@ public record SectionView(@NotNull SyntaxNode syntax) implements AstView {
 
     /**
      * Describes ordinary section nodes for file accessors.
+     *
+     * <p>Duplicated: {@link de.splatgames.aether.xini.syntax.view.condition.ConditionalBranchView} keeps its own
+     * {@code SECTION_TYPE} with the same kind and factory, since it lies in another package. A change to one is made
+     * to both.
+     */
+    @NotNull
+    static final ViewType<SectionView> SECTION_TYPE = ViewType.of(XiniKind.SECTION.kind(), SectionView::new);
+
+    /**
+     * Describes ordinary section nodes for file accessors.
+     *
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     @NotNull
-    public static final ViewType<SectionView> NAMED_TYPE = ViewType.of(XiniKind.SECTION.kind(), SectionView::new);
+    public static final ViewType<SectionView> NAMED_TYPE = SECTION_TYPE;
 
     /**
      * Validates that the wrapped node is one of the two section forms.

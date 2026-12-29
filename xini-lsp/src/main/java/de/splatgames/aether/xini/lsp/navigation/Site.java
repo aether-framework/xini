@@ -797,6 +797,9 @@ sealed interface Site permits Site.KeyName, Site.KeyValue, Site.SectionName, Sit
     /**
      * Where a symbol comes from at the place that reads it.
      *
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+     * {@code default} branch.
+     *
      * @author Erik Pförtner
      * @since 0.2.0
      */
@@ -851,6 +854,9 @@ sealed interface Site permits Site.KeyName, Site.KeyValue, Site.SectionName, Sit
     /**
      * A directive whose words have an answer.
      *
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+     * {@code default} branch.
+     *
      * @author Erik Pförtner
      * @since 0.2.0
      */
@@ -891,6 +897,9 @@ sealed interface Site permits Site.KeyName, Site.KeyValue, Site.SectionName, Sit
 
     /**
      * What a word {@code override} stands in front of.
+     *
+     * <p>Constants may be added in later minor versions. A {@code switch} over the constants keeps a
+     * {@code default} branch.
      *
      * @author Erik Pförtner
      * @since 0.2.0
