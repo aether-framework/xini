@@ -51,6 +51,10 @@ import java.util.stream.IntStream;
  * it. A line that begins inside a text block holds nothing but the literal, its indentation included, so its places go
  * back to the start of the line.
  *
+ * <p>When the masked literals are known, a place inside one moves to where its value begins, so no report names a
+ * line inside a secret, and a span that touches one keeps only its start, so no end column or end line tells how far
+ * the secret reaches.
+ *
  * @author Erik Pförtner
  * @since 0.2.0
  */
@@ -99,6 +103,9 @@ final class HiddenPlaces {
      * Returns a diagnostic whose places say nothing about the length of a literal. A suggested edit that touches such a
      * place is left out.
      *
+     * <p>{@link MaskShift#of} rebuilds a diagnostic with moved spans the same way; a change to the parts of a
+     * diagnostic belongs in both.
+     *
      * @param source diagnostic of a masked load
      * @return the diagnostic with every place moved
      * @throws NullPointerException if {@code source} is {@code null}
@@ -129,7 +136,7 @@ final class HiddenPlaces {
         }
         source.tags().forEach(builder::tag);
         builder.payload(source.payload());
-        return builder.build().withSeverity(source.severity());
+        return builder.build().withSeverity(source.severity()).withCreationSite(source.creationSite());
     }
 
     /**
@@ -144,7 +151,8 @@ final class HiddenPlaces {
     }
 
     /**
-     * Moves one span. A span that starts on a literal keeps its start and can only lose its length, never turn round.
+     * Moves one span. A span that starts on a literal keeps its start and can only lose its length, never turn round;
+     * a span that touches a known masked literal loses its length.
      *
      * @param span span
      * @return the span at its hidden place
@@ -152,17 +160,48 @@ final class HiddenPlaces {
     @NotNull
     private Span moved(@NotNull final Span span) {
         final int start = shown(span.unit(), span.start());
+        final List<Span> known = this.literals == null ? List.of() : this.literals.getOrDefault(span.unit(), List.of());
+        for (final Span literal : known) {
+            if (span.start() < literal.end() && span.end() > literal.start()) {
+                return Span.of(span.unit(), start, start);
+            }
+        }
         return Span.of(span.unit(), start, Math.max(start, shown(span.unit(), span.end())));
     }
 
     /**
      * Returns where an offset of a unit is shown.
      *
+     * <p>An offset inside a known literal is shown where the value of that literal begins.
+     *
+     * @param unit unit
+     * @param offset offset in it
+     * @return the offset itself when no known literal stands in front of it on its line or around it
+     */
+    private int shown(@NotNull final SourceId unit, final int offset) {
+        if (this.literals != null) {
+            for (final Span literal : this.literals.getOrDefault(unit, List.of())) {
+                if (literal.start() < offset && offset < literal.end()) {
+                    final String text = this.sources.unit(unit).text().asString();
+                    int value = literal.start();
+                    while (value < literal.end() && (text.charAt(value) == ' ' || text.charAt(value) == '\t')) {
+                        value++;
+                    }
+                    return value < offset ? this.behind(unit, value) : this.behind(unit, offset);
+                }
+            }
+        }
+        return this.behind(unit, offset);
+    }
+
+    /**
+     * Returns where an offset of a unit is shown that lies inside no known literal.
+     *
      * @param unit unit
      * @param offset offset in it
      * @return the offset itself when no known literal stands in front of it on its line
      */
-    private int shown(@NotNull final SourceId unit, final int offset) {
+    private int behind(@NotNull final SourceId unit, final int offset) {
         final SourceText text = this.sources.unit(unit).text();
         final int start = text.lines().lineStart(text.lines().lineOf(offset));
         if (this.literals != null && this.literals.getOrDefault(unit, List.of()).stream()

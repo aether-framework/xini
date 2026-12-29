@@ -47,6 +47,8 @@ import java.util.Objects;
  * @param block plain rendered block without a trailing line feed
  * @param sourceLine terminator-free source line the annotated rendering prints, or {@code null} when the plan prints
  *                   no source excerpt
+ * @param hostShown {@code shown} with its spans in the coordinates of {@code hostSources}: a masked render map moves
+ *                  what stands behind a placeholder; the same diagnostic when nothing is masked
  * @param hostSources source lineage a renderer of the host may see: the masked render map of a plan that renders
  *                    source lines, or {@code null} when the plan renders without them and the real map must not
  *                    leave the facade
@@ -68,6 +70,7 @@ public record ShownDiagnostic(@NotNull Diagnostic source,
                               @Nullable String help,
                               @NotNull String block,
                               @Nullable String sourceLine,
+                              @NotNull Diagnostic hostShown,
                               @Nullable SourceMap hostSources,
                               @Nullable String note) {
 
@@ -86,6 +89,7 @@ public record ShownDiagnostic(@NotNull Diagnostic source,
         Objects.requireNonNull(severity, "severity");
         Objects.requireNonNull(message, "message");
         Objects.requireNonNull(block, "block");
+        Objects.requireNonNull(hostShown, "hostShown");
         if ((file == null) != (resource == null)) {
             throw new IllegalArgumentException("file and resource must both be present or both be absent");
         }

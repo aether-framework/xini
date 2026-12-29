@@ -24,6 +24,7 @@ import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniDirectiveCodes;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -31,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Verifies where a place of a masked load is shown.
@@ -93,5 +95,32 @@ final class HiddenPlacesTest {
         final Diagnostic shown = new HiddenPlaces(sources, Map.of(unit, List.of(literal))).of(report);
 
         assertThat(shown.labels().getFirst().span()).isEqualTo(Span.of(unit, start, start));
+    }
+
+    /**
+     * A place inside a known literal over several lines moves to where its value begins, a span over it keeps only its
+     * start, and the creation site of the report survives.
+     */
+    @Test
+    @DisplayName("a place inside a secret over several lines stands at its value start, a span over it loses its end")
+    void placeInsideAMultiLineLiteral() {
+        final String text = "[a]\nsecret db = {\n  z = 1,\n  y = 2\n}\nk = 1\n";
+        final SourceMap sources = SourceMap.create();
+        final SourceId unit = sources.addRoot(SourceText.of("a.xini", text)).id();
+        final int value = text.indexOf('{');
+        final Span literal = Span.of(unit, value - 1, text.indexOf('}') + 1);
+        final HiddenPlaces places = new HiddenPlaces(sources, Map.of(unit, List.of(literal)));
+        final Diagnostic inside = Diagnostic.error(Span.of(unit, text.indexOf('y'), text.indexOf('y') + 1), "here")
+                .toBuilder().code(XiniDirectiveCodes.MISPLACED_DIRECTIVE).build().withCreationSite("site");
+        final Diagnostic over = Diagnostic.error(Span.of(unit, 4, text.indexOf("k =")), "here").toBuilder()
+                .code(XiniDirectiveCodes.MISPLACED_DIRECTIVE).build();
+
+        final Diagnostic shownInside = places.of(inside);
+        final Diagnostic shownOver = places.of(over);
+
+        assertAll(
+                () -> assertThat(shownInside.labels().getFirst().span()).isEqualTo(Span.of(unit, 16, 16)),
+                () -> assertThat(shownInside.creationSite()).isEqualTo("site"),
+                () -> assertThat(shownOver.labels().getFirst().span()).isEqualTo(Span.of(unit, 4, 4)));
     }
 }

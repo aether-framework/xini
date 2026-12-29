@@ -238,7 +238,7 @@ class DiagnosticSpanTest {
     private static ShownDiagnostic copy(@NotNull final ShownDiagnostic base, final int endLine, final int endColumn) {
         return new ShownDiagnostic(base.source(), base.shown(), base.code(), base.severity(), base.message(),
                 base.file(), base.resource(), base.line(), base.column(), endLine, endColumn, base.help(),
-                base.block(), base.sourceLine(), base.hostSources(), base.note());
+                base.block(), base.sourceLine(), base.hostShown(), base.hostSources(), base.note());
     }
 
     /**

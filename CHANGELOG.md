@@ -583,6 +583,14 @@ change what is marked experimental; each such change is listed here with the ste
   the feature is still preview or experimental and once it is withdrawn or removed, and a newer line always does. The
   lint `stable-feature` sets the level of the warning on the command line (`-A`, `-W`, `-D`, `-F`) and in a query
   evaluator's diagnostic policy; `XiniLoader.Builder.lint` takes only the lints of the documentation check.
+- The source lines of a diagnostic show every secret value as the fixed placeholder `***`, whatever its length or
+  its characters, in every rendering of the library and the command line. A secret replaced character by character
+  showed its length. A report on a secret names the line and column where its value begins, and its end is its start,
+  also in JSON and SARIF. A secret over several lines is shown as one placeholder on its first line; the lines behind
+  it keep the numbers of the file, so their numbers still show how many lines it spans, and nothing else does. The
+  language server shows the file as it is.
+- `XiniQuantity.count()` is documented as a count in the base unit of the type, which for a quantity type of the
+  standard library can change in a minor release; `text()` and `toUnit` are the stable view.
 - A missing input ends every command with status 3, where `check` and `export` ended with 2. A directory without a file
   to format ends `format` with status 2, as it already ended `check`.
 - A quantity or size is shown in the unit it was written or created with while that unit divides the count:
