@@ -55,9 +55,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * tracing is enabled, so the server does not log configuration text.
  *
  * <h2>Entry point</h2>
- * The server is started as a process, {@code java -jar xini-lsp-<version>-all.jar}, and {@link #main(String[])} is the
- * main class of that jar; its options are the supported way to start the server. Every other member is internal to the
- * server and may change in any release.
+ * The server is started as a process, {@code java -jar xini-lsp-<version>-all.jar [--stdio|--socket=PORT]};
+ * {@code XiniServer} is the main class of that jar, and {@link #main(String[])} documents its options. The start
+ * command and the standard Language Server Protocol are stable, the custom {@code xini/...} methods are experimental
+ * until XINI 1.0, and every other member of {@code XiniServer} is internal to the server and may change in any
+ * release.
  *
  * <p>Each builder is fresh and thread-confined. A built server can run only once; create another builder for another
  * session.

@@ -27,7 +27,8 @@
             </tr>
             <tr id="internal">
                 <td>Internal</td>
-                <td>A package with an <code>internal</code> segment, marked <code>@ApiStatus.Internal</code></td>
+                <td>A package with an <code>internal</code> segment, marked <code>@ApiStatus.Internal</code>; any other
+                    package marked <code>@ApiStatus.Internal</code>; or a type or member that carries the mark itself</td>
                 <td>Everything, without notice.</td>
             </tr>
         </table>
@@ -91,9 +92,10 @@
             </tr>
             <tr id="module-xini-lsp">
                 <td><code>xini-lsp</code></td>
-                <td>None: the module is a server, not a library</td>
-                <td>The start command and the main classes <code>XiniServer</code> and <code>LibraryExport</code>; every
-                    other type is internal, its code enum included</td>
+                <td>The start command, the standard Language Server Protocol and the codes <code>XINI7200</code> to
+                    <code>XINI7299</code></td>
+                <td>The custom <code>xini/...</code> methods until XINI 1.0 and the main classes <code>XiniServer</code>
+                    and <code>LibraryExport</code>, while every other Java type is internal</td>
             </tr>
         </table>
         <p>The experimental members of stable facade types cover audits, script hosts, write policies and direct
@@ -147,8 +149,7 @@
             <def title="Binary and source comparison" id="binary-comparison">
                 Every build of a pull request and of a release compares each published module with the jar of the last
                 release and fails on a binary or source incompatible change. Experimental and internal API is left
-                out, and so is <code>xini-lsp</code>: it has no Java API, and what it promises is the protocol and its
-                start command.
+                out, and so is <code>xini-lsp</code>.
             </def>
             <def title="Formatter layout" id="format-layout">
                 The layout that <code>xini format</code>, <code>XiniFormatter</code> and the format command of the

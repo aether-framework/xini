@@ -633,10 +633,12 @@ change what is marked experimental; each such change is listed here with the ste
 
 ### 🔄 Changed
 
-- `xini-lsp` is documented as a server, not a Java library. What it promises is the protocol it speaks and the
-  command that starts it, `java -jar xini-lsp-<version>-all.jar`. Its Java classes are internal: `XiniLanguageFeatures`,
-  the builders and constants of `XiniServer` and the code enum `XiniLspCodes` are marked `@ApiStatus.Internal` and may
-  change in any release. The main methods of `XiniServer` and `LibraryExport` stay as the entry points. The 0.1.1 API
+- `xini-lsp` is documented as a server, not a Java library. The start command
+  `java -jar xini-lsp-<version>-all.jar [--stdio|--socket=PORT]` and the standard Language Server Protocol are stable;
+  the custom `xini/...` methods are experimental until 1.0. Its Java classes are internal: `XiniLanguageFeatures`, the
+  builders and constants of `XiniServer` and the code enum `XiniLspCodes` are marked `@ApiStatus.Internal` and may
+  change in any release, while the codes `XINI7200` to `XINI7299` stay stable. The main method of `XiniServer` stays
+  the entry point, and the main method of `LibraryExport` becomes the second one. The 0.1.1 API
   of the module was experimental, so nothing that was promised is taken away; code that used it depends on `xini`
   instead. The examples of embedding the server are removed.
 - Every `xini` command now uses one exit status table: 0 success, 1 the command's findings, 2 usage or no file
