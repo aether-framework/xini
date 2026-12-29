@@ -63,6 +63,9 @@ read an int with a default	read-typed-values.html
 getEnum	read-typed-values.html
 check a configuration against a schema	check-a-configuration-against-a-schema.html
 XiniKey	check-a-configuration-against-a-schema.html
+check the documentation of a configuration	check-the-documentation-of-a-configuration.html
+XiniLintLevel	check-the-documentation-of-a-configuration.html
+broken-doc-link	check-the-documentation-of-a-configuration.html
 save a changed value	change-and-save-a-configuration.html
 trySave	change-and-save-a-configuration.html
 sections and paths	sections-and-paths.html

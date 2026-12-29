@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="check-the-documentation-of-a-configuration" title="Check the documentation of a configuration">
+    <link-summary id="summary">Find broken links, failing examples and repeated secrets in the doc comments of a file, in the load that reads it.</link-summary>
+    <web-summary rel="summary"/>
+    <p>Find broken links, failing examples and repeated secret values in the documentation comments of a file, in
+        the same load that reads it. The check is off by default: turn it on in the
+        <tooltip term="loader">loader</tooltip> of a test or a build check.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>You need the <code>xini</code> dependency, as in <a href="load-a-configuration.topic">Load a
+            configuration</a>, and a file at <code>#xini 1.1</code> or later. Only such a file has
+            <a href="lexical-structure.topic" anchor="documentation-comments">documentation comments</a>, the lines
+            that start with <code>///</code> or <code>//!</code>. The following file of a server documents its two
+            keys.</p>
+        <code-block lang="ini" src="samples/ja-docs-app.xini"/>
+        <p>The link <code>[server.hots]</code> in line 5 names no key. The key is <code>host</code>.</p>
+    </chapter>
+    <p>The procedure finds the broken link in one load.</p>
+    <procedure title="Turn on the documentation check" id="turn-on-the-check">
+        <step>
+            <p>Call <a href="%api%/de/splatgames/aether/xini/load/XiniLoader.Builder.html"><code>checkDocumentation(true)</code></a>
+                on the builder of the loader and load the file with <code>tryLoad</code>. Here <code>file</code> is the <code>Path</code> of the file.</p>
+            <code-block lang="java" src="regions/docsCheck.java"/>
+        </step>
+        <step>
+            <p>Run the code on the file. The report holds <code>WARNING XINI0120 5:30</code>: the link at line 5,
+                column 30, is <a href="value-and-type-diagnostics.topic" anchor="XINI0120">an unresolved doc
+                link</a>. A warning does not fail the load, so <code>result.config()</code> returns the
+                configuration.</p>
+        </step>
+        <step>
+            <p>To fail the load on a broken link instead, set the level of the
+                <tooltip term="lint">lint</tooltip> <code>broken-doc-link</code> to <code>DENY</code>. For the same
+                file, the following code returns <code>true</code>.</p>
+            <code-block lang="java" src="regions/docsLintDeny.java"/>
+        </step>
+    </procedure>
+    <chapter title="Check the result" id="check-the-result">
+        <p>Correct the link, as in the following file. The comment of <code>port</code> points at
+            <code>[server.host]</code>, a key the file declares.</p>
+        <code-block lang="ini" src="samples/ja-docs-app-fixed.xini"/>
+        <p>Run both samples on the corrected file. The report of the first is empty, and the second returns
+            <code>false</code>, because the load has no error.</p>
+    </chapter>
+    <chapter title="Choose the level of a lint" id="lint-levels">
+        <p>A lint is a warning with a name, such as <code>broken-doc-link</code> for <code>XINI0120</code>. Pass
+            <code>lint</code> the name or the code, and one of the four values of
+            <a href="%api%/de/splatgames/aether/xini/load/XiniLintLevel.html"><code>XiniLintLevel</code></a>.</p>
+        <table>
+            <tr>
+                <td>Level</td>
+                <td>Report</td>
+                <td>The load</td>
+                <td>A later level for the same lint</td>
+            </tr>
+            <tr>
+                <td><code>ALLOW</code></td>
+                <td>Nothing</td>
+                <td>Succeeds</td>
+                <td>Replaces it</td>
+            </tr>
+            <tr>
+                <td><code>WARN</code></td>
+                <td>A warning</td>
+                <td>Succeeds</td>
+                <td>Replaces it</td>
+            </tr>
+            <tr>
+                <td><code>DENY</code></td>
+                <td>An error</td>
+                <td>Fails</td>
+                <td>Replaces it</td>
+            </tr>
+            <tr>
+                <td><code>FORBID</code></td>
+                <td>An error</td>
+                <td>Fails</td>
+                <td>Is ignored</td>
+            </tr>
+        </table>
+        <p>The documentation check has eight lints. All of them warn by default, except <code>missing-docs</code>,
+            which reports nothing until you set it to <code>WARN</code>. It then reports a file with
+            <code>#module</code> that has no <code>//!</code> lines, and each <code>pub</code> member without
+            <code>///</code> lines.</p>
+        <table>
+            <tr>
+                <td>Lint</td>
+                <td>Code</td>
+                <td>Reports</td>
+            </tr>
+            <tr>
+                <td><code>dangling-doc-comment</code></td>
+                <td><a href="syntax-diagnostics.topic" anchor="XINI0103"><code>XINI0103</code></a></td>
+                <td>A doc comment in script code without a target</td>
+            </tr>
+            <tr>
+                <td><code>broken-doc-link</code></td>
+                <td><code>XINI0120</code></td>
+                <td>A link that names nothing</td>
+            </tr>
+            <tr>
+                <td><code>ambiguous-doc-link</code></td>
+                <td><a href="value-and-type-diagnostics.topic" anchor="XINI0121"><code>XINI0121</code></a></td>
+                <td>A link that names declarations of more than one kind</td>
+            </tr>
+            <tr>
+                <td><code>private-doc-link</code></td>
+                <td><a href="value-and-type-diagnostics.topic" anchor="XINI0122"><code>XINI0122</code></a></td>
+                <td>A link from a <code>pub</code> member to a member that other files cannot see</td>
+            </tr>
+            <tr>
+                <td><code>unknown-doc-tag</code></td>
+                <td><a href="value-and-type-diagnostics.topic" anchor="XINI0123"><code>XINI0123</code></a></td>
+                <td>A tag or an example option that does not exist</td>
+            </tr>
+            <tr>
+                <td><code>invalid-doc-tag</code></td>
+                <td><a href="value-and-type-diagnostics.topic" anchor="XINI0124"><code>XINI0124</code></a></td>
+                <td>A tag that breaks its rule</td>
+            </tr>
+            <tr>
+                <td><code>broken-doc-example</code></td>
+                <td><a href="value-and-type-diagnostics.topic" anchor="XINI0125"><code>XINI0125</code></a></td>
+                <td>An example that does not load</td>
+            </tr>
+            <tr>
+                <td><code>missing-docs</code></td>
+                <td><a href="value-and-type-diagnostics.topic" anchor="XINI0128"><code>XINI0128</code></a></td>
+                <td>A module or a <code>pub</code> member without documentation</td>
+            </tr>
+        </table>
+        <p>Any other name throws <code>IllegalArgumentException</code> at the call, with the message
+            <code>no lint of the documentation check is named</code> and the name. A level set without
+            <code>checkDocumentation(true)</code> is accepted and changes nothing.</p>
+    </chapter>
+    <chapter title="What the check covers" id="what-the-check-covers">
+        <p>The check reads every file of the load, included files too. It skips the files of the standard library
+            that a file includes with <code>#include 'xini:…'</code>. It runs only when the load has no language
+            error, such as a syntax error. Schema errors do not stop it.</p>
+        <p>An example is a fenced <code>xini</code> block in a doc comment. The check loads each example as a file
+            beside the documented one and runs none of its scripts. At most 1,024 examples load per check, and
+            together they read at most 16 MiB. Beyond that, the check reports
+            <a href="value-and-type-diagnostics.topic" anchor="XINI0126"><code>XINI0126</code></a>.</p>
+        <p>The command <code>xini check</code> always runs this check, with the same lints. The Java API runs it
+            only after <code>checkDocumentation(true)</code>, so a file can show documentation warnings in
+            <a href="use-the-command-line-tool.topic">the command-line check</a> and none in your application.</p>
+    </chapter>
+    <chapter title="XINI0127: documentation repeats a secret" id="secret-in-documentation">
+        <p>A doc comment that repeats the value of a <code>secret</code> key fails the load with
+            <a href="value-and-type-diagnostics.topic" anchor="XINI0127"><code>XINI0127</code></a>. This holds in
+            every file of the load. The message names the key, and the rendered report never shows the value.</p>
+        <p>Remove the value from the comment and describe the key instead. Then load again and check that the
+            report holds no <code>XINI0127</code>. No level lowers this error, because it is no lint:
+            <code>lint("XINI0127", …)</code> throws <code>IllegalArgumentException</code>, and so does a level for
+            <code>XINI0126</code>.</p>
+    </chapter>
+    <chapter title="No documentation finding appears" id="check-reports-nothing">
+        <p>A load that never shows a documentation finding has one of three causes. Each has its own fix.</p>
+        <list>
+            <li>The builder lacks <code>checkDocumentation(true)</code>. A call to <code>lint</code> alone does not
+                turn the check on.</li>
+            <li>The file starts with <code>#xini 1</code>, or it is a plain INI file. Raise its <tooltip term="header">header</tooltip> to
+                <code>#xini 1.1</code>.</li>
+            <li>The load has a language error. Fix it, and the check runs on the next load.</li>
+        </list>
+        <p>To confirm the setup, run the first sample on the faulty file of the procedure. The report must hold
+            <code>XINI0120</code>.</p>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="check-a-configuration-against-a-schema.topic">Check a configuration against a schema</a>
+        </category>
+        <category ref="reference">
+            <a href="value-and-type-diagnostics.topic">Value and type diagnostics</a>
+            <a href="command-line-options.topic">Command-line options</a>
+        </category>
+    </seealso>
+</topic>

@@ -1,6 +1,8 @@
 id	source	region	lang	evidence
 schema-app-faulty	xini-examples/src/main/resources/de/splatgames/aether/xini/examples/scenario/schema/app.xini	-	xini	xini-examples/src/test/java/de/splatgames/aether/xini/examples/scenario/SchemaScenarioTest.java
 schema-app-fixed	xini-examples/src/main/resources/de/splatgames/aether/xini/examples/scenario/schema/fixed/app.xini	-	xini	xini-examples/src/test/java/de/splatgames/aether/xini/examples/scenario/SchemaScenarioTest.java
+ja-docs-app	xini-examples/src/main/resources/de/splatgames/aether/xini/examples/docs/app.xini	-	xini	xini-examples/src/test/java/de/splatgames/aether/xini/examples/DocumentationExamplesTest.java
+ja-docs-app-fixed	xini-examples/src/main/resources/de/splatgames/aether/xini/examples/docs/fixed/app.xini	-	xini	xini-examples/src/test/java/de/splatgames/aether/xini/examples/DocumentationExamplesTest.java
 format-units-input	xini-conformance/src/test/resources/conformance/tooling/format/unit-declarations/input.xini	-	xini	xini-conformance/src/test/java/de/splatgames/aether/xini/conformance/ToolingConformanceTest.java
 format-units-formatted	xini-conformance/src/test/resources/conformance/tooling/format/unit-declarations/expected.formatted	-	xini	xini-conformance/src/test/java/de/splatgames/aether/xini/conformance/ToolingConformanceTest.java
 export-secret-input	xini-conformance/src/test/resources/conformance/export/secret-redact-indented/input.xini	-	xini	xini-conformance/src/test/java/de/splatgames/aether/xini/conformance/ExportConformanceTest.java

@@ -65,6 +65,7 @@
         </toc-element>
         <toc-element toc-title="Check, bind and change">
             <toc-element topic="check-a-configuration-against-a-schema.topic"/>
+            <toc-element topic="check-the-documentation-of-a-configuration.topic"/>
             <toc-element topic="bind-a-configuration-to-records.topic"/>
             <toc-element topic="change-and-save-a-configuration.topic"/>
             <toc-element topic="reload-a-configuration.topic"/>

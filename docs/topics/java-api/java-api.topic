@@ -27,6 +27,8 @@
             <title>Check, bind, change and reload</title>
             <a href="check-a-configuration-against-a-schema.topic" type="search"
                summary="Declare the keys your application reads, and find missing keys and wrong values at start-up.">Check a configuration against a schema</a>
+            <a href="check-the-documentation-of-a-configuration.topic" type="documents"
+               summary="Find broken links, failing examples and repeated secrets in the doc comments of a file.">Check the documentation of a configuration</a>
             <a href="bind-a-configuration-to-records.topic" type="development"
                summary="Fill a record of your application, nested records included, from one section.">Bind a configuration to records</a>
             <a href="change-and-save-a-configuration.topic" type="documents"
