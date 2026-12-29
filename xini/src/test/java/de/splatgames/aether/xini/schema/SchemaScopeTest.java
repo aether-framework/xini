@@ -18,6 +18,7 @@ package de.splatgames.aether.xini.schema;
 
 import de.splatgames.aether.xini.Xini;
 import de.splatgames.aether.xini.XiniConfig;
+import de.splatgames.aether.xini.load.XiniSource;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -63,6 +64,15 @@ class SchemaScopeTest {
     }
 
     @Test
+    @DisplayName("A scoped schema installed on the loader reports only the unknown keys inside its scope.")
+    void appliesTheScopeOnTheLoader() {
+        final XiniSchema schema = XiniSchema.of(XiniKey.ofInt("app.port")).scope("app");
+        assertThat(Xini.loader().schema(schema).unknownKeys(UnknownKeys.WARN)
+                .tryLoad(XiniSource.text("app.xini", SOURCE)).codes())
+                .containsExactly("XINI5063", "XINI5063");
+    }
+
+    @Test
     @DisplayName("Several prefixes and open prefixes combine.")
     void combinesPrefixes() {
         final XiniConfig config = Xini.parse(SOURCE);
@@ -87,6 +97,9 @@ class SchemaScopeTest {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> XiniSchema.of().nest("a", XiniSchema.of().scope("b")))
                 .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> XiniSchema.of().scope("app").nest("plugin", XiniSchema.of(XiniKey.ofInt("x"))))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("the declared key `plugin.x` lies outside every scope prefix");
         assertThat(XiniSchema.of().scopePrefixes()).isEqualTo(List.of());
         assertThat(XiniSchema.of().toString()).isEqualTo("XiniSchema[0 keys, 0 open prefixes]");
     }

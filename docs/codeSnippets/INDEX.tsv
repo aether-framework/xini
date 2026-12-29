@@ -52,6 +52,8 @@ regions/decodeString.java	region	xini-examples/src/main/java/de/splatgames/aethe
 regions/decodeTextBlock.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/model/value/CompositeExamples.java	79	3	93
 regions/detectLevel.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/syntax/ParserExamples.java	264	3	86
 regions/docLineNames.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/syntax/LexerExamples.java	130	3	82
+regions/docsCheck.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/DocumentationExamples.java	58	9	68
+regions/docsLintDeny.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/DocumentationExamples.java	81	5	89
 regions/editAtLine.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/store/document/DocumentEditorExamples.java	70	2	60
 regions/editDocument.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/store/document/DocumentEditorExamples.java	48	8	77
 regions/effectiveMode.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/model/header/HeaderExamples.java	84	3	62
@@ -342,6 +344,8 @@ samples/howto-types-wrong.xini	sample	xini-examples/src/test/resources/examples/
 samples/howto-units-gameplay.xini	sample	xini-examples/src/test/resources/examples/howto/units/config/gameplay.xini	1	9	53
 samples/howto-units-warning.txt	sample	xini-examples/src/test/resources/examples/howto/units/warning.txt	1	10	80
 samples/install-output.txt	sample	xini-examples/src/test/resources/examples/quickstart/install-output.txt	1	1	14
+samples/ja-docs-app-fixed.xini	sample	xini-examples/src/main/resources/de/splatgames/aether/xini/examples/docs/fixed/app.xini	1	6	43
+samples/ja-docs-app.xini	sample	xini-examples/src/main/resources/de/splatgames/aether/xini/examples/docs/app.xini	1	6	43
 samples/lg-conditionals-define-literal-kinds-expected.txt	sample	xini-conformance/src/test/resources/conformance/preprocess/p3-symbols/define-literal-kinds/expected.values	1	4	37
 samples/lg-conditionals-define-literal-kinds.xini	sample	xini-conformance/src/test/resources/conformance/preprocess/p3-symbols/define-literal-kinds/input.xini	1	9	24
 samples/lg-conditionals-ini-conditional-group-expected.txt	sample	xini-conformance/src/test/resources/conformance/ini-1/inert/conditional-group.model	1	1	8

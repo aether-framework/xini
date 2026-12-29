@@ -71,21 +71,22 @@ port = 8080]]></code-block>
     </chapter>
     <chapter title="XINI0126: documentation beyond its limit" id="XINI0126">
         <secondary-label ref="warning"/>
-        <p>The documentation of one declaration exceeds a limit: 16,384 characters of text, 16 examples, 256 links or 64 tags. Links beyond the 256th, examples beyond the 16th and tags beyond the 64th are not checked. A text over the length limit is still checked.</p>
-        <p>Split the text, or move examples to the file doc of the module.</p>
+        <p>The documentation exceeds a limit. For one declaration the limits are 16,384 characters of text, 16 examples, 256 links and 64 tags. Links beyond the 256th, examples beyond the 16th and tags beyond the 64th are not checked. A text over the length limit is still checked.</p>
+        <p>For one check, which covers every file of a load, the limits are 1,024 examples loaded and 16,777,216 characters read by those loads, the 16 MiB of the message. Both are tested before each example is loaded, so the last example loaded can read past the second limit. Once a limit is reached, no further example is loaded, and the code is reported once.</p>
+        <p>Split the text, or move examples to the file doc of the module. When a whole check reaches its limit, check the files in several loads.</p>
     </chapter>
     <chapter title="XINI0127: secret value in documentation" id="XINI0127">
         <secondary-label ref="error"/>
         <p>A doc comment contains the value of a <code>secret</code> key of the load. Documentation is shown in places where a secret must never appear, so the documentation check refuses it. The message names the key and never the value.</p>
-        <p>Remove the value from the documentation; tools show the default of a secret key as <code>***</code>. Values of fewer than four characters are not compared. Letters and digits are compared without case, so spacing, separators and emphasis do not hide a value. A value is found only as whole words: the value <code>test</code> is not found in <code>latest</code>. A value the file computes is not compared, as the file does not hold it.</p>
+        <p>Remove the value from the documentation; tools show the default of a secret key as <code>***</code>. Values of fewer than four characters, or with fewer than two letters and digits, are not compared. Letters and digits are compared without case, so spacing, separators and emphasis do not hide a value. A value is found only as whole words: the value <code>test</code> is not found in <code>latest</code>. A value the file computes is not compared, as the file does not hold it.</p>
         <code-block lang="plain text"><![CDATA[#xini 1.1
 /// Use `***` here.
 secret password = '***']]></code-block>
     </chapter>
     <chapter title="XINI0128: missing documentation" id="XINI0128">
         <secondary-label ref="warning"/>
-        <p>A named module, a file with <code>#module</code>, has no file doc. The lint <code>missing-docs</code> is allowed by default and reports only when it is enabled. A reader who opens the module then learns nothing about what it is for.</p>
-        <p>Add <code>//!</code> lines to the header of the module.</p>
+        <p>A named module, a file with <code>#module</code>, lacks documentation. The lint reports the module when its header has no <code>//!</code> lines, and each <code>pub</code> script declaration without <code>///</code> lines, such as a function, a type, a constant or a unit. Inside a <code>pub</code> type or unit it also reports every field, variant, method and unit entry without <code>///</code> lines, whether it is <code>pub</code> or not. A file without <code>#module</code> is not reported. The lint <code>missing-docs</code> is allowed by default and reports only when it is enabled.</p>
+        <p>Add <code>//!</code> lines to the header of the module, and <code>///</code> lines before each reported declaration.</p>
         <code-block lang="plain text"><![CDATA[#xini 1.1
 #module acme.net
 port = 8080]]></code-block>
