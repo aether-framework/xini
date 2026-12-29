@@ -49,16 +49,19 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Verifies that no row of a CSV source is silently dropped as a comment.
  *
- * <p>JUnit reads a line of a {@code @CsvSource} text block, or of a {@code @CsvFileSource} file, that starts with
- * {@code #} as a comment and runs the test without it. A table of configuration texts has such rows by nature, so an
- * annotation with one has to name its {@code commentCharacter}: another character keeps the row, and {@code '#'}
- * states that the line is meant as a comment. The strings of the {@code value} attribute are never comments.
+ * <p>JUnit reads a line of a {@code @CsvSource} text block, or of a {@code @CsvFileSource} file, that starts with the
+ * comment character as a comment and runs the test without it. That character is {@code #} unless the annotation
+ * names another one in {@code commentCharacter}. A table of configuration texts has rows that start with {@code #} by
+ * nature, so no row may start with the comment character of its annotation; such an annotation names one that none of
+ * its rows starts with. A line inside a quoted field that spans lines is part of that field, and the strings of the
+ * {@code value} attribute are never comments.
  *
  * <p>The sweep reads every Java file of the repository, those outside the Maven reactor included.
  *
@@ -109,8 +112,117 @@ class CsvCommentRowsTest {
                 "m/src/test/java/p/ATest.java:3: the text block has a row read as a comment: #b | 2");
     }
 
+    @Test
+    @DisplayName("a row starting with the comment character the annotation names is found too")
+    void findsRowsOfAnExplicitCommentCharacter(@TempDir @NotNull final Path root) throws IOException {
+        write(root, "m/src/test/java/p/ATest.java", """
+                package p;
+                class ATest {
+                    @CsvSource(commentCharacter = '%', textBlock = \"""
+                            #kept,1
+                            %dropped,2
+                            \""")
+                    void percent() {
+                    }
+                    @CsvSource(commentCharacter = '#', textBlock = \"""
+                            #dropped,2
+                            \""")
+                    void hash() {
+                    }
+                }
+                """);
+
+        assertThat(findViolations(Repository.at(root))).containsExactly(
+                "m/src/test/java/p/ATest.java:3: the text block has a row read as a comment: %dropped,2",
+                "m/src/test/java/p/ATest.java:9: the text block has a row read as a comment: #dropped,2");
+    }
+
+    @Test
+    @DisplayName("a line inside a quoted field that spans lines is no comment")
+    void keepsContinuationLinesOfQuotedFields(@TempDir @NotNull final Path root) throws IOException {
+        write(root, "m/src/test/java/p/ATest.java", """
+                package p;
+                class ATest {
+                    @CsvSource(textBlock = \"""
+                            'first
+                            #second', 1
+                            a, 'it''s
+                            #in', 2
+                            it's, 3
+                            #dropped, 4
+                            \""")
+                    void single() {
+                    }
+                    @CsvSource(delimiter = '|', quoteCharacter = '`', textBlock = \"""
+                            x | `a
+                            #b`
+                            \""")
+                    void named() {
+                    }
+                }
+                """);
+        write(root, "m/src/test/resources/p/rows.csv", "a,\"b\n#c\"\n#d,1\n");
+        write(root, "m/src/test/java/p/BTest.java", """
+                package p;
+                class BTest {
+                    @CsvFileSource(resources = "rows.csv")
+                    void file() {
+                    }
+                }
+                """);
+
+        assertThat(findViolations(Repository.at(root))).containsExactly(
+                "m/src/test/java/p/ATest.java:3: the text block has a row read as a comment: #dropped, 4",
+                "m/src/test/java/p/BTest.java:3: rows.csv has a line read as a comment: #d,1");
+    }
+
+    @Test
+    @DisplayName("resources are found in any module, and what cannot be found is reported")
+    void findsResourcesAnywhereAndReportsMissingOnes(@TempDir @NotNull final Path root) throws IOException {
+        write(root, "m/src/main/resources/p/main.csv", "#a,1\n");
+        write(root, "n/src/test/resources/shared.csv", "#b,1\n");
+        write(root, "m/src/test/java/p/ATest.java", """
+                package p;
+                class ATest {
+                    @CsvFileSource(resources = {"main.csv", "/shared.csv", "none.csv"}, files = "gone.csv")
+                    void file() {
+                    }
+                }
+                """);
+        write(root, "loose/BTest.java", """
+                class BTest {
+                    @CsvFileSource(files = "here.csv")
+                    void file() {
+                    }
+                }
+                """);
+
+        assertThat(findViolations(Repository.at(root))).containsExactly(
+                "loose/BTest.java:2: here.csv cannot be read, so its rows cannot be checked",
+                "m/src/test/java/p/ATest.java:3: /shared.csv has a line read as a comment: #b,1",
+                "m/src/test/java/p/ATest.java:3: gone.csv cannot be read, so its rows cannot be checked",
+                "m/src/test/java/p/ATest.java:3: main.csv has a line read as a comment: #a,1",
+                "m/src/test/java/p/ATest.java:3: none.csv cannot be read, so its rows cannot be checked");
+    }
+
     /**
-     * Reports every row of a CSV source that JUnit skips without the annotation saying so.
+     * Writes a file of a synthetic repository, with the root POM it needs.
+     *
+     * @param root root of the repository
+     * @param path path below the root
+     * @param content text of the file
+     * @throws IOException if writing fails
+     */
+    private static void write(@NotNull final Path root, @NotNull final String path, @NotNull final String content)
+            throws IOException {
+        Files.writeString(root.resolve("pom.xml"), "<project><artifactId>xini-parent</artifactId></project>");
+        final Path file = root.resolve(path);
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, content);
+    }
+
+    /**
+     * Reports every row of a CSV source that JUnit skips as a comment.
      *
      * @param repository repository to inspect
      * @return sorted immutable list of findings, each naming file and line of the annotation
@@ -165,16 +277,46 @@ class CsvCommentRowsTest {
         for (final AnnotationTree annotation : annotations) {
             final String name = annotation.getAnnotationType().toString();
             final boolean inline = name.endsWith("CsvSource");
-            if ((inline || name.endsWith("CsvFileSource")) && argument(annotation, "commentCharacter") == null) {
+            if (inline || name.endsWith("CsvFileSource")) {
                 final long line = unit.getLineMap().getLineNumber(positions.getStartPosition(unit, annotation));
                 final String location = repository.relative(source) + ":" + line + ": ";
+                // The two annotations have different default quote characters.
+                final String comment = attribute(annotation, "commentCharacter", "#");
+                final String quote = attribute(annotation, "quoteCharacter", inline ? "'" : "\"");
+                final String text = attribute(annotation, "delimiterString", "");
+                final String delimiter = text != null && text.isEmpty()
+                        ? attribute(annotation, "delimiter", ",") : text;
+                if (comment == null || quote == null || delimiter == null) {
+                    findings.add(location + "a character of the annotation is not a literal");
+                    continue;
+                }
+                // The annotation's own default for the delimiter is the character zero.
+                final Format format = new Format(comment.charAt(0), quote.charAt(0),
+                        delimiter.equals("\0") ? "," : delimiter);
                 if (inline) {
-                    checkTextBlock(annotation, location, findings);
+                    checkTextBlock(annotation, format, location, findings);
                 } else {
-                    checkFiles(annotation, source, location, findings);
+                    final String pack = unit.getPackageName() == null
+                            ? "" : unit.getPackageName().toString().replace('.', '/') + "/";
+                    checkFiles(repository, annotation, format, source, pack, location, findings);
                 }
             }
         }
+    }
+
+    /**
+     * Returns the value of an attribute that takes one character or string.
+     *
+     * @param annotation annotation to read
+     * @param name attribute name
+     * @param fallback value of an attribute that is not written
+     * @return the value, or {@code null} when it is written as anything but literals
+     */
+    @Nullable
+    private static String attribute(@NotNull final AnnotationTree annotation, @NotNull final String name,
+                                    @NotNull final String fallback) {
+        final ExpressionTree expression = argument(annotation, name);
+        return expression == null ? fallback : constant(expression);
     }
 
     /**
@@ -195,14 +337,59 @@ class CsvCommentRowsTest {
     }
 
     /**
-     * Reports the rows of a text block that start with {@code #}.
+     * Returns the lines of a CSV text that are read as comments.
      *
-     * @param annotation CSV source without a comment character
+     * <p>A line is a comment only where a record begins. A quote opens a quoted field only at the start of a field, and
+     * until it closes, further lines belong to that field.
+     *
+     * @param text CSV text
+     * @param format characters the text is read with
+     * @return the comment lines in their order
+     */
+    @NotNull
+    private static @Unmodifiable List<String> comments(@NotNull final String text, @NotNull final Format format) {
+        final List<String> comments = new ArrayList<>();
+        boolean quoted = false;
+        for (final String row : text.lines().toList()) {
+            if (!quoted && !row.isEmpty() && row.charAt(0) == format.comment()) {
+                comments.add(row);
+                continue;
+            }
+            boolean fieldStart = true;
+            int at = 0;
+            while (at < row.length()) {
+                final char character = row.charAt(at);
+                if (quoted) {
+                    if (character == format.quote() && at + 1 < row.length() && row.charAt(at + 1) == format.quote()) {
+                        at++;
+                    } else if (character == format.quote()) {
+                        quoted = false;
+                    }
+                } else if (row.startsWith(format.delimiter(), at)) {
+                    fieldStart = true;
+                    at += format.delimiter().length() - 1;
+                } else if (fieldStart && character == format.quote()) {
+                    quoted = true;
+                    fieldStart = false;
+                } else if (!Character.isWhitespace(character)) {
+                    fieldStart = false;
+                }
+                at++;
+            }
+        }
+        return List.copyOf(comments);
+    }
+
+    /**
+     * Reports the rows of a text block that are read as comments.
+     *
+     * @param annotation CSV source
+     * @param format characters its rows are read with
      * @param location prefix of a finding
      * @param findings receives the findings
      */
-    private static void checkTextBlock(@NotNull final AnnotationTree annotation, @NotNull final String location,
-                                       @NotNull final List<String> findings) {
+    private static void checkTextBlock(@NotNull final AnnotationTree annotation, @NotNull final Format format,
+                                       @NotNull final String location, @NotNull final List<String> findings) {
         final ExpressionTree block = argument(annotation, "textBlock");
         if (block == null) {
             return;
@@ -212,45 +399,76 @@ class CsvCommentRowsTest {
             findings.add(location + "the text block is not a literal, so its rows cannot be checked");
             return;
         }
-        text.lines().filter((final String row) -> row.startsWith("#"))
+        comments(text, format)
                 .forEach((final String row) -> findings.add(location + "the text block has a row read as a comment: "
                         + row));
     }
 
     /**
-     * Reports the lines of the files a CSV file source names that start with {@code #}.
+     * Reports the lines read as comments in the files a CSV file source names, and the files that cannot be read.
      *
-     * @param annotation CSV file source without a comment character
+     * <p>A resource is looked for in the test and main resources of the module of the source, then in those of every
+     * module, because it is read from the class path.
+     *
+     * @param repository repository the source belongs to
+     * @param annotation CSV file source
+     * @param format characters its files are read with
      * @param source Java file carrying the annotation
+     * @param pack package of the source as a path, ending in {@code /} unless it is empty
      * @param location prefix of a finding
      * @param findings receives the findings
-     * @throws UncheckedIOException if a named file cannot be read
      */
-    private static void checkFiles(@NotNull final AnnotationTree annotation, @NotNull final Path source,
-                                   @NotNull final String location, @NotNull final List<String> findings) {
-        Path module = source;
-        while (module.getFileName() != null && !module.getFileName().toString().equals("src")) {
-            module = module.getParent();
+    private static void checkFiles(@NotNull final Repository repository, @NotNull final AnnotationTree annotation,
+                                   @NotNull final Format format, @NotNull final Path source,
+                                   @NotNull final String pack, @NotNull final String location,
+                                   @NotNull final List<String> findings) {
+        Path src = source;
+        while (src != null && !String.valueOf(src.getFileName()).equals("src")) {
+            src = src.getParent();
         }
-        module = module.getParent();
-        final Path resources = module.resolve("src/test/resources");
-        final Path own = resources.resolve(module.resolve("src/test/java").relativize(source.getParent()));
-        for (final String attribute : List.of("resources", "files")) {
-            for (final String name : constants(argument(annotation, attribute))) {
-                final Path file;
-                if (attribute.equals("files")) {
-                    file = module.resolve(name);
-                } else {
-                    file = name.startsWith("/") ? resources.resolve(name.substring(1)) : own.resolve(name);
-                }
-                try {
-                    Files.readAllLines(file).stream().filter((final String row) -> row.startsWith("#"))
-                            .forEach((final String row) -> findings.add(location + name
-                                    + " has a line read as a comment: " + row));
-                } catch (final IOException exception) {
-                    throw new UncheckedIOException(exception);
-                }
+        final Path module = src == null ? null : src.getParent();
+        for (final String name : constants(argument(annotation, "resources"))) {
+            final String resource = name.startsWith("/") ? name.substring(1) : pack + name;
+            List<Path> files = module == null ? List.of() : Stream.of("src/test/resources/", "src/main/resources/")
+                    .map((final String directory) -> module.resolve(directory + resource))
+                    .filter(Files::isRegularFile).toList();
+            if (files.isEmpty()) {
+                files = repository.walk(repository.root(), (final Path path) -> {
+                    final String relative = "/" + repository.relative(path);
+                    return relative.endsWith("/src/test/resources/" + resource)
+                            || relative.endsWith("/src/main/resources/" + resource);
+                });
             }
+            if (files.isEmpty()) {
+                findings.add(location + name + " cannot be read, so its rows cannot be checked");
+            }
+            files.forEach((final Path file) -> checkFile(file, format, name, location, findings));
+        }
+        for (final String name : constants(argument(annotation, "files"))) {
+            if (module == null) {
+                findings.add(location + name + " cannot be read, so its rows cannot be checked");
+            } else {
+                checkFile(module.resolve(name), format, name, location, findings);
+            }
+        }
+    }
+
+    /**
+     * Reports the lines of one CSV file that are read as comments.
+     *
+     * @param file file to read
+     * @param format characters it is read with
+     * @param name name the annotation gives it
+     * @param location prefix of a finding
+     * @param findings receives the findings
+     */
+    private static void checkFile(@NotNull final Path file, @NotNull final Format format, @NotNull final String name,
+                                  @NotNull final String location, @NotNull final List<String> findings) {
+        try {
+            comments(Files.readString(file), format).forEach((final String row) -> findings.add(location + name
+                    + " has a line read as a comment: " + row));
+        } catch (final IOException exception) {
+            findings.add(location + name + " cannot be read, so its rows cannot be checked");
         }
     }
 
@@ -287,6 +505,18 @@ class CsvCommentRowsTest {
             return left == null || right == null ? null : left + right;
         }
         return null;
+    }
+
+    /**
+     * The characters a CSV text is read with.
+     *
+     * @param comment character that begins a comment line
+     * @param quote character that encloses a quoted field
+     * @param delimiter text between two fields
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Format(char comment, char quote, @NotNull String delimiter) {
     }
 
     /**
