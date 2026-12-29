@@ -17,6 +17,7 @@
 package de.splatgames.aether.xini.read;
 
 import de.splatgames.aether.xini.XiniDiagnostic;
+import de.splatgames.aether.xini.exception.XiniException;
 import de.splatgames.aether.xini.internal.access.ReadResults;
 import de.splatgames.aether.xini.internal.render.RenderPlan;
 import org.jetbrains.annotations.NotNull;
@@ -53,5 +54,31 @@ final class ReadResultCalls implements ReadResults.Calls {
             @NotNull final List<XiniDiagnostic> warnings,
             @NotNull final RenderPlan plan) {
         return XiniResult.success(value, warnings, plan);
+    }
+
+    /**
+     * Creates a successful result without diagnostics.
+     *
+     * @param <T> value type
+     * @param value non-null value
+     * @return a new successful result
+     */
+    @NotNull
+    @Override
+    public <T> XiniResult<T> succeeded(@NotNull final T value) {
+        return XiniResult.succeeded(value);
+    }
+
+    /**
+     * Creates a failed result that keeps the exception.
+     *
+     * @param <T> value type
+     * @param failure captured exception
+     * @return a new failed result
+     */
+    @NotNull
+    @Override
+    public <T> XiniResult<T> failed(@NotNull final XiniException failure) {
+        return XiniResult.failed(failure);
     }
 }

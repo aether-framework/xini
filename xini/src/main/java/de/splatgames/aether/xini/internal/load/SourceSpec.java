@@ -17,6 +17,7 @@
 package de.splatgames.aether.xini.internal.load;
 
 import de.splatgames.aether.nodes.source.resource.ResourceResolver;
+import de.splatgames.aether.xini.internal.access.LoadResults;
 import de.splatgames.aether.xini.internal.failure.Bounded;
 import de.splatgames.aether.xini.internal.session.ClasspathMember;
 import de.splatgames.aether.xini.internal.session.LoadRoot;
@@ -385,8 +386,10 @@ public final class SourceSpec implements XiniSource {
                 final byte[] stored = Objects.requireNonNull(this.bytes, "bytes");
                 yield LoadRoot.memoryRoot(this.name, candidate -> candidate.equals(this.name) ? stored : null, null);
             }
-            case MEMORY -> LoadRoot.memory(this.name,
-                    Objects.requireNonNull(this.files, "files")::stored, null);
+            case MEMORY -> {
+                final XiniMemoryFiles memory = Objects.requireNonNull(this.files, "files");
+                yield LoadRoot.memory(this.name, candidate -> LoadResults.stored(memory, candidate), null);
+            }
             case RESOURCE -> LoadRoot.resource(Objects.requireNonNull(this.resourceMember, "resourceMember"),
                     Objects.requireNonNull(this.resourceRequest, "resourceRequest"));
             case HOST -> LoadRoot.resolved(Objects.requireNonNull(this.resolver, "resolver"), this.name);

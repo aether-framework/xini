@@ -133,6 +133,38 @@ class FailureTest {
     }
 
     @Test
+    @DisplayName("a failure without a position states its line once in a human rendering")
+    void positionlessFailureStatesItsLineOnceInAHumanRendering() {
+        final Diagnostic cancelled = Diagnostic.builder(XiniAccessCodes.CANCELLED, XiniAccessCodes.CANCELLED.message())
+                .build();
+        assertThat(Failure.of(DiagnosticList.of(List.of(cancelled)), RenderPlan.human(SourceMap.create())).message())
+                .isEqualTo("error[XINI5014]: the operation was cancelled");
+    }
+
+    @Test
+    @DisplayName("a failure without a position states its line once in a short rendering")
+    void positionlessFailureStatesItsLineOnceInAShortRendering() {
+        final Diagnostic missing = Diagnostic.builder(XiniAccessCodes.KEY_MISSING,
+                XiniAccessCodes.KEY_MISSING.message(Arg.code("key", "port"))).build();
+        assertThat(Failure.of(DiagnosticList.of(List.of(missing)), RenderPlan.shortPlan(SourceMap.create())).message())
+                .isEqualTo("error[XINI5000]: key `port` does not exist");
+    }
+
+    @Test
+    @DisplayName("two failures without a position keep the summary and both lines")
+    void twoPositionlessFailuresKeepTheSummaryAndBothLines() {
+        final Diagnostic first = Diagnostic.builder(XiniAccessCodes.KEY_MISSING,
+                XiniAccessCodes.KEY_MISSING.message(Arg.code("key", "port"))).build();
+        final Diagnostic second = Diagnostic.builder(XiniAccessCodes.KEY_MISSING,
+                XiniAccessCodes.KEY_MISSING.message(Arg.code("key", "host"))).build();
+        assertThat(Failure.of(DiagnosticList.of(List.of(first, second)), RenderPlan.shortPlan(SourceMap.create()))
+                .message()).isEqualTo("""
+                error[XINI5000]: key `port` does not exist
+                error[XINI5000]: key `port` does not exist
+                error[XINI5000]: key `host` does not exist""");
+    }
+
+    @Test
     @DisplayName("a failure requires at least one error")
     void needsAnError() {
         assertThatThrownBy(() -> Failure.of(DiagnosticList.empty(), RenderPlan.shortPlan(SourceMap.create())))

@@ -99,6 +99,19 @@ final class ExceptionCalls implements Exceptions.Calls {
     }
 
     /**
+     * Creates the exception of a cancelled operation.
+     *
+     * @param failure complete safe failure headed by {@code XINI5014}
+     * @param cause the signal that ended the operation
+     * @return the new exception
+     */
+    @NotNull
+    @Override
+    public XiniCancelledException cancelled(@NotNull final Failure failure, @NotNull final Throwable cause) {
+        return new XiniCancelledException(failure, cause);
+    }
+
+    /**
      * Creates the exception.
      *
      * @param failure complete safe failure
@@ -106,8 +119,33 @@ final class ExceptionCalls implements Exceptions.Calls {
      */
     @NotNull
     @Override
-    public XiniInternalException internal(@NotNull final Failure failure) {
+    // the one place that creates the deprecated type; callers see it only as XiniException
+    @SuppressWarnings("removal")
+    public XiniException internal(@NotNull final Failure failure) {
         return new XiniInternalException(failure);
+    }
+
+    /**
+     * Reports whether retained blocks of an exception use the human renderer's separator.
+     *
+     * @param source exception to ask
+     * @return whether stored blocks use blank-line separators
+     */
+    @Override
+    public boolean humanBlocks(@NotNull final XiniException source) {
+        return source.separatesHumanBlocks();
+    }
+
+    /**
+     * Creates a distinct exception with the same immutable failure state.
+     *
+     * @param source exception to copy
+     * @return a new load exception
+     */
+    @NotNull
+    @Override
+    public XiniLoadException copy(@NotNull final XiniLoadException source) {
+        return source.duplicate();
     }
 
     /**

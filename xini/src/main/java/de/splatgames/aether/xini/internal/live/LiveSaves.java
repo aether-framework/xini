@@ -298,7 +298,7 @@ public final class LiveSaves {
             }
         }
         for (final XiniMemoryFiles set : sets) {
-            if (set.stored(name) != null) {
+            if (LoadResults.stored(set, name) != null) {
                 return LoadResults.slot(set, name);
             }
         }
@@ -579,7 +579,7 @@ public final class LiveSaves {
         final List<XiniSaveResult.FileOutcome> outcomes = new ArrayList<>(plan.files().size());
         final XiniFile moved = file(state, elsewhere);
         for (final XiniSaveResult.FileOutcome outcome : planned(state, plan)) {
-            outcomes.add(outcome.file().equals(moved) ? new XiniSaveResult.FileOutcome(moved,
+            outcomes.add(outcome.file().equals(moved) ? EditResults.fileOutcome(moved,
                     XiniSaveResult.Status.CONFLICT, outcome.edits(), outcome.paths(), outcome.beforeHash(),
                     outcome.afterHash()) : outcome);
         }
@@ -662,7 +662,8 @@ public final class LiveSaves {
      */
     @NotNull
     static XiniSaveResult unmerged(@NotNull final XiniSaveResult first, @NotNull final Failure failure) {
-        final XiniSaveException exception = first.failure() instanceof final XiniSaveConflictException conflict
+        final XiniSaveException exception =
+                EditResults.failure(first) instanceof final XiniSaveConflictException conflict
                 ? Exceptions.saveConflict(failure, first.files(), conflict.file(), conflict.loadedHash(),
                         conflict.currentHash())
                 : Exceptions.save(failure, first.files());
@@ -775,7 +776,7 @@ public final class LiveSaves {
         for (final SavePlan.FilePlan file : plan.files()) {
             final XiniSaveResult.Status status = plan.hasErrors() || file.isChanged()
                     ? XiniSaveResult.Status.NOT_ATTEMPTED : XiniSaveResult.Status.UNCHANGED;
-            outcomes.add(new XiniSaveResult.FileOutcome(file(state, file.resource()), status, edits(file.edits()),
+            outcomes.add(EditResults.fileOutcome(file(state, file.resource()), status, edits(file.edits()),
                     file.paths(), file.expected().sha256(),
                     file.planned() == null ? null : file.planned().sha256()));
         }
@@ -1032,7 +1033,7 @@ public final class LiveSaves {
         final List<XiniSaveResult.FileOutcome> outcomes = new ArrayList<>(result.files().size());
         SaveResult.FileResult conflict = null;
         for (final SaveResult.FileResult file : result.files()) {
-            outcomes.add(new XiniSaveResult.FileOutcome(file(state, file.resource()),
+            outcomes.add(EditResults.fileOutcome(file(state, file.resource()),
                     XiniSaveResult.Status.valueOf(file.status().name()), edits(file.edits()), file.paths(),
                     file.beforeHash(), file.afterHash()));
             if (conflict == null && file.status() == SaveResult.Status.CONFLICT) {
@@ -1061,7 +1062,7 @@ public final class LiveSaves {
     private static List<XiniSaveResult.Edit> edits(@NotNull final List<SavePlan.Edit> edits) {
         final List<XiniSaveResult.Edit> result = new ArrayList<>(edits.size());
         for (final SavePlan.Edit edit : edits) {
-            result.add(new XiniSaveResult.Edit(edit.offset(), edit.length(), edit.line(), edit.replacement()));
+            result.add(EditResults.edit(edit.offset(), edit.length(), edit.line(), edit.replacement()));
         }
         return result;
     }

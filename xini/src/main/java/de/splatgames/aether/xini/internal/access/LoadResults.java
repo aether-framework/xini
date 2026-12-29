@@ -17,6 +17,7 @@
 package de.splatgames.aether.xini.internal.access;
 
 import de.splatgames.aether.xini.XiniConfig;
+import de.splatgames.aether.xini.exception.XiniLoadException;
 import de.splatgames.aether.xini.internal.failure.Failure;
 import de.splatgames.aether.xini.internal.state.PublishedState;
 import de.splatgames.aether.xini.internal.state.SaveFiles;
@@ -25,6 +26,7 @@ import de.splatgames.aether.xini.load.XiniLoadResult;
 import de.splatgames.aether.xini.load.XiniMemoryFiles;
 import org.jetbrains.annotations.NotNull;
 
+import org.jetbrains.annotations.Nullable;
 import java.lang.invoke.MethodHandles;
 
 /**
@@ -130,6 +132,29 @@ public final class LoadResults {
     }
 
     /**
+     * Creates a failed result from an existing load exception.
+     *
+     * @param failure immutable exception state
+     * @return a new failed result
+     */
+    @NotNull
+    public static XiniLoadResult failed(@NotNull final XiniLoadException failure) {
+        return calls().failed(failure);
+    }
+
+    /**
+     * Returns the bytes a set of memory files holds under a name.
+     *
+     * @param source memory files to ask
+     * @param name already normalized name
+     * @return the stored array itself, or {@code null}
+     */
+    @NotNull
+    public static byte @Nullable [] stored(@NotNull final XiniMemoryFiles source, @NotNull final String name) {
+        return calls().stored(source, name);
+    }
+
+    /**
      * Members that the public package keeps to itself.
      *
      * @author Erik Pförtner
@@ -173,5 +198,24 @@ public final class LoadResults {
          * @return {@code true} if links are followed
          */
         boolean followsSymbolicLinks(@NotNull final XiniLimits source);
+
+        /**
+         * Creates a failed result from an existing load exception.
+         *
+         * @param failure immutable exception state
+         * @return a new failed result
+         */
+        @NotNull
+        XiniLoadResult failed(@NotNull final XiniLoadException failure);
+
+        /**
+         * Returns the bytes a set of memory files holds under a name.
+         *
+         * @param source memory files to ask
+         * @param name already normalized name
+         * @return the stored array itself, or {@code null}
+         */
+        @NotNull
+        byte @Nullable [] stored(@NotNull final XiniMemoryFiles source, @NotNull final String name);
     }
 }

@@ -452,13 +452,13 @@ experimental public final class de.splatgames.aether.xini.call.XiniCallResult @A
     public method diagnostics(): java.util.List<de.splatgames.aether.xini.XiniDiagnostic>
     public method errorOrNull(): @Nullable de.splatgames.aether.xini.model.value.XiniValue
     public method failure(): @Nullable de.splatgames.aether.xini.runtime.ScriptFailure
-    public static method failure(de.splatgames.aether.xini.exception.XiniException, de.splatgames.aether.xini.runtime.ScriptStats): XiniCallResult @ApiStatus.Internal
+    public static method failure(de.splatgames.aether.xini.exception.XiniException, de.splatgames.aether.xini.runtime.ScriptStats): XiniCallResult @ApiStatus.Internal @Deprecated
     public method hasErrors(): boolean
     public method hasValue(): boolean
     public method orThrow(): void
     public method render(): java.lang.String
     public method stats(): de.splatgames.aether.xini.runtime.ScriptStats
-    public static method success(@Nullable de.splatgames.aether.xini.model.value.XiniValue, de.splatgames.aether.xini.runtime.ScriptStats, java.util.List<de.splatgames.aether.xini.model.path.XiniPath>): XiniCallResult @ApiStatus.Internal
+    public static method success(@Nullable de.splatgames.aether.xini.model.value.XiniValue, de.splatgames.aether.xini.runtime.ScriptStats, java.util.List<de.splatgames.aether.xini.model.path.XiniPath>): XiniCallResult @ApiStatus.Internal @Deprecated
     public method toString(): java.lang.String
     public method valueOrNull(): @Nullable de.splatgames.aether.xini.model.value.XiniValue
     public method valueOrThrow(): de.splatgames.aether.xini.model.value.XiniValue
@@ -489,6 +489,7 @@ stable public enum de.splatgames.aether.xini.diagnostic.XiniAccessCodes implemen
     constant REPORT_LIMIT_REACHED
     constant INTERNAL_ERROR
     constant SIGNATURE_CHANGED
+    constant CANCELLED
     public method space(): de.splatgames.aether.nodes.diagnostic.code.CodeSpace
     public method spec(): de.splatgames.aether.nodes.diagnostic.code.CodeSpec
     public method toString(): java.lang.String
@@ -551,7 +552,7 @@ stable public final class de.splatgames.aether.xini.edit.XiniEditResult
     public method codes(): java.util.List<java.lang.String>
     public method diagnostics(): java.util.List<de.splatgames.aether.xini.XiniDiagnostic>
     public method failedChecks(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
-    public static method failure(de.splatgames.aether.xini.exception.XiniException): XiniEditResult @ApiStatus.Internal
+    public static method failure(de.splatgames.aether.xini.exception.XiniException): XiniEditResult @ApiStatus.Internal @Deprecated
     public method hasErrors(): boolean
     public method orThrow(): void
     public method render(): java.lang.String
@@ -563,8 +564,8 @@ stable public final class de.splatgames.aether.xini.edit.XiniSaveResult
     public method codes(): java.util.List<java.lang.String>
     public method diagnostics(): java.util.List<de.splatgames.aether.xini.XiniDiagnostic>
     public method droppedChanges(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
-    public method failure(): @Nullable de.splatgames.aether.xini.exception.XiniSaveException @ApiStatus.Internal
-    public static method failure(de.splatgames.aether.xini.exception.XiniSaveException, java.util.List<XiniSaveResult$FileOutcome>): XiniSaveResult @ApiStatus.Internal
+    public method failure(): @Nullable de.splatgames.aether.xini.exception.XiniSaveException @ApiStatus.Internal @Deprecated
+    public static method failure(de.splatgames.aether.xini.exception.XiniSaveException, java.util.List<XiniSaveResult$FileOutcome>): XiniSaveResult @ApiStatus.Internal @Deprecated
     public method files(): java.util.List<XiniSaveResult$FileOutcome>
     public method hasErrors(): boolean
     public method orThrow(): void
@@ -574,7 +575,7 @@ stable public final class de.splatgames.aether.xini.edit.XiniSaveResult
     public method writtenFiles(): java.util.List<java.nio.file.Path>
 
 stable public static final class de.splatgames.aether.xini.edit.XiniSaveResult$Edit
-    public constructor(int, int, int, java.lang.String) @ApiStatus.Internal
+    public constructor(int, int, int, java.lang.String) @ApiStatus.Internal @Deprecated
     public method length(): int
     public method line(): int
     public method offset(): int
@@ -582,7 +583,7 @@ stable public static final class de.splatgames.aether.xini.edit.XiniSaveResult$E
     public method toString(): java.lang.String
 
 stable public static final class de.splatgames.aether.xini.edit.XiniSaveResult$FileOutcome
-    public constructor(de.splatgames.aether.xini.model.XiniFile, XiniSaveResult$Status, java.util.List<XiniSaveResult$Edit>, java.util.List<de.splatgames.aether.xini.model.path.XiniPath>, java.lang.String, @Nullable java.lang.String) @ApiStatus.Internal
+    public constructor(de.splatgames.aether.xini.model.XiniFile, XiniSaveResult$Status, java.util.List<XiniSaveResult$Edit>, java.util.List<de.splatgames.aether.xini.model.path.XiniPath>, java.lang.String, @Nullable java.lang.String) @ApiStatus.Internal @Deprecated
     public method afterHash(): @Nullable java.lang.String
     public method beforeHash(): java.lang.String
     public method edits(): java.util.List<XiniSaveResult$Edit>
@@ -635,13 +636,15 @@ stable public abstract class de.splatgames.aether.xini.exception.XiniAccessExcep
 stable public final class de.splatgames.aether.xini.exception.XiniBindException extends XiniException
     public method target(): @Nullable java.lang.Class<?>
 
+stable public final class de.splatgames.aether.xini.exception.XiniCancelledException extends XiniException
+
 stable public final class de.splatgames.aether.xini.exception.XiniCheckFailedException extends XiniWriteException
     public method failedChecks(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
 
 stable public abstract class de.splatgames.aether.xini.exception.XiniException extends java.lang.RuntimeException
     public final method code(): java.lang.String
     public final method diagnostics(): java.util.List<de.splatgames.aether.xini.XiniDiagnostic>
-    public final method humanBlocks(): boolean @ApiStatus.Internal
+    public final method humanBlocks(): boolean @ApiStatus.Internal @Deprecated
     public final method render(): java.lang.String
     public final method render(de.splatgames.aether.xini.read.XiniRender): java.lang.String
     public final method summary(): java.lang.String
@@ -649,7 +652,7 @@ stable public abstract class de.splatgames.aether.xini.exception.XiniException e
 stable public final class de.splatgames.aether.xini.exception.XiniExportException extends XiniException
 
 stable public final class de.splatgames.aether.xini.exception.XiniLoadException extends XiniException
-    public method copy(): XiniLoadException @ApiStatus.Internal
+    public method copy(): XiniLoadException @ApiStatus.Internal @Deprecated
     public method result(): de.splatgames.aether.xini.load.XiniLoadResult
 
 stable public final class de.splatgames.aether.xini.exception.XiniMissingKeyException extends XiniAccessException
@@ -694,7 +697,7 @@ stable public class de.splatgames.aether.xini.exception.XiniWriteException exten
     public method reason(): @Nullable de.splatgames.aether.xini.store.XiniWritability
 
 experimental public final class de.splatgames.aether.xini.host.XiniHost @ApiStatus.Experimental
-    public static method closingNote(java.util.List<de.splatgames.aether.xini.XiniDiagnostic>): @Nullable java.lang.String @ApiStatus.Internal
+    public static method closingNote(java.util.List<de.splatgames.aether.xini.XiniDiagnostic>): @Nullable java.lang.String
     public static method diagnostics(java.util.List<de.splatgames.aether.xini.XiniDiagnostic>): de.splatgames.aether.nodes.diagnostic.DiagnosticList
     public static method render(java.util.List<de.splatgames.aether.xini.XiniDiagnostic>, de.splatgames.aether.nodes.diagnostic.render.DiagnosticRenderer): java.lang.String
 
@@ -724,8 +727,8 @@ stable public final class de.splatgames.aether.xini.live.ReloadOptions
     public method hashCode(): int
     public method keepPending(): ReloadOptions
     public method keepVolatile(): ReloadOptions
-    public method keepsPending(): boolean @ApiStatus.Internal
-    public method keepsVolatile(): boolean @ApiStatus.Internal
+    public method keepsPending(): boolean @ApiStatus.Internal @Deprecated
+    public method keepsVolatile(): boolean @ApiStatus.Internal @Deprecated
     public method toString(): java.lang.String
 
 stable public interface de.splatgames.aether.xini.live.XiniLiveSection extends de.splatgames.aether.xini.XiniSection @ApiStatus.NonExtendable
@@ -755,7 +758,7 @@ stable public final class de.splatgames.aether.xini.live.XiniReloadResult
     public method diagnostics(): java.util.List<de.splatgames.aether.xini.XiniDiagnostic>
     public method discardedChanges(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
     public method droppedChanges(): java.util.List<de.splatgames.aether.xini.model.path.XiniPath>
-    public static method failure(de.splatgames.aether.xini.exception.XiniLoadException): XiniReloadResult @ApiStatus.Internal
+    public static method failure(de.splatgames.aether.xini.exception.XiniLoadException): XiniReloadResult @ApiStatus.Internal @Deprecated
     public method hasErrors(): boolean
     public method orThrow(): void
     public method render(): java.lang.String
@@ -822,7 +825,7 @@ stable public final class de.splatgames.aether.xini.load.XiniLoadResult
     public method configOrNull(): @Nullable de.splatgames.aether.xini.XiniConfig
     public method configOrThrow(): de.splatgames.aether.xini.XiniConfig
     public method diagnostics(): java.util.List<de.splatgames.aether.xini.XiniDiagnostic>
-    public static method failed(de.splatgames.aether.xini.exception.XiniLoadException): XiniLoadResult @ApiStatus.Internal
+    public static method failed(de.splatgames.aether.xini.exception.XiniLoadException): XiniLoadResult @ApiStatus.Internal @Deprecated
     public method hasErrors(): boolean
     public method render(): java.lang.String
     public method render(de.splatgames.aether.xini.read.XiniRender): java.lang.String
@@ -889,7 +892,7 @@ stable public final class de.splatgames.aether.xini.load.XiniMemoryFiles
     public static method of(java.util.Map<java.lang.String, java.lang.String>): XiniMemoryFiles
     public method put(java.lang.String, java.lang.String): XiniMemoryFiles
     public method putBytes(java.lang.String, byte[]): XiniMemoryFiles
-    public method stored(java.lang.String): byte[] @ApiStatus.Internal
+    public method stored(java.lang.String): byte[] @ApiStatus.Internal @Deprecated
     public method text(java.lang.String): @Nullable java.lang.String
     public method toString(): java.lang.String
     public method writable(java.lang.String, boolean): XiniMemoryFiles
@@ -959,7 +962,7 @@ stable public interface de.splatgames.aether.xini.read.XiniLenient @ApiStatus.No
     public method getString(java.lang.String, java.lang.String): java.lang.String
 
 stable public final class de.splatgames.aether.xini.read.XiniRender
-    public static final field DEFAULT_MAX_DIAGNOSTICS: int = 10000 @ApiStatus.Internal
+    public static final field DEFAULT_MAX_DIAGNOSTICS: int = 10000 @ApiStatus.Internal @Deprecated
     public method equals(@Nullable java.lang.Object): boolean
     public method hashCode(): int
     public method isTerminal(): boolean
@@ -972,11 +975,11 @@ stable public final class de.splatgames.aether.xini.read.XiniRender
 stable public final class de.splatgames.aether.xini.read.XiniResult<T>
     public method codes(): java.util.List<java.lang.String>
     public method diagnostics(): java.util.List<de.splatgames.aether.xini.XiniDiagnostic>
-    public static method failure<T>(de.splatgames.aether.xini.exception.XiniException): XiniResult<T> @ApiStatus.Internal
+    public static method failure<T>(de.splatgames.aether.xini.exception.XiniException): XiniResult<T> @ApiStatus.Internal @Deprecated
     public method hasErrors(): boolean
     public method render(): java.lang.String
     public method render(XiniRender): java.lang.String
-    public static method success<T>(T): XiniResult<T> @ApiStatus.Internal
+    public static method success<T>(T): XiniResult<T> @ApiStatus.Internal @Deprecated
     public method toString(): java.lang.String
     public method valueOrNull(): @Nullable T
     public method valueOrThrow(): T

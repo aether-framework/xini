@@ -16,10 +16,13 @@
 
 package de.splatgames.aether.xini.internal.load;
 
+import de.splatgames.aether.nodes.control.CancelledException;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.xini.XiniConfig;
 import de.splatgames.aether.xini.audit.XiniAudit;
+import de.splatgames.aether.xini.exception.XiniCancelledException;
 import de.splatgames.aether.xini.exception.XiniLoadException;
+import de.splatgames.aether.xini.internal.access.Exceptions;
 import de.splatgames.aether.xini.internal.access.LoadResults;
 import de.splatgames.aether.xini.internal.audit.AuditSession;
 import de.splatgames.aether.xini.internal.audit.DocumentationRun;
@@ -222,6 +225,7 @@ public final class ConfiguredLoader implements XiniLoader {
      * @return a new configuration
      * @throws NullPointerException if {@code file} is {@code null}
      * @throws IllegalArgumentException if the path belongs to another file system
+     * @throws XiniCancelledException if the token of the host options cancels the operation
      * @throws XiniLoadException if loading fails
      */
     @NotNull
@@ -238,6 +242,7 @@ public final class ConfiguredLoader implements XiniLoader {
      * @return loaded configuration or diagnostic failure
      * @throws NullPointerException if {@code file} is {@code null}
      * @throws IllegalArgumentException if the path belongs to another file system
+     * @throws XiniCancelledException if the token of the host options cancels the operation
      */
     @NotNull
     @Blocking
@@ -254,6 +259,7 @@ public final class ConfiguredLoader implements XiniLoader {
      * @return a new configuration
      * @throws NullPointerException if {@code source} is {@code null}
      * @throws IllegalArgumentException if the source was not created by the facade
+     * @throws XiniCancelledException if the token of the host options cancels the operation
      * @throws XiniLoadException if loading fails
      */
     @NotNull
@@ -270,6 +276,7 @@ public final class ConfiguredLoader implements XiniLoader {
      * @return loaded configuration or diagnostic failure
      * @throws NullPointerException if {@code source} is {@code null}
      * @throws IllegalArgumentException if the source was not created by the facade
+     * @throws XiniCancelledException if the token of the host options cancels the operation
      */
     @NotNull
     @Blocking
@@ -278,7 +285,12 @@ public final class ConfiguredLoader implements XiniLoader {
     public XiniLoadResult tryLoad(@NotNull final XiniSource source) {
         Objects.requireNonNull(source, "source");
         final SourceSpec spec = SourceSpec.of(source);
-        final LoadOutcome outcome = LoadSession.load(this.settings, spec.root(), this.validator());
+        final LoadOutcome outcome;
+        try {
+            outcome = LoadSession.load(this.settings, spec.root(), this.validator());
+        } catch (final CancelledException cancelled) {
+            throw Exceptions.cancelled(cancelled);
+        }
         if (!outcome.isLoaded()) {
             return LoadResults.failed(outcome.failure());
         }
@@ -319,7 +331,11 @@ public final class ConfiguredLoader implements XiniLoader {
     public XiniAudit audit(@NotNull final XiniSource source) {
         Objects.requireNonNull(source, "source");
         final SourceSpec spec = SourceSpec.of(source);
-        return new AuditView(AuditSession.audit(this.settings, spec.root(), this.documentation));
+        try {
+            return new AuditView(AuditSession.audit(this.settings, spec.root(), this.documentation));
+        } catch (final CancelledException cancelled) {
+            throw Exceptions.cancelled(cancelled);
+        }
     }
 
     /**

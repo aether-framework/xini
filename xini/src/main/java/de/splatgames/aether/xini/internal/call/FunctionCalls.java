@@ -22,11 +22,11 @@ import de.splatgames.aether.xini.call.XiniCallResult;
 import de.splatgames.aether.xini.call.XiniFunction;
 import de.splatgames.aether.xini.diagnostic.XiniAccessCodes;
 import de.splatgames.aether.xini.exception.XiniException;
-import de.splatgames.aether.xini.exception.XiniInternalException;
 import de.splatgames.aether.xini.exception.XiniMissingKeyException;
 import de.splatgames.aether.xini.exception.XiniScriptDeniedException;
 import de.splatgames.aether.xini.exception.XiniScriptFailedException;
 import de.splatgames.aether.xini.exception.XiniTypeException;
+import de.splatgames.aether.xini.internal.access.CallResults;
 import de.splatgames.aether.xini.internal.read.JavaValueConversion;
 import de.splatgames.aether.xini.internal.access.Exceptions;
 import de.splatgames.aether.xini.internal.bind.QuantityWrites;
@@ -533,11 +533,11 @@ public final class FunctionCalls {
             final PublishedState state = this.view.state();
             try {
                 final Ran ran = this.run(state, arguments);
-                return XiniCallResult.success(ran.shown(), ran.stats(), ran.written());
+                return CallResults.completed(ran.shown(), ran.stats(), ran.written());
             } catch (final XiniScriptFailedException failed) {
-                return XiniCallResult.failure(failed, ScriptStats.none());
+                return CallResults.failed(failed, ScriptStats.none());
             } catch (final XiniException refused) {
-                return XiniCallResult.failure(refused, ScriptStats.none());
+                return CallResults.failed(refused, ScriptStats.none());
             }
         }
 
@@ -590,7 +590,7 @@ public final class FunctionCalls {
          * @return what the call delivered
          * @throws XiniException for every refusal and failure the interface names
          * @throws IllegalStateException if a writing function is called inside a change of its configuration
-         * @throws XiniInternalException {@code XINI5011} for a fault of the executor other than a rejected argument
+         * @throws XiniException {@code XINI5011} for a fault of the executor other than a rejected argument
          */
         @NotNull
         private Ran run(@NotNull final PublishedState state, @NotNull final Object[] arguments) {
@@ -646,7 +646,7 @@ public final class FunctionCalls {
          * @return the outcome of the run
          * @throws XiniTypeException {@code XINI5006} if the executor rejects the arguments, {@code XINI5005} if the
          *                           key is no function any more, {@code XINI5013} if the function changed its signature
-         * @throws XiniInternalException {@code XINI5011} for another fault of the executor
+         * @throws XiniException {@code XINI5011} for another fault of the executor
          * @throws IllegalStateException if the calling thread evaluates this configuration already
          */
         @NotNull

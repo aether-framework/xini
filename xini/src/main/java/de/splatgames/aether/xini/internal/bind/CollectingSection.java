@@ -28,6 +28,7 @@ import de.splatgames.aether.xini.exception.XiniAccessException;
 import de.splatgames.aether.xini.exception.XiniBindException;
 import de.splatgames.aether.xini.exception.XiniException;
 import de.splatgames.aether.xini.internal.access.Exceptions;
+import de.splatgames.aether.xini.internal.access.ReadResults;
 import de.splatgames.aether.xini.internal.bridge.SchemaTarget;
 import de.splatgames.aether.xini.internal.failure.BindFailures;
 import de.splatgames.aether.xini.internal.failure.Failure;
@@ -131,7 +132,7 @@ public final class CollectingSection implements XiniSection, SchemaTarget {
             thrown = failure;
         } catch (final XiniException failure) {
             if (recorder.isEmpty()) {
-                return XiniResult.failure(failure);
+                return ReadResults.failed(failure);
             }
             thrown = failure;
         } catch (final RuntimeException failure) {
@@ -141,7 +142,7 @@ public final class CollectingSection implements XiniSection, SchemaTarget {
             thrown = failure;
         }
         if (!recorder.isEmpty()) {
-            return XiniResult.failure(recorder.failure());
+            return ReadResults.failed(recorder.failure());
         }
         if (thrown != null) {
             throw thrown;
@@ -149,9 +150,9 @@ public final class CollectingSection implements XiniSection, SchemaTarget {
         if (value == null) {
             final Failure failure = Failure.of(DiagnosticList.of(List.of(BindFailures.rejected(null, delegate.path(),
                     "the mapper refused it", "the mapper returned no value"))), delegate.state().plan());
-            return XiniResult.failure(Exceptions.bind(failure, null));
+            return ReadResults.failed(Exceptions.bind(failure, null));
         }
-        return XiniResult.success(value);
+        return ReadResults.succeeded(value);
     }
 
     /**

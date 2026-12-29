@@ -21,6 +21,7 @@ import de.splatgames.aether.xini.edit.XiniSaveResult;
 import de.splatgames.aether.xini.edit.XiniTransaction;
 import de.splatgames.aether.xini.event.XiniChangeListener;
 import de.splatgames.aether.xini.event.XiniSubscription;
+import de.splatgames.aether.xini.exception.XiniCancelledException;
 import de.splatgames.aether.xini.exception.XiniException;
 import de.splatgames.aether.xini.exception.XiniLoadException;
 import de.splatgames.aether.xini.exception.XiniSaveConflictException;
@@ -232,7 +233,7 @@ public interface XiniConfig extends XiniLiveSection {
      * @throws IllegalStateException inside an {@code edit} callback of this configuration
      * @throws XiniSaveConflictException if a file is no longer the one that was loaded
      * @throws XiniSaveException if the changed files would not load, or a file could not be written
-     * @throws de.splatgames.aether.nodes.control.CancelledException if the thread is interrupted while a file is in use
+     * @throws XiniCancelledException if the host cancels the operation or a wait for a file is interrupted
      */
     @Blocking
     void save();
@@ -278,7 +279,7 @@ public interface XiniConfig extends XiniLiveSection {
      * @throws IllegalStateException inside an {@code edit} callback of this configuration
      * @throws XiniSaveConflictException if a file is no longer the one that was loaded
      * @throws XiniSaveException if the changed files would not load, or a file could not be written
-     * @throws de.splatgames.aether.nodes.control.CancelledException if the thread is interrupted while a file is in use
+     * @throws XiniCancelledException if the host cancels the operation or a wait for a file is interrupted
      */
     @Blocking
     void save(@NotNull final XiniSaveOptions options);
@@ -288,7 +289,7 @@ public interface XiniConfig extends XiniLiveSection {
      *
      * @return what happened to every file with unsaved changes
      * @throws IllegalStateException inside an {@code edit} callback of this configuration
-     * @throws de.splatgames.aether.nodes.control.CancelledException if the thread is interrupted while a file is in use
+     * @throws XiniCancelledException if the host cancels the operation or a wait for a file is interrupted
      * @see #save(XiniSaveOptions)
      */
     @NotNull
@@ -303,7 +304,7 @@ public interface XiniConfig extends XiniLiveSection {
      * @return what happened to every file with unsaved changes
      * @throws NullPointerException if {@code options} is {@code null}
      * @throws IllegalStateException inside an {@code edit} callback of this configuration
-     * @throws de.splatgames.aether.nodes.control.CancelledException if the thread is interrupted while a file is in use
+     * @throws XiniCancelledException if the host cancels the operation or a wait for a file is interrupted
      * @see #save(XiniSaveOptions)
      */
     @NotNull
@@ -343,7 +344,7 @@ public interface XiniConfig extends XiniLiveSection {
      * configuration was loaded from, also when a link leads there
      * @throws IllegalStateException inside an {@code edit} callback of this configuration
      * @throws XiniSaveException if the new content would not load, or the file could not be written
-     * @throws de.splatgames.aether.nodes.control.CancelledException if the thread is interrupted while a file is in use
+     * @throws XiniCancelledException if the host cancels the operation or a wait for a file is interrupted
      */
     @Blocking
     void saveTo(@NotNull final Path file);
@@ -355,6 +356,7 @@ public interface XiniConfig extends XiniLiveSection {
      *
      * @throws IllegalStateException inside an {@code edit} callback of this configuration
      * @throws XiniLoadException if the files cannot be loaded; the configuration stays as it was
+     * @throws XiniCancelledException if the token of the host cancels the reload; the configuration stays as it was
      */
     @Blocking
     void reload();
@@ -375,6 +377,7 @@ public interface XiniConfig extends XiniLiveSection {
      * @throws NullPointerException if {@code options} is {@code null}
      * @throws IllegalStateException inside an {@code edit} callback of this configuration
      * @throws XiniLoadException if the files cannot be loaded; the configuration stays as it was
+     * @throws XiniCancelledException if the token of the host cancels the reload; the configuration stays as it was
      */
     @Blocking
     void reload(@NotNull final ReloadOptions options);
@@ -384,6 +387,7 @@ public interface XiniConfig extends XiniLiveSection {
      *
      * @return what changed, or the diagnostics of the files
      * @throws IllegalStateException inside an {@code edit} callback of this configuration
+     * @throws XiniCancelledException if the token of the host cancels the reload; the configuration stays as it was
      * @see #reload()
      */
     @NotNull
@@ -398,6 +402,7 @@ public interface XiniConfig extends XiniLiveSection {
      * @return what changed and which changes were not kept, or the diagnostics of the files
      * @throws NullPointerException if {@code options} is {@code null}
      * @throws IllegalStateException inside an {@code edit} callback of this configuration
+     * @throws XiniCancelledException if the token of the host cancels the reload; the configuration stays as it was
      * @see #reload(ReloadOptions)
      */
     @NotNull
@@ -418,7 +423,7 @@ public interface XiniConfig extends XiniLiveSection {
      * reloads.
      *
      * @return whether at least one file is no longer the one that was loaded or last saved
-     * @throws de.splatgames.aether.nodes.control.CancelledException if the thread is interrupted
+     * @throws XiniCancelledException if the thread is interrupted
      */
     @Blocking
     boolean isStale();
@@ -485,7 +490,7 @@ public interface XiniConfig extends XiniLiveSection {
      * @throws XiniSaveConflictException if the file is no longer the one the document was made from
      * @throws XiniSaveException if the files would not load with the document, an unsaved change contradicts it or no
      * longer applies, or the file could not be written
-     * @throws de.splatgames.aether.nodes.control.CancelledException if the thread is interrupted while a file is in use
+     * @throws XiniCancelledException if the host cancels the operation or a wait for a file is interrupted
      */
     @Blocking
     @ApiStatus.Experimental

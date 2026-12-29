@@ -203,9 +203,20 @@ public abstract class XiniException extends RuntimeException {
      * Returns whether stored blocks use human-layout separation for package peers.
      *
      * @return whether serialized blocks have blank lines between diagnostics
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     public final boolean humanBlocks() {
+        return this.humanBlocks;
+    }
+
+    /**
+     * Reports whether retained blocks were separated by the human renderer, for the results that copy this state.
+     *
+     * @return whether stored blocks use blank-line separators
+     */
+    final boolean separatesHumanBlocks() {
         return this.humanBlocks;
     }
 

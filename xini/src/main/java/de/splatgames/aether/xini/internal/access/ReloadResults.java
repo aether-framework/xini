@@ -17,8 +17,11 @@
 package de.splatgames.aether.xini.internal.access;
 
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.xini.exception.XiniLoadException;
 import de.splatgames.aether.xini.internal.render.RenderPlan;
+import de.splatgames.aether.xini.live.ReloadOptions;
 import de.splatgames.aether.xini.live.XiniReloadResult;
+import de.splatgames.aether.xini.model.path.XiniPath;
 import org.jetbrains.annotations.NotNull;
 
 import java.lang.invoke.MethodHandles;
@@ -84,16 +87,50 @@ public final class ReloadResults {
     /**
      * Creates a successful result.
      *
-     * @param outcome what the reload published and left behind
+     * @param changed whether a new state was published
+     * @param changedPaths paths that read differently
+     * @param discarded unsaved changes that were not to be kept
+     * @param dropped kept changes that no longer apply
      * @param diagnostics warning and note diagnostics in report order
      * @param plan safe rendering plan of the new files
      * @return a new successful result
      */
     @NotNull
-    public static XiniReloadResult reloaded(@NotNull final XiniReloadResult.Outcome outcome,
-            @NotNull final List<Diagnostic> diagnostics,
-            @NotNull final RenderPlan plan) {
-        return calls().reloaded(outcome, diagnostics, plan);
+    public static XiniReloadResult reloaded(final boolean changed, @NotNull final List<XiniPath> changedPaths,
+            @NotNull final List<XiniPath> discarded, @NotNull final List<XiniPath> dropped,
+            @NotNull final List<Diagnostic> diagnostics, @NotNull final RenderPlan plan) {
+        return calls().reloaded(changed, changedPaths, discarded, dropped, diagnostics, plan);
+    }
+
+    /**
+     * Creates a failed result that keeps the exception.
+     *
+     * @param failure captured load exception
+     * @return a new failed result
+     */
+    @NotNull
+    public static XiniReloadResult failed(@NotNull final XiniLoadException failure) {
+        return calls().failed(failure);
+    }
+
+    /**
+     * Reports whether a reload applies the unsaved changes again.
+     *
+     * @param options options to ask
+     * @return whether unsaved changes are kept
+     */
+    public static boolean keepsPending(@NotNull final ReloadOptions options) {
+        return calls().keepsPending(options);
+    }
+
+    /**
+     * Reports whether a reload applies the volatile changes again.
+     *
+     * @param options options to ask
+     * @return whether volatile changes are kept
+     */
+    public static boolean keepsVolatile(@NotNull final ReloadOptions options) {
+        return calls().keepsVolatile(options);
     }
 
     /**
@@ -107,14 +144,42 @@ public final class ReloadResults {
         /**
          * Creates a successful result.
          *
-         * @param outcome what the reload published and left behind
+         * @param changed whether a new state was published
+         * @param changedPaths paths that read differently
+         * @param discarded unsaved changes that were not to be kept
+         * @param dropped kept changes that no longer apply
          * @param diagnostics warning and note diagnostics in report order
          * @param plan safe rendering plan of the new files
          * @return a new successful result
          */
         @NotNull
-        XiniReloadResult reloaded(@NotNull final XiniReloadResult.Outcome outcome,
-                @NotNull final List<Diagnostic> diagnostics,
-                @NotNull final RenderPlan plan);
+        XiniReloadResult reloaded(final boolean changed, @NotNull final List<XiniPath> changedPaths,
+                @NotNull final List<XiniPath> discarded, @NotNull final List<XiniPath> dropped,
+                @NotNull final List<Diagnostic> diagnostics, @NotNull final RenderPlan plan);
+
+        /**
+         * Creates a failed result that keeps the exception.
+         *
+         * @param failure captured load exception
+         * @return a new failed result
+         */
+        @NotNull
+        XiniReloadResult failed(@NotNull final XiniLoadException failure);
+
+        /**
+         * Reports whether a reload applies the unsaved changes again.
+         *
+         * @param options options to ask
+         * @return whether unsaved changes are kept
+         */
+        boolean keepsPending(@NotNull final ReloadOptions options);
+
+        /**
+         * Reports whether a reload applies the volatile changes again.
+         *
+         * @param options options to ask
+         * @return whether volatile changes are kept
+         */
+        boolean keepsVolatile(@NotNull final ReloadOptions options);
     }
 }

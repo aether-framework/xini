@@ -31,6 +31,7 @@ import de.splatgames.aether.xini.edit.XiniTransaction;
 import de.splatgames.aether.xini.event.XiniChange;
 import de.splatgames.aether.xini.event.XiniChangeListener;
 import de.splatgames.aether.xini.event.XiniSubscription;
+import de.splatgames.aether.xini.exception.XiniCancelledException;
 import de.splatgames.aether.xini.exception.XiniCheckFailedException;
 import de.splatgames.aether.xini.exception.XiniException;
 import de.splatgames.aether.xini.exception.XiniSaveException;
@@ -470,7 +471,7 @@ public final class LiveConfig extends ReadView implements XiniConfig {
         try {
             converted = this.convert(absolute, value);
         } catch (final XiniException failure) {
-            return XiniEditResult.failure(failure);
+            return EditResults.editFailed(failure);
         }
         return this.tryWrite(absolute, converted, null);
     }
@@ -620,7 +621,7 @@ public final class LiveConfig extends ReadView implements XiniConfig {
                     return EditResults.edited(List.of(), this.current.state().plan());
                 } catch (final XiniException failure) {
                     if (this.open.wasThrown(failure)) {
-                        return XiniEditResult.failure(failure);
+                        return EditResults.editFailed(failure);
                     }
                     throw failure;
                 }
@@ -637,12 +638,12 @@ public final class LiveConfig extends ReadView implements XiniConfig {
                 try {
                     changed = this.commit(transaction.layer(), transaction.touched(), XiniChange.Cause.EDIT);
                 } catch (final XiniCheckFailedException refused) {
-                    return XiniEditResult.failure(refused);
+                    return EditResults.editFailed(refused);
                 }
                 return EditResults.edited(changed, transaction.diagnostics(), base.plan());
             } catch (final XiniException failure) {
                 if (transaction.wasThrown(failure)) {
-                    return XiniEditResult.failure(failure);
+                    return EditResults.editFailed(failure);
                 }
                 throw failure;
             } finally {
@@ -773,6 +774,7 @@ public final class LiveConfig extends ReadView implements XiniConfig {
      * @return outcome of every file
      * @throws NullPointerException if {@code options} is {@code null}
      * @throws IllegalStateException inside an open transaction
+     * @throws XiniCancelledException if the operation is cancelled or the thread is interrupted while a file is in use
      */
     @NotNull
     @Blocking
@@ -780,15 +782,19 @@ public final class LiveConfig extends ReadView implements XiniConfig {
     @Override
     public XiniSaveResult trySave(@NotNull final XiniSaveOptions options) {
         Objects.requireNonNull(options, "options");
-        PublishedState state = this.stateOutsideEdit(SAVE_IN_EDIT);
-        for (int round = 0; round < MAX_ROUNDS; round++) {
-            final XiniSaveResult result = this.saveOnce(state, options);
-            if (result != null) {
-                return result;
+        try {
+            PublishedState state = this.stateOutsideEdit(SAVE_IN_EDIT);
+            for (int round = 0; round < MAX_ROUNDS; round++) {
+                final XiniSaveResult result = this.saveOnce(state, options);
+                if (result != null) {
+                    return result;
+                }
+                state = this.stateOutsideEdit(SAVE_IN_EDIT);
             }
-            state = this.stateOutsideEdit(SAVE_IN_EDIT);
+            return Exceptions.save(keepsChanging(state), List.of()).result();
+        } catch (final CancelledException cancelled) {
+            throw Exceptions.cancelled(cancelled);
         }
-        return Exceptions.save(keepsChanging(state), List.of()).result();
     }
 
     /**
@@ -973,12 +979,17 @@ public final class LiveConfig extends ReadView implements XiniConfig {
      * @throws IllegalArgumentException if the destination cannot be used
      * @throws IllegalStateException inside an open transaction
      * @throws XiniSaveException if the destination could not be written
+     * @throws XiniCancelledException if the operation is cancelled or the thread is interrupted while a file is in use
      */
     @Blocking
     @Override
     public void saveTo(@NotNull final Path file) {
         Objects.requireNonNull(file, "file");
-        this.saves.saveTo(this.stateOutsideEdit(SAVE_IN_EDIT), file);
+        try {
+            this.saves.saveTo(this.stateOutsideEdit(SAVE_IN_EDIT), file);
+        } catch (final CancelledException cancelled) {
+            throw Exceptions.cancelled(cancelled);
+        }
     }
 
     /**
@@ -1026,6 +1037,7 @@ public final class LiveConfig extends ReadView implements XiniConfig {
      * @return what changed and which changes were not kept, or the diagnostics of the files
      * @throws NullPointerException if {@code options} is {@code null}
      * @throws IllegalStateException inside an open transaction
+     * @throws XiniCancelledException if the operation is cancelled or the thread is interrupted while a file is in use
      */
     @NotNull
     @Blocking
@@ -1033,19 +1045,23 @@ public final class LiveConfig extends ReadView implements XiniConfig {
     @Override
     public XiniReloadResult tryReload(@NotNull final ReloadOptions options) {
         Objects.requireNonNull(options, "options");
-        PublishedState state = this.stateOutsideEdit(RELOAD_IN_EDIT);
-        for (int round = 0; round < MAX_ROUNDS; round++) {
-            final LoadOutcome loaded = this.saves.load();
-            if (!loaded.isLoaded()) {
-                return XiniReloadResult.failure(Exceptions.load(previousKept(loaded.failure())));
+        try {
+            PublishedState state = this.stateOutsideEdit(RELOAD_IN_EDIT);
+            for (int round = 0; round < MAX_ROUNDS; round++) {
+                final LoadOutcome loaded = this.saves.load();
+                if (!loaded.isLoaded()) {
+                    return ReloadResults.failed(Exceptions.load(previousKept(loaded.failure())));
+                }
+                final XiniReloadResult result = this.replaceFiles(state, loaded.state(), options);
+                if (result != null) {
+                    return result;
+                }
+                state = this.stateOutsideEdit(RELOAD_IN_EDIT);
             }
-            final XiniReloadResult result = this.replaceFiles(state, loaded.state(), options);
-            if (result != null) {
-                return result;
-            }
-            state = this.stateOutsideEdit(RELOAD_IN_EDIT);
+            return ReloadResults.failed(Exceptions.load(previousKept(keepsChanging(state))));
+        } catch (final CancelledException cancelled) {
+            throw Exceptions.cancelled(cancelled);
         }
-        return XiniReloadResult.failure(Exceptions.load(previousKept(keepsChanging(state))));
     }
 
     /**
@@ -1055,23 +1071,28 @@ public final class LiveConfig extends ReadView implements XiniConfig {
      * current. So a difference counts only if it is still there while no save writes.
      *
      * @return whether at least one file is no longer the one that was loaded or last saved
+     * @throws XiniCancelledException if the operation is cancelled or the thread is interrupted while a file is in use
      */
     @Blocking
     @Override
     public boolean isStale() {
-        if (!this.saves.isStale(this.state())) {
-            return false;
-        }
         try {
-            this.writing.lockInterruptibly();
-        } catch (final InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-            throw CancelledException.shared();
-        }
-        try {
-            return this.saves.isStale(this.state());
-        } finally {
-            this.writing.unlock();
+            if (!this.saves.isStale(this.state())) {
+                return false;
+            }
+            try {
+                this.writing.lockInterruptibly();
+            } catch (final InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                throw CancelledException.shared();
+            }
+            try {
+                return this.saves.isStale(this.state());
+            } finally {
+                this.writing.unlock();
+            }
+        } catch (final CancelledException cancelled) {
+            throw Exceptions.cancelled(cancelled);
         }
     }
 
@@ -1147,22 +1168,27 @@ public final class LiveConfig extends ReadView implements XiniConfig {
      * @throws IllegalArgumentException if the document belongs to no file of this configuration
      * @throws IllegalStateException if called inside an edit
      * @throws XiniSaveException if the document is refused or cannot be written
+     * @throws XiniCancelledException if the operation is cancelled or the thread is interrupted while a file is in use
      */
     @Blocking
     @Override
     public void saveDocument(@NotNull final XiniDocument document) {
         Objects.requireNonNull(document, "document");
-        PublishedState state = this.stateOutsideEdit(SAVE_IN_EDIT);
-        final ChangeLog known = state.live().pending();
-        for (int round = 0; round < MAX_ROUNDS; round++) {
-            final XiniSaveResult result = this.saveDocumentOnce(state, document, known);
-            if (result != null) {
-                result.orThrow();
-                return;
+        try {
+            PublishedState state = this.stateOutsideEdit(SAVE_IN_EDIT);
+            final ChangeLog known = state.live().pending();
+            for (int round = 0; round < MAX_ROUNDS; round++) {
+                final XiniSaveResult result = this.saveDocumentOnce(state, document, known);
+                if (result != null) {
+                    result.orThrow();
+                    return;
+                }
+                state = this.stateOutsideEdit(SAVE_IN_EDIT);
             }
-            state = this.stateOutsideEdit(SAVE_IN_EDIT);
+            throw Exceptions.save(keepsChanging(state), List.of());
+        } catch (final CancelledException cancelled) {
+            throw Exceptions.cancelled(cancelled);
         }
-        throw Exceptions.save(keepsChanging(state), List.of());
     }
 
     /**
@@ -1243,7 +1269,8 @@ public final class LiveConfig extends ReadView implements XiniConfig {
             }
             this.saves.bind(loaded);
             final LiveReplay.Result replayed = LiveReplay.replay(this, before, loaded, options, Set.of());
-            final List<XiniPath> discarded = options.keepsPending() ? List.of() : before.live().pending().paths();
+            final List<XiniPath> discarded = ReloadResults.keepsPending(options)
+                    ? List.of() : before.live().pending().paths();
             final List<Diagnostic> diagnostics = new ArrayList<>();
             loaded.diagnostics().forEach(diagnostics::add);
             if (!discarded.isEmpty()) {
@@ -1258,8 +1285,8 @@ public final class LiveConfig extends ReadView implements XiniConfig {
             if (published) {
                 this.publish(after, XiniChange.Cause.RELOAD);
             }
-            return ReloadResults.reloaded(new XiniReloadResult.Outcome(published, changed, discarded,
-                    replayed.dropped()), diagnostics, loaded.plan());
+            return ReloadResults.reloaded(published, changed, discarded, replayed.dropped(), diagnostics,
+                    loaded.plan());
         } finally {
             this.release();
         }
@@ -1365,7 +1392,7 @@ public final class LiveConfig extends ReadView implements XiniConfig {
                     final List<Diagnostic> diagnostics = this.open.setConverted(path, value, into, verify);
                     return EditResults.edited(List.of(), diagnostics, this.current.state().plan());
                 } catch (final XiniException failure) {
-                    return XiniEditResult.failure(failure);
+                    return EditResults.editFailed(failure);
                 }
             }
             final PublishedState state = this.current.state();
@@ -1377,7 +1404,7 @@ public final class LiveConfig extends ReadView implements XiniConfig {
                 final List<XiniPath> changed = this.commit(mutation.next(), List.of(path), XiniChange.Cause.SET);
                 return EditResults.edited(changed, mutation.diagnostics(), state.plan());
             } catch (final XiniException failure) {
-                return XiniEditResult.failure(failure);
+                return EditResults.editFailed(failure);
             }
         } finally {
             this.release();
