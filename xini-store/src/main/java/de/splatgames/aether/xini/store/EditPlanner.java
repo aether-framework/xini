@@ -39,6 +39,7 @@ import de.splatgames.aether.xini.model.XiniResolvedSnapshot;
 import de.splatgames.aether.xini.model.condition.ActiveItems;
 import de.splatgames.aether.xini.model.header.ModuleName;
 import de.splatgames.aether.xini.model.header.ModuleTable;
+import de.splatgames.aether.xini.model.load.IncludeEdgeInfo;
 import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.load.XiniLoadOptions;
 import de.splatgames.aether.xini.model.load.XiniSourceGraph;
@@ -142,6 +143,12 @@ import java.util.function.Predicate;
  * or an inconsistent loaded model. At INI level, equality and spelling use INI-compatible value text, so a numeric
  * caller value is unchanged when it produces the loaded token. A planned secret value remains accessible only through
  * the change value and source spelling; summaries and diagnostics omit it.
+ *
+ * <h2>Missing includes</h2>
+ * Nothing is planned while an include of the load, at any depth, could not be loaded: the missing file may define the
+ * changed key or protect it with a modifier. A change that would otherwise be planned is refused with
+ * {@code XINI4013}, and {@link #writability(XiniPath)} answers {@link XiniWritability#SOURCE_NOT_WRITABLE} instead of
+ * {@link XiniWritability#WRITABLE}. An optional include of a file that does not exist is not missing in this sense.
  *
  * <h2>Performance</h2>
  * A planning operation is linear in the loaded files and declarations it must inspect. Loaded-model limits bound those
@@ -324,8 +331,8 @@ public final class EditPlanner {
                             null, null));
         }
         final KeyFacts entry = this.keyFacts(path, cancellation);
-        return entry == null ? this.planInsertion(path, value, log, into, cancellation)
-                : this.planUpdate(path, value, log, entry, cancellation);
+        return this.withIncludes(path, entry == null ? this.planInsertion(path, value, log, into, cancellation)
+                : this.planUpdate(path, value, log, entry, cancellation));
     }
 
     /**
@@ -454,7 +461,7 @@ public final class EditPlanner {
         }
         final PendingChange change = new PendingChange(XiniWriteRequest.Kind.REMOVE, path, null, targets, null,
                 comments, notes, entry.isSecret());
-        return PlanResult.planned(change, notes);
+        return this.withIncludes(path, PlanResult.planned(change, notes));
     }
 
     /**
@@ -545,8 +552,9 @@ public final class EditPlanner {
             return this.notWritable(path, target, targetVerdict, declaration.keySpan());
         }
         if (!target.equals(declaration.resource())) {
-            return this.planRenderedInsertion(XiniWriteRequest.Kind.REPLACE_SCRIPT, path, value, rendered,
-                    entry.isSecret(), modifiers, this.image(target), entry.declaredType(), log, cancellation);
+            return this.withIncludes(path, this.planRenderedInsertion(XiniWriteRequest.Kind.REPLACE_SCRIPT, path,
+                    value, rendered, entry.isSecret(), modifiers, this.image(target), entry.declaredType(), log,
+                    cancellation));
         }
         final XiniDocument document = this.document(target);
         final Spelling spelling = LiteralRespeller.respell(null, rendered,
@@ -567,7 +575,7 @@ public final class EditPlanner {
         final PendingChange change = new PendingChange(XiniWriteRequest.Kind.REPLACE_SCRIPT, path, stored,
                 List.of(writeTarget), spelling.text(), null, notes,
                 entry.isSecret() || value instanceof XiniValue.Secret);
-        return PlanResult.planned(change, notes);
+        return this.withIncludes(path, PlanResult.planned(change, notes));
     }
 
     /**
@@ -598,6 +606,24 @@ public final class EditPlanner {
     @NotNull
     public XiniWritability writability(@NotNull final XiniPath path,
                                        @NotNull final Cancellation cancellation) {
+        final XiniWritability verdict = this.declaredWritability(path, cancellation);
+        return verdict == XiniWritability.WRITABLE && this.missingInclude() != null
+                ? XiniWritability.SOURCE_NOT_WRITABLE : verdict;
+    }
+
+    /**
+     * Returns the set verdict from what the loaded files declare, whether or not every include was loaded.
+     *
+     * @param path non-root key path
+     * @param cancellation cooperative token
+     * @return the verdict
+     * @throws NullPointerException if an argument is {@code null} or the policy returns {@code null}
+     * @throws RuntimeException if the host policy cannot decide
+     * @since 0.2.0
+     */
+    @NotNull
+    private XiniWritability declaredWritability(@NotNull final XiniPath path,
+                                                @NotNull final Cancellation cancellation) {
         requirePath(path);
         Objects.requireNonNull(cancellation, "cancellation").checkCancelled();
         if (this.scriptItems.contains(path)) {
@@ -2271,6 +2297,46 @@ public final class EditPlanner {
                 XiniWriteCodes.NOT_WRITABLE.message(arguments));
         final Diagnostic.Builder located = span == null ? builder : builder.primary(span, "defined here");
         return refused(path, verdict, located.note(writtenTo(resource)).build());
+    }
+
+    /**
+     * Turns a planned change into a refusal when a file of the load could not be included.
+     *
+     * <p>Every other outcome changes no file and passes through.
+     *
+     * @param path changed path
+     * @param result result planned from the loaded files
+     * @return the result, or the refusal
+     * @since 0.2.0
+     */
+    @NotNull
+    private PlanResult withIncludes(@NotNull final XiniPath path, @NotNull final PlanResult result) {
+        final IncludeEdgeInfo missing = result.outcome() == PlanResult.Outcome.PLANNED ? this.missingInclude() : null;
+        if (missing == null) {
+            return result;
+        }
+        final Arg[] arguments = {
+                Arg.code("path", Bounded.path(path.toString())),
+                Arg.code("request", bounded(missing.written(), MAX_HOST_TEXT))
+        };
+        return refused(path, XiniWritability.SOURCE_NOT_WRITABLE,
+                diagnostic(XiniWriteCodes.INCLUDE_UNRESOLVED, arguments, missing.directive(), "not loaded", null));
+    }
+
+    /**
+     * Returns the first include of the load that failed.
+     *
+     * @return its edge, or {@code null} when every include was loaded or left out on purpose
+     * @since 0.2.0
+     */
+    @Nullable
+    private IncludeEdgeInfo missingInclude() {
+        for (final IncludeEdgeInfo edge : this.graph.edges()) {
+            if (edge.outcome() == IncludeEdgeInfo.Outcome.FAILED) {
+                return edge;
+            }
+        }
+        return null;
     }
 
     /**

@@ -26,6 +26,7 @@ XINI4006	none	the loader charset is a host option and the cases are UTF-8, which
 XINI4008	none	an insertion target outside the graph is chosen by a Java write policy, see XiniTransactionTest#explicitInsertionTargetRequiresAGraphFileAndDoesNotMoveExistingKeys
 XINI4010	module	xini/src/test/java/de/splatgames/aether/xini/internal/live/CommitChecksTest.java#setIsRefused
 XINI4011	module	xini/src/test/java/de/splatgames/aether/xini/RemoveStaticReaderTest.java#directRemove
+XINI4013	none	needs a store planning on a load that failed; the facade refuses a configuration with a missing include, see UnresolvedIncludePlanTest#refusesEveryChangeWithoutTheIncludedFile
 XINI4031	none	needs the file to change on disk between load and save, see RetargetedLinkTest#guardsTheRoot
 XINI4032	none	needs the file to be deleted between load and save, see SaveOutcomeTest#reportsADeletedFile
 XINI4033	none	needs a file system that refuses the replacement, see XiniStoreTest#reportsReplacementRefusal

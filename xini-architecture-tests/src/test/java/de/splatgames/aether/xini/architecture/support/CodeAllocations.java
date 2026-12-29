@@ -321,7 +321,7 @@ public final class CodeAllocations {
                                 "script execution: traps, limits, capabilities, host functions")),
                 allocation("store.diagnostic.XiniWriteCodes", "store",
                         range(4_000, 4_009, "save, reload, export"),
-                        range(4_012, 4_012, "save, reload, export")),
+                        range(4_012, 4_013, "save, reload, export")),
                 allocation("store.diagnostic.XiniSaveCodes", "store",
                         range(4_031, 4_035, "save, reload, export"), range(4_037, 4_044, "save, reload, export")),
                 allocation("store.diagnostic.XiniExportCodes", "store",

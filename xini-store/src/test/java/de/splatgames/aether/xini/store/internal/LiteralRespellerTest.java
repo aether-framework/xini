@@ -92,7 +92,7 @@ class LiteralRespellerTest {
                 kept("'old'", XiniValue.of("plain"), "'plain'"),
                 canonical("'old'", XiniValue.of("can't"), "\"can't\""),
                 kept("[1,2]", ints(3, 4), "[3, 4]"),
-                kept("{a=1,b=2}", intMap(3, 4), "{a = 3, b = 4}"),
+                kept("{a=1,b=2}", intMap(3, 4), "{ a = 3, b = 4 }"),
                 new StyleCase(null, XiniValue.of(7), null, "7", SpellingStyle.CANONICAL),
                 canonical("${x + 1}", XiniValue.of(8), "8"),
                 new StyleCase("plain", XiniValue.of("other"), null, "other", SpellingStyle.KEPT,
@@ -157,7 +157,7 @@ class LiteralRespellerTest {
                 () -> assertThat(LiteralRespeller.respell(null, XiniValue.of(List.of(decimal)), XiniLanguage.xini()))
                         .isEqualTo(new Spelling(SpellingStyle.CANONICAL, "[1.5]")),
                 () -> assertThat(LiteralRespeller.respell(null, XiniValue.of(map), XiniLanguage.xini()))
-                        .isEqualTo(new Spelling(SpellingStyle.CANONICAL, "{rate = 1.5}")));
+                        .isEqualTo(new Spelling(SpellingStyle.CANONICAL, "{ rate = 1.5 }")));
     }
 
     /**
@@ -420,18 +420,18 @@ class LiteralRespellerTest {
                 () -> assertThat(respellIn(masses, "[\n  1.5kg,\n  1.5kg\n]", own, XiniLanguage.xini()))
                         .isEqualTo("[\n  3lb,\n  3kg\n]"),
                 () -> assertThat(respellIn(byName, "{ \"a\" = 1.5kg, \"b c\" = 1_000kg }", map, XiniLanguage.xini()))
-                        .isEqualTo("{a = 2.5kg, \"b c\" = 3kg}"),
+                        .isEqualTo("{ a = 2.5kg, \"b c\" = 3kg }"),
                 () -> assertThat(respellIn(byName, "{\n    \"b c\" = 1.5kg,\n    a = 1.5kg,\n}", map,
                         XiniLanguage.xini())).isEqualTo("{\n    a = 2.5kg,\n    \"b c\" = 3kg,\n}"),
                 () -> assertThat(respellIn(byName, "{ other = 1.5kg }", map, XiniLanguage.xini()))
-                        .isEqualTo("{a = 2500g, \"b c\" = 3kg}"),
+                        .isEqualTo("{ a = 2500g, \"b c\" = 3kg }"),
                 () -> assertThat(respellIn(sizes, "[10MB, 1KiB]", sizeList, XiniLanguage.xini()))
                         .isEqualTo("[2.5MB, 1.5KiB]"),
                 () -> assertThat(respellIn(sizes, "[\n    10MB,\n    1KiB\n]", sizeList, XiniLanguage.xini()))
                         .isEqualTo("[\n    2.5MB,\n    1.5KiB\n]"),
                 () -> assertThat(respellIn(XiniType.mapOf(XiniType.SIZE), "{a = 10MB}", new XiniValue.MapValue(
                         Map.of("a", XiniValue.ofSize(2_500_000)), XiniType.mapOf(XiniType.SIZE), null),
-                        XiniLanguage.xini())).isEqualTo("{a = 2.5MB}"),
+                        XiniLanguage.xini())).isEqualTo("{ a = 2.5MB }"),
                 () -> assertThat(respellIn(XiniType.listOf(masses), "[[1.5kg, 1kg]]", nested, XiniLanguage.xini()))
                         .isEqualTo("[[2500g, 3kg]]"));
     }
@@ -518,7 +518,7 @@ class LiteralRespellerTest {
                         XiniType.listOf(ticks).optional(), TypeResolver.NONE, Cancellation.NONE).text())
                         .isEqualTo("[1sec, 45t]"),
                 () -> assertThat(LiteralRespeller.respell(null, map, XiniLanguage.xini(), XiniType.mapOf(ticks),
-                        TypeResolver.NONE, Cancellation.NONE).text()).isEqualTo("{a = 1minute}"),
+                        TypeResolver.NONE, Cancellation.NONE).text()).isEqualTo("{ a = 1minute }"),
                 () -> assertThat(LiteralRespeller.respell(null, list, XiniLanguage.xini()).isRepresentable())
                         .isFalse(),
                 () -> assertThat(LiteralRespeller.respell(null, list, XiniLanguage.xini(), null, resolver,
@@ -543,7 +543,7 @@ class LiteralRespellerTest {
         cases.put("P2D", XiniValue.of(Period.ofDays(2)));
         cases.put("2024-01-02", XiniValue.of(LocalDate.of(2024, 1, 2)));
         cases.put("[1, 2]", ints(1, 2));
-        cases.put("{a = 1, b = 2}", intMap(1, 2));
+        cases.put("{ a = 1, b = 2 }", intMap(1, 2));
         for (final Map.Entry<String, XiniValue> item : cases.entrySet()) {
             assertThat(LiteralRespeller.respell(null, item.getValue(), XiniLanguage.xini()))
                     .as(item.getKey()).isEqualTo(new Spelling(SpellingStyle.CANONICAL, item.getKey()));

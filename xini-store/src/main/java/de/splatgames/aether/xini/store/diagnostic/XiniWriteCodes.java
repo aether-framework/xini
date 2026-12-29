@@ -111,7 +111,19 @@ public enum XiniWriteCodes implements CodeDeclaration {
      */
     QUANTITY_TYPE_UNNAMED(CodeSpec.of("XINI4012", Severity.ERROR,
             "a new key of a quantity type cannot be written: the target file cannot name the quantity type",
-            "{file} cannot name the quantity type {type} of {path}"));
+            "{file} cannot name the quantity type {type} of {path}")),
+
+    /**
+     * Reports a change of a configuration that was loaded without one of the files it includes.
+     *
+     * <p>The keys and modifiers of the missing file are unknown, so a saved change could define a key a second time
+     * or override a protected one.
+     *
+     * @since 0.2.0
+     */
+    INCLUDE_UNRESOLVED(CodeSpec.of("XINI4013", Severity.ERROR,
+            "a configuration with an include that could not be loaded cannot be changed",
+            "{path} cannot be changed: the include of {request} could not be loaded"));
 
     /**
      * Immutable declaration metadata.

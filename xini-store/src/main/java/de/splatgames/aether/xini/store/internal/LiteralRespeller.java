@@ -645,7 +645,7 @@ public final class LiteralRespeller {
                     return null;
                 }
             } else if (revealed instanceof XiniValue.MapValue map) {
-                if (!parts.add("{")) {
+                if (!parts.add(map.entries().isEmpty() ? "{" : "{ ")) {
                     return null;
                 }
                 final MapFrame frame = new MapFrame(map.entries().entrySet().iterator());
@@ -697,7 +697,7 @@ public final class LiteralRespeller {
                         break;
                     }
                     frames.pop();
-                    if (!parts.add("}")) {
+                    if (!parts.add(" }")) {
                         return null;
                     }
                 }
@@ -790,14 +790,15 @@ public final class LiteralRespeller {
      * @param value requested composite
      * @param olds the old elements
      * @param counter cancellation counter
-     * @return the literal with one blank after each comma, or {@code null} for an unsupported element
+     * @return the literal in the formatter's spacing, or {@code null} for an unsupported element
      */
     @Nullable
     private static String oneLine(@NotNull final XiniValue value, @NotNull final OldElements olds,
                                   @NotNull final WalkCounter counter) {
         final Parts parts = new Parts();
         final boolean isList = value instanceof XiniValue.ListValue;
-        if (!parts.add(isList ? "[" : "{")) {
+        final boolean padded = value instanceof final XiniValue.MapValue map && !map.entries().isEmpty();
+        if (!parts.add(isList ? "[" : padded ? "{ " : "{")) {
             return null;
         }
         int index = 0;
@@ -821,7 +822,7 @@ public final class LiteralRespeller {
                 index++;
             }
         }
-        return parts.add(isList ? "]" : "}") ? parts.join() : null;
+        return parts.add(isList ? "]" : padded ? " }" : "}") ? parts.join() : null;
     }
 
     /**

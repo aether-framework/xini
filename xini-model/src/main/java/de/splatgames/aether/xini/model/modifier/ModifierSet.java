@@ -196,6 +196,31 @@ public final class ModifierSet {
     }
 
     /**
+     * Returns the flags in the order in which XINI text writes them.
+     *
+     * <p>The order is {@code deprecated}, {@code required}, {@code local}, {@code override}, {@code open},
+     * {@code final}, {@code secret}, {@code read-only}, {@code volatile}. A writer that follows it produces text that
+     * the XINI formatter leaves as it is.
+     *
+     * @return an unmodifiable list, empty when no flag is set
+     * @since 0.2.0
+     */
+    @NotNull
+    @Contract(pure = true)
+    public @Unmodifiable List<XiniModifier> inWrittenOrder() {
+        if (this.isEmpty()) {
+            return List.of();
+        }
+        final List<XiniModifier> result = new ArrayList<>(this.size());
+        for (final XiniModifier modifier : FORMAT_ORDER) {
+            if (this.contains(modifier)) {
+                result.add(modifier);
+            }
+        }
+        return Collections.unmodifiableList(result);
+    }
+
+    /**
      * Returns the first retained source site of a modifier.
      *
      * @param modifier modifier to inspect
@@ -446,10 +471,7 @@ public final class ModifierSet {
             return "[]";
         }
         final List<String> parts = new ArrayList<>(this.size());
-        for (final XiniModifier modifier : FORMAT_ORDER) {
-            if (!this.contains(modifier)) {
-                continue;
-            }
+        for (final XiniModifier modifier : this.inWrittenOrder()) {
             if (modifier == XiniModifier.DEPRECATED && this.deprecation != null) {
                 parts.add("deprecated(\"" + bounded(this.deprecation) + "\")");
             } else if (modifier == XiniModifier.OPEN && !this.openTargets.isEmpty()) {

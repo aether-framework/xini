@@ -1149,6 +1149,7 @@ experimental public final class de.splatgames.aether.xini.model.modifier.Modifie
     public static method empty(): ModifierSet
     public method equals(@Nullable java.lang.Object): boolean
     public method hashCode(): int
+    public method inWrittenOrder(): java.util.List<XiniModifier>
     public method isEmpty(): boolean
     public method openTargets(): java.util.List<OpenTarget>
     public method protective(): ModifierSet

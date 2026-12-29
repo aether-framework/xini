@@ -1224,7 +1224,7 @@ class EditPlannerTest {
                     () -> assertThat(saved(state, set(state, "a", XiniValue.of(5)), 0))
                             .isEqualTo(source.replace("a = 1", "a = 5")),
                     () -> assertThat(saved(state, set(state, "m", map), 0))
-                            .isEqualTo(source.replace("{x = 20t}", "{x = 1200t}")),
+                            .isEqualTo(source.replace("{x = 20t}", "{ x = 1200t }")),
                     () -> assertThat(saved(state, set(state, "b", XiniValue.of(3)), 0))
                             .isEqualTo(source.replace("b = 2", "b = 3")));
         }
@@ -1282,7 +1282,7 @@ class EditPlannerTest {
                     () -> assertThat(saved(own, set(own, "k", lists), 0))
                             .isEqualTo(source + "k: xini.prelude::List<List> = [3li]\n"),
                     () -> assertThat(saved(script, set(script, "k", map), 0))
-                            .isEqualTo(struct + "k: xini.prelude::Map<string, Ticks> = {x = 1sec}\n"));
+                            .isEqualTo(struct + "k: xini.prelude::Map<string, Ticks> = { x = 1sec }\n"));
         }
 
         @Test
@@ -1307,9 +1307,9 @@ class EditPlannerTest {
                     () -> assertThat(saved(own, set(own, "k", list), 0))
                             .isEqualTo(source + "k: List<Ticks> = [1sec, 45t]\n"),
                     () -> assertThat(saved(own, set(own, "k", map), 0))
-                            .isEqualTo(source + "k: Map<string, Ticks> = {x = 1minute}\n"),
+                            .isEqualTo(source + "k: Map<string, Ticks> = { x = 1minute }\n"),
                     () -> assertThat(saved(own, set(own, "k", lists), 0))
-                            .isEqualTo(source + "k: Map<string, List<Ticks>> = {x = [1sec, 45t]}\n"),
+                            .isEqualTo(source + "k: Map<string, List<Ticks>> = { x = [1sec, 45t] }\n"),
                     () -> assertThat(saved(own, set(own, "k", XiniValue.of(List.of())), 0))
                             .isEqualTo(source + "k = []\n"),
                     () -> assertThat(saved(included, set(included, "k", list), 0))
@@ -1414,7 +1414,7 @@ class EditPlannerTest {
                 final XiniValue value = line.contains("Map") ? XiniValue.of(Map.of("a", element))
                         : line.contains(": Ticks") ? element : XiniValue.of(List.of(element));
                 final String literal = line.contains("Ticks") ? "1sec" : "20";
-                final String spelled = line.contains("Map") ? "{a = " + literal + "}"
+                final String spelled = line.contains("Map") ? "{ a = " + literal + " }"
                         : line.contains(": Ticks") ? literal : "[" + literal + "]";
                 final PlanResult result = set(state, "p", value);
 

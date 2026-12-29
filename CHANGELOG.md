@@ -859,6 +859,13 @@ build that names the framework version itself, as the Maven check of XINI files 
 
 ### 🐛 Fixed
 
+💾 **Save and export**
+
+- A XINI export is formatted as `xini format` writes it: the modifiers stand in the formatter's order, and a map has a
+  space inside its braces, `{ a = 1 }`. A save writes a new map value the same way.
+- A save no longer changes a configuration that was loaded without one of its included files. Such a change could define
+  a key a second time or write over a protected one; it is refused with `XINI4013` until the include loads.
+
 📝 **Language**
 
 - A `.ini` file, or a file with another name or none, whose first line starts with `#xini` but gives no version,
