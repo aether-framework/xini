@@ -76,8 +76,9 @@
         <p>A value with a unit is written as an object of its amount and its unit, always in this order:
             <code>wait: Length = 254mm</code> becomes <code>"wait": {"value": 254, "unit": "mm"}</code>, and
             <code>1.5kg</code> becomes <code>{"value": 1.5, "unit": "kg"}</code>. The amount is exact and counts in the
-            unit you wrote, the smallest one of a value such as <code>1minute30sec</code>, which becomes
-            <code>{"value": 90, "unit": "sec"}</code>. A <code>size</code> is such an object too:
+            unit you wrote. A value written in several units counts in the largest of them that gives a readable
+            amount: <code>1minute30sec</code> becomes <code>{"value": 1.5, "unit": "minute"}</code>. When no written
+            unit gives one, the object names the canonical unit of the type. A <code>size</code> is such an object too:
             <code>10MB</code> becomes <code>{"value": 10, "unit": "MB"}</code>. A <code>duration</code> is an ISO-8601
             text such as <code>"PT30S"</code>, a <code>period</code> one such as <code>"P1Y2M"</code>. JSON carries no
             type, so two quantity types with a unit of the same name give the same object.</p>

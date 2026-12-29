@@ -380,6 +380,10 @@ samples/lg-includes-defaults-local-defaults.xini	sample	xini-conformance/src/tes
 samples/lg-includes-defaults-local-expected.txt	sample	xini-conformance/src/test/resources/conformance/include/defaults-local/expected.merged	1	2	41
 samples/lg-includes-defaults-local-ini.ini	sample	xini-conformance/src/test/resources/conformance/include/defaults-local/local.ini	1	3	12
 samples/lg-includes-defaults-local.xini	sample	xini-conformance/src/test/resources/conformance/include/defaults-local/input.xini	1	3	24
+samples/lg-includes-library-checks-results.txt	sample	xini-conformance/src/test/resources/conformance/script/modes/files/library-checks/expected.results	1	1	22
+samples/lg-includes-library-checks.xini	sample	xini-conformance/src/test/resources/conformance/script/modes/files/library-checks/input.xini	1	7	49
+samples/lg-includes-library-units-values.txt	sample	xini-conformance/src/test/resources/conformance/include/library-units/expected.values	1	1	45
+samples/lg-includes-library-units.xini	sample	xini-conformance/src/test/resources/conformance/include/library-units/input.xini	1	3	30
 samples/lg-includes-named-single-expected.txt	sample	xini-conformance/src/test/resources/conformance/named/single/expected.modules	1	1	35
 samples/lg-includes-named-single.xini	sample	xini-conformance/src/test/resources/conformance/named/single/input.xini	1	3	16
 samples/lg-includes-optional-absent-expected.txt	sample	xini-conformance/src/test/resources/conformance/include/optional-absent/expected.graph	1	2	53

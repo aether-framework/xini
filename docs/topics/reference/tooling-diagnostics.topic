@@ -10,7 +10,8 @@
     <p>The chapters explain 34 codes from <code>XINI7000</code> to <code>XINI7206</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
     <chapter title="XINI7000: formatting kept regions with syntax errors unchanged" id="XINI7000">
         <secondary-label ref="info"/>
-        <p>This code carries information and needs no action.</p>
+        <p>Formatting kept the regions with syntax errors unchanged and laid out the rest of the file. The formatter rewrites only text whose structure the parser understood, because a layout of a line that does not parse could change what the line means once the error is repaired.</p>
+        <p>No action is needed for the formatting itself. Repair the syntax errors that the check reports, for example a section header without its closing bracket such as <code>[server</code>, and format the file again. The regions that were kept are then laid out like the rest of the file.</p>
     </chapter>
     <chapter title="XINI7001: the formatter would drop a comment" id="XINI7001">
         <secondary-label ref="bug"/>
@@ -35,7 +36,8 @@
     </chapter>
     <chapter title="XINI7006: the file is at INI level and was left unchanged" id="XINI7006">
         <secondary-label ref="info"/>
-        <p>This code carries information and needs no action.</p>
+        <p>The file is at INI level and was left unchanged, byte for byte. An INI-level file is one without a <code>#xini</code> marker on its first line, and other programs can read it with rules that differ from those of XINI, so the formatter does not touch its spacing, its comments or its line endings.</p>
+        <p>No action is needed when the file should stay a plain INI file. To have the file formatted, make it a XINI file first: run <code>xini migrate</code> on it, or add the line <code>#xini 1</code> as its first line after you have checked that the file still means the same.</p>
     </chapter>
     <chapter title="XINI7007: the formatter would change what the parser reports" id="XINI7007">
         <secondary-label ref="bug"/>
@@ -43,7 +45,8 @@
     </chapter>
     <chapter title="XINI7008: formatting kept a declaration without a safe layout unchanged" id="XINI7008">
         <secondary-label ref="info"/>
-        <p>This code carries information and needs no action.</p>
+        <p>Formatting kept a declaration unchanged because it has no safe layout, and formatted the rest of the file. This happens when a comment sits at a place inside the declaration where the formatter cannot put it back without moving it to another element, joining it with another comment or losing it.</p>
+        <p>No action is needed, and the kept declaration means the same as before. To get it formatted as well, move the comment to a line of its own before the declaration or behind one of its members, for example out of the middle of the member list of a <code>unit</code> block, and format the file again.</p>
     </chapter>
     <chapter title="XINI7100: the command line names an unknown command" id="XINI7100">
         <secondary-label ref="error"/>

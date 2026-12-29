@@ -20,6 +20,8 @@
                summary="Look up every command, option, default and exit status of the xini command line.">Command-line options</a>
             <a href="stability-levels.topic" type="idea"
                summary="See which API is stable or experimental, what INI-1 keeps and which syntax is reserved.">Stability levels and reserved syntax</a>
+            <a href="upgrade-from-0-1-to-0-2.topic" type="start"
+               summary="See what changes for a program or a file written for 0.1, and the step for each change.">Upgrade from 0.1 to 0.2</a>
             <a href="limits-and-defaults.topic" type="library"
                summary="Find the default, strict value, largest value and error code of every limit.">Limits and defaults</a>
             <a href="loader-profile-differences.topic" type="library"
