@@ -140,7 +140,7 @@
         <secondary-label ref="error"/>
         <p>A relative include could come from more than one place, so the load does not guess which file is meant. Two situations lead here.</p>
         <p>Text loaded through <code>XiniSource.text</code>, <code>bytes</code> or <code>stream</code> has no place of its own. Its includes are taken from the one include member of the loader: one memory set, one class-path member or one host resolver. With several members, an include of such text names no single file, and <code>#include?</code> reports this error as well instead of skipping the file.</p>
-        <p>Two members can also hand out the same file identity, for example two memory sets that both contain <code>db.xini</code>, or two class loaders below one prefix. A load reads every identity from one member only, so the second member that answers it is reported instead of being silently read from the first.</p>
+        <p>Two members can also answer the same file identity. A load reads every identity from the member that supplied it first, so a second member that answers it later is reported instead of being silently read in its place. Two memory sets that hold the same name are no such case: an include is read from the set of the including file.</p>
         <p>Load the root from the member it belongs to instead: <code>XiniSource.memory(set, name)</code> for a memory set, <code>XiniSource.resource(...)</code> for the class path, or a file. Its includes then come from that member alone. Give files of different members different names when one load reaches both.</p>
     </chapter>
     <chapter title="XINI1500: invalid module name" id="XINI1500">

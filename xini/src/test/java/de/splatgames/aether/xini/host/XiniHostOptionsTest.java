@@ -44,6 +44,7 @@ import de.splatgames.aether.xini.script.type.HostSignature;
 import de.splatgames.aether.xini.store.XiniWritability;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -417,6 +418,46 @@ class XiniHostOptionsTest {
     }
 
     @Test
+    @DisplayName("a token that turns true after the first file of a save keeps that file written and its change saved")
+    void tokenCancelledAfterTheFirstFileKeepsThatFile(@TempDir @NotNull final Path directory) throws IOException {
+        final Path base = directory.resolve("base.xini");
+        final Path root = directory.resolve("app.xini");
+        final String baseBefore = "#xini 1\nbase = 1\n";
+        final String rootBefore = "#xini 1\n#include 'base.xini'\nport = 8080\n";
+        Files.writeString(base, baseBefore, StandardCharsets.UTF_8);
+        Files.writeString(root, rootBefore, StandardCharsets.UTF_8);
+        final AtomicBoolean armed = new AtomicBoolean();
+        final XiniCancellation afterFirstFile = () -> armed.get()
+                && (!baseBefore.equals(textOrNull(base)) || !rootBefore.equals(textOrNull(root)));
+        final XiniConfig config = Xini.loader()
+                .host(XiniHostOptions.none().cancelWhen(afterFirstFile))
+                .load(XiniSource.file(root));
+        config.set("base", 2);
+        config.set("port", 9090);
+
+        armed.set(true);
+        assertThrows(XiniCancelledException.class, config::save);
+
+        final boolean baseWritten = !baseBefore.equals(Files.readString(base, StandardCharsets.UTF_8));
+        final boolean rootWritten = !rootBefore.equals(Files.readString(root, StandardCharsets.UTF_8));
+        final String left = baseWritten ? "port" : "base";
+        assertAll(
+                () -> assertThat(baseWritten ^ rootWritten).as("exactly one file written").isTrue(),
+                () -> assertThat(config.unsavedChanges()).extracting(XiniPath::toString).containsExactly(left),
+                () -> assertThat(config.isStale()).isFalse(),
+                () -> assertThat(config.getInt("base")).isEqualTo(2),
+                () -> assertThat(config.getInt("port")).isEqualTo(9090));
+
+        armed.set(false);
+        config.save();
+        assertAll(
+                () -> assertThat(Files.readString(base, StandardCharsets.UTF_8)).isEqualTo("#xini 1\nbase = 2\n"),
+                () -> assertThat(Files.readString(root, StandardCharsets.UTF_8))
+                        .isEqualTo("#xini 1\n#include 'base.xini'\nport = 9090\n"),
+                () -> assertThat(config.hasUnsavedChanges()).isFalse());
+    }
+
+    @Test
     @DisplayName("a cancelled token ends a copy to another path and a document save before a file is written")
     void cancelledTokenEndsSaveToAndSaveDocument(@TempDir @NotNull final Path directory) throws IOException {
         final Path file = directory.resolve("app.xini");
@@ -654,5 +695,20 @@ class XiniHostOptionsTest {
     @NotNull
     private static XiniSource root() {
         return XiniSource.text("app.xini", ROOT);
+    }
+
+    /**
+     * Reads a file for a token that must not throw.
+     *
+     * @param file the file
+     * @return its text, or {@code null} when it cannot be read
+     */
+    @Nullable
+    private static String textOrNull(@NotNull final Path file) {
+        try {
+            return Files.readString(file, StandardCharsets.UTF_8);
+        } catch (final IOException unreadable) {
+            return null;
+        }
     }
 }

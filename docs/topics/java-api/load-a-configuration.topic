@@ -102,15 +102,15 @@
         <p>A file resolves its includes only where it lives. A file of a memory set looks in that set, a file on
             disk on the disk, and a class-path file on the class path.</p>
         <p>Text has no place of its own. Its includes resolve only when the loader has exactly one place for them:
-            one <code>files</code> set, one <code>resources</code> member or one host resolver. An include is
-            <a href="header-and-include-diagnostics.topic#XINI1423"><code>XINI1423</code></a> in two cases:</p>
-        <list>
-            <li>The root is text and the loader has several places for its includes. An optional include is refused
-                too.</li>
-            <li>The include names a file that another place of the loader already supplied. A file of the set that
-                includes the name of the text is such a case.</li>
-        </list>
-        <p>Load the root from the place it belongs to instead.</p>
+            one <code>files</code> set, one <code>resources</code> member or one host resolver. With several, each
+            include of the text is
+            <a href="header-and-include-diagnostics.topic#XINI1423"><code>XINI1423</code></a>, optional ones
+            included. Load the root from the place it belongs to instead.</p>
+        <p>A file of the set never reaches the text. When it includes the name of the text, the load reports
+            <a href="header-and-include-diagnostics.topic#XINI1403"><code>XINI1403</code></a> for it. When the set
+            also holds a file of that name, the load reports the cycle
+            <a href="header-and-include-diagnostics.topic#XINI1406"><code>XINI1406</code></a> instead. Give the text
+            a name that no file of the set has.</p>
     </chapter>
     <chapter title="XINI1405: the file cannot be read" id="file-cannot-be-read">
         <p>The most common failure is a path that does not lead to the file. The load reports
