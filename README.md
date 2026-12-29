@@ -13,6 +13,7 @@ A configuration language for Java 25 that still loads the INI files you already 
   <a href="https://openjdk.org/projects/jdk/25/"><img src="https://img.shields.io/badge/Java-25%2B-orange" alt="Java 25+"></a>
   <a href="https://github.com/aether-framework/xini/actions/workflows/build.yml"><img src="https://github.com/aether-framework/xini/actions/workflows/build.yml/badge.svg" alt="Build"></a>
   <a href="https://docs.splatgames.de/user/aether/xini"><img src="https://img.shields.io/badge/docs-docs.splatgames.de-457E82" alt="Documentation"></a>
+  <a href="https://www.bestpractices.dev/projects/18589"><img src="https://www.bestpractices.dev/projects/18589/badge" alt="OpenSSF Best Practices"></a>
 </p>
 
 <p>
