@@ -73,6 +73,25 @@ final class UnitItemsTest {
     }
 
     @Test
+    @DisplayName("a size offers kB as the kilobyte and marks KB, which warns, as discouraged")
+    void decimalKilobyte() {
+        final CompletionList size = complete("#xini 1\na: size = 5<|>\n");
+        assertThat(size.items()).extracting(CompletionItem::label)
+                .containsExactly("PiB", "PB", "TiB", "TB", "GiB", "GB", "MiB", "MB", "KiB", "kB", "KB", "B");
+        assertThat(size.items()).filteredOn(item -> item.label().equals("KB"))
+                .singleElement().satisfies(item -> {
+                    assertThat(item.detail()).isEqualTo("1000 bytes; write kB or KiB");
+                    assertThat(item.deprecated()).isTrue();
+                });
+        assertThat(size.items()).filteredOn(item -> item.label().equals("kB"))
+                .singleElement().satisfies(item -> {
+                    assertThat(item.detail()).isEqualTo("1000 B");
+                    assertThat(item.deprecated()).isFalse();
+                });
+        assertThat(size.items()).filteredOn(CompletionItem::deprecated).hasSize(1);
+    }
+
+    @Test
     @DisplayName("the type can come from an included file")
     void included() {
         final MapFileLoader disk = new MapFileLoader().put("file:///w/base.xini", TICKS + "[s]\nwait: Ticks = 1t\n");

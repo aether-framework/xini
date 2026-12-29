@@ -4,7 +4,10 @@ source	kind	type	value	findings
 1.5KiB	size	size	1536	-
 0B	size	size	0	-
 1B	size	size	1	-
-1KB	size	size	1000	-
+1KB	size	size	1000	DECIMAL_KILOBYTE
+1kB	size	size	1000	-
+12kB	size	size	12000	-
+1.5kB	size	size	1500	-
 1KiB	size	size	1024	-
 1MB	size	size	1000000	-
 1MiB	size	size	1048576	-
@@ -15,7 +18,8 @@ source	kind	type	value	findings
 1PB	size	size	1000000000000000	-
 1PiB	size	size	1125899906842624	-
 1.0B	size	size	1	-
-0.001KB	size	size	1	-
+0.001KB	size	size	1	DECIMAL_KILOBYTE
+0.001kB	size	size	1	-
 1_024KiB	size	size	1048576	-
 8191PiB	size	size	9222246136947933184	-
 9223PB	size	size	9223000000000000000	-
@@ -26,9 +30,11 @@ source	kind	type	value	findings
 0.5B	text	-	-	FRACTIONAL_BASE_UNIT(bytes)
 1.5B	text	-	-	FRACTIONAL_BASE_UNIT(bytes)
 0.0001KB	text	-	-	FRACTIONAL_BASE_UNIT(bytes)
+0.0001kB	text	-	-	FRACTIONAL_BASE_UNIT(bytes)
 10mb	text	-	-	NEAR_LITERAL(a size|10MB)
 10Mb	text	-	-	NEAR_LITERAL(a size|10MB)
-10kb	text	-	-	NEAR_LITERAL(a size|10KB)
+10kb	text	-	-	NEAR_LITERAL(a size|10kB)
+10Kb	text	-	-	NEAR_LITERAL(a size|10kB)
 10mib	text	-	-	NEAR_LITERAL(a size|10MiB)
 1KIB	text	-	-	NEAR_LITERAL(a size|1KiB)
 1b	text	-	-	NEAR_LITERAL(a size|1B)

@@ -132,7 +132,15 @@ public enum XiniValueCodes implements CodeDeclaration {
      * @since 0.2.0
      */
     REDACTED_VALUE(CodeSpec.of("XINI1033", Severity.ERROR, "value redacted by an export",
-            "this value was redacted by an export; put the real value here"));
+            "this value was redacted by an export; put the real value here")),
+    /**
+     * Warns that a size is written in {@code KB}, which means 1000 bytes and is easily taken for 1024.
+     *
+     * @since 0.2.0
+     */
+    DECIMAL_KILOBYTE(CodeSpec.of("XINI1034", Severity.WARNING, "size written in KB",
+            "`KB` means 1000 bytes here; write `KiB` for 1024 or `kB` for 1000"),
+            new LintInfo("decimal-kilobyte", LintLevel.WARN, null));
 
     /**
      * Immutable declaration metadata.

@@ -137,6 +137,17 @@ final class UnitLiteralConformanceTest {
     }
 
     @Test
+    @DisplayName("a misspelled size near KB suggests the spelling kB, which does not warn")
+    void suggestsSiKilobyte() {
+        final ModelLoads.Load near = load("x: size = 10KBs\n");
+        final ModelLoads.Load binary = load("x: size = 10MiBs\n");
+
+        assertAll(
+                () -> assertThat(noteTexts(diagnostic(near, "XINI1102"))).contains("did you mean `10kB`?"),
+                () -> assertThat(noteTexts(diagnostic(binary, "XINI1102"))).contains("did you mean `10MiB`?"));
+    }
+
+    @Test
     @DisplayName("unknown and malformed units carry deterministic local guidance")
     void reportsUnitGrammarFailures() {
         final ModelLoads.Load wrongCase = load("x: Ticks = 60T\n");

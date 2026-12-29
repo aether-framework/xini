@@ -82,7 +82,8 @@ final class UnitItems {
                     }
                     final CompletionItem plain = CompletionItem.of(unit.getKey(), CompletionKind.UNIT);
                     final CompletionItem item = blanks.isEmpty() ? plain : plain.withFilterText(blanks + unit.getKey());
-                    items.add(unit.getValue().isEmpty() ? item : item.withDetail(unit.getValue()));
+                    final CompletionItem detailed = unit.getValue().isEmpty() ? item : item.withDetail(unit.getValue());
+                    items.add(detailed.withDeprecated(ItemTexts.discouraged(unit.getKey(), unit.getValue())));
                 }
                 return List.copyOf(items);
             }

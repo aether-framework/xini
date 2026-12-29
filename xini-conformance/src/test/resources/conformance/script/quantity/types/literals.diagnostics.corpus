@@ -562,7 +562,7 @@ unit Health: int { hp = 1, heart = 2hp }
 unit Px: u16 { px = 1 }
 [t]
 p: Px = ${ -5px }
-s: size = ${ -1KB }
+s: size = ${ -1kB }
 ---
 error XINI2303 8:12
 error XINI2303 9:14

@@ -1257,6 +1257,19 @@ final class CheckReports {
     }
 
     /**
+     * Reports that a size is written in {@code KB}, which means 1000 bytes and is easily taken for 1024.
+     *
+     * @param span span of the literal or of the unit name
+     * @since 0.2.0
+     */
+    void decimalKilobyte(@NotNull final Span span) {
+        if (this.reserveWarning()) {
+            this.emit(Diagnostic.builder(XiniValueCodes.DECIMAL_KILOBYTE, XiniValueCodes.DECIMAL_KILOBYTE.message())
+                    .primary(this.mark(span), null).build());
+        }
+    }
+
+    /**
      * Reports the double-suffix lint of the value chapter.
      *
      * @param span span of the literal

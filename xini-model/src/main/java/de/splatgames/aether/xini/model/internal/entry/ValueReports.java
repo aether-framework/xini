@@ -389,6 +389,7 @@ final class ValueReports {
                 case INVALID_DATE_TIME -> XiniValueCodes.INVALID_DATE_TIME;
                 case FRACTIONAL_BASE_UNIT -> XiniValueCodes.FRACTIONAL_BASE_UNIT;
                 case COMMENT_LIKE_VALUE -> XiniSyntaxCodes.COMMENT_LIKE_VALUE;
+                case DECIMAL_KILOBYTE -> XiniValueCodes.DECIMAL_KILOBYTE;
             };
             case INTERPOLATION_ESCAPE -> throw new IllegalArgumentException("interpolation escape is silent");
         };
@@ -481,6 +482,7 @@ final class ValueReports {
             case COMMENT_LIKE_VALUE -> builder(XiniSyntaxCodes.COMMENT_LIKE_VALUE, span,
                     Arg.code("char", secret ? XiniValue.MASK
                             : Objects.requireNonNull(literal.detail(), "detail")));
+            case DECIMAL_KILOBYTE -> builder(XiniValueCodes.DECIMAL_KILOBYTE, span);
         };
     }
 

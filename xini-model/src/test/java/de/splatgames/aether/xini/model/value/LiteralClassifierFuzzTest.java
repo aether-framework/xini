@@ -87,7 +87,7 @@ class LiteralClassifierFuzzTest {
         final de.splatgames.aether.xini.syntax.lex.UnitLiteralShape shape =
                 de.splatgames.aether.xini.syntax.lex.UnitLiteralShape.split(printed);
         final String[] units = size
-                ? new String[]{"PiB", "PB", "TiB", "TB", "GiB", "GB", "MiB", "MB", "KiB", "KB", "B"}
+                ? new String[]{"PiB", "PB", "TiB", "TB", "GiB", "GB", "MiB", "MB", "KiB", "kB", "B"}
                 : new String[]{"h", "min", "s", "ms", "us", "ns"};
         final long[] factors = size
                 ? new long[]{1_125_899_906_842_624L, 1_000_000_000_000_000L, 1_099_511_627_776L,
@@ -495,7 +495,7 @@ class LiteralClassifierFuzzTest {
             final int durationIndex = List.of("h", "min", "s", "ms", "us", "ns").indexOf(name);
             duration &= durationIndex >= 0 && (parts == 0 || durationIndex > previousDuration) && !earlierFraction;
             previousDuration = durationIndex;
-            size &= parts == 0 && List.of("B", "KB", "MB", "GB", "TB", "PB",
+            size &= parts == 0 && List.of("B", "kB", "KB", "MB", "GB", "TB", "PB",
                     "KiB", "MiB", "GiB", "TiB", "PiB").contains(name);
             earlierFraction |= fraction;
             parts++;

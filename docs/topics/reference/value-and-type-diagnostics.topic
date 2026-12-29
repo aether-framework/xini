@@ -7,7 +7,7 @@
     <show-structure for="chapter" depth="1"/>
     <link-summary id="summary">Value and type diagnostics from XINI0120 to XINI2813: what each code means and what to do when it appears.</link-summary>
     <web-summary rel="summary"/>
-    <p>The chapters explain 67 codes from <code>XINI0120</code> to <code>XINI2813</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <p>The chapters explain 68 codes from <code>XINI0120</code> to <code>XINI2813</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
     <chapter title="XINI0120: unresolved doc link" id="XINI0120">
         <secondary-label ref="warning"/>
         <p>A link in a doc comment names nothing in the load, or its destination is neither a declaration nor a web or mail address. A reader who follows it lands nowhere.</p>
@@ -175,6 +175,16 @@ delay = 40t]]></code-block>
         <p>Put the real value in place of the placeholder, or remove the key. The placeholder is refused under every type and without one. Only the bare spelling is the placeholder: the quoted string <code>"&lt;redacted&gt;"</code> is ordinary text, and so is any value of a file read at INI level, such as an <code>.ini</code> file without a <code>#xini</code> marker. A file read at XINI level refuses the placeholder whatever its name, also an <code>.ini</code> file loaded with the XINI level.</p>
         <code-block lang="plain text"><![CDATA[#xini 1
 secret password: string = <redacted>]]></code-block>
+    </chapter>
+    <chapter title="XINI1034: size written in KB" id="XINI1034">
+        <secondary-label ref="warning"/>
+        <p>A size is written in <code>KB</code>. In XINI <code>KB</code> is 1000 bytes, as on the label of a disk, but many programs and frameworks read <code>KB</code> as 1024 bytes. A value copied from such a configuration silently becomes smaller than it was meant to be: <code>10KB</code> is 10000 bytes, not 10240.</p>
+        <p>The value keeps its meaning; the warning only asks for a spelling that cannot be misread. Write <code>KiB</code> when 1024 bytes are meant and the SI spelling <code>kB</code> when 1000 bytes are meant. <code>MB</code>, <code>GB</code>, <code>TB</code> and <code>PB</code> are the SI spellings already and get no warning.</p>
+        <code-block lang="plain text"><![CDATA[limit: size = 10KB]]></code-block>
+        <p>Either of these is clear:</p>
+        <code-block lang="plain text"><![CDATA[limit: size = 10KiB
+limit: size = 10kB]]></code-block>
+        <p>The lint is named <code>decimal-kilobyte</code>. On the command line, <code>xini check --allow decimal-kilobyte</code> (or <code>-A XINI1034</code>) turns it off and <code>--deny decimal-kilobyte</code> (<code>-D</code>) makes it an error. A file cannot turn it off for itself, and the loader does not set the level of value lints.</p>
     </chapter>
     <chapter title="XINI1100: unknown type name" id="XINI1100">
         <secondary-label ref="error"/>

@@ -58,7 +58,7 @@ final class UnitTexts {
      */
     @NotNull
     private static final String[] SIZE_NAMES = {
-        "PiB", "PB", "TiB", "TB", "GiB", "GB", "MiB", "MB", "KiB", "KB", "B"};
+        "PiB", "PB", "TiB", "TB", "GiB", "GB", "MiB", "MB", "KiB", "kB", "KB", "B"};
 
     /**
      * Bytes of each size unit.
@@ -66,7 +66,7 @@ final class UnitTexts {
     @NotNull
     private static final long[] SIZE_FACTORS = {
         1_125_899_906_842_624L, 1_000_000_000_000_000L, 1_099_511_627_776L, 1_000_000_000_000L, 1_073_741_824L,
-        1_000_000_000L, 1_048_576L, 1_000_000L, 1_024L, 1_000L, 1L};
+        1_000_000_000L, 1_048_576L, 1_000_000L, 1_024L, 1_000L, 1_000L, 1L};
 
     /**
      * Prevents construction of the helper.

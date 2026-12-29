@@ -305,7 +305,8 @@ final class LiteralTyping {
      */
     @NotNull
     private Draft temporal(@NotNull final String text, @NotNull final Span span, @NotNull final CheckType type) {
-        final XiniValue value = LiteralClassifier.classify(text).value();
+        final ClassifiedLiteral classified = LiteralClassifier.classify(text);
+        final XiniValue value = classified.value();
         if (value == null || !type.atom().equals(value.type())) {
             // the classifier takes a literal that breaks a unit rule for text, so the rule is asked for here
             final boolean size = CheckType.SIZE.equals(type);
@@ -316,6 +317,11 @@ final class LiteralTyping {
                 this.reports.bug(span, "a literal of type " + type.name() + " was " + outcome);
             }
             return Draft.error(span);
+        }
+        for (final LiteralFinding finding : classified.findings()) {
+            if (finding.kind() == LiteralFinding.Kind.DECIMAL_KILOBYTE) {
+                this.reports.decimalKilobyte(span);
+            }
         }
         return fixed(span, value, type);
     }

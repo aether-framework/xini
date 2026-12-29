@@ -255,11 +255,11 @@ final class LibraryRows {
 0 2507 2988 2978 2981 quantity quantity.MAX
 0 2998 3667 3644 3649 quantity quantity.count
 @xini:prelude/quantity/size
-0 259 2913 2908 2912 type size
-0 2939 3184 3173 3177 const size: const ZERO: Self
-0 3194 3468 3458 3461 const size: const MIN: Self
-0 3478 4013 4003 4006 const size: const MAX: Self
-0 4023 4630 4607 4615 method size.as_bytes() -> long
+0 259 3030 3025 3029 type size
+0 3056 3301 3290 3294 const size: const ZERO: Self
+0 3311 3585 3575 3578 const size: const MIN: Self
+0 3595 4130 4120 4123 const size: const MAX: Self
+0 4140 4747 4724 4732 method size.as_bytes() -> long
 @xini:prelude/temporal/date
 0 303 2063 2058 2062 type date
 0 2089 2461 2443 2447 method date.year() -> int

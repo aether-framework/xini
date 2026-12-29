@@ -63,7 +63,7 @@ size-two-amounts
 #xini 1
 #scripts allow
 [t]
-v = ${ 1MB1KB }
+v = ${ 1MB1kB }
 ---
 error XINI2324 4:8
 ===
@@ -83,7 +83,7 @@ size-repeated-unit
 #xini 1
 #scripts allow
 [t]
-v = ${ 1KB1KB }
+v = ${ 1KB1kB }
 ---
 error XINI2324 4:8
 ===
@@ -93,7 +93,7 @@ size-two-amounts-negative
 #xini 1
 #scripts allow
 [t]
-v = ${ -1MB1KB }
+v = ${ -1MB1kB }
 ---
 error XINI2324 4:8
 ===
@@ -103,7 +103,7 @@ size-negative
 #xini 1
 #scripts allow
 [t]
-v = ${ -1KB }
+v = ${ -1kB }
 ---
 error XINI2303 4:8
 ===
@@ -113,5 +113,5 @@ size-one-amount
 #xini 1
 #scripts allow
 [t]
-v = ${ 1.5KB }
+v = ${ 1.5kB }
 ---
