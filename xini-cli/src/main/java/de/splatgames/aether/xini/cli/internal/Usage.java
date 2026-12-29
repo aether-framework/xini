@@ -65,9 +65,11 @@ public final class Usage {
             directory it lies in instead.
             Exit status, the same for every command: 0 success, 1 the command's findings (errors for check and
             export, a file that would change for format --check, a refusal for migrate, a known code without
-            explanation text for explain), 2 usage or no file found, 3 missing or unreadable input, 4 internal
-            error, 5 a file has errors, does not load or is refused by the formatter (format and migrate),
-            130 cancelled. `xini <command> --help` names the statuses of each command.
+            explanation text for explain), 2 usage, no file found or an operand the command does not take, such
+            as a file outside the working directory or a named pipe, 3 a file is missing or cannot be read or
+            written, which wins over 2, 4 internal error, 5 a file has errors, does not load or is refused by the
+            formatter (format and migrate), 130 cancelled. `xini <command> --help` names the statuses of each
+            command.
             """;
 
     /**
@@ -104,9 +106,10 @@ public final class Usage {
               --help, -h   print this text
               --           treat every following argument as a file
 
-            Exit status: 0 formatted, 1 a file would change, 2 usage or no file found, 3 a file is missing or
-            cannot be read or written, 4 internal error, 5 a file has a syntax error, does not load or is refused
-            by the formatter, and its first error is printed, 130 cancelled.
+            Exit status: 0 formatted, 1 a file would change, 2 usage, no file found or an operand that is outside
+            the working directory or not a regular file, 3 a file is missing or cannot be read or written, which
+            wins over 2, 4 internal error, 5 a file has a syntax error, does not load or is refused by the
+            formatter, and its first error is printed, 130 cancelled.
             """;
 
     /**
@@ -131,8 +134,9 @@ public final class Usage {
               --help, -h            print this text
               --                    treat the following argument as the file
 
-            Exit status: 0 migrated, 1 refused, 2 usage, also a directory as the file, 3 a file cannot be read or
-            written, 4 internal error, 5 the file does not load at INI level, 130 cancelled.
+            Exit status: 0 migrated, 1 refused, 2 usage, also a directory or a named pipe as the file, 3 the file
+            is missing or a file cannot be read or written, 4 internal error, 5 the file does not load at INI
+            level, 130 cancelled.
             """;
 
     /**
@@ -140,8 +144,9 @@ public final class Usage {
      */
     @NotNull
     private static final String DRIVER_STATUS = """
-            Exit status: 0 clean, 1 errors, or a warning under --werror, 2 usage or no file found, 3 missing or
-            unreadable input, 4 internal error, 130 cancelled.
+            Exit status: 0 clean, 1 errors, or a warning under --werror, 2 usage, no file found or an operand that
+            is outside the working directory or not a regular file, 3 missing or unreadable input, which wins
+            over 2, 4 internal error, 130 cancelled.
             """;
 
     /**

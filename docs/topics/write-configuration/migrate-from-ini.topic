@@ -72,26 +72,36 @@
             A difference writes nothing.</p>
     </chapter>
     <chapter title="When the command writes nothing" id="refused">
-        <p>The command never replaces a file without <code>--force</code>. It ends with exit status 1 and writes
-            nothing in the following cases.</p>
+        <p>The command never replaces a file without <code>--force</code>, and never its input. It writes nothing
+            in the following cases and ends with the exit status of the table.</p>
         <table>
             <tr>
                 <td>Code</td>
+                <td>Exit status</td>
                 <td>Cause</td>
                 <td>Fix</td>
             </tr>
             <tr>
                 <td><a href="tooling-diagnostics.topic" anchor="XINI7152"><code>XINI7152</code></a></td>
+                <td>1</td>
                 <td>The target file exists</td>
                 <td>Add <code>--force</code>, or name another target with <code>-o</code></td>
             </tr>
             <tr>
+                <td><a href="tooling-diagnostics.topic" anchor="XINI7154"><code>XINI7154</code></a></td>
+                <td>1</td>
+                <td>The target is the input itself, named directly or reached through a link</td>
+                <td>Name another target with <code>-o</code>; <code>--force</code> does not change this</td>
+            </tr>
+            <tr>
                 <td><a href="tooling-diagnostics.topic" anchor="XINI7150"><code>XINI7150</code></a></td>
+                <td>1</td>
                 <td>The file already starts with a XINI marker</td>
                 <td>Not applicable: the file is already a XINI file</td>
             </tr>
             <tr>
                 <td><a href="tooling-diagnostics.topic" anchor="XINI7151"><code>XINI7151</code></a></td>
+                <td>5</td>
                 <td>The file has INI errors under the chosen profile</td>
                 <td>Fix the errors printed before the code, or choose the profile the file was written for</td>
             </tr>

@@ -47,9 +47,10 @@
             (<a href="tooling-diagnostics.topic" anchor="XINI7005"><code>XINI7005</code></a>). A refused file is
             reported with its first error before the refusal. Status 5 wins over 1 when both occur. An error that
             only a load finds, such as a missing include, does not fail <code>format</code>; run
-            <code>xini check</code> to find such errors. Status 2 means a wrong option or that no file was found,
-            and 3 means a file that is missing or cannot be read or written, which wins over 5 and over a
-            cancellation.
+            <code>xini check</code> to find such errors.</p>
+        <p>Status 2 means a wrong option, no file found, or a file the command does not take, such as one
+            outside the working directory. Status 3 means a file that is missing or cannot be read or
+            written; it wins over 2 and over 5. A run that you interrupt with <code>Ctrl+C</code> ends with 130.
             <code>xini --help</code> lists the options.</p>
     </chapter>
     <chapter title="What the formatter changes" id="what-changes">

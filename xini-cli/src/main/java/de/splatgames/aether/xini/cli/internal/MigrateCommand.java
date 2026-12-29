@@ -101,7 +101,8 @@ public final class MigrateCommand {
      * @param out     standard output, which receives the usage text and the result of {@code -o -}
      * @param err     standard error, which receives every diagnostic
      * @param working the working directory against which operands resolve
-     * @return {@code 0} migrated, {@code 1} refused, {@code 2} usage, {@code 3} unreadable or unwritable file,
+     * @return {@code 0} migrated, {@code 1} refused, {@code 2} usage, also an operand that is a directory or not a
+     *         regular file, {@code 3} missing, unreadable or unwritable file,
      *         {@code 4} internal error, {@code 5} a file that does not load at INI level, {@code 130} cancelled
      * @throws NullPointerException if an argument is {@code null}
      * @throws UncheckedIOException if a stream fails
@@ -229,7 +230,9 @@ public final class MigrateCommand {
         final byte[] bytes;
         if (Files.exists(file) && !Files.isRegularFile(file)) {
             // opening a named pipe without a writer would block for ever
-            return fail(err, XiniCliCodes.READ_FAILED, name, "it is not a regular file");
+            return usage(err, XiniCliCodes.MISSING_OPERAND.message(Arg.code("command", COMMAND),
+                    Arg.text("what", "a regular file, not a pipe, a device or another special file")),
+                    XiniCliCodes.MISSING_OPERAND);
         }
         try (InputStream input = Files.newInputStream(file)) {
             bytes = input.readNBytes((int) Math.min(Integer.MAX_VALUE - 8L, limit + 1L));
@@ -333,6 +336,11 @@ public final class MigrateCommand {
     /**
      * Reports whether writing the target would replace the input, directly or through a link.
      *
+     * <p>A target whose name leads through a directory that does not exist, as {@code sub/../app.ini} without
+     * {@code sub}, names no file for the file system. It is compared without its {@code .} and {@code ..} segments
+     * then, so the user is told that the target is the input and not that a file cannot be written. A target that
+     * exists is compared as the file system resolves it, because {@code ..} behind a link leads elsewhere.
+     *
      * @param file the input, which exists
      * @param target the target
      * @return whether both name one file
@@ -340,7 +348,11 @@ public final class MigrateCommand {
      */
     @Blocking
     private static boolean isInput(@NotNull final Path file, @NotNull final Path target) throws IOException {
-        return Files.exists(target) && Files.isSameFile(file, target);
+        if (Files.exists(target)) {
+            return Files.isSameFile(file, target);
+        }
+        final Path plain = target.normalize();
+        return !plain.equals(target) && Files.exists(plain) && Files.isSameFile(file, plain);
     }
 
     /**
