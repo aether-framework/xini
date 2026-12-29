@@ -102,4 +102,9 @@ class TypedAccessExamplesTest {
         assertEquals("XINI5001", assertThrows(XiniTypeException.class,
                 () -> config.getMap("spawn.weights", Boolean.class)).code());
     }
+
+    @Test
+    void strictStringsRefusesADeclaredIntAndTheMatchingGetterReadsIt() {
+        assertEquals(List.of("XINI5001", 8080), TypedAccessExamples.typedStrictStrings());
+    }
 }

@@ -85,9 +85,11 @@ import java.util.Objects;
  *
  * <p>A path may hold both a value and descendants. {@link #toTree()} then stores the value under {@code $value} before
  * the descendants. An actual path segment with that name is quoted and does not collide. Untyped listings keep secret
- * values masked. Computed keys are listed in every script mode; their values are available only in effective text mode,
- * as {@link de.splatgames.aether.xini.model.value.ScriptText} objects rather than strings. Listings never execute
- * scripts.
+ * values masked. Key listings name computed keys in every script mode. Without an option, {@link #toMap()} and
+ * {@link #toTree()} follow the effective script mode of the file: under {@code allow} they run the script of every
+ * computed key, under {@code text} they give a {@link de.splatgames.aether.xini.model.value.ScriptText} object rather
+ * than a string, and under {@code deny} they fail with {@code XINI5004}. Only {@link XiniExport.Computed#OMIT OMIT}
+ * and {@link XiniExport.Computed#SOURCE SOURCE} guarantee that a listing runs no script.
  * <!-- @formatter:off -->
  * {@snippet lang=java id=facadeSections :
  * final XiniConfig config = Xini.parse("#xini 1\n[server]\nhost = \"0.0.0.0\"\nport = 8080\n"
@@ -1549,7 +1551,8 @@ public interface XiniSection {
      * <!-- @formatter:off -->
      * {@snippet lang=java id=readTypeToken :
      * final XiniConfig config = Xini.parse("#xini 1\n[s]\nmatrix: List<List<int>> = [[1], [2, 3]]\n");
-     * final List<List<Integer>> matrix = config.get("s.matrix", new XiniTypeToken<List<List<Integer>>>() { });
+     * final List<List<Integer>> matrix = config.get("s.matrix",
+     *         new XiniTypeToken<List<List<Integer>>>() { });
      * return matrix;
      * }
      * <!-- @formatter:on -->

@@ -47,8 +47,14 @@
         <p>The example returns the count <code>1800</code> for <code>1minute30sec</code> and the type name
             <code>Ticks</code>.</p>
         <p>The base unit of a quantity type from the standard library, such as <code>Length</code>, can change in a
-            minor release. Read such a value with its unit, through <code>text()</code> or <code>toUnit</code>, and
-            not as the bare <code>count()</code>.</p>
+            minor release, and so can the count. Call <code>amount()</code> for a number that does not
+            depend on the base unit. It gives one exact amount in a unit that the file writes.</p>
+        <code-block lang="java" src="regions/quantityAmountRead.java"/>
+        <p>The example returns <code>1.5</code> and <code>minute</code> for <code>1minute30sec</code>. The unit is
+            normally the largest written unit in which the amount is at least one, with at most three decimal
+            places. Equal
+            quantities can still give different amounts, such as <code>1.5kg</code> and <code>1500g</code>, because
+            the written units are not part of equality.</p>
     </chapter>
     <chapter title="Write a quantity back" id="write-a-quantity-back">
         <p>Pass a registered record, or a changed <code>XiniQuantity</code>, to <code>set</code>. The save writes a
