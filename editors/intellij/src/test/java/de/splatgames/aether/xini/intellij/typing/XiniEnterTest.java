@@ -107,7 +107,7 @@ class XiniEnterTest extends EditorTest {
 
     @ParameterizedTest
     @DisplayName("continues a comment that it splits")
-    @CsvSource(quoteCharacter = '\0', textBlock = """
+    @CsvSource(quoteCharacter = '\0', commentCharacter = '%', textBlock = """
             ; one | two;three , ; one ^; |two;three
             # one|two         , # one^# |two
             """)

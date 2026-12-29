@@ -47,7 +47,7 @@ class XiniCommenterTest extends EditorTest {
 
     @ParameterizedTest
     @DisplayName("a line writes the characters its place needs, and a second time takes them away")
-    @CsvSource(quoteCharacter = '\0', textBlock = """
+    @CsvSource(quoteCharacter = '\0', commentCharacter = '%', textBlock = """
             port = 80^                       , 0, ; port = 80^
             ^  port = 80^                    , 1, ^;   port = 80^
             k = ${^  1^}^                    , 1, k = ${^//   1^}^

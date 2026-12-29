@@ -43,8 +43,9 @@ jobs:
           java-version: '25'
           cache: maven
 
-      # The IDE the plugin is compiled against, about 1.5 GB, and Gradle itself. The unpacked IDE is not kept: it is three
-      # times as large and made from the download. There are no `restore-keys`, or each new IDE would be added to the old.
+      # The IDEs the plugin is compiled against and checked in, about 1.5 GB each, and Gradle itself. An unpacked IDE is not
+      # kept: it is three times as large and made from the download. There are no `restore-keys`, or each new IDE would be
+      # added to the old.
       - name: Restore the downloads
         id: downloads
         uses: actions/cache/restore@v6
@@ -52,7 +53,7 @@ jobs:
           path: |
             ~/.gradle/caches/modules-2
             ~/.gradle/wrapper
-          key: intellij-${{ runner.os }}-${{ hashFiles('editors/intellij/*.gradle.kts', 'editors/intellij/gradle.properties', 'editors/intellij/gradle/wrapper/gradle-wrapper.properties') }}
+          key: intellij-${{ runner.os }}-${{ hashFiles('editors/intellij/*.gradle.kts', 'editors/intellij/gradle.properties', 'editors/intellij/gradle/wrapper/gradle-wrapper.properties', '.github/workflows/editors.yml') }}
 
       - name: Build the language server
         shell: bash
@@ -76,6 +77,29 @@ jobs:
             -Dorg.gradle.internal.network.retry.initial.backOff=3000 \
             2>&1 | tee "$RUNNER_TEMP/plugin.log"
 
+      # Users of a newer IDE install the archive built above, which was compiled against the older one. So the tests run
+      # with the plugin compiled against the newer IDE, and `ideCheck` starts the newer IDE with that very archive. The
+      # unpacked older IDE is removed first, or the runner's disk would hold two of them.
+      - name: Check the plugin in IDEA 2026.3
+        working-directory: editors/intellij
+        shell: bash
+        run: |
+          shopt -s nullglob
+          JARS=("$GITHUB_WORKSPACE"/xini-lsp/target/xini-lsp-*-all.jar)
+          ZIPS=("$PWD"/build/distributions/xini-intellij-*.zip)
+          if [ "${#ZIPS[@]}" -ne 1 ]; then
+            echo "::error title=Plugin archive::Expected one archive of the plugin, found ${#ZIPS[@]}."
+            exit 1
+          fi
+          rm -rf "$HOME"/.gradle/caches/*/transforms
+          # The check writes to the same folders again; what it wrote for the older IDE stays for the steps below.
+          mv build/ide-check build/ide-check-2026.2
+          ./gradlew --no-daemon --continue test ideCheck -PideVersion=2026.3 "-PpluginZip=${ZIPS[0]}" \
+            -Ppatience=5 "-PserverJar=${JARS[0]}" \
+            -Dorg.gradle.internal.network.retry.max.attempts=6 \
+            -Dorg.gradle.internal.network.retry.initial.backOff=3000 \
+            2>&1 | tee -a "$RUNNER_TEMP/plugin.log"
+
       # Only develop writes the cache, so a pull request can put nothing into it.
       - name: Keep the downloads
         if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && steps.downloads.outputs.cache-hit != 'true'
@@ -92,16 +116,25 @@ jobs:
         if: always()
         shell: bash
         run: |
-          OUTPUT=editors/intellij/build/ide-check/run/output.txt
-          COUNT="$(grep -a '^IDE-CHECK files opened again:' "$OUTPUT" 2> /dev/null | tail -n 1 | tr -d '\r' || true)"
-          echo "::notice title=Check in the IDE::${COUNT:-The check did not get as far as counting the files opened again.}"
+          # The part "library" counts them. There is one output for each IDE the check ran in.
+          shopt -s nullglob
+          COUNTS=''
+          for OUTPUT in editors/intellij/build/ide-check*/run-library/output.txt; do
+            COUNT="$(grep -a '^IDE-CHECK files opened again:' "$OUTPUT" | tail -n 1 | tr -d '\r' || true)"
+            if [ -n "$COUNT" ]; then
+              IDE='IDEA 2026.2'
+              if [[ -d editors/intellij/build/ide-check-2026.2 && "$OUTPUT" == */ide-check/* ]]; then IDE='IDEA 2026.3'; fi
+              COUNTS="$COUNTS$IDE: ${COUNT#IDE-CHECK }. "
+            fi
+          done
+          echo "::notice title=Check in the IDE::${COUNTS:-The check did not get as far as counting the files opened again.}"
 
       - name: Name the errors
         if: failure()
         shell: bash
         run: |
           touch "$RUNNER_TEMP/server.log" "$RUNNER_TEMP/plugin.log"
-          ERRORS="$(grep -ahE '^\[ERROR\]|^IDE-CHECK (FAILED|failed)|^[^>]+ > .+ FAILED|\.java:[0-9]+: error: |^\* What went wrong|^Execution failed|^> ' \
+          ERRORS="$(grep -ahE '^\[ERROR\]|^[a-z]+: (FAILED|failed)|^[^>]+ > .+ FAILED|\.java:[0-9]+: error: |^\* What went wrong|^Execution failed|^> ' \
             "$RUNNER_TEMP/server.log" "$RUNNER_TEMP/plugin.log" \
             | grep -avE '^> (Run with|Get more help)|^> Task .*([^D]|SKIPPED)$|^\[ERROR\] *$' | tr -d '\r' | cut -c 1-300 | awk '!seen[$0]++ && n++ < 40' || true)"
           ERRORS="${ERRORS//'%'/%25}"
@@ -114,8 +147,8 @@ jobs:
           name: intellij-reports
           path: |
             editors/intellij/build/reports/tests
-            editors/intellij/build/ide-check/run/output.txt
-            editors/intellij/build/ide-check/run/log
+            editors/intellij/build/ide-check*/run-*/output.txt
+            editors/intellij/build/ide-check*/run-*/log
           retention-days: 7
 
       # A reviewer can install the plugin of a pull request with it.

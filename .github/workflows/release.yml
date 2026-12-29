@@ -14,7 +14,8 @@
 #     are the release's section of CHANGELOG.md.
 #
 # XINI builds against Aether Nodes: the version in `aether-nodes.version` has to be on Maven Central
-# first, and the verify job refuses a snapshot of it.
+# first, and the verify job refuses a snapshot of it. A final XINI release also refuses any other
+# qualified version of it, such as a release candidate.
 #
 # The version is committed, not derived: the release branch sets it in every pom, and this
 # workflow refuses a tag that disagrees with the poms or that has no section in CHANGELOG.md.
@@ -143,6 +144,18 @@ jobs:
             echo "$STRAY"
             exit 1
           fi
+          # A final release must not depend on a release candidate or any other pre-release of Aether Nodes.
+          case "$VERSION" in
+            *-*) ;;
+            *)
+              QUALIFIED="$(grep -rE --include=pom.xml -e '<aether-nodes\.version>[^<]*-[^<]*</aether-nodes\.version>' . || true)"
+              if [ -n "$QUALIFIED" ]; then
+                echo "::error::a final release needs a final Aether Nodes, these poms name a qualified one:"
+                echo "$QUALIFIED"
+                exit 1
+              fi
+              ;;
+          esac
 
       - name: Check that CHANGELOG.md has a section for the version
         env:
