@@ -5,7 +5,7 @@ highlighting of the name under the cursor, completion, rename, quick fixes, sema
 included), an outline, folding, document links, and formatting. A TextMate grammar colours comments, directives, sections, strings, and numbers until
 the server has started, and wherever it cannot start. The extension is experimental.
 
-The [XINI releases](https://github.com/aether-framework/xini/releases) carry the extension as `xini-0.1.1.vsix`; it has
+The [XINI releases](https://github.com/aether-framework/xini/releases) carry the extension as `xini-0.2.0.vsix`; it has
 no marketplace listing. The [documentation](https://docs.splatgames.de/user/aether/xini/edit-xini-in-vs-code.html)
 describes the installation. The rest of this page is about building the extension and how it works.
 

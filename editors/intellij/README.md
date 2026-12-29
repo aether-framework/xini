@@ -3,10 +3,10 @@
 This directory builds the XINI plugin for IntelliJ-based IDEs. It connects `.xini` files to the XINI language server
 (`xini-lsp`) through the LSP client that the IntelliJ Platform provides. The server runs as a separate Java process.
 The plugin itself carries XINI's parser, cut out of the same server jar, and gives the IDE the tree of a file. Version
-0.1.1 is experimental.
+0.2.0 is experimental.
 
 The plugin is on the [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/37502-xini). The
-[XINI releases](https://github.com/aether-framework/xini/releases) carry it as `xini-intellij-0.1.1.zip` as well. The
+[XINI releases](https://github.com/aether-framework/xini/releases) carry it as `xini-intellij-0.2.0.zip` as well. The
 [documentation](https://docs.splatgames.de/user/aether/xini/edit-xini-in-intellij.html) describes the installation. The
 rest of this page is about building the plugin and how it works.
 
@@ -64,7 +64,12 @@ the file once more and prints how often it had to; more than one time in ten fai
 both.
 
 The workflow `.github/workflows/editors.yml` runs the same three tasks for each pull request and keeps the archive for
-seven days.
+seven days. It then checks IDEA 2026.3: `-PideVersion=2026.3` compiles and tests against that IDE, and `-PpluginZip`
+makes `ideCheck` start it with the archive built against 2026.2.
+
+```bash
+./gradlew test ideCheck -PideVersion=2026.3 -PpluginZip=build/distributions/xini-intellij-0.2.0.zip
+```
 
 The installable archive is `build/distributions/xini-intellij-0.2.0.zip`. In an IDE, choose **Install Plugin from
 Disk** and select that archive. After the first successful build, use `./gradlew --offline test buildPlugin`.
