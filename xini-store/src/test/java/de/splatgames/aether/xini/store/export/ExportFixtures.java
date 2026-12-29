@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.xini.store.export;
 
+import de.splatgames.aether.nodes.pipeline.query.Accumulator;
 import de.splatgames.aether.nodes.pipeline.query.QueryEvaluator;
 import de.splatgames.aether.nodes.source.load.SourceLoader;
 import de.splatgames.aether.nodes.source.resource.ResourceLookup;
@@ -142,6 +143,29 @@ final class ExportFixtures {
                 .input(XiniModelQueries.LOAD_OPTIONS, load, customizer.apply(XiniLoadOptions.of(resources)))
                 .build();
         return evaluator.get(XiniModelQueries.SNAPSHOT, load);
+    }
+
+    /**
+     * Loads one file named {@code app.xini} without any script grant and lists the codes of its model diagnostics.
+     *
+     * @param text the file text
+     * @return the codes, in report order
+     * @since 0.2.0
+     */
+    @NotNull
+    static List<String> codes(@NotNull final String text) {
+        final SourceLoader decoder = XiniResolvers.decoder(StandardCharsets.UTF_8,
+                LoadLimits.defaults().maxFileBytes());
+        final ResourceResolver resolver = XiniResolvers.memory(
+                Map.of("app.xini", text.getBytes(StandardCharsets.UTF_8)), decoder);
+        final ResourceSnapshot resources = XiniResolvers.snapshot(resolver);
+        final ResourceLookup.Found found = (ResourceLookup.Found) resources.resolve("app.xini", null);
+        final LoadKey load = LoadKey.of(found.resource());
+        final QueryEvaluator evaluator = QueryEvaluator.builder()
+                .input(XiniModelQueries.LOAD_OPTIONS, load, XiniLoadOptions.of(resources))
+                .build();
+        return evaluator.accumulated(XiniModelQueries.MODEL_CHECK, load, Accumulator.DIAGNOSTICS).stream()
+                .map(diagnostic -> diagnostic.code().id()).toList();
     }
 
     /**

@@ -1,0 +1,7 @@
+#xini 1
+unit Ticks: long { t = 1, sec = 20t }
+secret names: List<string> = ["QZJVWKQZJVWK"]
+secret pairs: Map<string, int> = {QZJVWKQZJVWK = 1}
+secret delay: Ticks = 3sec
+secret untyped = {k = ["QZJVWKQZJVWK"]}
+plain: int = 1

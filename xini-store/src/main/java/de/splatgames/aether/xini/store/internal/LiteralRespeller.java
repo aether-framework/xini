@@ -280,7 +280,12 @@ public final class LiteralRespeller {
                     add(result, styledTemporal(temporal, style), SpellingStyle.KEPT);
                 }
             }
-            case XiniValue.Text text -> add(result, text.value(), SpellingStyle.KEPT);
+            case XiniValue.Text text -> {
+                if (!LiteralClassifier.REDACTED.equals(text.value())) {
+                    // The bare placeholder of a redacted export never loads, so a real string is quoted instead.
+                    add(result, text.value(), SpellingStyle.KEPT);
+                }
+            }
             case XiniValue.ListValue ignored -> {
                 // A non-list old form has no list-style candidate.
             }

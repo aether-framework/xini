@@ -612,6 +612,20 @@ change what is marked experimental; each such change is listed here with the ste
 - Host resolvers answer the includes of the files that no memory set, class-path member or disk root of the loader
   has, whatever the scheme of their identities. Two members that supply a file of the same identity in one load are
   `XINI1423` rather than one silently standing in for the other. Absolute includes and `xini:` modules are unchanged.
+- `xini export --format xini` and a flattened export with `XiniExport.Secrets.REDACT` write a secret key as
+  `secret password: string = <redacted>`, where they wrote `secret password = "***"`. The key keeps its declared type
+  when the flattened file can name it: a built-in type, a quantity type the file declares, and lists, maps and
+  optionals of them; a key of a type that a script declares, such as a `struct` or an `enum`, is written without one.
+  The placeholder `<redacted>` never loads: a XINI file that holds it as a bare value is refused with the new error
+  `XINI1033` "value redacted by an export" at the placeholder, so an export used as a configuration no longer runs with
+  `***` as the password. Put the real value in its place. The quoted string `"<redacted>"` and a value read at INI
+  level stay text; JSON exports still show `***`. Saving a change, `xini migrate` and every other writer quote a real
+  string `<redacted>`.
+- An existing `#xini 1` file whose value is exactly the bare text `<redacted>` no longer loads: it is the error
+  `XINI1033`, where 0.1.1 read it as text. Quote it, as in `user = "<redacted>"`, to keep it as text. A value that
+  only contains the word, such as `<redacted> later`, is unchanged.
+- `xini format`, its `--help` and `XiniFormatter` say that the layout may change in any 0.x release; pin the XINI
+  version that runs `format --check` in CI. The layout becomes stable with 1.0.
 - A missing input ends every command with status 3, where `check` and `export` ended with 2. A directory without a file
   to format ends `format` with status 2, as it already ended `check`.
 - A quantity or size is shown in the unit it was written or created with while that unit divides the count:

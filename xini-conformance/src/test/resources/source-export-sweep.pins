@@ -19,6 +19,7 @@ refused export/computed-denied	XINI4102
 refused export/computed-omit-tree	XINI4102
 refused export/local-read	XINI4106 key _ that is read in one file only (a _ key, or a read that names a module) | XINI4106 key _, whose definition the export does not write
 refused export/local-secret	XINI4106 it is a secret key
+refused export/secret-redact-script-types	XINI4106 it is a secret key
 refused limits/deadline/block	XINI4106 host function _, which a file declares with an _
 refused override/grant-by-path	XINI4102
 refused override/grant-module-part	XINI4102
@@ -163,10 +164,10 @@ refused tooling/rename/field-shorthand	XINI4102
 refused tooling/rename/inactive-branch	XINI4102
 renamed core/quantity/modes-and-files/qualified-two-modules
 renamed script/quantity/types/files/nominal-key
-skipped load-errors 812
+skipped load-errors 813
 skipped not-loadable-by-the-facade 3
 skipped platform-or-forced-level 9
 undecided limits/max-file-bytes/at-limit
 undecided limits/max-nesting/at-limit
 undecided limits/max-tokens/at-limit
-written 609
+written 610

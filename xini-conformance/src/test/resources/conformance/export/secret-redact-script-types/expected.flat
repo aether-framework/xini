@@ -1,0 +1,6 @@
+#xini 1
+
+secret p = <redacted>
+secret md = <redacted>
+secret ps = <redacted>
+secret n: int = <redacted>

@@ -219,7 +219,8 @@
                 <td><code>--secrets</code></td>
                 <td><code>redact</code> or <code>omit</code></td>
                 <td><code>redact</code></td>
-                <td>Writes secret keys with the mask <code>***</code>, or leaves them out.</td>
+                <td>Writes secret keys without their value, or leaves them out. JSON shows <code>***</code>; XINI shows the
+                    placeholder <code>&lt;redacted&gt;</code>, which does not load.</td>
             </tr>
             <tr id="export-omit-computed">
                 <td><code>--omit-computed</code></td>

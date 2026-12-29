@@ -1,8 +1,8 @@
 #xini 1
 
-secret plain = "***"
+secret plain = <redacted>
 
 [l]
-secret x = "***"
+secret x: string = <redacted>
 n: int = 1
 sum: int = 3

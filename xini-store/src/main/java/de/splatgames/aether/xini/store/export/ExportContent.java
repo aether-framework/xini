@@ -28,7 +28,8 @@ import java.util.Objects;
  *
  * <p>The three cases are fixed. A {@link Value} never holds a script and never holds a secret carrier: under
  * {@link XiniExport.Secrets#REVEAL} it holds the revealed payload, and its {@code toString} prints the kind of the
- * value only. A {@link Redacted} stands for the mask {@code ***}. A {@link Source} holds the text inside the braces
+ * value only. A {@link Redacted} stands for a masked value: JSON writes the mask {@code ***}, flattened XINI the
+ * placeholder {@code <redacted>}, which the loader refuses. A {@link Source} holds the text inside the braces
  * of a computed key {@code ${ ... }}. No {@code toString} of any case prints a value.
  *
  * <p>Instances are immutable and thread-safe.

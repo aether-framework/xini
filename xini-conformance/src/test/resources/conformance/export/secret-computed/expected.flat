@@ -1,6 +1,6 @@
 #xini 1
 
-secret plain = "***"
-secret k = "***"
+secret plain = <redacted>
+secret k = <redacted>
 n: int = 1
 sum: int = 3
