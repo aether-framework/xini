@@ -1,7 +1,7 @@
 #xini 1
 
-secret token = "***"
+secret token = <redacted>
 plain: string = "p"
 
 [db]
-secret pass = "***"
+secret pass: string = <redacted>

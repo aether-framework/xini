@@ -73,6 +73,9 @@
         <p>An include never leaves its root directory. A Java application that loads a file uses the directory of
             that file as the root, unless it sets another one. The command-line check uses the working directory,
             or the directory given by <code>--root</code>.</p>
+        <p>An include is looked up only where the including file lives. A file on disk takes its includes from the
+            disk, a file packaged on the class path from the class path. When the file is not there, the include is
+            missing, even if the application has a file of that name somewhere else.</p>
         <p>Write <code>#include?</code> instead of <code>#include</code> for a file that does not exist on every
             machine. An absent file is then skipped without a diagnostic, and a present one is loaded as usual.</p>
     </chapter>

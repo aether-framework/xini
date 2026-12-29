@@ -43,6 +43,7 @@ import de.splatgames.aether.xini.syntax.LevelDetection;
 import de.splatgames.aether.xini.syntax.XiniLanguage;
 import de.splatgames.aether.xini.syntax.XiniLevel;
 import de.splatgames.aether.xini.syntax.XiniParse;
+import de.splatgames.aether.xini.syntax.diagnostic.XiniPreprocessSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniTypeSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniValueSyntaxCodes;
@@ -74,6 +75,9 @@ import java.util.Set;
  * region count. A declaration for which no layout keeps every comment and token stays as it is too; an informational
  * diagnostic names its place, and the rest of the file is formatted. Physical terminators inside verbatim token forms
  * are normalized to the selected output separator.
+ *
+ * <p>The layout is not stable before XINI 1.0: any 0.x release may change the text this formatter writes, so a build
+ * that checks the layout of its files pins the XINI version. The layout becomes stable with 1.0.
  *
  * <p>Typical use parses and formats in one call:
  *
@@ -198,6 +202,7 @@ public final class XiniFormatter {
         Objects.requireNonNull(unit, "unit");
         Objects.requireNonNull(cancellation, "cancellation");
         cancellation.checkCancelled();
+        // The command line parses the same way to find syntax errors before it formats; keep both alike.
         final LevelDetection detection = XiniLanguage.detectLevel(
                 unit.text(), this.options.forcedLevel(), unit.name());
         final XiniParse parse = XiniLanguage.of(detection.level(),
@@ -254,6 +259,12 @@ public final class XiniFormatter {
                     List.of(), List.of(diagnostic));
         }
 
+        // the file does not load, and another layout would hide that such a directive starts a line
+        if (parse.diagnostics().stream()
+                .anyMatch(diagnostic -> diagnostic.code() == XiniPreprocessSyntaxCodes.DIRECTIVE_IN_VALUE)) {
+            return keptWhole(parse, "a directive between brackets is left where it stands");
+        }
+
         final String explicitSeparator = switch (this.options.lineEnding()) {
             case PRESERVE -> null;
             case LF -> "\n";
@@ -272,7 +283,7 @@ public final class XiniFormatter {
                 && result.diagnostics().stream().noneMatch(
                         diagnostic -> diagnostic.code() == XiniFormatCodes.MARKER_POSITION)
                 && hasUnclosedForm(parse, cancellation)) {
-            return keptWhole(parse);
+            return keptWhole(parse, "another layout of this file would change what its lines mean");
         }
         return result;
     }
@@ -555,14 +566,15 @@ public final class XiniFormatter {
      * <p>The indentation of the lines below decides where a list, map or block without its closing bracket ends.
      *
      * @param parse parse of the unchanged input
+     * @param reason why the whole file stays, for the note of the diagnostic
      * @return unchanged result with one informational diagnostic at the start of the file
      */
     @NotNull
-    private static XiniFormatResult keptWhole(@NotNull final XiniParse parse) {
+    private static XiniFormatResult keptWhole(@NotNull final XiniParse parse, @NotNull final String reason) {
         final Diagnostic diagnostic = Diagnostic.builder(XiniFormatCodes.KEPT_ERROR_REGIONS,
                         XiniFormatCodes.KEPT_ERROR_REGIONS.message(Arg.count("regions", 1, "region", "regions")))
                 .label(Label.primary(Span.of(parse.unit().id(), 0, 0)))
-                .note("another layout of this file would change what its lines mean")
+                .note(reason)
                 .build();
         return new XiniFormatResult(parse.tree().text(), XiniFormatResult.Status.UNCHANGED, parse.language().level(),
                 List.of(), List.of(diagnostic));

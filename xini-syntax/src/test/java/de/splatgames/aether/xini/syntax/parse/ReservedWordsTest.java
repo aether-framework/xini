@@ -24,13 +24,16 @@ import de.splatgames.aether.nodes.lex.Tokenizer;
 import de.splatgames.aether.nodes.source.SourceUnit;
 import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import de.splatgames.aether.xini.syntax.kind.XiniKindSets;
 import de.splatgames.aether.xini.syntax.lex.XiniLexer;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -141,10 +144,11 @@ final class ReservedWordsTest {
         assertThat(ReservedWords.help("class")).isEqualTo("use `struct`, `enum` and `impl`");
         assertThat(ReservedWords.help("interface")).isEqualTo("use `struct`, `enum` and `impl`");
         assertThat(ReservedWords.help("void")).isEqualTo("omit `-> T`; the unit type is `()`");
-        for (final String spelling : List.of("ref", "move", "unsafe", "&", "*")) {
+        for (final String spelling : List.of("ref", "move", "&", "*")) {
             assertThat(ReservedWords.help(spelling)).as(spelling)
                     .isEqualTo("XINI has value semantics; no reference is needed here");
         }
+        assertThat(ReservedWords.help("unsafe")).isEqualTo("scripts have no unsafe code; remove `unsafe`");
         assertThat(ReservedWords.help("byte")).isEqualTo("write `i8` / `i16` (or `u8` for raw bytes)");
         assertThat(ReservedWords.help("short")).isEqualTo("write `i8` / `i16` (or `u8` for raw bytes)");
     }
@@ -327,4 +331,18 @@ final class ReservedWordsTest {
         }
         throw new AssertionError("fixture has no requested word token");
     }
+    @Test
+    @DisplayName("the reserved words of the kinds are the script keywords and the words the parser reports")
+    void oneSourceForReservedSpellings() {
+        final Set<String> expected = new HashSet<>(ReservedWords.SPELLINGS_LATER);
+        expected.addAll(ReservedWords.SPELLINGS_GUIDING);
+        for (final XiniKind kind : XiniKind.values()) {
+            final String text = kind.spec().fixedText();
+            if (text != null && XiniKindSets.SCRIPT_KEYWORDS.contains(kind.kind())) {
+                expected.add(text);
+            }
+        }
+        assertThat(XiniKindSets.SCRIPT_RESERVED_WORDS).containsExactlyInAnyOrderElementsOf(expected);
+    }
+
 }

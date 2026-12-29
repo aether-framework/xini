@@ -25,6 +25,7 @@ import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.name.ScriptItems;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import de.splatgames.aether.xini.lsp.internal.Indentation;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -64,7 +65,7 @@ record ImportPlace(int offset, @NotNull String before, @NotNull String after) {
     @NotNull
     static ImportPlace of(@NotNull final LoadedCaret at, @NotNull final SyntaxNode part, final int start) {
         final String text = at.document().text();
-        final String line = text.contains("\r\n") ? "\r\n" : "\n";
+        final String line = Indentation.lineBreak(text);
         int last = -1;
         final ScriptItems items = at.own(XiniScriptQueries.SCRIPT_ITEMS);
         for (final ScriptItems.UseItem use : items.uses()) {
@@ -74,7 +75,7 @@ record ImportPlace(int offset, @NotNull String before, @NotNull String after) {
             last = Math.max(last, end(at, use.span(), start));
         }
         if (last >= 0) {
-            final int first = lineStart(text, last);
+            final int first = Indentation.lineStart(text, last);
             final String indent = blanks(text, first);
             return text.startsWith("use", first + indent.length())
                     ? new ImportPlace(commentEnd(text, last, start), line + indent, "")
@@ -88,16 +89,16 @@ record ImportPlace(int offset, @NotNull String before, @NotNull String after) {
             while (next < text.length() && Character.isWhitespace(text.charAt(next))) {
                 next++;
             }
-            final int content = lineStart(text, next);
+            final int content = Indentation.lineStart(text, next);
             if (content <= offset) {
                 return new ImportPlace(offset, " ", "");
             }
             final String indent = text.startsWith("}", next)
-                    ? blanks(text, lineStart(text, block.range().start())) + INDENT : blanks(text, content);
+                    ? blanks(text, Indentation.lineStart(text, block.range().start())) + INDENT : blanks(text, content);
             return new ImportPlace(offset, line + indent, "");
         }
         final int offset = headerEnd(at, part.range().start());
-        final boolean ended = offset == 0 || text.charAt(offset - 1) == '\n';
+        final boolean ended = Indentation.lineStart(text, offset) == offset;
         return new ImportPlace(offset, (ended ? "" : line) + line + "script {" + line + INDENT, line + "}" + line);
     }
 
@@ -251,10 +252,11 @@ record ImportPlace(int offset, @NotNull String before, @NotNull String after) {
             }
         }
         final String text = at.document().text();
-        while (end > 0 && end < text.length() && text.charAt(end - 1) != '\n') {
+        while (end > 0 && end < text.length() && text.charAt(end - 1) != '\n'
+                && (text.charAt(end - 1) != '\r' || text.charAt(end) == '\n')) {
             end++;
         }
-        return Math.min(end, lineStart(text, limit));
+        return Math.min(end, Indentation.lineStart(text, limit));
     }
 
     /**
@@ -271,17 +273,6 @@ record ImportPlace(int offset, @NotNull String before, @NotNull String after) {
             }
         }
         return end;
-    }
-
-    /**
-     * Finds the start of a line.
-     *
-     * @param text the text of the file
-     * @param offset an offset in the line
-     * @return the offset of its first character
-     */
-    private static int lineStart(@NotNull final String text, final int offset) {
-        return text.lastIndexOf('\n', offset - 1) + 1;
     }
 
     /**

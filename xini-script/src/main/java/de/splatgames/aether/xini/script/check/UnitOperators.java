@@ -262,7 +262,7 @@ final class UnitOperators {
             return ", as in `5s`";
         }
         if (CheckType.SIZE.equals(type)) {
-            return ", as in `5KB`";
+            return ", as in `5kB`";
         }
         final XiniUnit base = baseUnit(type);
         return base == null ? "" : ", as in `5" + base.name() + "`";

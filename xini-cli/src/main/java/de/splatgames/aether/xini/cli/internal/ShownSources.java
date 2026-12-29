@@ -57,8 +57,10 @@ import java.util.function.Function;
  *
  * <p>SARIF counts columns in UTF-16 units, and the facade in code points. The real text of a file is therefore read
  * to learn how wide each code point is, and a line without a facade source line is made of spaces as many UTF-16
- * units wide as the real line up to the largest column reported on it. A facade line whose code points are not as wide
- * as those of the real line, as a masked line can be, is replaced the same way. The real text is never printed.
+ * units wide as the real line up to the largest column reported on it. A facade line whose code points up to that
+ * column are not as wide as those of the real line is replaced the same way. A masked line differs from the real one
+ * from its first placeholder on only, where the facade reports no column but that of the placeholder itself, and its
+ * number is that of the real line, also behind a secret that spans lines. The real text is never printed.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -317,11 +319,11 @@ final class ShownSources {
                 final String realLine = real != null && index < real.length ? real[index] : null;
                 final String line;
                 final String base;
-                if (facadeLine != null && (realLine == null || sameWidths(facadeLine, realLine))) {
+                final int points = width == null ? 0 : width;
+                if (facadeLine != null && (realLine == null || sameWidths(facadeLine, realLine, points))) {
                     line = facadeLine;
                     base = facadeLine;
                 } else if (realLine != null) {
-                    final int points = width == null ? 0 : width;
                     line = " ".repeat(offsetOf(realLine, points));
                     base = realLine;
                 } else {
@@ -341,24 +343,32 @@ final class ShownSources {
         }
 
         /**
-         * Tells whether two texts have the same UTF-16 width at every code point.
+         * Tells whether two texts have the same UTF-16 width at every code point a column of a line can reach.
+         *
+         * <p>Only the code points up to the largest reported column count: a masked line replaces each secret with a
+         * placeholder of its own length, and the facade reports no column behind a placeholder.
          *
          * @param first first text
          * @param second second text
-         * @return {@code true} when every code point of one is as many UTF-16 units wide as the one of the other
+         * @param points number of leading code points that are compared
+         * @return {@code true} when each of these code points of one is as many UTF-16 units wide as the one of the
+         *         other, and both texts hold that many or end together
          */
-        private static boolean sameWidths(@NotNull final String first, @NotNull final String second) {
+        private static boolean sameWidths(@NotNull final String first, @NotNull final String second,
+                                          final int points) {
             int one = 0;
             int two = 0;
-            while (one < first.length() && two < second.length()) {
+            int count = 0;
+            while (count < points && one < first.length() && two < second.length()) {
                 final int width = Character.charCount(first.codePointAt(one));
                 if (width != Character.charCount(second.codePointAt(two))) {
                     return false;
                 }
                 one += width;
                 two += width;
+                count++;
             }
-            return one == first.length() && two == second.length();
+            return count == points || one == first.length() && two == second.length();
         }
 
         /**

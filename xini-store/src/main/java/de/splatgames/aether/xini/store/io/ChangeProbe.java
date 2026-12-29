@@ -27,8 +27,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InterruptedIOException;
 import java.nio.channels.ClosedByInterruptException;
+import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
@@ -231,6 +233,10 @@ public final class ChangeProbe {
             return Result.of(State.ABORTED, file, expected, null, null);
         }
 
+        if (isSpecial(file)) {
+            return Result.of(State.UNREADABLE, file, expected, null, "not a regular file");
+        }
+
         final InputStream input;
         try {
             input = this.store.newInputStream(file);
@@ -266,6 +272,22 @@ public final class ChangeProbe {
             }
         } catch (final IOException failure) {
             return resultFromIo(file, expected, failure);
+        }
+    }
+
+    /**
+     * Reports a named pipe, a socket or a device, which is never opened: the open of a pipe blocks until something
+     * writes to it.
+     *
+     * @param file file to check
+     * @return {@code true} for a special file
+     */
+    private static boolean isSpecial(@NotNull final Path file) {
+        try {
+            return Files.readAttributes(file, BasicFileAttributes.class).isOther();
+        } catch (final IOException ignored) {
+            // Opening reports a missing or unreadable file.
+            return false;
         }
     }
 

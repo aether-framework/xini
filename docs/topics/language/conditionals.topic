@@ -77,7 +77,16 @@
                 <td>Text after <code>#else</code> or <code>#endif</code></td>
                 <td><a href="syntax-diagnostics.topic" anchor="XINI0220"><code>XINI0220</code></a></td>
             </tr>
+            <tr>
+                <td>A conditional directive at the start of a line between the brackets of a list, map or unit declaration</td>
+                <td><a href="syntax-diagnostics.topic" anchor="XINI1717"><code>XINI1717</code></a></td>
+            </tr>
         </table>
+        <p>A list or map in a group that lacks its closing bracket ends before the next <code>#elif</code>,
+            <code>#elifdef</code>, <code>#elifndef</code>, <code>#else</code> or <code>#endif</code> line, also when that line
+            belongs to a group that was opened inside the list. The errors behind it can then be a consequence of the
+            missing bracket, so repair the first one. The missing bracket is an error in a branch that is left out too,
+            and so is a conditional directive between brackets.</p>
     </chapter>
 
     <chapter title="Where a group can stand" id="placement">
@@ -400,7 +409,8 @@
                 <td>Result</td>
             </tr>
             <tr>
-                <td>Syntax error, malformed nested condition, reserved directive name</td>
+                <td>Syntax error, malformed nested condition, reserved directive name other than <code>#elifdef</code> and
+                    <code>#elifndef</code></td>
                 <td>Warning <code>XINI1716</code></td>
             </tr>
             <tr>
@@ -421,9 +431,11 @@
             </tr>
             <tr>
                 <td>Group structure, header directive placement and repetition, the section rule, a unit declaration
-                    after a section, a limit</td>
+                    after a section, a limit, <code>#elifdef</code> and <code>#elifndef</code> in a
+                    <code>#xini 1</code> file</td>
                 <td>Still an error: <code>XINI1710</code> to <code>XINI1713</code>, <code>XINI0210</code> to
-                    <code>XINI0212</code>, <code>XINI1715</code>, <code>XINI1131</code>, <code>XINI0040</code></td>
+                    <code>XINI0212</code>, <code>XINI0221</code>, <code>XINI1715</code>, <code>XINI1131</code>,
+                    <code>XINI0040</code></td>
             </tr>
         </table>
         <p>The same key in two exclusive branches of one group is not a duplicate. The same key in two active places

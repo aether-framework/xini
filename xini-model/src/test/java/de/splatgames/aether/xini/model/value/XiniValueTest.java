@@ -166,7 +166,7 @@ class XiniValueTest {
                 () -> assertThatThrownBy(() -> XiniValue.of(Duration.ofSeconds(Long.MAX_VALUE)))
                         .hasMessageContaining("out of signed 64-bit"),
                 () -> assertThat(XiniValue.ofSize(1024).text()).isEqualTo("1KiB"),
-                () -> assertThat(XiniValue.ofSize(1000).text()).isEqualTo("1KB"),
+                () -> assertThat(XiniValue.ofSize(1000).text()).isEqualTo("1kB"),
                 () -> assertThat(XiniValue.ofSize(1536).text()).isEqualTo("1536B"),
                 () -> assertThatThrownBy(() -> new XiniValue.Size(BigInteger.TWO.pow(63), null))
                         .hasMessageContaining("out of range for size"),

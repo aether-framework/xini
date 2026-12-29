@@ -17,6 +17,7 @@
 
 package de.splatgames.aether.xini.cli.internal;
 
+import de.splatgames.aether.xini.model.value.LiteralClassifier;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Locale;
@@ -27,9 +28,9 @@ import java.util.Objects;
  *
  * <p>A value is written bare when nothing in it can be read as something else: no line terminator, no control,
  * format, separator, unassigned or surrogate character, no opening quote, bracket, brace or script start, no comment
- * start behind a blank and no leading or trailing blank. Otherwise it is single-quoted when it holds no {@code '} and
- * no such character, and double-quoted with escapes in every other case. A double-quoted value escapes {@code $} as
- * well, so it can never start an interpolation.
+ * start behind a blank, no leading or trailing blank, and not the placeholder {@code <redacted>}, which XINI refuses.
+ * Otherwise it is single-quoted when it holds no {@code '} and no such character, and double-quoted with escapes in
+ * every other case. A double-quoted value escapes {@code $} as well, so it can never start an interpolation.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -74,7 +75,7 @@ final class Values {
         final char first = value.charAt(0);
         if (first == '"' || first == '\'' || first == '[' || first == '{' || first == ';' || first == '#'
                 || first == ' ' || value.charAt(value.length() - 1) == ' ' || value.startsWith("${")
-                || value.startsWith("$\"")) {
+                || value.startsWith("$\"") || LiteralClassifier.REDACTED.equals(value)) {
             return false;
         }
         for (int index = 0; index + 1 < value.length(); index++) {

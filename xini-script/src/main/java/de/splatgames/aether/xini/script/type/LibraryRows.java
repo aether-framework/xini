@@ -110,18 +110,18 @@ final class LibraryRows {
 0 4590 6061 6029 6032 method Section.has(path: string) -> bool
 0 6071 8086 8052 8055 method Section.get(path: string) -> Value?
 @xini:prelude/config/value
-0 426 3393 3198 3203 enum Value
-0 426 3393 3214 3218 variant Value.Bool
-0 426 3393 3226 3229 variant Value.Int
-0 426 3393 3237 3241 variant Value.UInt
-0 426 3393 3248 3253 variant Value.Float
-0 426 3393 3263 3267 variant Value.Char
-0 426 3393 3275 3279 variant Value.Text
-0 426 3393 3289 3297 variant Value.Duration
-0 426 3393 3309 3313 variant Value.Size
-0 426 3393 3329 3333 variant Value.List
-0 426 3393 3348 3351 variant Value.Map
-0 426 3393 3373 3378 variant Value.Other
+0 426 3877 3682 3687 non_exhaustive_enum Value
+0 426 3877 3698 3702 variant Value.Bool
+0 426 3877 3710 3713 variant Value.Int
+0 426 3877 3721 3725 variant Value.UInt
+0 426 3877 3732 3737 variant Value.Float
+0 426 3877 3747 3751 variant Value.Char
+0 426 3877 3759 3763 variant Value.Text
+0 426 3877 3773 3781 variant Value.Duration
+0 426 3877 3793 3797 variant Value.Size
+0 426 3877 3813 3817 variant Value.List
+0 426 3877 3832 3835 variant Value.Map
+0 426 3877 3857 3862 variant Value.Other
 @xini:prelude/core/any
 1 387 1742 1738 1741 type Any
 1 1798 3060 3034 3043 method Any.to_string() -> string
@@ -255,11 +255,11 @@ final class LibraryRows {
 0 2507 2988 2978 2981 quantity quantity.MAX
 0 2998 3667 3644 3649 quantity quantity.count
 @xini:prelude/quantity/size
-0 259 2913 2908 2912 type size
-0 2939 3184 3173 3177 const size: const ZERO: Self
-0 3194 3468 3458 3461 const size: const MIN: Self
-0 3478 4013 4003 4006 const size: const MAX: Self
-0 4023 4630 4607 4615 method size.as_bytes() -> long
+0 259 3030 3025 3029 type size
+0 3056 3301 3290 3294 const size: const ZERO: Self
+0 3311 3585 3575 3578 const size: const MIN: Self
+0 3595 4130 4120 4123 const size: const MAX: Self
+0 4140 4747 4724 4732 method size.as_bytes() -> long
 @xini:prelude/temporal/date
 0 303 2063 2058 2062 type date
 0 2089 2461 2443 2447 method date.year() -> int

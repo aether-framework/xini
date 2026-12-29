@@ -41,7 +41,7 @@ final class MessageDirectiveSecretTest {
         final String marker = "R4nd0mSecretMarker";
         final String source = "#xini 1\nsecret password = [" + marker + "]\n"
                 + "#error \"boom\"\n#warning \"notice\"\n"
-                + "#if false\ny = [1,\n#endif\n";
+                + "#if false\nbroken line\ny = [1,\n#endif\n";
         final ModelLoads.Load load = ModelLoads.load("app.xini", source);
         final FileKey file = new FileKey(load.key(), load.key().root());
         load.evaluator().get(XiniModelQueries.FILE_ENTRIES, file);

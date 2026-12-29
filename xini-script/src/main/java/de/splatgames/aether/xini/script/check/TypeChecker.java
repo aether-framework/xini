@@ -20,10 +20,14 @@ import de.splatgames.aether.nodes.analysis.Resolution;
 import de.splatgames.aether.nodes.analysis.unify.Expectation;
 import de.splatgames.aether.nodes.control.Budget;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.nodes.source.text.TextRange;
+import de.splatgames.aether.nodes.syntax.SyntaxElement;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.nodes.syntax.view.AstView;
+import de.splatgames.aether.xini.model.library.LibraryModules;
 import de.splatgames.aether.xini.script.hir.BinaryOperator;
 import de.splatgames.aether.xini.script.hir.HirExpr;
 import de.splatgames.aether.xini.script.hir.HirFunction;
@@ -151,11 +155,11 @@ import java.util.Set;
  *
  * <h2>Limits</h2>
  * The parser's nesting limit bounds brackets and blocks only; operator chains, prefix chains and call chains are built
- * by loops and can be thousands of links long. The checker therefore counts every level of the typed tree, chain links
- * included, and a body deeper than {@link #MAX_DEPTH} is reported once as {@code XINI2118} at the first node that was
- * not entered. The tree it produces is at most that deep, so the structural {@code equals}, {@code hashCode} and
- * {@code toString} of the records are bounded by it as well. At most {@link #MAX_DIAGNOSTICS} diagnostics are reported
- * per checker; the rest are dropped and typing goes on.
+ * by loops and can be thousands of links long. The checker therefore counts every level of the typed tree, and a body
+ * deeper than {@link #MAX_DEPTH} is reported once as {@code XINI2118} at the first node that was not entered. The one
+ * exception is a chain of binary operations along its left side: its links are typed in a loop and count as one level,
+ * and {@link de.splatgames.aether.xini.script.hir.HirExpr.Binary} compares, hashes and prints such a chain in a loop as
+ * well. At most {@link #MAX_DIAGNOSTICS} diagnostics are reported per checker; the rest are dropped and typing goes on.
  *
  * <h2>Not yet supported</h2>
  * Functions of host modules and quantity unit literals produce an internal-bug diagnostic and a
@@ -176,7 +180,7 @@ import java.util.Set;
 public final class TypeChecker {
 
     /**
-     * Number of levels of the typed tree that a body may have, chain links included.
+     * Number of levels of the typed tree that a body may have; a chain of binary operations counts as one.
      */
     public static final int MAX_DEPTH = 256;
     /**
@@ -285,6 +289,26 @@ public final class TypeChecker {
      * Whether {@code XINI2118} was reported.
      */
     private boolean depthReported;
+    /**
+     * The link of an operator chain that is typed already and waits for the operation above it, or {@code null}.
+     */
+    @Nullable private BinaryExprView linkView;
+    /**
+     * The draft of {@link #linkView}, or {@code null}.
+     */
+    @Nullable private Draft linkDraft;
+    /**
+     * Whether the link in {@link #linkView} goes over several lines.
+     */
+    private boolean linkLines;
+    /**
+     * The link of a chain that is typed next with the span in {@link #linkSpan}, or {@code null}.
+     */
+    @Nullable private BinaryExprView spannedLink;
+    /**
+     * The span of {@link #spannedLink}, or {@code null}.
+     */
+    @Nullable private Span linkSpan;
     /**
      * Whether a body was checked already.
      */
@@ -858,11 +882,22 @@ public final class TypeChecker {
     private BodyFinisher finisher() {
         return new BodyFinisher(this.inference, this.reports, this.scopes, this.deferred, this.discarded,
                 this.environment.types(), MatchChecker.create(this.environment.types(), this.reports, this.budget,
-                this.matches::missingArms),
+                this.matches::missingArms, isLibrary(this.environment.file()),
+                at -> this.environment.isAllowed(PreludeNames.MISSING_CATCH_ALL, at)),
                 this.budget, at -> this.environment.minor() >= PreludeNames.RANKED_SINCE
                 && !this.environment.isAllowed(PreludeNames.SHADOWED_CHECK, at),
                 name -> this.environment.scopes().resolve(this.environment.file(), name, XiniNamespace.VALUE)
                         .resolution() instanceof Resolution.Found<XiniSymbol>);
+    }
+
+    /**
+     * Reports whether a file belongs to the standard library, which knows every variant of its own enums.
+     *
+     * @param file identity of the checked file
+     * @return {@code true} for an identity under the scheme {@code xini:}
+     */
+    static boolean isLibrary(@NotNull final ResourceId file) {
+        return file.canonical().startsWith(LibraryModules.SCHEME + ':');
     }
 
     /**
@@ -1122,9 +1157,22 @@ public final class TypeChecker {
      */
     @NotNull
     Draft expression(@NotNull final ExprView view, @NotNull final Expectation<CheckType> expected) {
-        final Span span = view.syntax().span();
+        if (view.equals(this.linkView)) {
+            final Draft link = Objects.requireNonNull(this.linkDraft, "linkDraft");
+            this.linkView = null;
+            this.linkDraft = null;
+            return link;
+        }
+        // a link of a chain is as deep as the chain is long, and finding its first token walks all the way down
+        final Span span = view.equals(this.spannedLink)
+                ? Objects.requireNonNull(this.linkSpan, "linkSpan") : view.syntax().span();
+        this.spannedLink = null;
         this.budget.step();
-        if (spansLines(view.syntax())) {
+        // an expression that did not parse was reported; that its type is unclear is no further mistake
+        if (view.syntax().child(XiniKind.ERROR.kind()) != null) {
+            this.reports.damaged(span, view instanceof BlockExprView);
+        }
+        if (this.expressionSpansLines(view)) {
             this.reports.narrow(span, mark(view.syntax()));
         }
         if (!this.enter(span)) {
@@ -1135,6 +1183,9 @@ public final class TypeChecker {
             this.caret.expected(span, expected);
         }
         try {
+            if (view instanceof final BinaryExprView binary) {
+                this.links(binary, expected);
+            }
             final Draft read = this.configuration.read(view, span);
             final Draft draft = read != null ? read : this.dispatch(view, span, expected);
             draft.postfix = postfix(view);
@@ -1143,6 +1194,110 @@ public final class TypeChecker {
         } finally {
             this.leave();
         }
+    }
+
+    /**
+     * Types the links of a flat chain of operators below the outermost one, innermost first, so that a chain such as
+     * {@code a + b + c} is as deep as one operation however long it is written.
+     *
+     * <p>The parser reads such a chain by a loop into a tree that leans to the left, so neither the nesting limit nor
+     * the stack may be charged per link. Every link but the outermost one is typed here and handed to the next one,
+     * which takes it as its left operand. Each link gets the expectation that its parent would give it.
+     *
+     * @param outermost the outermost operation of the chain
+     * @param expected the expectation of the whole chain
+     */
+    private void links(@NotNull final BinaryExprView outermost, @NotNull final Expectation<CheckType> expected) {
+        if (!(outermost.left() instanceof final BinaryExprView first) || first.equals(this.linkView)) {
+            return;
+        }
+        final List<BinaryExprView> links = new ArrayList<>();
+        final List<Expectation<CheckType>> wanted = new ArrayList<>();
+        BinaryExprView parent = outermost;
+        Expectation<CheckType> of = expected;
+        while (parent.left() instanceof final BinaryExprView link) {
+            of = linkExpectation(parent, link, of);
+            links.add(link);
+            wanted.add(of);
+            parent = link;
+        }
+        boolean lines = false;
+        final Span innermost = links.getLast().syntax().span();
+        for (int index = links.size() - 1; index >= 0; index--) {
+            final BinaryExprView link = links.get(index);
+            final SyntaxToken last = Objects.requireNonNull(link.syntax().lastToken(), "lastToken");
+            this.spannedLink = link;
+            this.linkSpan = Span.of(innermost.unit(), TextRange.of(innermost.range().start(), last.range().end()));
+            lines = index == links.size() - 1 ? spansLines(link.syntax()) : lines || spansLinesBesideLeft(link);
+            final Draft draft = this.expression(link, wanted.get(index));
+            this.linkView = link;
+            this.linkDraft = draft;
+            this.linkLines = lines;
+        }
+    }
+
+    /**
+     * Reports whether an expression goes over several lines. An operation whose left operand is the link just inferred
+     * only reads what is written beside that operand, so that a chain is read once and not once per link.
+     *
+     * @param view the expression
+     * @return {@code true} if a line ends inside it
+     */
+    private boolean expressionSpansLines(@NotNull final ExprView view) {
+        if (this.linkView != null && view instanceof final BinaryExprView binary
+                && this.linkView.equals(binary.left())) {
+            return this.linkLines || spansLinesBesideLeft(binary);
+        }
+        return spansLines(view.syntax());
+    }
+
+    /**
+     * Reports whether a line ends inside an operation outside its left operand.
+     *
+     * @param view the operation
+     * @return {@code true} if a line ends in its operator, its right operand or between them
+     */
+    private static boolean spansLinesBesideLeft(@NotNull final BinaryExprView view) {
+        final SyntaxNode syntax = view.syntax();
+        for (int index = 1; index < syntax.elementCount(); index++) {
+            final SyntaxElement element = syntax.element(index);
+            if (element instanceof final SyntaxNode node && spansLines(node.text())
+                    || element instanceof final SyntaxToken token && spansLines(token.text())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Returns the expectation that an operation gives its left operand when that is an operation too.
+     *
+     * @param parent the operation
+     * @param left its left operand
+     * @param expected the expectation of the operation
+     * @return the expectation of the left operand, as {@link #operand} gives it
+     */
+    @NotNull
+    private static Expectation<CheckType> linkExpectation(@NotNull final BinaryExprView parent,
+                                                          @NotNull final BinaryExprView left,
+                                                          @NotNull final Expectation<CheckType> expected) {
+        final BinaryOperator outer = operatorOf(parent);
+        final BinaryOperator inner = operatorOf(left);
+        return outer != null && inner != null && takesExpectation(outer) && takesExpectation(inner)
+                ? expected : Expectation.infer();
+    }
+
+    /**
+     * Returns the operator of an operation.
+     *
+     * @param view the operation
+     * @return the operator, or {@code null} for a missing or an unsupported one
+     */
+    @Nullable
+    private static BinaryOperator operatorOf(@NotNull final BinaryExprView view) {
+        final SyntaxToken token = view.operator();
+        final XiniKind kind = token == null ? null : XiniKind.of(token.kind());
+        return kind == null ? null : binaryOperator(kind);
     }
 
     /**
@@ -2026,7 +2181,10 @@ public final class TypeChecker {
      */
     @Nullable
     private Draft statement(@NotNull final StmtView view) {
-        final Span span = view.syntax().span();
+        // a link of a chain is as deep as the chain is long, and finding its first token walks all the way down
+        final Span span = view.equals(this.spannedLink)
+                ? Objects.requireNonNull(this.linkSpan, "linkSpan") : view.syntax().span();
+        this.spannedLink = null;
         this.budget.step();
         if (view instanceof EmptyStmtView) {
             return null;

@@ -26,6 +26,7 @@ post-builtin-each-size
 #scripts allow
 [a]
 B = ${ let n: int = 2; n.B }
+kB = ${ let n: int = 2; n.kB }
 KB = ${ let n: int = 2; n.KB }
 MB = ${ let n: int = 2; n.MB }
 GB = ${ let n: int = 2; n.GB }
@@ -38,7 +39,8 @@ TiB = ${ let n: int = 2; n.TiB }
 PiB = ${ let n: int = 2; n.PiB }
 ---
 a.B = size 2B
-a.KB = size 2KB
+a.kB = size 2kB
+a.KB = size 2kB
 a.MB = size 2MB
 a.GB = size 2GB
 a.TB = size 2TB

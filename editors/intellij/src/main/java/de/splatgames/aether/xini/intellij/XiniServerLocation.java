@@ -27,6 +27,10 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Locates the Java executable and language-server jar used by the plugin process.
@@ -47,7 +51,25 @@ import java.util.Objects;
 final class XiniServerLocation {
 
     /**
-     * Prevents construction of the stateless location functions.
+     * The first Java version that can run the server.
+     */
+    private static final int REQUIRED_JAVA = 25;
+
+    /**
+     * The line of a {@code release} file that states the version. Java 8 and earlier write it as {@code 1.8.0_402},
+     * whose feature version is the second number.
+     */
+    @NotNull
+    private static final Pattern JAVA_VERSION = Pattern.compile("(?m)^JAVA_VERSION=\"(?:1\\.)?([0-9]{1,4})");
+
+    /**
+     * The refusals that a project has been told in this session, each as the project and the message.
+     */
+    @NotNull
+    private static final Set<List<String>> ANNOUNCED = ConcurrentHashMap.newKeySet();
+
+    /**
+     * Prevents construction of the location functions.
      */
     private XiniServerLocation() {
     }
@@ -59,7 +81,8 @@ final class XiniServerLocation {
      * @param runtimeHome Java home of the running IDE
      * @param windows whether the host uses the {@code java.exe} executable name
      * @return the existing regular-file executable without path normalization
-     * @throws FileNotFoundException if the configured Java home has an invalid or relative path or the selected home has no
+     * @throws FileNotFoundException if the configured Java home has an invalid or relative path or the selected
+     *                               home has no
      *                               executable
      * @throws NullPointerException if {@code runtimeHome} is {@code null}
      */
@@ -81,6 +104,7 @@ final class XiniServerLocation {
                 throw invalidOverride(XiniIdentity.JAVA_HOME_VARIABLE, home, "a Java 25 home");
             }
             if (Files.isRegularFile(candidate)) {
+                requireJava(localRelease(candidate), candidate.toString());
                 return candidate;
             }
             throw new FileNotFoundException(XiniIdentity.JAVA_HOME_VARIABLE + " is " + home + ", but "
@@ -89,10 +113,80 @@ final class XiniServerLocation {
 
         final Path candidate = Path.of(runtimeHome, "bin", executable);
         if (Files.isRegularFile(candidate)) {
+            requireJava(localRelease(candidate), candidate.toString());
             return candidate;
         }
         throw new FileNotFoundException("The IDE runtime " + runtimeHome + " has no " + Path.of("bin", executable)
                 + ". Set " + XiniIdentity.JAVA_HOME_VARIABLE + " to a Java 25 installation.");
+    }
+
+    /**
+     * Tells whether a refusal has not been announced to a project yet, and remembers it. The platform asks for the
+     * command again on every attempt to start the server, and each project needs to be told only once per runtime.
+     *
+     * @param project identifies the project
+     * @param refusal the message of the refusal, which names the runtime and its version
+     * @return whether this is the first time for this project and message in this session of the IDE
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    static boolean firstRefusal(@NotNull final String project, @NotNull final String refusal) {
+        Objects.requireNonNull(project, "project");
+        Objects.requireNonNull(refusal, "refusal");
+        return ANNOUNCED.add(List.of(project, refusal));
+    }
+
+    /**
+     * Names an executable of a project environment so that it is not taken for one of the IDE's machine.
+     *
+     * @param path the path in the environment
+     * @param environment the environment
+     * @return the path and the name of the environment
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    @NotNull
+    private static String inEnvironment(@NotNull final String path, @NotNull final XiniTargetEnvironment environment) {
+        return path + " in the project environment " + environment.name();
+    }
+
+    /**
+     * Refuses a Java runtime that is too old to run the server.
+     *
+     * <p>A runtime that says nothing about its version is accepted, so that an unusual installation is not locked out.
+     *
+     * @param release the {@code release} file of the runtime's home, or {@code null} when it cannot be read
+     * @param java the executable, for the message
+     * @throws OldJavaException if the file states a version below {@value #REQUIRED_JAVA}
+     * @throws NullPointerException if {@code java} is {@code null}
+     */
+    private static void requireJava(@Nullable final String release, @NotNull final String java)
+            throws OldJavaException {
+        Objects.requireNonNull(java, "java");
+        if (release == null) {
+            return;
+        }
+        final Matcher version = JAVA_VERSION.matcher(release);
+        if (version.find() && Integer.parseInt(version.group(1)) < REQUIRED_JAVA) {
+            throw new OldJavaException("XINI needs Java " + REQUIRED_JAVA + " or newer; set "
+                    + XiniIdentity.JAVA_HOME_VARIABLE + ". " + java + " is Java " + version.group(1) + ".");
+        }
+    }
+
+    /**
+     * Reads the {@code release} file of the home of an executable on this machine, following links.
+     *
+     * @param java the executable
+     * @return the text, or {@code null} when there is no such file that can be read
+     * @throws NullPointerException if {@code java} is {@code null}
+     */
+    @Nullable
+    static String localRelease(@NotNull final Path java) {
+        try {
+            final Path bin = java.toRealPath().getParent();
+            final Path home = bin == null ? null : bin.getParent();
+            return home == null ? null : Files.readString(home.resolve("release"));
+        } catch (final IOException ignored) {
+            return null;
+        }
     }
 
     /**
@@ -224,6 +318,7 @@ final class XiniServerLocation {
             }
             final String candidate = joinTargetPath(home, windows, "bin", executable);
             if (environment.isRegularFile(candidate)) {
+                requireJava(environment.javaRelease(candidate), inEnvironment(candidate, environment));
                 return candidate;
             }
             throw new FileNotFoundException(XiniIdentity.JAVA_HOME_VARIABLE + " is " + home
@@ -233,6 +328,7 @@ final class XiniServerLocation {
 
         final String found = environment.findExecutable(executable);
         if (found != null && !found.isBlank()) {
+            requireJava(environment.javaRelease(found), inEnvironment(found, environment));
             return found;
         }
         throw new FileNotFoundException("No " + executable + " was found on the PATH of the project environment "
@@ -355,5 +451,29 @@ final class XiniServerLocation {
         return new FileNotFoundException("The language server jar was not found at " + location
                 + ". Build the plugin with the server jar present, or set " + XiniIdentity.SERVER_JAR_VARIABLE
                 + " to its absolute path.");
+    }
+
+    /**
+     * Says that the Java runtime that would start the server is too old.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    static final class OldJavaException extends FileNotFoundException {
+
+        /**
+         * Version of the serialized form.
+         */
+        private static final long serialVersionUID = 1L;
+
+        /**
+         * Creates the exception.
+         *
+         * @param message the message for the user
+         * @throws NullPointerException if {@code message} is {@code null}
+         */
+        private OldJavaException(@NotNull final String message) {
+            super(Objects.requireNonNull(message, "message"));
+        }
     }
 }

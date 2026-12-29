@@ -24,6 +24,7 @@ import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.model.header.ModuleName;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
@@ -433,8 +434,39 @@ final class TypeLowering {
             repair = NearNames.closest(Objects.requireNonNull(view.nameToken(), "nameToken").span(), name,
                     suggestions.stream().map(symbol -> symbol.name().text()).toList());
         }
-        this.unknownType(span, name, repair);
+        // the parser has refused the generic list already; its parameters are no further mistake
+        if (module != null || !isRefusedTypeParameter(view.syntax(), name)) {
+            this.unknownType(span, name, repair);
+        }
         return CheckType.ERROR;
+    }
+
+    /**
+     * Tells whether a name is a parameter of a generic list of a declaration around a reference. The parser has refused
+     * such a list and kept its tokens in an error node that opens with {@code <}.
+     *
+     * @param reference the node of the reference
+     * @param name normalized name
+     * @return {@code true} when an enclosing declaration writes the name as a type parameter
+     * @since 0.2.0
+     */
+    private static boolean isRefusedTypeParameter(@NotNull final SyntaxNode reference, @NotNull final String name) {
+        for (SyntaxNode node = reference.parent(); node != null; node = node.parent()) {
+            for (final SyntaxNode child : node.children()) {
+                final SyntaxToken opener = child.kind().equals(XiniKind.ERROR.kind()) ? child.firstToken() : null;
+                if (opener == null || !opener.kind().equals(XiniKind.LT.kind())) {
+                    continue;
+                }
+                for (int index = 0; index < child.elementCount(); index++) {
+                    if (child.element(index) instanceof final SyntaxToken token
+                            && token.kind().equals(XiniKind.IDENT.kind())
+                            && ScriptIdentifiers.normalize(token.text()).equals(name)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     /**

@@ -56,11 +56,19 @@ public final class LibraryTexts {
     private static final Map<ResourceId, LibraryPart> BY_RESOURCE = byResource(PARTS);
 
     /**
+     * How many numbers each major version of the language takes in the number that orders versions, which is
+     * {@code (major - 1) * MINORS_PER_MAJOR + minor}. The same form is read by the language server
+     * ({@code de.splatgames.aether.xini.lsp.internal.LibraryVersion}) and by the check of the library in the
+     * architecture tests.
+     */
+    public static final int MINORS_PER_MAJOR = 10_000;
+
+    /**
      * Stage mark of a whole module, on a line of its own.
      */
     @NotNull
     private static final Pattern MODULE_STABLE =
-            Pattern.compile("(?m)^#!\\[stable\\(version = \"1\\.([0-9]{1,4})\"\\)]$");
+            Pattern.compile("(?m)^#!\\[stable\\(version = \"([1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})\"\\)]$");
 
     /**
      * Rejects instantiation.
@@ -101,10 +109,12 @@ public final class LibraryTexts {
     /**
      * Returns the language version that introduced the module of a part.
      *
-     * <p>The stage mark {@code #![stable(version = "1.N")]} states it once, in the first part of the module.
+     * <p>The stage mark {@code #![stable(version = "major.minor")]} states it once, in the first part of the module.
+     * The result orders all versions: it is the minor number for a version of XINI 1, and every version of a later
+     * major ranks above all of them.
      *
      * @param part part of a library module
-     * @return the minor number of the XINI 1 version, {@code 0} when the module has no part here or no stage mark
+     * @return a number that orders the versions, {@code 0} when the module has no part here or no stage mark
      * @throws NullPointerException if {@code part} is {@code null}
      */
     @Contract(pure = true)
@@ -117,13 +127,15 @@ public final class LibraryTexts {
      *
      * @param parts parts to search, the first part of each module before its others
      * @param part part of a module
-     * @return the minor number of the XINI 1 version, {@code 0} when the module has no part here or no stage mark
+     * @return a number that orders the versions, {@code 0} when the module has no part here or no stage mark
      */
     static int moduleMinor(@NotNull final List<LibraryPart> parts, @NotNull final LibraryPart part) {
         for (final LibraryPart each : parts) {
             if (each.module().equals(part.module())) {
                 final Matcher mark = MODULE_STABLE.matcher(each.text());
-                return mark.find() ? Integer.parseInt(mark.group(1)) : 0;
+                return mark.find()
+                        ? (Integer.parseInt(mark.group(1)) - 1) * MINORS_PER_MAJOR + Integer.parseInt(mark.group(2))
+                        : 0;
             }
         }
         return 0;

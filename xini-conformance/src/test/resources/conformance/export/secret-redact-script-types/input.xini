@@ -1,0 +1,12 @@
+#xini 1
+#scripts allow
+
+script {
+    struct Point { x: int, y: int }
+    enum Mode { Fast, Slow }
+}
+
+secret p: Point = ${ Point { x: 1, y: 2 } }
+secret md: Mode = ${ Mode::Fast }
+secret ps: List<Point> = ${ [Point { x: 1, y: 2 }] }
+secret n: int = 7

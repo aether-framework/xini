@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.xini.exception;
 
+import de.splatgames.aether.xini.internal.access.LoadResults;
 import de.splatgames.aether.xini.internal.failure.Failure;
 import de.splatgames.aether.xini.load.XiniLoadResult;
 import org.jetbrains.annotations.ApiStatus;
@@ -78,17 +79,29 @@ public final class XiniLoadException extends XiniException {
      */
     @NotNull
     public XiniLoadResult result() {
-        return XiniLoadResult.failed(this);
+        return LoadResults.failed(this);
     }
 
     /**
      * Creates a distinct exception with the same immutable failure state.
      *
      * @return a new load exception
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     @NotNull
     public XiniLoadException copy() {
+        return this.duplicate();
+    }
+
+    /**
+     * Creates a distinct exception with the same immutable failure state, for the bridge of the implementation.
+     *
+     * @return a new load exception
+     */
+    @NotNull
+    XiniLoadException duplicate() {
         return new XiniLoadException(this);
     }
 }

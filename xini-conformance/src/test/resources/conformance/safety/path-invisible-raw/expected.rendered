@@ -1,0 +1,7 @@
+error[XINI1401]: invalid include path: invisible formatting character in include path
+ --> mem:/input.xini:2:10
+  |
+2 | #include 'a<U+200B>b'
+  |          ^^^^^^^^^^^^
+
+error: aborting due to 1 previous error

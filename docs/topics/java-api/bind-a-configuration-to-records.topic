@@ -42,13 +42,20 @@
             <code>max-players</code>.</p>
         <p>Two spellings of one component in a section are the error
             <a href="java-api-diagnostics.topic#XINI5052"><code>XINI5052</code></a>; <code>exactNames()</code>
-            matches the component name only. A key or sub-section that no component binds is the warning
-            <a href="java-api-diagnostics.topic#XINI5053"><code>XINI5053</code></a>; <code>strict()</code> makes it an
-            error.</p>
-        <p>Both are options of
-            <a href="%api%/de/splatgames/aether/xini/bind/BindOptions.html"><code>BindOptions</code></a>. Pass them as
-            the second argument of <code>bind</code> on a section view. The defaults are
-            <code>BindOptions.defaults()</code>.</p>
+            matches the component name only. A key or sub-section that no component binds is the error
+            <a href="java-api-diagnostics.topic#XINI5053"><code>XINI5053</code></a>, so a misspelt key such as
+            <code>prot = 2</code> next to <code>port</code> fails the binding instead of being passed over.
+            Where a section holds keys for someone else, <code>ignoreUnknownKeys()</code> passes them over, and
+            <code>warnUnknownKeys()</code> keeps them as warnings in the result of <code>tryBind</code>.</p>
+        <p><code>exactNames()</code>, <code>ignoreUnknownKeys()</code> and <code>warnUnknownKeys()</code> are
+            options of
+            <a href="%api%/de/splatgames/aether/xini/bind/BindOptions.html"><code>BindOptions</code></a>. Pass them
+            to <code>section.bind(type, options)</code> or to <code>config.bind(path, type, options)</code>, starting
+            from <code>BindOptions.defaults()</code>. A <code>get</code> or <code>find</code> with a record class takes
+            no options and always treats unknown keys as errors.</p>
+        <p>Binding and the schema of the loader have different defaults. A schema allows keys it does not declare,
+            because it checks a whole file that many parts of an application read. Binding treats an unbound key as
+            an error, because a record names everything its section should hold.</p>
     </chapter>
     <chapter title="Bind a type with a codec" id="bind-a-type-with-a-codec">
         <p>A component whose class binding cannot read needs a <tooltip term="codec">codec</tooltip>. Register it

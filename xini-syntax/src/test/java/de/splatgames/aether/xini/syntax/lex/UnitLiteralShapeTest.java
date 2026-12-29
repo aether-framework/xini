@@ -137,12 +137,14 @@ class UnitLiteralShapeTest {
                 () -> assertThat(UnitLiteralShape.DURATION_UNITS)
                         .containsExactly("h", "min", "s", "ms", "us", "ns"),
                 () -> assertThat(UnitLiteralShape.SIZE_UNITS)
-                        .containsExactly("B", "KB", "MB", "GB", "TB", "PB", "KiB", "MiB", "GiB", "TiB", "PiB"),
+                        .containsExactly("B", "kB", "KB", "MB", "GB", "TB", "PB", "KiB", "MiB", "GiB", "TiB", "PiB"),
                 () -> assertThat(UnitLiteralShape.isDurationUnit("min")).isTrue(),
                 () -> assertThat(UnitLiteralShape.isDurationUnit("S")).isFalse(),
                 () -> assertThat(UnitLiteralShape.isDurationUnit("Min")).isFalse(),
                 () -> assertThat(UnitLiteralShape.isSizeUnit("KiB")).isTrue(),
                 () -> assertThat(UnitLiteralShape.isSizeUnit("kb")).isFalse(),
+                () -> assertThat(UnitLiteralShape.isSizeUnit("kB")).isTrue(),
+                () -> assertThat(UnitLiteralShape.split("12kB").category()).isEqualTo(UnitLiteralShape.Category.SIZE),
                 () -> assertThat(UnitLiteralShape.isSizeUnit("Kib")).isFalse(),
                 () -> assertThatThrownBy(() -> UnitLiteralShape.DURATION_UNITS.add("d"))
                         .isInstanceOf(UnsupportedOperationException.class),

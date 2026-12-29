@@ -36,6 +36,8 @@ import org.junit.jupiter.api.Timeout;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.LinkedHashMap;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
@@ -357,6 +359,25 @@ final class ScriptCompletionTest {
         final List<String> free = complete(ROOT, head + "script { fn f() { let a = <|>; } }\n", WORLD).items().stream()
                 .map(CompletionItem::label).toList();
         assertThat(free.subList(free.size() - 3, free.size())).containsExactly("grow", "Mood", "TOP");
+    }
+
+    @Test
+    @DisplayName("an import is written on its own line whatever ends the lines of the document")
+    void importsKeepTheLineEnds() {
+        final String head = "#xini 1.1\n#include 'world.xini'\n#scripts allow\n";
+        final Map<String, String> expected = new LinkedHashMap<>();
+        expected.put(head + "script {\n    fn f() { let a = gr<|>; }\n}\n",
+                head + "script {\n    use world::grow;\n    fn f() { let a = grow(); }\n}\n");
+        expected.put(head + "script {\n    use world::TOP;\n    fn f() { let a = gr<|>; }\n}\n",
+                head + "script {\n    use world::TOP;\n    use world::grow;\n"
+                        + "    fn f() { let a = grow(); }\n}\n");
+        expected.put(head + "a = ${ gr<|> }\n",
+                head + "\nscript {\n    use world::grow;\n}\na = ${ grow() }\n");
+
+        for (final String end : List.of("\r\n", "\r")) {
+            expected.forEach((marked, written) -> assertThat(applied(marked.replace("\n", end), "grow"))
+                    .isEqualTo(written.replace("\n", end)));
+        }
     }
 
     @Test

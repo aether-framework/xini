@@ -255,6 +255,32 @@ class BindRegressionTest {
     }
 
     @Test
+    void recordCodecInheritsTheUnknownKeyPolicyOfTheEnclosingBind() {
+        final XiniSection section = Xini.parse("""
+                #xini 1
+                [s]
+                [s.tls]
+                enabled = true
+                cert = cert.pem
+                extra = 2
+                """).section("s");
+        final XiniCodec<Tls> codec = XiniCodecs.recordOf(Tls.class);
+        final XiniResult<TlsHolder> ignored = section.tryBind(
+                TlsHolder.class, BindOptions.defaults().ignoreUnknownKeys().withCodec(Tls.class, codec));
+        final XiniResult<TlsHolder> warned = section.tryBind(
+                TlsHolder.class, BindOptions.defaults().warnUnknownKeys().withCodec(Tls.class, codec));
+        final XiniResult<TlsHolder> strict = section.tryBind(
+                TlsHolder.class, BindOptions.defaults().withCodec(Tls.class, codec));
+        assertAll(
+                () -> assertThat(ignored.valueOrThrow()).isEqualTo(new TlsHolder(new Tls(true, "cert.pem"))),
+                () -> assertThat(ignored.codes()).isEmpty(),
+                () -> assertThat(warned.hasErrors()).isFalse(),
+                () -> assertThat(warned.codes()).containsExactly("XINI5053"),
+                () -> assertThat(strict.hasErrors()).isTrue(),
+                () -> assertThat(strict.render()).contains("XINI5053", "s.tls.extra"));
+    }
+
+    @Test
     void mapOfRecordCodecReadsChildSections() {
         final XiniCodec<TlsMap> codec = XiniCodecs.mapOf(XiniCodecs.recordOf(Tls.class))
                 .map(TlsMap::new, TlsMap::values);
@@ -281,7 +307,9 @@ class BindRegressionTest {
         final XiniSection section = Xini.parse("#xini 1\n[s]\nclass = 3\n\"$x\" = 4\n").section("s");
         assertAll(
                 () -> assertThat(section.getInt("class")).isEqualTo(3),
-                () -> assertThat(section.bind(Dollar.class)).isEqualTo(new Dollar(4)));
+                () -> assertThat(section.bind(Dollar.class, BindOptions.defaults().ignoreUnknownKeys()))
+                        .isEqualTo(new Dollar(4)),
+                () -> assertThat(section.tryBind(Dollar.class).codes()).containsExactly("XINI5053"));
     }
 
     @Test

@@ -33,6 +33,7 @@ import java.net.URISyntaxException;
 import java.nio.file.FileSystemNotFoundException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.List;
 import java.util.Objects;
 
@@ -203,6 +204,27 @@ public final class ClasspathSource implements RawSource {
     }
 
     /**
+     * Reports whether this member has the file an identity names.
+     *
+     * <p>Two loaders can share one prefix, so the prefix alone does not say which of them a file came from. Only the
+     * member whose loader has the file holds it; the identity of a file no loader of the chain has, such as one a host
+     * resolver hands out, is held by no class-path member.
+     *
+     * @param resource the identity to classify
+     * @return {@code true} for an identity below the prefix whose file this member's loader has
+     * @throws NullPointerException if {@code resource} is {@code null}
+     * @since 0.2.0
+     */
+    @Override
+    public boolean holds(@NotNull final ResourceId resource) {
+        if (!this.owns(resource)) {
+            return false;
+        }
+        final String path = this.pathBelowRoot(resource);
+        return isValidPath(path) && this.exists(path);
+    }
+
+    /**
      * Resolves a lexical request below this member's root.
      *
      * @param request the request spelling
@@ -245,6 +267,11 @@ public final class ClasspathSource implements RawSource {
      */
     private boolean exists(@NotNull final String path) {
         final String name = this.fullName(path);
+        final URL url = this.access.locate(name);
+        if (isSpecial(url)) {
+            // found, so that reading it gives the reason
+            return !isMiscased(name, url);
+        }
         final InputStream stream = this.access.open(name);
         if (stream == null) {
             return false;
@@ -254,7 +281,6 @@ public final class ClasspathSource implements RawSource {
         } catch (final IOException ignored) {
             // Existence does not depend on close success; a real read reports it.
         }
-        final URL url = this.access.locate(name);
         return !this.isDirectory(name, url) && !isMiscased(name, url);
     }
 
@@ -289,6 +315,27 @@ public final class ClasspathSource implements RawSource {
             }
         }
         return false;
+    }
+
+    /**
+     * Reports a location that is a named pipe, a socket or a device of the file system, which is never opened.
+     *
+     * <p>An entry of an archive is none of these: it is read out of the archive.
+     *
+     * @param url the location of a resource, or {@code null}
+     * @return {@code true} for a special file
+     */
+    private static boolean isSpecial(@Nullable final URL url) {
+        final Path path = filePath(url);
+        if (path == null) {
+            return false;
+        }
+        try {
+            return Files.readAttributes(path, BasicFileAttributes.class).isOther();
+        } catch (final IOException ignored) {
+            // The loader answers for a location whose attributes cannot be read.
+            return false;
+        }
     }
 
     /**
@@ -357,8 +404,12 @@ public final class ClasspathSource implements RawSource {
             return failed(resource, "no such resource");
         }
         final String name = this.fullName(path);
+        final URL url = this.access.locate(name);
+        if (isSpecial(url)) {
+            return failed(resource, "not a regular file");
+        }
         final InputStream opened = this.access.open(name);
-        if (opened == null || this.isDirectory(name, this.access.locate(name))) {
+        if (opened == null || this.isDirectory(name, url)) {
             if (opened != null) {
                 try {
                     opened.close();

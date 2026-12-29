@@ -97,7 +97,7 @@ final class UnitLiteralConformanceTest {
         assertAll(
                 () -> assertQuantity(respawn, 60, "60t"),
                 () -> assertQuantity(grace, 1_800, "1minute30sec"),
-                () -> assertThat(grace.value().text()).isEqualTo("90sec"),
+                () -> assertThat(grace.value().text()).isEqualTo("1minute30sec"),
                 () -> assertQuantity(debt, -1_000, "-1_000t"),
                 () -> assertQuantity(none, 0, "0t"),
                 () -> assertQuantity(half, 10, "0.5sec"),
@@ -134,6 +134,17 @@ final class UnitLiteralConformanceTest {
                 () -> assertThat(diagnostic(string, "XINI1102").message().toPlainString()).contains("is a string"),
                 () -> assertThat(diagnostic(raw, "XINI1102").message().toPlainString()).contains("is a string"),
                 () -> assertThat(diagnostic(blank, "XINI1102").message().toPlainString()).contains("is text"));
+    }
+
+    @Test
+    @DisplayName("a misspelled size near KB suggests the spelling kB, which does not warn")
+    void suggestsSiKilobyte() {
+        final ModelLoads.Load near = load("x: size = 10KBs\n");
+        final ModelLoads.Load binary = load("x: size = 10MiBs\n");
+
+        assertAll(
+                () -> assertThat(noteTexts(diagnostic(near, "XINI1102"))).contains("did you mean `10kB`?"),
+                () -> assertThat(noteTexts(diagnostic(binary, "XINI1102"))).contains("did you mean `10MiB`?"));
     }
 
     @Test

@@ -112,7 +112,8 @@ final class ValueHelp {
     /**
      * Returns the literals that a text with one misspelled unit can mean.
      *
-     * <p>Two units that are equally near are both named; more than two say nothing.
+     * <p>Two units that are equally near are both named; more than two say nothing. A near {@code KB} is
+     * suggested as {@code kB}, the same amount in the spelling that does not warn.
      *
      * @param text value as written
      * @param kind kind of the declared type
@@ -140,9 +141,11 @@ final class ValueHelp {
         }
         final List<String> near = new ArrayList<>();
         for (final String unit : units) {
-            final String literal = text.substring(0, shape.unitStart(wrong)) + unit
+            final String spelled = "KB".equals(unit) ? "kB" : unit;
+            final String literal = text.substring(0, shape.unitStart(wrong)) + spelled
                     + text.substring(shape.unitEnd(wrong));
-            if (EditDistance.distance(shape.unit(wrong), unit, 1) == 1 && isLiteral(literal, kind)) {
+            if (EditDistance.distance(shape.unit(wrong), unit, 1) == 1 && isLiteral(literal, kind)
+                    && !near.contains(literal)) {
                 near.add(literal);
             }
         }

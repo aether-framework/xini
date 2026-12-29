@@ -88,6 +88,12 @@ class LoadExamplesTest {
     }
 
     @Test
+    @DisplayName("the cancellation example catches the facade exception with its code")
+    void cancelledLoad() {
+        assertEquals("XINI5014", LoadExamples.facadeCancelledLoad());
+    }
+
+    @Test
     @DisplayName("the missing key example also handles no suggestion")
     void missingKeyWithoutSuggestion() {
         final XiniConfig config = Xini.parse("database.port = 5432\n");

@@ -1,1 +1,1 @@
-warning XINI1716 mem:/old.xini:5:1
+error XINI0221 mem:/old.xini:5:1

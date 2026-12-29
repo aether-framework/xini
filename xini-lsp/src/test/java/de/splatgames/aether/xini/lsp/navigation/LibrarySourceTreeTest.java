@@ -287,6 +287,17 @@ final class LibrarySourceTreeTest {
     }
 
     @Test
+    @DisplayName("a declaration of a later major says so")
+    void laterMajorInHover() {
+        final String any = text("xini:prelude/core/any").replace("    impl Any {\n", "    impl Any {\n"
+                + "        /// Says hello.\n        #[stable(version = \"2.0\")]\n        #[intrinsic]\n"
+                + "        fn hello(self) -> Any;\n\n");
+        try (XiniAnalysis fixture = open(ROOT + "prelude/core/any.xini", any, tree())) {
+            assertThat(hover(fixture, any.indexOf("fn hello") + 4)).endsWith("*Since XINI 2.0*");
+        }
+    }
+
+    @Test
     @DisplayName("an ordinary file leads to the shipped library, also beside the tree")
     void ordinaryFilesLeadToTheLibrary() {
         final String use = "#xini 1\n#scripts allow\na = ${ [1, 2].find(|x| x > 1) }\n";

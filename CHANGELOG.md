@@ -327,13 +327,22 @@ change what is marked experimental; each such change is listed here with the ste
   load limit on files or bytes, and a host can lower the mode of one with `scriptsForModule("xini.checks", …)`.
 - Files with `#xini 1.1` can write `#elifdef NAME` and `#elifndef NAME`. They mean exactly `#elif defined(NAME)` and
   `#elif !defined(NAME)`, and a name that is not a symbol name is the same error as after `#ifdef`. In a `#xini 1` file
-  they stay reserved: `XINI0221`, whose help now also says "or declare `#xini 1.1`". In a branch that is not active
-  it is only the warning `XINI1716` and the file loads; the lines behind it then belong to the branch before it, so
-  raising the marker of such a file to `1.1` changes which of its lines are active. Editors fold, grey out and
+  they stay reserved: `XINI0221`, whose help now also says "or declare `#xini 1.1`", also in a branch that is not
+  active. Editors fold, grey out and
   navigate their branches like those of `#elif`, and completion offers them in `#xini 1.1` files.
+- A size can be written with the SI unit `kB`, 1000 bytes, as in `500kB`, in a value, a script literal and in `n.kB`.
+  `10kb` and `10Kb` suggest `10kB`.
 
 📜 **Scripts**
 
+- Later versions add variants to the script enum `Value`, such as one for dates. A `match` over a `Value` outside the
+  standard library that names every variant of today but has no `_` or `Some(_)` arm gets the warning `XINI2409`
+  (lint `missing-catch-all`), and so does a `let`, `for` or closure parameter pattern that takes every variant apart
+  with `|`. The quick fix "Add a `_` arm that panics (todo())" is never certain and never the preferred
+  one. `@allow("missing-catch-all")` on a function or other item silences the warning; a `match`
+  written directly in `${ ... }` cannot carry it, so add the arm `_` there or move the `match` into a function with
+  the attribute. `Other` is no permanent home for any type. The standard library marks such enums
+  `#[non_exhaustive]`.
 - `#xini 1.1` is accepted. In such a file every value has `to_string()` and `type_name()`. A file with `#xini 1` or
   `#xini 1.0` behaves as before: there the two methods are unknown, and the error suggests raising the header. Raise
   the header when a script needs them.
@@ -413,10 +422,14 @@ change what is marked experimental; each such change is listed here with the ste
   
 ☕ **The Java API**
 
+- `XiniCancelledException` (`XINI5014`): a load, reload or save that the token of `XiniHostOptions` cancels, or a
+  save or staleness check interrupted while it waits for a file or writes one, throws this `XiniException`. The throwing and the `try` forms both throw it,
+  nothing half-done is published, and the interrupt status stays set.
 - Experimental API: `OriginKind.LIBRARY` marks a module of the standard library, which is never a write target, and
   `IncludeEdgeInfo.Failure.LIBRARY_DAMAGED` an include that failed the integrity check, with
   `UNKNOWN_LIBRARY_MODULE`, `MALFORMED_LIBRARY_REQUEST` and `UNKNOWN_PREFIX` for a refused prefixed include in an
   audit. All break an exhaustive `switch` over their enum; add a case for each.
+- `bind(path, type, options)` binds a subsection with options.
 - `get(path, new XiniTypeToken<List<List<Integer>>>() {})` and `find` read nested lists and maps, with an outer
   `Optional` for a key that may be absent. A mismatch names the element, such as `matrix[1][0]`, and a type that cannot
   be read, such as a wildcard, is refused when the token is made. Records bind nested `List` and `Map` components too.
@@ -450,8 +463,80 @@ change what is marked experimental; each such change is listed here with the ste
   script names one is refused with `XINI4106`; the conformance cases for reloading such exports and for library
   presets in an export are not there yet either.
 
+### ⚠️ Deprecated
+
+- Members marked internal in the public types, for removal in 1.0: `XiniResult.success` and `failure`,
+  `XiniLoadResult.failed`, `XiniEditResult.failure`, `XiniSaveResult.failure` (both), `XiniReloadResult.failure`
+  and `XiniReloadResult.Outcome`, `ReloadOptions.keepsPending` and `keepsVolatile`, `XiniMemoryFiles.stored`,
+  `XiniLoadException.copy`, `XiniCallResult.success` and `failure`, the constructors of
+  `XiniSaveResult.FileOutcome` and `XiniSaveResult.Edit`, `XiniRender.DEFAULT_MAX_DIAGNOSTICS`, `XiniException.humanBlocks` and the class `XiniInternalException`. They
+  were never meant for applications; catch `XiniException` and read its code instead of the internal exception
+  type, and use `XiniRender.plain().maxDiagnostics()` for the limit.
+- `XiniLanguage.VERSION_MAJOR` and `VERSION_MINOR`: a caller's compiler copies their value into the caller. Use
+  `XiniLanguage.versionMajor()` and `versionMinor()`.
+
 ### 🐛 Fixed
 
+📄 **Language**
+
+- A `.ini` file, or a file with another name or none, whose first line starts with `#xini` but gives no version,
+  such as `#xini rocks`, loads at INI level with the warning `XINI0004`, as an INI file must. It used to be read as
+  XINI and to fail with `XINI0002`. In a `.xini` file, and wherever a digit follows as in `#xini 1.`, it is still an
+  error. `xini migrate` turns such a line into the comment `# xini rocks`, and the editor still completes the version
+  there.
+- A file with many `#experimental` comments and a long first line no longer takes many seconds to parse.
+- One parse shows at most 100,000 errors and 100,000 warnings; a file with more errors still fails.
+- The messages for `#elifdef`, `#elifndef` and an unknown feature no longer name a command that does not exist or
+  say that language version 1 has no such directive.
+
+☕ **The Java API, loading and saving**
+
+- Two saves of one file at the same time in one program could both report `WRITTEN` while the changes of one were
+  lost. Saves of one file now take turns, and the later one answers `CONFLICT`. Other programs are not held back.
+- `saveTo` into another directory wrote a file whose relative `#include` did not resolve there, or resolved to another
+  file. It refuses now with `XINI4044`; save beside the loaded file.
+- Setting text that holds half of a surrogate pair threw a plain `IllegalArgumentException`. It is the write error
+  `XINI4006` now.
+- With scripts in a worker process, a failure for a `secret` key that the application made itself, such as a worker
+  that does not start, was not marked secret.
+- `config.set("key", 'x')` wrote the number `120`, and `define("MODE", 'p')` defined the number `112`. A `char` is
+  the one-character text now, in both and in `XiniSymbols.builder()`; pass `(int) c` for the number. `defines(Map)`
+  accepts `Character`, `Short` and `Byte`, as `define` does. Code compiled against 0.1.1 behaves as before until it
+  is compiled again.
+- A load, `xini check` and `xini migrate` no longer wait for ever on a named pipe, a device or a socket, whether it
+  is the file itself, an included one or one found in a checked directory. A file that is not a regular file is refused
+  unopened (`XINI1405` for a load). This also holds for a class-path directory, and a change probe of the store
+  answers that such a file is unreadable.
+- `maxIncludeDepth` no longer counts the modules of the standard library, at any depth.
+- An include path with one of these characters is refused with `XINI1401`: the bidirectional controls U+061C, U+200E,
+  U+200F, U+202A to U+202E and U+2066 to U+2069, and U+00AD, U+034F, U+115F, U+1160, U+180B to U+180D, U+200B, U+2028,
+  U+2029, U+2060, U+3164 and U+FEFF. The joiners U+200C and U+200D stay allowed. Remove the character from the path and
+  from the file name.
+- A link that leads out of the allowed roots is reported under its own name, not under the name of its target.
+
+🖊️ **Editors**
+
+- A change on the disk to a file that has nothing to do with a request no longer ends Find Usages, Rename or the list
+  of overrides with "content modified".
+- The IntelliJ plugin says "XINI needs Java 25 or newer; set XINI_JAVA_HOME" when the Java it would start the server
+  with is older, instead of a server that dies.
+- A completion that imports a name no longer puts the import above the `#xini` line in a file whose lines end with a
+  bare carriage return, and writes it with the line ends of the file.
+- Versions of the standard library are read as `major.minor`, so a version such as `2.0` is shown and ordered after
+  every `1.x`.
+- Smaller repairs: snippets in files with bare carriage returns, two views of old revisions sharing one address in
+  IntelliJ, a copy of the server altered in place being reused, and `xini/keyOverrides` answering an invalid address
+  with nothing instead of an "invalid params" error.
+
+- A long flat expression such as a sum or an `&&` of several hundred terms was refused with `XINI2118`. Operators of
+  one kind in a row no longer count as nesting.
+- A script that is nested too deeply is no longer also reported as having an unclear type.
+- A script word after a dot, such as `self.on` or `self.type`, offers the quoted form as a quick fix, `self."on"`.
+- `x.to::<int>()` is one error that says to leave out `::`, instead of several, among them a variable wrongly reported
+  as unused.
+- A generic list, which scripts do not have yet, no longer adds an unknown type error for each use of its parameters.
+- A message about a type that does not fit a built-in function names what the function wants in words, without marking
+  the words as code. The help for `unsafe` no longer speaks about references.
 - On Windows a rename in the editor missed the keys in a file behind an `#include` inside an inactive `#if` block,
   and the message about a file that cannot be read named it by its address instead of its path, such as `C:\conf\a.xini`.
 - The value of a key that names a variant, such as `High` in `level: Level = High`, was a plain value in the editors.
@@ -460,6 +545,10 @@ change what is marked experimental; each such change is listed here with the ste
   point at the start of the statement or value instead of the exact character. The editor still marks the exact place.
 - A symbol in `#if` or `#elif` that is not a valid name, such as `#if DÉBUG`, is the error `XINI1700`, as it already was
   in `#ifdef`. Loading such a file ended in an internal error before.
+- Reading `0.1D`, `0.1F` or a key declared `float` or `double` as `decimal` gave the binary digits of the carrier,
+  such as `0.1000000000000000055511151231257827021181583404541015625`. It gives the written number, `0.1`.
+- The documentation check no longer compares a secret of which fewer than two letters and digits are left, so
+  `"!!!!a"` no longer reports every `a`.
 - A list in an inactive branch that mixes a value with a unit and one without, such as `[1, 5s]`, no longer ends the
   load in an internal error when another key follows it in the branch.
 - A misspelled field in a struct literal or a struct pattern is one error, `XINI2310` with the text "has no field", and no
@@ -497,8 +586,96 @@ change what is marked experimental; each such change is listed here with the ste
   error `XINI4038`, works as well, and an exported decimal keeps its scale: `1e3` is written as `1E+3`, not as `1000`.
   A plain INI file still gets a whole decimal such as `1E+18` with all its digits, as long as it fits `u64`.
 
+- `xini format` no longer rewrites a file with a syntax error: it reports the error, leaves the file as it is and ends
+  with status 1, as `format --check` does. An error in an inactive branch is a warning and does not count. A report about a file that cannot be decoded names the file.
+- `xini migrate` no longer writes over its own input, also not with `--force` or through a link, and writes `c.xini`
+  to `c.migrated.xini` instead of `c.xini.xini`.
+- A block comment over several lines in a script keeps the alignment of its lines; where a new layout would shift
+  them against each other, the lines of the script stay as written.
+- `check --help` and `export --help` name the command in their usage line.
+
 ### 🔄 Changed
 
+- A `#feature` line naming a feature that has become stable or deprecated is the warning `XINI0227` instead of an
+  error, for the running release line and for every older one, whatever its stage word. A configuration file written
+  while the feature was unfinished keeps loading after the library is upgraded. The message says whether the feature
+  is stable or deprecated and names the successor of a deprecated one. An older line stays the error `XINI0224` while
+  the feature is still preview or experimental and once it is withdrawn or removed, and a newer line always does. The
+  lint `stable-feature` sets the level of the warning on the command line (`-A`, `-W`, `-D`, `-F`) and in a query
+  evaluator's diagnostic policy; `XiniLoader.Builder.lint` takes only the lints of the documentation check.
+- The source lines of a diagnostic show every secret value as the fixed placeholder `***`, whatever its length or
+  its characters, in every rendering of the library and the command line. A secret replaced character by character
+  showed its length. A report on a secret names the line and column where its value begins, and its end is its start,
+  also in JSON and SARIF. A secret over several lines is shown as one placeholder on its first line; the lines behind
+  it keep the numbers of the file, so their numbers still show how many lines it spans, and nothing else does. The
+  language server shows the file as it is.
+- `XiniQuantity.count()` is documented as a count in the base unit of the type, which for a quantity type of the
+  standard library can change in a minor release; `text()` and `toUnit` are the stable view.
+- A key or sub-section that no record component binds, `XINI5053`, is an error by default, so `config.bind("s",
+  Server.class)` fails on a typo such as `prot = 2` next to `port` instead of binding without a word. `tryBind`
+  returns the same error with the rest of the result. Where extra keys are intended, bind with
+  `BindOptions.defaults().ignoreUnknownKeys()`, or with the new `warnUnknownKeys()` to keep them as warnings in the
+  result of `tryBind`. `BindOptions.defaults().isStrict()` is now `true`. A record codec from `XiniCodecs.recordOf`
+  follows the unknown-key option of the bind it runs in, and `get` or `find` with a record class, which take no
+  options, report unknown keys as errors too. `BindOptions.toString()` names the enum option.
+- A relative `#include` is resolved only where the including file lives: a file on disk takes its includes from the
+  disk, a file of a memory set from that set, a class-path file through its own class loader below its own prefix.
+  0.1.x asked every other member of the loader in turn, so a deleted or misspelled local file was silently replaced
+  by a class-path or memory file of the same name, and `#include?` no longer skipped it. A missing include is now
+  `XINI1403` naming the path, and `#include?` skips it. Each file is read from the member that resolved it.
+- Text loaded through `XiniSource.text`, `bytes` or `stream` has no place of its own. Its relative includes resolve
+  only when the loader has exactly one place for them: one memory set, one class-path member or one host resolver;
+  the disk never answers them. With several, each of its includes, `#include?` as well, is the new error `XINI1423`.
+  A host whose files took defaults from several members loads the root from the member it belongs to, with
+  `XiniSource.file`, `resource` or `memory`, or supplies one host resolver that implements the search it wants.
+  `XiniResolvers.standalone` creates such a text member for a hand-built chain.
+- Host resolvers answer the includes of the files that no memory set, class-path member or disk root of the loader
+  has, whatever the scheme of their identities. Two members that supply a file of the same identity in one load are
+  `XINI1423` rather than one silently standing in for the other. Absolute includes and `xini:` modules are unchanged.
+- `xini export --format xini` and a flattened export with `XiniExport.Secrets.REDACT` write a secret key as
+  `secret password: string = <redacted>`, where they wrote `secret password = "***"`. The key keeps its declared type
+  when the flattened file can name it: a built-in type, a quantity type the file declares, and lists, maps and
+  optionals of them; a key of a type that a script declares, such as a `struct` or an `enum`, is written without one.
+  The placeholder `<redacted>` never loads: a XINI file that holds it as a bare value is refused with the new error
+  `XINI1033` "value redacted by an export" at the placeholder, so an export used as a configuration no longer runs with
+  `***` as the password. Put the real value in its place. The quoted string `"<redacted>"` and a value read at INI
+  level stay text; JSON exports still show `***`. Saving a change, `xini migrate` and every other writer quote a real
+  string `<redacted>`.
+- An existing `#xini 1` file whose value is exactly the bare text `<redacted>` no longer loads: it is the error
+  `XINI1033`, where 0.1.1 read it as text. Quote it, as in `user = "<redacted>"`, to keep it as text. A value that
+  only contains the word, such as `<redacted> later`, is unchanged.
+- `xini format`, its `--help` and `XiniFormatter` say that the layout may change in any 0.x release; pin the XINI
+  version that runs `format --check` in CI. The layout becomes stable with 1.0.
+- A `match` over `Value` that lists all eleven variants without a catch-all arm, which 0.1.x accepted silently, now
+  warns with `XINI2409`; add `_ => ...` or `Some(_) => ...` to keep it working when `Value` gains variants.
+- A size written in `KB` still means 1000 bytes, but warns with `XINI1034` (lint `decimal-kilobyte`): "`KB` means 1000
+  bytes here; write `KiB` for 1024 or `kB` for 1000", because many frameworks read `KB` as 1024. `MB`, `GB`, `TB`
+  and `PB` are SI spellings and do not warn. The command line turns it off with `--allow decimal-kilobyte` and makes
+  it an error with `--deny decimal-kilobyte`. The help that suggested `1KB` for `1kB` is gone, and completion marks
+  `KB` as discouraged.
+- A size that has no written unit is printed in `kB` where 0.1.x printed `KB`: `XiniValue.ofSize(1000)` shows `1kB`,
+  a script's `to_string()` and output give `1kB` for `1000B + 0B`, and a store save or an export writes `1kB` for a
+  size set from a plain count. A value written in the file keeps its own spelling. A 0.1.x reader reads such a `1kB`
+  as text on a key without a type and reports `XINI1102` on a `size` key, so a file written this way needs 0.2.0.
+- `kB` is a unit of `size` now, so a quantity type that declares a unit named `kB` no longer loads; rename the unit.
+- A cancelled load, reload or save throws `XiniCancelledException`, a `XiniException`, instead of the framework's
+  `CancelledException`; the framework's exception is its cause. Code that caught `CancelledException` from a facade
+  method catches `XiniCancelledException` now. A `catch (XiniException)` that reports a broken configuration now
+  catches cancellations as well; check for `XiniCancelledException` or the code `XINI5014` first.
+- A missing input ends every command with status 3, where `check` and `export` ended with 2. A directory without a file
+  to format ends `format` with status 2, as it already ended `check`.
+- A quantity or size is shown in the unit it was written or created with while that unit divides the count:
+  `XiniQuantity.text()`, `toString()` and `unit()`, exports and canonical text show `1000g` for a value read or made
+  as `1000g`, where 0.1.0 showed `1kg`, and `of(type, 10, "inch")` shows `10inch`. A compound literal keeps its units
+  when they spell the count. A value made from a plain count still uses the largest unit that holds it exactly.
+  Equality is unchanged, so equal quantities can show different texts.
+- A line between the brackets of a list, map or unit declaration that starts with `#if`, `#ifdef`, `#ifndef`, `#elif`,
+  `#elifdef`, `#elifndef`, `#else` or `#endif` was read as a comment, so a condition written there left nothing out.
+  It is the error `XINI1717`, in a branch that is left out too; write a blank behind the `#` to keep it as a comment.
+  Lines with other directive names stay comments. A list or map of a conditional group that lacks its closing bracket
+  now ends before the next `#elif`, `#else` or `#endif`.
+- `#elifdef` and `#elifndef` in a branch of a `#xini 1` file that is not active were the warning `XINI1716`, and the
+  lines behind them were silently left out. They are the error `XINI0221` now.
 - Stable API is now held to its word: every build of a pull request and of a release compares each published module
   with the last release, 0.1.1, and fails on a binary or source incompatible change of API that is not marked
   experimental or internal. Code that uses only stable API of 0.1.1 compiles and links against 0.2.0 unchanged.

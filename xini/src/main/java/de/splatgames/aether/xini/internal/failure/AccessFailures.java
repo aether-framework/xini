@@ -21,11 +21,13 @@ import de.splatgames.aether.nodes.diagnostic.DiagnosticList;
 import de.splatgames.aether.nodes.diagnostic.EditDistance;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.source.ResourceId;
+import de.splatgames.aether.nodes.source.SourceMap;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.diagnostic.XiniAccessCodes;
 import de.splatgames.aether.xini.internal.read.EntryRead;
 import de.splatgames.aether.xini.internal.read.ReadOutcome;
 import de.splatgames.aether.xini.internal.read.SnapshotReads;
+import de.splatgames.aether.xini.internal.render.RenderPlan;
 import de.splatgames.aether.xini.internal.state.PublishedState;
 import de.splatgames.aether.xini.model.XiniFile;
 import de.splatgames.aether.xini.model.XiniResolvedSnapshot;
@@ -347,7 +349,7 @@ public final class AccessFailures {
             case NOT_REPRESENTABLE, NOT_LENIENT, ENUM_CONSTANT_UNKNOWN -> Diagnostic.builder(fault.code(),
                     fault.code().message(Arg.code("key", display), Arg.type("expected", expected)));
             case KEY_MISSING, SCRIPT_DENIED, NOT_A_FUNCTION, CALL_ARGUMENTS, NOT_COMPUTED, WRITE_NOT_ALLOWED,
-                 REPORT_LIMIT_REACHED, INTERNAL_ERROR, SIGNATURE_CHANGED ->
+                 REPORT_LIMIT_REACHED, INTERNAL_ERROR, SIGNATURE_CHANGED, CANCELLED ->
                     throw new IllegalArgumentException("not a type fault: " + fault.code());
         };
         final Diagnostic.Builder positioned;
@@ -476,6 +478,20 @@ public final class AccessFailures {
         final Diagnostic diagnostic = Diagnostic.builder(XiniAccessCodes.CALL_ARGUMENTS,
                 XiniAccessCodes.CALL_ARGUMENTS.message(Arg.text("detail", detail))).build();
         return Failure.of(DiagnosticList.of(List.of(diagnostic)), state.plan());
+    }
+
+    /**
+     * Builds the failure of a load, reload or save that was cancelled.
+     *
+     * <p>A cancellation has no source position, so the plan renders over an empty source map.
+     *
+     * @return a new failure with {@code XINI5014}
+     */
+    @NotNull
+    public static Failure cancelled() {
+        final Diagnostic diagnostic = Diagnostic.builder(XiniAccessCodes.CANCELLED, XiniAccessCodes.CANCELLED.message())
+                .build();
+        return Failure.of(DiagnosticList.of(List.of(diagnostic)), RenderPlan.human(SourceMap.create()));
     }
 
     /**

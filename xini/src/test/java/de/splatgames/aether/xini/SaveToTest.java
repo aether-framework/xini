@@ -16,6 +16,7 @@
 package de.splatgames.aether.xini;
 
 import de.splatgames.aether.xini.exception.XiniSaveException;
+import de.splatgames.aether.xini.exception.XiniWriteException;
 import de.splatgames.aether.xini.load.XiniSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -28,6 +29,7 @@ import java.nio.file.FileSystem;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -132,11 +134,17 @@ class SaveToTest {
 
     @Test
     @DisplayName("a target without a directory fails with a save exception")
-    void reportsAMissingDirectory() {
+    void reportsAMissingDirectory() throws IOException {
+        // No includes, so nothing but the missing directory can refuse the write.
+        final XiniConfig plain = Xini.load(Files.writeString(this.directory.resolve("plain.xini"),
+                "#xini 1\nport = 1\n"));
+        plain.set("port", 2);
+
         assertAll(
-                () -> assertThatThrownBy(() -> this.config.saveTo(this.directory.resolve("none/copy.xini")))
-                        .isInstanceOf(XiniSaveException.class),
-                () -> assertThat(this.config.hasUnsavedChanges()).isTrue());
+                () -> assertThatThrownBy(() -> plain.saveTo(this.directory.resolve("none/copy.xini")))
+                        .isInstanceOf(XiniSaveException.class)
+                        .hasMessageContaining("XINI4035"),
+                () -> assertThat(plain.hasUnsavedChanges()).isTrue());
     }
 
     @Test
@@ -147,6 +155,83 @@ class SaveToTest {
             assertThatThrownBy(() -> this.config.saveTo(zip.getPath("/copy.xini")))
                     .isInstanceOf(IllegalArgumentException.class);
         }
+    }
+
+    @Test
+    @DisplayName("another directory is refused when the root includes a file by a relative path")
+    void refusesAMovedInclude() throws IOException {
+        final Path copy = Files.createDirectory(this.directory.resolve("other")).resolve("copy.xini");
+
+        assertAll(
+                () -> assertThatThrownBy(() -> this.config.saveTo(copy))
+                        .isInstanceOf(XiniSaveException.class)
+                        .hasMessageContaining("XINI4044")
+                        .hasMessageContaining("base.xini"),
+                () -> assertThat(copy).doesNotExist());
+    }
+
+    @Test
+    @DisplayName("another directory is refused also for an optional include that is missing")
+    void refusesAMovedOptionalInclude() throws IOException {
+        final Path file = Files.writeString(this.directory.resolve("opt.xini"),
+                "#xini 1\n#include? 'local.xini'\nport = 1\n");
+        final Path copy = Files.createDirectory(this.directory.resolve("other")).resolve("copy.xini");
+
+        assertAll(
+                () -> assertThatThrownBy(() -> Xini.load(file).saveTo(copy))
+                        .isInstanceOf(XiniSaveException.class),
+                () -> assertThat(copy).doesNotExist());
+    }
+
+    @Test
+    @DisplayName("another directory is refused when an absolute include would leave its allowed roots")
+    void refusesAnAbsoluteIncludeIntoTheOldDirectory() throws IOException {
+        final Path app = Files.createDirectory(this.directory.resolve("app"));
+        final Path base = Files.writeString(app.resolve("base.xini"), "#xini 1\nbase = 1\n").toRealPath();
+        final Path file = Files.writeString(app.resolve("app.xini"),
+                "#xini 1\n#include '" + base.toString().replace('\\', '/') + "'\nport = 1\n");
+        final Path copy = Files.createDirectory(this.directory.resolve("other")).resolve("copy.xini");
+
+        assertAll(
+                () -> assertThatThrownBy(() -> Xini.load(file).saveTo(copy))
+                        .isInstanceOf(XiniSaveException.class)
+                        .hasMessageContaining("XINI4044"),
+                () -> assertThat(copy).doesNotExist());
+    }
+
+    @Test
+    @DisplayName("a directory above the included file is written and the copy loads")
+    void writesWhereAnAbsoluteIncludeStaysAllowed() throws IOException {
+        final Path app = Files.createDirectory(this.directory.resolve("app"));
+        final Path base = Files.writeString(app.resolve("base.xini"), "#xini 1\nbase = 1\n").toRealPath();
+        final Path file = Files.writeString(app.resolve("app.xini"),
+                "#xini 1\n#include '" + base.toString().replace('\\', '/') + "'\nport = 1\n");
+        final Path copy = this.directory.resolve("copy.xini");
+
+        Xini.load(file).saveTo(copy);
+
+        assertThat(Xini.load(copy).getInt("base")).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("another directory is written when the root includes nothing")
+    void writesAnotherDirectory() throws IOException {
+        final Path file = Files.writeString(this.directory.resolve("plain.xini"), "#xini 1\nport = 1\n");
+        final Path copy = Files.createDirectory(this.directory.resolve("other")).resolve("copy.xini");
+
+        Xini.load(file).saveTo(copy);
+
+        assertThat(Files.readString(copy)).isEqualTo("#xini 1\nport = 1\n");
+    }
+
+    @Test
+    @DisplayName("text with half a surrogate pair is refused with a write code")
+    void refusesAnUnpairedSurrogate() {
+        assertAll(
+                () -> assertThatThrownBy(() -> this.config.set("port", "\uD83D"))
+                        .isInstanceOf(XiniWriteException.class)
+                        .hasMessageContaining("XINI4006"),
+                () -> assertThat(this.config.trySet("port", List.of("a\uDC00")).hasErrors()).isTrue());
     }
 
     @Test

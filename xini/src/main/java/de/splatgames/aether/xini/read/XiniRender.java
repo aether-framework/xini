@@ -38,8 +38,10 @@ public final class XiniRender {
 
     /**
      * Default maximum number of rendered diagnostics.
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     public static final int DEFAULT_MAX_DIAGNOSTICS = 10_000;
 
     /**

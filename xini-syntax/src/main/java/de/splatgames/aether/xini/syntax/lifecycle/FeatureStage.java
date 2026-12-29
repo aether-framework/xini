@@ -27,7 +27,7 @@ import java.lang.annotation.Target;
  * Marks an element of the Java API that belongs to a feature which is experimental, preview or deprecated.
  *
  * <p>An experimental or preview element may change incompatibly or disappear in the next release line, as the stage
- * of its feature in {@code Xini.features()} promises. The mark is removed when the feature becomes stable or is
+ * of its feature promises. The mark is removed when the feature becomes stable or is
  * withdrawn; a stable element carries no mark. A deprecated element keeps working until a new major release.
  *
  * @author Erik Pförtner
@@ -65,7 +65,7 @@ public @interface FeatureStage {
     /**
      * Returns the replacement of a deprecated element.
      *
-     * @return the replacing element or feature, for example {@code XiniLoader.Builder#preview(String...)}; empty when
+     * @return the name of the replacing element or feature; empty when
      *         there is none or the stage is not {@link Stage#DEPRECATED}
      */
     @NotNull

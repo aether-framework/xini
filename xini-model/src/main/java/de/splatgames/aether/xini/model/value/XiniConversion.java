@@ -523,11 +523,7 @@ public final class XiniConversion {
             return Double.valueOf(value.value());
         }
         if (requested.equals(XiniType.DECIMAL)) {
-            if (value.isAdaptable()) {
-                final String text = validatedText(value);
-                return text == null ? BigDecimal.valueOf(value.value()) : decimalOrRange(text);
-            }
-            return new BigDecimal(value.value());
+            return writtenDecimal(value);
         }
         return Fault.MISMATCH;
     }
@@ -705,7 +701,7 @@ public final class XiniConversion {
         if (requested.equals(XiniType.SIZE)) {
             return Long.valueOf(count.longValueExact());
         }
-        return XiniQuantity.of(requested, count);
+        return XiniQuantity.of(requested, count).writtenAs(canonical);
     }
 
     /**
@@ -844,6 +840,49 @@ public final class XiniConversion {
             return text;
         }
         return text + (value.type().equals(XiniType.FLOAT) ? "F" : "D");
+    }
+
+    /**
+     * Converts a finite real to the decimal its digits say, not to the exact binary value of its carrier.
+     *
+     * <p>A width suffix or a declared width only chooses the carrier, so {@code 0.1D} is the decimal {@code 0.1}. The
+     * retained spelling is used when it denotes the stored value; otherwise the shortest decimal that rounds to the
+     * carrier is taken.
+     *
+     * @param value finite real value
+     * @return exact decimal or range marker
+     */
+    @NotNull
+    private static Object writtenDecimal(@NotNull final XiniValue.Real value) {
+        final String text = value.sourceText();
+        final boolean single = value.type().equals(XiniType.FLOAT);
+        if (text != null) {
+            final ClassifiedLiteral real = NumberForms.real(text);
+            if (real != null && real.value() instanceof XiniValue.Real parsed
+                    && sameCarrier(parsed.value(), value.value(), single)) {
+                final char last = text.charAt(text.length() - 1);
+                final boolean suffixed = last == 'f' || last == 'F' || last == 'd' || last == 'D';
+                return decimalOrRange(suffixed ? text.substring(0, text.length() - 1) : text);
+            }
+            final ClassifiedLiteral integer = NumberForms.integer(text);
+            if (integer != null && integer.value() instanceof XiniValue.Int parsed
+                    && sameCarrier(parsed.value().doubleValue(), value.value(), single)) {
+                return new BigDecimal(parsed.value());
+            }
+        }
+        return single ? new BigDecimal(Float.toString((float) value.value())) : BigDecimal.valueOf(value.value());
+    }
+
+    /**
+     * Tests whether a parsed number rounds to the stored carrier.
+     *
+     * @param parsed number read from the retained spelling
+     * @param stored stored carrier
+     * @param single whether the carrier is a binary32 value
+     * @return whether both denote the same carrier
+     */
+    private static boolean sameCarrier(final double parsed, final double stored, final boolean single) {
+        return Double.compare(single ? (double) (float) parsed : parsed, stored) == 0;
     }
 
     /**

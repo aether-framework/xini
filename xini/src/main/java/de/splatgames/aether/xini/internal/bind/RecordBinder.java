@@ -129,10 +129,10 @@ public final class RecordBinder {
         Objects.requireNonNull(view, "view");
         Objects.requireNonNull(type, "type");
         Objects.requireNonNull(options, "options");
-        final BindSession session = new BindSession(view.state(), view.root());
+        final BindSession session = new BindSession(view.state(), view.root(), options);
         final BindOutcome outcome = bindNested(session, view.base(), type, options, activeCodecDepth());
         if (!outcome.succeeded() || session.policyDiagnostics().hasErrors()) {
-            return XiniResult.failure(failure(session, type));
+            return ReadResults.failed(failure(session, type));
         }
         return ReadResults.success(type.cast(outcome.value()), DiagnosticView.views(session.warnings()),
                 view.state().plan());
@@ -161,7 +161,7 @@ public final class RecordBinder {
         Objects.requireNonNull(section, "section");
         Objects.requireNonNull(type, "type");
         Objects.requireNonNull(options, "options");
-        final BindSession nested = new BindSession(owner.state(), owner.root());
+        final BindSession nested = new BindSession(owner.state(), owner.root(), options);
         final BindOutcome outcome = bindNested(nested, section, type, options,
                 Math.max(activeCodecDepth(), minimumDepth));
         if (!outcome.succeeded() || nested.policyDiagnostics().hasErrors()) {
@@ -955,11 +955,14 @@ public final class RecordBinder {
         final SectionListing listing = SectionListing.of(session.state(), section);
         final LinkedHashMap<String, Unknown> unknown = new LinkedHashMap<>();
         for (int index = 0; index < listing.relativePaths().size(); index++) {
-            final String name = listing.relativePaths().get(index).segments().getFirst();
+            final XiniPath relative = listing.relativePaths().get(index);
+            final String name = relative.segments().getFirst();
             final ResolvedEntry entry = listing.reads().get(index).entry();
+            final int below = relative.segments().size() > 1 ? 1 : 0;
             unknown.compute(name, (ignored, current) -> current == null
-                    ? new Unknown(entry, 1) : current.withEntry(entry));
+                    ? new Unknown(entry, below) : current.withEntry(entry, below));
         }
+        final boolean optionsGiven = session.optionsGiven();
         for (final XiniPath child : session.state().childSections(section)) {
             unknown.putIfAbsent(child.last(), new Unknown(null, 0));
         }
@@ -967,7 +970,7 @@ public final class RecordBinder {
             if (!claimed.contains(entry.getKey())) {
                 final Unknown value = entry.getValue();
                 session.report(BindFailures.unknown(section.child(entry.getKey()), value.first(), value.keysBelow(),
-                        record, options.isStrict()));
+                        record, options.isStrict(), optionsGiven));
             }
         }
     }
@@ -991,7 +994,7 @@ public final class RecordBinder {
      * Aggregates the first site and count for one direct unknown child.
      *
      * @param first first listed entry, or {@code null}
-     * @param keysBelow listed key count beneath the child
+     * @param keysBelow listed key count strictly beneath the child, without a key of the child's own name
      * @author Erik Pförtner
      * @since 0.1.0
      */
@@ -1001,11 +1004,12 @@ public final class RecordBinder {
          * Adds one listed entry while preserving the first source site.
          *
          * @param entry current listed entry, or {@code null}
+         * @param below {@code 1} for a key beneath the child, {@code 0} for a key of the child's own name
          * @return updated aggregate
          */
         @NotNull
-        private Unknown withEntry(@Nullable final ResolvedEntry entry) {
-            return new Unknown(this.first == null ? entry : this.first, this.keysBelow + 1);
+        private Unknown withEntry(@Nullable final ResolvedEntry entry, final int below) {
+            return new Unknown(this.first == null ? entry : this.first, this.keysBelow + below);
         }
     }
 

@@ -22,6 +22,8 @@ import de.splatgames.aether.xini.bind.XiniCodecs;
 import de.splatgames.aether.xini.bind.XiniDecodeException;
 import de.splatgames.aether.xini.exception.XiniBindException;
 import de.splatgames.aether.xini.exception.XiniException;
+import de.splatgames.aether.xini.load.XiniMemoryFiles;
+import de.splatgames.aether.xini.load.XiniSource;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.read.XiniResult;
 import org.jetbrains.annotations.NotNull;
@@ -150,7 +152,8 @@ class BindTest {
                 enabled = false
                 cert = b.pem
                 """);
-        final XiniResult<CollectionsRecord> result = config.section("s").tryBind(CollectionsRecord.class);
+        final XiniResult<CollectionsRecord> result = config.section("s")
+                .tryBind(CollectionsRecord.class, BindOptions.defaults().warnUnknownKeys());
         final CollectionsRecord value = result.valueOrThrow();
         assertAll(
                 () -> assertThat(value.limits()).isEqualTo(Map.of("a", 1, "b", 2)),
@@ -161,29 +164,216 @@ class BindTest {
     }
 
     @Test
-    void unknownKeyPoliciesAreVisibleOnlyInResultsOrStrictFailures() {
+    void unknownKeysAreErrorsByDefaultAndWarningsOrSilenceOnlyWhenAsked() {
         final XiniSection section = Xini.parse("""
                 #xini 1
                 [s]
                 value = 1
                 extra = 2
                 """).section("s");
-        final XiniResult<One> warning = section.tryBind(One.class);
+        final XiniResult<One> byDefault = section.tryBind(One.class);
+        final XiniResult<One> warning = section.tryBind(One.class, BindOptions.defaults().warnUnknownKeys());
         final XiniResult<One> strict = section.tryBind(One.class, BindOptions.defaults().strict());
         final XiniResult<One> ignored = section.tryBind(
                 One.class, BindOptions.defaults().strict().ignoreUnknownKeys());
         final XiniResult<One> strictLast = section.tryBind(
                 One.class, BindOptions.defaults().ignoreUnknownKeys().strict());
+        final XiniResult<One> warnLast = section.tryBind(
+                One.class, BindOptions.defaults().ignoreUnknownKeys().warnUnknownKeys());
         assertAll(
-                () -> assertThat(section.bind(One.class)).isEqualTo(new One(1)),
+                () -> assertThat(byDefault.hasErrors()).isTrue(),
+                () -> assertThat(byDefault.codes()).containsExactly("XINI5053"),
+                () -> assertThat(byDefault.diagnostics().getFirst().severity())
+                        .isEqualTo(XiniDiagnostic.Severity.ERROR),
+                () -> assertThat(section.bind(One.class, BindOptions.defaults().warnUnknownKeys()))
+                        .isEqualTo(new One(1)),
+                () -> assertThat(section.bind(One.class, BindOptions.defaults().ignoreUnknownKeys()))
+                        .isEqualTo(new One(1)),
                 () -> assertThat(warning.hasErrors()).isFalse(),
                 () -> assertThat(warning.codes()).containsExactly("XINI5053"),
+                () -> assertThat(warning.diagnostics().getFirst().severity())
+                        .isEqualTo(XiniDiagnostic.Severity.WARNING),
                 () -> assertThat(warning.render()).isNotEmpty(),
                 () -> assertThat(strict.hasErrors()).isTrue(),
                 () -> assertThat(strict.diagnostics().getFirst().severity())
                         .isEqualTo(XiniDiagnostic.Severity.ERROR),
                 () -> assertThat(ignored.codes()).isEmpty(),
-                () -> assertThat(strictLast.codes()).containsExactly("XINI5053"));
+                () -> assertThat(strictLast.codes()).containsExactly("XINI5053"),
+                () -> assertThat(warnLast.hasErrors()).isFalse(),
+                () -> assertThat(warnLast.codes()).containsExactly("XINI5053"));
+    }
+
+    @Test
+    void throwingBindFailsOnATypoNextToAKnownKey() {
+        final XiniConfig config = Xini.parse("""
+                #xini 1
+                [s]
+                host = "h"
+                port = 1
+                prot = 2
+                """);
+        final XiniBindException sectionFailure = assertThrows(
+                XiniBindException.class, () -> config.section("s").bind(HostPort.class));
+        final XiniBindException configFailure = assertThrows(
+                XiniBindException.class, () -> config.bind("s", HostPort.class));
+        assertAll(
+                () -> assertThat(codes(sectionFailure)).containsExactly("XINI5053"),
+                () -> assertThat(sectionFailure.getMessage()).contains("s.prot"),
+                () -> assertThat(codes(configFailure)).containsExactly("XINI5053"),
+                () -> assertThat(config.section("s").bind(HostPort.class, BindOptions.defaults().ignoreUnknownKeys()))
+                        .isEqualTo(new HostPort("h", 1)));
+    }
+
+    @Test
+    void optionQueriesNameTheEffectiveUnknownKeyPolicy() {
+        final BindOptions defaults = BindOptions.defaults();
+        final BindOptions warn = defaults.warnUnknownKeys();
+        assertAll(
+                () -> assertThat(defaults.isStrict()).isTrue(),
+                () -> assertThat(defaults.warnsUnknownKeys()).isFalse(),
+                () -> assertThat(defaults.ignoresUnknownKeys()).isFalse(),
+                () -> assertThat(defaults.toString()).contains("enums=exact", "unknownKeys=error"),
+                () -> assertThat(defaults.relaxedEnums().toString()).contains("enums=relaxed"),
+                () -> assertThat(warn.isStrict()).isFalse(),
+                () -> assertThat(warn.warnsUnknownKeys()).isTrue(),
+                () -> assertThat(warn.ignoresUnknownKeys()).isFalse(),
+                () -> assertThat(warn.toString()).contains("unknownKeys=warn"),
+                () -> assertThat(warn.strict()).isEqualTo(defaults),
+                () -> assertThat(defaults.ignoreUnknownKeys().warnsUnknownKeys()).isFalse());
+    }
+
+    @Test
+    void unknownKeysInNestedOptionalAndMapRecordsAreReportedAtTheirPaths() {
+        final XiniResult<Server> nested = Xini.parse("""
+                #xini 1
+                [s]
+                host = h
+                port = 1
+                maxPlayers = 2
+                [s.tls]
+                enabled = true
+                cert = c
+                extra = 3
+                """).section("s").tryBind(Server.class);
+        final XiniResult<OptionalTls> optional = Xini.parse("""
+                #xini 1
+                [s.tls]
+                enabled = true
+                cert = c
+                extra = 3
+                """).section("s").tryBind(OptionalTls.class);
+        final XiniResult<TlsMap> childExtra = Xini.parse("""
+                #xini 1
+                [s.byName.a]
+                enabled = true
+                cert = c
+                extra = 3
+                """).section("s").tryBind(TlsMap.class);
+        final XiniResult<TlsMap> strayKey = Xini.parse("""
+                #xini 1
+                [s.byName]
+                stray = 3
+                [s.byName.a]
+                enabled = true
+                cert = c
+                """).section("s").tryBind(TlsMap.class);
+        final XiniResult<Labels> labels = Xini.parse("""
+                #xini 1
+                [s.labels]
+                a = x
+                [s.labels.sub]
+                b = y
+                c = z
+                """).section("s").tryBind(Labels.class);
+        assertAll(
+                () -> assertThat(nested.codes()).containsExactly("XINI5053"),
+                () -> assertThat(nested.render()).contains("s.tls.extra"),
+                () -> assertThat(optional.codes()).containsExactly("XINI5053"),
+                () -> assertThat(optional.render()).contains("s.tls.extra"),
+                () -> assertThat(childExtra.codes()).containsExactly("XINI5053"),
+                () -> assertThat(childExtra.render()).contains("s.byName.a.extra"),
+                () -> assertThat(strayKey.hasErrors()).isTrue(),
+                () -> assertThat(strayKey.render()).contains("s.byName.stray"),
+                () -> assertThat(labels.codes()).containsExactly("XINI5053"),
+                () -> assertThat(labels.render()).contains("s.labels.sub", "2 keys below `s.labels.sub`"));
+    }
+
+    @Test
+    void aTypoKeyHasNoKeysBelowNoteAndAPathWithoutOptionsNamesTheOverloadThatTakesThem() {
+        final XiniConfig config = Xini.parse("""
+                #xini 1
+                [s]
+                host = "h"
+                port = 1
+                prot = 2
+                [s.extra]
+                a = 1
+                """);
+        final XiniResult<HostPort> withOptions = config.section("s")
+                .tryBind(HostPort.class, BindOptions.defaults().relaxedEnums());
+        final XiniBindException viaGet = assertThrows(
+                XiniBindException.class, () -> config.get("s", HostPort.class));
+        final XiniBindException viaFind = assertThrows(
+                XiniBindException.class, () -> config.find("s", HostPort.class));
+        final XiniBindException viaFallback = assertThrows(
+                XiniBindException.class, () -> config.get("s", HostPort.class, new HostPort("x", 2)));
+        final XiniBindException viaBind = assertThrows(
+                XiniBindException.class, () -> config.bind("s", HostPort.class));
+        assertAll(
+                () -> assertThat(withOptions.render()).contains("s.prot", "s.extra", "1 keys below `s.extra`")
+                        .doesNotContain("keys below `s.prot`"),
+                () -> assertThat(withOptions.render()).contains("bind with ignoreUnknownKeys()"),
+                () -> assertThat(codes(viaGet)).containsExactly("XINI5053", "XINI5053"),
+                () -> assertThat(codes(viaFind)).containsExactly("XINI5053", "XINI5053"),
+                () -> assertThat(codes(viaFallback)).containsExactly("XINI5053", "XINI5053"),
+                () -> assertThat(viaGet.getMessage())
+                        .contains("use bind(path, type, BindOptions.defaults().ignoreUnknownKeys())"),
+                () -> assertThat(viaBind.getMessage())
+                        .contains("use bind(path, type, BindOptions.defaults().ignoreUnknownKeys())"));
+    }
+
+    @Test
+    void computedAndIncludedKeysAreUnknownButALocalKeyIsNot() {
+        final XiniResult<One> computed = Xini.parse("""
+                #xini 1
+                [s]
+                value = 1
+                extra = ${ 1 + 1 }
+                """).section("s").tryBind(One.class);
+        final XiniMemoryFiles files = XiniMemoryFiles.create().put("more.xini", "#xini 1\n[s]\nextra = 2\n");
+        final XiniConfig included = Xini.loader().files(files).build()
+                .load(XiniSource.text("root.xini", "#xini 1\n#include 'more.xini'\n[s]\nvalue = 1\n"));
+        final XiniResult<One> fromInclude = included.section("s").tryBind(One.class);
+        final XiniMemoryFiles base = XiniMemoryFiles.create().put("base.xini", "#xini 1\n[s]\nvalue = 1\n");
+        final XiniConfig local = Xini.loader().files(base).build()
+                .load(XiniSource.text("root.xini", "#xini 1\n#include 'base.xini'\n[s]\nlocal helper = 2\n"));
+        assertAll(
+                () -> assertThat(computed.codes()).containsExactly("XINI5053"),
+                () -> assertThat(computed.render()).contains("s.extra"),
+                () -> assertThat(fromInclude.codes()).containsExactly("XINI5053"),
+                () -> assertThat(fromInclude.render()).contains("more.xini", "in file included from"),
+                () -> assertThat(local.section("s").tryBind(One.class).codes()).isEmpty());
+    }
+
+    @Test
+    void anUnknownSecretKeyIsMaskedInTheRenderingAndTheMessage() {
+        final String marker = "s3cr3t-unknown";
+        final XiniConfig single = Xini.parse("#xini 1\n[s]\nvalue = 1\nsecret token = \"" + marker + "\"\n");
+        final XiniConfig multi = Xini.parse("#xini 1\n[s]\nvalue = 1\nsecret tokens = [\n  \"" + marker
+                + "-a\",\n  \"" + marker + "-b\"\n]\n");
+        final XiniBindException singleFailure = assertThrows(
+                XiniBindException.class, () -> single.section("s").bind(One.class));
+        final XiniBindException multiFailure = assertThrows(
+                XiniBindException.class, () -> multi.section("s").bind(One.class));
+        assertAll(
+                () -> assertThat(codes(singleFailure)).containsExactly("XINI5053"),
+                () -> assertThat(single.section("s").tryBind(One.class).render()).contains("s.token")
+                        .doesNotContain(marker),
+                () -> assertThat(singleFailure.getMessage()).contains("s.token").doesNotContain(marker),
+                () -> assertThat(codes(multiFailure)).containsExactly("XINI5053"),
+                () -> assertThat(multi.section("s").tryBind(One.class).render()).contains("s.tokens")
+                        .doesNotContain(marker),
+                () -> assertThat(multiFailure.getMessage()).contains("s.tokens").doesNotContain(marker));
     }
 
     @Test
@@ -359,6 +549,36 @@ class BindTest {
     }
 
     /**
+     * Optional nested TLS settings.
+     *
+     * @param tls optional TLS settings
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    public record OptionalTls(Optional<Tls> tls) {
+    }
+
+    /**
+     * TLS settings by name.
+     *
+     * @param byName TLS settings per name
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    public record TlsMap(Map<String, Tls> byName) {
+    }
+
+    /**
+     * Free text labels.
+     *
+     * @param labels labels per name
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    public record Labels(Map<String, String> labels) {
+    }
+
+    /**
      * One required scalar component.
      *
      * @param value scalar value
@@ -366,6 +586,17 @@ class BindTest {
      * @since 0.1.0
      */
     public record One(int value) {
+    }
+
+    /**
+     * Host and port of a server, for the typo case.
+     *
+     * @param host host name
+     * @param port port number
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    public record HostPort(String host, int port) {
     }
 
     /**

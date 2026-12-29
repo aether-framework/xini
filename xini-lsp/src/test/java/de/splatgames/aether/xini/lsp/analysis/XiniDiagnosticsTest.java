@@ -130,6 +130,20 @@ final class XiniDiagnosticsTest {
         }
     }
 
+    @Test
+    @DisplayName("the placeholder of a redacted value is reported at the placeholder")
+    void redactedPlaceholderAtItsValue() {
+        final String text = "#xini 1\nsecret password: string = <redacted>\n";
+        try (XiniAnalysis fixture = XiniAnalysis.open(ROOT, text, XiniLanguageFeatures.create(),
+                new MapFileLoader())) {
+            final FileDiagnostic item = only(diagnostics(fixture));
+            assertThat(code(item)).isEqualTo("XINI1033");
+            assertThat(item.diagnostic().severity()).isEqualTo(Severity.ERROR);
+            assertThat(item.diagnostic().anchorSpan().start()).isEqualTo(34);
+            assertThat(item.diagnostic().anchorSpan().end()).isEqualTo(44);
+        }
+    }
+
     @ParameterizedTest
     @CsvSource(delimiter = '|', quoteCharacter = '#', ignoreLeadingAndTrailingWhitespace = false, value = {
             "8080 |`8080 ` is a string, but `sp` needs `int`",

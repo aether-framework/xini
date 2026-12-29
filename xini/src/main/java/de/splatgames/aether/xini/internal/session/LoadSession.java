@@ -284,9 +284,12 @@ public final class LoadSession {
             rootMember = root.resourceMember().resolver(configured);
         } else if (root.isResolved()) {
             rootMember = root.resolver();
+        } else if (root.isRootOnly()) {
+            // text has no place of its own: the one include member the host configured answers its includes
+            final byte[] text = Objects.requireNonNull(root.bytes().apply(root.name()), "root text");
+            rootMember = XiniResolvers.standalone(root.name(), text, rootDecoder);
         } else {
-            final ResourceResolver memory = XiniResolvers.memory(root.bytes(), rootDecoder);
-            rootMember = memory;
+            rootMember = XiniResolvers.memory(root.bytes(), rootDecoder);
         }
         final List<ResourceResolver> members = new ArrayList<>();
         if (!root.isFile()) {
@@ -315,7 +318,9 @@ public final class LoadSession {
         if (root.isFile()) {
             final Path checkedRoot = Objects.requireNonNull(realRoot, "realRoot");
             request = checkedRoot.toUri().toString();
-            display = shownFile(checkedRoot, roots);
+            // a link that leaves the roots is named by its own path: the name of its target is not the caller's
+            display = roots.stream().anyMatch(checkedRoot::startsWith) ? shownFile(checkedRoot, roots)
+                    : shownFile(root.file().toAbsolutePath().normalize(), roots);
         } else if (root.isResource()) {
             request = root.name();
             final String prefix = root.resourceMember().prefix();

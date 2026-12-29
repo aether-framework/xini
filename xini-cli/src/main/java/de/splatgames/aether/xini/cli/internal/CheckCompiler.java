@@ -262,7 +262,7 @@ final class CheckCompiler {
         }
         try {
             final Path path = Path.of(resource);
-            if (Files.size(path) > MAX_REAL_BYTES) {
+            if (!Files.isRegularFile(path) || Files.size(path) > MAX_REAL_BYTES) {
                 return null;
             }
             final String text = new String(Files.readAllBytes(path), StandardCharsets.UTF_8);

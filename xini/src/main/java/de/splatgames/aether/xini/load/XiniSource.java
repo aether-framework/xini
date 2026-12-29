@@ -39,9 +39,11 @@ import java.util.Objects;
  * real when a load starts. A resource is looked up below its anchor package or the directory containing its supplied
  * class-loader name. Text supplied as a Java string must be well-formed UTF-16 and is encoded as UTF-8 independently of
  * loader charset settings. Named text, bytes, streams, resources, and memory-file sources choose their language level
- * from marker and extension; unnamed {@link #text(String)} is XINI level. A text, byte-array, or stream root supplies
- * no include resolver of its own: without a configured file set, class-path member, or file-system root, each include
- * is denied with {@code XINI1404}.
+ * from marker and extension; unnamed {@link #text(String)} is XINI level. A text, byte-array, or stream root has no
+ * place of its own. Its relative includes come from the one include member of the loader: one memory set, one
+ * class-path member, or one host resolver; the file-system root never answers them. With several such members each
+ * include, optional or not, is {@code XINI1423}; without any, each include is denied with {@code XINI1404}. A root
+ * whose includes belong to one member is loaded from that member: as a file, a resource, or a memory root.
  *
  * <h2>Parsing text</h2>
  * <!-- @formatter:off -->
@@ -83,8 +85,10 @@ public interface XiniSource {
      * Describes a class-path resource below an anchor class's package.
      *
      * <p>For an anchor in package {@code example.config}, the name {@code defaults/app.xini} resolves to
-     * {@code example/config/defaults/app.xini}. The root is read only through that anchor; configured resolver members
-     * are considered only for its includes. Relative includes stay below the anchor package.
+     * {@code example/config/defaults/app.xini}. The root is read only through that anchor, and its relative includes
+     * are resolved only below the anchor package; no configured resolver member is asked for the root or for them, so a
+     * missing include is {@code XINI1403} even when a memory set or another class-path member has a file of that
+     * name.
      *
      * @param anchor class or interface through which resources are accessed
      * @param name non-empty slash-separated name below the anchor package
@@ -104,9 +108,9 @@ public interface XiniSource {
      * Describes a class-path resource through an explicit loader.
      *
      * <p>The last slash separates the member root from its root request. For example, {@code conf/app.xini} creates a
-     * member rooted at {@code conf} and requests {@code app.xini}. The root is read only through the supplied loader;
-     * configured resolver members are considered only for its includes. Relative includes therefore cannot escape
-     * {@code conf}. A name without a slash uses the class-loader root.
+     * member rooted at {@code conf} and requests {@code app.xini}. The root is read only through the supplied loader,
+     * and its relative includes are resolved only through that loader below {@code conf}; no configured resolver member
+     * is asked for the root or for them. A name without a slash uses the class-loader root.
      *
      * @param loader class loader used for resource access
      * @param name non-empty slash-separated class-loader resource name
@@ -245,7 +249,9 @@ public interface XiniSource {
     /**
      * Describes a named file looked up from a live in-memory set at load time.
      *
-     * <p>The root is read only from {@code files}; other configured memory sets are considered only for its includes.
+     * <p>The root is read only from {@code files}, and its relative includes are resolved only in {@code files}; no
+     * other configured memory set, class-path member or host resolver is asked for them, so a missing include is
+     * {@code XINI1403}.
      *
      * @param files live thread-safe file set
      * @param name slash-separated memory name

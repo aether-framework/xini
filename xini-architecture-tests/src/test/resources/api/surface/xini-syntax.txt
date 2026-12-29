@@ -69,8 +69,8 @@ stable public final class de.splatgames.aether.xini.syntax.SyntaxLimits
 
 experimental public final class de.splatgames.aether.xini.syntax.XiniLanguage @ApiStatus.Experimental
     public static final field NAME: java.lang.String = "xini"
-    public static final field VERSION_MAJOR: int = 1
-    public static final field VERSION_MINOR: int = 1
+    public static final field VERSION_MAJOR: int @Deprecated
+    public static final field VERSION_MINOR: int @Deprecated
     public static method detectLevel(de.splatgames.aether.nodes.source.text.SourceText, @Nullable XiniLevel, @Nullable java.lang.String): LevelDetection
     public static method ini(): XiniLanguage
     public static method ini(XiniParseOptions): XiniLanguage
@@ -82,6 +82,8 @@ experimental public final class de.splatgames.aether.xini.syntax.XiniLanguage @A
     public method parse(de.splatgames.aether.nodes.source.SourceUnit): XiniParse
     public method parse(de.splatgames.aether.nodes.source.SourceUnit, de.splatgames.aether.nodes.control.Cancellation): XiniParse
     public method toString(): java.lang.String
+    public static method versionMajor(): int
+    public static method versionMinor(): int
     public static method xini(): XiniLanguage
     public static method xini(XiniParseOptions): XiniLanguage
 
@@ -197,6 +199,7 @@ stable public enum de.splatgames.aether.xini.syntax.diagnostic.XiniPreprocessSyn
     constant GROUPS_TOO_DEEP
     constant MISSING_CONDITION
     constant UNDETERMINED_SECTION
+    constant DIRECTIVE_IN_VALUE
     constant INVALID_CONDITION
     constant CONDITION_TOO_DEEP
     public method space(): de.splatgames.aether.nodes.diagnostic.code.CodeSpace

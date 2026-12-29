@@ -23,6 +23,7 @@ import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.model.library.LibraryPart;
+import de.splatgames.aether.xini.model.library.LibraryTexts;
 import de.splatgames.aether.xini.syntax.XiniLanguage;
 import de.splatgames.aether.xini.syntax.XiniParse;
 import de.splatgames.aether.xini.syntax.view.FileView;
@@ -87,6 +88,10 @@ public final class LibraryDeclarations {
      * Receiver key of what every quantity type has.
      */
     private static final String QUANTITY = "quantity";
+    /**
+     * Attribute of an enum to which later versions add variants.
+     */
+    private static final String NON_EXHAUSTIVE = "non_exhaustive";
 
     /**
      * Bounds that stand for a group of types in front of a member.
@@ -96,7 +101,7 @@ public final class LibraryDeclarations {
     /**
      * Versions that a declaration can name.
      */
-    private static final Pattern VERSION = Pattern.compile("1\\.(0|[1-9][0-9]{0,3})");
+    private static final Pattern VERSION = Pattern.compile("([1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})");
 
     /**
      * Part being read.
@@ -456,8 +461,14 @@ public final class LibraryDeclarations {
         }
         final boolean intrinsic = attributes.stream().map(LibraryAttributeView::nameToken)
                 .anyMatch(token -> token != null && "intrinsic".equals(token.text()));
+        final boolean nonExhaustive = attributes.stream().map(LibraryAttributeView::nameToken)
+                .anyMatch(token -> token != null && NON_EXHAUSTIVE.equals(token.text()));
+        if (nonExhaustive && kind != Kind.ENUM && kind != Kind.VARIANT) {
+            throw this.refused(syntax, "only an enum can be `" + NON_EXHAUSTIVE + "`");
+        }
         this.result.add(new Declared(id, kind, this.part, row, minor, intrinsic,
-                TextRange.of(this.start(syntax.range().start()), end), name.range()));
+                nonExhaustive && kind == Kind.ENUM, TextRange.of(this.start(syntax.range().start()), end),
+                name.range()));
     }
 
     /**
@@ -504,9 +515,10 @@ public final class LibraryDeclarations {
                     final String version = attribute.argument("version");
                     final Matcher matcher = VERSION.matcher(version == null ? "" : version);
                     if (!matcher.matches()) {
-                        throw this.refused(attribute.syntax(), "`stable` needs a version `1.N`");
+                        throw this.refused(attribute.syntax(), "`stable` needs a version `major.minor`");
                     }
-                    return Integer.parseInt(matcher.group(1));
+                    return (Integer.parseInt(matcher.group(1)) - 1) * LibraryTexts.MINORS_PER_MAJOR
+                            + Integer.parseInt(matcher.group(2));
                 }
             }
         }
@@ -618,13 +630,16 @@ public final class LibraryDeclarations {
      * @param row the declaration as a row of the signature table; a member of every quantity type has only its id
      * @param minor minor version of the language that introduced it
      * @param intrinsic whether the declaration itself is marked {@code intrinsic}
+     * @param nonExhaustive whether the declaration is an enum marked {@code non_exhaustive}, to which later versions
+     *        add variants
      * @param range range from the first doc or attribute line to the closing mark; for a variant that of its enum
      * @param name range of the name
      * @author Erik Pförtner
      * @since 0.2.0
      */
     public record Declared(@NotNull String id, @NotNull Kind kind, @NotNull LibraryPart part, @NotNull String row,
-                           int minor, boolean intrinsic, @NotNull TextRange range, @NotNull TextRange name) {
+                           int minor, boolean intrinsic, boolean nonExhaustive, @NotNull TextRange range,
+                           @NotNull TextRange name) {
 
         /**
          * Rejects missing parts.

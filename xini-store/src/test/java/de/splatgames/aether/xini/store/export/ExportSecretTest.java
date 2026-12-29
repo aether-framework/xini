@@ -120,7 +120,8 @@ class ExportSecretTest {
             final String text = XiniExporter.export(snapshot, supplier, options, Cancellation.NONE).text();
             assertAll(options.toString(),
                     () -> assertNoWindow(text, options.format() + " text"),
-                    () -> assertThat(text).contains("visible").contains("***"));
+                    () -> assertThat(text).contains("visible")
+                            .contains(options.format() == XiniExport.Format.JSON ? "***" : "<redacted>"));
         }
         assertThat(supplier.calls).as("masked keys are never evaluated or read from memory").isEmpty();
     }
@@ -154,11 +155,38 @@ class ExportSecretTest {
     }
 
     @Test
-    @DisplayName("a masked key keeps its secret flag and loses its type annotation")
+    @DisplayName("a masked key keeps its secret flag and its declared type and is written as the placeholder")
     void maskedKeyFlagAndAnnotation() {
         assertThat(ExportFixtures.export(snapshot(), XiniExport.flatXini()).text()).isEqualTo(
-                "#xini 1\n\nsecret pw = \"***\"\nsecret vol = \"***\"\nsecret sc = \"***\"\n"
-                        + "plain: string = \"visible\"\n\n[db]\nsecret pass = \"***\"\n");
+                "#xini 1\n\nsecret pw = <redacted>\nsecret vol = <redacted>\nsecret sc: string = <redacted>\n"
+                        + "plain: string = \"visible\"\n\n[db]\nsecret pass = <redacted>\n");
+    }
+
+    @Test
+    @DisplayName("a flattened export with masked keys does not load, and reports the placeholder once per key")
+    void maskedExportDoesNotLoad() {
+        final String text = ExportFixtures.export(snapshot(), XiniExport.flatXini()).text();
+        assertThat(ExportFixtures.codes(text)).containsExactly("XINI1033", "XINI1033", "XINI1033", "XINI1033");
+    }
+
+    @Test
+    @DisplayName("masked lists, maps and quantities keep their declared types and do not load")
+    void maskedCompositesKeepTheirTypes() {
+        final String text = ExportFixtures.text("#xini 1\n"
+                + "unit Ticks: long { t = 1, sec = 20t }\n"
+                + "secret names: List<string> = [\"" + DATA + "\"]\n"
+                + "secret pairs: Map<string, int> = {" + "k" + " = 1}\n"
+                + "secret delay: Ticks = 3sec\n"
+                + "secret untyped = {" + "k" + " = [1, 2]}\n", XiniExport.flatXini());
+        assertAll(
+                () -> assertThat(text).isEqualTo("#xini 1\n\nunit Ticks: long { t = 1, sec = 20 }\n\n"
+                        + "secret names: List<string> = <redacted>\n"
+                        + "secret pairs: Map<string, int> = <redacted>\n"
+                        + "secret delay: Ticks = <redacted>\n"
+                        + "secret untyped = <redacted>\n"),
+                () -> assertNoWindow(text, "text"),
+                () -> assertThat(ExportFixtures.codes(text))
+                        .containsExactly("XINI1033", "XINI1033", "XINI1033", "XINI1033"));
     }
 
     @Test

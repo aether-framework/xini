@@ -204,6 +204,9 @@ public final class SyntaxLimits {
     /**
      * Returns a copy with a new token limit.
      *
+     * <p>The default of 1000000 tokens admits about 170000 lines of the form {@code key = value} in one file, a few
+     * megabytes. A host that reads larger generated files raises the limit.
+     *
      * @param max the token limit from 1 through {@value #MAX_TOKENS_CEILING}
      * @return a new immutable limit set
      * @throws IllegalArgumentException if {@code max} is outside the documented range

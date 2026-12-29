@@ -57,7 +57,7 @@ public enum XiniBindCodes implements CodeDeclaration {
     /**
      * Reports a direct key or section that no record component claims.
      */
-    UNKNOWN_KEY(CodeSpec.of("XINI5053", Severity.WARNING, "key that no record component binds",
+    UNKNOWN_KEY(CodeSpec.of("XINI5053", Severity.ERROR, "key that no record component binds",
             "{key} is not bound by any component of {record}")),
 
     /**

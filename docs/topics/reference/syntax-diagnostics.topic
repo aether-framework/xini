@@ -7,7 +7,7 @@
     <show-structure for="chapter" depth="1"/>
     <link-summary id="summary">Syntax diagnostics from XINI0001 to XINI2118: what each code means and what to do when it appears.</link-summary>
     <web-summary rel="summary"/>
-    <p>The chapters explain 112 codes from <code>XINI0001</code> to <code>XINI2118</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <p>The chapters explain 113 codes from <code>XINI0001</code> to <code>XINI2118</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
     <chapter title="XINI0001: unsupported XINI version" id="XINI0001">
         <secondary-label ref="error"/>
         <p>An unsupported XINI version appears in the <code>#xini</code> marker, so the library cannot select the requested language rules. The file contributes nothing to the load or snapshot instead of being interpreted under a different version.</p>
@@ -16,7 +16,7 @@
     </chapter>
     <chapter title="XINI0002: malformed `#xini` marker" id="XINI0002">
         <secondary-label ref="error"/>
-        <p>A malformed <code>#xini</code> marker does not contain one valid version and nothing else. The loader cannot use that line to select a language version.</p>
+        <p>A malformed <code>#xini</code> marker does not contain one valid version and nothing else. The loader cannot use that line to select a language version. This is an error in a file that is read at XINI level; in a file that is not named <code>.xini</code> a first line that gives no version, such as <code>#xini rocks</code>, is an ordinary comment and gets the warning <code>XINI0004</code>.</p>
         <p>Write a major version with an optional minor version, and remove every other token from the marker line. The corrected marker then selects the requested supported language level.</p>
         <code-block lang="plain text"><![CDATA[#xini one]]></code-block>
     </chapter>
@@ -29,7 +29,7 @@
     </chapter>
     <chapter title="XINI0004: `#xini` line read as a comment" id="XINI0004">
         <secondary-label ref="warning"/>
-        <p>A marker-like line is read as a comment because it occurs outside the permitted marker position at INI level. It therefore does not select XINI syntax or a language version.</p>
+        <p>A marker-like line is read as a comment at INI level: it stands outside the permitted marker position, or it stands there but gives no version, as in <code>#xini rocks</code>, and the file is not named <code>.xini</code>. It therefore does not select XINI syntax or a language version.</p>
         <p>Move the <code>#xini</code> marker to line 1 when the file is intended to use XINI level. Otherwise leave the line as an ordinary INI comment.</p>
         <code-block lang="plain text"><![CDATA[; note
 #xini 1]]></code-block>
@@ -246,7 +246,7 @@ port = 8080
     </chapter>
     <chapter title="XINI0221: reserved directive name" id="XINI0221">
         <secondary-label ref="error"/>
-        <p>A reserved directive name belongs to the language vocabulary but has no function in language version 1. Reserving it prevents an ordinary comment from silently changing meaning when a later version assigns the name.</p>
+        <p>A reserved directive name belongs to the language vocabulary but has no function in language version 1; <code>#elifdef</code> and <code>#elifndef</code> get one with version 1.1. Reserving it prevents an ordinary comment from silently changing meaning when a later version assigns the name.</p>
         <p>The name <code>#preview</code> is reserved: a preview feature is requested with <code>#feature preview &lt;name&gt; for &lt;release line&gt;</code>. The name <code>#unsafe</code> is reserved for an unsafe opt-in that arrives in a later version; remove the line. For the other reserved names, use the specific alternative shown by the diagnostic help.</p>
         <p>To keep a reserved line as an ordinary comment, add a blank after the number sign. Reserved lines do not define configuration data. At INI level the line is a comment and is never reported.</p>
         <code-block lang="plain text"><![CDATA[#strict]]></code-block>
@@ -254,18 +254,19 @@ port = 8080
     <chapter title="XINI0223: unknown feature" id="XINI0223">
         <secondary-label ref="error"/>
         <p>A <code>#feature</code> line names a feature that this XINI release does not know. Names are never reused or deleted, so an unknown name is a misspelling, or the file asks for a feature of a newer release.</p>
-        <p>When a known name is close to the written one, the help suggests it. The command <code>xini features</code> lists every feature of the running release with its stage. Correct the name, or remove the line when the file does not use the feature. An unknown name on a line written for an older release line is reported here as well, not as a line for another release.</p>
+        <p>When a known name is close to the written one, the help suggests it. Correct the name, or remove the line when the file does not use the feature. An unknown name on a line written for an older release line is reported here as well, not as a line for another release.</p>
         <code-block lang="plain text"><![CDATA[#feature preview syntax.tabels for 0.3]]></code-block>
     </chapter>
     <chapter title="XINI0224: `#feature` line for another release line" id="XINI0224">
         <secondary-label ref="error"/>
         <p>A <code>#feature</code> line is written for another release line than the running one. An experimental or preview feature may change between release lines, so a request is bound to the line its author read the feature in; a release of another line does not guess what the author meant.</p>
-        <p>The help depends on the direction. For an older line it says what the running release knows about the feature: still at the same stage, at the other unfinished stage, stable at a language version, or withdrawn. Read the changes in the release notes, then write the running line. For a newer line, load the file with a release of that line.</p>
+        <p>The help depends on the direction. For an older line it says what the running release knows about the feature: still at the same stage, at the other unfinished stage, or withdrawn. Read the changes in the release notes, then write the running line. A feature that has become stable or deprecated since is not this error: its meaning is settled, so the line only gets the warning <code>XINI0227</code>. For a newer line, load the file with a release of that line.</p>
         <code-block lang="plain text"><![CDATA[#feature preview syntax.tables for 0.1]]></code-block>
     </chapter>
     <chapter title="XINI0225: feature requested at the wrong stage" id="XINI0225">
         <secondary-label ref="error"/>
         <p>A <code>#feature</code> line names a feature at another stage than the one it has in this release. The stage word is part of the request, so the risk a file takes is visible on its line, and a file never moves from preview to experimental without its author writing it.</p>
+        <p>A feature that has become stable or deprecated is not this error: any stage word then gets only the warning <code>XINI0227</code>.</p>
         <p>The help shows the corrected line with the stage the feature has. Read what the stage promises before you change the word: an experimental feature may change or disappear in the next release line, a preview feature is complete and expected to become stable.</p>
         <code-block lang="plain text"><![CDATA[#feature experimental syntax.tables for 0.3]]></code-block>
     </chapter>
@@ -276,9 +277,11 @@ port = 8080
         <code-block lang="plain text"><![CDATA[#feature experimental scripts.async for 0.4]]></code-block>
     </chapter>
     <chapter title="XINI0227: `#feature` line for a stable feature" id="XINI0227">
-        <secondary-label ref="error"/>
-        <p>A <code>#feature</code> line names a stable or deprecated feature. Such a feature is part of a language version and has no opt-in: a file uses it by declaring that version in its <code>#xini</code> marker, and the request line is not needed.</p>
-        <p>Remove the line and declare the version the help names. The file then keeps the feature with its stable meaning, which no later release changes for a file of that version.</p>
+        <secondary-label ref="warning"/>
+        <p>A <code>#feature</code> line names a stable or deprecated feature, and the message says which of the two. Such a feature is part of a language version and has no opt-in: a file uses it by declaring that version in its <code>#xini</code> marker, and the request line is not needed.</p>
+        <p>This is a warning, not an error. The line may name the running release line or an older one, and its stage word does not matter: a file written while the feature was still preview or experimental keeps loading after the library that reads it is upgraded to a release in which the feature is stable. A line for a newer release line than the running one stays the error <code>XINI0224</code>, and so does an older line while the feature is still preview or experimental, or once it is withdrawn or removed.</p>
+        <p>Remove the line, and declare the version the help names when the file declares a lower one. The file then keeps the feature with its stable meaning, which no later release changes for a file of that version. For a deprecated feature the help also names the successor when there is one.</p>
+        <p>The lint <code>stable-feature</code> controls this warning. The command line sets it with <code>-A</code>, <code>-W</code>, <code>-D</code> or <code>-F stable-feature</code>, and a host that runs its own query evaluator sets it in the evaluator's diagnostic policy. The <code>lint</code> method of the loader builder sets only the lints of the documentation check.</p>
         <code-block lang="plain text"><![CDATA[#feature preview syntax.tables for 0.3]]></code-block>
     </chapter>
     <chapter title="XINI0228: feature that is not enabled" id="XINI0228">
@@ -548,6 +551,17 @@ key = 1
 #endif
 workers = 4]]></code-block>
         <p>Repeat the intended section header after <code>#endif</code>, or move the entry into every applicable branch so that its containing section is explicit in all outcomes.</p>
+    </chapter>
+    <chapter title="XINI1717: conditional directive between brackets" id="XINI1717">
+        <secondary-label ref="error"/>
+        <p>A line between the brackets of a list or the braces of a map or unit declaration starts with the name of a conditional directive: <code>#if</code>, <code>#ifdef</code>, <code>#ifndef</code>, <code>#elif</code>, <code>#elifdef</code>, <code>#elifndef</code>, <code>#else</code> or <code>#endif</code>. Directives act on whole lines of the file, so the line would be read as a comment and the value would keep every element, including those a condition was written to leave out.</p>
+        <code-block lang="plain text"><![CDATA[ports = [
+  80,
+#if debug
+  8080,
+#endif
+]]]></code-block>
+        <p>Move the directive outside the brackets, for example by writing the whole declaration in each branch. For a comment, put a blank behind the <code>#</code>. A line with the name of any other directive is a comment there.</p>
     </chapter>
     <chapter title="XINI1720: invalid condition" id="XINI1720">
         <secondary-label ref="error"/>

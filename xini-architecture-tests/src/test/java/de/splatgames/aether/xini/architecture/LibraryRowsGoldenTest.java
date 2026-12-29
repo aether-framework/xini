@@ -292,7 +292,7 @@ class LibraryRowsGoldenTest {
             case CONSTANT -> declaration.id().startsWith("quantity.") ? "quantity" : "const";
             case TYPE -> "type";
             case ALIAS -> "alias";
-            case ENUM -> "enum";
+            case ENUM -> declaration.nonExhaustive() ? "non_exhaustive_enum" : "enum";
             case VARIANT -> "variant";
             case QUANTITY, UNIT -> throw new AssertionError(declaration.id() + " belongs to a module that is written "
                     + "in XINI and has no row");
@@ -312,6 +312,6 @@ class LibraryRowsGoldenTest {
     private static Declared declared(@NotNull final String module, @NotNull final String id,
                                      @NotNull final Kind kind, @NotNull final String row) {
         return new Declared(id, kind, new LibraryPart(ResourceId.parse("xini:" + module), module, "text of a part"),
-                row, 1, true, TextRange.of(2, 9), TextRange.of(4, 5));
+                row, 1, true, false, TextRange.of(2, 9), TextRange.of(4, 5));
     }
 }

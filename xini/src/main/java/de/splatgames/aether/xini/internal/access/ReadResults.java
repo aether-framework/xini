@@ -17,6 +17,7 @@
 package de.splatgames.aether.xini.internal.access;
 
 import de.splatgames.aether.xini.XiniDiagnostic;
+import de.splatgames.aether.xini.exception.XiniException;
 import de.splatgames.aether.xini.internal.render.RenderPlan;
 import de.splatgames.aether.xini.read.XiniResult;
 import org.jetbrains.annotations.NotNull;
@@ -98,6 +99,30 @@ public final class ReadResults {
     }
 
     /**
+     * Creates a successful result without diagnostics.
+     *
+     * @param <T> value type
+     * @param value non-null value
+     * @return a new successful result
+     */
+    @NotNull
+    public static <T> XiniResult<T> succeeded(@NotNull final T value) {
+        return calls().succeeded(value);
+    }
+
+    /**
+     * Creates a failed result that keeps the exception.
+     *
+     * @param <T> value type
+     * @param failure captured exception
+     * @return a new failed result
+     */
+    @NotNull
+    public static <T> XiniResult<T> failed(@NotNull final XiniException failure) {
+        return calls().failed(failure);
+    }
+
+    /**
      * Members that the public package keeps to itself.
      *
      * @author Erik Pförtner
@@ -118,5 +143,25 @@ public final class ReadResults {
         <T> XiniResult<T> success(@NotNull final T value,
                 @NotNull final List<XiniDiagnostic> warnings,
                 @NotNull final RenderPlan plan);
+
+        /**
+         * Creates a successful result without diagnostics.
+         *
+         * @param <T> value type
+         * @param value non-null value
+         * @return a new successful result
+         */
+        @NotNull
+        <T> XiniResult<T> succeeded(@NotNull final T value);
+
+        /**
+         * Creates a failed result that keeps the exception.
+         *
+         * @param <T> value type
+         * @param failure captured exception
+         * @return a new failed result
+         */
+        @NotNull
+        <T> XiniResult<T> failed(@NotNull final XiniException failure);
     }
 }

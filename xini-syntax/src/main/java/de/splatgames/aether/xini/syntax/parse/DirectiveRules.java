@@ -58,6 +58,13 @@ final class DirectiveRules extends ParserBase<XiniKind> {
             MessageTemplate.of("the directive {name} is reserved for a later XINI version");
 
     /**
+     * Message of a reserved directive name that a later language version replaces by another spelling.
+     */
+    @NotNull
+    private static final MessageTemplate RESERVED_BEFORE_1_1 =
+            MessageTemplate.of("{name} is reserved and has no function before language version 1.1");
+
+    /**
      * Largest number of {@code #feature} lines one file may have.
      *
      * <p>Every {@code #feature} line of the header outside a conditional group counts, also a malformed line and a
@@ -689,11 +696,16 @@ final class DirectiveRules extends ParserBase<XiniKind> {
                     .build());
             return;
         }
-        final Diagnostic diagnostic = Diagnostic.builder(XiniDirectiveCodes.RESERVED_DIRECTIVE,
-                        lifecycle
-                                ? Message.format(LIFECYCLE_RESERVED, Arg.code("name", keyword.spec().fixedText()))
-                                : XiniDirectiveCodes.RESERVED_DIRECTIVE.message(
-                                Arg.code("name", keyword.spec().fixedText())))
+        final Arg name = Arg.code("name", keyword.spec().fixedText());
+        final Message message;
+        if (lifecycle) {
+            message = Message.format(LIFECYCLE_RESERVED, name);
+        } else if (keyword == XiniKind.KW_ELIFDEF || keyword == XiniKind.KW_ELIFNDEF) {
+            message = Message.format(RESERVED_BEFORE_1_1, name);
+        } else {
+            message = XiniDirectiveCodes.RESERVED_DIRECTIVE.message(name);
+        }
+        final Diagnostic diagnostic = Diagnostic.builder(XiniDirectiveCodes.RESERVED_DIRECTIVE, message)
                 .label(Label.primary(span))
                 .help(help)
                 .build();

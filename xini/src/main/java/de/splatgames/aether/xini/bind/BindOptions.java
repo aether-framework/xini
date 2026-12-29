@@ -30,10 +30,17 @@ import java.util.Objects;
 /**
  * Configures record binding without changing the configuration state.
  *
- * <p>Defaults use {@link MethodHandles#publicLookup()}, relaxed component names, warnings for unknown keys, and no
- * custom codecs. Withers create immutable copies, and the later of {@link #strict()} and
- * {@link #ignoreUnknownKeys()} determines
- * unknown-key handling. Codec lookup boxes primitive classes and matches an exact class without subtype search.
+ * <p>Defaults use {@link MethodHandles#publicLookup()}, relaxed component names, errors for unknown keys, and no
+ * custom codecs. A key or child section that no record component binds is the error {@code XINI5053}, so a misspelt
+ * key fails binding instead of being passed over; {@link #ignoreUnknownKeys()} and {@link #warnUnknownKeys()} relax
+ * this where a section holds keys for someone else. Withers create immutable copies, and the last of
+ * {@link #strict()}, {@link #warnUnknownKeys()} and {@link #ignoreUnknownKeys()} determines unknown-key handling.
+ * Codec lookup boxes primitive classes and matches an exact class without subtype search. A record codec from
+ * {@link XiniCodecs#recordOf(Class)} that binds a component uses the unknown-key handling of these options.
+ *
+ * <p>Binding and the loader's schema have separate defaults on purpose: a schema allows keys it does not declare
+ * ({@code UnknownKeys.ALLOW}), because it checks a whole file shared by many readers, while binding treats an unbound
+ * key as an error, because a record states everything its section should hold.
  * <!-- @formatter:off -->
  * {@snippet lang=java id=bindLookup :
  * final XiniConfig config = Xini.parse("#xini 1\n[server]\nport = 8080\n");
@@ -62,7 +69,7 @@ public final class BindOptions {
      */
     @NotNull
     private static final BindOptions DEFAULTS = new BindOptions(
-            MethodHandles.publicLookup(), true, false, Unknown.WARN, Map.of());
+            MethodHandles.publicLookup(), true, false, Unknown.ERROR, Map.of());
 
     /**
      * Constructor and accessor lookup for record classes.
@@ -114,7 +121,7 @@ public final class BindOptions {
     /**
      * Returns the shared default option set.
      *
-     * @return public lookup, relaxed names, unknown-key warnings, and no codecs
+     * @return public lookup, relaxed names, unknown-key errors, and no codecs
      */
     @NotNull
     @Contract(pure = true)
@@ -125,12 +132,31 @@ public final class BindOptions {
     /**
      * Returns a copy that treats unknown direct keys and child sections as errors.
      *
+     * <p>Since 0.2.0 this is the default, so the call only undoes an earlier {@link #warnUnknownKeys()} or
+     * {@link #ignoreUnknownKeys()}.
+     *
      * @return a new strict option set
      */
     @NotNull
     @Contract(value = "-> new", pure = true)
     public BindOptions strict() {
         return new BindOptions(this.lookup, this.relaxedNames, this.relaxedEnums, Unknown.ERROR, this.codecs);
+    }
+
+    /**
+     * Returns a copy that reports unknown direct keys and child sections as warnings instead of errors.
+     *
+     * <p>A warning does not stop binding: {@code tryBind} returns the record together with the {@code XINI5053}
+     * warnings, and the throwing {@code bind} returns the record and drops them. Use it where extra keys are expected
+     * and should stay visible to a caller that reads the result.
+     *
+     * @return a new warning option set
+     * @since 0.2.0
+     */
+    @NotNull
+    @Contract(value = "-> new", pure = true)
+    public BindOptions warnUnknownKeys() {
+        return new BindOptions(this.lookup, this.relaxedNames, this.relaxedEnums, Unknown.WARN, this.codecs);
     }
 
     /**
@@ -295,11 +321,22 @@ public final class BindOptions {
     /**
      * Reports whether unknown keys are binding errors.
      *
-     * @return {@code true} after the effective last {@link #strict()} call
+     * @return {@code true} for the defaults and after the effective last {@link #strict()} call
      */
     @Contract(pure = true)
     public boolean isStrict() {
         return this.unknown == Unknown.ERROR;
+    }
+
+    /**
+     * Reports whether unknown keys are binding warnings.
+     *
+     * @return {@code true} after the effective last {@link #warnUnknownKeys()} call
+     * @since 0.2.0
+     */
+    @Contract(pure = true)
+    public boolean warnsUnknownKeys() {
+        return this.unknown == Unknown.WARN;
     }
 
     /**
@@ -374,7 +411,7 @@ public final class BindOptions {
     /**
      * Returns a bounded value-free option summary.
      *
-     * @return lookup, name policy, unknown-key policy and registered class names
+     * @return lookup, name policy, enum policy, unknown-key policy and registered class names
      */
     @NotNull
     @Override
@@ -390,7 +427,7 @@ public final class BindOptions {
         }
         classes.append(']');
         return "BindOptions[lookup=" + lookupName + ", names=" + (this.relaxedNames ? "relaxed" : "exact")
-                + (this.relaxedEnums ? ", enums=relaxed" : "")
+                + ", enums=" + (this.relaxedEnums ? "relaxed" : "exact")
                 + ", unknownKeys=" + this.unknown.text + ", codecs=" + classes + ']';
     }
 

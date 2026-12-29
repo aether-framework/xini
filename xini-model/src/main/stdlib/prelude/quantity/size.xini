@@ -2,22 +2,23 @@
 #module xini.prelude
 //! Amounts of data.
 //!
-//! Begin with [size], the type of buffers, uploads and quotas. Its page explains the two families of units, `KB` and
+//! Begin with [size], the type of buffers, uploads and quotas. Its page explains the two families of units, `kB` and
 //! `KiB`, and what a calculation gives.
 //!
 //! @author Erik Pförtner
 
 script {
-    /// An amount of data, such as `8MiB` or `500KB`.
+    /// An amount of data, such as `8MiB` or `500kB`.
     ///
     /// It is counted in whole bytes and never negative. There are two families of units, and the `i` tells them apart:
     ///
-    /// - `KB`, `MB`, `GB`, `TB` and `PB` grow in steps of 1000, as on the label of a disk. `1KB` is 1000 bytes.
+    /// - `kB`, `MB`, `GB`, `TB` and `PB` grow in steps of 1000, as on the label of a disk. `1kB` is 1000 bytes.
     /// - `KiB`, `MiB`, `GiB`, `TiB` and `PiB` grow in steps of 1024, as in memory. `1KiB` is 1024 bytes.
     /// - `B` is a single byte.
     ///
+    /// `KB` is 1000 bytes too, but many programs read it as 1024, so it warns with `XINI1034`: write `kB` or `KiB`.
     /// The gap grows with the unit: `1GiB` is about 7 percent more than `1GB`. Units are case-sensitive, so `kb` and
-    /// `kB` are errors.
+    /// `Kb` are errors.
     ///
     /// A size has one number and one unit, without a blank. A fraction such as `1.5KiB` is allowed when it gives whole
     /// bytes. Two units in one value, as in `1MiB512KiB`, are an error, and so is a number without a unit. In a script,
@@ -35,7 +36,7 @@ script {
     /// The largest size is just below `8192PiB`. A larger one does not load. A calculation that ends above it or below
     /// zero traps with `XINI3001`, such as `1B - 2B`; `a -| b` stops at `0B` instead.
     ///
-    /// Sizes are compared by their bytes, so `1000B` equals `1KB`. As text, a size has the largest unit that needs no
+    /// Sizes are compared by their bytes, so `1000B` equals `1kB`. As text, a size has the largest unit that needs no
     /// fraction: `1.5KiB` becomes `1536B`. [string::parse] reads one from text and gives a [Result], so a key takes
     /// `"8MiB".parse<size>().unwrap_or(1MiB)`.
     ///

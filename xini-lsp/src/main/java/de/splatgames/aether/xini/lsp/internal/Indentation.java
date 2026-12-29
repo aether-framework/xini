@@ -20,7 +20,8 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Reads how a document is indented, so that text the server writes is laid out as the file is.
+ * Reads how a document is indented and where its lines end, so that text the server writes is laid out as the file is.
+ * A line ends after a line feed, after a carriage return, or after the two together.
  *
  * <h2>Thread safety</h2>
  * Stateless and thread-safe.
@@ -65,6 +66,42 @@ public final class Indentation {
             }
         }
         return prefix.indexOf('\t') >= 0 ? "\t" : LEVEL;
+    }
+
+    /**
+     * Finds the start of a line.
+     *
+     * @param text the text of the document
+     * @param offset an offset in the line, not between the two characters of one line end
+     * @return the offset of the first character of the line
+     * @throws NullPointerException if {@code text} is {@code null}
+     */
+    public static int lineStart(@NotNull final String text, final int offset) {
+        int start = offset;
+        while (start > 0 && text.charAt(start - 1) != '\n' && text.charAt(start - 1) != '\r') {
+            start--;
+        }
+        return start;
+    }
+
+    /**
+     * Returns what ends the lines of a document: the first line end that it has.
+     *
+     * @param text the text of the document
+     * @return that line end, or a line feed for a document of one line
+     * @throws NullPointerException if {@code text} is {@code null}
+     */
+    @NotNull
+    public static String lineBreak(@NotNull final String text) {
+        for (int index = 0; index < text.length(); index++) {
+            if (text.charAt(index) == '\n') {
+                return "\n";
+            }
+            if (text.charAt(index) == '\r') {
+                return text.startsWith("\r\n", index) ? "\r\n" : "\r";
+            }
+        }
+        return "\n";
     }
 
     /**

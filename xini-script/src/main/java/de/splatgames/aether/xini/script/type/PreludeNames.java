@@ -49,6 +49,10 @@ public final class PreludeNames {
      */
     public static final String SHADOWED_CHECK = "shadowed-check";
     /**
+     * Name of the lint that warns where a {@code match} over an enum that later versions extend has no catch-all.
+     */
+    public static final String MISSING_CATCH_ALL = "missing-catch-all";
+    /**
      * Answer of {@link #minorOf(String)} for a name that the library does not have.
      */
     public static final int ABSENT = -1;
@@ -74,6 +78,21 @@ public final class PreludeNames {
      */
     private PreludeNames() {
         throw new AssertionError("no instances");
+    }
+
+    /**
+     * Reports whether later versions of the library add variants to one of its enums.
+     *
+     * <p>Outside the library a {@code match} over such an enum needs an arm that takes every variant, such as
+     * {@code _}, so that it still works when a variant is added. The declaration of the enum carries
+     * {@code #[non_exhaustive]}.
+     *
+     * @param name the name of the enum in the library, such as {@code Value}
+     * @return {@code true} for an enum that later versions extend
+     * @throws NullPointerException if {@code name} is {@code null}
+     */
+    public static boolean isNonExhaustive(@NotNull final String name) {
+        return BuiltinRows.isNonExhaustive(name);
     }
 
     /**

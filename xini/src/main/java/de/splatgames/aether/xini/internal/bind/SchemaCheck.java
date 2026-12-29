@@ -134,7 +134,7 @@ public final class SchemaCheck {
         final List<Diagnostic> found = diagnostics(view, state, schema, handling, Cancellation.NONE);
         final DiagnosticList policy = ReportPolicy.apply(found);
         if (policy.hasErrors()) {
-            return XiniResult.failure(Exceptions.bind(Failure.of(policy, state.plan()), null));
+            return ReadResults.failed(Exceptions.bind(Failure.of(policy, state.plan()), null));
         }
         final List<ShownDiagnostic> shown = state.plan().show(policy);
         return ReadResults.success(success, DiagnosticView.views(shown), state.plan());

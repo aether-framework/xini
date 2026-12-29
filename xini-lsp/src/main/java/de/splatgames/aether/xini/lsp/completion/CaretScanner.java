@@ -35,6 +35,7 @@ import de.splatgames.aether.xini.syntax.XiniLanguage;
 import de.splatgames.aether.xini.syntax.XiniLevel;
 import de.splatgames.aether.xini.syntax.XiniParseOptions;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
+import de.splatgames.aether.xini.lsp.internal.Indentation;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -165,6 +166,11 @@ final class CaretScanner {
     private final int end;
 
     /**
+     * Start of the line that stands where the version marker goes and is spelled like one, or {@code -1}.
+     */
+    private final int markerStart;
+
+    /**
      * Last token that starts before the caret, or {@code null}.
      */
     @Nullable
@@ -180,6 +186,7 @@ final class CaretScanner {
         final SourceText source = context.text();
         final LevelDetection detection = XiniLanguage.detectLevel(source, null, source.name());
         this.xini = detection.level() == XiniLevel.XINI;
+        this.markerStart = detection.markerStart();
         this.versionOneOne = this.xini && XiniParseOptions.defaults().forVersion(detection).versionMinor() >= 1;
         this.text = source.asString();
         this.root = context.syntax().tree().root();
@@ -201,6 +208,14 @@ final class CaretScanner {
     @NotNull
     CaretContext scan() {
         this.cancellation.checkCancelled();
+        // a marker that is being typed does not select XINI level yet, and its version is what is asked for
+        if (this.offset <= this.end && this.markerStart >= this.start && this.markerStart < this.offset) {
+            final int nameEnd = this.directiveEnd(this.markerStart);
+            final TextRange version = nameEnd < this.offset ? this.firstWord(nameEnd) : null;
+            if (version != null) {
+                return new CaretContext.DirectiveArgument(version, CaretContext.Argument.XINI_VERSION);
+            }
+        }
         if (!this.xini || this.offset > this.end) {
             return this.none();
         }
@@ -540,7 +555,7 @@ final class CaretScanner {
      * @return whether the line continues it
      */
     private boolean goesOn(@NotNull final SyntaxNode unclosed) {
-        final int opening = this.text.lastIndexOf('\n', unclosed.range().start()) + 1;
+        final int opening = Indentation.lineStart(this.text, unclosed.range().start());
         if (this.skipBlank(this.start) - this.start > this.skipBlank(opening) - opening) {
             return true;
         }

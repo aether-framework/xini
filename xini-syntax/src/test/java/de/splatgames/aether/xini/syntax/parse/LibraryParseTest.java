@@ -541,7 +541,7 @@ final class LibraryParseTest {
         assertThat(library.options().scriptStructure()).isEqualTo(ScriptStructure.STRUCTURED);
         assertThat(library).hasToString("XiniLanguage[xini, library]");
         assertThat(XiniLanguage.xini(library.options())).hasToString("XiniLanguage[xini]");
-        assertThat(XiniLanguage.VERSION_MINOR).isEqualTo(1);
+        assertThat(XiniLanguage.versionMinor()).isEqualTo(1);
         assertThat(library.parse(SourceUnit.standalone(SourceText.of("a.xini", FILE))).hasErrors()).isFalse();
     }
 

@@ -283,7 +283,7 @@ public final class LoaderBuilder implements XiniLoader.Builder {
     @Override
     public XiniLoader.Builder files(@NotNull final XiniMemoryFiles files) {
         Objects.requireNonNull(files, "files");
-        this.settings = this.settings.withMemorySet(files, files::stored);
+        this.settings = this.settings.withMemorySet(files, name -> LoadResults.stored(files, name));
         return this;
     }
 
@@ -823,6 +823,9 @@ public final class LoaderBuilder implements XiniLoader.Builder {
             case final String text -> target.define(name, text);
             case final Long integer -> target.define(name, integer.longValue());
             case final Integer integer -> target.define(name, integer.longValue());
+            case final Short integer -> target.define(name, integer.longValue());
+            case final Byte integer -> target.define(name, integer.longValue());
+            case final Character character -> target.define(name, String.valueOf(character.charValue()));
             case final Boolean bool -> target.define(name, bool.booleanValue());
             default -> throw new IllegalArgumentException("unsupported symbol value type: "
                     + value.getClass().getName());

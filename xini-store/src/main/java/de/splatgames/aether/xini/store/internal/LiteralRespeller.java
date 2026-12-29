@@ -170,7 +170,7 @@ public final class LiteralRespeller {
             final BigInteger count = quantity.value().toBigInteger();
             final String kept = old == null ? null : styledCount(
                     enclosingQuote(old) == '\0' ? old : old.substring(1, old.length() - 1), literals, count);
-            content = kept == null ? literals.print(count) : kept;
+            content = kept == null ? quantity.value().text() : kept;
         } else {
             content = LiteralClassifier.print(value);
         }
@@ -280,7 +280,12 @@ public final class LiteralRespeller {
                     add(result, styledTemporal(temporal, style), SpellingStyle.KEPT);
                 }
             }
-            case XiniValue.Text text -> add(result, text.value(), SpellingStyle.KEPT);
+            case XiniValue.Text text -> {
+                if (!LiteralClassifier.REDACTED.equals(text.value())) {
+                    // The bare placeholder of a redacted export never loads, so a real string is quoted instead.
+                    add(result, text.value(), SpellingStyle.KEPT);
+                }
+            }
             case XiniValue.ListValue ignored -> {
                 // A non-list old form has no list-style candidate.
             }
@@ -415,7 +420,7 @@ public final class LiteralRespeller {
             final BigInteger count = quantity.value().toBigInteger();
             final String kept = index < oldElements.length
                     ? styledCount(oldElements[index].strip(), literals, count) : null;
-            final String element = kept == null ? literals.print(count) : kept;
+            final String element = kept == null ? quantity.value().text() : kept;
             if (element == null) {
                 return null;
             }
@@ -439,8 +444,7 @@ public final class LiteralRespeller {
         return switch (value) {
             case XiniValue.Decimal decimal -> DecimalText.exact(decimal.value());
             case XiniValue.Text text -> StringSpelling.quoted(text.value());
-            case XiniValue.Quantity quantity -> UnitLiterals.of(quantity.type())
-                    .print(quantity.value().toBigInteger());
+            case XiniValue.Quantity quantity -> quantity.value().text();
             case XiniValue.Bool ignored -> null;
             case XiniValue.Int ignored -> null;
             case XiniValue.Real ignored -> null;

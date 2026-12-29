@@ -523,6 +523,7 @@ stable public enum de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes i
     constant EMPTY_RANGE_PATTERN
     constant REPEATED_BINDING
     constant MATCH_TOO_COMPLEX
+    constant MISSING_CATCH_ALL
     constant KEY_NOT_FOUND
     constant NO_SECTION_HERE
     constant SUPER_ABOVE_ROOT
@@ -607,13 +608,13 @@ experimental public record de.splatgames.aether.xini.script.hir.HirExpr$Binary i
     component type
     component span
     public constructor(BinaryOperator, HirExpr, HirExpr, de.splatgames.aether.xini.script.type.CheckType, de.splatgames.aether.nodes.source.Span)
-    public final method equals(java.lang.Object): boolean
-    public final method hashCode(): int
+    public method equals(@Nullable java.lang.Object): boolean
+    public method hashCode(): int
     public method left(): HirExpr
     public method operator(): BinaryOperator
     public method right(): HirExpr
     public method span(): de.splatgames.aether.nodes.source.Span
-    public final method toString(): java.lang.String
+    public method toString(): java.lang.String
     public method type(): de.splatgames.aether.xini.script.type.CheckType
 
 experimental public record de.splatgames.aether.xini.script.hir.HirExpr$Block implements HirExpr @ApiStatus.Experimental

@@ -27,6 +27,8 @@ import de.splatgames.aether.xini.load.XiniLoader;
 import de.splatgames.aether.xini.load.XiniMemoryFiles;
 import de.splatgames.aether.xini.live.XiniSnapshot;
 import de.splatgames.aether.xini.load.XiniSource;
+import de.splatgames.aether.nodes.pipeline.query.Accumulator;
+import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.xini.model.entry.ResolvedEntry;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
 import de.splatgames.aether.xini.model.XiniResolvedSnapshot;
@@ -40,12 +42,15 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Pattern;
 import java.util.function.UnaryOperator;
 
 /**
@@ -57,7 +62,8 @@ import java.util.function.UnaryOperator;
  *
  * <p>The check requires that the flattened XINI of the case, written with secrets revealed and computed keys omitted,
  * loads to the same values, types and kept modifiers, that every JSON text parses, and - for a case holding the secret
- * marker - that no masked export shows it while a revealing one does. Unless the case omits computed keys or writes
+ * marker - that no masked export shows it while a revealing one does, and that its masked flattened XINI does not
+ * load, with one {@code XINI1033} per placeholder. Unless the case omits computed keys or writes
  * their source, the flattened XINI with computed keys evaluated reloads every computed key as its evaluated value.
  * A host may set the script ceiling and nothing else.
  *
@@ -84,6 +90,12 @@ final class ExportCaseSubject implements CaseSubject {
      */
     @NotNull
     private static final String FLAT_NAME = "flat.xini";
+
+    /**
+     * A key line whose value is the placeholder of a masked key, with or without an origin comment.
+     */
+    @NotNull
+    private static final Pattern PLACEHOLDER_LINE = Pattern.compile(".* = <redacted>( # .*)?");
 
     /**
      * Prevents subjects other than the shared instance.
@@ -257,7 +269,69 @@ final class ExportCaseSubject implements CaseSubject {
                 throw new AssertionError(subject.name() + ": no positive control - the revealing export lacks the "
                         + "marker");
             }
+            assertRedactedRefused(subject.name(), export(snapshot, XiniExport.flatXini()
+                    .withComputed(XiniExport.Computed.OMIT)));
+            assertRedactedRefused(subject.name() + " with origins", export(snapshot, XiniExport.flatXini()
+                    .withComputed(XiniExport.Computed.OMIT).withOrigins(true)));
         }
+    }
+
+    /**
+     * Requires that a flattened export with masked keys does not load, with one {@code XINI1033} on each placeholder
+     * line and no other error.
+     *
+     * @param name case name
+     * @param masked flattened XINI written with secrets redacted
+     * @throws AssertionError if the text holds no placeholder, its load reports another error, or the lines of the
+     *                        code differ from the lines of the placeholders
+     */
+    private static void assertRedactedRefused(@NotNull final String name, @NotNull final String masked) {
+        final List<String> lines = masked.lines().toList();
+        final Set<Integer> placeholders = new TreeSet<>();
+        for (int index = 0; index < lines.size(); index++) {
+            if (PLACEHOLDER_LINE.matcher(lines.get(index)).matches()) {
+                placeholders.add(index + 1);
+            }
+        }
+        if (placeholders.isEmpty()) {
+            throw new AssertionError(name + ": no positive control - the masked export holds no placeholder");
+        }
+        final UnchangedSave.Loaded loaded = UnchangedSave.load(
+                Map.of(FLAT_NAME, masked.getBytes(StandardCharsets.UTF_8)), FLAT_NAME, UnaryOperator.identity());
+        final List<Integer> refused = new ArrayList<>();
+        for (final Diagnostic diagnostic : loaded.evaluator().accumulated(XiniModelQueries.MODEL_CHECK, loaded.key(),
+                Accumulator.DIAGNOSTICS)) {
+            final boolean redacted = "XINI1033".equals(diagnostic.code().id());
+            if (!redacted && diagnostic.severity().isError()) {
+                throw new AssertionError(name + ": the load of the masked export reports "
+                        + diagnostic.code().id() + " besides the placeholders");
+            }
+            if (redacted) {
+                refused.add(lineOf(masked, diagnostic.anchorSpan().start()));
+            }
+        }
+        refused.sort(null);
+        if (!refused.equals(List.copyOf(placeholders))) {
+            throw new AssertionError(name + ": the masked export holds placeholders on lines " + placeholders
+                    + ", but its load reports XINI1033 on lines " + refused);
+        }
+    }
+
+    /**
+     * Returns the 1-based line of an offset.
+     *
+     * @param text   the text
+     * @param offset the offset into the text
+     * @return the line that holds the offset
+     */
+    private static int lineOf(@NotNull final String text, final int offset) {
+        int line = 1;
+        for (int index = 0; index < offset && index < text.length(); index++) {
+            if (text.charAt(index) == '\n') {
+                line++;
+            }
+        }
+        return line;
     }
 
     /**

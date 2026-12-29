@@ -17,6 +17,7 @@ package de.splatgames.aether.xini.exception;
 
 import de.splatgames.aether.xini.XiniConfig;
 import de.splatgames.aether.xini.edit.XiniSaveResult;
+import de.splatgames.aether.xini.internal.access.EditResults;
 import de.splatgames.aether.xini.internal.failure.Failure;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -77,6 +78,6 @@ public class XiniSaveException extends XiniException {
      */
     @NotNull
     public XiniSaveResult result() {
-        return XiniSaveResult.failure(this, this.files == null ? List.of() : this.files);
+        return EditResults.saveFailed(this, this.files == null ? List.of() : this.files);
     }
 }

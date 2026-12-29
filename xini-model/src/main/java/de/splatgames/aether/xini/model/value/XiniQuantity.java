@@ -24,14 +24,25 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.math.BigInteger;
+import java.util.List;
 import java.util.Objects;
 
 /**
  * Holds a quantity type and an exact count in its base units.
  *
  * <p>The carrier deliberately provides no arithmetic and is not comparable. Counts are range-checked against the
- * quantity's sized integer base type. Text uses the largest unit that represents the count exactly and uses the base
- * unit for zero.
+ * quantity's sized integer base type.
+ *
+ * <p>A quantity remembers the units it was created or read with: {@link #of(XiniType, long, String)},
+ * {@link #parse(XiniType, String)} and the value of a unit literal in a file. Its text uses those units while they
+ * spell the count exactly. Otherwise, and for a quantity made from a base-unit count, its text uses the largest unit
+ * that represents the count exactly, and the base unit for zero. The units are no part of equality: two equal
+ * quantities can have different texts.
+ *
+ * <p>The count is in the base unit of the type. For a type the file declares, that is the base unit the file names. For
+ * a quantity type of the standard library, such as {@code Length}, the base unit is no part of the compatibility
+ * promise and can change in a minor release; the value with its unit, as {@link #text()} and {@link #toUnit(String)}
+ * give it, is the stable view.
  *
  * <h2>Usage</h2>
  * <!-- @formatter:off -->
@@ -81,6 +92,11 @@ public final class XiniQuantity {
     @NotNull
     private final BigInteger count;
     /**
+     * Units the quantity was written with, empty when it was made from a count. No part of equality.
+     */
+    @NotNull
+    private final List<String> written;
+    /**
      * Cached deterministic structural hash.
      */
     private final int hash;
@@ -90,10 +106,13 @@ public final class XiniQuantity {
      *
      * @param type non-optional quantity type
      * @param count exact in-range base-unit count
+     * @param written units the quantity was written with, or empty
      */
-    private XiniQuantity(@NotNull final XiniType type, @NotNull final BigInteger count) {
+    private XiniQuantity(@NotNull final XiniType type, @NotNull final BigInteger count,
+                         @NotNull final List<String> written) {
         this.type = type;
         this.count = count;
+        this.written = written;
         this.hash = finish(mix(mix(1, type.hashCode()), count.hashCode()));
     }
 
@@ -124,7 +143,7 @@ public final class XiniQuantity {
             throw new IllegalArgumentException(preview(literal) + " is not a unit literal of "
                     + preview(normalized.name()) + ": " + outcomeText(evaluation.outcome()));
         }
-        return of(normalized, Objects.requireNonNull(evaluation.count(), "evaluation.count"));
+        return of(normalized, Objects.requireNonNull(evaluation.count(), "evaluation.count")).writtenAs(literal);
     }
 
     /**
@@ -150,7 +169,8 @@ public final class XiniQuantity {
         final XiniType normalized = type.nonOptional();
         final UnitLiterals.Evaluation evaluation = UnitLiterals.of(normalized).evaluate(literal);
         return evaluation.outcome() == UnitLiterals.Outcome.VALUE
-                ? of(normalized, Objects.requireNonNull(evaluation.count(), "evaluation.count")) : null;
+                ? of(normalized, Objects.requireNonNull(evaluation.count(), "evaluation.count")).writtenAs(literal)
+                : null;
     }
 
     /**
@@ -193,7 +213,7 @@ public final class XiniQuantity {
             throw new IllegalArgumentException(preview(count.toString()) + " is out of range for "
                     + preview(normalized.name()) + " over " + preview(base.name()));
         }
-        return new XiniQuantity(normalized, count);
+        return new XiniQuantity(normalized, count, List.of());
     }
 
     /**
@@ -239,7 +259,8 @@ public final class XiniQuantity {
         if (resolved == null) {
             throw unknownUnit(unit, normalized);
         }
-        return of(normalized, amount.multiply(resolved.factor()));
+        final XiniQuantity quantity = of(normalized, amount.multiply(resolved.factor()));
+        return new XiniQuantity(quantity.type, quantity.count, List.of(unit));
     }
 
     /**
@@ -255,6 +276,9 @@ public final class XiniQuantity {
 
     /**
      * Returns the base-unit count as a primitive.
+     *
+     * <p>The base unit of a standard library type can change in a minor release; {@link #toUnit(String)} reads the
+     * count in a named unit that stays.
      *
      * @return the exact primitive count
      * @throws ArithmeticException if an unsigned 64-bit count exceeds {@link Long#MAX_VALUE}
@@ -305,27 +329,52 @@ public final class XiniQuantity {
     }
 
     /**
-     * Returns the largest unit that represents the count exactly, or the base unit for zero.
+     * Returns the unit the quantity was written with when it was written with one unit that divides the count, and
+     * otherwise the largest unit that represents the count exactly, which is the base unit for zero.
      *
      * @return the selected unit
      */
     @NotNull
     @Contract(pure = true)
     public XiniUnit unit() {
+        if (this.written.size() == 1) {
+            final XiniUnit unit = this.type.findUnit(this.written.getFirst());
+            if (unit != null && this.count.remainder(unit.factor()).signum() == 0) {
+                return unit;
+            }
+        }
         final UnitTable table = UnitTable.of(this.type);
         final String name = table.name(table.largestExact(this.count));
         return Objects.requireNonNull(this.type.findUnit(name), "selected unit");
     }
 
     /**
-     * Returns one canonical amount in the largest exact unit.
+     * Returns the literal of the quantity: in the units it was written with while they spell the count exactly, and
+     * otherwise one amount in the largest exact unit.
      *
-     * @return the amount and unit without a separator
+     * @return the literal without separators
      */
     @NotNull
     @Contract(pure = true)
     public String text() {
-        return UnitTable.of(this.type).print(this.count);
+        final UnitTable table = UnitTable.of(this.type);
+        final String inUnits = this.written.isEmpty() ? null : table.printIn(this.count, this.written);
+        return inUnits != null ? inUnits : table.print(this.count);
+    }
+
+    /**
+     * Returns this quantity remembering the units of a literal.
+     *
+     * @param literal literal the quantity was read from
+     * @return the quantity with those units, or this one when it has units already or the text is no unit literal
+     */
+    @NotNull
+    XiniQuantity writtenAs(@NotNull final String literal) {
+        if (!this.written.isEmpty()) {
+            return this;
+        }
+        final List<String> units = UnitTable.writtenUnits(literal);
+        return units.isEmpty() ? this : new XiniQuantity(this.type, this.count, units);
     }
 
     /**

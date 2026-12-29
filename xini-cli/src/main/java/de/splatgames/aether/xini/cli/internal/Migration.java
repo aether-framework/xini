@@ -157,6 +157,9 @@ final class Migration {
     /**
      * Migrates the text of an INI file.
      *
+     * <p>A first line that is spelled like a marker but gives no version, such as {@code #xini rocks}, is a comment at
+     * INI level. It gets a blank behind its {@code #}, because behind the new marker it would be a misplaced one.
+     *
      * @param text         the decoded text, without byte-order mark
      * @param profile      the profile the INI file was written for
      * @param cancellation the cooperative cancellation signal
@@ -171,12 +174,17 @@ final class Migration {
         Objects.requireNonNull(text, "text");
         Objects.requireNonNull(profile, "profile");
         Objects.requireNonNull(cancellation, "cancellation");
-        final SourceText source = SourceText.of(NAME, text);
-        if (XiniLanguage.detectLevel(source, XiniLevel.INI, null).marker() != LevelDetection.MarkerState.NONE) {
+        // without a name only the marker can select XINI level
+        final LevelDetection claim = XiniLanguage.detectLevel(SourceText.of(NAME, text), null, null);
+        if (claim.level() == XiniLevel.XINI) {
             return new Refused(XiniCliCodes.ALREADY_XINI, List.of(), "");
         }
+        final String input = claim.marker() == LevelDetection.MarkerState.NONE
+                ? text
+                : text.substring(0, claim.markerStart() + 1) + ' ' + text.substring(claim.markerStart() + 1);
+        final SourceText source = SourceText.of(NAME, input);
         final XiniLoadResult ini = Xini.loader().level(XiniLevel.INI).profile(profile).scripts(ScriptMode.DENY)
-                .tryLoad(XiniSource.text(NAME, text));
+                .tryLoad(XiniSource.text(NAME, input));
         if (ini.hasErrors()) {
             return new Refused(XiniCliCodes.NOT_INI, ini.diagnostics(), "");
         }

@@ -131,6 +131,30 @@ public final class MarkerScan {
     }
 
     /**
+     * Tells whether a marker gives a version at all, well-formed or not.
+     *
+     * <p>A line that has a digit as the first thing behind {@code #xini} and its blanks is meant as a marker, so a
+     * mistake in it is an error rather than a comment.
+     *
+     * @param text decoded source text
+     * @param marker a marker that {@link #find} returned for the text
+     * @return {@code true} when blanks and then an ASCII digit follow the word of the marker
+     * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
+     */
+    @Contract(pure = true)
+    public static boolean claimsVersion(@NotNull final CharSequence text, @NotNull final Marker marker) {
+        Objects.requireNonNull(text, "text");
+        Objects.requireNonNull(marker, "marker");
+        final int suffix = marker.start() + 5;
+        int cursor = suffix;
+        while (cursor < marker.end() && isBlank(text.charAt(cursor))) {
+            cursor++;
+        }
+        return cursor > suffix && cursor < marker.end() && text.charAt(cursor) >= '0' && text.charAt(cursor) <= '9';
+    }
+
+    /**
      * Returns the only offset at which a marker may begin.
      *
      * <p>The result is zero, one after a skipped U+FEFF, the beginning of line two after a terminated {@code #!} line,

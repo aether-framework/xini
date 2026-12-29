@@ -125,7 +125,7 @@ unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
 unit Frames: long { fr = 1 }
 unit Px: u16 { px = 1 }
 [a]
-r = ${ let a: Ticks = 40t; let z: size = 1KB; a + z }
+r = ${ let a: Ticks = 40t; let z: size = 1kB; a + z }
 ---
 error XINI2302 7:47
 ===
@@ -138,7 +138,7 @@ unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
 unit Frames: long { fr = 1 }
 unit Px: u16 { px = 1 }
 [a]
-r = ${ let d: duration = 2s; let z: size = 1KB; d + z }
+r = ${ let d: duration = 2s; let z: size = 1kB; d + z }
 ---
 error XINI2302 7:49
 ===
@@ -151,7 +151,7 @@ unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
 unit Frames: long { fr = 1 }
 unit Px: u16 { px = 1 }
 [a]
-r = ${ let d: duration = 2s; let z: size = 1KB; z < d }
+r = ${ let d: duration = 2s; let z: size = 1kB; z < d }
 ---
 error XINI2302 7:49
 ===
@@ -866,7 +866,7 @@ unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
 unit Frames: long { fr = 1 }
 unit Px: u16 { px = 1 }
 [a]
-r = ${ let z: size = 1KB; let n: int = 2; z / n }
+r = ${ let z: size = 1kB; let n: int = 2; z / n }
 ---
 error XINI2302 7:43
 ===
@@ -983,7 +983,7 @@ unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
 unit Frames: long { fr = 1 }
 unit Px: u16 { px = 1 }
 [a]
-r = ${ let z: size = 1KB; z & z }
+r = ${ let z: size = 1kB; z & z }
 ---
 error XINI2307 7:27
 ===
@@ -996,7 +996,7 @@ unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
 unit Frames: long { fr = 1 }
 unit Px: u16 { px = 1 }
 [a]
-r = ${ let z: size = 1KB; z +% z }
+r = ${ let z: size = 1kB; z +% z }
 ---
 error XINI2307 7:27
 ===
@@ -1009,7 +1009,7 @@ unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
 unit Frames: long { fr = 1 }
 unit Px: u16 { px = 1 }
 [a]
-r = ${ let z: size = 1KB; z -% z }
+r = ${ let z: size = 1kB; z -% z }
 ---
 error XINI2307 7:27
 ===
@@ -1022,7 +1022,7 @@ unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
 unit Frames: long { fr = 1 }
 unit Px: u16 { px = 1 }
 [a]
-r = ${ let z: size = 1KB; let n: long = 2; z *% n }
+r = ${ let z: size = 1kB; let n: long = 2; z *% n }
 ---
 error XINI2307 7:44
 ===
@@ -1035,7 +1035,7 @@ unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
 unit Frames: long { fr = 1 }
 unit Px: u16 { px = 1 }
 [a]
-r = ${ let z: size = 1KB; -z }
+r = ${ let z: size = 1kB; -z }
 ---
 error XINI2314 7:27
 ===
@@ -1087,7 +1087,7 @@ unit Ticks: long { t = 1, sec = 20t, minute = 60sec }
 unit Frames: long { fr = 1 }
 unit Px: u16 { px = 1 }
 [a]
-r = ${ let s: size = -1KB; s }
+r = ${ let s: size = -1kB; s }
 ---
 error XINI2303 7:22
 ===

@@ -37,7 +37,9 @@ import java.util.Objects;
  * {@code CheckType} may still be initialising.
  *
  * @param declaration where the built-in is declared
- * @param minor minor version of the language that introduced it
+ * @param minor minor version of the language that introduced it. For XINI 1 it equals the number that
+ *     {@code LibraryTexts} orders versions by, which tools compare it with; a table that holds a later major version
+ *     must hold that number instead
  * @param kind what is declared
  * @param text the declaration; for a function, method or constant a row of {@code SignatureParser}
  * @author Erik Pförtner
@@ -107,7 +109,7 @@ record BuiltinRow(@NotNull BuiltinDeclaration declaration, int minor, @NotNull K
         final boolean complete = switch (kind) {
             case ALIAS -> text.contains(" = ");
             case VARIANT, QUANTITY -> text.indexOf('.') > 0;
-            case FUNCTION, METHOD, CONSTANT, TYPE, ENUM, CAPABILITY -> true;
+            case FUNCTION, METHOD, CONSTANT, TYPE, ENUM, NON_EXHAUSTIVE_ENUM, CAPABILITY -> true;
         };
         if (!complete) {
             throw new IllegalArgumentException("the declaration is not complete");
@@ -170,7 +172,7 @@ record BuiltinRow(@NotNull BuiltinDeclaration declaration, int minor, @NotNull K
     @NotNull
     String name() {
         return switch (this.kind) {
-            case TYPE, ENUM -> this.text;
+            case TYPE, ENUM, NON_EXHAUSTIVE_ENUM -> this.text;
             case ALIAS -> this.text.substring(0, this.text.indexOf(" = "));
             case VARIANT, QUANTITY -> this.text.substring(this.text.indexOf('.') + 1);
             case FUNCTION, METHOD, CONSTANT, CAPABILITY ->
@@ -209,6 +211,11 @@ record BuiltinRow(@NotNull BuiltinDeclaration declaration, int minor, @NotNull K
          * An enum.
          */
         ENUM("enum"),
+        /**
+         * An enum that later versions extend, which its declaration marks {@code #[non_exhaustive]}: outside the
+         * library a {@code match} over it needs an arm that takes every variant.
+         */
+        NON_EXHAUSTIVE_ENUM("non_exhaustive_enum"),
         /**
          * A variant of an enum.
          */

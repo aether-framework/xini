@@ -44,6 +44,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import java.util.ArrayList;
@@ -95,7 +96,7 @@ class LibraryDeclarationsTest {
     /**
      * Attributes that the library knows.
      */
-    private static final Set<String> ATTRIBUTES = Set.of("intrinsic", "stable");
+    private static final Set<String> ATTRIBUTES = Set.of("intrinsic", "non_exhaustive", "stable");
 
     /**
      * Attribute in a line of code, outer or inner, with its name.
@@ -105,7 +106,8 @@ class LibraryDeclarationsTest {
     /**
      * Stage mark of a whole module.
      */
-    private static final Pattern MODULE_STABLE = Pattern.compile("#!\\[stable\\(version = \"1\\.[0-9]+\"\\)]");
+    private static final Pattern MODULE_STABLE =
+            Pattern.compile("#!\\[stable\\(version = \"[1-9][0-9]{0,3}\\.(0|[1-9][0-9]{0,3})\"\\)]");
 
     /**
      * Modules whose declarations have their bodies in Java.
@@ -410,7 +412,7 @@ class LibraryDeclarationsTest {
                         marks++;
                         if (!MODULE_STABLE.matcher(line).matches()) {
                             findings.add(part.resource().canonical(), number,
-                                    "the stage mark of the module is `#![stable(version = \"1.N\")]`");
+                                    "the stage mark of the module is `#![stable(version = \"major.minor\")]`");
                         } else if (part != own.getFirst()) {
                             findings.add(part.resource().canonical(), number,
                                     "the stage mark of " + module + " belongs to its first part");
@@ -1066,9 +1068,22 @@ class LibraryDeclarationsTest {
                     "xini:clock: module clock has 2 stage marks and needs one");
             assertThat(stability(List.of(new LibraryPart(first.resource(), "clock",
                     head + "#![stable(version = 1.0)]\n")))).containsExactly(
-                    "xini:clock:3: the stage mark of the module is `#![stable(version = \"1.N\")]`");
+                    "xini:clock:3: the stage mark of the module is `#![stable(version = \"major.minor\")]`");
             assertThat(stability(List.of(new LibraryPart(first.resource(), "clock",
                     head + "#![stable]\n")))).hasSize(1);
+        }
+
+        @ParameterizedTest
+        @DisplayName("accepts a later major version in the stage mark and on a declaration")
+        @ValueSource(strings = {"2.0", "1.12", "3.4"})
+        void acceptsLaterVersions(@NotNull final String version) {
+            final LibraryPart part = new LibraryPart(ResourceId.parse("xini:clock"), "clock",
+                    "#xini 1.1\n#module xini.clock\n#![stable(version = \"" + version + "\")]\n//! Header.\n\n"
+                            + "script {\n/// F.\n#[stable(version = \"" + version + "\")] #[intrinsic]\n"
+                            + "pub fn f();\n}\n");
+
+            assertThat(stability(List.of(part))).isEmpty();
+            assertThat(LibraryDeclarations.read(List.of(part))).isNotEmpty();
         }
 
         @ParameterizedTest

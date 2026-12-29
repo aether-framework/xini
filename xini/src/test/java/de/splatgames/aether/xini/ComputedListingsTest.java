@@ -156,7 +156,7 @@ class ComputedListingsTest {
                 "#xini 1\n#scripts text\nsecret pw: string = \"hunter2\"\nd = ${ self.pw == \"hunter2\" }\n");
         final XiniExport source = XiniExport.flatXini().withComputed(XiniExport.Computed.SOURCE);
         assertAll(
-                () -> assertThat(config.snapshot().export(source)).contains("d = \"***\"").doesNotContain("hunter2"),
+                () -> assertThat(config.snapshot().export(source)).contains("d = <redacted>").doesNotContain("hunter2"),
                 () -> assertThat(config.snapshot().export(source.withSecrets(XiniExport.Secrets.OMIT)))
                         .doesNotContain("d = ").doesNotContain("hunter2"),
                 () -> assertThat(config.snapshot().export(source.withSecrets(XiniExport.Secrets.REVEAL)))

@@ -197,7 +197,19 @@ public enum XiniIncludeCodes implements CodeDeclaration {
      */
     ALWAYS_LOADED_INCLUDE(CodeSpec.of("XINI1422", Severity.WARNING, "include of a module that is always loaded",
             "{module} is always loaded; the include does nothing"),
-            new LintInfo("prelude-include", LintLevel.WARN, null));
+            new LintInfo("prelude-include", LintLevel.WARN, null)),
+
+    /**
+     * Reports a relative include whose file could come from more than one member of the loader.
+     *
+     * <p>Text without a place of its own takes its includes from the one include member of the loader; with several
+     * members the include names no single file. Two members that hand out the same file identity cannot both supply
+     * it to one load.
+     *
+     * @since 0.2.0
+     */
+    INCLUDE_AMBIGUOUS(CodeSpec.of("XINI1423", Severity.ERROR, "include that more than one member could answer",
+            "include path {path} could come from more than one place: {reason}"));
 
     /**
      * Immutable declaration metadata.

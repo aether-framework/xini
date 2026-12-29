@@ -53,11 +53,17 @@ import java.util.Objects;
  * prints the locations as unknown sources, and the spans of such diagnostics point at the start of their unit. The
  * real sources of a secret-bearing load never leave the facade.
  *
+ * <p>The spans of a masked load are offsets into that masked copy, in which each secret value is the placeholder
+ * {@code ***} followed by one empty line for each line it spans; they are not offsets into the file. Line numbers
+ * resolved through the masked copy are those of the file, columns are those of the file up to the first secret of a
+ * line, and a span that touches a secret is empty at the start of its value. {@link #diagnostics(List)} returns the
+ * same spans as {@link #render(List, DiagnosticRenderer)} renders.
+ *
  * <h2>Contract</h2>
  * Only diagnostics that XINI created in this process are accepted. A diagnostic of another implementation, or one
  * that was serialised and read back, has no framework diagnostic behind it; either is a programming error and ends
- * the call with {@link IllegalArgumentException} before anything else happens. Both methods keep the order of the
- * list and accept an empty list.
+ * the call with {@link IllegalArgumentException} before anything else happens. Every method keeps the order of the
+ * list and accepts an empty list.
  *
  * <h2>Thread safety</h2>
  * Stateless and thread-safe. {@link #render(List, DiagnosticRenderer)} calls the renderer on the calling thread;
@@ -80,8 +86,9 @@ public final class XiniHost {
      * Returns the framework diagnostics behind the diagnostics of a result, an exception or a snapshot.
      *
      * @param diagnostics facade diagnostics created by XINI in this process
-     * @return the shown framework diagnostics in the same order, those of a report without source lines with every
-     *         place at the start of its unit; empty for an empty list
+     * @return the shown framework diagnostics in the same order, with the spans of a masked load in the coordinates of
+     *         its masked sources and those of a report without source lines with every place at the start of its unit;
+     *         empty for an empty list
      * @throws NullPointerException if {@code diagnostics} or an element is {@code null}
      * @throws IllegalArgumentException if an element did not come from XINI or was deserialised
      */
@@ -92,7 +99,7 @@ public final class XiniHost {
         final List<Diagnostic> result = new ArrayList<>(shown.size());
         for (final ShownDiagnostic diagnostic : shown) {
             // without sources an offset resolves to nothing and only tells how much text stands in front of it
-            result.add(diagnostic.hostSources() == null ? withoutOffsets(diagnostic.shown()) : diagnostic.shown());
+            result.add(diagnostic.hostSources() == null ? withoutOffsets(diagnostic.shown()) : diagnostic.hostShown());
         }
         return DiagnosticList.of(result);
     }
@@ -123,8 +130,8 @@ public final class XiniHost {
         for (int index = 0; index < shown.size(); index++) {
             final ShownDiagnostic diagnostic = shown.get(index);
             final SourceMap sources = diagnostic.hostSources();
-            final Diagnostic complete = note == null || index < shown.size() - 1 ? diagnostic.shown()
-                    : diagnostic.shown().withNote(Note.note(note));
+            final Diagnostic complete = note == null || index < shown.size() - 1 ? diagnostic.hostShown()
+                    : diagnostic.hostShown().withNote(Note.note(note));
             // without sources an offset resolves to nothing and only tells how much text stands in front of it
             final Diagnostic rendered = sources == null ? withoutOffsets(complete) : complete;
             result.append(renderer.renderToString(DiagnosticList.of(List.of(rendered)),
@@ -167,19 +174,22 @@ public final class XiniHost {
     }
 
     /**
-     * Returns the note about shortened messages of a report with these diagnostics.
+     * Returns the note that a report of these diagnostics ends with, for a host that renders them in its own form.
      *
-     * <p>A load that may contain a secret shows shortened messages, and each report of it says so once.
-     * {@link #render} puts the note on the last diagnostic.
+     * <p>A load whose files may contain a {@code secret} value shows its messages shortened, and a report of such
+     * diagnostics says so once, in a closing note. {@link #render(List, DiagnosticRenderer)} attaches this note to the
+     * last diagnostic; a host that prints the diagnostics of {@link #diagnostics(List)} itself prints the note once
+     * after them, or on the diagnostic it shows last. The text is English prose meant for a reader; its wording is not
+     * part of the contract and a program must not parse it.
      *
      * @param diagnostics facade diagnostics created by XINI in this process
-     * @return the text of the note, or {@code null} when no message is shortened
+     * @return the text of the note, or {@code null} when no message of the list is shortened, which includes an empty
+     *         list
      * @throws NullPointerException if {@code diagnostics} or an element is {@code null}
      * @throws IllegalArgumentException if an element did not come from XINI or was deserialised
      * @since 0.2.0
      */
     @Nullable
-    @ApiStatus.Internal
     @Contract(pure = true)
     public static String closingNote(@NotNull final List<XiniDiagnostic> diagnostics) {
         for (final ShownDiagnostic diagnostic : shown(diagnostics)) {

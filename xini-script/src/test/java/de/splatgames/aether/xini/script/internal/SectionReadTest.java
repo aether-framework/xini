@@ -120,14 +120,15 @@ class SectionReadTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @DisplayName("a match on a `Value` names every variant or has an arm for the rest")
+    @DisplayName("a match on a `Value` has an arm for the rest, as later versions add variants")
     @CsvSource(delimiter = '~', quoteCharacter = '^', textBlock = """
             Value::Int(_) => 1, _ => 2 ~ int
             Value::Int(_) => 1 \
             ~ XINI2401 this `match` has no arm for `Value::Bool(_)`, `Value::UInt(_)`, `Value::Float(_)` and more
             Value::Bool(_) => 1, Value::Int(_) => 2, Value::UInt(_) => 3, Value::Float(_) => 4, Value::Char(_) => 5, \
             Value::Text(_) => 6, Value::Duration(_) => 7, Value::Size(_) => 8, Value::List(_) => 9, \
-            Value::Map(_) => 10, Value::Other(_) => 11 ~ int
+            Value::Map(_) => 10, Value::Other(_) => 11 \
+            ~ XINI2409 this `match` has no arm for the variants that later versions add to `Value`; add an arm for `_`
             Value::Bool(true) => 1, Value::Bool(false) => 2, _ => 3 ~ int
             Value::Gone(_) => 1, _ => 2 ~ XINI2209
             Value::Int => 1, _ => 2 ~ XINI2208

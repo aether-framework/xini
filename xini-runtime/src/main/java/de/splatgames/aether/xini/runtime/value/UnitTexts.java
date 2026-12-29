@@ -27,9 +27,10 @@ import java.util.List;
 /**
  * Writes durations, sizes and quantities from the {@code long} that carries them.
  *
- * <p>The text is the one the model value has: one amount of the largest unit that divides the count exactly, and zero
- * in the base unit. Script code is charged by the length of a text, which can be two characters, so nothing but the
- * text itself is allocated. The model builds the same text from a table of its own, which it does not publish.
+ * <p>The text is the one a model value made from a count has: one amount of the largest unit that divides the count
+ * exactly, and zero in the base unit. Script code is charged by the length of a text, which can be two characters, so
+ * nothing but the text itself is allocated. The model builds the same text from a table of its own, which it does not
+ * publish.
  *
  * <p>The arithmetic is unsigned on the magnitude of the count. That covers the smallest {@code long}, whose magnitude
  * has no signed form, and the counts and factors of an unsigned 64-bit quantity.
@@ -57,7 +58,7 @@ final class UnitTexts {
      */
     @NotNull
     private static final String[] SIZE_NAMES = {
-        "PiB", "PB", "TiB", "TB", "GiB", "GB", "MiB", "MB", "KiB", "KB", "B"};
+        "PiB", "PB", "TiB", "TB", "GiB", "GB", "MiB", "MB", "KiB", "kB", "KB", "B"};
 
     /**
      * Bytes of each size unit.
@@ -65,7 +66,7 @@ final class UnitTexts {
     @NotNull
     private static final long[] SIZE_FACTORS = {
         1_125_899_906_842_624L, 1_000_000_000_000_000L, 1_099_511_627_776L, 1_000_000_000_000L, 1_073_741_824L,
-        1_000_000_000L, 1_048_576L, 1_000_000L, 1_024L, 1_000L, 1L};
+        1_000_000_000L, 1_048_576L, 1_000_000L, 1_024L, 1_000L, 1_000L, 1L};
 
     /**
      * Prevents construction of the helper.

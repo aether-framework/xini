@@ -134,6 +134,18 @@ class LiteralRespellerTest {
     }
 
     /**
+     * Never keeps a bare old style for the string that spells the placeholder of a redacted export.
+     */
+    @Test
+    void redactedSpellingIsNeverBare() {
+        assertAll(
+                () -> assertThat(LiteralRespeller.respell("foo", XiniValue.of("<redacted>"), XiniLanguage.xini())
+                        .text()).isEqualTo("\"<redacted>\""),
+                () -> assertThat(LiteralRespeller.respell("foo", XiniValue.of("<redacted>"), XiniLanguage.ini()))
+                        .isEqualTo(new Spelling(SpellingStyle.KEPT, "<redacted>")));
+    }
+
+    /**
      * Respells decimal elements inside XINI composites through their exact decimal magnitude.
      */
     @Test
@@ -215,6 +227,30 @@ class LiteralRespellerTest {
                         XiniLanguage.xini()).text()).isEqualTo("48h"),
                 () -> assertThat(LiteralRespeller.respell("1_024KiB", XiniValue.ofSize(4_096_000),
                         XiniLanguage.xini()).text()).isEqualTo("4_000KiB"));
+    }
+
+    /**
+     * Writes a value in the unit it carries when the unit of the old literal does not fit, also in a list.
+     */
+    @Test
+    void theUnitOfTheValueIsWritten() {
+        final XiniType mass = XiniType.quantity("Mass", XiniType.LONG, List.of(XiniUnit.of("ug", 1),
+                XiniUnit.of("g", 1_000_000), XiniUnit.of("kg", 1_000_000_000),
+                XiniUnit.of("lb", 453_592_370)));
+        final XiniValue grams = XiniValue.of(XiniQuantity.of(mass, 3_000, "g"));
+        final XiniType list = XiniType.listOf(mass);
+        final XiniValue two = new XiniValue.ListValue(List.of(XiniValue.of(XiniQuantity.of(mass, 2, "kg")), grams),
+                list, null);
+
+        assertAll(
+                () -> assertThat(LiteralRespeller.respell("2lb", grams, XiniLanguage.xini(), mass, TypeResolver.NONE,
+                        Cancellation.NONE).text()).isEqualTo("3000g"),
+                () -> assertThat(LiteralRespeller.respell(null, grams, XiniLanguage.xini(), mass, TypeResolver.NONE,
+                        Cancellation.NONE).text()).isEqualTo("3000g"),
+                () -> assertThat(LiteralRespeller.respell("[1kg]", two, XiniLanguage.xini(), list, TypeResolver.NONE,
+                        Cancellation.NONE).text()).isEqualTo("[2kg, 3000g]"),
+                () -> assertThat(LiteralRespeller.respell(null, two, XiniLanguage.xini(), list, TypeResolver.NONE,
+                        Cancellation.NONE).text()).isEqualTo("[2kg, 3000g]"));
     }
 
     /**

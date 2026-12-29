@@ -147,6 +147,11 @@
                 release and fails on a binary or source incompatible change. Experimental and internal API is left
                 out, and so is <code>xini-lsp</code>.
             </def>
+            <def title="Formatter layout" id="format-layout">
+                The layout that <code>xini format</code>, <code>XiniFormatter</code> and the format command of the
+                language server write is not stable before XINI 1.0: any 0.x release may change it. Pin the XINI
+                version that runs <code>format --check</code> in your build. The layout becomes stable with 1.0.
+            </def>
         </deflist>
         <p>The following table names the stable enums by what an upgrade does to their constants.</p>
         <table style="header-row">
@@ -253,6 +258,12 @@
                     <code>#xini 1.1</code> on, <code>static</code>, <code>priv</code> and <code>crate</code> are
                     <a href="syntax-diagnostics.topic" anchor="XINI2106"><code>XINI2106</code></a> instead</td>
                 <td><a href="syntax-diagnostics.topic" anchor="XINI2105"><code>XINI2105</code></a></td>
+            </tr>
+            <tr id="reserved-redacted">
+                <td>Placeholder of a redacted value</td>
+                <td>The bare value <code>&lt;redacted&gt;</code>, which an export writes in place of a secret value;
+                    the quoted <code>"&lt;redacted&gt;"</code> is text</td>
+                <td><a href="value-and-type-diagnostics.topic" anchor="XINI1033"><code>XINI1033</code></a></td>
             </tr>
             <tr id="reserved-sections">
                 <td>Section forms</td>

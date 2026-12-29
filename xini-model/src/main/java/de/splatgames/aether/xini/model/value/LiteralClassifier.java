@@ -76,6 +76,17 @@ import java.util.Objects;
 public final class LiteralClassifier {
 
     /**
+     * The bare spelling that an export writes in place of a redacted value.
+     *
+     * <p>A XINI file never loads it: the loader refuses the bare value with {@code XINI1033} under every type and
+     * without one. A quoted {@code "<redacted>"} and a value read at INI level are ordinary text.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    public static final String REDACTED = "<redacted>";
+
+    /**
      * Prevents construction of the stateless classifier.
      */
     private LiteralClassifier() {
@@ -263,7 +274,7 @@ public final class LiteralClassifier {
             case XiniValue.Real item -> printReal(item);
             case XiniValue.DurationValue item -> UnitLiterals.DURATION.print(durationNanos(item.value()));
             case XiniValue.PeriodValue item -> new XiniValue.PeriodValue(item.value(), null).text();
-            case XiniValue.Size item -> UnitLiterals.SIZE.print(item.bytes());
+            case XiniValue.Size item -> UnitLiterals.SIZE.printLike(item.bytes(), item.sourceText());
             case XiniValue.Temporal item -> new XiniValue.Temporal(item.value(), item.type(), null).text();
             case XiniValue.Decimal decimal -> null;
             case XiniValue.Text text -> null;
@@ -325,7 +336,18 @@ public final class LiteralClassifier {
         final XiniValue value = form == LiteralStyle.Form.DURATION
                 ? new XiniValue.DurationValue(Duration.ofNanos(count.longValueExact()), text)
                 : new XiniValue.Size(count, text);
-        return new ClassifiedLiteral(text, value, style, List.of());
+        return new ClassifiedLiteral(text, value, style, decimalKilobyte(shape)
+                ? List.of(new LiteralFinding(LiteralFinding.Kind.DECIMAL_KILOBYTE, null, null)) : List.of());
+    }
+
+    /**
+     * Returns whether a size is written in {@code KB}, the unit that is 1000 bytes but is often read as 1024.
+     *
+     * @param shape split shape of a size literal
+     * @return whether the unit is {@code KB}
+     */
+    private static boolean decimalKilobyte(@NotNull final UnitLiteralShape shape) {
+        return shape.category() == UnitLiteralShape.Category.SIZE && shape.size() == 1 && "KB".equals(shape.unit(0));
     }
 
     /**

@@ -157,7 +157,8 @@ public final class XiniSaveOptions {
      * Returns a copy that permits or forbids an explicit in-place fallback.
      *
      * <p>The fallback is attempted only when atomic replacement is unsupported. A successful fallback is reported as
-     * {@link SaveResult.Status#WRITTEN_IN_PLACE} and with {@code XINI4039}.
+     * {@link SaveResult.Status#WRITTEN_IN_PLACE} and with {@code XINI4039}. It does not cover a directory in which no
+     * temporary file can be created: there the write is refused, also when the file itself is writable.
      *
      * @param allowed whether in-place rewriting is allowed
      * @return this instance when unchanged, otherwise a new option set

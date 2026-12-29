@@ -66,8 +66,12 @@
         <p>Replace <code>XINI_CLI_JAR</code> as before. Each file becomes a JSON file with the same base name, such as
             <path>app.json</path> for <path>app.xini</path>. The export of that file contains the following JSON.</p>
         <code-block lang="json" src="samples/export-secret-json.json"/>
-        <p>Secret values are written as <code>***</code>. With <code>--secrets omit</code>, secret keys are left out;
-            no option writes their values.</p>
+        <p>Secret values are written as <code>***</code>. With <code>--format xini</code>, a secret key keeps its
+            modifiers and, where the written file can name it, its type, and gets the placeholder <code>&lt;redacted&gt;</code> as its value. A XINI file
+            with the placeholder does not load: it reports
+            <a href="value-and-type-diagnostics.topic" anchor="XINI1033"><code>XINI1033</code></a> until you put the
+            real value in its place. With <code>--secrets omit</code>, secret keys are left out; no option writes their
+            values.</p>
         <p>A key whose value is a script fails its file with
             <a href="save-and-export-diagnostics.topic" anchor="XINI4100"><code>XINI4100</code></a>. Add
             <code>--omit-computed</code> or <code>--computed omit</code> to leave such keys out. The command line runs

@@ -114,6 +114,10 @@ final class GraphReports {
                     .help("write `#include?` when the file may be absent");
             case DENIED -> Diagnostic.builder(XiniIncludeCodes.INCLUDE_OUTSIDE_ROOTS,
                     XiniIncludeCodes.INCLUDE_OUTSIDE_ROOTS.message(path));
+            case AMBIGUOUS -> Diagnostic.builder(XiniIncludeCodes.INCLUDE_AMBIGUOUS,
+                    XiniIncludeCodes.INCLUDE_AMBIGUOUS.message(path, Arg.text("reason",
+                            edge.detail() == null ? "several members answer it" : edge.detail())))
+                    .help("load the root from the member it belongs to: a file, a resource or a memory root");
             case UNREADABLE -> Diagnostic.builder(XiniIncludeCodes.FILE_UNREADABLE,
                     XiniIncludeCodes.FILE_UNREADABLE.message(path, Arg.text("reason",
                             edge.detail() == null ? "the resource could not be read" : edge.detail())));

@@ -104,7 +104,7 @@ final class QuantityTypesQueryTest {
     }
 
     @ParameterizedTest(name = "unit name {0} is reserved")
-    @ValueSource(strings = {"h", "min", "s", "ms", "us", "ns", "B", "KB", "MB", "GB", "TB", "PB", "KiB",
+    @ValueSource(strings = {"h", "min", "s", "ms", "us", "ns", "B", "kB", "KB", "MB", "GB", "TB", "PB", "KiB",
             "MiB", "GiB", "TiB", "PiB", "L", "l", "F", "f", "D", "d", "e", "E"})
     @DisplayName("every built-in unit, suffix and exponent letter is reserved")
     void rejectsEveryReservedUnitName(@NotNull final String unit) {

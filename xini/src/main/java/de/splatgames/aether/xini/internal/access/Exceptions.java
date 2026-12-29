@@ -16,12 +16,13 @@
 
 package de.splatgames.aether.xini.internal.access;
 
+import de.splatgames.aether.nodes.control.CancelledException;
 import de.splatgames.aether.xini.edit.XiniSaveResult;
 import de.splatgames.aether.xini.exception.XiniBindException;
+import de.splatgames.aether.xini.exception.XiniCancelledException;
 import de.splatgames.aether.xini.exception.XiniCheckFailedException;
 import de.splatgames.aether.xini.exception.XiniException;
 import de.splatgames.aether.xini.exception.XiniExportException;
-import de.splatgames.aether.xini.exception.XiniInternalException;
 import de.splatgames.aether.xini.exception.XiniLoadException;
 import de.splatgames.aether.xini.exception.XiniMissingKeyException;
 import de.splatgames.aether.xini.exception.XiniReadOnlyException;
@@ -31,6 +32,7 @@ import de.splatgames.aether.xini.exception.XiniScriptDeniedException;
 import de.splatgames.aether.xini.exception.XiniScriptFailedException;
 import de.splatgames.aether.xini.exception.XiniTypeException;
 import de.splatgames.aether.xini.exception.XiniWriteException;
+import de.splatgames.aether.xini.internal.failure.AccessFailures;
 import de.splatgames.aether.xini.internal.failure.Failure;
 import de.splatgames.aether.xini.internal.render.RenderPlan;
 import de.splatgames.aether.xini.model.XiniFile;
@@ -43,6 +45,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.lang.invoke.MethodHandles;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Gives the implementation access to the exceptions whose creation the public API does not show.
@@ -114,6 +117,21 @@ public final class Exceptions {
     }
 
     /**
+     * Translates the framework's cancellation signal into the facade's exception.
+     *
+     * <p>The facade names no Aether Nodes type for cancellation, so every public operation that can be cancelled
+     * passes the signal through here. The signal becomes the cause; the interrupt status is left as it is.
+     *
+     * @param cause the signal that ended the operation
+     * @return the new exception, to be thrown by the caller
+     * @throws NullPointerException if {@code cause} is {@code null}
+     */
+    @NotNull
+    public static XiniCancelledException cancelled(@NotNull final CancelledException cause) {
+        return calls().cancelled(AccessFailures.cancelled(), Objects.requireNonNull(cause, "cause"));
+    }
+
+    /**
      * Stores one refusal by checks.
      *
      * @param failure complete safe failure headed by {@code XINI4010}
@@ -157,7 +175,7 @@ public final class Exceptions {
      * @return the new exception
      */
     @NotNull
-    public static XiniInternalException internal(@NotNull final Failure failure) {
+    public static XiniException internal(@NotNull final Failure failure) {
         return calls().internal(failure);
     }
 
@@ -322,6 +340,27 @@ public final class Exceptions {
     }
 
     /**
+     * Reports whether retained blocks of an exception use the human renderer's separator.
+     *
+     * @param source exception to ask
+     * @return whether stored blocks use blank-line separators
+     */
+    public static boolean humanBlocks(@NotNull final XiniException source) {
+        return calls().humanBlocks(source);
+    }
+
+    /**
+     * Creates a distinct exception with the same immutable failure state.
+     *
+     * @param source exception to copy
+     * @return a new load exception
+     */
+    @NotNull
+    public static XiniLoadException copy(@NotNull final XiniLoadException source) {
+        return calls().copy(source);
+    }
+
+    /**
      * Members that the public package keeps to itself.
      *
      * @author Erik Pförtner
@@ -338,6 +377,16 @@ public final class Exceptions {
          */
         @NotNull
         XiniBindException bind(@NotNull final Failure failure, @Nullable final Class<?> target);
+
+        /**
+         * Creates the exception of a cancelled operation.
+         *
+         * @param failure complete safe failure headed by {@code XINI5014}
+         * @param cause the signal that ended the operation
+         * @return the new exception
+         */
+        @NotNull
+        XiniCancelledException cancelled(@NotNull final Failure failure, @NotNull final Throwable cause);
 
         /**
          * Stores one refusal by checks.
@@ -377,7 +426,7 @@ public final class Exceptions {
          * @return the new exception
          */
         @NotNull
-        XiniInternalException internal(@NotNull final Failure failure);
+        XiniException internal(@NotNull final Failure failure);
 
         /**
          * Creates one load exception from a safe failure.
@@ -515,5 +564,22 @@ public final class Exceptions {
         XiniWriteException write(@NotNull final Failure failure,
                 @NotNull final XiniPath path,
                 @Nullable final XiniWritability reason);
+
+        /**
+         * Reports whether retained blocks of an exception use the human renderer's separator.
+         *
+         * @param source exception to ask
+         * @return whether stored blocks use blank-line separators
+         */
+        boolean humanBlocks(@NotNull final XiniException source);
+
+        /**
+         * Creates a distinct exception with the same immutable failure state.
+         *
+         * @param source exception to copy
+         * @return a new load exception
+         */
+        @NotNull
+        XiniLoadException copy(@NotNull final XiniLoadException source);
     }
 }

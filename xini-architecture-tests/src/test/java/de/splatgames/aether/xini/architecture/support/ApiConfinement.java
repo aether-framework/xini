@@ -50,7 +50,8 @@ public final class ApiConfinement {
     }
 
     /**
-     * Adds one finding per forbidden reference or simple platform type name.
+     * Adds one finding per forbidden reference or simple platform type name. {@code java.io.Serial} is an annotation
+     * that reaches no file, so it is never a forbidden reference.
      *
      * @param source parsed source to inspect
      * @param packages forbidden package prefixes
@@ -68,6 +69,9 @@ public final class ApiConfinement {
         Objects.requireNonNull(subject, "subject");
         Objects.requireNonNull(findings, "findings");
         for (final Reference reference : References.collect(source)) {
+            if (reference.qualifiedName().equals("java.io.Serial")) {
+                continue;
+            }
             for (final String forbidden : packages) {
                 if (JavaNames.isWithin(reference.packageName(), forbidden)) {
                     findings.add(source, reference.tree(), subject + " may not reference " + reference.packageName());

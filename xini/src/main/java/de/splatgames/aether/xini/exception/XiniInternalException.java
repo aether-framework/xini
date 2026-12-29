@@ -31,8 +31,11 @@ import java.io.Serial;
  *
  * @author Erik Pförtner
  * @since 0.1.0
+ * @deprecated internal to XINI and not meant for applications; catch {@link XiniException} and read its code
+ *     instead. The class will be removed in 1.0, and the condition stays a {@link XiniException} with {@code XINI5011}
  */
 @ApiStatus.Internal
+@Deprecated(since = "0.2.0", forRemoval = true)
 public final class XiniInternalException extends XiniException {
 
     /**

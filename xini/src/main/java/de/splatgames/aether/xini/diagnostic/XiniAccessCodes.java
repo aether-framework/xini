@@ -122,7 +122,14 @@ public enum XiniAccessCodes implements CodeDeclaration {
      * @since 0.2.0
      */
     SIGNATURE_CHANGED(CodeSpec.of("XINI5013", Severity.ERROR, "function whose signature changed since the handle",
-            "the signature of {path} changed since the handle was made: {old} is now {new}"));
+            "the signature of {path} changed since the handle was made: {old} is now {new}")),
+
+    /**
+     * Reports a load, reload or save that ended because the host cancelled it or the thread was interrupted.
+     *
+     * @since 0.2.0
+     */
+    CANCELLED(CodeSpec.of("XINI5014", Severity.ERROR, "operation that was cancelled", "the operation was cancelled"));
 
     /**
      * Immutable declaration metadata.

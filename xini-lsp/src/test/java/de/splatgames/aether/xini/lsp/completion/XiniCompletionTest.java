@@ -161,6 +161,14 @@ final class XiniCompletionTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"#xini <|>", "#xini 1.<|>\nk = 1\n", "#xini nonsense<|>\n", "#!shebang\n#xini <|>"})
+    @DisplayName("the versions are offered in an .ini file while its marker does not select XINI level yet")
+    void versionsWhileTheMarkerIsTyped(@NotNull final String text) {
+        assertThat(complete("file:///w/a.ini", text, new MapFileLoader()).items()).extracting(CompletionItem::label)
+                .containsExactly("1", "1.1");
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"#xini <|>", "#xini 1<|>", "#xini 1.<|>\nk = 1\n"})
     @DisplayName("the versions of the language are offered after #xini")
     void versions(@NotNull final String text) {
@@ -364,6 +372,16 @@ final class XiniCompletionTest {
             assertThat(labels(ROOT, head + open + "\n\n" + line + "\n", disk)).as(line).isNotEmpty()
                     .isEqualTo(labels(ROOT, head + "x = 1\n\n" + line + "\n", disk));
         }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\n", "\r\n", "\r"})
+    @DisplayName("an unclosed bracket is measured against its own line whatever ends the lines")
+    void belowIndentedUnclosed(@NotNull final String end) {
+        final String head = "#xini 1\n[server]\n";
+        final String open = (head + "  x = [1, 2\n\n  <|>\n").replace("\n", end);
+        final String closed = (head + "  x = 1\n\n  <|>\n").replace("\n", end);
+        assertThat(labels(open)).isNotEmpty().isEqualTo(labels(closed));
     }
 
     @ParameterizedTest

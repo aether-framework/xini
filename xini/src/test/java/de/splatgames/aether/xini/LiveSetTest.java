@@ -36,6 +36,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
@@ -306,6 +307,55 @@ class LiveSetTest {
                         .isInstanceOf(IllegalArgumentException.class)
                         .hasMessageContaining("[I"),
                 () -> assertThat(config.snapshot().revision()).isEqualTo(revision));
+    }
+
+    @Test
+    @DisplayName("a char is written as a one-character string, never as its code")
+    void charIsWrittenAsAOneCharacterString() {
+        final XiniConfig config = config();
+
+        config.set("server.motd", 'x');
+        config.set("server.added", 'y');
+        config.edit(tx -> tx.set("server.inside", 'z'));
+
+        assertAll(
+                () -> assertThat(config.getString("server.motd")).isEqualTo("x"),
+                () -> assertThat(config.getString("server.added")).isEqualTo("y"),
+                () -> assertThat(config.getString("server.inside")).isEqualTo("z"),
+                () -> assertThatThrownBy(() -> config.set("server.port", 'p'))
+                        .isInstanceOf(XiniTypeException.class)
+                        .extracting(failure -> ((XiniTypeException) failure).code()).isEqualTo("XINI4001"),
+                () -> assertThat(config.getInt("server.port")).isEqualTo(8080));
+    }
+
+    @Test
+    @DisplayName("a lone surrogate is refused and not stored")
+    void loneSurrogateIsRefusedAndNotStored() {
+        final XiniConfig config = config();
+
+        assertAll(
+                () -> assertThat(catchThrowable(() -> config.set("server.motd", '\uD800'))).isNotNull(),
+                () -> assertThat(catchThrowable(() -> config.set("server.added", '\uDC00'))).isNotNull(),
+                () -> assertThat(catchThrowable(() -> config.edit(tx -> tx.set("server.inside", '\uD800'))))
+                        .isNotNull(),
+                () -> assertThat(config.getString("server.motd")).isEqualTo("Welcome"),
+                () -> assertThat(config.has("server.added")).isFalse(),
+                () -> assertThat(config.has("server.inside")).isFalse(),
+                () -> assertThat(config.hasUnsavedChanges()).isFalse());
+    }
+
+    @Test
+    @DisplayName("a secret key takes a char and stays masked, and a cast to int writes the number")
+    void secretKeyTakesACharAndACastWritesTheNumber() {
+        final XiniConfig config = config();
+
+        config.set("server.password", 'z');
+        config.set("server.port", (int) 'a');
+
+        assertAll(
+                () -> assertThat(config.getString("server.password")).isEqualTo("z"),
+                () -> assertThat(config.entry("server.password").toString()).contains("***").doesNotContain("= z"),
+                () -> assertThat(config.getInt("server.port")).isEqualTo(97));
     }
 
     /**

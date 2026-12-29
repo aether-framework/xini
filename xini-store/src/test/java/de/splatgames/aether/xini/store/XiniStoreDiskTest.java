@@ -29,20 +29,32 @@ import de.splatgames.aether.xini.model.load.XiniLoadOptions;
 import de.splatgames.aether.xini.model.load.XiniResolvers;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.value.XiniValue;
+import de.splatgames.aether.xini.store.io.XiniFileStore;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermission;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertAll;
@@ -191,6 +203,119 @@ class XiniStoreDiskTest {
                 () -> assertThat(result.diagnostics()).extracting(diagnostic -> diagnostic.code().id())
                         .containsExactly("XINI4042"),
                 () -> assertThat(Files.readString(file)).isEqualTo("#xini 1\nk = 2\n"));
+    }
+
+    @Test
+    @Timeout(30)
+    @DisplayName("a second save waits for the first, so only one of two plans of one state is written")
+    void serializesSavesOfOneFile() throws Exception {
+        final Path file = Files.writeString(this.temporary.resolve("app.xini"), "#xini 1\nk = 1\n");
+        final SavePlan first = planSet(load(file), XiniValue.of(2));
+        final SavePlan second = planSet(load(file), XiniValue.of(3));
+        final CountDownLatch replacing = new CountDownLatch(1);
+        final CountDownLatch secondDone = new CountDownLatch(1);
+        final XiniStore slow = XiniStore.builder().fileStore(beforeReplace(() -> {
+            replacing.countDown();
+            try {
+                // Times out when the second save is held back, which is what has to happen.
+                secondDone.await(1, TimeUnit.SECONDS);
+            } catch (final InterruptedException interrupted) {
+                throw new IllegalStateException(interrupted);
+            }
+        })).build();
+
+        final ExecutorService threads = Executors.newFixedThreadPool(2);
+        try {
+            final Future<SaveResult> one = threads.submit(() -> slow.save(first, XiniSaveOptions.defaults()));
+            assertThat(replacing.await(10, TimeUnit.SECONDS)).isTrue();
+            final Future<SaveResult> two = threads.submit(() -> {
+                try {
+                    return XiniStore.disk().save(second, XiniSaveOptions.defaults());
+                } finally {
+                    secondDone.countDown();
+                }
+            });
+
+            assertThat(one.get(10, TimeUnit.SECONDS).files().getFirst().status())
+                    .isEqualTo(SaveResult.Status.WRITTEN);
+            assertThat(two.get(10, TimeUnit.SECONDS).files().getFirst().status())
+                    .isEqualTo(SaveResult.Status.CONFLICT);
+            assertThat(Files.readString(file)).isEqualTo("#xini 1\nk = 2\n");
+        } finally {
+            stop(threads);
+        }
+    }
+
+    @Test
+    @Timeout(60)
+    @DisplayName("of sixteen concurrent saves no written change is lost")
+    void losesNoWrittenChange() throws Exception {
+        final int count = 16;
+        final StringBuilder text = new StringBuilder("#xini 1\n");
+        for (int index = 0; index < count; index++) {
+            text.append('k').append(index).append(" = 0\n");
+        }
+        final Path file = Files.writeString(this.temporary.resolve("app.xini"), text);
+        final CyclicBarrier together = new CyclicBarrier(count);
+        final List<Future<SaveResult.Status>> saves = new ArrayList<>();
+        final ExecutorService threads = Executors.newFixedThreadPool(count);
+        try {
+            for (int index = 0; index < count; index++) {
+                final DiskState state = load(file);
+                final ChangeLog log = state.planner()
+                        .planSet(XiniPath.of("k" + index), XiniValue.of(1), ChangeLog.empty())
+                        .applyTo(ChangeLog.empty());
+                final SavePlan plan = XiniStore.disk().plan(state.evaluator(), state.load(), log);
+                saves.add(threads.submit(() -> {
+                    together.await(10, TimeUnit.SECONDS);
+                    return XiniStore.disk().save(plan, XiniSaveOptions.defaults()).files().getFirst().status();
+                }));
+            }
+            final List<String> written = new ArrayList<>();
+            for (int index = 0; index < count; index++) {
+                if (saves.get(index).get(30, TimeUnit.SECONDS) == SaveResult.Status.WRITTEN) {
+                    written.add("k" + index + " = 1");
+                }
+            }
+
+            assertThat(written).hasSize(1);
+            assertThat(Files.readString(file).lines()).containsAll(written);
+        } finally {
+            stop(threads);
+        }
+    }
+
+    /**
+     * Stops the threads of a test without waiting for them without bound.
+     *
+     * @param threads executor of the test
+     * @throws InterruptedException if the wait is interrupted
+     */
+    private static void stop(@NotNull final ExecutorService threads) throws InterruptedException {
+        threads.shutdownNow();
+        assertThat(threads.awaitTermination(30, TimeUnit.SECONDS)).isTrue();
+    }
+
+    /**
+     * Wraps the disk store so that a hook runs before each atomic replacement.
+     *
+     * @param hook hook
+     * @return wrapping store
+     */
+    @NotNull
+    private static XiniFileStore beforeReplace(@NotNull final Runnable hook) {
+        final XiniFileStore disk = XiniFileStore.disk();
+        return (XiniFileStore) Proxy.newProxyInstance(XiniFileStore.class.getClassLoader(),
+                new Class<?>[]{XiniFileStore.class}, (proxy, method, arguments) -> {
+                    if ("replace".equals(method.getName())) {
+                        hook.run();
+                    }
+                    try {
+                        return method.invoke(disk, arguments);
+                    } catch (final InvocationTargetException failure) {
+                        throw failure.getCause();
+                    }
+                });
     }
 
     /**

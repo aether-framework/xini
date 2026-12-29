@@ -19,6 +19,7 @@ package de.splatgames.aether.xini.load;
 import de.splatgames.aether.xini.Xini;
 import de.splatgames.aether.xini.XiniConfig;
 import de.splatgames.aether.xini.audit.XiniAudit;
+import de.splatgames.aether.xini.exception.XiniCancelledException;
 import de.splatgames.aether.xini.exception.XiniLoadException;
 import de.splatgames.aether.xini.host.XiniHostOptions;
 import de.splatgames.aether.xini.model.header.ScriptMode;
@@ -78,6 +79,7 @@ public interface XiniLoader {
      * @throws NullPointerException if {@code file} is {@code null}
      * @throws IllegalArgumentException if the path belongs to another file system
      * @throws XiniLoadException if loading reports an error or incomplete snapshot
+     * @throws XiniCancelledException if the token of the host options cancels the load
      */
     @NotNull
     @Blocking
@@ -91,6 +93,7 @@ public interface XiniLoader {
      * @throws NullPointerException if {@code source} is {@code null}
      * @throws IllegalArgumentException if another implementation supplied the source
      * @throws XiniLoadException if loading reports an error or incomplete snapshot
+     * @throws XiniCancelledException if the token of the host options cancels the load
      */
     @NotNull
     @Blocking
@@ -103,6 +106,7 @@ public interface XiniLoader {
      * @return loaded configuration or diagnostic failure
      * @throws NullPointerException if {@code file} is {@code null}
      * @throws IllegalArgumentException if the path belongs to another file system
+     * @throws XiniCancelledException if the token of the host options cancels the load
      */
     @NotNull
     @Blocking
@@ -116,6 +120,7 @@ public interface XiniLoader {
      * @return loaded configuration or diagnostic failure
      * @throws NullPointerException if {@code source} is {@code null}
      * @throws IllegalArgumentException if another implementation supplied the source
+     * @throws XiniCancelledException if the token of the host options cancels the load
      */
     @NotNull
     @Blocking
@@ -294,8 +299,12 @@ public interface XiniLoader {
         /**
          * Adds a class-path include member rooted at an anchor class's package.
          *
-         * <p>Members are consulted after the disk jail and memory sets, in call order. Repeating the same anchor has no
-         * effect. The member never scans or lists its package.
+         * <p>A member answers the includes of the files its own loader has, below its prefix; a file on disk, in a
+         * memory set, or in another class-path member never takes a missing include from it. It answers the includes
+         * of a text, byte-array, or stream root only when it is the one include member of the loader; with several,
+         * those includes are {@code XINI1423}. A root is looked up in the members in call order, after the disk jail
+         * and the memory sets.
+         * Repeating the same anchor has no effect. The member never scans or lists its package.
          *
          * <!-- @formatter:off -->
          * {@snippet lang=java id=facadeClasspathInclude :
@@ -318,8 +327,13 @@ public interface XiniLoader {
         /**
          * Adds a class-path include member rooted below an explicit loader prefix.
          *
-         * <p>Members are consulted after the disk jail and memory sets, in call order. Repeating the same loader
-         * identity and normalized prefix has no effect. The member never scans or lists the loader.
+         * <p>A member answers the includes of the files its own loader has, below its prefix; a file on disk, in a
+         * memory set, or in another class-path member never takes a missing include from it. It answers the includes
+         * of a text, byte-array, or stream root only when it is the one include member of the loader; with several,
+         * those includes are {@code XINI1423}. A root is looked up in the members in call order, after the disk jail
+         * and the memory sets.
+         * Repeating the same loader identity and normalized prefix has no effect. The member never scans or lists the
+         * loader.
          *
          * @param loader class loader used for resource access
          * @param prefix slash-separated member root, possibly empty
@@ -334,9 +348,13 @@ public interface XiniLoader {
         /**
          * Adds a live in-memory include member.
          *
-         * <p>Memory sets are consulted after the disk jail and before class-path members, in call order. Repeating the
-         * identical set has no effect. A built loader retains the set itself and observes its current immutable
-         * snapshot on every load.
+         * <p>A set answers the includes of its own files; a file on disk or in another member never takes a missing
+         * include from it. It answers the includes of a text, byte-array, or stream root only when it is the one
+         * include member of the loader; with several, those includes are {@code XINI1423}. A root is looked up in the
+         * sets in call order, after the disk jail and before class-path members. Two sets of one load should not share
+         * a file name: a load reads each file from one set, and the second set that answers the name is
+         * {@code XINI1423}. Repeating the identical set has no effect. A built loader retains the set itself
+         * and observes its current immutable snapshot on every load.
          *
          * @param files live thread-safe memory set
          * @return this builder
@@ -407,6 +425,25 @@ public interface XiniLoader {
         Builder define(@NotNull final String name, @NotNull final String value);
 
         /**
+         * Defines a host string symbol of one character.
+         *
+         * <p>This is {@link #define(String, String)} of {@code String.valueOf(value)}: a {@code char} never becomes an
+         * integer symbol.
+         *
+         * @param name valid condition symbol name
+         * @param value character; an unpaired surrogate is refused
+         * @return this builder
+         * @throws NullPointerException if {@code name} is {@code null}
+         * @throws IllegalArgumentException if the name is invalid or the value is malformed UTF-16
+         * @since 0.2.0
+         */
+        @NotNull
+        @Contract("_, _ -> this")
+        default Builder define(@NotNull final String name, final char value) {
+            return this.define(name, String.valueOf(value));
+        }
+
+        /**
          * Defines a host integer symbol.
          *
          * @param name valid condition symbol name
@@ -435,7 +472,9 @@ public interface XiniLoader {
         /**
          * Defines a map of host symbols atomically.
          *
-         * <p>Accepted values are {@link String}, {@link Long}, {@link Integer} and {@link Boolean}. Every entry is
+         * <p>Accepted values are {@link String}, {@link Character}, {@link Long}, {@link Integer}, {@link Short},
+         * {@link Byte} and {@link Boolean}. Each defines what {@code define} with that argument defines: a character
+         * a string, and the four integer types an integer. Every entry is
          * validated before any definition is changed. Later entries and later calls replace earlier definitions.
          *
          * @param symbols symbol names mapped to supported non-null values
@@ -664,10 +703,12 @@ public interface XiniLoader {
          * Hands the loader settings that are stated in Aether Nodes types: resolvers and a cancellation token.
          *
          * <p>The options replace those of an earlier call as a whole. Their resolvers are asked after every other
-         * resolver, after {@link #resources(Class)} as well, in the order they were appended; a file one of them
+         * resolver, after {@link #resources(Class)} as well, in the order they were appended, for a root and for the
+         * includes of the files that no memory set, class-path member or disk root of the loader has. The includes of a
+         * text root go to them only when one host resolver is the one include member of the loader. A file one of them
          * supplies is never written, and a write to one of its keys is refused with
          * {@link de.splatgames.aether.xini.store.XiniWritability#SOURCE_IS_RESOURCE}. Their token cancels a load, a
-         * reload and a save, which then throw {@code de.splatgames.aether.nodes.control.CancelledException}; it is
+         * reload and a save, which then throw {@link de.splatgames.aether.xini.exception.XiniCancelledException}; it is
          * never observed by reads. Without this call there is no host resolver and nothing cancels.
          *
          * @param options settings of the host
@@ -811,7 +852,9 @@ public interface XiniLoader {
         /**
          * Selects how an installed schema treats keys it does not declare.
          *
-         * <p>The default is {@link UnknownKeys#ALLOW}. This option has no effect until a schema is installed.
+         * <p>The default is {@link UnknownKeys#ALLOW}. This option has no effect until a schema is installed. Record
+         * binding has its own, stricter default: a key that no record component binds is the error {@code XINI5053}
+         * unless {@link de.splatgames.aether.xini.bind.BindOptions} relax it.
          *
          * @param handling unknown-key policy
          * @return this builder

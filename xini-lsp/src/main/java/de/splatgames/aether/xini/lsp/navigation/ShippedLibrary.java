@@ -26,6 +26,7 @@ import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.lsp.internal.DocPage;
+import de.splatgames.aether.xini.lsp.internal.LibraryVersion;
 import de.splatgames.aether.xini.model.library.LibraryPart;
 import de.splatgames.aether.xini.model.library.LibraryTexts;
 import de.splatgames.aether.xini.script.type.BuiltinDeclaration;
@@ -62,8 +63,7 @@ final class ShippedLibrary implements LibraryNames {
      * Version that an attribute in front of a declaration states.
      */
     @NotNull
-    private static final Pattern STABLE =
-            Pattern.compile("#\\[stable\\(version = \"1\\.(0|[1-9][0-9]{0,3})\"\\)]");
+    private static final Pattern STABLE = Pattern.compile("#\\[stable\\(version = \"([0-9.]+)\"\\)]");
 
     /**
      * Every declaration that has a signature, by the place of its name.
@@ -204,7 +204,7 @@ final class ShippedLibrary implements LibraryNames {
      * Returns the version of a declaration from the table, or from its attribute when the table has no signature.
      *
      * @param declaration the declaration
-     * @return the minor version
+     * @return the rank of the version, see {@link LibraryVersion}
      */
     @Override
     public int minor(@NotNull final BuiltinDeclaration declaration) {
@@ -215,7 +215,7 @@ final class ShippedLibrary implements LibraryNames {
         }
         final Matcher version = STABLE.matcher(part.text())
                 .region(declaration.range().start(), declaration.name().start());
-        return version.find() ? Integer.parseInt(version.group(1)) : 0;
+        return version.find() ? Math.max(0, LibraryVersion.rank(version.group(1))) : 0;
     }
 
     /**

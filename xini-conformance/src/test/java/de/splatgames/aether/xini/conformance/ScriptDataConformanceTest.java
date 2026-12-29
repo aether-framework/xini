@@ -77,7 +77,8 @@ final class ScriptDataConformanceTest {
                 .toList();
 
         assertThat(clean).extracting(SkippedCases.Skipped::name)
-                .containsExactly("enum-exhaustive", "u8-ranges-exhaustive", "bool-pairs-exhaustive");
+                .containsExactly("enum-exhaustive", "u8-ranges-exhaustive", "bool-pairs-exhaustive",
+                        "value-with-catch-all", "value-catch-all-silenced");
         for (final SkippedCases.Skipped one : clean) {
             assertThat(ExecutionSnapshots.single(ExecutionSnapshots.RESULTS, one.input() + "\n"))
                     .as(one.name()).startsWith("a.v = ").doesNotContain(" ! ");

@@ -716,6 +716,10 @@ public interface XiniSection {
     /**
      * Reads a required decimal.
      *
+     * <p>A {@code float} or {@code double} value gives the number as the file writes it, without its suffix, also
+     * with more digits than the binary carrier holds. {@link #getDouble(String)} of the same key gives the carrier,
+     * so the two can differ.
+     *
      * @param path dotted path relative to this view; empty for the view itself
      * @return decimal value
      * @throws NullPointerException if {@code path} is null
@@ -1467,6 +1471,8 @@ public interface XiniSection {
      *                           {@code XINI5007}, as applicable to the requested target and accessor
      * @throws XiniScriptDeniedException with {@code XINI5004} for a computed value
      * @throws XiniScriptFailedException if the script of a computed value fails
+     * @throws XiniBindException with {@code XINI5053} and the other binding codes when {@code type} is a record and
+     *                           its section does not fit it; unknown keys are errors, as with {@link #bind(Class)}
      */
     @NotNull
     <T> T get(@NotNull final String path, @NotNull final Class<T> type);
@@ -1504,6 +1510,8 @@ public interface XiniSection {
      *                           {@code XINI5007}, as applicable to the requested target and accessor
      * @throws XiniScriptDeniedException with {@code XINI5004} for a computed value
      * @throws XiniScriptFailedException if the script of a computed value fails
+     * @throws XiniBindException with {@code XINI5053} and the other binding codes when {@code type} is a record and
+     *                           its section does not fit it; unknown keys are errors, as with {@link #bind(Class)}
      */
     @NotNull
     <T> T get(@NotNull final String path, @NotNull final Class<T> type,
@@ -1524,6 +1532,8 @@ public interface XiniSection {
      *                           {@code XINI5007}, as applicable to the requested target and accessor
      * @throws XiniScriptDeniedException with {@code XINI5004} for a computed value
      * @throws XiniScriptFailedException if the script of a computed value fails
+     * @throws XiniBindException with {@code XINI5053} and the other binding codes when {@code type} is a record and
+     *                           its section does not fit it; unknown keys are errors, as with {@link #bind(Class)}
      */
     @Nullable
     <T> T find(@NotNull final String path, @NotNull final Class<T> type);
@@ -1601,6 +1611,8 @@ public interface XiniSection {
      *                           {@code XINI5007}, as applicable to the requested target and accessor
      * @throws XiniScriptDeniedException with {@code XINI5004} for a computed value
      * @throws XiniScriptFailedException if the script of a computed value fails
+     * @throws XiniBindException with {@code XINI5053} and the other binding codes when {@code type} is a record and
+     *                           its section does not fit it; unknown keys are errors, as with {@link #bind(Class)}
      */
     @NotNull
     <T> T get(@NotNull final XiniPath path, @NotNull final Class<T> type);
@@ -1620,6 +1632,8 @@ public interface XiniSection {
      *                           {@code XINI5007}, as applicable to the requested target and accessor
      * @throws XiniScriptDeniedException with {@code XINI5004} for a computed value
      * @throws XiniScriptFailedException if the script of a computed value fails
+     * @throws XiniBindException with {@code XINI5053} and the other binding codes when {@code type} is a record and
+     *                           its section does not fit it; unknown keys are errors, as with {@link #bind(Class)}
      */
     @NotNull
     <T> T get(@NotNull final XiniPath path, @NotNull final Class<T> type,
@@ -1639,6 +1653,8 @@ public interface XiniSection {
      *                           {@code XINI5007}, as applicable to the requested target and accessor
      * @throws XiniScriptDeniedException with {@code XINI5004} for a computed value
      * @throws XiniScriptFailedException if the script of a computed value fails
+     * @throws XiniBindException with {@code XINI5053} and the other binding codes when {@code type} is a record and
+     *                           its section does not fit it; unknown keys are errors, as with {@link #bind(Class)}
      */
     @Nullable
     <T> T find(@NotNull final XiniPath path, @NotNull final Class<T> type);
@@ -1646,11 +1662,15 @@ public interface XiniSection {
     /**
      * Binds this section to a public record with default options.
      *
+     * <p>With the defaults a key or child section that no component binds is the error {@code XINI5053}, so a
+     * misspelt key fails here. Pass {@link BindOptions#ignoreUnknownKeys()} where the section also holds keys for
+     * someone else.
+     *
      * @param <T> record type
      * @param type exact record class
      * @return constructed record
      * @throws NullPointerException if {@code type} is {@code null}
-     * @throws XiniBindException if any component cannot be bound;
+     * @throws XiniBindException if any component cannot be bound or a key is not bound by any component;
      *         a computed component whose script fails or exceeds a limit ends here too, with the code of the
      *         script failure such as {@code XINI3011} and not as a {@link XiniScriptFailedException}
      */
@@ -1660,12 +1680,15 @@ public interface XiniSection {
     /**
      * Binds this section to a record reachable by the caller's lookup.
      *
+     * <p>Unknown keys are errors, as with {@link #bind(Class)}; {@link #bind(Class, BindOptions)} with
+     * {@code BindOptions.defaults().withLookup(lookup).ignoreUnknownKeys()} relaxes that.
+     *
      * @param <T> record type
      * @param type exact record class
      * @param lookup lookup able to reach the canonical constructor and nested records
      * @return constructed record
      * @throws NullPointerException if an argument is {@code null}
-     * @throws XiniBindException if any component cannot be bound;
+     * @throws XiniBindException if any component cannot be bound or a key is not bound by any component;
      *         a computed component whose script fails or exceeds a limit ends here too, with the code of the
      *         script failure such as {@code XINI3011} and not as a {@link XiniScriptFailedException}
      */
@@ -1675,13 +1698,16 @@ public interface XiniSection {
     /**
      * Binds a subsection to a public record with default options.
      *
+     * <p>Unknown keys are errors, as with {@link #bind(Class)}; {@link #bind(String, Class, BindOptions)} relaxes that.
+     *
      * @param <T> record type
      * @param path dotted path relative to this view
      * @param type exact record class
      * @return constructed record
      * @throws NullPointerException if an argument is {@code null}
      * @throws IllegalArgumentException if {@code path} is malformed
-     * @throws XiniBindException if the subsection or any component cannot be bound;
+     * @throws XiniBindException if the subsection or any component cannot be bound or a key is not bound by any
+     *         component;
      *         a computed component whose script fails or exceeds a limit ends here too, with the code of the
      *         script failure such as {@code XINI3011} and not as a {@link XiniScriptFailedException}
      */
@@ -1690,6 +1716,10 @@ public interface XiniSection {
 
     /**
      * Binds this section with explicit immutable options.
+     *
+     * <p>The options decide how a key that no component binds is reported: as the error {@code XINI5053} with
+     * {@link BindOptions#defaults()}, as a warning that a throwing bind drops with
+     * {@link BindOptions#warnUnknownKeys()}, or not at all with {@link BindOptions#ignoreUnknownKeys()}.
      *
      * <!-- @formatter:off -->
      * {@snippet lang=java id=bindRecord :
@@ -1705,12 +1735,41 @@ public interface XiniSection {
      * @param options lookup, naming, unknown-key and codec options
      * @return constructed record
      * @throws NullPointerException if an argument is {@code null}
-     * @throws XiniBindException if any component cannot be bound;
+     * @throws XiniBindException if any component cannot be bound or, unless the options relax it, a key is not bound
+     *         by any component;
      *         a computed component whose script fails or exceeds a limit ends here too, with the code of the
      *         script failure such as {@code XINI3011} and not as a {@link XiniScriptFailedException}
      */
     @NotNull
     <T extends Record> T bind(@NotNull final Class<T> type, @NotNull final BindOptions options);
+
+    /**
+     * Binds a subsection with explicit immutable options, as {@code section(path).bind(type, options)} does.
+     *
+     * <p>With {@link BindOptions#defaults()} a key that no component binds is the error {@code XINI5053};
+     * {@link BindOptions#ignoreUnknownKeys()} and {@link BindOptions#warnUnknownKeys()} relax that.
+     *
+     * @param <T> record type
+     * @param path dotted path relative to this view
+     * @param type exact record class
+     * @param options lookup, naming, unknown-key and codec options
+     * @return constructed record
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if {@code path} is malformed
+     * @throws XiniBindException if the subsection or any component cannot be bound or, unless the options relax it, a
+     *         key is not bound by any component;
+     *         a computed component whose script fails or exceeds a limit ends here too, with the code of the
+     *         script failure such as {@code XINI3011} and not as a {@link XiniScriptFailedException}
+     * @since 0.2.0
+     */
+    @NotNull
+    default <T extends Record> T bind(@NotNull final String path, @NotNull final Class<T> type,
+                                      @NotNull final BindOptions options) {
+        Objects.requireNonNull(path, "path");
+        Objects.requireNonNull(type, "type");
+        Objects.requireNonNull(options, "options");
+        return this.section(path).bind(type, options);
+    }
 
     /**
      * Tries to bind this section with default options.
@@ -1725,7 +1784,8 @@ public interface XiniSection {
      *
      * @param <T> record type
      * @param type exact record class
-     * @return success with possible warnings, or a captured binding failure
+     * @return success with possible warnings, or a captured binding failure; with the defaults a key that no
+     *         component binds is a failure with {@code XINI5053}
      * @throws NullPointerException if {@code type} is {@code null}
      */
     @NotNull
@@ -1734,6 +1794,9 @@ public interface XiniSection {
 
     /**
      * Tries to bind this section with explicit options.
+     *
+     * <p>With {@link BindOptions#defaults()} a key that no component binds makes the result a failure with
+     * {@code XINI5053}; with {@link BindOptions#warnUnknownKeys()} the result succeeds and holds the warnings.
      *
      * @param <T> record type
      * @param type exact record class

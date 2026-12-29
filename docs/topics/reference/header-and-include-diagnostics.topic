@@ -7,14 +7,14 @@
     <show-structure for="chapter" depth="1"/>
     <link-summary id="summary">Header and include diagnostics from XINI0241 to XINI1731: what each code means and what to do when it appears.</link-summary>
     <web-summary rel="summary"/>
-    <p>The chapters explain 46 codes from <code>XINI0241</code> to <code>XINI1731</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <p>The chapters explain 52 codes from <code>XINI0241</code> to <code>XINI1731</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
     <chapter title="XINI0241: script mode below the request" id="XINI0241">
         <secondary-label ref="info"/>
         <p>This code carries information and needs no action.</p>
     </chapter>
     <chapter title="XINI1401: invalid include path" id="XINI1401">
         <secondary-label ref="error"/>
-        <p>An invalid include path is not a safe literal file path. XINI refuses URL and network spellings, tilde expansion, substitution, glob syntax, control characters, empty segments, trailing dots or blanks, Windows device names, climbs above an absolute root, and paths longer than 1,024 UTF-16 units.</p>
+        <p>An invalid include path is not a safe literal file path. XINI refuses URL and network spellings, tilde expansion, substitution, glob syntax, control characters, bidirectional controls and invisible characters such as U+202E or U+200B, empty segments, trailing dots or blanks, Windows device names, climbs above an absolute root, and paths longer than 1,024 UTF-16 units.</p>
         <p>Write one literal path that names a file below a root granted by the host. Use ordinary non-empty segments, and remove schemes or expansion syntax before loading the configuration.</p>
         <code-block lang="plain text"><![CDATA[#include 'https://example.org/base.xini'
 #include 'conf.d/*.xini'
@@ -102,6 +102,46 @@
         <code-block lang="plain text"><![CDATA[#xini 1
 #include 'xini:std/net.xini']]></code-block>
         <p>Rename the file or use a relative path, for example <code>#include 'std/net.xini'</code>.</p>
+    </chapter>
+    <chapter title="XINI1418: unknown standard library module" id="XINI1418">
+        <secondary-label ref="error"/>
+        <p>A file at version 1.1 includes <code>xini:</code> and a module id that names no module of the standard library. The library is part of XINI and its list of modules is fixed, so nothing is looked up: no file, no class-path resource and no resolver of the host is asked. An optional include (<code>#include?</code>) reports the same error, because a misspelled module is not a missing file.</p>
+        <code-block lang="plain text"><![CDATA[#xini 1.1
+#include 'xini:unit']]></code-block>
+        <p>Check the spelling of the module, for example <code>#include 'xini:units'</code>. The modules a file can include are <code>xini:checks</code> and <code>xini:units</code>.</p>
+    </chapter>
+    <chapter title="XINI1419: unknown include prefix" id="XINI1419">
+        <secondary-label ref="error"/>
+        <p>A file at version 1.1 includes a request that starts with a prefix and a colon, such as <code>acme:db/base.xini</code>, and nothing knows that prefix. The only prefix is <code>xini:</code>, for the standard library; an application cannot register another one in this version. The request is never read as a path, and an optional include reports the same error.</p>
+        <code-block lang="plain text"><![CDATA[#xini 1.1
+#include 'acme:db/base.xini']]></code-block>
+        <p>Include the file by a relative path. Prefixes are lower case, and an include request is not a URL: <code>https://example.org/x.xini</code> is refused the same way.</p>
+    </chapter>
+    <chapter title="XINI1420: malformed standard library request" id="XINI1420">
+        <secondary-label ref="error"/>
+        <p>A file at version 1.1 includes a request that starts with <code>xini:</code> in some case, but the rest is not the id of a module: it has an extension, a slash, a prefix in upper case, or nothing at all. A part of a module, such as <code>xini:prelude/core/display</code>, is not addressable either; a file always includes the whole module.</p>
+        <code-block lang="plain text"><![CDATA[#xini 1.1
+#include 'xini:units.xini']]></code-block>
+        <p>Write <code>xini:</code> and the module id in lower case, without an extension, for example <code>#include 'xini:units'</code>.</p>
+    </chapter>
+    <chapter title="XINI1421: standard library module failed its integrity check" id="XINI1421">
+        <secondary-label ref="error"/>
+        <p>A module of the standard library failed its integrity check. Its text is compiled into the XINI jar together with a SHA-256 hash, and the text read at run time no longer has that hash. The jar has been altered or damaged, for example by a broken repackaging step. The load fails; XINI tries no other copy of the module.</p>
+        <p>Replace the XINI jar with a verified copy of the release.</p>
+    </chapter>
+    <chapter title="XINI1422: include of a module that is always loaded" id="XINI1422">
+        <secondary-label ref="warning"/>
+        <p>A file includes a module of the standard library that every file sees already: the prelude or one of the capability modules <code>xini:clock</code>, <code>xini:random</code> and <code>xini:env</code>. The include does nothing.</p>
+        <code-block lang="plain text"><![CDATA[#xini 1.1
+#include 'xini:prelude']]></code-block>
+        <p>Remove the include. A file reaches a capability with an <code>extern</code> declaration, not with an include. The warning is the lint <code>prelude-include</code>.</p>
+    </chapter>
+    <chapter title="XINI1423: include that more than one member could answer" id="XINI1423">
+        <secondary-label ref="error"/>
+        <p>A relative include could come from more than one place, so the load does not guess which file is meant. Two situations lead here.</p>
+        <p>Text loaded through <code>XiniSource.text</code>, <code>bytes</code> or <code>stream</code> has no place of its own. Its includes are taken from the one include member of the loader: one memory set, one class-path member or one host resolver. With several members, an include of such text names no single file, and <code>#include?</code> reports this error as well instead of skipping the file.</p>
+        <p>Two members can also hand out the same file identity, for example two memory sets that both contain <code>db.xini</code>, or two class loaders below one prefix. A load reads every identity from one member only, so the second member that answers it is reported instead of being silently read from the first.</p>
+        <p>Load the root from the member it belongs to instead: <code>XiniSource.memory(set, name)</code> for a memory set, <code>XiniSource.resource(...)</code> for the class path, or a file. Its includes then come from that member alone. Give files of different members different names when one load reaches both.</p>
     </chapter>
     <chapter title="XINI1500: invalid module name" id="XINI1500">
         <secondary-label ref="error"/>
@@ -235,7 +275,7 @@ local factor = 2]]></code-block>
     </chapter>
     <chapter title="XINI1704: symbol value is not one literal" id="XINI1704">
         <secondary-label ref="error"/>
-        <p>A symbol value must be exactly one boolean, signed long, string, or raw string literal. Bare words, floating-point values, unit literals, multiple tokens, and macro replacement text are not supported in language version 1.</p>
+        <p>A symbol value must be exactly one boolean, signed long, string, or raw string literal. Bare words, floating-point values, unit literals, integers with a type suffix such as <code>5u8</code>, multiple tokens, and macro replacement text are not supported in language version 1.</p>
         <p>Replace the body with one supported literal or move richer data into an ordinary configuration entry. An omitted body is valid and defines the symbol as boolean <code>true</code>.</p>
         <code-block lang="plain text"><![CDATA[#xini 1
 #define PROFILE prod]]></code-block>

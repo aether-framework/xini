@@ -880,16 +880,20 @@ final class ScriptContext {
             return false;
         }
         final String spelling = ReservedWords.spelling(tokens, rawIndex);
+        final Suggestion fix = this.quotedSegmentFix(rawIndex, spelling);
         if (classification == ReservedWords.LATER) {
-            this.report(Diagnostic.builder(XiniScriptSyntaxCodes.RESERVED_FOR_LATER,
+            final Diagnostic.Builder later = Diagnostic.builder(XiniScriptSyntaxCodes.RESERVED_FOR_LATER,
                             XiniScriptSyntaxCodes.RESERVED_FOR_LATER.message(Arg.code("word", spelling)))
                     .label(Label.primary(this.line.span(rawIndex)))
-                    .help(this.quotedSegmentHelp(rawIndex, spelling))
-                    .build());
+                    .help(this.quotedSegmentHelp(rawIndex, spelling));
+            if (fix != null) {
+                final Diagnostic.Builder _ = later.suggest(fix);
+            }
+            this.report(later.build());
         } else {
             final Diagnostic guiding = ReservedWords.report(spelling, this.line.span(rawIndex));
             final String quoted = this.quotedSegment(rawIndex, spelling);
-            this.report(quoted == null ? guiding : guiding.toBuilder().help(quoted).build());
+            this.report(quoted == null ? guiding : guiding.toBuilder().help(quoted).suggest(fix).build());
         }
         return true;
     }
@@ -941,6 +945,36 @@ final class ScriptContext {
             return null;
         }
         return receiver.length() > 0 ? "write " + receiver + ".\"" + spelling + "\"" : null;
+    }
+
+    /**
+     * Builds the change that puts a reserved word after a dot in quotes, where the dotted path allows it.
+     *
+     * @param rawIndex raw index of the reserved word
+     * @param spelling reserved spelling
+     * @return the change, or {@code null} unless the path starts at {@code self} or {@code root} and
+     * {@link #quotedSegment(int, String)} names a quoted form or the word follows a quoted segment
+     * @throws NullPointerException if {@code spelling} is {@code null}
+     * @since 0.2.0
+     */
+    @Nullable
+    Suggestion quotedSegmentFix(final int rawIndex, @NotNull final String spelling) {
+        final String quoted = "\"" + spelling + "\"";
+        final TokenInput tokens = this.parser.tokens();
+        // after a quoted segment the path is not repeated in the help, but the word is quoted the same way
+        final boolean afterQuoted = rawIndex >= 2 && tokens.textEquals(rawIndex - 1, ".")
+                && tokens.text(rawIndex - 2).toString().endsWith("\"");
+        // only on a path of keys does the quoted word mean what was written; a value has no key of that name
+        int start = rawIndex;
+        while (start >= 2 && tokens.textEquals(start - 1, ".")) {
+            start -= 2;
+        }
+        if (!tokens.textEquals(start, "self") && !tokens.textEquals(start, "root")) {
+            return null;
+        }
+        return this.quotedSegment(rawIndex, spelling) == null && !afterQuoted ? null
+                : TextFixes.likely("Change to `" + quoted + "`",
+                        TextEdit.replace(this.line.span(rawIndex), quoted));
     }
 
     /**

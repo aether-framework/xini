@@ -89,6 +89,19 @@ final class ClientFramesTest {
     }
 
     /**
+     * A file whose lines end with a carriage return alone is indented like any other.
+     */
+    @Test
+    void readsBareCarriageReturns() {
+        assertThat(completion(capabilities("""
+                {"textDocument":{"completion":{"completionItem":{"snippetSupport":true}}}}"""),
+                TEXT.replace('\n', '\r')))
+                .contains("if ${0} {\\r    \\r\\\\}");
+        assertThat(completion(ClientCapabilityPresets.vscodeLike(), TEXT.replace('\n', '\r')))
+                .contains("if ${0} {\\r            \\r        \\\\}");
+    }
+
+    /**
      * A client without snippets cannot place the caret, so it gets the words only.
      */
     @Test
@@ -108,16 +121,28 @@ final class ClientFramesTest {
     }
 
     /**
-     * Completes at the caret of the document.
+     * Completes at the caret of the usual document.
      *
      * @param client the abilities of the client
      * @return the answer as JSON
      */
     @NotNull
     private static String completion(@NotNull final JsonObject client) {
+        return completion(client, TEXT);
+    }
+
+    /**
+     * Completes at the caret of a document.
+     *
+     * @param client the abilities of the client
+     * @param text the text of the document
+     * @return the answer as JSON
+     */
+    @NotNull
+    private static String completion(@NotNull final JsonObject client, @NotNull final String text) {
         try (LspTestClient server = LspTestClient.start(XiniServer.builder(), Duration.ofSeconds(20))) {
             server.initialize(client);
-            server.open(URI, "xini", TEXT);
+            server.open(URI, "xini", text);
             final JsonValue answer = server.request("textDocument/completion", Json.parse(
                     "{\"textDocument\":{\"uri\":\"" + URI + "\"},\"position\":{\"line\":4,\"character\":8}}"));
             return Json.write(answer);

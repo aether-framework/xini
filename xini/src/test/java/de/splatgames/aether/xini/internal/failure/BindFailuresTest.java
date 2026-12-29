@@ -72,9 +72,9 @@ class BindFailuresTest {
                 List.of(XiniPath.of("s", "maxPlayers"), XiniPath.of("s", "max_players")),
                 "maxPlayers", "example.Server");
         final Diagnostic warning = BindFailures.unknown(
-                XiniPath.of("s", "extra"), null, 3, "example.Server", false);
+                XiniPath.of("s", "extra"), null, 3, "example.Server", false, true);
         final Diagnostic error = BindFailures.unknown(
-                XiniPath.of("s", "extra"), null, 0, "example.Server", true);
+                XiniPath.of("s", "extra"), null, 0, "example.Server", true, false);
         assertAll(
                 () -> assertThat(ambiguous.code().id()).isEqualTo("XINI5052"),
                 () -> assertThat(ambiguous.message().toPlainString())
@@ -83,6 +83,11 @@ class BindFailuresTest {
                 () -> assertThat(warning.severity()).isEqualTo(Severity.WARNING),
                 () -> assertThat(warning.notes()).extracting(note -> note.message().toPlainString())
                         .contains("3 keys below `s.extra`"),
+                () -> assertThat(warning.notes()).extracting(note -> note.message().toPlainString())
+                        .contains("remove it, or bind with ignoreUnknownKeys()"),
+                () -> assertThat(error.notes()).extracting(note -> note.message().toPlainString())
+                        .containsExactly("remove it, or use bind(path, type, "
+                                + "BindOptions.defaults().ignoreUnknownKeys())"),
                 () -> assertThat(error.severity()).isEqualTo(Severity.ERROR));
     }
 
@@ -96,7 +101,7 @@ class BindFailuresTest {
                         List.of(XiniPath.of("one")), "value", "Record"))
                         .isInstanceOf(IllegalArgumentException.class),
                 () -> assertThatThrownBy(() -> BindFailures.unknown(
-                        XiniPath.of("extra"), null, -1, "Record", false))
+                        XiniPath.of("extra"), null, -1, "Record", false, true))
                         .isInstanceOf(IllegalArgumentException.class),
                 () -> assertThatThrownBy(() -> BindFailures.tooDeep(XiniPath.root(), -1))
                         .isInstanceOf(IllegalArgumentException.class));

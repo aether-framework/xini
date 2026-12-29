@@ -134,7 +134,7 @@ unit Frames: long { fr = 1, sec = 24fr }
 unit Health: int { hp = 1, heart = 2hp }
 unit Px: u16 { px = 1 }
 [t]
-r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; p + 2KB }
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; p + 2kB }
 ---
 warning XINI2801 8:12
 warning XINI2801 8:32
@@ -426,7 +426,7 @@ unit Frames: long { fr = 1, sec = 24fr }
 unit Health: int { hp = 1, heart = 2hp }
 unit Px: u16 { px = 1 }
 [t]
-r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; -1KB }
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; -1kB }
 ---
 warning XINI2801 8:12
 warning XINI2801 8:32
@@ -508,7 +508,7 @@ unit Frames: long { fr = 1, sec = 24fr }
 unit Health: int { hp = 1, heart = 2hp }
 unit Px: u16 { px = 1 }
 [t]
-r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; 2s + 1KB }
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; 2s + 1kB }
 ---
 warning XINI2801 8:12
 warning XINI2801 8:32
@@ -530,7 +530,7 @@ unit Frames: long { fr = 1, sec = 24fr }
 unit Health: int { hp = 1, heart = 2hp }
 unit Px: u16 { px = 1 }
 [t]
-r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; -2KB }
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; -2kB }
 ---
 warning XINI2801 8:12
 warning XINI2801 8:32
@@ -552,7 +552,7 @@ unit Frames: long { fr = 1, sec = 24fr }
 unit Health: int { hp = 1, heart = 2hp }
 unit Px: u16 { px = 1 }
 [t]
-r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; let z = 2KB; -z }
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; let z = 2kB; -z }
 ---
 warning XINI2801 8:12
 warning XINI2801 8:32
@@ -574,7 +574,7 @@ unit Frames: long { fr = 1, sec = 24fr }
 unit Health: int { hp = 1, heart = 2hp }
 unit Px: u16 { px = 1 }
 [t]
-r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; let z = 2KB; z +% z }
+r = ${ let a: Ticks = 40t; let b: Ticks = 2sec; let n: long = 3; let p: Px = 5px; let q: Px = 2px; let k: u16 = 2; let h: Health = 1hp; let i: int = 3; let z = 2kB; z +% z }
 ---
 warning XINI2801 8:12
 warning XINI2801 8:32

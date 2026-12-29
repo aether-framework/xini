@@ -39,7 +39,7 @@
             <tr><td><code>m *= b</code>, <code>m /= b</code>, <code>m += 5</code> on a <code>let mut m: Ticks</code></td><td><code>XINI2307</code>, <a href="script-diagnostics.topic" anchor="XINI2301"><code>XINI2301</code></a>, <code>XINI2302</code></td><td><code>#arith-table-78</code></td></tr>
         </table>
         <p>Durations and sizes follow the same rules. <code>2 * 30s</code> and <code>-30s</code> are durations, and
-            <code>1KB - 2KB</code> is a size (<code>arithmetic.types#arith-table-64</code> to <code>#arith-table-66</code>). The literal <code>-1KB</code> is <a href="script-diagnostics.topic" anchor="XINI2303"><code>XINI2303</code></a>, because a size has no
+            <code>1kB - 2kB</code> is a size (<code>arithmetic.types#arith-table-64</code> to <code>#arith-table-66</code>). The literal <code>-1kB</code> is <a href="script-diagnostics.topic" anchor="XINI2303"><code>XINI2303</code></a>, because a size has no
             sign (<code>arithmetic.diagnostics#arith-table-68</code>).</p>
     </chapter>
     <chapter title="Unit literals in scripts" id="unit-literals">

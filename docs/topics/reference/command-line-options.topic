@@ -219,7 +219,8 @@
                 <td><code>--secrets</code></td>
                 <td><code>redact</code> or <code>omit</code></td>
                 <td><code>redact</code></td>
-                <td>Writes secret keys with the mask <code>***</code>, or leaves them out.</td>
+                <td>Writes secret keys without their value, or leaves them out. JSON shows <code>***</code>; XINI shows the
+                    placeholder <code>&lt;redacted&gt;</code>, which does not load.</td>
             </tr>
             <tr id="export-omit-computed">
                 <td><code>--omit-computed</code></td>
@@ -268,7 +269,7 @@
                 <td><code>--output</code>, <code>-o</code></td>
                 <td><code>migrate</code></td>
                 <td>A file</td>
-                <td>The input name with <code>.xini</code></td>
+                <td>The input name with <code>.xini</code>, or with <code>.migrated.xini</code> for a <code>.xini</code> input</td>
                 <td>Writes the result to this file.</td>
             </tr>
             <tr id="migrate-force">
@@ -282,7 +283,7 @@
         <p>An option of <code>migrate</code> takes its value after a space or after <code>=</code>. The command does
             not read standard input, so the operand <code>-</code> is a usage error. A migration is refused with
             <code>XINI7150</code> when the file already is a XINI-level file and with <code>XINI7151</code> when it
-            does not load at INI level.</p>
+            does not load at INI level. It never writes over its input.</p>
     </chapter>
     <chapter title="Exit statuses" id="exit-statuses">
         <p>Every command ends with one of six statuses. A status with several rows means different things
@@ -302,7 +303,7 @@
             </tr>
             <tr>
                 <td>1: <code>format</code></td>
-                <td><code>--check</code> finds a file that would change, or a file does not load</td>
+                <td><code>--check</code> finds a file that would change, or a file has a syntax error or does not load</td>
             </tr>
             <tr>
                 <td>1: <code>migrate</code>, already a XINI-level file</td>
@@ -317,12 +318,16 @@
                 <td>The target exists, reported as <a href="tooling-diagnostics.topic" anchor="XINI7152"><code>XINI7152</code></a></td>
             </tr>
             <tr>
+                <td>1: <code>migrate</code>, target is the input</td>
+                <td>The target is the file that is being migrated, reported as <a href="tooling-diagnostics.topic" anchor="XINI7109"><code>XINI7109</code></a></td>
+            </tr>
+            <tr>
                 <td>1: <code>explain</code></td>
                 <td>A known code has no explanation text</td>
             </tr>
             <tr id="status-2">
                 <td>2, all commands</td>
-                <td>Usage error</td>
+                <td>Usage error, or a directory without a file to work on</td>
             </tr>
             <tr>
                 <td>2: <code>explain</code></td>
@@ -338,7 +343,7 @@
             </tr>
             <tr id="status-3">
                 <td>3, all commands</td>
-                <td>A file cannot be read or written</td>
+                <td>A file is missing or cannot be read or written</td>
             </tr>
             <tr id="status-4">
                 <td>4, all commands</td>

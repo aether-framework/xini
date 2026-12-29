@@ -138,7 +138,7 @@ public final class SnapshotView extends ReadView implements XiniSnapshot {
     @NotNull
     @Override
     public String renderWarnings() {
-        return this.state.plan().render(this.state.warnings(), false, XiniRender.DEFAULT_MAX_DIAGNOSTICS);
+        return this.state.plan().render(this.state.warnings(), false, XiniRender.plain().maxDiagnostics());
     }
 
     /**

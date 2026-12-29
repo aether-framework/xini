@@ -7,11 +7,12 @@ XINI0030	none	the lexers take every character outside scripts, so the framework 
 XINI0009	none	the feature table of this release is empty, so no file uses a deprecated feature; xini-syntax FeatureLinesTest checks the table logic
 XINI0225	none	the feature table of this release is empty, so no feature has a stage to contradict; xini-syntax FeatureLinesTest#runningLineReports raises it against the test table
 XINI0226	none	the feature table of this release is empty, so no feature is withdrawn or removed; xini-syntax FeatureLinesTest#runningLineReports raises it against the test table
-XINI0227	none	the feature table of this release is empty, so no feature is stable after a lifecycle; xini-syntax FeatureLinesTest#runningLineReports raises it against the test table
+XINI0227	none	the feature table of this release is empty, so no feature is stable after a lifecycle; xini-syntax FeatureLinesTest#runningLineReports and #stableFeatureWarnsOnOlderLines raise it against the test table
 XINI0228	none	no construct of this release depends on an unfinished feature, so no form can be used without one
 XINI1413	none	needs a file system that ignores case; on a case-sensitive one the include is not found and XINI1403 is raised
 XINI1421	none	the compiled texts of the standard library carry their own hashes; only a damaged XINI jar fails the check, which LibraryModulesTest in xini-model proves on altered parts
 XINI2511	none	lint undeclared-key-read is allowed by default and a host can set the level of the documentation lints only
+XINI1423	none	raised only for text, bytes or a stream on a loader with several include members, which the one memory set of a case cannot configure, see IncludeOwnerTest#textWithSeveralMembersIsRefused
 XINI3014	none	no script function writes output and nothing charges the output limit, so no script reaches it
 XINI3016	none	cancellation comes from another thread of the host while a script runs, which no file can request
 XINI3017	none	the step and depth limits stop every script before the native stack of the evaluating thread runs out
@@ -35,12 +36,14 @@ XINI4038	none	raised only when the values the store re-reads differ from those i
 XINI4039	none	needs a file system without atomic replacement and the in-place option, see AtomicFileWriterTest#rewritesInPlaceWhenAllowed
 XINI4041	none	needs a save of several files that fails after the first one, see XiniStoreTest#distinguishesCancellationBoundary
 XINI4042	none	needs the file to change on disk between load and save, see SaveOutcomeTest#overwritesAChangedFile
+XINI4044	none	needs saveTo into another directory, see SaveToTest#refusesAnAbsoluteIncludeIntoTheOldDirectory
 XINI4060	module	xini/src/test/java/de/splatgames/aether/xini/ReloadOutcomeTest.java#keepsEverythingOnFailure
 XINI4061	module	xini/src/test/java/de/splatgames/aether/xini/ReloadOutcomeTest.java#forgetsChangesByDefault
 XINI4062	module	xini/src/test/java/de/splatgames/aether/xini/DocumentChangesTest.java#refusesAChangeOnBothSides
 XINI4063	module	xini/src/test/java/de/splatgames/aether/xini/internal/bind/SchemaCheckLockTest.java#givesUp
 XINI4105	none	the export limit is a host option; the default of 64 MiB needs an input far above the case size, see ExportDiagnosticsTest#overTheLimit
 XINI5011	module	xini/src/test/java/de/splatgames/aether/xini/ExecutorSeamTest.java#throwingFactoryFailsTheLoad
+XINI5014	none	the host cancels a load, reload or save through its token, or interrupts a save while it waits for a file or writes one; no file content reaches the code, and the case host gives no token
 XINI5050	module	xini/src/test/java/de/splatgames/aether/xini/BindTest.java#callerLookupUnlocksPackagePrivateRecords
 XINI5051	module	xini/src/test/java/de/splatgames/aether/xini/BindTest.java#exactNamesSeparateMissingAndUnknownDiagnostics
 XINI5052	module	xini/src/test/java/de/splatgames/aether/xini/BindTest.java#claimsAllAmbiguousCandidatesAndReportsTheirLocations

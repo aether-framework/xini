@@ -179,7 +179,7 @@ NaN	-	uri	M
 0.1D	-	bigint	M
 0.1D	-	float	M
 0.1D	-	double	Double:0.1
-0.1D	-	decimal	BigDecimal:0.1000000000000000055511151231257827021181583404541015625
+0.1D	-	decimal	BigDecimal:0.1
 0.1D	-	char	M
 0.1D	-	string	String:0.1D
 0.1D	-	duration	M

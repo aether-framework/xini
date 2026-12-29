@@ -119,7 +119,10 @@ public sealed interface IncludePathCheck permits IncludePathCheck.Accepted, Incl
         TOO_LONG,
 
         /**
-         * The path contains a C0 or C1 control character, for example a tab.
+         * The path contains a C0 or C1 control character, for example a tab, or one of these: the bidirectional
+         * controls U+061C, U+200E, U+200F, U+202A to U+202E and U+2066 to U+2069, or the blank or invisible
+         * characters U+00AD, U+034F, U+115F, U+1160, U+180B to U+180D, U+200B, U+2028, U+2029, U+2060, U+3164 and
+         * U+FEFF. The joiners U+200C and U+200D are accepted, so two paths that differ only in a joiner look alike.
          */
         CONTROL_CHARACTER,
 

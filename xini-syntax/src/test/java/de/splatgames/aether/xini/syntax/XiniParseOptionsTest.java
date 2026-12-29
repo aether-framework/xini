@@ -136,15 +136,15 @@ final class XiniParseOptionsTest {
     @Test
     @DisplayName("the grammar accepts exactly the minor versions that the language declares")
     void grammarKnowsEveryMinorVersion() {
-        for (int minor = 0; minor <= XiniLanguage.VERSION_MINOR; minor++) {
+        for (int minor = 0; minor <= XiniLanguage.versionMinor(); minor++) {
             assertThat(XiniGrammar.xini(1, 1, minor)).isNotNull();
             assertThat(XiniGrammar.xiniStructured(1, 1, minor)).isNotNull();
             assertThat(XiniGrammar.xiniWhenHeaderAllows(1, 1, minor)).isNotNull();
         }
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> XiniGrammar.xini(1, 1, XiniLanguage.VERSION_MINOR + 1))
-                .withMessage("minor must be in [0, " + XiniLanguage.VERSION_MINOR + "]: "
-                        + (XiniLanguage.VERSION_MINOR + 1));
+                .isThrownBy(() -> XiniGrammar.xini(1, 1, XiniLanguage.versionMinor() + 1))
+                .withMessage("minor must be in [0, " + XiniLanguage.versionMinor() + "]: "
+                        + (XiniLanguage.versionMinor() + 1));
     }
 
     @ParameterizedTest(name = "[{index}] docs={0} minor={1}")

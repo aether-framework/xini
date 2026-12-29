@@ -34,7 +34,6 @@ import de.splatgames.aether.xini.syntax.diagnostic.XiniScriptSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniSyntaxCodes;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniValueSyntaxCodes;
 import de.splatgames.aether.xini.syntax.internal.DirectiveNames;
-import de.splatgames.aether.xini.syntax.internal.MarkerScan;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -428,43 +427,8 @@ final class XiniRules implements LevelRules {
                         TextEdit.replace(place, name)));
             }
             cx.report(builder.build());
-        } else {
-            this.featureAlias(cx, end);
         }
         return XiniKind.HASH_COMMENT;
-    }
-
-    /**
-     * Warns on a {@code #experimental} line, which from language version 1.1 is meant as a feature request.
-     *
-     * <p>The warning names {@code #feature} and carries no fix: the request needs a feature name and a release line
-     * that only the author knows.
-     *
-     * @param cx active lexer context
-     * @param end exclusive physical-line end
-     */
-    private void featureAlias(@NotNull final LexContext cx, final int end) {
-        final int wordEnd = DirectiveNames.featureAliasEnd(cx.text(), cx.tokenStart(), end);
-        if (wordEnd < 0 || !declaresFeatureVersion(cx)) {
-            return;
-        }
-        cx.report(Diagnostic.builder(XiniDirectiveCodes.DIRECTIVE_NEAR_MISS,
-                        XiniDirectiveCodes.DIRECTIVE_NEAR_MISS.message(Arg.code("name", "#feature")))
-                .primary(cx.unit().span(cx.tokenStart(), wordEnd), null)
-                .help("write `#feature experimental <name> for <release line>`")
-                .build());
-    }
-
-    /**
-     * Tells whether the marker of the file names version 1.1 or later, the first version in which the near miss
-     * {@code #experimental} is reported.
-     *
-     * @param cx active lexer context
-     * @return {@code true} for a valid marker of 1.1 or later
-     */
-    private static boolean declaresFeatureVersion(@NotNull final LexContext cx) {
-        final MarkerScan.Marker marker = MarkerScan.find(cx.text(), cx.unit().text().bomLength() == 0);
-        return marker != null && (marker.major() > 1 || marker.major() == 1 && marker.minor() >= 1);
     }
 
     /**
@@ -1158,7 +1122,11 @@ final class XiniRules implements LevelRules {
             return XiniKind.RAW_STRING;
         }
         if (current == ';' || current == '#') {
-            return this.comment(cx, current);
+            final XiniKind comment = this.comment(cx, current);
+            if (current == '#') {
+                reportDirective(cx);
+            }
+            return comment;
         }
         if (current == ',') {
             cx.advance();
@@ -1193,6 +1161,30 @@ final class XiniRules implements LevelRules {
     }
 
     /**
+     * Reports a line between brackets or braces that starts with the name of a conditional directive.
+     *
+     * <p>Directives act on whole lines of the file, so such a line does not act and stays a comment. Accepting it would
+     * keep what a condition was written to leave out. Any other directive name changes no line
+     * that is read, so its line is a comment without a report.
+     *
+     * @param cx active lexer context behind a number-sign comment
+     */
+    private static void reportDirective(@NotNull final LexContext cx) {
+        final String text = cx.text();
+        final int index = DirectiveNames.recognize(text, cx.tokenStart(), cx.offset());
+        if (!DirectiveNames.isConditional(index) || !startsLine(text, cx.tokenStart())) {
+            return;
+        }
+        final String name = "#" + DirectiveNames.spelling(index);
+        cx.report(Diagnostic.builder(XiniPreprocessSyntaxCodes.DIRECTIVE_IN_VALUE,
+                        XiniPreprocessSyntaxCodes.DIRECTIVE_IN_VALUE.message(Arg.code("name", name)))
+                .primary(cx.unit().span(cx.tokenStart(), cx.tokenStart() + name.length()), null)
+                .help("move the directive outside the brackets, for example write the whole declaration "
+                        + "in each branch; for a comment, put a blank behind the `#`")
+                .build());
+    }
+
+    /**
      * Leaves the outermost composite according to the frame beneath it.
      *
      * @param cx active lexer context after the closing bracket
@@ -1224,7 +1216,8 @@ final class XiniRules implements LevelRules {
         while (!cx.modes().isBase()) {
             cx.pop();
         }
-        cx.replace(new XiniMode.Line(false, MissingCloser.cuts(cx) + 1, 0));
+        final int groups = cx.mode() instanceof final XiniMode.Line line ? line.groups() : 0;
+        cx.replace(new XiniMode.Line(false, MissingCloser.cuts(cx) + 1, groups));
     }
 
     /**

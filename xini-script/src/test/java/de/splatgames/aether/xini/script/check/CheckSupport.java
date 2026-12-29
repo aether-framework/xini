@@ -314,7 +314,7 @@ final class CheckSupport {
 
     /**
      * Counts the levels of a tree the way the stored invariant does: statements and conditional branches count as
-     * levels as well.
+     * levels as well, and a chain of binary operations counts as one.
      *
      * @param root the root expression
      * @return the number of nodes on the longest path, counting the root as one
@@ -330,8 +330,11 @@ final class CheckSupport {
             final int level = levels.pop();
             best = Math.max(best, level);
             for (final Object child : parts(current)) {
+                // a chain of operations along the left side is one level, as the checker counts it
+                final boolean link = current instanceof final HirExpr.Binary binary && child == binary.left()
+                        && child instanceof HirExpr.Binary;
                 nodes.push(child);
-                levels.push(level + 1);
+                levels.push(link ? level : level + 1);
             }
         }
         return best;

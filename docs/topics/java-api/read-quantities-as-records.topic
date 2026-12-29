@@ -46,6 +46,9 @@
         <code-block lang="java" src="regions/quantityCount.java"/>
         <p>The example returns the count <code>1800</code> for <code>1minute30sec</code> and the type name
             <code>Ticks</code>.</p>
+        <p>The base unit of a quantity type from the standard library, such as <code>Length</code>, can change in a
+            minor release. Read such a value with its unit, through <code>text()</code> or <code>toUnit</code>, and
+            not as the bare <code>count()</code>.</p>
     </chapter>
     <chapter title="Write a quantity back" id="write-a-quantity-back">
         <p>Pass a registered record, or a changed <code>XiniQuantity</code>, to <code>set</code>. The save writes a

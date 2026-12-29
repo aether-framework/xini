@@ -17,10 +17,10 @@
 package de.splatgames.aether.xini.syntax.kind;
 
 import de.splatgames.aether.nodes.kind.KindSet;
+import de.splatgames.aether.xini.syntax.internal.ReservedSpellings;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 
 /**
@@ -248,10 +248,8 @@ public final class XiniKindSets {
                 result.add(text);
             }
         }
-        result.addAll(List.of("trait", "where", "dyn", "mod", "static", "async", "await", "yield", "macro", "try",
-                "catch", "throw", "hook", "on", "action", "priv", "crate"));
-        result.addAll(List.of("null", "nil", "var", "val", "new", "class", "interface", "void", "ref", "move",
-                "unsafe", "byte", "short"));
+        result.addAll(ReservedSpellings.LATER);
+        result.addAll(ReservedSpellings.GUIDING);
         return Set.copyOf(result);
     }
 }

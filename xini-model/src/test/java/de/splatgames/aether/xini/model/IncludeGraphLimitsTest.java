@@ -78,6 +78,18 @@ class IncludeGraphLimitsTest {
     }
 
     @Test
+    @DisplayName("at depth zero the edges keep the source order")
+    void depthZeroKeepsTheSourceOrder() {
+        final String root = "#xini 1.1\n#include 'a.xini'\n#include 'xini:units'\n#include 'b.xini'\n";
+        final ModelLoads.Load load = ModelLoads.files(Map.of("input.xini", root), "input.xini",
+                options -> options.withLimits(LoadLimits.defaults().withMaxIncludeDepth(0)));
+        final XiniSourceGraph graph = load.evaluator().get(XiniModelQueries.SOURCE_GRAPH, load.key());
+
+        assertThat(graph.edges()).extracting(IncludeEdgeInfo::request)
+                .containsExactly("a.xini", "xini:units", "b.xini");
+    }
+
+    @Test
     @DisplayName("file count includes the root")
     void fileCountIncludesRoot() {
         final ModelLoads.Load load = load(LoadLimits.defaults().withMaxFiles(1));

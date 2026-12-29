@@ -44,15 +44,15 @@ class XiniValueCodesTest {
                 Path.of("src/test/resources/aether-codes/XINI/XiniValueCodes.codes"),
                 new CodeRange(1011, 1013, "composite values"), new CodeRange(1020, 1024, "number lints"),
                 new CodeRange(1026, 1026, "date and time lint"), new CodeRange(1028, 1028, "unit exactness lint"),
-                new CodeRange(1030, 1032, "text and unit lints"));
+                new CodeRange(1030, 1034, "text, unit and redaction lints"));
     }
 
     @Test
-    @DisplayName("the enum declares thirteen codes in identifier order")
+    @DisplayName("the enum declares fifteen codes in identifier order")
     void declaresCodesInOrder() {
         assertThat(XiniValueCodes.values()).extracting(XiniValueCodes::id).containsExactly(
                 "XINI1011", "XINI1012", "XINI1013", "XINI1020", "XINI1021", "XINI1022", "XINI1023", "XINI1024",
-                "XINI1026", "XINI1028", "XINI1030", "XINI1031", "XINI1032");
+                "XINI1026", "XINI1028", "XINI1030", "XINI1031", "XINI1032", "XINI1033", "XINI1034");
     }
 
     @Test
@@ -72,7 +72,9 @@ class XiniValueCodesTest {
                         .isEqualTo("`\\n` is an escape; for a path use a raw string `'...'` or `\\\\`"),
                 () -> assertThat(XiniValueCodes.UNTYPED_UNIT_LITERAL.message(Arg.code("text", "40t"),
                         Arg.type("type", "Ticks"), Arg.code("key", "delay")).toPlainString())
-                        .isEqualTo("`40t` is read as text; give `delay` the type `Ticks`"));
+                        .isEqualTo("`40t` is read as text; give `delay` the type `Ticks`"),
+                () -> assertThat(XiniValueCodes.DECIMAL_KILOBYTE.message().toPlainString())
+                        .isEqualTo("`KB` means 1000 bytes here; write `KiB` for 1024 or `kB` for 1000"));
     }
 
     @Test
@@ -87,6 +89,8 @@ class XiniValueCodesTest {
                         .isEqualTo("untyped-unit-literal"),
                 () -> assertThat(XiniValueCodes.UNTYPED_UNIT_LITERAL.lint().defaultLevel())
                         .isEqualTo(LintLevel.WARN),
+                () -> assertThat(XiniValueCodes.DECIMAL_KILOBYTE.lint().name()).isEqualTo("decimal-kilobyte"),
+                () -> assertThat(XiniValueCodes.DECIMAL_KILOBYTE.lint().defaultLevel()).isEqualTo(LintLevel.WARN),
                 () -> assertThat(XiniValueCodes.ELEMENT_TYPE_MISMATCH.lint()).isNull());
     }
 
