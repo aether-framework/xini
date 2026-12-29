@@ -38,6 +38,7 @@ public final class XiniRender {
 
     /**
      * Default maximum number of rendered diagnostics.
+     *
      * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal

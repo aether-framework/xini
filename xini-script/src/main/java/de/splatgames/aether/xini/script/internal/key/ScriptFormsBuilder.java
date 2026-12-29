@@ -36,6 +36,7 @@ import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.script.ItemRef;
 import de.splatgames.aether.xini.script.ScriptForms;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
+import de.splatgames.aether.xini.script.internal.access.ScriptAccess;
 import de.splatgames.aether.xini.script.internal.item.ItemChecks;
 import de.splatgames.aether.xini.script.internal.item.OverrideKinds;
 import de.splatgames.aether.xini.script.internal.item.SectionItems;
@@ -142,7 +143,7 @@ public final class ScriptFormsBuilder {
         final Map<XiniPath, ScriptForms.Form> winners = builder.winners();
         builder.formReaders();
         builder.itemReaders();
-        return ScriptForms.create(builder.forms, winners, builder.readers);
+        return ScriptAccess.forms(builder.forms, winners, builder.readers);
     }
 
     /**

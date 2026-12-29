@@ -29,6 +29,7 @@ import de.splatgames.aether.xini.model.secret.MessageMasking;
 import de.splatgames.aether.xini.model.type.QuantityTypes;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.check.CheckEnvironment;
+import de.splatgames.aether.xini.script.check.internal.CheckAccess;
 import de.splatgames.aether.xini.script.internal.type.AnnotationLowering;
 import de.splatgames.aether.xini.script.name.ScriptScopes;
 import de.splatgames.aether.xini.script.name.UseSite;
@@ -93,7 +94,9 @@ public final class CheckEnvironments {
         final QuantityTypes quantities = context.get(XiniModelQueries.QUANTITY_TYPES, key);
         final CheckEnvironment environment = of(file, scopes, types, symbols, quantities, diagnostics, budget,
                 () -> context.get(XiniScriptQueries.USE_SITE, key));
-        return (context.get(MessageMasking.MARKS_KEEP_STARTS, load) ? environment.withWholeStarts() : environment)
+        final CheckEnvironment marked = context.get(MessageMasking.MARKS_KEEP_STARTS, load)
+                ? CheckAccess.withWholeStarts(environment) : environment;
+        return marked
                 .withExterns(context.get(XiniScriptQueries.EXTERN_DECLARATIONS, key))
                 .withMinor(minor(context, key))
                 .withModules(declaring -> {

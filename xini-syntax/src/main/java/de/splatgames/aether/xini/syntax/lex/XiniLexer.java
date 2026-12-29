@@ -23,7 +23,6 @@ import de.splatgames.aether.nodes.lex.ModeStack;
 import de.splatgames.aether.nodes.lex.TokenFlags;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.profile.XiniProfile;
-import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -296,7 +295,6 @@ public final class XiniLexer implements EnumLexer<XiniKind> {
      * @since 0.2.0
      */
     @NotNull
-    @ApiStatus.Internal
     @Contract(pure = true)
     public static XiniLexer xiniDocs() {
         return DOCS_LEXER;
@@ -314,7 +312,6 @@ public final class XiniLexer implements EnumLexer<XiniKind> {
      * @since 0.2.0
      */
     @NotNull
-    @ApiStatus.Internal
     @Contract(pure = true)
     public static XiniLexer library() {
         return LIBRARY_LEXER;

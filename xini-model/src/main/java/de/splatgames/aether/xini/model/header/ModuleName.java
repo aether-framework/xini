@@ -124,7 +124,6 @@ public final class ModuleName implements Comparable<ModuleName> {
      * @throws NullPointerException if {@code text} is {@code null}
      * @since 0.2.0
      */
-    @ApiStatus.Internal
     @Nullable
     @Contract(pure = true)
     public static ModuleName lookup(@NotNull final String text) {

@@ -57,6 +57,20 @@ class XiniDocumentTest {
     }
 
     @Test
+    @DisplayName("an edit without a token gives the text and the findings of an edit with a never-cancelled token")
+    void editsWithoutToken() {
+        final XiniDocument original = XiniDocument.parse("plain.ini", "[a]\nk = 1\n");
+        final XiniDocument edited = original.withText("[a]\nk = 2\n[\n");
+        final XiniDocument withToken = original.withText("[a]\nk = 2\n[\n", Cancellation.NONE);
+
+        assertAll(
+                () -> assertThat(edited.unit().text().asString()).isEqualTo("[a]\nk = 2\n[\n"),
+                () -> assertThat(edited.diagnostics()).isNotEmpty(),
+                () -> assertThat(edited.diagnostics()).hasSameSizeAs(withToken.diagnostics()),
+                () -> assertThat(original.unit().text().asString()).isEqualTo("[a]\nk = 1\n"));
+    }
+
+    @Test
     @DisplayName("marker-less xini input reports XINI0005 at 1:1")
     void reportsMissingXiniMarker() {
         final XiniDocument standalone = XiniDocument.parse("markerless.xini", "k = 1\n");

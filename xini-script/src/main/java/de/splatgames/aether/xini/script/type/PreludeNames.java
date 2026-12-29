@@ -19,7 +19,7 @@ package de.splatgames.aether.xini.script.type;
 import de.splatgames.aether.nodes.analysis.Resolution;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.xini.model.header.ModuleName;
-import de.splatgames.aether.xini.script.name.ScriptModuleNames;
+import de.splatgames.aether.xini.script.name.ReservedModules;
 import de.splatgames.aether.xini.script.name.ScriptScopes;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
 import org.jetbrains.annotations.ApiStatus;
@@ -39,10 +39,13 @@ import java.util.stream.Stream;
  * path, such as {@code xini.prelude::clamp}, is never hidden. A file sees the members up to the minor version of the
  * language that its header names.
  *
+ * <p>Experimental: the modules of XINI share this type, which is why it is public. It is not meant for applications
+ * and may change in a minor release.
+ *
  * @author Erik Pförtner
  * @since 0.2.0
  */
-@ApiStatus.Internal
+@ApiStatus.Experimental
 public final class PreludeNames {
     /**
      * Name of the lint that warns where a name hides a check function.
@@ -63,7 +66,7 @@ public final class PreludeNames {
     /**
      * Phrase for the library module in the report of an unknown name.
      */
-    @NotNull public static final String SCOPE = "module `" + ScriptModuleNames.PRELUDE + "`";
+    @NotNull public static final String SCOPE = "module `" + ReservedModules.PRELUDE + "`";
     /**
      * Functions that exist to stop a script.
      */
@@ -248,7 +251,7 @@ public final class PreludeNames {
      */
     @NotNull
     public static String path(@NotNull final String name) {
-        return ScriptModuleNames.PRELUDE + "::" + Objects.requireNonNull(name, "name");
+        return ReservedModules.PRELUDE + "::" + Objects.requireNonNull(name, "name");
     }
 
     /**

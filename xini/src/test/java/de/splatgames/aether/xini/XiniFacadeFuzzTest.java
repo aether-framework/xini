@@ -29,7 +29,7 @@ import de.splatgames.aether.xini.load.XiniSource;
 import de.splatgames.aether.xini.model.XiniResolvedSnapshot;
 import de.splatgames.aether.xini.model.entry.ResolvedEntry;
 import de.splatgames.aether.xini.model.path.XiniPath;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.read.XiniRender;
 import de.splatgames.aether.xini.syntax.XiniLevel;
@@ -121,7 +121,7 @@ class XiniFacadeFuzzTest {
                 if (value == null) {
                     assertThat(config.findString(text)).isNull();
                 } else {
-                    final XiniValue unmasked = SecretPayloads.unmask(value);
+                    final XiniValue unmasked = SecretValues.unmask(value);
                     if (unmasked instanceof XiniValue.Script) {
                         org.junit.jupiter.api.Assertions.assertThrows(
                                 XiniScriptDeniedException.class, () -> config.findString(text));

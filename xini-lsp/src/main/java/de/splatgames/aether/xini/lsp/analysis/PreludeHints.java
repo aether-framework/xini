@@ -28,7 +28,7 @@ import de.splatgames.aether.xini.model.type.QuantityDeclaration;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.ScriptItems;
-import de.splatgames.aether.xini.script.name.ScriptModuleNames;
+import de.splatgames.aether.xini.script.name.ReservedModules;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.PreludeNames;
@@ -146,7 +146,7 @@ final class PreludeHints {
             return;
         }
         hints.add(Diagnostic.builder(XiniLspCodes.ALSO_IN_PRELUDE, XiniLspCodes.ALSO_IN_PRELUDE.message(
-                        Arg.code("name", name), Arg.code("prelude", ScriptModuleNames.PRELUDE),
+                        Arg.code("name", name), Arg.code("prelude", ReservedModules.PRELUDE),
                         Arg.text("version", "1." + since), Arg.code("path", PreludeNames.path(name))))
                 .primary(span, null)
                 .build());

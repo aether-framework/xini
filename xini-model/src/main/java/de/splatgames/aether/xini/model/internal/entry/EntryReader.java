@@ -33,6 +33,7 @@ import de.splatgames.aether.xini.model.condition.XiniSymbols;
 import de.splatgames.aether.xini.model.diagnostic.XiniPathCodes;
 import de.splatgames.aether.xini.model.document.DocumentNames;
 import de.splatgames.aether.xini.model.entry.FileEntries;
+import de.splatgames.aether.xini.model.internal.access.EntryAccess;
 import de.splatgames.aether.xini.model.internal.condition.ConditionReader;
 import de.splatgames.aether.xini.model.internal.condition.ConditionReports;
 import de.splatgames.aether.xini.model.internal.condition.SymbolReferences;
@@ -98,6 +99,7 @@ import java.util.function.Supplier;
  * @author Erik Pförtner
  * @since 0.1.0
  */
+@SuppressWarnings("removal") // the deprecated nested types leave the public API in 1.0, not this code
 public final class EntryReader {
 
     /**
@@ -153,10 +155,10 @@ public final class EntryReader {
         Objects.requireNonNull(exportedTypes, "exportedTypes");
         final FileView view = document.view();
         if (document.image() == null || view == null) {
-            return new FileEntries(file, List.of(), List.of(), 0L, FileEntries.WalkTermination.COMPLETE);
+            return EntryAccess.entries(file, List.of(), List.of(), 0L, FileEntries.WalkTermination.COMPLETE);
         }
         if (ConditionReader.hasFrontendLimit(document, cancellation)) {
-            return new FileEntries(file, List.of(), List.of(), 0L, FileEntries.WalkTermination.FRONTEND_LIMIT,
+            return EntryAccess.entries(file, List.of(), List.of(), 0L, FileEntries.WalkTermination.FRONTEND_LIMIT,
                     List.of(), false);
         }
         final Budget budget = Budget.create(
@@ -631,12 +633,12 @@ public final class EntryReader {
                     secretFileSymbolNames(read), read.scope, inactiveRead.scope, read.protection,
                     read.options.iniSectionSeparator(), read.names, read.options.limits().maxKeys(),
                     read.cancellation);
-            return new FileEntries(read.file, read.declarations, read.sections, inactiveRead.declarations,
+            return EntryAccess.entries(read.file, read.declarations, read.sections, inactiveRead.declarations,
                     read.conditional, read.budget.steps(), read.termination, secretRanges.ranges(),
                     secretRanges.complete() && read.protection.masksComplete() && completeByWalk,
                     read.symbolReferences, read.deferredComposites);
         }
-        return new FileEntries(read.file, read.declarations, read.sections, inactiveRead.declarations,
+        return EntryAccess.entries(read.file, read.declarations, read.sections, inactiveRead.declarations,
                 read.conditional, read.budget.steps(), read.termination, List.of(),
                 read.protection.masksComplete() && completeByWalk, read.symbolReferences, read.deferredComposites);
     }

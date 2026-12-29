@@ -36,7 +36,7 @@ import de.splatgames.aether.xini.model.load.XiniDocument;
 import de.splatgames.aether.xini.model.load.XiniLoadOptions;
 import de.splatgames.aether.xini.model.load.XiniResolvers;
 import de.splatgames.aether.xini.model.load.XiniSourceGraph;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -197,7 +197,7 @@ final class EffectsRecorder implements QueryListener {
      * @return whether the value is computed by a script
      */
     static boolean isScript(@Nullable final XiniValue value) {
-        final XiniValue plain = SecretPayloads.unmask(value);
+        final XiniValue plain = SecretValues.unmask(value);
         return plain instanceof XiniValue.Script;
     }
 

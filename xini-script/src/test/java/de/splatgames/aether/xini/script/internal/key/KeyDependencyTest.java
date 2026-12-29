@@ -365,6 +365,7 @@ class KeyDependencyTest {
 
     @Test
     @DisplayName("the result compares by its graph and stays the same for other text with the same reads")
+    @SuppressWarnings("removal")
     void equality() {
         final String text = "a: int = ${ self.b + 1 }\nb: int = ${ self.n }\nn = 1\n";
         final KeyDependencies first = KeyLoads.script(text).dependencies();

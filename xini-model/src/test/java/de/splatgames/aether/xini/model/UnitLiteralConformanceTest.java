@@ -369,6 +369,7 @@ final class UnitLiteralConformanceTest {
 
     @Test
     @DisplayName("deferred unit composites do not become file entries before conformance")
+    @SuppressWarnings("removal")
     void keepsRejectedDeferredCompositesOutOfFileEntries() {
         final ModelLoads.Load deferred = load("waves = [20t, 2sec]\n");
         final ModelLoads.Load ordinary = load("waves = [a]\n");

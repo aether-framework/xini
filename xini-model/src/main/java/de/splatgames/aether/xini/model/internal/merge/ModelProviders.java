@@ -30,6 +30,8 @@ import de.splatgames.aether.xini.model.header.ModuleName;
 import de.splatgames.aether.xini.model.header.ModuleTable;
 import de.splatgames.aether.xini.model.header.ScriptMode;
 import de.splatgames.aether.xini.model.header.XiniHeader;
+import de.splatgames.aether.xini.model.internal.access.EntryAccess;
+import de.splatgames.aether.xini.model.internal.access.SnapshotAccess;
 import de.splatgames.aether.xini.model.internal.condition.ConditionReader;
 import de.splatgames.aether.xini.model.internal.entry.EntryReader;
 import de.splatgames.aether.xini.model.internal.entry.ItemWalk;
@@ -62,7 +64,6 @@ import de.splatgames.aether.xini.model.modifier.Declaration;
 import de.splatgames.aether.xini.model.modifier.DeclarationChain;
 import de.splatgames.aether.xini.model.modifier.XiniModifier;
 import de.splatgames.aether.xini.model.path.XiniPath;
-import de.splatgames.aether.xini.model.secret.MessageMasking;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.KeyRef;
 import de.splatgames.aether.xini.model.query.LoadKey;
@@ -71,7 +72,9 @@ import de.splatgames.aether.xini.model.query.OpenPermit;
 import de.splatgames.aether.xini.model.query.OverrideOutlook;
 import de.splatgames.aether.xini.model.query.OverrideProbe;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
+import de.splatgames.aether.xini.model.secret.MessageMasking;
 import de.splatgames.aether.xini.model.source.FileRead;
+import de.splatgames.aether.xini.model.source.OriginKind;
 import de.splatgames.aether.xini.model.source.XiniFileImage;
 import de.splatgames.aether.xini.model.type.AnnotationNames;
 import de.splatgames.aether.xini.model.type.QuantityDeclaration;
@@ -81,7 +84,6 @@ import de.splatgames.aether.xini.model.type.TypeResolver;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.syntax.XiniLevel;
 import de.splatgames.aether.xini.syntax.view.FileView;
-import de.splatgames.aether.xini.model.source.OriginKind;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -105,6 +107,7 @@ import java.util.Set;
  * @author Erik Pförtner
  * @since 0.1.0
  */
+@SuppressWarnings("removal") // the deprecated nested types leave the public API in 1.0, not this code
 public final class ModelProviders {
 
     /**
@@ -563,13 +566,13 @@ public final class ModelProviders {
         final XiniDocument document = context.get(XiniModelQueries.DOCUMENT, key);
         final FileView view = document.view();
         if (document.image() == null || view == null) {
-            return new FileEntries(key, List.of(), List.of(), 0L, FileEntries.WalkTermination.COMPLETE);
+            return EntryAccess.entries(key, List.of(), List.of(), 0L, FileEntries.WalkTermination.COMPLETE);
         }
         final ActiveItems active = document.level() == XiniLevel.XINI
                 ? context.get(XiniModelQueries.ACTIVE_ITEMS, key) : ActiveItems.unconditional(options.symbols());
         final XiniHeader header = context.get(XiniModelQueries.HEADER, key);
         if (!header.isVersionSupported()) {
-            return new FileEntries(key, List.of(), List.of(), 0L, FileEntries.WalkTermination.COMPLETE,
+            return EntryAccess.entries(key, List.of(), List.of(), 0L, FileEntries.WalkTermination.COMPLETE,
                     List.of(), false);
         }
         final List<ItemWalk.Step> steps = context.get(ItemWalk.STEPS, key);
@@ -677,8 +680,8 @@ public final class ModelProviders {
             final TypeResolver supplied = context.inputOrNull(XiniModelQueries.TYPE_RESOLVER, file);
             final TypeResolver resolver = supplied == null ? TypeResolver.NONE : supplied;
             final FileEntries entries = context.get(XiniModelQueries.FILE_ENTRIES, file);
-            final List<Declaration> declarations = new ArrayList<>(entries.chainFind(path));
-            for (final FileEntries.DeferredComposite deferred : entries.deferredFind(path)) {
+            final List<Declaration> declarations = new ArrayList<>(EntryAccess.chainFind(entries, path));
+            for (final FileEntries.DeferredComposite deferred : EntryAccess.deferredFind(entries, path)) {
                 declarations.add(deferred.temporaryDeclaration(file));
             }
             declarations.sort((left, right) -> Integer.compare(left.keySpan().start(), right.keySpan().start()));
@@ -747,10 +750,10 @@ public final class ModelProviders {
             }
         }
         if (site == null) {
-            return DeclaredType.undeclared(path);
+            return EntryAccess.undeclared(path);
         }
-        return invalid ? DeclaredType.invalid(path, site, dissenting)
-                : DeclaredType.declared(path, Objects.requireNonNull(siteType, "siteType"),
+        return invalid ? EntryAccess.invalid(path, site, dissenting)
+                : EntryAccess.declared(path, Objects.requireNonNull(siteType, "siteType"),
                 siteQuantity, site, dissenting);
     }
 
@@ -877,7 +880,7 @@ public final class ModelProviders {
         final XiniSourceGraph graph = context.get(XiniModelQueries.SOURCE_GRAPH, key);
         final XiniDocument root = graph.root();
         if (root == null || root.image() == null) {
-            return new XiniResolvedSnapshot(key, false, false, List.of(), List.of());
+            return SnapshotAccess.snapshot(key, false, false, List.of(), List.of());
         }
         final List<XiniFile> files = new ArrayList<>(graph.size());
         final java.util.Map<de.splatgames.aether.nodes.source.ResourceId, LoadedXiniFile> filesByResource =

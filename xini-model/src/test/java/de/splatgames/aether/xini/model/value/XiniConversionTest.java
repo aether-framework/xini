@@ -401,7 +401,7 @@ class XiniConversionTest {
                 XiniType.listOf(XiniType.INT), null);
         final XiniConversion.OutOfRange direct = (XiniConversion.OutOfRange) XiniConversion.convert(tooLarge,
                 byteType.optional());
-        final XiniConversion.OutOfRange remasked = (XiniConversion.OutOfRange) SecretPayloads.convert(secret,
+        final XiniConversion.OutOfRange remasked = (XiniConversion.OutOfRange) SecretValues.convert(secret,
                 byteType.optional());
         final XiniConversion.OutOfRange element = (XiniConversion.OutOfRange) XiniConversion.convert(list,
                 XiniType.listOf(byteType.optional()));
@@ -480,16 +480,16 @@ class XiniConversionTest {
         final XiniValue.Secret text = XiniValue.secret(XiniValue.of(marker));
         final XiniValue.Secret number = XiniValue.secret(integer("300"));
         final XiniConversion.Outcome scriptString = XiniConversion.convert(script, XiniType.STRING);
-        final XiniConversion.Outcome success = SecretPayloads.convert(text, XiniType.STRING);
-        final XiniConversion.Outcome lenientSuccess = SecretPayloads.convertLenient(text, XiniType.STRING);
-        final XiniConversion.Unparsable lenientFailure = (XiniConversion.Unparsable) SecretPayloads.convertLenient(text,
+        final XiniConversion.Outcome success = SecretValues.convert(text, XiniType.STRING);
+        final XiniConversion.Outcome lenientSuccess = SecretValues.convertLenient(text, XiniType.STRING);
+        final XiniConversion.Unparsable lenientFailure = (XiniConversion.Unparsable) SecretValues.convertLenient(text,
                 XiniType.BOOLEAN);
-        final XiniConversion.OutOfRange failed = (XiniConversion.OutOfRange) SecretPayloads.convert(number,
+        final XiniConversion.OutOfRange failed = (XiniConversion.OutOfRange) SecretValues.convert(number,
                 XiniType.sized(8, false));
         final XiniValue.MapValue nestedMap = new XiniValue.MapValue(Map.of(marker, classified("300")),
                 XiniType.mapOf(XiniType.INT), null);
         final XiniValue.Secret nested = XiniValue.secret(nestedMap);
-        final XiniConversion.OutOfRange nestedFailure = (XiniConversion.OutOfRange) SecretPayloads.convert(nested,
+        final XiniConversion.OutOfRange nestedFailure = (XiniConversion.OutOfRange) SecretValues.convert(nested,
                 XiniType.mapOf(XiniType.sized(8, false)));
 
         assertAll(

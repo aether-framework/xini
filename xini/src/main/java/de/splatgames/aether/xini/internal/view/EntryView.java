@@ -31,7 +31,7 @@ import de.splatgames.aether.xini.model.entry.KeyProvenance;
 import de.splatgames.aether.xini.model.entry.ResolvedEntry;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.type.XiniType;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.read.XiniEntry;
 import org.jetbrains.annotations.NotNull;
@@ -165,7 +165,7 @@ public final class EntryView implements XiniEntry {
      */
     private static boolean computed(@NotNull final ResolvedEntry entry) {
         final XiniValue stored = entry.value();
-        final XiniValue revealed = SecretPayloads.unmask(stored);
+        final XiniValue revealed = SecretValues.unmask(stored);
         return revealed instanceof XiniValue.Script;
     }
 

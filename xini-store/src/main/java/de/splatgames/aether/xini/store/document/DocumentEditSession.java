@@ -31,7 +31,7 @@ import de.splatgames.aether.xini.model.path.SectionPath;
 import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.type.TypeResolver;
 import de.splatgames.aether.xini.model.type.XiniType;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.store.internal.Bounded;
 import de.splatgames.aether.xini.store.internal.CommentBlock;
@@ -457,7 +457,7 @@ final class DocumentEditSession implements XiniDocumentEditor {
      */
     @Nullable
     private static XiniType annotatedQuantityType(@NotNull final EntryView entry, @NotNull final XiniValue value) {
-        final XiniValue revealed = SecretPayloads.unmask(value);
+        final XiniValue revealed = SecretValues.unmask(value);
         final TypeAnnotationView annotation = entry.type();
         if (!(revealed instanceof final XiniValue.Quantity quantity) || annotation == null) {
             return null;
@@ -508,7 +508,7 @@ final class DocumentEditSession implements XiniDocumentEditor {
             throw new IllegalStateException(Bounded.path(path.toString()) + " is already added in this edit");
         }
         final XiniValue converted = JavaValues.toValue(value);
-        final XiniValue revealed = SecretPayloads.unmask(converted);
+        final XiniValue revealed = SecretValues.unmask(converted);
         if (revealed instanceof XiniValue.Quantity) {
             throw new IllegalArgumentException("a quantity value cannot be added as a bare literal");
         }

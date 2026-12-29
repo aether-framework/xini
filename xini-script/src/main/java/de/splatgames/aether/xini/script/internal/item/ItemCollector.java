@@ -44,9 +44,10 @@ import de.splatgames.aether.xini.script.name.NearNames;
 import de.splatgames.aether.xini.script.name.Repair;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.ScriptItems;
-import de.splatgames.aether.xini.script.name.ScriptModuleNames;
+import de.splatgames.aether.xini.script.name.ReservedModules;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
+import de.splatgames.aether.xini.script.name.internal.NameAccess;
 import de.splatgames.aether.xini.script.type.BuiltinSignatures;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.PreludeNames;
@@ -54,6 +55,7 @@ import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.view.directive.DefineDirectiveView;
 import de.splatgames.aether.xini.syntax.view.item.ScriptBlockView;
+import de.splatgames.aether.xini.syntax.view.script.body.ItemBlockBodyView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.AttributeView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.ConstDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.EnumDeclView;
@@ -61,7 +63,6 @@ import de.splatgames.aether.xini.syntax.view.script.declaration.ExternCapability
 import de.splatgames.aether.xini.syntax.view.script.declaration.ExternFnDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.FnDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.ImplDeclView;
-import de.splatgames.aether.xini.syntax.view.script.body.ItemBlockBodyView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.ScriptItemView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.StructDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.TypeAliasDeclView;
@@ -227,7 +228,7 @@ public final class ItemCollector {
         collector.indexDefinitions(Objects.requireNonNull(syntax.tree(), "syntax.tree"));
         collector.collectBlocks();
         collector.checkSymbols();
-        return ScriptItems.collected(file, collector.declarations, collector.impls, collector.uses,
+        return NameAccess.items(file, collector.declarations, collector.impls, collector.uses,
                 collector.capabilities, collector.preludeUses, collector.allowances);
     }
 
@@ -417,12 +418,12 @@ public final class ItemCollector {
         }
         final String moduleText = String.join(".", moduleTokens.stream().map(SyntaxToken::text).toList());
         final Span moduleSpan = moduleTokens.getFirst().span().cover(moduleTokens.getLast().span());
-        if (ScriptModuleNames.isPrelude(moduleText)) {
+        if (ReservedModules.isPrelude(moduleText)) {
             this.addPreludeUse(view, moduleSpan, nameToken);
             return;
         }
         // The namespace xini is reserved for the standard library, whose included modules a script may import from.
-        final ModuleName module = ScriptModuleNames.isReserved(moduleText) ? null : ModuleName.lookup(moduleText);
+        final ModuleName module = ReservedModules.isReserved(moduleText) ? null : ModuleName.lookup(moduleText);
         if (module == null) {
             this.moduleNotVisible(moduleSpan, moduleText);
             return;

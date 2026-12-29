@@ -27,6 +27,7 @@ import de.splatgames.aether.xini.script.EffectSet;
 import de.splatgames.aether.xini.script.ItemRef;
 import de.splatgames.aether.xini.script.ScriptEffects;
 import de.splatgames.aether.xini.script.diagnostic.XiniScriptCodes;
+import de.splatgames.aether.xini.script.internal.access.ScriptAccess;
 import de.splatgames.aether.xini.script.internal.graph.DependencyGraph;
 import de.splatgames.aether.xini.script.internal.key.KeyChecks;
 import de.splatgames.aether.xini.script.internal.key.KeyQueries;
@@ -306,7 +307,7 @@ public final class SecretChecker {
                 this.directWrites(node, written, writingCalls);
             }
         }
-        return ScriptEffects.create(keys, found, marked, written, writingCalls);
+        return ScriptAccess.effects(keys, found, marked, written, writingCalls);
     }
 
     /**

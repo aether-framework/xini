@@ -27,7 +27,7 @@ import de.splatgames.aether.xini.script.hir.HirExpr;
 import de.splatgames.aether.xini.script.hir.HirPattern;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
 import de.splatgames.aether.xini.script.name.ScriptItems;
-import de.splatgames.aether.xini.script.name.ScriptModuleNames;
+import de.splatgames.aether.xini.script.name.ReservedModules;
 import de.splatgames.aether.xini.script.type.BuiltinDeclaration;
 import de.splatgames.aether.xini.script.type.BuiltinSignature;
 import de.splatgames.aether.xini.script.type.BuiltinSignatures;
@@ -329,7 +329,7 @@ final class BuiltInSites {
      * @return whether its module is {@code xini.prelude}
      */
     private static boolean isPrelude(@NotNull final PathNames.ItemName path) {
-        return ScriptModuleNames.isPrelude(String.join(".",
+        return ReservedModules.isPrelude(String.join(".",
                 path.module().stream().map(SyntaxToken::text).toList()));
     }
 

@@ -129,8 +129,10 @@ public final class DeclaredType {
      * @param path queried path
      * @return new undeclared result
      * @throws NullPointerException if {@code path} is {@code null}
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     @NotNull
     @Contract(value = "null -> fail; _ -> new", pure = true)
     public static DeclaredType undeclared(@NotNull final XiniPath path) {
@@ -149,8 +151,10 @@ public final class DeclaredType {
      * @return new declared result
      * @throws NullPointerException if a required argument or list element is {@code null}
      * @throws IllegalArgumentException if a declaration has another path
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     @NotNull
     @Contract(value = "_, _, _, _, _ -> new", pure = true)
     public static DeclaredType declared(@NotNull final XiniPath path, @NotNull final XiniType type,
@@ -168,8 +172,10 @@ public final class DeclaredType {
      * @return new invalid result
      * @throws NullPointerException if an argument or list element is {@code null}
      * @throws IllegalArgumentException if a declaration has another path
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     @NotNull
     @Contract(value = "_, _, _ -> new", pure = true)
     public static DeclaredType invalid(@NotNull final XiniPath path, @NotNull final Declaration site,
@@ -281,8 +287,10 @@ public final class DeclaredType {
      * @param declaration occurrence to test
      * @return whether the occurrence is a dissenting annotation site
      * @throws NullPointerException if {@code declaration} is {@code null}
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     public boolean isDissenting(@NotNull final Declaration declaration) {
         return this.dissentingSet.contains(Objects.requireNonNull(declaration, "declaration"));
     }

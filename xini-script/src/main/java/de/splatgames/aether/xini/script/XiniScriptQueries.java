@@ -234,7 +234,6 @@ public final class XiniScriptQueries {
      * @since 0.2.0
      */
     @NotNull
-    @ApiStatus.Internal
     public static final QueryDef<CaretKey, CaretTypes> CARET_TYPES =
             QueryDef.<CaretKey, CaretTypes>builder("xini.script.caretTypes", CaretChecks::types).noBackdate().build();
 
@@ -245,7 +244,6 @@ public final class XiniScriptQueries {
      * @since 0.2.0
      */
     @NotNull
-    @ApiStatus.Internal
     public static final QueryDef<KeyPlace, @Unmodifiable List<KeyChoice>> KEY_CHOICES =
             QueryDef.of("xini.script.keyChoices", KeyChoices::list);
 

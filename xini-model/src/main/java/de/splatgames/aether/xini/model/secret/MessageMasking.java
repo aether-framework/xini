@@ -38,10 +38,13 @@ import java.util.Objects;
  * <h2>Thread safety</h2>
  * Stateless and thread-safe.
  *
+ * <p>Experimental: the modules of XINI share this type, which is why it is public. It is not meant for applications
+ * and may change in a minor release.
+ *
  * @author Erik Pförtner
  * @since 0.2.0
  */
-@ApiStatus.Internal
+@ApiStatus.Experimental
 public final class MessageMasking {
 
     /**
@@ -90,7 +93,7 @@ public final class MessageMasking {
      */
     @NotNull
     private static Boolean marksKeepStarts(@NotNull final QueryContext context, @NotNull final LoadKey load) {
-        return masks(context, load) && SecretSummaries.mentionsSecret(
+        return masks(context, load) && SecretReports.mentionsSecret(
                 context.get(XiniModelQueries.SOURCE_GRAPH, load), context.cancellation());
     }
 }

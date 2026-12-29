@@ -37,10 +37,11 @@ import de.splatgames.aether.xini.script.name.ModuleHints;
 import de.splatgames.aether.xini.script.name.NearNames;
 import de.splatgames.aether.xini.script.name.Repair;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
-import de.splatgames.aether.xini.script.name.ScriptModuleNames;
+import de.splatgames.aether.xini.script.name.ReservedModules;
 import de.splatgames.aether.xini.script.name.ScriptScopes;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
+import de.splatgames.aether.xini.script.name.internal.NameAccess;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.FunctionSignature;
 import de.splatgames.aether.xini.script.type.PreludeNames;
@@ -1069,7 +1070,7 @@ final class PathTyping {
      * @return whether it is {@code xini.prelude}
      */
     static boolean isPrelude(@NotNull final List<SyntaxToken> qualifier) {
-        return qualifier.size() == 2 && ScriptModuleNames.isPrelude(qualifier.getFirst().text() + '.'
+        return qualifier.size() == 2 && ReservedModules.isPrelude(qualifier.getFirst().text() + '.'
                 + qualifier.getLast().text());
     }
 
@@ -1362,7 +1363,7 @@ final class PathTyping {
         final String name = ScriptIdentifiers.normalize(names.getFirst().text());
         final boolean typed = type != null && names.size() == 1;
         if (typed) {
-            if (visible.isRejectedImport(file, type)) {
+            if (NameAccess.isRejectedImport(visible, file, type)) {
                 return null;
             }
             final Repair imported = ModuleHints.importOf(visible, file, span, new ModuleHints.Need(type,
@@ -1386,7 +1387,7 @@ final class PathTyping {
         }
         final List<String> candidates = new ArrayList<>();
         if (typed) {
-            for (final XiniSymbol symbol : visible.spelledLike(file, XiniNamespace.TYPE, written)) {
+            for (final XiniSymbol symbol : NameAccess.spelledLike(visible, file, XiniNamespace.TYPE, written)) {
                 this.budget.step();
                 final Target target = targetOf(symbol);
                 if (target != null && target.item() != null && this.hasMember(target.item(), name, position)) {
@@ -1483,7 +1484,7 @@ final class PathTyping {
                 candidates.add(wanted);
             }
         }
-        candidates.addAll(this.environment.scopes().enums(this.environment.file()));
+        candidates.addAll(NameAccess.enums(this.environment.scopes(), this.environment.file()));
         for (final XiniSymbol.Item candidate : candidates) {
             this.budget.step();
             final TypeTable.EnumType type = this.environment.types().enumType(candidate);

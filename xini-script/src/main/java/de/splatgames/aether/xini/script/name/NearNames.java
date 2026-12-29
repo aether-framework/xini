@@ -33,10 +33,13 @@ import java.util.Objects;
  * <p>The caller decides which names are candidates: only those that would be correct at the place of the mistake. The
  * search looks at a bounded number of them, so its cost never depends on the size of a file.
  *
+ * <p>Experimental: the modules of XINI share this type, which is why it is public. It is not meant for applications
+ * and may change in a minor release.
+ *
  * @author Erik Pförtner
  * @since 0.2.0
  */
-@ApiStatus.Internal
+@ApiStatus.Experimental
 public final class NearNames {
 
     /**

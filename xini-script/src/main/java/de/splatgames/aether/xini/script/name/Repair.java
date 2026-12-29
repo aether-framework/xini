@@ -29,12 +29,15 @@ import java.util.Objects;
  * What to write instead of something that was rejected: the help for the reader and the changes that do it, for a
  * tool.
  *
+ * <p>Experimental: the modules of XINI share this type, which is why it is public. It is not meant for applications
+ * and may change in a minor release.
+ *
  * @param help the help, or {@code null} if the message says enough and only a tool gets something
  * @param fixes the changes of which each does it; empty if a person has to decide or no change of this file helps
  * @author Erik Pförtner
  * @since 0.2.0
  */
-@ApiStatus.Internal
+@ApiStatus.Experimental
 public record Repair(@Nullable String help, @NotNull List<Suggestion> fixes) {
 
     /**

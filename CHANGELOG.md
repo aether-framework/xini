@@ -465,8 +465,33 @@ change what is marked experimental; each such change is listed here with the ste
 - Not in this release: a flattened export does not carry functions, constants, structs or enums, so a key whose
   script names one is refused with `XINI4106`; the conformance cases for reloading such exports and for library
   presets in an export are not there yet either.
+- `XiniDocument.withText(String)` edits a document without a cancellation token, so an edit names no framework type.
+- Members of `xini-syntax`, `xini-model` and `xini-script` that other XINI modules or the editor plugins use are now
+  experimental API instead of internal: the library lexer and grammar entries, the library attribute, type parameter
+  and `where` views, `FileEntries.chainPaths` and `writtenKeys`, `ModuleName.lookup`, the prefixed include failure,
+  `XiniModelQueries.SCRIPTS_ASSUMED`, `XiniScriptQueries.CARET_TYPES` and `KEY_CHOICES`, `TypeChecker.mark` and
+  `spansLines`, and the editor lookups of `ScriptScopes`.
+- `XiniCancellation`, a cancellation token of XINI's own: `XiniHostOptions.cancelWhen(XiniCancellation)` sets it and
+  `cancelledWhen()` reads it, so a host stops a load without naming a type of Aether Nodes. A lambda such as
+  `stop::get` is a token.
+- `XiniDocument` is an experimental advanced API built on Aether Nodes, and its JavaDoc now says so: it gives the
+  framework's syntax tree, source unit and diagnostics and takes the framework's cancellation token.
+- New experimental API in the layer modules: `XiniLanguage.library()`, `ImplDeclView.constants()` and `receiver()`,
+  `ParamListView.isMutSelf()`, `ScriptScopes.minor` and `implTarget`, `Lookup.item`, `CaretKey`, `KeyChoice`,
+  `KeyPlace` and `CaretTypes`, and the library tree kinds `HASH`, `LIBRARY_ATTRIBUTE`, `TYPE_PARAM_LIST`,
+  `TYPE_PARAM` and `WHERE_CLAUSE`.
+- `SecretValues`, `SecretReports` and `ReservedModules`, experimental, take the place of the internal types
+  `SecretPayloads`, `SecretSummaries` and `ScriptModuleNames`. Helper types that the modules of XINI share, among them
+  the library documentation types, `MessageMasking`, `DocumentationCheck` and the name and diagnostic texts of
+  `xini-script` and `xini-syntax`, are experimental instead of internal.
 
 ### ⚠️ Deprecated
+
+- `XiniHostOptions.cancellation(Cancellation)` and `cancellation()`, for removal in 1.0: they name a type of Aether
+  Nodes. Use `cancelWhen(XiniCancellation)` and `cancelledWhen()`.
+- The internal types of 0.1.1 `SecretPayloads`, `SecretSummaries` and `ScriptModuleNames`, and the internal nested
+  types `FileEntries.DeferredComposite`, `FileEntries.WalkTermination` and `LiteralStyle.Builder`, for removal in 1.0.
+  They were never meant for applications.
 
 - Members marked internal in the public types, for removal in 1.0: `XiniResult.success` and `failure`,
   `XiniLoadResult.failed`, `XiniEditResult.failure`, `XiniSaveResult.failure` (both), `XiniReloadResult.failure`
@@ -477,6 +502,15 @@ change what is marked experimental; each such change is listed here with the ste
   type, and use `XiniRender.plain().maxDiagnostics()` for the limit.
 - `XiniLanguage.VERSION_MAJOR` and `VERSION_MINOR`: a caller's compiler copies their value into the caller. Use
   `XiniLanguage.versionMajor()` and `versionMinor()`.
+- Members marked internal in the layer modules, for removal in 1.0. They were never meant for applications; the
+  values they build come from loading and checking a file.
+  - `xini-model`: the constructors of `XiniResolvedSnapshot`, `FileEntries`, `KeyProvenance` and `ResolvedEntry`,
+    `DeclaredType.declared`, `invalid`, `undeclared` and `isDissenting`, and `FileEntries.chainFind`,
+    `deferredFind` and `stoppedByStepLimit`.
+  - `xini-script`: `KeyDependencies.create`, `ScriptEffects.create` (both), `ScriptForms.create`,
+    `TypeTable.create` (both), `ExternBindings.create`, `ExternDeclarations.create`, `ScriptScopes.create` and
+    `ScriptScopes.MAX_SUGGESTION_CANDIDATES`, and `TypeChecker.checkFirstMethod`.
+  - `xini-syntax`: `SectionView.NAMED_TYPE`.
 
 ### 🐛 Fixed
 

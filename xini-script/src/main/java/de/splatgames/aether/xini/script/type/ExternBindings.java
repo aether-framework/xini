@@ -111,8 +111,10 @@ public final class ExternBindings {
      * @return immutable bindings
      * @throws NullPointerException if a collection, a key, a value or an element is {@code null}
      * @throws IllegalArgumentException if one declaration is bound twice
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     @NotNull
     public static ExternBindings create(@NotNull final Collection<Function> functions,
                                         @NotNull final Set<ResourceId> clocks, @NotNull final Set<ResourceId> randoms,

@@ -52,7 +52,7 @@ import de.splatgames.aether.xini.model.path.XiniPath;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.LoadKey;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
-import de.splatgames.aether.xini.model.secret.SecretSummaries;
+import de.splatgames.aether.xini.model.secret.SecretReports;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.audit.XiniAuditReport;
 import de.splatgames.aether.xini.syntax.diagnostic.XiniCodeSpace;
@@ -80,7 +80,7 @@ import java.util.Set;
  * until every effective secret definition has a common masking proof. Plans are immutable and thread-safe.
  *
  * <p>Whether a load writes a secret, whether it counts as failed and what a summary looks like is decided by
- * {@link SecretSummaries}. A report with a shortened message ends with a note that says so.
+ * {@link SecretReports}. A report with a shortened message ends with a note that says so.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -274,14 +274,14 @@ public final class RenderPlan {
         Objects.requireNonNull(cancellation, "cancellation");
         final SourceMap real = graph.sources();
         final List<XiniDocument> documents = graph.documents();
-        if (SecretSummaries.summarise(graph, diagnostics, cancellation)) {
+        if (SecretReports.summarise(graph, diagnostics, cancellation)) {
             return new RenderPlan(Mode.SUMMARY, real, null, true,
-                    SecretSummaries.namesModifiers(graph, diagnostics, cancellation), null);
+                    SecretReports.namesModifiers(graph, diagnostics, cancellation), null);
         }
-        if (!SecretSummaries.writtenSecret(graph, diagnostics, cancellation)) {
+        if (!SecretReports.writtenSecret(graph, diagnostics, cancellation)) {
             return new RenderPlan(Mode.HUMAN, real, real, false, false, null);
         }
-        if (SecretSummaries.matchesSecretModifier(diagnostics)) {
+        if (SecretReports.matchesSecretModifier(diagnostics)) {
             return new RenderPlan(Mode.SHORT, real, null, true, false, null);
         }
         if (documents.size() > 1) {
@@ -568,7 +568,7 @@ public final class RenderPlan {
         final String frameworkCode = sourceCode != null && sourceCode.space() != XiniCodeSpace.SPACE
                 ? sourceCode.id() : null;
         final Diagnostic complete = this.mode == Mode.SUMMARY
-                ? SecretSummaries.summary(source, code, this.namesModifiers) : flatten(source, code, frameworkCode);
+                ? SecretReports.summary(source, code, this.namesModifiers) : flatten(source, code, frameworkCode);
         // the one decision for masking and for places: a plan that masks shows no place behind a literal
         // Without known literals, every literal of a line can be a secret one
         final boolean masked = this.hidesEnd || this.renderMap != null && this.renderMap != this.real;

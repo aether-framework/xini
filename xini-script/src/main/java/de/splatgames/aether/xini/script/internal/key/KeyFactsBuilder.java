@@ -35,7 +35,7 @@ import de.splatgames.aether.xini.model.type.QuantityDeclaration;
 import de.splatgames.aether.xini.model.type.TypeRef;
 import de.splatgames.aether.xini.model.type.XiniType;
 import de.splatgames.aether.xini.model.value.LiteralClassifier;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.script.XiniScriptQueries;
 import de.splatgames.aether.xini.script.internal.graph.TypeOrder;
@@ -375,7 +375,7 @@ public final class KeyFactsBuilder {
      */
     @NotNull
     private static CheckType valueType(@NotNull final XiniValue value) {
-        final XiniValue open = SecretPayloads.unmask(value);
+        final XiniValue open = SecretValues.unmask(value);
         return CheckType.of(LiteralClassifier.accessValue(open).type());
     }
 

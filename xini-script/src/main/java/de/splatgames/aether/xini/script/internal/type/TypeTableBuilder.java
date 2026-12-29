@@ -24,8 +24,8 @@ import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
-import de.splatgames.aether.xini.model.header.ModuleTable;
 import de.splatgames.aether.xini.model.header.ModuleName;
+import de.splatgames.aether.xini.model.header.ModuleTable;
 import de.splatgames.aether.xini.model.query.FileKey;
 import de.splatgames.aether.xini.model.query.LoadKey;
 import de.splatgames.aether.xini.model.query.XiniModelQueries;
@@ -47,6 +47,7 @@ import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.FunctionSignature;
 import de.splatgames.aether.xini.script.type.PreludeNames;
 import de.splatgames.aether.xini.script.type.TypeTable;
+import de.splatgames.aether.xini.script.type.internal.TypeAccess;
 import de.splatgames.aether.xini.syntax.view.script.declaration.ConstDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.EnumDeclView;
 import de.splatgames.aether.xini.syntax.view.script.declaration.ExternFnDeclView;
@@ -211,7 +212,7 @@ public final class TypeTableBuilder {
             builder.context.checkCancelled();
             resolvers.put(entry.getKey(), new FileTypeResolver(entry.getKey(), entry.getValue(), aliases, enums));
         }
-        return TypeTable.create(builder.structs, enums, aliases, builder.constants,
+        return TypeAccess.table(builder.structs, enums, aliases, builder.constants,
                 builder.signatures, builder.methods, builder.fileTypes, resolvers, builder.quantityItems);
     }
 

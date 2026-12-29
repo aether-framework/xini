@@ -36,11 +36,14 @@ import java.util.regex.Pattern;
  * <p>The texts serve tools, which show a declaration or open the place it stands at. The checker does not parse them.
  * They are loaded at the first use and then kept. Thread-safe.
  *
+ * <p>Experimental: the modules of XINI share this type, which is why it is public. It is not meant for applications
+ * and may change in a minor release.
+ *
  * @author Erik Pförtner
  * @since 0.2.0
  * @see LibraryDoc
  */
-@ApiStatus.Internal
+@ApiStatus.Experimental
 public final class LibraryTexts {
 
     /**

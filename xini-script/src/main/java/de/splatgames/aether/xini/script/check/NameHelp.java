@@ -30,6 +30,7 @@ import de.splatgames.aether.xini.script.name.NearNames;
 import de.splatgames.aether.xini.script.name.Repair;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
 import de.splatgames.aether.xini.script.name.XiniSymbol;
+import de.splatgames.aether.xini.script.name.internal.NameAccess;
 import de.splatgames.aether.xini.script.type.CheckType;
 import de.splatgames.aether.xini.script.type.PreludeNames;
 import de.splatgames.aether.xini.syntax.diagnostic.TextFixes;
@@ -166,7 +167,7 @@ final class NameHelp {
                     TextFixes.likely((written ? "Write" : "Read") + " the key as `" + key + "`",
                             TextEdit.replace(span, key)));
         }
-        if (this.environment.scopes().isRejectedImport(this.environment.file(), name)) {
+        if (NameAccess.isRejectedImport(this.environment.scopes(), this.environment.file(), name)) {
             return null;
         }
         final Repair imported = ModuleHints.importOf(this.environment.scopes(), this.environment.file(), span,
@@ -174,8 +175,8 @@ final class NameHelp {
         if (imported != null) {
             return imported;
         }
-        return this.near(span, name, position, this.all(name, this.environment.scopes()
-                .spelledLike(this.environment.file(), position.namespace(), name), position, functionWanted),
+        return this.near(span, name, position, this.all(name, NameAccess.spelledLike(this.environment.scopes(),
+                this.environment.file(), position.namespace(), name), position, functionWanted),
                 library);
     }
 
@@ -227,8 +228,8 @@ final class NameHelp {
         if (!this.reports.showsHelp()) {
             return null;
         }
-        return NearNames.closest(span, name, this.all(name, this.environment.scopes()
-                        .exportsSpelledLike(module, position.namespace(), name), position, functionWanted).stream()
+        return NearNames.closest(span, name, this.all(name, NameAccess.exportsSpelledLike(this.environment.scopes(),
+                        module, position.namespace(), name), position, functionWanted).stream()
                 .filter(item -> this.accepts(item, position))
                 .filter(item -> this.fitsValue(item, position, functionWanted))
                 .map(item -> item.name().text()).toList());

@@ -35,7 +35,7 @@ import de.splatgames.aether.xini.model.XiniResolvedSnapshot;
 import de.splatgames.aether.xini.model.header.ScriptCeiling;
 import de.splatgames.aether.xini.model.header.ScriptMode;
 import de.splatgames.aether.xini.model.modifier.XiniModifier;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.model.value.XiniValue;
 import de.splatgames.aether.xini.store.export.XiniExport;
 import org.jetbrains.annotations.NotNull;
@@ -485,7 +485,7 @@ final class ExportCaseSubject implements CaseSubject {
      */
     @Nullable
     private static XiniValue unwrap(@Nullable final XiniValue value) {
-        return SecretPayloads.unmask(value);
+        return SecretValues.unmask(value);
     }
 
     /**

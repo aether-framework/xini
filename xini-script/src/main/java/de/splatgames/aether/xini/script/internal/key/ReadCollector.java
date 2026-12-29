@@ -37,7 +37,7 @@ import de.splatgames.aether.xini.script.name.ReadSet;
 import de.splatgames.aether.xini.script.name.ReadSite;
 import de.splatgames.aether.xini.script.name.Repair;
 import de.splatgames.aether.xini.script.name.ScriptIdentifiers;
-import de.splatgames.aether.xini.script.name.ScriptModuleNames;
+import de.splatgames.aether.xini.script.name.ReservedModules;
 import de.splatgames.aether.xini.script.name.ScriptScopes;
 import de.splatgames.aether.xini.script.name.WriteSite;
 import de.splatgames.aether.xini.script.name.XiniNamespace;
@@ -572,7 +572,7 @@ public final class ReadCollector {
         final boolean root = XiniKind.of(names.getFirst().kind()) == XiniKind.ROOT;
         final String name = ScriptIdentifiers.normalize(names.getFirst().text());
         final String moduleText = String.join(".", qualifier.stream().map(SyntaxToken::text).toList());
-        final ModuleName module = ScriptModuleNames.isReserved(moduleText) ? null : ModuleName.lookup(moduleText);
+        final ModuleName module = ReservedModules.isReserved(moduleText) ? null : ModuleName.lookup(moduleText);
         if (module == null) {
             return;
         }

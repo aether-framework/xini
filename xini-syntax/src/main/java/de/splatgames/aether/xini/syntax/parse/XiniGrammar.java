@@ -22,7 +22,6 @@ import de.splatgames.aether.xini.syntax.internal.LanguageVersion;
 import de.splatgames.aether.xini.syntax.kind.XiniKind;
 import de.splatgames.aether.xini.syntax.lifecycle.FeatureTable;
 import de.splatgames.aether.xini.syntax.profile.XiniProfile;
-import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -287,7 +286,6 @@ public final class XiniGrammar extends ParserBase<XiniKind> {
      * @since 0.2.0
      */
     @NotNull
-    @ApiStatus.Internal
     @Contract(pure = true)
     public static Function<Parser, XiniGrammar> xiniLibrary(
             @Range(from = 1, to = 512) final int maxConditionalNesting,

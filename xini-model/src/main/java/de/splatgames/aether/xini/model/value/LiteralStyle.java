@@ -432,8 +432,10 @@ public final class LiteralStyle {
      *
      * @author Erik Pförtner
      * @since 0.1.0
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     public static final class Builder {
         /**
          * Matched form.

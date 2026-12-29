@@ -335,6 +335,7 @@ class SectionPathsTest {
 
     @Test
     @DisplayName("a failed root has no root section or children")
+    @SuppressWarnings("removal")
     void notLoadedHasNoSections() {
         final XiniResolvedSnapshot snapshot = new XiniResolvedSnapshot(
                 LoadKey.of(de.splatgames.aether.nodes.source.ResourceId.parse("mem:/missing.xini")),

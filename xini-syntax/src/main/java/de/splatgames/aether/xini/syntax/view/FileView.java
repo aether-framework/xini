@@ -88,7 +88,7 @@ public record FileView(@NotNull SyntaxNode syntax) implements AstView {
     @NotNull
     @Contract(value = "-> new", pure = true)
     public @Unmodifiable List<SectionView> sections() {
-        return this.children(SectionView.NAMED_TYPE);
+        return this.children(SectionView.SECTION_TYPE);
     }
 
     /**

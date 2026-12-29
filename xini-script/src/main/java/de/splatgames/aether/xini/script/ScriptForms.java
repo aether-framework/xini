@@ -112,9 +112,11 @@ public final class ScriptForms {
      * @param readers the static readers of each path in include order, then file order
      * @return an immutable copy
      * @throws NullPointerException if an argument, a key or a value is {@code null}
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @NotNull
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     public static ScriptForms create(@NotNull final List<Form> forms, @NotNull final Map<XiniPath, Form> winners,
                                      @NotNull final Map<XiniPath, List<Reader>> readers) {
         Objects.requireNonNull(forms, "forms");

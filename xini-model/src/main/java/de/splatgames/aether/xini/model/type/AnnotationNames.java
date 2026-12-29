@@ -42,7 +42,7 @@ public record AnnotationNames(@NotNull @Unmodifiable Map<String, Meaning> meanin
 
     /**
      * Module of the built-in types, as it is written before {@code ::}. The script module has the same constant in
-     * {@code ScriptModuleNames}.
+     * {@code ReservedModules}.
      */
     @NotNull
     public static final String PRELUDE = "xini.prelude";

@@ -26,7 +26,7 @@ import de.splatgames.aether.xini.load.XiniLoader;
 import de.splatgames.aether.xini.load.XiniMemoryFiles;
 import de.splatgames.aether.xini.load.XiniSource;
 import de.splatgames.aether.xini.model.header.ScriptMode;
-import de.splatgames.aether.xini.model.value.SecretPayloads;
+import de.splatgames.aether.xini.model.value.SecretValues;
 import de.splatgames.aether.xini.runtime.host.ScriptPolicy;
 import de.splatgames.aether.xini.script.type.HostGrants;
 import de.splatgames.aether.xini.model.value.XiniValue;
@@ -338,7 +338,7 @@ final class SourceExportSweepTest {
     @NotNull
     private static String shown(@NotNull final XiniEntry entry) {
         try {
-            final XiniValue value = SecretPayloads.unmask(entry.isComputed() ? entry.value() : entry.fileValue());
+            final XiniValue value = SecretValues.unmask(entry.isComputed() ? entry.value() : entry.fileValue());
             if (value == null) {
                 return "none";
             }

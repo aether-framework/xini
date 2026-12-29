@@ -71,7 +71,7 @@ regions/explainTypeCode.java	region	xini-examples/src/main/java/de/splatgames/ae
 regions/explainValueCode.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/model/value/ValueExamples.java	202	2	97
 regions/exportFlat.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/store/export/ExportExamples.java	107	3	97
 regions/exportJson.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/store/export/ExportExamples.java	90	3	89
-regions/facadeCancelledLoad.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/LoadExamples.java	246	8	101
+regions/facadeCancelledLoad.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/LoadExamples.java	246	8	99
 regions/facadeClasspathInclude.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/LoadExamples.java	401	4	78
 regions/facadeComputedListings.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/SectionExamples.java	114	3	97
 regions/facadeEntry.java	region	xini-examples/src/main/java/de/splatgames/aether/xini/examples/TypedAccessExamples.java	186	2	92

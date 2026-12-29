@@ -31,10 +31,13 @@ import java.util.Set;
  *
  * <p>The parser and the model ask before they say where something stands in a file, so both take one answer.
  *
+ * <p>Experimental: the modules of XINI share this type, which is why it is public. It is not meant for applications
+ * and may change in a minor release.
+ *
  * @author Erik Pförtner
  * @since 0.2.0
  */
-@ApiStatus.Internal
+@ApiStatus.Experimental
 public final class SecretWord {
 
     /**

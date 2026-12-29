@@ -23,6 +23,7 @@ import de.splatgames.aether.nodes.analysis.scope.Scope;
 import de.splatgames.aether.nodes.source.ResourceId;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.xini.model.header.ModuleName;
+import de.splatgames.aether.xini.script.name.internal.NameAccess;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -57,11 +58,18 @@ import java.util.stream.Stream;
  */
 @ApiStatus.Experimental
 public final class ScriptScopes {
+
+    static {
+        NameAccess.register(new Calls());
+    }
     /**
      * Maximum source-order candidates ranked for one missing-name suggestion.
+     *
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
-    public static final int MAX_SUGGESTION_CANDIDATES = 256;
+    @Deprecated(since = "0.2.0", forRemoval = true)
+    public static final int MAX_SUGGESTION_CANDIDATES = NameAccess.SUGGESTION_CANDIDATES;
     /**
      * Shared empty result.
      */
@@ -280,8 +288,10 @@ public final class ScriptScopes {
      * @param modules unique visible module targets by viewer
      * @return immutable scope result
      * @throws NullPointerException if a collection, key, value, or nested element is {@code null}
+     * @deprecated internal to XINI and not meant for applications; it will be removed in 1.0
      */
     @ApiStatus.Internal
+    @Deprecated(since = "0.2.0", forRemoval = true)
     @NotNull
     public static ScriptScopes create(@NotNull final List<ResourceId> analysedFiles,
                                       @NotNull final Map<ResourceId, List<XiniSymbol>> declarations,
@@ -310,9 +320,8 @@ public final class ScriptScopes {
      * @throws NullPointerException if a collection, key, value, or nested element is {@code null}
      * @since 0.2.0
      */
-    @ApiStatus.Internal
     @NotNull
-    public static ScriptScopes create(@NotNull final List<ResourceId> analysedFiles,
+    static ScriptScopes create(@NotNull final List<ResourceId> analysedFiles,
                                       @NotNull final Map<ResourceId, List<XiniSymbol>> declarations,
                                       @NotNull final Map<ResourceId, List<XiniSymbol.Import>> imports,
                                       @NotNull final Map<XiniSymbol, Span> spans,
@@ -346,9 +355,8 @@ public final class ScriptScopes {
      * @throws NullPointerException if a collection, key, value, or nested element is {@code null}
      * @since 0.2.0
      */
-    @ApiStatus.Internal
     @NotNull
-    public static ScriptScopes create(@NotNull final List<ResourceId> analysedFiles,
+    static ScriptScopes create(@NotNull final List<ResourceId> analysedFiles,
                                       @NotNull final Map<ResourceId, List<XiniSymbol>> declarations,
                                       @NotNull final Map<ResourceId, List<XiniSymbol.Import>> imports,
                                       @NotNull final Map<XiniSymbol, Span> spans,
@@ -435,7 +443,6 @@ public final class ScriptScopes {
      * @throws NullPointerException if {@code file} is {@code null}
      * @since 0.2.0
      */
-    @ApiStatus.Internal
     public int minor(@NotNull final ResourceId file) {
         return this.minors.getOrDefault(Objects.requireNonNull(file, "file"), 0);
     }
@@ -454,9 +461,8 @@ public final class ScriptScopes {
      * @throws NullPointerException if an argument is {@code null}
      * @since 0.2.0
      */
-    @ApiStatus.Internal
     @NotNull
-    public @Unmodifiable List<XiniSymbol> spelledLike(@NotNull final ResourceId file,
+    @Unmodifiable List<XiniSymbol> spelledLike(@NotNull final ResourceId file,
                                                       @NotNull final XiniNamespace namespace,
                                                       @NotNull final String name) {
         Objects.requireNonNull(name, "name");
@@ -478,9 +484,8 @@ public final class ScriptScopes {
      * @throws NullPointerException if an argument is {@code null}
      * @since 0.2.0
      */
-    @ApiStatus.Internal
     @NotNull
-    public @Unmodifiable List<XiniSymbol> exportsSpelledLike(@NotNull final ResourceId target,
+    @Unmodifiable List<XiniSymbol> exportsSpelledLike(@NotNull final ResourceId target,
                                                              @NotNull final XiniNamespace namespace,
                                                              @NotNull final String name) {
         Objects.requireNonNull(name, "name");
@@ -499,9 +504,8 @@ public final class ScriptScopes {
      * @throws NullPointerException if {@code file} is {@code null}
      * @since 0.2.0
      */
-    @ApiStatus.Internal
     @NotNull
-    public @Unmodifiable List<XiniSymbol.Item> enums(@NotNull final ResourceId file) {
+    @Unmodifiable List<XiniSymbol.Item> enums(@NotNull final ResourceId file) {
         return this.enums.computeIfAbsent(Objects.requireNonNull(file, "file"), key -> {
             final Scope<XiniSymbol> scope = this.scopes.get(key);
             return scope == null ? List.of() : scope.declarations().stream()
@@ -521,8 +525,7 @@ public final class ScriptScopes {
      * @throws NullPointerException if an argument is {@code null}
      * @since 0.2.0
      */
-    @ApiStatus.Internal
-    public boolean isRejectedImport(@NotNull final ResourceId file, @NotNull final String local) {
+    boolean isRejectedImport(@NotNull final ResourceId file, @NotNull final String local) {
         return this.rejectedImports.getOrDefault(Objects.requireNonNull(file, "file"), Set.of())
                 .contains(ScriptIdentifiers.normalize(Objects.requireNonNull(local, "local")));
     }
@@ -552,9 +555,8 @@ public final class ScriptScopes {
      * @throws NullPointerException if {@code file} is {@code null}
      * @since 0.2.0
      */
-    @ApiStatus.Internal
     @NotNull
-    public @Unmodifiable List<ResourceId> moduleFiles(@NotNull final ResourceId file) {
+    @Unmodifiable List<ResourceId> moduleFiles(@NotNull final ResourceId file) {
         final ResourceId door = this.doors.get(Objects.requireNonNull(file, "file"));
         return door == null ? List.of(file) : this.moduleFiles.getOrDefault(door, List.of(file));
     }
@@ -571,7 +573,6 @@ public final class ScriptScopes {
      * @throws NullPointerException if an argument is {@code null}
      * @since 0.2.0
      */
-    @ApiStatus.Internal
     @Nullable
     public XiniSymbol.Item implTarget(@NotNull final ResourceId file, @NotNull final String name) {
         final Resolution<XiniSymbol> resolution = this.resolve(file, name, XiniNamespace.TYPE).resolution();
@@ -599,7 +600,6 @@ public final class ScriptScopes {
      * @return module names and their files, unmodifiable; empty when the file sees no module
      * @throws NullPointerException if {@code viewer} is {@code null}
      */
-    @ApiStatus.Internal
     @NotNull
     public @Unmodifiable Map<ModuleName, ResourceId> visibleModules(@NotNull final ResourceId viewer) {
         Objects.requireNonNull(viewer, "viewer");
@@ -671,7 +671,6 @@ public final class ScriptScopes {
      * @return qualified lookup outcome without missing-name suggestions
      * @throws NullPointerException if an argument is {@code null}
      */
-    @ApiStatus.Internal
     @NotNull
     public Lookup resolveQualifiedWithoutSuggestions(@NotNull final ResourceId viewer, @NotNull final ModuleName module,
                                                      @NotNull final String name,
@@ -995,7 +994,6 @@ public final class ScriptScopes {
          * @return the item, or {@code null} when the lookup found none
          * @since 0.2.0
          */
-        @ApiStatus.Internal
         @Nullable
         public XiniSymbol.Item item() {
             if (!(this.resolution instanceof final Resolution.Found<XiniSymbol> found)) {
@@ -1029,6 +1027,154 @@ public final class ScriptScopes {
         @Override
         public int hashCode() {
             return 31 * this.resolution.hashCode() + (this.edge == null ? 0 : this.edge.ordinal());
+        }
+    }
+
+    /**
+     * Gives the script implementation the members of the package {@code name} that the public API does not show.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private static final class Calls implements NameAccess.Calls {
+
+        /**
+         * Creates the implementation that {@link NameAccess} holds.
+         */
+        Calls() {
+        }
+
+        /**
+         * Creates the scopes of an analysed graph.
+         *
+         * @param analysedFiles analysed files in load order
+         * @param declarations declared symbols per file
+         * @param imports imports per file
+         * @param spans declaration spans
+         * @param exports exported symbols per file
+         * @param modules visible modules per file
+         * @param preludeImports prelude imports per file
+         * @param minors declared minor versions per file
+         * @param rejectedImports rejected import names per file
+         * @param moduleFiles the files of each module per door
+         * @return new immutable scopes
+         * @throws NullPointerException if a collection, key, value, or nested element is {@code null}
+         */
+        @Override
+        @NotNull
+        public ScriptScopes scopes(@NotNull final List<ResourceId> analysedFiles,
+                @NotNull final Map<ResourceId, List<XiniSymbol>> declarations,
+                @NotNull final Map<ResourceId, List<XiniSymbol.Import>> imports,
+                @NotNull final Map<XiniSymbol, Span> spans, @NotNull final Map<ResourceId, List<XiniSymbol>> exports,
+                @NotNull final Map<ResourceId, Map<ModuleName, ResourceId>> modules,
+                @NotNull final Map<ResourceId, Map<String, String>> preludeImports,
+                @NotNull final Map<ResourceId, Integer> minors,
+                @NotNull final Map<ResourceId, Set<String>> rejectedImports,
+                @NotNull final Map<ResourceId, List<ResourceId>> moduleFiles) {
+            return ScriptScopes.create(analysedFiles, declarations, imports, spans, exports, modules, preludeImports,
+                minors, rejectedImports, moduleFiles);
+        }
+
+        /**
+         * Creates the collected items of one file.
+         *
+         * @param file the file
+         * @param declarations declarations in source order
+         * @param impls impl blocks in source order
+         * @param uses use items in source order
+         * @param capabilities capability declarations in source order
+         * @param preludeUses prelude uses in source order
+         * @param allowances allowances in source order
+         * @return new immutable items
+         * @throws IllegalArgumentException if an item is in the wrong list or the combined size is too large
+         * @throws NullPointerException if a reference argument or list element is {@code null}
+         */
+        @Override
+        @NotNull
+        public ScriptItems items(@NotNull final ResourceId file,
+                @NotNull final List<ScriptItems.Declaration> declarations,
+                @NotNull final List<ScriptItems.ImplBlock> impls, @NotNull final List<ScriptItems.UseItem> uses,
+                @NotNull final List<ScriptItems.Declaration> capabilities,
+                @NotNull final List<ScriptItems.PreludeUse> preludeUses,
+                @NotNull final List<ScriptItems.Allowance> allowances) {
+            return ScriptItems.collected(file, declarations, impls, uses, capabilities, preludeUses, allowances);
+        }
+
+        /**
+         * Returns the visible symbols of a namespace whose spelling is close to a name.
+         *
+         * @param scopes scopes to ask
+         * @param file the viewing file
+         * @param namespace namespace to search
+         * @param name the written name
+         * @return visible symbols spelled like {@code name}, in the order of the scope
+         * @throws NullPointerException if an argument is {@code null}
+         */
+        @Override
+        @NotNull
+        public List<XiniSymbol> spelledLike(@NotNull final ScriptScopes scopes, @NotNull final ResourceId file,
+                @NotNull final XiniNamespace namespace, @NotNull final String name) {
+            return scopes.spelledLike(file, namespace, name);
+        }
+
+        /**
+         * Returns the exports of a module whose spelling is close to a name.
+         *
+         * @param scopes scopes to ask
+         * @param target the module door
+         * @param namespace namespace to search
+         * @param name the written name
+         * @return exports spelled like {@code name}, in source order
+         * @throws NullPointerException if an argument is {@code null}
+         */
+        @Override
+        @NotNull
+        public List<XiniSymbol> exportsSpelledLike(@NotNull final ScriptScopes scopes, @NotNull final ResourceId target,
+                @NotNull final XiniNamespace namespace, @NotNull final String name) {
+            return scopes.exportsSpelledLike(target, namespace, name);
+        }
+
+        /**
+         * Returns the enums visible in a file.
+         *
+         * @param scopes scopes to ask
+         * @param file the viewing file
+         * @return the enums in the order of the declarations
+         * @throws NullPointerException if an argument is {@code null}
+         */
+        @Override
+        @NotNull
+        public List<XiniSymbol.Item> enums(@NotNull final ScriptScopes scopes, @NotNull final ResourceId file) {
+            return scopes.enums(file);
+        }
+
+        /**
+         * Reports whether a local name of a file comes from an import that was rejected.
+         *
+         * @param scopes scopes to ask
+         * @param file the viewing file
+         * @param local the local name
+         * @return whether the local name belongs to a rejected import
+         * @throws NullPointerException if an argument is {@code null}
+         */
+        @Override
+        public boolean isRejectedImport(@NotNull final ScriptScopes scopes, @NotNull final ResourceId file,
+                @NotNull final String local) {
+            return scopes.isRejectedImport(file, local);
+        }
+
+        /**
+         * Returns the files of the module that a file belongs to.
+         *
+         * @param scopes scopes to ask
+         * @param file a file of the module
+         * @return the files of the module of {@code file}, or {@code file} alone
+         * @throws NullPointerException if an argument is {@code null}
+         */
+        @Override
+        @NotNull
+        public List<ResourceId> moduleFiles(@NotNull final ScriptScopes scopes, @NotNull final ResourceId file) {
+            return scopes.moduleFiles(file);
         }
     }
 }

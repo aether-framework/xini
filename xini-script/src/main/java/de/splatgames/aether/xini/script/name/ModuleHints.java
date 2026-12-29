@@ -40,10 +40,13 @@ import java.util.function.Supplier;
  * <p>Only modules that the file can see are looked at, and only when they export the needed name, so the file finds the
  * name once the offered text is written. The answers are the bare names; the help lines are made from them here, too.
  *
+ * <p>Experimental: the modules of XINI share this type, which is why it is public. It is not meant for applications
+ * and may change in a minor release.
+ *
  * @author Erik Pförtner
  * @since 0.2.0
  */
-@ApiStatus.Internal
+@ApiStatus.Experimental
 public final class ModuleHints {
 
     /**
