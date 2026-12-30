@@ -442,6 +442,8 @@ final class HelpAppliesTest {
      *
      * @param upper text of the including file
      * @param lower text of the included file
+     * @author Erik Pförtner
+     * @since 0.2.0
      */
     private record Load(@NotNull String upper, @NotNull String lower) {
 
