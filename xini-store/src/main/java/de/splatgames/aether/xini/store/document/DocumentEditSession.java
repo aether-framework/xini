@@ -26,6 +26,7 @@ import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import de.splatgames.aether.xini.model.document.DocumentNames;
 import de.splatgames.aether.xini.model.document.DocumentPaths;
 import de.splatgames.aether.xini.model.load.XiniDocument;
+import de.splatgames.aether.xini.model.modifier.ModifierSet;
 import de.splatgames.aether.xini.model.modifier.XiniModifier;
 import de.splatgames.aether.xini.model.path.SectionPath;
 import de.splatgames.aether.xini.model.path.XiniPath;
@@ -103,13 +104,6 @@ final class DocumentEditSession implements XiniDocumentEditor {
      * Maximum number of operations in one public session.
      */
     static final int MAX_OPERATIONS = TreeEdits.MAX_CHANGES;
-
-    /**
-     * Orders contextual modifiers exactly as the formatter does.
-     */
-    @NotNull
-    private static final Comparator<XiniModifier> MODIFIER_ORDER = Comparator
-            .comparingInt(DocumentEditSession::modifierRank).thenComparing(Enum::name);
 
     /**
      * Immutable document being edited.
@@ -1104,7 +1098,7 @@ final class DocumentEditSession implements XiniDocumentEditor {
                 additions.add(desired.getKey());
             }
         }
-        additions.sort(MODIFIER_ORDER);
+        additions.sort(Comparator.comparingInt(ModifierSet.writtenOrder()::indexOf));
         for (final XiniModifier modifier : additions) {
             final int offset = this.modifierInsertionOffset(site.item, modifier);
             final boolean atLineStart = offset == ItemExtent.of(site.item).lineStart();
@@ -1493,7 +1487,7 @@ final class DocumentEditSession implements XiniDocumentEditor {
     }
 
     /**
-     * Composes modifiers and one key segment in formatter order.
+     * Composes modifiers and one key segment in the order of {@link ModifierSet#writtenOrder()}.
      *
      * @param name normalized key name
      * @param modifiers collapsed contextual modifiers
@@ -1502,7 +1496,7 @@ final class DocumentEditSession implements XiniDocumentEditor {
     @NotNull
     private String keyDeclaration(@NotNull final String name, @NotNull final EnumSet<XiniModifier> modifiers) {
         final List<XiniModifier> ordered = new ArrayList<>(modifiers);
-        ordered.sort(MODIFIER_ORDER);
+        ordered.sort(Comparator.comparingInt(ModifierSet.writtenOrder()::indexOf));
         final StringBuilder result = new StringBuilder();
         for (final XiniModifier modifier : ordered) {
             result.append(modifier.keyword()).append(' ');
@@ -1519,10 +1513,10 @@ final class DocumentEditSession implements XiniDocumentEditor {
      * @throws IllegalArgumentException if the selected definition has no key or opening bracket
      */
     private int modifierInsertionOffset(@NotNull final SyntaxNode item, @NotNull final XiniModifier requested) {
-        final int requestedRank = modifierRank(requested);
+        final int requestedRank = ModifierSet.writtenOrder().indexOf(requested);
         for (final ModifierView existing : this.modifiers(item)) {
             final XiniModifier parsed = modifier(existing.name());
-            if (parsed != null && modifierRank(parsed) > requestedRank) {
+            if (parsed != null && ModifierSet.writtenOrder().indexOf(parsed) > requestedRank) {
                 return existing.syntax().range().start();
             }
         }
@@ -1596,24 +1590,6 @@ final class DocumentEditSession implements XiniDocumentEditor {
             }
         }
         return null;
-    }
-
-    /**
-     * Returns the formatter rank of one modifier.
-     *
-     * @param modifier modifier to rank
-     * @return rank from zero through six
-     */
-    private static int modifierRank(@NotNull final XiniModifier modifier) {
-        return switch (modifier) {
-            case DEPRECATED -> 0;
-            case REQUIRED -> 1;
-            case LOCAL -> 2;
-            case OVERRIDE -> 3;
-            case OPEN, FINAL -> 4;
-            case SECRET -> 5;
-            case READ_ONLY, VOLATILE -> 6;
-        };
     }
 
     /**

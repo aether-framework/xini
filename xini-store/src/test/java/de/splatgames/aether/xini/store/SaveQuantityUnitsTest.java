@@ -115,7 +115,7 @@ class SaveQuantityUnitsTest {
                 () -> assertThat(saved(UNITS + "k: List<Mass> = [1.5kg, 1kg,]\n", two))
                         .isEqualTo(UNITS + "k: List<Mass> = [2.5kg, 3kg]\n"),
                 () -> assertThat(saved(UNITS + "k: Map<string, Mass> = { \"a\" = 1.5kg }\n", one))
-                        .isEqualTo(UNITS + "k: Map<string, Mass> = {a = 2.5kg}\n"),
+                        .isEqualTo(UNITS + "k: Map<string, Mass> = { a = 2.5kg }\n"),
                 () -> assertThat(saved(UNITS + "k: List<size> = [10MB, 1KiB]\n", sizes))
                         .isEqualTo(UNITS + "k: List<size> = [2.5MB, 1.5KiB]\n"),
                 () -> assertThat(saved(UNITS + "k: size = 10MB\n", type -> XiniValue.ofSize(2_500_000)))

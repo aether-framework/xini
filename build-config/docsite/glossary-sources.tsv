@@ -6,6 +6,7 @@ header	model.header.XiniHeader
 host function	runtime.host.HostFunction
 include graph	model.load.XiniSourceGraph
 language level	syntax.XiniLevel
+lint	load.XiniLintLevel
 loader	load.XiniLoader
 modifier	model.modifier.XiniModifier
 module name	model.header.ModuleName

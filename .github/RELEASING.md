@@ -40,6 +40,16 @@ python3 build-config/release/check-release.py
   the links at its end.
 - Update the version in the installation blocks of the [README](../README.md), and the supported versions in
   [SECURITY.md](../SECURITY.md) when the minor version changes.
+- Prepare the documentation of the new version; `python3 build-config/docsite/check-pages.py` fails until the files agree:
+  - `docs/v.list`: the `version` variable, and the `version` of the `<instance>` in `docs/writerside.cfg`, are the
+    version in the poms without `-SNAPSHOT`.
+  - `docs/cfg/buildprofiles.xml`: the `<custom-banner>` names the new version.
+  - `build-config/docsite/versions.json`: the entry of the previous release moves to
+    `/user/aether/xini/archive/<previous>/` with `"isCurrent": false`, and the new version is appended as the last
+    entry, `/user/aether/xini/` with `"isCurrent": true`. The version switcher of every published version reads this
+    list, and it shows an entry after the current one as an early-access version.
+  - `pom.xml`: the property `xini.javadoc.bottom` links the archived JavaDoc of every older version, newest first, the
+    previous release included.
 
 ## 2. Rehearse
 
@@ -71,6 +81,23 @@ some minutes.
 
 - User documentation: https://docs.splatgames.de/user/aether/xini
 - JavaDoc: https://docs.splatgames.de/java/aether/xini
+
+Both addresses keep their `archive/` folder, which holds one tree per older version; an upload of the current version
+replaces everything else. Build the trees from the tag:
+
+| Tree | Command | Goes to |
+| --- | --- | --- |
+| User documentation | `python3 build-config/docsite/build-site.py --out DIR` | `DIR/site/` to `user/aether/xini/` |
+| JavaDoc | `mvn -B -DskipTests compile`, then `mvn -B -Pjavadoc-site validate` | `target/reports/apidocs/` to `java/aether/xini/` |
+| User documentation of the previous release | `python3 build-config/docsite/build-archive.py --tag v<previous> --version <previous> --current <new> --out DIR` | `DIR/site/` to `user/aether/xini/archive/<previous>/` |
+| JavaDoc of the previous release | the JavaDoc commands in a checkout of `v<previous>`, the second with `-Dxini.javadoc.bottom='...'` | `target/reports/apidocs/` to `java/aether/xini/archive/<previous>/` |
+
+`build-archive.py` builds the site of a tag with that tag's own pages and checks. It moves the site below
+`archive/<previous>/`, points its API links at the archived JavaDoc, gives it the version list of this checkout, and keeps
+it out of search results, without canonical links or a sitemap. Only the current site ships `versions.json`.
+
+The footer of the archived JavaDoc says that it is an older version and links `https://docs.splatgames.de/java/aether/xini/`.
+The tags `v0.1.0` and `v0.1.1` have no `xini.javadoc.bottom` property; their footer is passed as `-Dbottom='...'`.
 
 ## 6. Open the next version
 

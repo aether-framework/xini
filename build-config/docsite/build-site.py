@@ -43,8 +43,10 @@ CSS_URL_RE = re.compile(r"url\(\s*(['\"]?)(.*?)\1\s*\)", re.IGNORECASE | re.DOTA
 CSP_NAME = "Content-Security-Policy"
 DNS_PREFETCH_NAME = "x-dns-prefetch-control"
 FORBIDDEN_CONFIG_KEYS = {
-    "searchAlgoliaId", "searchAlgoliaApiKey", "searchAlgoliaIndexName", "feedbackUrl", "versionsService",
+    "searchAlgoliaId", "searchAlgoliaApiKey", "searchAlgoliaIndexName", "feedbackUrl",
 }
+VERSIONS_FILE = "build-config/docsite/versions.json"
+VERSION_KEYS = {"version", "url", "isCurrent"}
 BASE_RE = re.compile(r"https://[A-Za-z0-9.-]+(?:/[A-Za-z0-9._-]+)*")
 SITE_NAME = "XINI"
 # The names a robots directive can have: the general one, or that of a crawler such as googlebot or googlebot-news.
@@ -56,6 +58,14 @@ LANDING_REFRESH = f"0; url={START_PAGE}"
 DESCRIPTION_LENGTH = (70, 160)
 SITEMAP_NAMESPACE = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
 FONT_SUFFIXES = {".ttf", ".otf", ".woff", ".woff2", ".eot"}
+BUNDLE_HOSTS_FILE = "build-config/docsite/bundle-hosts.txt"
+FORBIDDEN_FETCH_MARKERS = ("resources.jetbrains", "webinars.json", "/directus/")
+SCRIPT_HOST_RE = re.compile(r"https?://([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)")
+WEBINAR_REQUEST = (
+    'c="https://resources.jetbrains"+(window.location.pathname.includes("jetbrains.com.cn")?".com.cn":".com")'
+    '+"/directus/items/webinars.json";return(0,e.useEffect)((function(){t?(l(!0),'
+)
+WEBINAR_DISABLED = 'c="";return(0,e.useEffect)((function(){!1?(l(!0),'
 
 
 class BuildInterrupted(Exception):
@@ -382,6 +392,27 @@ def published_base(root: Path) -> str:
     return base
 
 
+def instance_attributes(root: Path) -> dict[str, str]:
+    """Return the attributes of the help instance; its id becomes the product id the version switcher asks for."""
+    path = root / "docs/writerside.cfg"
+    try:
+        instance = ET.parse(path).getroot().find("instance")
+    except (OSError, ET.ParseError) as error:
+        raise ValueError(f"cannot read {path}: {error}") from error
+    if instance is None:
+        raise ValueError(f"{path}: no <instance>")
+    return dict(instance.attrib)
+
+
+def versions_service(root: Path) -> str:
+    """Return the address of the version list that every published version of the site reads."""
+    path = root / "docs/cfg/buildprofiles.xml"
+    try:
+        return (ET.parse(path).getroot().findtext("variables/versions-switcher") or "").strip()
+    except (OSError, ET.ParseError) as error:
+        raise ValueError(f"cannot read {path}: {error}") from error
+
+
 def topic_pages(site: Path) -> list[Path]:
     """Return every built topic page, which is every page at the top level except the landing page."""
     return [path for path in sorted(site.glob("*.html")) if path.name != LANDING_PAGE]
@@ -455,9 +486,11 @@ def finish_metadata(site: Path, base: str) -> None:
     """
     version_prefix = re.compile(re.escape(base) + r"//[^/\s\"<]+/")
     sitemap = site / "sitemap.xml"
-    sitemap.write_text(
-        version_prefix.sub(base + "/", sitemap.read_text(encoding="utf-8")), encoding="utf-8", newline="\n",
-    )
+    # The site of an older version is built without a sitemap.
+    if sitemap.is_file():
+        sitemap.write_text(
+            version_prefix.sub(base + "/", sitemap.read_text(encoding="utf-8")), encoding="utf-8", newline="\n",
+        )
     for path in topic_pages(site):
         text = version_prefix.sub(base + "/", path.read_text(encoding="utf-8"))
         parsed = parse_html(path)
@@ -499,8 +532,12 @@ def finish_metadata(site: Path, base: str) -> None:
         path.write_text(head + head_end + body, encoding="utf-8", newline="\n")
 
 
-def patch_vendor_files(site: Path, csp_tag: str, base: str) -> None:
-    """Remove unused vendor files, the external CSS URL, and the scripted redirect."""
+def patch_vendor_files(site: Path, csp_tag: str, base: str, archived: bool = False) -> None:
+    """Remove unused vendor files, the external CSS URL, the webinar request, and the scripted redirect.
+
+    The landing page of the current version names the start page as its canonical address; the one of an older version
+    keeps search engines out instead, like its pages.
+    """
     app_css = site / "frontend/app.css"
     css = app_css.read_text(encoding="utf-8")
     external = "url(https://resources.jetbrains.com/help/img/grazie-browser-extension/grazie_logo.png)"
@@ -510,6 +547,7 @@ def patch_vendor_files(site: Path, csp_tag: str, base: str) -> None:
     if re.search(r"url\(\s*['\"]?(?:https?:|//)", css, flags=re.IGNORECASE):
         raise ValueError("frontend/app.css still contains an absolute URL")
     app_css.write_text(css, encoding="utf-8", newline="\n")
+    neutralise_webinars(site)
 
     removed = ("frontend/preview.css", "frontend/preview.js", "frontend/index.html")
     searchable = [
@@ -536,11 +574,66 @@ def patch_vendor_files(site: Path, csp_tag: str, base: str) -> None:
         "<!doctype html>\n<html lang=\"en-US\"><head><meta charset=\"utf-8\">\n"
         + csp_tag + "\n"
         + "<title>XINI documentation</title>\n"
-        + f'<link rel="canonical" href="{base}/{START_PAGE}">\n'
+        + ('<meta name="robots" content="noindex">\n' if archived else f'<link rel="canonical" href="{base}/{START_PAGE}">\n')
         + f'<meta http-equiv="refresh" content="{LANDING_REFRESH}">\n'
         + f'</head><body><a href="{START_PAGE}">Open XINI documentation</a></body></html>\n'
     )
     (site / LANDING_PAGE).write_text(landing, encoding="utf-8", newline="\n")
+
+
+def neutralise_webinars(site: Path) -> bool:
+    """Turn the webinar banner of the bundled frontend into one that never asks a server.
+
+    The builder's frontend fetches a webinar list from a JetBrains server on every page whose configuration names a
+    product, and the version switcher needs that name; the builder offers no option to leave the banner out. The hook
+    keeps its shape and takes the branch it takes without a product: it requests nothing and shows no banner. A site
+    that is already patched is left as it is, so the patch can follow a build that applied it itself; a frontend that
+    contains neither form fails, so a new builder version cannot bring the request back unnoticed. Returns whether
+    this call changed the frontend.
+    """
+    app_js = site / "frontend/app.js"
+    script = app_js.read_text(encoding="utf-8")
+    requests, patched = script.count(WEBINAR_REQUEST), script.count(WEBINAR_DISABLED)
+    if requests == 0 and patched == 1:
+        return False
+    if requests != 1 or patched != 0:
+        raise ValueError(
+            f"frontend/app.js: expected the webinar request once, found it {requests} times and its patched form "
+            f"{patched} times; the builder's frontend changed, review the request before the site is published"
+        )
+    app_js.write_text(script.replace(WEBINAR_REQUEST, WEBINAR_DISABLED), encoding="utf-8", newline="\n")
+    return True
+
+
+def bundle_hosts(root: Path) -> set[str]:
+    """Return the reviewed hosts that the bundled frontend may name, each unreachable with this site's configuration."""
+    path = root / BUNDLE_HOSTS_FILE
+    return {
+        line.split("#", 1)[0].strip() for line in path.read_text(encoding="utf-8").splitlines()
+        if line.split("#", 1)[0].strip()
+    }
+
+
+def check_fetch_hosts(site: Path, reviewed: set[str]) -> list[tuple[str, str]]:
+    """Reject a request to another server that the built frontend or a page can make.
+
+    No built file may name the webinar service. Every host a script names must be on the reviewed list, so a host that
+    a new builder version brings in fails until someone has checked whether this site can reach it.
+    """
+    findings: list[tuple[str, str]] = []
+    for path in sorted(site.rglob("*")):
+        if not path.is_file() or path.suffix.lower() not in {".html", ".js", ".css", ".json"}:
+            continue
+        relative = path.relative_to(site)
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for marker in FORBIDDEN_FETCH_MARKERS:
+            if marker in text:
+                findings.append(("site-fetch-hosts", f"{relative} contains {marker!r}"))
+        if path.suffix.lower() != ".js":
+            continue
+        for host in sorted({match.group(1).lower() for match in SCRIPT_HOST_RE.finditer(text)} - reviewed):
+            findings.append(("site-fetch-hosts", f"{relative} names unreviewed host {host!r}"))
+    return findings
 
 
 def parse_html(path: Path) -> SiteHtml:
@@ -708,38 +801,139 @@ def check_fonts(site: Path) -> list[tuple[str, str]]:
     return findings
 
 
-def check_config(site: Path) -> list[tuple[str, str]]:
-    """Check privacy and search fields in the generated front-end configuration."""
+def check_config(site: Path, root: Path) -> list[tuple[str, str]]:
+    """Check the generated front-end configuration against the help instance and the build profile of the root."""
+    return check_config_values(
+        site, instance_attributes(root).get("id", ""), versions_service(root), published_base(root),
+    )
+
+
+def check_config_values(site: Path, product_id: str, service: str, base: str) -> list[tuple[str, str]]:
+    """Check privacy, search and version-switcher fields in the generated front-end configuration."""
+    findings: list[tuple[str, str]] = []
+    if not product_id:
+        findings.append(("site-config", "the <instance> in docs/writerside.cfg has no id, so the version switcher stays silent"))
+    service_parts = urlsplit(service)
+    base_parts = urlsplit(base)
+    same_host = (service_parts.scheme, service_parts.netloc) == (base_parts.scheme, base_parts.netloc)
+    if not same_host or not service_parts.path.endswith(".json"):
+        findings.append(("site-config", f"versions-switcher {service!r} is not a .json address on the host of {base!r}"))
     path = site / "config.json"
     try:
         config = load_json(path)
     except ValueError as error:
-        return [("site-config", str(error))]
+        return [*findings, ("site-config", str(error))]
     if not isinstance(config, dict):
-        return [("site-config", "config.json is not an object")]
+        return [*findings, ("site-config", "config.json is not an object")]
     expected = {
-        "productId": "",
+        "productId": product_id,
+        "versionsService": service,
         "feedbackWidget": False,
         "searchService": "custom",
         "searchServiceUrl": "xini-search",
     }
-    findings = [
+    findings.extend(
         ("site-config", f"config.json {key} is {config.get(key)!r}, expected {value!r}")
         for key, value in expected.items()
         if config.get(key) != value
-    ]
+    )
     for key in FORBIDDEN_CONFIG_KEYS:
         if key in config:
             findings.append(("site-config", f"config.json contains forbidden key {key}"))
     return findings
 
 
-def check_robots(site: Path) -> list[tuple[str, str]]:
-    """Reject every robots directive that keeps a page out of search results."""
+def check_versions(root: Path, site: Path | None) -> list[tuple[str, str]]:
+    """Check the version list of the switcher and, for a built site, that only the current version ships it.
+
+    The list is read by every published version, oldest first; the frontend tags the entry after the current one as an
+    early-access version, so the current entry is the last one.
+    """
+    path = root / VERSIONS_FILE
+    try:
+        entries = load_json(path)
+    except ValueError as error:
+        return [("site-versions", str(error))]
+    if not isinstance(entries, list) or not entries:
+        return [("site-versions", f"{VERSIONS_FILE} must be a non-empty list")]
+    findings: list[tuple[str, str]] = []
+    for index, entry in enumerate(entries):
+        if not isinstance(entry, dict) or set(entry) != VERSION_KEYS:
+            keys = sorted(entry) if isinstance(entry, dict) else type(entry).__name__
+            findings.append(("site-versions", f"entry {index} must have exactly the keys {sorted(VERSION_KEYS)}, has {keys}"))
+            continue
+        if not isinstance(entry["version"], str) or not entry["version"]:
+            findings.append(("site-versions", f"entry {index}: version must be a non-empty string"))
+        url = entry["url"]
+        if not isinstance(url, str) or not url.startswith("/") or not url.endswith("/") or url.startswith("//"):
+            findings.append(("site-versions", f"entry {index}: url {url!r} must be a path that starts and ends with /"))
+        if not isinstance(entry["isCurrent"], bool):
+            findings.append(("site-versions", f"entry {index}: isCurrent must be true or false"))
+    if findings:
+        return findings
+    versions = [entry["version"] for entry in entries]
+    duplicates = sorted({version for version in versions if versions.count(version) > 1})
+    if duplicates:
+        findings.append(("site-versions", f"versions are listed twice: {duplicates}"))
+    current = [index for index, entry in enumerate(entries) if entry["isCurrent"]]
+    if len(current) != 1:
+        findings.append(("site-versions", f"exactly one entry must be current, found {len(current)}"))
+    elif current[0] != len(entries) - 1:
+        findings.append(("site-versions", "the current entry must be the last one"))
+    built = instance_attributes(root).get("version", "")
+    if built not in versions:
+        findings.append(("site-versions", f"the built version {built!r} is not listed"))
+    else:
+        # The switcher opens a version at its listed path, so the built site has to be published exactly there.
+        expected_url = urlsplit(published_base(root)).path + "/"
+        built_url = entries[versions.index(built)]["url"]
+        if built_url != expected_url:
+            findings.append(("site-versions", f"url {built_url!r} of version {built!r} differs from web-root path {expected_url!r}"))
+    if site is not None and not findings:
+        shipped = site / "versions.json"
+        if entries[-1]["version"] == built:
+            if not shipped.is_file() or shipped.read_bytes() != path.read_bytes():
+                findings.append(("site-versions", "the current site must ship the tracked versions.json unchanged"))
+        elif shipped.exists():
+            findings.append(("site-versions", "a site of an older version must not ship versions.json"))
+    return findings
+
+
+def check_archive_profile(root: Path, archived: bool) -> list[tuple[str, str]]:
+    """Require the build-profile settings that fit the site: indexed with canonicals and a sitemap, or none of them.
+
+    The current version is the one search engines should find. The site of an older version keeps them out and names
+    no canonical address, so that it does not compete with the current pages.
+    """
+    path = root / "docs/cfg/buildprofiles.xml"
+    try:
+        profile = ET.parse(path).getroot()
+    except (OSError, ET.ParseError) as error:
+        return [("site-archive", f"cannot read {path}: {error}")]
+    noindex = (profile.findtext("variables/noindex-content") or "false").strip()
+    canonicals = (profile.findtext("variables/generate-canonicals") or "false").strip()
+    sitemap = profile.find("sitemap") is not None
+    expected = ("true", "false", False) if archived else ("false", "true", True)
+    if (noindex, canonicals, sitemap) != expected:
+        kind = "an older version" if archived else "the current version"
+        return [(
+            "site-archive",
+            f"the site of {kind} needs noindex-content {expected[0]}, generate-canonicals {expected[1]} and "
+            f"{'a' if expected[2] else 'no'} <sitemap>; the profile has {noindex}, {canonicals} and "
+            f"{'a' if sitemap else 'no'} <sitemap>",
+        )]
+    return []
+
+
+def check_robots(site: Path, archived: bool = False) -> list[tuple[str, str]]:
+    """Reject every robots directive that keeps a page out of search results, or require one on an archived site."""
     findings: list[tuple[str, str]] = []
     for path in sorted(site.rglob("*.html")):
         directives = {part.strip().lower() for value in parse_html(path).robots for part in value.split(",")}
-        if directives & {"noindex", "none"}:
+        hidden = bool(directives & {"noindex", "none"})
+        if archived and not hidden and path.parent == site and path.name != LANDING_PAGE:
+            findings.append(("site-robots", f"{path.relative_to(site)} of an older version lets search engines in"))
+        elif hidden and not archived:
             findings.append(("site-robots", f"{path.relative_to(site)} keeps search engines out: {sorted(directives)}"))
     return findings
 
@@ -831,24 +1025,27 @@ def check_hub_text(site: Path) -> list[tuple[str, str]]:
     return findings
 
 
-def check_addresses(site: Path, base: str) -> list[tuple[str, str]]:
-    """Require the published address of each page as its canonical link and its shared address."""
+def check_addresses(site: Path, base: str, archived: bool = False) -> list[tuple[str, str]]:
+    """Require the published address of each page as its shared address, and as its canonical link unless archived."""
     findings: list[tuple[str, str]] = []
     for path in topic_pages(site):
         parsed = parse_html(path)
         expected = [f"{base}/{path.name}"]
-        for name, values in (
-            ("canonical link", parsed.canonical_addresses()), ("og:url", parsed.named_metadata("og:url")),
+        for name, values, wanted in (
+            ("canonical link", parsed.canonical_addresses(), [] if archived else expected),
+            ("og:url", parsed.named_metadata("og:url"), expected),
         ):
-            if values != expected:
-                findings.append(("site-address", f"{path.name} has {name} {values}, expected {expected}"))
+            if values != wanted:
+                findings.append(("site-address", f"{path.name} has {name} {values}, expected {wanted}"))
         if f"{base}//" in path.read_text(encoding="utf-8"):
             findings.append(("site-address", f"{path.name} holds an address with an empty path segment"))
     return findings
 
 
-def check_sitemap(site: Path, base: str) -> list[tuple[str, str]]:
-    """Require a sitemap that lists the published address of every topic page once, and nothing else."""
+def check_sitemap(site: Path, base: str, archived: bool = False) -> list[tuple[str, str]]:
+    """Require a sitemap that lists the published address of every topic page once, or none on an archived site."""
+    if archived:
+        return [("site-sitemap", "the site of an older version ships sitemap.xml")] if (site / "sitemap.xml").exists() else []
     try:
         sitemap = ET.parse(site / "sitemap.xml").getroot()
     except (OSError, ET.ParseError) as error:
@@ -861,7 +1058,7 @@ def check_sitemap(site: Path, base: str) -> list[tuple[str, str]]:
     return []
 
 
-def check_landing(site: Path, base: str) -> list[tuple[str, str]]:
+def check_landing(site: Path, base: str, archived: bool = False) -> list[tuple[str, str]]:
     """Require a landing page that leads to the start page at once, without a script, and keeps the link."""
     path = site / LANDING_PAGE
     if not path.is_file():
@@ -869,7 +1066,7 @@ def check_landing(site: Path, base: str) -> list[tuple[str, str]]:
     parsed = parse_html(path)
     if (
         parsed.refresh_targets() != [LANDING_REFRESH]
-        or parsed.canonical_addresses() != [f"{base}/{START_PAGE}"]
+        or parsed.canonical_addresses() != ([] if archived else [f"{base}/{START_PAGE}"])
         or parsed.anchors != [START_PAGE]
         or any(tag == "script" for tag, _ in parsed.tags)
     ):
@@ -916,8 +1113,9 @@ def run_site_checks(
     required_pages: set[str] | None = None,
     include_search: bool = True,
     search_cases: Path | None = None,
+    archived: bool = False,
 ) -> list[tuple[str, str]]:
-    """Run every assembled-site check and return tagged findings."""
+    """Run every assembled-site check and return tagged findings; an archived site is held to the archive rules."""
     base = published_base(root)
     findings = report_findings(report)
     for path in sorted(site.rglob("*.html")):
@@ -934,16 +1132,17 @@ def run_site_checks(
     }
     findings.extend(check_links(site, allowed_hosts))
     findings.extend(check_css(site))
+    findings.extend(check_fetch_hosts(site, bundle_hosts(root)))
     findings.extend(check_fonts(site))
-    findings.extend(check_config(site))
-    findings.extend(check_robots(site))
+    findings.extend(check_config(site, root))
+    findings.extend(check_robots(site, archived))
     findings.extend(check_descriptions(site))
     findings.extend(check_titles(site))
     findings.extend(check_structured_data(site, base))
     findings.extend(check_hub_text(site))
-    findings.extend(check_addresses(site, base))
-    findings.extend(check_sitemap(site, base))
-    findings.extend(check_landing(site, base))
+    findings.extend(check_addresses(site, base, archived))
+    findings.extend(check_sitemap(site, base, archived))
+    findings.extend(check_landing(site, base, archived))
     if include_search:
         findings.extend(check_search(root, site, search_cases))
     findings.extend(check_pages(site, required_pages if required_pages is not None else expected_page_files(root)))
@@ -973,14 +1172,26 @@ def assemble_site(root: Path, output: Path, scratch: Path) -> tuple[Path, Path]:
     write_search_index(site, search_archive)
     csp_tag, csp_content = csp_values(root)
     base = published_base(root)
+    findings = check_versions(root, None)
+    archived = not findings and not is_current_version(root)
     finish_metadata(site, base)
-    patch_vendor_files(site, csp_tag, base)
-    findings = run_site_checks(root, site, report, csp_content)
+    patch_vendor_files(site, csp_tag, base, archived)
+    if not findings and not archived:
+        shutil.copy2(root / VERSIONS_FILE, site / "versions.json")
+    findings.extend(check_versions(root, site) if not findings else [])
+    findings.extend(check_archive_profile(root, archived))
+    findings.extend(run_site_checks(root, site, report, csp_content, archived=archived))
     if findings:
         for check, message in findings:
             print(f"build-site: [{check}] {message}", file=sys.stderr)
         raise ValueError(f"assembled site has {len(findings)} findings")
     return site, report
+
+
+def is_current_version(root: Path) -> bool:
+    """Tell whether the built version is the current entry of a version list that has already been checked."""
+    entries = load_json(root / VERSIONS_FILE)
+    return isinstance(entries, list) and bool(entries) and entries[-1].get("version") == instance_attributes(root).get("version")
 
 
 def prepare_destination(destination: Path) -> None:
@@ -997,6 +1208,7 @@ def self_test() -> int:
     root = repository_root()
     _, csp_content = csp_values(root)
     published = published_base(root)
+    switcher = versions_service(root)
     with tempfile.TemporaryDirectory(prefix="docsite-build-selftest-") as temporary:
         base = Path(temporary)
         fixture_root = root / "build-config/docsite/selftest"
@@ -1006,6 +1218,11 @@ def self_test() -> int:
             shutil.copytree(source, target)
             for path in (*(target / "site").glob("*.html"), target / "site/sitemap.xml"):
                 path.write_text(path.read_text(encoding="utf-8").replace("@BASE@", published), encoding="utf-8")
+            config_path = target / "site/config.json"
+            if config_path.is_file():
+                config_path.write_text(
+                    config_path.read_text(encoding="utf-8").replace("@VERSIONS@", switcher), encoding="utf-8",
+                )
 
         # The fixture site holds four pages, so it is checked with search cases of its own.
         fixture_checks = partial(run_site_checks, search_cases=fixture_root / "search-cases.tsv")
@@ -1050,6 +1267,56 @@ def self_test() -> int:
         origin_findings = fixture_checks(root, origin_case / "site", origin_case / "report.json", csp_content, {"home.html"})
         if {check for check, _ in origin_findings} != {"site-origin-html"}:
             raise AssertionError(f"srcset and SVG origin checks failed: {origin_findings}")
+
+        # The webinar request is replaced once, a patched frontend stays as it is, and any other frontend fails.
+        webinar_site = base / "webinar-site"
+        (webinar_site / "frontend").mkdir(parents=True)
+        webinar_script = webinar_site / "frontend/app.js"
+        webinar_script.write_text("var a=1;" + WEBINAR_REQUEST + "fetch(c)", encoding="utf-8")
+        if not neutralise_webinars(webinar_site):
+            raise AssertionError("the webinar request was not replaced")
+        if webinar_script.read_text(encoding="utf-8") != 'var a=1;c="";return(0,e.useEffect)((function(){!1?(l(!0),fetch(c)':
+            raise AssertionError(f"the webinar request was replaced wrongly: {webinar_script.read_text(encoding='utf-8')!r}")
+        if neutralise_webinars(webinar_site):
+            raise AssertionError("an already patched frontend was changed again")
+        for broken in ("var a=1;", WEBINAR_REQUEST + WEBINAR_REQUEST, WEBINAR_REQUEST + WEBINAR_DISABLED):
+            webinar_script.write_text(broken, encoding="utf-8")
+            try:
+                neutralise_webinars(webinar_site)
+            except ValueError:
+                continue
+            raise AssertionError(f"a frontend without exactly one webinar request was accepted: {broken!r}")
+
+        # A built file naming the webinar service, or a script naming an unreviewed host, is a finding.
+        reviewed_hosts = bundle_hosts(root)
+        if not {"www.w3.org", "vimeo.com"} <= reviewed_hosts or "resources.jetbrains" in reviewed_hosts:
+            raise AssertionError(f"unexpected reviewed bundle hosts: {sorted(reviewed_hosts)}")
+        fetch_case = base / "site-fail-fetch-hosts"
+        copy_fixture(fixture_root / "site-pass", fetch_case)
+        fetch_script = fetch_case / "site/frontend/app.js"
+        fetch_script.write_text('var n="http://www.w3.org/2000/svg";fetch("https://vimeo.com/api");', encoding="utf-8")
+        reviewed_findings = fixture_checks(root, fetch_case / "site", fetch_case / "report.json", csp_content, {"home.html"})
+        if reviewed_findings:
+            raise AssertionError(f"reviewed bundle hosts were reported: {reviewed_findings}")
+        fetch_script.write_text("var x=1;" + WEBINAR_REQUEST + 'fetch("https://cdn.example.org/a.json")', encoding="utf-8")
+        (fetch_case / "site/frontend/data.json").write_text('{"u":"/directus/items/webinars.json"}', encoding="utf-8")
+        fetch_findings = fixture_checks(root, fetch_case / "site", fetch_case / "report.json", csp_content, {"home.html"})
+        expected_fetch = [
+            ("site-fetch-hosts", "frontend/app.js contains 'resources.jetbrains'"),
+            ("site-fetch-hosts", "frontend/app.js contains 'webinars.json'"),
+            ("site-fetch-hosts", "frontend/app.js contains '/directus/'"),
+            ("site-fetch-hosts", "frontend/app.js names unreviewed host 'cdn.example.org'"),
+            ("site-fetch-hosts", "frontend/app.js names unreviewed host 'resources.jetbrains'"),
+            ("site-fetch-hosts", "frontend/data.json contains 'webinars.json'"),
+            ("site-fetch-hosts", "frontend/data.json contains '/directus/'"),
+        ]
+        if fetch_findings != expected_fetch:
+            raise AssertionError(f"external fetch hosts were not reported as expected: {fetch_findings}")
+        neutralise_webinars(fetch_case / "site")
+        (fetch_case / "site/frontend/data.json").unlink()
+        patched_findings = fixture_checks(root, fetch_case / "site", fetch_case / "report.json", csp_content, {"home.html"})
+        if patched_findings != [("site-fetch-hosts", "frontend/app.js names unreviewed host 'cdn.example.org'")]:
+            raise AssertionError(f"the patched webinar request was still reported: {patched_findings}")
         inline_origin = base / "site-fail-inline-origin"
         copy_fixture(fixture_root / "site-pass", inline_origin)
         inline_page = inline_origin / "site/home.html"
@@ -1186,6 +1453,97 @@ def self_test() -> int:
             hub_json.write_text(complete, encoding="utf-8")
             if [message for _, message in untitled] != [f"hub.html: starting-page-hub.json has no {field}"]:
                 raise AssertionError(f"hub data without a {field} was accepted: {untitled}")
+
+        # The product id and the version list address, which the version switcher needs and which stay on our host.
+        config_case = base / "site-config-values"
+        copy_fixture(fixture_root / "site-pass", config_case)
+        config_site = config_case / "site"
+        if check_config_values(config_site, "xini", switcher, published):
+            raise AssertionError("the fixture configuration was not accepted")
+        if [check for check, _ in check_config_values(config_site, "", switcher, published)] != ["site-config", "site-config"]:
+            raise AssertionError("an instance without an id was accepted")
+        foreign = "https://versions.example.org/user/aether/xini/versions.json"
+        if [check for check, _ in check_config_values(config_site, "xini", foreign, published)] != ["site-config", "site-config"]:
+            raise AssertionError("a version list on a foreign host was accepted")
+        config_json = config_site / "config.json"
+        config_json.write_text(config_json.read_text(encoding="utf-8").replace('"productId": "xini", ', ""), encoding="utf-8")
+        if [check for check, _ in check_config_values(config_site, "xini", switcher, published)] != ["site-config"]:
+            raise AssertionError("a configuration without a product id was accepted")
+        config_json.write_text('{"productId": "xini", "feedbackUrl": "https://feedback.example.org/"}', encoding="utf-8")
+        if not any("forbidden key feedbackUrl" in message for _, message in check_config_values(config_site, "xini", switcher, published)):
+            raise AssertionError("a forbidden configuration key was accepted")
+
+        versions_root = base / "versions-root"
+        for relative in ("docs/writerside.cfg", "docs/cfg/buildprofiles.xml", VERSIONS_FILE):
+            (versions_root / relative).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(root / relative, versions_root / relative)
+        versions_path = versions_root / VERSIONS_FILE
+        tracked_versions = versions_path.read_text(encoding="utf-8")
+        built_version = instance_attributes(root)["version"]
+        current_path = urlsplit(published).path + "/"
+        if check_versions(versions_root, None):
+            raise AssertionError(f"the tracked version list was rejected: {check_versions(versions_root, None)}")
+        old = {"version": "0.0.1", "url": "/old/0.0.1/", "isCurrent": False}
+        now = {"version": built_version, "url": current_path, "isCurrent": True}
+        for label, payload in (
+            ("an empty list", "[]"),
+            ("malformed JSON", "[{"),
+            ("a missing key", json.dumps([{"version": built_version, "url": current_path}])),
+            ("an extra key", json.dumps([{**now, "versionName": "x"}])),
+            ("two current entries", json.dumps([{**old, "isCurrent": True}, now])),
+            ("a current entry that is not last", json.dumps([now, old])),
+            ("a duplicate version", json.dumps([{**old, "version": built_version}, now])),
+            ("a url without a trailing slash", json.dumps([{**old, "url": "/old/0.0.1"}, now])),
+            ("an unlisted built version", json.dumps([old, {**now, "version": "9.9.9"}])),
+            ("a built url other than web-root", json.dumps([old, {**now, "url": "/elsewhere/"}])),
+        ):
+            versions_path.write_text(payload, encoding="utf-8")
+            if [check for check, _ in check_versions(versions_root, None)][:1] != ["site-versions"]:
+                raise AssertionError(f"a version list with {label} was accepted")
+        versions_path.write_text(tracked_versions, encoding="utf-8")
+        versions_site = base / "versions-site"
+        versions_site.mkdir()
+        if [check for check, _ in check_versions(versions_root, versions_site)] != ["site-versions"]:
+            raise AssertionError("a current site without versions.json was accepted")
+        (versions_site / "versions.json").write_text(tracked_versions, encoding="utf-8")
+        if check_versions(versions_root, versions_site):
+            raise AssertionError("a current site with the tracked versions.json was rejected")
+        versions_path.write_text(json.dumps([
+            old, {**now, "isCurrent": False}, {"version": "9.9.9", "url": "/newer/", "isCurrent": True},
+        ]), encoding="utf-8")
+        if check_versions(versions_root, None):
+            raise AssertionError(f"the version list of an older version was rejected: {check_versions(versions_root, None)}")
+        if is_current_version(versions_root):
+            raise AssertionError("an older version was taken for the current one")
+        if not any("must not ship" in message for _, message in check_versions(versions_root, versions_site)):
+            raise AssertionError("an older site that ships versions.json was accepted")
+        (versions_site / "versions.json").unlink()
+        if check_versions(versions_root, versions_site):
+            raise AssertionError("an older site without versions.json was rejected")
+
+        # The current profile fits a current site only; an older version is built without index, canonicals and sitemap.
+        if check_archive_profile(root, False):
+            raise AssertionError(f"the current build profile was rejected: {check_archive_profile(root, False)}")
+        if [check for check, _ in check_archive_profile(root, True)] != ["site-archive"]:
+            raise AssertionError("the current build profile was accepted for an older version")
+        archived_case = base / "site-archived"
+        copy_fixture(fixture_root / "site-pass", archived_case)
+        archived_site = archived_case / "site"
+        archived_checks = partial(fixture_checks, root, archived_site, archived_case / "report.json", csp_content, {"home.html"})
+        expected_archive_checks = {"site-robots", "site-address", "site-sitemap", "site-landing"}
+        if {check for check, _ in archived_checks(archived=True)} != expected_archive_checks:
+            raise AssertionError(f"a current site passed as an older one: {archived_checks(archived=True)}")
+        for name in ("home.html", "index.html"):
+            page = archived_site / name
+            page.write_text(
+                re.sub(r'<link rel="canonical" href="[^"]*">', '<meta name="robots" content="noindex">', page.read_text(encoding="utf-8")),
+                encoding="utf-8",
+            )
+        (archived_site / "sitemap.xml").unlink()
+        if archived_checks(archived=True):
+            raise AssertionError(f"an archived site was rejected: {archived_checks(archived=True)}")
+        if {check for check, _ in archived_checks()} != expected_archive_checks:
+            raise AssertionError(f"an archived site passed as the current one: {archived_checks()}")
 
         lock = base / "lock"
         with lock.open("a+b") as first, lock.open("a+b") as second:

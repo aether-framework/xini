@@ -80,7 +80,7 @@ class FlatXiniExportTest {
             delay: Ticks = 1minute30sec
             l: List<Ticks> = [20t, 40t]
             o: int? = 1
-            m: Map<string, List<int>> = {a = [1]}
+            m: Map<string, List<int>> = { a = [1] }
             big: bigint = 123456789012345678901234567890
             pe: period = P1M
             t: time = 10:15
@@ -98,7 +98,7 @@ class FlatXiniExportTest {
             x: int = 3
 
             [s]
-            read-only volatile required deprecated("say \\"hi\\"") k: string = "v"
+            deprecated("say \\"hi\\"") required read-only volatile k: string = "v"
 
             [db]
             secret p: int = 5
@@ -229,7 +229,7 @@ class FlatXiniExportTest {
     void modifierOrder() {
         assertThat(flat("#xini 1\nfinal required secret volatile read-only k = 1\n",
                 XiniExport.flatXini().withSecrets(XiniExport.Secrets.REVEAL)))
-                .isEqualTo("#xini 1\n\nread-only volatile secret required k: int = 1\n");
+                .isEqualTo("#xini 1\n\nrequired secret read-only volatile k: int = 1\n");
     }
 
     @Test
@@ -401,7 +401,7 @@ class FlatXiniExportTest {
                         c: decimal = 1E+3
                         d: decimal = 2.50
                         l: List<decimal> = [1.250E+31]
-                        m: Map<string, decimal> = {k = 1E-300}
+                        m: Map<string, decimal> = { k = 1E-300 }
                         """),
                 () -> assertThat(flat(text, XiniExport.flatXini())).isEqualTo(text));
     }

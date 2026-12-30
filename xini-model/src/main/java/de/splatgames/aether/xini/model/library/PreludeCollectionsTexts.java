@@ -823,7 +823,7 @@ script {
     ///
     /// [shop]
     /// prices: Map<string, int> = { tea = 4, coffee = 6 }
-    /// winter = ${ self.prices.merge(["tea": 5, "punch": 7]) } # {tea = 5, coffee = 6, punch = 7}
+    /// winter = ${ self.prices.merge(["tea": 5, "punch": 7]) } # { tea = 5, coffee = 6, punch = 7 }
     /// names = ${ self.winter.keys().sorted().join(", ") } # "coffee, punch, tea"
     /// ```
     ///

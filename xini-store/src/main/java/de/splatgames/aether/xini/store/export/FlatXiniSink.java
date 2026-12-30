@@ -53,7 +53,7 @@ import java.util.Objects;
  * snapshot.
  *
  * <p>A key line reads {@code [modifiers ]name[: type] = literal[ # file:line]}. The modifiers are written in the order
- * {@code read-only}, {@code volatile}, {@code secret}, {@code required}, {@code deprecated(...)}. A masked key is
+ * of {@link ModifierSet#inWrittenOrder()}, which is the order the formatter keeps. A masked key is
  * written with its declared type and the bare placeholder {@code <redacted>} as in {@code secret name: string =
  * <redacted>}: the key, its modifiers and its type stay visible, and the loader refuses the placeholder with
  * {@code XINI1033}, so that the export is never used as a configuration with a value that nobody wrote. The literal
@@ -305,21 +305,9 @@ final class FlatXiniSink implements ExportSink {
     private static void appendModifiers(@NotNull final ExportEntry entry, @NotNull final StringBuilder line,
                                         @NotNull final Cancellation cancellation) {
         final ModifierSet set = entry.modifiers();
-        if (set.contains(XiniModifier.READ_ONLY)) {
-            line.append("read-only ");
-        }
-        if (set.contains(XiniModifier.VOLATILE)) {
-            line.append("volatile ");
-        }
-        if (set.contains(XiniModifier.SECRET)) {
-            line.append("secret ");
-        }
-        if (set.contains(XiniModifier.REQUIRED)) {
-            line.append("required ");
-        }
-        if (set.contains(XiniModifier.DEPRECATED)) {
-            line.append("deprecated");
-            final String message = set.deprecation();
+        for (final XiniModifier modifier : set.inWrittenOrder()) {
+            line.append(modifier.keyword());
+            final String message = modifier == XiniModifier.DEPRECATED ? set.deprecation() : null;
             if (message != null) {
                 final Spelling spelling = LiteralRespeller.respell(null, XiniValue.of(message),
                         XiniLanguage.xini(), null, TypeResolver.NONE, cancellation);

@@ -255,13 +255,13 @@ class XiniValueTest {
         final XiniValue.MapValue reversed = XiniValue.of(reversedEntries);
         assertAll(
                 () -> assertThat(first.entries().keySet()).containsExactly("a", "app.name"),
-                () -> assertThat(first.text()).isEqualTo("{a = 1, \"app.name\" = 2}"),
+                () -> assertThat(first.text()).isEqualTo("{ a = 1, \"app.name\" = 2 }"),
                 () -> assertThat(first).isNotEqualTo(reversed),
                 () -> assertThat(first.hashCode()).isNotEqualTo(reversed.hashCode()),
                 () -> assertThat(((Map<?, ?>) first.toJava()).keySet().stream().map(Object::toString).toList())
                         .containsExactly("a", "app.name"),
-                () -> assertThat(XiniValue.of(Map.of("", XiniValue.of(1))).text()).isEqualTo("{\"\" = 1}"),
-                () -> assertThat(XiniValue.of(Map.of("é", XiniValue.of(1))).text()).isEqualTo("{\"é\" = 1}"),
+                () -> assertThat(XiniValue.of(Map.of("", XiniValue.of(1))).text()).isEqualTo("{ \"\" = 1 }"),
+                () -> assertThat(XiniValue.of(Map.of("é", XiniValue.of(1))).text()).isEqualTo("{ \"é\" = 1 }"),
                 () -> assertThatThrownBy(() -> XiniValue.of(Map.of("\uD800", XiniValue.of(1))))
                         .hasMessageContaining("unpaired surrogate"),
                 () -> assertThatThrownBy(() -> new XiniValue.MapValue(Map.of("x", XiniValue.of(1)),
@@ -473,7 +473,7 @@ class XiniValueTest {
                 () -> assertThat(XiniValue.of("a")).hasToString("\"a\""),
                 () -> assertThat(XiniValue.of("say \"hi\"\n")).hasToString("\"say \\\"hi\\\"\\n\""),
                 () -> assertThat(XiniValue.of(List.of(XiniValue.of(1), XiniValue.of(2)))).hasToString("[1, 2]"),
-                () -> assertThat(XiniValue.of(Map.of("a", XiniValue.of(1)))).hasToString("{a = 1}"),
+                () -> assertThat(XiniValue.of(Map.of("a", XiniValue.of(1)))).hasToString("{ a = 1 }"),
                 () -> assertThat(XiniValue.of(Duration.ofSeconds(5))).hasToString("5s"),
                 () -> assertThat(XiniValue.ofSize(64L * 1024 * 1024)).hasToString("64MiB"),
                 () -> assertThat(XiniValue.of(LocalDate.of(2026, 12, 17))).hasToString("2026-12-17"),

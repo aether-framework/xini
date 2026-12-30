@@ -205,11 +205,12 @@ final class ValueTrees {
      * Returns the bounded XINI literal that {@link XiniValue#toString()} shows.
      *
      * <p>The literal is the text the value would have in a file: source spelling where the value has one, quoted text,
-     * bracketed lists, braced maps. A masked value is {@link XiniValue#MASK}. A script never
-     * shows its source, which may hold a secret literal: it is {@code ${ <n characters at file:line:column> }}. The
-     * walk, and the escaping of each text, stop once the literal passes {@value #DISPLAY_LIMIT} UTF-16 units, so a
-     * large value costs no more than its first units. A longer literal is cut there, before an escape sequence or a
-     * surrogate pair that would not fit, and ends with {@code ...}.
+     * bracketed lists, braced maps in the formatter's spacing, {@code { a = 1 }}. A masked value is
+     * {@link XiniValue#MASK}. A script never shows its source, which may hold a secret literal: it is
+     * {@code ${ <n characters at file:line:column> }}. The walk, and the escaping of each text, stop once the literal
+     * passes {@value #DISPLAY_LIMIT} UTF-16 units, so a large value costs no more than its first units. A longer
+     * literal is cut there, before an escape sequence or a surrogate pair that would not fit, and ends with
+     * {@code ...}.
      *
      * @param value the value to show
      * @return the literal, at most {@value #DISPLAY_LIMIT} UTF-16 units followed by {@code ...} when cut
@@ -297,9 +298,10 @@ final class ValueTrees {
                         pending.push(new Items(list.elements().iterator(), true));
                         pending.push("[");
                     } else if (current instanceof XiniValue.MapValue map) {
-                        pending.push("}");
+                        final boolean empty = map.entries().isEmpty();
+                        pending.push(empty ? "}" : " }");
                         pending.push(new Entries(map.entries().entrySet().iterator(), true));
-                        pending.push("{");
+                        pending.push(empty ? "{" : "{ ");
                     } else if (current instanceof XiniValue.Struct struct) {
                         if (!struct.fields().isEmpty()) {
                             pending.push(")");

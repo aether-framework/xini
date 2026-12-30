@@ -163,7 +163,8 @@ public final class BindingExamples {
         // @formatter:off
         // @start region="readTypeToken"
         final XiniConfig config = Xini.parse("#xini 1\n[s]\nmatrix: List<List<int>> = [[1], [2, 3]]\n");
-        final List<List<Integer>> matrix = config.get("s.matrix", new XiniTypeToken<List<List<Integer>>>() { });
+        final List<List<Integer>> matrix = config.get("s.matrix",
+                new XiniTypeToken<List<List<Integer>>>() { });
         return matrix;
         // @end
         // @formatter:on
@@ -186,6 +187,8 @@ public final class BindingExamples {
         // @formatter:on
     }
 
+    // @formatter:off
+    // @start region="bindRelaxedEnumTypes"
     /**
      * Speed of a game, spelled in kebab case in the file.
      *
@@ -212,6 +215,8 @@ public final class BindingExamples {
      */
     public record Game(@NotNull Speed mode) {
     }
+    // @end
+    // @formatter:on
 
     // @formatter:off
     // @start region="bindRecordTypes"

@@ -50,7 +50,8 @@ class CallerThreadStackTest {
         assertThat(warm).as("%s", lines).isPositive();
         assertThat(result).as("%s", lines).isGreaterThan(warm);
         assertThat(lines.subList(result, lines.size()))
-                .contains("{a = [\"19\", \"10\", \"3.5\", \"true\"], b = [\"4\", \"7\", \"true\", \"8\"]}", "XINI3002");
+                .contains("{ a = [\"19\", \"10\", \"3.5\", \"true\"], b = [\"4\", \"7\", \"true\", \"8\"] }",
+                        "XINI3002");
         // The log names classes of the runtime before the script, so it would name them after it as well.
         assertThat(initialised(lines.subList(0, warm))).anyMatch(line -> line.contains("value/XiniList"));
         assertThat(initialised(lines.subList(warm, result))).isEmpty();

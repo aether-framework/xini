@@ -18,6 +18,10 @@ val patience = providers.gradleProperty("patience").getOrElse("1").let { text ->
         ?: throw GradleException("The property patience must be a whole number from 1 to 20, not \"$text\".")
 }
 
+// The IDE the plugin is compiled against, tested with and checked in. The released archive is built with the default;
+// CI also passes -PideVersion for a newer IDE.
+val ideVersion = providers.gradleProperty("ideVersion").getOrElse("2026.2")
+
 repositories {
     mavenCentral()
     intellijPlatform {
@@ -32,7 +36,7 @@ repositories {
 
 dependencies {
     intellijPlatform {
-        intellijIdea("2026.2")
+        intellijIdea(ideVersion)
         // Tests press keys in an editor with it. Without a version it takes the build number of the IDE above.
         testFramework(TestFrameworkType.Platform)
     }
@@ -190,8 +194,23 @@ val ideCheckJar = tasks.register<Jar>("ideCheckJar") {
 // The directory name has a space, an umlaut and a percent sign, as a user directory on Windows may have.
 val ideCheckPlugins = layout.buildDirectory.dir("ide-check/plug ins \u00fc 20%25")
 
+// -PpluginZip=<path> lets ideCheck look at an archive that was built before, with another IDE, instead of at the plugin
+// of this build: it is the archive as a user of that IDE installs it.
+val pluginZip = providers.gradleProperty("pluginZip").map { layout.projectDirectory.file(it) }
+
 val prepareIdeCheck = tasks.register<Sync>("prepareIdeCheck") {
-    from(tasks.prepareSandbox.flatMap { it.pluginDirectory }) { into("xini-intellij") }
+    if (pluginZip.isPresent) {
+        val archive = pluginZip.get().asFile
+        // The archive holds the folder xini-intellij. A missing file would leave the IDE without the plugin.
+        doFirst {
+            if (!archive.isFile) {
+                throw GradleException("The plugin archive ${archive.path} does not exist.")
+            }
+        }
+        from(zipTree(archive))
+    } else {
+        from(tasks.prepareSandbox.flatMap { it.pluginDirectory }) { into("xini-intellij") }
+    }
     from(ideCheckJar) { into("xini-ide-check/lib") }
     into(ideCheckPlugins)
 }

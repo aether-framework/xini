@@ -81,6 +81,20 @@
             schema runs. Unknown keys depend on <code>unknownKeys</code>: <code>ALLOW</code>, the default, accepts
             them, <code>WARN</code> reports a warning and still loads, and <code>ERROR</code> fails the load.</p>
     </chapter>
+    <chapter title="Check only the sections your application owns" id="check-only-your-sections">
+        <p>A file that your application shares with plugins holds sections your schema does not declare. Call
+            <code>scope</code> with the prefixes your application owns, and unknown keys are reported only inside
+            them. The following sample checks the section <code>app</code> and leaves <code>plugin</code> alone.</p>
+        <code-block lang="java" src="regions/schemaScope.java"/>
+        <p>The result holds one <code>XINI5063</code>, for <code>app.extra</code>. A prefix matches whole section
+            names: <code>[app.db]</code> lies inside the scope <code>app</code>, <code>[application]</code> does not.
+            The scope changes only the report of unknown keys, so it has no visible effect under
+            <code>ALLOW</code>. It works the same way on a schema installed on the loader.</p>
+        <p>Every declared key must lie inside a prefix, or <code>scope</code> throws
+            <code>IllegalArgumentException</code>. A later <code>and</code> or <code>nest</code> that adds a key
+            outside the scope throws it too. A schema with a scope cannot be nested in another schema: give
+            the scope to the outer schema instead.</p>
+    </chapter>
     <chapter title="XINI5060: a required key is missing" id="required-key-missing">
         <p>A key is required when it has neither a default nor <code>optional()</code>. A file without that key fails
             to load with <code>XINI5060</code>, even when the rest of the file is correct.</p>

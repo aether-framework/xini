@@ -515,7 +515,7 @@ class TreeEditsTest {
     }
 
     @ParameterizedTest
-    @CsvSource(delimiter = '|', textBlock = """
+    @CsvSource(delimiter = '|', commentCharacter = '%', textBlock = """
             //! f~k = 1~                                | 6
             #xini 1.1~//! f~//! g~k = 1~                | 22
             #xini 1.1~//! f~#module m~//! g~; c~k = 1~  | 32

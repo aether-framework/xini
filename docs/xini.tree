@@ -65,12 +65,14 @@
         </toc-element>
         <toc-element toc-title="Check, bind and change">
             <toc-element topic="check-a-configuration-against-a-schema.topic"/>
+            <toc-element topic="check-the-documentation-of-a-configuration.topic"/>
             <toc-element topic="bind-a-configuration-to-records.topic"/>
             <toc-element topic="change-and-save-a-configuration.topic"/>
             <toc-element topic="reload-a-configuration.topic"/>
         </toc-element>
         <toc-element toc-title="Run scripts safely">
             <toc-element topic="grant-scripts-to-a-file.topic"/>
+            <toc-element topic="call-a-function-of-a-file.topic"/>
             <toc-element topic="limit-what-a-load-may-use.topic"/>
             <toc-element topic="run-scripts-in-an-isolated-process.topic"/>
         </toc-element>

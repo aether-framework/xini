@@ -1,1 +1,1 @@
-{"productId": "", "feedbackWidget": false, "searchService": "custom", "searchServiceUrl": "xini-search"}
+{"productId": "xini", "versionsService": "@VERSIONS@", "feedbackWidget": false, "searchService": "custom", "searchServiceUrl": "xini-search"}

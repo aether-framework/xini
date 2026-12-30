@@ -31,11 +31,12 @@ import java.util.Objects;
  * interrupt alone does not cancel a load or a reload. Both the throwing form and the {@code try} form of an operation
  * throw it: a cancelled operation has no outcome that a result could carry.
  *
- * <p>A cancellation publishes nothing half-done. A cancelled load returns no configuration, a cancelled reload keeps
+ * <p>A cancellation leaves no file half-written. A cancelled load returns no configuration, a cancelled reload keeps
  * the previous state, and a save that is cancelled before its first file leaves the files and the pending changes
- * untouched. A save of several files that is interrupted between two files keeps the files it wrote; their changes
- * no longer count as unsaved. When the thread was interrupted, its interrupt status stays set: the exception never
- * clears it, so code further up the stack still sees the request to stop.
+ * untouched. A save of several files that is cancelled or interrupted between two files keeps the files it wrote;
+ * their changes no longer count as unsaved, and the other changes stay pending. When the thread was interrupted, its
+ * interrupt status stays set: the exception never clears it, so code further up the stack still sees the request to
+ * stop.
  *
  * <p>The exception has one diagnostic and no source position. Its {@link #getCause() cause} may hold the signal that
  * ended the operation; the type of that cause is not part of the API.

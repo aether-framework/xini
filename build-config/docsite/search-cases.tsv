@@ -63,6 +63,9 @@ read an int with a default	read-typed-values.html
 getEnum	read-typed-values.html
 check a configuration against a schema	check-a-configuration-against-a-schema.html
 XiniKey	check-a-configuration-against-a-schema.html
+check the documentation of a configuration	check-the-documentation-of-a-configuration.html
+XiniLintLevel	check-the-documentation-of-a-configuration.html
+broken-doc-link	check-the-documentation-of-a-configuration.html
 save a changed value	change-and-save-a-configuration.html
 trySave	change-and-save-a-configuration.html
 sections and paths	sections-and-paths.html
@@ -131,3 +134,6 @@ GitHub Dark Material colors	edit-xini-in-intellij.html
 use xini in a maven build	use-xini-in-a-maven-build.html
 check configuration files in a maven build	use-xini-in-a-maven-build.html
 aether-nodes-maven-plugin	use-xini-in-a-maven-build.html
+call a function of a file from java	call-a-function-of-a-file.html
+XiniFunction	call-a-function-of-a-file.html
+stop a load from another thread	limit-what-a-load-may-use.html

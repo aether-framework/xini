@@ -8,6 +8,7 @@
     <term name="host function">A function of the application that a script calls after the file declares it and the loader grants it.</term>
     <term name="include graph">The files one load reads, with an edge from every including file to each file it includes.</term>
     <term name="language level">The grammar a file is read with: plain INI or XINI.</term>
+    <term name="lint">A warning with a name, such as missing-docs, whose level the command line can set; a loader sets the levels of the documentation lints only.</term>
     <term name="loader">The object that loads configurations, all with the same options.</term>
     <term name="modifier">A keyword before a key or a section that changes how it may be overridden, read or written.</term>
     <term name="module name">The name a file gives itself with #module, which grants, scripts and quantity types use to refer to it.</term>

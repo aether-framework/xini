@@ -42,7 +42,8 @@ import java.util.TreeSet;
 import java.util.function.Function;
 
 /**
- * Collects the loader settings that are stated in Aether Nodes types.
+ * Collects the settings a host gives a loader beyond its builder: framework resolvers, a cancellation token, and
+ * the settings and live changes of a state image.
  *
  * <p>A host hands the options to {@link de.splatgames.aether.xini.load.XiniLoader.Builder#host(XiniHostOptions)}. A
  * later call of {@code host(..)} replaces the options of an earlier one as a whole; options are never merged.
@@ -62,9 +63,11 @@ import java.util.function.Function;
  * {@link #cancelWhen(XiniCancellation)} sets the token that cancels a load, a reload and a save of the loader; the
  * last call wins, and {@link #cancelledWhen()} returns it. A cancelled load or reload throws
  * {@link de.splatgames.aether.xini.exception.XiniCancelledException} ({@code XINI5014}) from both the throwing and the
- * {@code try} form; a reload keeps the previous state. A save observes the token before it
- * writes the first file and then throws the same exception, with the files and the pending changes untouched. Once an
- * operation completed, the token has no effect on the state it produced: reads never end as cancelled.
+ * {@code try} form; a reload keeps the previous state. A save asks the token before each file and while it writes
+ * one, and then throws the same exception. Cancelled before its first file, it leaves the files and the pending
+ * changes untouched; cancelled later, it keeps the files it wrote, their changes no longer count as unsaved, and the
+ * other changes stay pending. Once an operation completed, the token has no effect on the state it produced: reads
+ * never end as cancelled.
  *
  * <h2>Settings of a state image</h2>
  * {@link #settings(Map)} hands a loader the settings a state image of another loader carries

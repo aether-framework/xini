@@ -1149,6 +1149,7 @@ experimental public final class de.splatgames.aether.xini.model.modifier.Modifie
     public static method empty(): ModifierSet
     public method equals(@Nullable java.lang.Object): boolean
     public method hashCode(): int
+    public method inWrittenOrder(): java.util.List<XiniModifier>
     public method isEmpty(): boolean
     public method openTargets(): java.util.List<OpenTarget>
     public method protective(): ModifierSet
@@ -1161,6 +1162,7 @@ experimental public final class de.splatgames.aether.xini.model.modifier.Modifie
     public method withDeprecation(java.lang.String, de.splatgames.aether.nodes.source.Span): ModifierSet
     public method withOpen(java.util.List<OpenTarget>, de.splatgames.aether.nodes.source.Span): ModifierSet
     public method without(XiniModifier): ModifierSet
+    public static method writtenOrder(): java.util.List<XiniModifier>
 
 experimental public final class de.splatgames.aether.xini.model.modifier.OpenTarget @ApiStatus.Experimental
     public method equals(@Nullable java.lang.Object): boolean
