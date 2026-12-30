@@ -56,6 +56,8 @@ class XiniLspCustomizationTest {
      * <p><em>Go to implementation</em> is on, but the platform asks only a server that announces implementations,
      * and the XINI server announces none. The inheritance markers of the server are off, because
      * {@code XiniOverridesMarkers} draws the markers of overriding and overridden keys.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final Map<String, String> PLATFORM_DEFAULTS_SINCE_263 = Map.of(
@@ -164,6 +166,7 @@ class XiniLspCustomizationTest {
      * Returns the baseline of the platform that runs the test, such as {@code 262} for IDEA 2026.2.
      *
      * @return the baseline version
+     * @since 0.2.0
      */
     private static int platformBaseline() {
         return BuildNumber.currentVersion().getBaselineVersion();
