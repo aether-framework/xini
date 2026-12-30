@@ -176,6 +176,7 @@ public final class XiniSaveResult {
      * @param files outcomes in load order
      * @return a new failed result
      * @throws NullPointerException if an argument or element is {@code null}
+     * @since 0.2.0
      */
     @NotNull
     static XiniSaveResult failed(@NotNull final XiniSaveException failure,
@@ -247,6 +248,7 @@ public final class XiniSaveResult {
      * Returns the exception of a failed save.
      *
      * @return exception thrown by {@link #orThrow()}, or null after a successful save
+     * @since 0.2.0
      */
     @Nullable
     XiniSaveException saveFailure() {

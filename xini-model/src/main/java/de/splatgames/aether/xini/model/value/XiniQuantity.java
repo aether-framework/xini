@@ -98,12 +98,16 @@ public final class XiniQuantity {
     private final BigInteger count;
     /**
      * Units the quantity was written with, empty when it was made from a count. No part of equality.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final List<String> written;
     /**
      * How the amounts of the literal the quantity was read from are spelled, whole for a value made from a count. No
      * part of equality.
+     *
+     * @since 0.2.0
      */
     private final UnitTable.AmountStyle style;
     /**
@@ -444,6 +448,7 @@ public final class XiniQuantity {
      *
      * @param literal literal the quantity was read from
      * @return the quantity with those units, or this one when it has units already or the text is no unit literal
+     * @since 0.2.0
      */
     @NotNull
     XiniQuantity writtenAs(@NotNull final String literal) {

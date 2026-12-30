@@ -90,6 +90,8 @@ public final class XiniEditorLoad implements AutoCloseable {
 
     /**
      * What marks a text that may hold scripts.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final Pattern SCRIPT = Pattern.compile("\\$\\{|\\b(script|fn|check)\\b");
@@ -121,6 +123,8 @@ public final class XiniEditorLoad implements AutoCloseable {
     /**
      * Whether the root is the door of the module whose part the context's document is, so that the document is the
      * file that {@link #rootFile()} names.
+     *
+     * @since 0.2.0
      */
     private final boolean throughDoor;
 
@@ -162,6 +166,7 @@ public final class XiniEditorLoad implements AutoCloseable {
      * @param root path of the file
      * @return the door, or {@code null} when the file itself is the root
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
      */
     @Nullable
     private static VfsPath door(@NotNull final FeatureContext context, @NotNull final VfsPath root) {
@@ -357,6 +362,7 @@ public final class XiniEditorLoad implements AutoCloseable {
      * @param context feature context of the running provider call
      * @param root path of the load's root file
      * @return a load, valid until it is closed
+     * @since 0.2.0
      */
     @NotNull
     static XiniEditorLoad openAssumed(@NotNull final FeatureContext context, @NotNull final VfsPath root) {
@@ -376,6 +382,7 @@ public final class XiniEditorLoad implements AutoCloseable {
      * alone: its line stands in a branch that is not active, or the load ended at a limit before it.
      *
      * @return {@code true} if the root is a door and the document is no file of the load
+     * @since 0.2.0
      */
     private boolean missesDocument() {
         return this.throughDoor && isLoaded() && own() == null;
@@ -385,6 +392,7 @@ public final class XiniEditorLoad implements AutoCloseable {
      * Tells whether a file of the load holds scripts that it does not run, so that help needs another reading of it.
      *
      * @return {@code true} if there is such a file
+     * @since 0.2.0
      */
     boolean leavesScriptsUnread() {
         if (!this.isLoaded()) {
@@ -596,6 +604,7 @@ public final class XiniEditorLoad implements AutoCloseable {
      * @return the span in the host unit of the part, or {@code null} when the model read another text or the span
      *         crosses parts
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
      */
     @Nullable
     private Span librarySpan(@NotNull final String module, @NotNull final SourceUnit unit, @NotNull final Span file) {
@@ -635,6 +644,7 @@ public final class XiniEditorLoad implements AutoCloseable {
      * @throws NullPointerException if {@code text} is {@code null}
      * @throws IllegalStateException if the load is empty
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
      */
     boolean replaceText(@NotNull final String text) {
         final ResourceId changed = this.rootFile().resource();
@@ -654,6 +664,7 @@ public final class XiniEditorLoad implements AutoCloseable {
      * @return the load, valid until the provider call returns, or {@code null} when nothing of it can be used
      * @throws NullPointerException if an argument is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
      */
     @Nullable
     static XiniEditorLoad resume(@NotNull final FeatureContext context, @NotNull final LoadState state,
@@ -671,6 +682,7 @@ public final class XiniEditorLoad implements AutoCloseable {
      * Ends this load without a loss of what it computed.
      *
      * @return the state to pass to {@link #resume}, which belongs to no request
+     * @since 0.2.0
      */
     @NotNull
     LoadState release() {
@@ -685,6 +697,7 @@ public final class XiniEditorLoad implements AutoCloseable {
      * @param changed the file
      * @param text its text
      * @return a resolver that reads everything else like the host
+     * @since 0.2.0
      */
     @NotNull
     private static ResourceResolver replacing(@NotNull final FeatureContext context, @NotNull final ResourceId changed,
@@ -737,6 +750,7 @@ public final class XiniEditorLoad implements AutoCloseable {
      * @throws NullPointerException if {@code xini} is {@code null}
      * @throws IllegalStateException if the load is empty
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
      */
     @Nullable
     Suggestion hostSuggestion(@NotNull final Suggestion xini) {
@@ -765,6 +779,7 @@ public final class XiniEditorLoad implements AutoCloseable {
      * @param unit unit of the load's source map, or {@code null} when the map has none
      * @return the host unit, or a unit without identity when there is no unit, no file resource or no host text
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
      */
     @NotNull
     private HostUnit hostUnit(@Nullable final SourceUnit unit) {

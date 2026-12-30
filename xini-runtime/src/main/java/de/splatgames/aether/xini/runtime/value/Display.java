@@ -119,6 +119,7 @@ final class Display {
      *
      * @param result text to append to
      * @param codePoint character, or one half of a pair of surrogates, which is appended as it is
+     * @since 0.2.0
      */
     static void appendEscaped(@NotNull final StringBuilder result, final int codePoint) {
         switch (codePoint) {
@@ -142,6 +143,7 @@ final class Display {
      *
      * @param unit code unit
      * @return length of the escape, or 1
+     * @since 0.2.0
      */
     static int escapedLength(final char unit) {
         return switch (unit) {

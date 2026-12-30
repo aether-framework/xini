@@ -77,6 +77,8 @@ public final class Values {
 
     /**
      * Decimal digits that one binary digit is worth, rounded down.
+     *
+     * @since 0.2.0
      */
     private static final double DIGITS_PER_BIT = 0.30102999566398;
 

@@ -48,6 +48,8 @@ public final class TypeSpelling {
 
     /**
      * The path of the built-in types, up to the name.
+     *
+     * @since 0.2.0
      */
     private static final String PATH = AnnotationNames.PRELUDE + "::";
 

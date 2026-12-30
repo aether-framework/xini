@@ -78,17 +78,23 @@ public final class TypeAnnotations {
 
     /**
      * First minor version of the language in which the types of a file come before {@code List} and {@code Map}.
+     *
+     * @since 0.2.0
      */
     public static final int RANKED_SINCE = 1;
 
     /**
      * Types of the library that only scripts can name.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final Set<String> SCRIPT_TYPES = Set.of("never", "Result", "Section", "Value");
 
     /**
      * Types of the library that a key can have.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final List<String> LIBRARY_TYPES =
@@ -96,6 +102,8 @@ public final class TypeAnnotations {
 
     /**
      * Longest type that a help writes out.
+     *
+     * @since 0.2.0
      */
     private static final int MAX_HELP_TYPE = 60;
 
@@ -295,6 +303,7 @@ public final class TypeAnnotations {
      * @param minor minor version of the language that the file uses
      * @param names names of the file
      * @return the meaning; a type without a module is looked up as written
+     * @since 0.2.0
      */
     @NotNull
     private static AnnotationNames.Meaning meaning(@NotNull final TypeReferenceView view, final int minor,
@@ -320,6 +329,7 @@ public final class TypeAnnotations {
      * @param minor minor version of the language that the file uses
      * @param names names of the file
      * @return the meaning; a type without a module is looked up as written
+     * @since 0.2.0
      */
     @NotNull
     private static AnnotationNames.Meaning unqualified(@NotNull final String name, final int minor,
@@ -341,6 +351,7 @@ public final class TypeAnnotations {
      *
      * @param meaning meaning of the name
      * @return one for {@code List}, two for {@code Map}, zero for any other type
+     * @since 0.2.0
      */
     private static int constructor(@NotNull final AnnotationNames.Meaning meaning) {
         if (!AnnotationNames.PRELUDE.equals(meaning.module())) {
@@ -378,6 +389,7 @@ public final class TypeAnnotations {
      * @param meaning meaning of its name
      * @param names names of the file
      * @return whether neither the language nor the file has a type of this name
+     * @since 0.2.0
      */
     private static boolean isUnknownWithArguments(@NotNull final TypeReferenceView view,
                                                   @NotNull final AnnotationNames.Meaning meaning,
@@ -412,6 +424,7 @@ public final class TypeAnnotations {
      * @param minor minor version of the language that the file uses
      * @param names names of the file
      * @param diagnostics active collector
+     * @since 0.2.0
      */
     @SuppressWarnings("CheckReturnValue")
     private static void reportUnknown(@NotNull final TypeReferenceView view, final int minor,
@@ -441,6 +454,7 @@ public final class TypeAnnotations {
      * @param minor minor version of the language that the file uses
      * @param names names of the file
      * @param diagnostics active collector
+     * @since 0.2.0
      */
     @SuppressWarnings("CheckReturnValue")
     private static void reportArity(@NotNull final TypeReferenceView root, @NotNull final TypeReferenceView view,
@@ -623,6 +637,7 @@ public final class TypeAnnotations {
      * @param meaning meaning of its name
      * @param minor minor version of the language that the file uses
      * @param diagnostics active collector
+     * @since 0.2.0
      */
     private static void reportVersion(@NotNull final TypeReferenceView view,
                                       @NotNull final AnnotationNames.Meaning meaning, final int minor,
@@ -763,6 +778,7 @@ public final class TypeAnnotations {
      * @param name normalized type name
      * @param exported lookup of the types that the scripts of other files export
      * @return the exported quantity type, or {@code null} when no file of the module exports one
+     * @since 0.2.0
      */
     @Nullable
     private static XiniType exportedBy(@NotNull final NameableQuantities.Module module, @NotNull final String name,
@@ -873,6 +889,7 @@ public final class TypeAnnotations {
      * @param certain whether nothing else can have been meant than the one name to offer
      * @param typeSpan annotation span
      * @param text text of the annotating file
+     * @since 0.2.0
      */
     @SuppressWarnings("CheckReturnValue")
     private static void change(@NotNull final Diagnostic.Builder builder, @NotNull final String written,
@@ -899,6 +916,7 @@ public final class TypeAnnotations {
      * @param name the written name
      * @param own quantity types of this file
      * @return {@code true} if a built-in type or a quantity type of the file is spelled much like it
+     * @since 0.2.0
      */
     private static boolean hasSimilar(@NotNull final String name, @NotNull final QuantityTypes own) {
         return !suggestions(name).isEmpty() || !TextFixes.nearest(name, own.declarations().stream()
@@ -912,6 +930,7 @@ public final class TypeAnnotations {
      * @param typeSpan annotation span
      * @param text text of the annotating file
      * @return the spans; empty if the annotation spells the name in another way, as an imported name can be
+     * @since 0.2.0
      */
     @NotNull
     private static List<Span> places(@NotNull final String written, @NotNull final Span typeSpan,
@@ -934,6 +953,7 @@ public final class TypeAnnotations {
      *
      * @param character the character
      * @return {@code true} for a part of a name and for the separators of a path
+     * @since 0.2.0
      */
     private static boolean continuesPath(final char character) {
         return character == ':' || character == '.' || character == '-' || Character.isUnicodeIdentifierPart(character)
@@ -947,6 +967,7 @@ public final class TypeAnnotations {
      * @param quantities quantity types the annotating file can name
      * @param exported lookup of the types that the scripts of other files export
      * @return {@code module::Name} for every file that has the type, sorted
+     * @since 0.2.0
      */
     @NotNull
     private static List<String> pathsOf(@NotNull final String written, @NotNull final NameableQuantities quantities,
@@ -971,6 +992,7 @@ public final class TypeAnnotations {
      * @param paths one or more paths of the type
      * @param part the written name when it is only a part of the underlined annotation, else {@code null}
      * @return the report, with a help for one or two paths
+     * @since 0.2.0
      */
     @NotNull
     private static Diagnostic.Builder withPaths(@NotNull final Diagnostic.Builder builder,
@@ -989,6 +1011,7 @@ public final class TypeAnnotations {
      *
      * @param name written name
      * @return {@code true} for {@code List} and {@code Map}
+     * @since 0.2.0
      */
     private static boolean isKeyType(@NotNull final String name) {
         return "List".equals(name) || "Map".equals(name);
@@ -1001,6 +1024,7 @@ public final class TypeAnnotations {
      * @param name normalized name of the member
      * @param typeSpan annotation span
      * @param text text of the annotating file
+     * @since 0.2.0
      */
     @SuppressWarnings("CheckReturnValue")
     private static void libraryNotes(@NotNull final Diagnostic.Builder builder, @NotNull final String name,
@@ -1027,6 +1051,7 @@ public final class TypeAnnotations {
      *
      * @param name unknown unqualified name
      * @return names that are equally close; empty when none is close
+     * @since 0.2.0
      */
     @NotNull
     private static List<String> suggestions(@NotNull final String name) {

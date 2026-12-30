@@ -172,6 +172,7 @@ public final class XiniDocument {
      *
      * @param source document to copy
      * @param unit unit with the id and text of the document's unit
+     * @since 0.2.0
      */
     private XiniDocument(@NotNull final XiniDocument source, @NotNull final SourceUnit unit) {
         this.image = source.image;
@@ -266,6 +267,7 @@ public final class XiniDocument {
      * @param parse parse of the same text, of any unit
      * @return the document that {@link #parse(XiniFileImage, SourceUnit, XiniLoadOptions, Cancellation)} gives, or
      *         {@code null} when the parse is one of another text, level or grammar
+     * @since 0.2.0
      */
     @Nullable
     static XiniDocument ofParse(@NotNull final XiniFileImage image, @NotNull final SourceUnit unit,
@@ -290,6 +292,7 @@ public final class XiniDocument {
      * @param target source unit of the image
      * @param choices options of the load
      * @return whether content, unit id and every parsing choice are the same
+     * @since 0.2.0
      */
     boolean isParseOf(@NotNull final XiniFileImage candidate, @NotNull final SourceUnit target,
                       @NotNull final XiniLoadOptions choices) {
@@ -309,6 +312,7 @@ public final class XiniDocument {
      * @param target unit with the id and text of this document's unit
      * @return the document of that unit
      * @throws IllegalArgumentException if the id or the text differs
+     * @since 0.2.0
      */
     @NotNull
     XiniDocument rebased(@NotNull final SourceUnit target) {

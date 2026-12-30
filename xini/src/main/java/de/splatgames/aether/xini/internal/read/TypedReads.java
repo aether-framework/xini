@@ -116,6 +116,7 @@ public final class TypedReads {
      *
      * @param type declared type without the optional marker
      * @return the getter name, or {@code null} when the type has no getter of its own
+     * @since 0.2.0
      */
     @Nullable
     private static String accessorOf(@NotNull final XiniType type) {

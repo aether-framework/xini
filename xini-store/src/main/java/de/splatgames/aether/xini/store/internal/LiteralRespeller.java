@@ -91,6 +91,8 @@ public final class LiteralRespeller {
     /**
      * Maximum INI candidate count: a kept quantity or size in and out of the old quotes, the value's text in the old
      * quotes, and the canonical fallback.
+     *
+     * @since 0.2.0
      */
     private static final int MAX_INI_CANDIDATES = 4;
 
@@ -207,6 +209,7 @@ public final class LiteralRespeller {
      *
      * @param text the text
      * @return whether a line break occurs
+     * @since 0.2.0
      */
     private static boolean hasLineBreak(@NotNull final String text) {
         return text.indexOf('\n') >= 0 || text.indexOf('\r') >= 0;
@@ -340,6 +343,7 @@ public final class LiteralRespeller {
      * @param quantity requested quantity
      * @return old-style literal, or {@code null} when the quantity names other units than the old literal, or when
      *         {@link #styledCount(String, UnitLiterals, BigInteger)} finds no style to keep
+     * @since 0.2.0
      */
     @Nullable
     private static String styledQuantity(@NotNull final String old, @NotNull final XiniQuantity quantity) {
@@ -354,6 +358,7 @@ public final class LiteralRespeller {
      * @param size requested size
      * @return old-style literal, or {@code null} when the size names other units than the old literal, or when
      *         {@link #styledCount(String, UnitLiterals, BigInteger)} finds no style to keep
+     * @since 0.2.0
      */
     @Nullable
     private static String styledSize(@NotNull final String old, @NotNull final XiniValue.Size size) {
@@ -370,6 +375,7 @@ public final class LiteralRespeller {
      * @param old prior literal
      * @param own units the requested value was created or read with, empty when none
      * @return whether the old literal's units may be used
+     * @since 0.2.0
      */
     private static boolean ownUnitsAllow(@NotNull final String old, @NotNull final List<String> own) {
         return own.isEmpty() || own.equals(writtenUnits(old));
@@ -380,6 +386,7 @@ public final class LiteralRespeller {
      *
      * @param literal a literal, or {@code null}
      * @return the unit names in written order, empty when the text is no unit literal
+     * @since 0.2.0
      */
     @NotNull
     private static List<String> writtenUnits(@Nullable final String literal) {
@@ -518,6 +525,7 @@ public final class LiteralRespeller {
      * @param counter cancellation counter
      * @return the literal, or {@code null} when no direct element is a quantity or a size, the old text cannot be
      *         split or holds an element in no unit of the type, or an element is unsupported
+     * @since 0.2.0
      */
     @Nullable
     private static String styledComposite(@NotNull final XiniValue value, @NotNull final String old,
@@ -536,6 +544,7 @@ public final class LiteralRespeller {
      * @param value requested list or map
      * @param counter cancellation counter
      * @return the units the unit rule applies with, or {@code null} when no direct element has a unit
+     * @since 0.2.0
      */
     @Nullable
     private static UnitLiterals elementUnits(@NotNull final XiniValue value, @NotNull final WalkCounter counter) {
@@ -563,6 +572,7 @@ public final class LiteralRespeller {
      * @param counter cancellation counter
      * @return a quantity or size in the style of its old element where that applies, else the canonical literal, or
      *         {@code null} when the element is unsupported
+     * @since 0.2.0
      */
     @Nullable
     private static String element(@NotNull final XiniValue value, @Nullable final String old,
@@ -791,6 +801,7 @@ public final class LiteralRespeller {
      * @param olds the old elements
      * @param counter cancellation counter
      * @return the literal in the formatter's spacing, or {@code null} for an unsupported element
+     * @since 0.2.0
      */
     @Nullable
     private static String oneLine(@NotNull final XiniValue value, @NotNull final OldElements olds,
@@ -1360,6 +1371,7 @@ public final class LiteralRespeller {
      *
      * @param old prior literal
      * @return the text between the quotes, or the literal itself when it has none
+     * @since 0.2.0
      */
     @NotNull
     private static String unquoted(@NotNull final String old) {

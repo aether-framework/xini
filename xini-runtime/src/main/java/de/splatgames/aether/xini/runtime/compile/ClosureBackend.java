@@ -147,6 +147,8 @@ public final class ClosureBackend implements ScriptBackend {
 
     /**
      * Writers of structural texts, which read each declared type of the load once.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final StructuralTexts texts = new StructuralTexts();
@@ -692,12 +694,16 @@ public final class ClosureBackend implements ScriptBackend {
 
         /**
          * Layouts for the conversion of each argument.
+         *
+         * @since 0.2.0
          */
         @NotNull
         private final VariantTypes[] parameterVariants;
 
         /**
          * Layouts for the conversion of the value and the error.
+         *
+         * @since 0.2.0
          */
         @NotNull
         private final HostOutcomes.Layouts resultVariants;

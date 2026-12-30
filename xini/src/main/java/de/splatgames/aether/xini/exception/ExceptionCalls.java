@@ -104,6 +104,7 @@ final class ExceptionCalls implements Exceptions.Calls {
      * @param failure complete safe failure headed by {@code XINI5014}
      * @param cause the signal that ended the operation
      * @return the new exception
+     * @since 0.2.0
      */
     @NotNull
     @Override
@@ -130,6 +131,7 @@ final class ExceptionCalls implements Exceptions.Calls {
      *
      * @param source exception to ask
      * @return whether stored blocks use blank-line separators
+     * @since 0.2.0
      */
     @Override
     public boolean humanBlocks(@NotNull final XiniException source) {
@@ -141,6 +143,7 @@ final class ExceptionCalls implements Exceptions.Calls {
      *
      * @param source exception to copy
      * @return a new load exception
+     * @since 0.2.0
      */
     @NotNull
     @Override

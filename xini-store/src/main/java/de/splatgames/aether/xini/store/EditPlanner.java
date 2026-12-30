@@ -1962,6 +1962,7 @@ public final class EditPlanner {
      *
      * @param target target resource
      * @return test for a name that the file declares or imports
+     * @since 0.2.0
      */
     @NotNull
     private Predicate<String> hiddenTypes(@NotNull final ResourceId target) {

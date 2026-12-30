@@ -86,11 +86,15 @@ public final class SectionListing {
 
     /**
      * Whether a computed read converts to its script text as a string rather than to its value.
+     *
+     * @since 0.2.0
      */
     private final boolean sources;
 
     /**
      * Whether the load declares something secret, which a script that was not analysed may read.
+     *
+     * @since 0.2.0
      */
     private final boolean secretsWritten;
 
@@ -193,6 +197,7 @@ public final class SectionListing {
      * kept paths alone.
      *
      * @return a new listing over the reads that are not computed
+     * @since 0.2.0
      */
     @NotNull
     public SectionListing withoutComputed() {
@@ -219,6 +224,7 @@ public final class SectionListing {
      * @param secretsWritten whether a file of the load writes {@code secret}
      * @return a new listing that converts computed reads to their script text
      * @throws IllegalStateException if {@link #denied()} is non-empty: script mode {@code deny} keeps no script text
+     * @since 0.2.0
      */
     @NotNull
     public SectionListing withSources(final boolean secretsWritten) {

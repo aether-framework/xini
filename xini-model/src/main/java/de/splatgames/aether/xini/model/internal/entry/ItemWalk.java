@@ -199,6 +199,7 @@ public final class ItemWalk {
      * @param steps mutable raw output
      * @param frame cursor right behind the entry
      * @param active active-state flag
+     * @since 0.2.0
      */
     private static void appendEntry(@NotNull final List<Object> steps, @NotNull final Frame frame,
                                     final boolean active) {

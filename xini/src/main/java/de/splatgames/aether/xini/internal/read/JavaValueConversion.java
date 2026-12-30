@@ -372,6 +372,7 @@ public final class JavaValueConversion {
      *
      * @param text string, character or map key of the application
      * @throws UnpairedText if a surrogate stands alone
+     * @since 0.2.0
      */
     private static void requirePaired(@NotNull final String text) {
         for (int index = 0; index < text.length(); index++) {

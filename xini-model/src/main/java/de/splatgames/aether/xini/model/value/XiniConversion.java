@@ -851,6 +851,7 @@ public final class XiniConversion {
      *
      * @param value finite real value
      * @return exact decimal or range marker
+     * @since 0.2.0
      */
     @NotNull
     private static Object writtenDecimal(@NotNull final XiniValue.Real value) {
@@ -880,6 +881,7 @@ public final class XiniConversion {
      * @param stored stored carrier
      * @param single whether the carrier is a binary32 value
      * @return whether both denote the same carrier
+     * @since 0.2.0
      */
     private static boolean sameCarrier(final double parsed, final double stored, final boolean single) {
         return Double.compare(single ? (double) (float) parsed : parsed, stored) == 0;

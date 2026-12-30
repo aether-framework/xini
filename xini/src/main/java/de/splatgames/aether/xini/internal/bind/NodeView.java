@@ -261,6 +261,7 @@ final class NodeView implements XiniNode, NodeAccess {
      * needs and only meets while it decodes.
      *
      * @return quantity records of the bound state
+     * @since 0.2.0
      */
     @NotNull
     QuantityRecords quantityRecords() {
@@ -330,6 +331,7 @@ final class NodeView implements XiniNode, NodeAccess {
      * @param target Java target
      * @param kind kind of read
      * @return outcome of the first read that applies
+     * @since 0.2.0
      */
     @NotNull
     @SuppressWarnings("unchecked")
@@ -583,6 +585,7 @@ final class NodeView implements XiniNode, NodeAccess {
      * @param fault positioned fault
      * @param kind kind of element read, or {@code null} for a codec read
      * @return failure with one diagnostic
+     * @since 0.2.0
      */
     @NotNull
     private Failure typeFailure(@Nullable final ResolvedEntry entry, @NotNull final ReadOutcome.Fault<?> fault,

@@ -284,6 +284,7 @@ public final class ChangeProbe {
      *
      * @param file file to check
      * @return {@code true} for a special file
+     * @since 0.2.0
      */
     private static boolean isSpecial(@NotNull final Path file) {
         try {

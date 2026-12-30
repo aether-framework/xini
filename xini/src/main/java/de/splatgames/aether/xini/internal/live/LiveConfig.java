@@ -204,6 +204,8 @@ public final class LiveConfig extends ReadView implements XiniConfig {
 
     /**
      * {@link System#nanoTime()} of the start of the running writing function, meaningful while {@link #calling}.
+     *
+     * @since 0.2.0
      */
     private volatile long callingSince;
 

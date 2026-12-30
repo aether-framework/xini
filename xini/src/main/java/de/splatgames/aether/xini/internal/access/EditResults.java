@@ -170,6 +170,7 @@ public final class EditResults {
      *
      * @param failure captured exception
      * @return a new failed result
+     * @since 0.2.0
      */
     @NotNull
     public static XiniEditResult editFailed(@NotNull final XiniException failure) {
@@ -182,6 +183,7 @@ public final class EditResults {
      * @param failure captured save exception
      * @param files outcomes in load order
      * @return a new failed result
+     * @since 0.2.0
      */
     @NotNull
     public static XiniSaveResult saveFailed(@NotNull final XiniSaveException failure,
@@ -194,6 +196,7 @@ public final class EditResults {
      *
      * @param result result to ask
      * @return the exception, or {@code null} after a successful save
+     * @since 0.2.0
      */
     public static @Nullable XiniSaveException failure(@NotNull final XiniSaveResult result) {
         return calls().failure(result);
@@ -296,6 +299,7 @@ public final class EditResults {
          *
          * @param failure captured exception
          * @return a new failed result
+         * @since 0.2.0
          */
         @NotNull
         XiniEditResult editFailed(@NotNull final XiniException failure);
@@ -306,6 +310,7 @@ public final class EditResults {
          * @param failure captured save exception
          * @param files outcomes in load order
          * @return a new failed result
+         * @since 0.2.0
          */
         @NotNull
         XiniSaveResult saveFailed(@NotNull final XiniSaveException failure,
@@ -316,6 +321,7 @@ public final class EditResults {
          *
          * @param result result to ask
          * @return the exception, or {@code null} after a successful save
+         * @since 0.2.0
          */
         @Nullable XiniSaveException failure(@NotNull final XiniSaveResult result);
 

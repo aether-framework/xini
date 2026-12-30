@@ -123,6 +123,7 @@ public final class ReloadOptions {
      * Reports whether unsaved changes are kept.
      *
      * @return whether unsaved changes are applied again
+     * @since 0.2.0
      */
     boolean retainsPending() {
         return this.pending;
@@ -144,6 +145,7 @@ public final class ReloadOptions {
      * Reports whether volatile changes are kept.
      *
      * @return whether volatile changes are applied again
+     * @since 0.2.0
      */
     boolean retainsVolatile() {
         return this.overlays;

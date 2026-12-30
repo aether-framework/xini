@@ -263,6 +263,7 @@ public final class FileSystemSource implements RawSource {
      *
      * @param resource the canonical file identity
      * @return the refusal, or {@code null} when the sandbox has to read or refuse the resource itself
+     * @since 0.2.0
      */
     @Nullable
     private RawRead special(@NotNull final ResourceId resource) {

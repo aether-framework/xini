@@ -211,6 +211,7 @@ final class QuantitySites {
      * @param file a file the load read
      * @return the meanings, none for a file of a version in which the built-in types come first
      * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
      */
     @NotNull
     static AnnotationNames names(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file) {
@@ -231,6 +232,7 @@ final class QuantitySites {
      * @param token the name
      * @return the use of a quantity type or of an item of a script, or {@code null} for a built-in type and for a name
      *         that names no type
+     * @since 0.2.0
      */
     @Nullable
     private static Site annotation(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file,
@@ -267,6 +269,7 @@ final class QuantitySites {
      * @param file the file with the import
      * @param name the normalized other name
      * @return the span of the name in the import, or {@code null} when no import gives the name
+     * @since 0.2.0
      */
     @Nullable
     private static Span alias(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file,
@@ -287,6 +290,7 @@ final class QuantitySites {
      * @param viewer the file that writes the module
      * @param module the written module
      * @return the files of the module that the viewer sees, the one that stands for the module first
+     * @since 0.2.0
      */
     @NotNull
     private static List<ResourceId> moduleFiles(@NotNull final XiniEditorLoad load, @NotNull final ResourceId viewer,
@@ -597,6 +601,7 @@ final class QuantitySites {
      * @param file the file with the annotation
      * @param view the type reference
      * @param found the sites so far
+     * @since 0.2.0
      */
     private static void moduleParts(@NotNull final XiniEditorLoad load, @NotNull final ResourceId file,
                                     @NotNull final NamedTypeView view, @NotNull final List<Site> found) {

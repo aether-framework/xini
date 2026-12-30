@@ -104,6 +104,7 @@ public final class ModuleTables {
      * @param context active query context
      * @param graph completed source graph
      * @return included resources by including resource
+     * @since 0.2.0
      */
     @NotNull
     private static Map<ResourceId, List<ResourceId>> includes(@NotNull final QueryContext context,

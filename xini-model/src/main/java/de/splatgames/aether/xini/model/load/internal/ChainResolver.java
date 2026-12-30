@@ -76,6 +76,8 @@ public final class ChainResolver implements ResourceResolver, ImageLoader {
 
     /**
      * The member that resolved each identity, so that its file is read from there and its includes resolved there.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final ConcurrentMap<ResourceId, ResourceResolver> origins = new ConcurrentHashMap<>();
@@ -178,6 +180,7 @@ public final class ChainResolver implements ResourceResolver, ImageLoader {
      *
      * @param resource the identity
      * @return the member, or {@code null} for an identity of a host resolver
+     * @since 0.2.0
      */
     @Nullable
     private ResourceResolver originOf(@NotNull final ResourceId resource) {
@@ -200,6 +203,7 @@ public final class ChainResolver implements ResourceResolver, ImageLoader {
      * @param base the identity of the text
      * @param text the standalone member of the text
      * @return the lookup of the one include member, a denial with {@link #SEVERAL_MEMBERS}, or absence
+     * @since 0.2.0
      */
     @NotNull
     private ResourceLookup resolveForText(@NotNull final String request, @NotNull final ResourceId base,
@@ -376,6 +380,7 @@ public final class ChainResolver implements ResourceResolver, ImageLoader {
      * @param cancellation the cooperative token
      * @return the paired result of that member
      * @throws NullPointerException if the member returns {@code null}
+     * @since 0.2.0
      */
     @NotNull
     private static LoadedFile loadFrom(@NotNull final ResourceResolver member, @NotNull final ResourceId resource,

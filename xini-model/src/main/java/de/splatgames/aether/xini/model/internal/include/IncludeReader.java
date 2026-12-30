@@ -387,6 +387,7 @@ final class IncludeReader implements FileScanner {
      * @param prefixed classification of the request
      * @param reports destination diagnostics
      * @param result destination include lines
+     * @since 0.2.0
      */
     private static void readPrefixed(@NotNull final IncludeDirectiveView view, @NotNull final SyntaxToken path,
                                      @NotNull final PrefixedRequest prefixed,

@@ -56,10 +56,14 @@ public final class HeaderReports {
 
     /**
      * Directive that says whether the scripts of a file run.
+     *
+     * @since 0.2.0
      */
     private static final String SCRIPTS = "#scripts";
     /**
      * Mode of that directive in which the scripts run.
+     *
+     * @since 0.2.0
      */
     private static final String ALLOW = ScriptMode.ALLOW.keyword();
 
@@ -111,6 +115,7 @@ public final class HeaderReports {
      *
      * @param report the open report
      * @param unit the source
+     * @since 0.2.0
      */
     private static void withMarker(@NotNull final DiagnosticBuilder report, @NotNull final SourceUnit unit) {
         final Suggestion marker = TextFixes.marker(unit.id(), unit.text().asString());
@@ -186,6 +191,7 @@ public final class HeaderReports {
      * @param document document whose header requests nothing
      * @return the change, or {@code null} without a valid marker, beside a mistake in the header and beside a
      *         {@code #scripts} line that does not count or asks for another mode
+     * @since 0.2.0
      */
     @Nullable
     private static Suggestion scriptRequest(@NotNull final XiniDocument document) {
@@ -226,6 +232,7 @@ public final class HeaderReports {
      * @param document document whose header requests nothing
      * @param file its tree
      * @return the span of the misspelt name, or {@code null} without one in front of the first section or key
+     * @since 0.2.0
      */
     @Nullable
     private static Span misspeltRequest(@NotNull final XiniDocument document, @NotNull final FileView file) {

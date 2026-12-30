@@ -139,6 +139,7 @@ public final class FormatCommand {
      * @param operand the operand as typed
      * @param base    the directory a relative operand resolves against
      * @return the operand, shortened only when it names a directory
+     * @since 0.2.0
      */
     @Blocking
     @NotNull

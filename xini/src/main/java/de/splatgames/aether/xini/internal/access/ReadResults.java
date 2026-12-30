@@ -125,6 +125,7 @@ public final class ReadResults {
      * @param <T> value type
      * @param value non-null value
      * @return a new successful result
+     * @since 0.2.0
      */
     @NotNull
     public static <T> XiniResult<T> succeeded(@NotNull final T value) {
@@ -137,6 +138,7 @@ public final class ReadResults {
      * @param <T> value type
      * @param failure captured exception
      * @return a new failed result
+     * @since 0.2.0
      */
     @NotNull
     public static <T> XiniResult<T> failed(@NotNull final XiniException failure) {
@@ -171,6 +173,7 @@ public final class ReadResults {
          * @param <T> value type
          * @param value non-null value
          * @return a new successful result
+         * @since 0.2.0
          */
         @NotNull
         <T> XiniResult<T> succeeded(@NotNull final T value);
@@ -181,6 +184,7 @@ public final class ReadResults {
          * @param <T> value type
          * @param failure captured exception
          * @return a new failed result
+         * @since 0.2.0
          */
         @NotNull
         <T> XiniResult<T> failed(@NotNull final XiniException failure);

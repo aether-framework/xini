@@ -56,6 +56,8 @@ public final class OverrideReports {
 
     /**
      * A key that needs no quotation marks and is one segment.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final Pattern PLAIN_KEY = Pattern.compile("[A-Za-z][A-Za-z0-9_-]*");
@@ -177,6 +179,7 @@ public final class OverrideReports {
      * @param word place of the word {@code override}
      * @param graph source graph
      * @param rank rank of the file that holds the word
+     * @since 0.2.0
      */
     private static void withoutOverride(@NotNull final Diagnostic.Builder builder, @NotNull final Span word,
                                         @NotNull final XiniSourceGraph graph, final int rank) {
@@ -429,6 +432,7 @@ public final class OverrideReports {
      *
      * @param declaration the declaration
      * @return the change, which puts the word before the first modifier
+     * @since 0.2.0
      */
     @NotNull
     private static Suggestion override(@NotNull final Declaration declaration) {

@@ -99,6 +99,7 @@ public final class XiniLoadException extends XiniException {
      * Creates a distinct exception with the same immutable failure state, for the bridge of the implementation.
      *
      * @return a new load exception
+     * @since 0.2.0
      */
     @NotNull
     XiniLoadException duplicate() {

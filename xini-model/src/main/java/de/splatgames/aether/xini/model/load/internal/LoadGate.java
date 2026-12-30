@@ -93,20 +93,28 @@ public final class LoadGate implements ResourceResolver {
     private final Map<ResourceId, FileRead.Failed> failures = new HashMap<>();
     /**
      * Library modules that failed their integrity check.
+     *
+     * @since 0.2.0
      */
     private final Set<ResourceId> damaged = new HashSet<>();
     /**
      * Include depth of every file entered, the root at zero.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final Map<ResourceId, Integer> depths = new HashMap<>();
     /**
      * Requests the include depth limit refused.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final Map<Request, TooDeep> tooDeep = new HashMap<>();
     /**
      * File containing the request answered last, which is the one a following load enters.
+     *
+     * @since 0.2.0
      */
     @Nullable
     private ResourceId includer;
@@ -222,6 +230,7 @@ public final class LoadGate implements ResourceResolver {
      * @param request language-level request
      * @param target file the request named, or {@code null} when the snapshot was not asked
      * @return the answer for the traversal
+     * @since 0.2.0
      */
     @NotNull
     private ResourceLookup refuseDepth(@NotNull final ResourceId base, @NotNull final String request,
@@ -310,6 +319,7 @@ public final class LoadGate implements ResourceResolver {
      * @param resource identity of the module
      * @param module module id
      * @return the text of the module, or the problem of a damaged one
+     * @since 0.2.0
      */
     @NotNull
     private LoadResult loadLibrary(@NotNull final ResourceId resource, @NotNull final String module) {

@@ -246,6 +246,7 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
      * @param load the load
      * @param cancellation cancellation of the request
      * @return the diagnostics, on the load's own source map
+     * @since 0.2.0
      */
     @NotNull
     private static List<Diagnostic> shown(@NotNull final XiniEditorLoad load,
@@ -282,6 +283,7 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
      *
      * @param diagnostic a diagnostic on the host's source map
      * @return its code and place
+     * @since 0.2.0
      */
     @NotNull
     private static String place(@NotNull final Diagnostic diagnostic) {
@@ -294,6 +296,7 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
      * @param diagnostic a diagnostic on the host's source map
      * @param context the context of the request
      * @return whether its anchor is in the document's unit
+     * @since 0.2.0
      */
     private static boolean isOwn(@NotNull final Diagnostic diagnostic, @NotNull final FeatureContext context) {
         final Span anchor = diagnostic.anchorSpan();
@@ -305,6 +308,7 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
      *
      * @param diagnostic the diagnostic
      * @return whether it is the warning about an unused value or variable
+     * @since 0.2.0
      */
     private static boolean isUnused(@NotNull final Diagnostic diagnostic) {
         return "XINI2801".equals(String.valueOf(diagnostic.code()));
@@ -315,6 +319,7 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
      *
      * @param diagnostics the diagnostics
      * @return whether one is
+     * @since 0.2.0
      */
     private static boolean hasUnused(@NotNull final Collection<Diagnostic> diagnostics) {
         for (final Diagnostic diagnostic : diagnostics) {
@@ -331,6 +336,7 @@ public final class XiniDiagnostics implements DiagnosticsProvider {
      * @param diagnostic the diagnostic
      * @param allowed the items that carry the attribute
      * @return whether it is {@code XINI2801} inside one of the items
+     * @since 0.2.0
      */
     private static boolean isAllowed(@NotNull final Diagnostic diagnostic, @NotNull final List<Span> allowed) {
         if (allowed.isEmpty() || !isUnused(diagnostic) || diagnostic.labels().isEmpty()) {

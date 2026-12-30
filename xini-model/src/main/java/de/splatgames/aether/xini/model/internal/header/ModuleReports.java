@@ -43,6 +43,8 @@ final class ModuleReports {
 
     /**
      * Paths that a message can show inside single quotes without an escape or a cut.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final Pattern PLAIN_PATH = Pattern.compile("[A-Za-z0-9_./-]{1,60}");
@@ -146,6 +148,7 @@ final class ModuleReports {
      * @param first entry that stands for the name
      * @param second reported entry
      * @return help text with at most one short relative path
+     * @since 0.2.0
      */
     @NotNull
     private static String duplicateHelp(@NotNull final ModuleTable.Entry first,

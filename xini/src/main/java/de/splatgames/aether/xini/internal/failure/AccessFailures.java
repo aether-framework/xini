@@ -277,6 +277,7 @@ public final class AccessFailures {
      * @return one positioned error diagnostic
      * @throws NullPointerException if an argument is {@code null}
      * @throws IllegalArgumentException if the path or fault kind is invalid
+     * @since 0.2.0
      */
     @NotNull
     public static Diagnostic bindingFaultDiagnostic(@NotNull final PublishedState state,
@@ -486,6 +487,7 @@ public final class AccessFailures {
      * <p>A cancellation has no source position, so the plan renders over an empty source map.
      *
      * @return a new failure with {@code XINI5014}
+     * @since 0.2.0
      */
     @NotNull
     public static Failure cancelled() {

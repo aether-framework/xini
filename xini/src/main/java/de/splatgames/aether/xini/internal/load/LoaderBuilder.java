@@ -92,6 +92,8 @@ public final class LoaderBuilder implements XiniLoader.Builder {
 
     /**
      * Whether and how loads check the documentation of their files.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private DocumentationRun documentation;
@@ -130,6 +132,7 @@ public final class LoaderBuilder implements XiniLoader.Builder {
      * @param unknownKeys unknown-key handling retained with the schema
      * @param documentation whether and how loads check the documentation of their files
      * @throws NullPointerException if {@code settings} or {@code unknownKeys} is {@code null}
+     * @since 0.2.0
      */
     public LoaderBuilder(@NotNull final LoadSettings settings, @Nullable final XiniSchema schema,
                          @NotNull final UnknownKeys unknownKeys, @NotNull final DocumentationRun documentation) {
@@ -669,6 +672,7 @@ public final class LoaderBuilder implements XiniLoader.Builder {
      *
      * @param check whether to check the documentation
      * @return this builder
+     * @since 0.2.0
      */
     @NotNull
     @Override
@@ -685,6 +689,7 @@ public final class LoaderBuilder implements XiniLoader.Builder {
      * @return this builder
      * @throws NullPointerException if an argument is {@code null}
      * @throws IllegalArgumentException if {@code lint} names no lint of the documentation check
+     * @since 0.2.0
      */
     @NotNull
     @Override

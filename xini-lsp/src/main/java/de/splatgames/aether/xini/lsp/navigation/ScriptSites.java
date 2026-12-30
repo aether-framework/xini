@@ -144,11 +144,15 @@ final class ScriptSites {
      * Number of sites from which the uses of locals, variants, calls, methods, fields and keys are no longer taken;
      * the rest of {@link #MAX_SITES} is reserved for every other site, declarations and types among them, so that a
      * full collection loses those uses and never a declaration or a type.
+     *
+     * @since 0.2.0
      */
     static final int MAX_USES = 750_000;
 
     /**
      * Length of the slashes that start a documentation comment.
+     *
+     * @since 0.2.0
      */
     private static final int DOC_PREFIX = 3;
 
@@ -214,6 +218,8 @@ final class ScriptSites {
 
     /**
      * Finds the sites of fields and methods, or {@code null} when the checker gave no type table.
+     *
+     * @since 0.2.0
      */
     @Nullable
     private final MemberSites members;
@@ -275,18 +281,24 @@ final class ScriptSites {
 
     /**
      * Changed places of the body being read, whose fields are known once the type of the local is.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final List<PendingPlace> pendingPlaces = new ArrayList<>();
 
     /**
      * Types of the locals of the body being read.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final Map<LocalId, CheckType> localTypes = new HashMap<>();
 
     /**
      * Written types of the locals of all bodies read so far, by the start of the first name that binds them.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final Map<Integer, String> typesByBinding = new HashMap<>();
@@ -299,12 +311,16 @@ final class ScriptSites {
 
     /**
      * Built-in names that the file declares once more, which is an error.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final Set<String> redeclared;
 
     /**
      * Members of the library by the normalised name that a {@code use} item of the file gives them.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final Map<String, String> libraryNames = new HashMap<>();
@@ -361,6 +377,8 @@ final class ScriptSites {
 
     /**
      * Spans where a body reads a symbol.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final List<Span> symbolReads = new ArrayList<>();
@@ -776,6 +794,7 @@ final class ScriptSites {
      * @param qualifier the parts before the first {@code ::}, not empty
      * @param names the names after it
      * @param namespace the namespace of the first name at its place
+     * @since 0.2.0
      */
     private void denied(@NotNull final List<SyntaxToken> qualifier, @NotNull final List<SyntaxToken> names,
                         @NotNull final XiniNamespace namespace) {
@@ -839,6 +858,7 @@ final class ScriptSites {
      * {@code de.splatgames.aether.xini.lsp.analysis.UnusedNames}, which read the same attribute.
      *
      * @param node a node of the script syntax
+     * @since 0.2.0
      */
     private void allow(@NotNull final SyntaxNode node) {
         if (!node.kind().equals(XiniKind.ATTRIBUTE.kind())) {
@@ -862,6 +882,7 @@ final class ScriptSites {
      *
      * @param token the string token
      * @return the text, empty for a string without an end
+     * @since 0.2.0
      */
     @NotNull
     private static String unquoted(@NotNull final SyntaxToken token) {
@@ -955,6 +976,7 @@ final class ScriptSites {
      * Adds the name of a field where a struct or a variant declares it.
      *
      * @param node the declaration of the field
+     * @since 0.2.0
      */
     private void declaredField(@NotNull final SyntaxNode node) {
         final SyntaxToken name = new FieldDeclView(node).nameToken();
@@ -978,6 +1000,7 @@ final class ScriptSites {
      *
      * @param node the declaration
      * @return the lines without their slashes, or {@code null} when no such comment stands there
+     * @since 0.2.0
      */
     @Nullable
     static String documentation(@NotNull final SyntaxNode node) {
@@ -1170,6 +1193,7 @@ final class ScriptSites {
      * @param member the node of the variant or field
      * @param kind the kind of the declaration to look for
      * @return the struct or enum, or {@code null} when no accepted item of the file is declared there
+     * @since 0.2.0
      */
     @Nullable
     private XiniSymbol.Item declarationAround(@NotNull final SyntaxNode member, @NotNull final XiniKind kind) {
@@ -1358,6 +1382,7 @@ final class ScriptSites {
      *
      * @param name the normalised name
      * @return whether some import that is no wildcard binds the name
+     * @since 0.2.0
      */
     private boolean imports(@NotNull final String name) {
         for (final UseBinding use : this.bindings()) {
@@ -1491,6 +1516,7 @@ final class ScriptSites {
      * @param path the path, a name expression or a name pattern
      * @param names the number of names after the first {@code ::}
      * @return the namespace
+     * @since 0.2.0
      */
     @NotNull
     private static XiniNamespace namespace(@NotNull final SyntaxNode path, final int names) {
@@ -1509,6 +1535,7 @@ final class ScriptSites {
      * @param namespace the namespace
      * @return the item, or {@code null} when the module has a public item of that name, has none, or is the module of
      *         this file, which sees its private items
+     * @since 0.2.0
      */
     @Nullable
     private XiniSymbol.Item hidden(@NotNull final ModuleName module, @NotNull final String name,
@@ -1662,6 +1689,7 @@ final class ScriptSites {
      *
      * @param type the type, or {@code null} when it is not known
      * @return the written type, or {@code null} when the checker could not decide the type
+     * @since 0.2.0
      */
     @Nullable
     private static String written(@Nullable final CheckType type) {
@@ -1673,6 +1701,7 @@ final class ScriptSites {
      *
      * @param local the local, or {@code null} when nothing is bound
      * @param type the type of the value that binds it
+     * @since 0.2.0
      */
     private void type(@Nullable final LocalId local, @NotNull final CheckType type) {
         if (local != null) {
@@ -1875,6 +1904,7 @@ final class ScriptSites {
      * Adds a built-in name, unless the file declares the name once more.
      *
      * @param site the site, or {@code null} for a node that writes no built-in name
+     * @since 0.2.0
      */
     private void builtIn(@Nullable final Site.BuiltInName site) {
         if (site != null) {
@@ -1895,6 +1925,7 @@ final class ScriptSites {
      *
      * @param items the script items of the file
      * @return the names
+     * @since 0.2.0
      */
     @NotNull
     private static Set<String> redeclared(@NotNull final ScriptItems items) {
@@ -2084,6 +2115,7 @@ final class ScriptSites {
      *
      * @param site a site
      * @return whether the site is a use
+     * @since 0.2.0
      */
     private static boolean isUse(@NotNull final Site site) {
         return switch (site) {

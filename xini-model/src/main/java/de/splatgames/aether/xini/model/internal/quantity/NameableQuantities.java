@@ -60,6 +60,8 @@ public final class NameableQuantities {
 
     /**
      * Quantity declarations of the other files of the file's module, in the order of the module's files.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final @Unmodifiable List<QuantityTypes> siblings;
@@ -206,6 +208,7 @@ public final class NameableQuantities {
      * Returns the quantity declarations of the other files of the file's own module.
      *
      * @return the tables of the other files of the module, in the order of the module, empty outside a module
+     * @since 0.2.0
      */
     @NotNull
     @Unmodifiable

@@ -83,6 +83,8 @@ public final class XiniSemanticTokens implements HighlightProvider {
     /**
      * The token kind of a field of a struct or enum variant, shown as a variable by clients without it, so that it
      * never looks like a key.
+     *
+     * @since 0.2.0
      */
     @NotNull
     public static final HighlightKind FIELD = HighlightKind.custom("field", HighlightKind.VARIABLE);
