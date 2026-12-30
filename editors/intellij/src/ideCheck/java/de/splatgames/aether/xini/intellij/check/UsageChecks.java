@@ -40,6 +40,7 @@ import com.intellij.openapi.actionSystem.IdeActions;
 import com.intellij.openapi.actionSystem.ex.ActionUtil;
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext;
 import com.intellij.openapi.actionSystem.impl.Utils;
+import com.intellij.openapi.application.ApplicationInfo;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
@@ -70,6 +71,12 @@ import java.util.function.Predicate;
  * @since 0.2.0
  */
 final class UsageChecks {
+
+    /**
+     * First version of the platform, as the first number of its build, that tells a server about files outside the
+     * project.
+     */
+    private static final int SERVES_OUTSIDE = 263;
 
     /**
      * A small file with a function that two keys call.
@@ -156,8 +163,14 @@ final class UsageChecks {
             this.check.client(this.project);
             this.uses(editor, SMALL.indexOf("shipping"));
             this.check.expect("a search with a server shows no message", shown.isEmpty(), shown);
-            this.checkUnknown("outside.xini", this.project.getBasePath() + "-outside", "not part of the project",
-                    shown);
+            // Up to IDEA 2026.2 the platform told the server only about files of the project. From 2026.3 on it tells
+            // it about every file an editor of the project shows, unless it is excluded, so the server knows the file.
+            if (ApplicationInfo.getInstance().getBuild().getBaselineVersion() >= SERVES_OUTSIDE) {
+                this.checkServedOutside("outside.xini", this.project.getBasePath() + "-outside", shown);
+            } else {
+                this.checkUnknown("outside.xini", this.project.getBasePath() + "-outside", "not part of the project",
+                        shown);
+            }
             this.checkUnknown("excluded.xini", this.project.getBasePath() + "/excluded", "in an excluded folder",
                     shown);
             this.check.stopServer(this.project);
@@ -263,6 +276,38 @@ final class UsageChecks {
         LibraryIdeCheck.say("one search at " + offset + " found " + uses + " and said " + shown);
         this.check.expect("one search at " + offset + " says once which file is missing",
                 shown.size() == 1 && shown.getFirst().contains("huge.xini"), shown);
+    }
+
+    /**
+     * Checks that both directions work in a file outside the project, which the platform tells the server about from
+     * IDEA 2026.3 on: the search finds the uses in the file and says nothing, and a use leads to its declaration.
+     *
+     * @param name name of the file
+     * @param directory folder of the file, outside the project
+     * @param shown messages of the search, which are forgotten
+     * @throws Exception if the IDE cannot answer
+     */
+    private void checkServedOutside(@NotNull final String name, @NotNull final String directory,
+                                    @NotNull final List<String> shown) throws Exception {
+        final Editor editor = LibraryIdeCheck.openText(this.project,
+                Files.createDirectories(Path.of(directory)).resolve(name), SMALL);
+        final int declared = SMALL.indexOf("shipping");
+        final List<String> expected = List.of(name + " 12", name + " 13");
+        shown.clear();
+        final List<String> found = new ArrayList<>();
+        this.check.expect("a search in " + name + " finds its uses", LibraryIdeCheck.await(() -> {
+            found.clear();
+            found.addAll(this.uses(editor, declared));
+            return found.equals(expected);
+        }), found);
+        this.check.expect("a search in " + name + " says nothing", shown.isEmpty(), shown);
+        shown.clear();
+        RecordedHints.ERRORS.clear();
+        this.go(editor, SMALL.indexOf("shipping(20)") + 1);
+        this.check.expect("a use in " + name + " leads to its declaration",
+                LibraryIdeCheck.await(10, () -> this.caret().equals(name + " " + declared)), this.caret());
+        this.check.expect("a use in " + name + " says nothing", RecordedHints.ERRORS.isEmpty(), RecordedHints.ERRORS);
+        RecordedHints.ERRORS.clear();
     }
 
     /**
