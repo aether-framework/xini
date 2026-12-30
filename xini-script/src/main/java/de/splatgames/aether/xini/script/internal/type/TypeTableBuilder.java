@@ -790,6 +790,7 @@ public final class TypeTableBuilder {
      * @param first one file
      * @param second the other file
      * @return whether private declarations of one are visible in the other
+     * @since 0.2.0
      */
     private boolean sameModule(@NotNull final ResourceId first, @NotNull final ResourceId second) {
         if (first.equals(second)) {

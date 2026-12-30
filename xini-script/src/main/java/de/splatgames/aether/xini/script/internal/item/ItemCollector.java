@@ -101,6 +101,8 @@ public final class ItemCollector {
     private static final int MAX_DIAGNOSTICS = 4_096;
     /**
      * Help for a name that only an older version of the language keeps for itself.
+     *
+     * @since 0.2.0
      */
     @NotNull private static final String RAISE_HEADER = "raise the header to `#xini 1." + PreludeNames.RANKED_SINCE
             + "`, where a file may use this name";
@@ -162,10 +164,14 @@ public final class ItemCollector {
     @NotNull private final List<ScriptItems.Declaration> capabilities = new ArrayList<>();
     /**
      * Collected imports from the library module.
+     *
+     * @since 0.2.0
      */
     @NotNull private final List<ScriptItems.PreludeUse> preludeUses = new ArrayList<>();
     /**
      * Items that silence a lint.
+     *
+     * @since 0.2.0
      */
     @NotNull private final List<ScriptItems.Allowance> allowances = new ArrayList<>();
     /**
@@ -339,6 +345,7 @@ public final class ItemCollector {
      * Records the lints that an item silences with {@code @allow("...")}.
      *
      * @param item the item with its attributes
+     * @since 0.2.0
      */
     private void addAllowances(@NotNull final ScriptItemView item) {
         for (final AttributeView attribute : item.attributes()) {
@@ -444,6 +451,7 @@ public final class ItemCollector {
      * @param local normalized local name
      * @param span span of the local name
      * @return whether the import is the first one of the name
+     * @since 0.2.0
      */
     private boolean bindImport(@NotNull final String local, @NotNull final Span span) {
         final Span previous = this.imported.putIfAbsent(local, span);
@@ -459,6 +467,7 @@ public final class ItemCollector {
      * @param view import view
      * @param moduleSpan span of the module path
      * @param nameToken name of the member
+     * @since 0.2.0
      */
     @SuppressWarnings("CheckReturnValue")
     private void addPreludeUse(@NotNull final UseDeclView view, @NotNull final Span moduleSpan,
@@ -490,6 +499,7 @@ public final class ItemCollector {
      * @param span span of the name
      * @param name normalized name
      * @param minor minor version of the file
+     * @since 0.2.0
      */
     @SuppressWarnings("CheckReturnValue")
     private void unknownMember(@NotNull final Span span, @NotNull final String name, final int minor) {
@@ -512,6 +522,7 @@ public final class ItemCollector {
      * @param span span of the declared name
      * @param name normalized name
      * @param item span of the item
+     * @since 0.2.0
      */
     @SuppressWarnings("CheckReturnValue")
     private void checkFunctionHidden(@NotNull final Span span, @NotNull final String name, @NotNull final Span item) {
@@ -528,6 +539,8 @@ public final class ItemCollector {
     /**
      * Emits the warning for every symbol that the file defines under the name of a check function. A declaration of
      * that name is an error of its own, after which the symbol needs no second report.
+     *
+     * @since 0.2.0
      */
     private void checkSymbols() {
         if (this.header.versionMinor() < PreludeNames.RANKED_SINCE) {
@@ -779,6 +792,7 @@ public final class ItemCollector {
      *
      * @param node declaration node
      * @return the keyword, or {@code null} under recovery
+     * @since 0.2.0
      */
     @Nullable
     private SyntaxToken pubToken(@NotNull final SyntaxNode node) {

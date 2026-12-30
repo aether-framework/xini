@@ -94,6 +94,7 @@ final class SignatureParser {
      * @return the function type, with the result behind the parameters
      * @throws NullPointerException if {@code row} is {@code null}
      * @throws IllegalStateException if the row is malformed
+     * @since 0.2.0
      */
     @NotNull
     static CheckType parseCapability(@NotNull final BuiltinRow row) {
@@ -104,6 +105,7 @@ final class SignatureParser {
      * Reads the whole row of a capability function.
      *
      * @return the function type
+     * @since 0.2.0
      */
     @NotNull
     private CheckType capability() {
@@ -125,6 +127,7 @@ final class SignatureParser {
      *
      * @param source the row with its kind, version and place
      * @return the signature
+     * @since 0.2.0
      */
     @NotNull
     private BuiltinSignature signature(@NotNull final BuiltinRow source) {
@@ -170,6 +173,8 @@ final class SignatureParser {
 
     /**
      * Requires the end of the row.
+     *
+     * @since 0.2.0
      */
     private void expectEnd() {
         if (this.peek() != 0) {
@@ -182,6 +187,7 @@ final class SignatureParser {
      *
      * @param source the row
      * @param kind what was read
+     * @since 0.2.0
      */
     private void expectKind(@NotNull final BuiltinRow source, @NotNull final BuiltinRow.Kind kind) {
         if (source.kind() != kind) {

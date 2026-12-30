@@ -59,6 +59,8 @@ final class DirectiveRules extends ParserBase<XiniKind> {
 
     /**
      * Message of a reserved directive name that a later language version replaces by another spelling.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final MessageTemplate RESERVED_BEFORE_1_1 =
@@ -69,35 +71,47 @@ final class DirectiveRules extends ParserBase<XiniKind> {
      *
      * <p>Every {@code #feature} line of the header outside a conditional group counts, also a malformed line and a
      * line that repeats a name. A line in a group or behind the header is reported for its place and does not count.
+     *
+     * @since 0.2.0
      */
     private static final int MAX_FEATURE_LINES = 32;
 
     /**
      * Reason of a {@code #feature} line without a valid stage word.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final String FEATURE_STAGE = "expected `preview` or `experimental`";
 
     /**
      * Reason of a {@code #feature} line without a valid feature name.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final String FEATURE_NAME = "expected a feature name such as `units.nautical`";
 
     /**
      * Reason of a {@code #feature} line without {@code for} and a release line.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final String FEATURE_FOR = "expected `for` and a release line such as `0.3`";
 
     /**
      * Reason of a {@code #feature} line that names a release instead of a release line.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final String FEATURE_RELEASE = "name the release line `0.3`, not the release `0.3.1`";
 
     /**
      * Reason of a {@code #feature} line with text after its release line.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final String FEATURE_TRAILING = "unexpected text after the release line";
@@ -136,17 +150,23 @@ final class DirectiveRules extends ParserBase<XiniKind> {
 
     /**
      * Feature table the {@code #feature} lines are checked against.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final FeatureTable features;
 
     /**
      * Number of {@code #feature} lines in header position seen so far.
+     *
+     * @since 0.2.0
      */
     private int featureLines;
 
     /**
      * Raw keyword index of the first well-formed request of each feature name.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final Map<String, Integer> requested = new HashMap<>();
@@ -438,6 +458,7 @@ final class DirectiveRules extends ParserBase<XiniKind> {
      *
      * @param word fourth word, or {@code null} when the token is no plain argument
      * @return the reason of the malformed line
+     * @since 0.2.0
      */
     @NotNull
     private static String releaseReason(@Nullable final String word) {
@@ -467,6 +488,7 @@ final class DirectiveRules extends ParserBase<XiniKind> {
      * @param keywordIndex raw index of the keyword
      * @param keywordSpan keyword span
      * @param quiet whether a placement report already owns the line
+     * @since 0.2.0
      */
     private void feature(@NotNull final XiniKind keyword, final int keywordIndex, @NotNull final Span keywordSpan,
                          final boolean quiet) {
@@ -539,6 +561,7 @@ final class DirectiveRules extends ParserBase<XiniKind> {
      * Returns the text of the current token when it is a plain bare word.
      *
      * @return the word, or {@code null} for a string, a flagged token or another token kind
+     * @since 0.2.0
      */
     @Nullable
     private String word() {
@@ -717,6 +740,7 @@ final class DirectiveRules extends ParserBase<XiniKind> {
      * get, because its unsupported version is reported already.
      *
      * @return the text behind the first half of the help, possibly empty
+     * @since 0.2.0
      */
     @NotNull
     private String orDeclareVersion() {

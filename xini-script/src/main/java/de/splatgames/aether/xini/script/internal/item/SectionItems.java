@@ -355,6 +355,7 @@ public final class SectionItems {
      * @param node the item node
      * @param name the name of the item, or {@code null}
      * @return the span
+     * @since 0.2.0
      */
     @NotNull
     private static Span heading(@NotNull final SyntaxNode node, @Nullable final SyntaxToken name) {

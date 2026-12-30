@@ -138,6 +138,8 @@ public final class LevelDetection {
     private final int markerEnd;
     /**
      * What is wrong with a malformed marker, or {@code null} for every other state.
+     *
+     * @since 0.2.0
      */
     @Nullable
     private final MarkerScan.Fault markerFault;
@@ -300,6 +302,7 @@ public final class LevelDetection {
      *
      * @param fault what is wrong
      * @return the text of the message
+     * @since 0.2.0
      */
     @NotNull
     private static String problem(@NotNull final MarkerScan.Fault fault) {

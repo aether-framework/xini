@@ -108,6 +108,7 @@ public final class SchemaExamples {
      * Validates only the section an application owns in a shared file.
      *
      * @return ordered diagnostic identifiers
+     * @since 0.2.0
      */
     @NotNull
     public static List<String> validateScope() {

@@ -79,6 +79,8 @@ public record SectionView(@NotNull SyntaxNode syntax) implements AstView {
      * <p>Duplicated: {@link de.splatgames.aether.xini.syntax.view.condition.ConditionalBranchView} keeps its own
      * {@code SECTION_TYPE} with the same kind and factory, since it lies in another package. A change to one is made
      * to both.
+     *
+     * @since 0.2.0
      */
     @NotNull
     static final ViewType<SectionView> SECTION_TYPE = ViewType.of(XiniKind.SECTION.kind(), SectionView::new);

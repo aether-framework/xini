@@ -90,12 +90,16 @@ final class XiniTokenTypes {
 
     /**
      * Semantic token type the server assigns to a field of a struct or enum variant.
+     *
+     * @since 0.2.0
      */
     @NotNull
     static final String FIELD = "field";
 
     /**
      * Standard token type whose colour fields take where no XINI key applies; {@code property} is the colour of keys.
+     *
+     * @since 0.2.0
      */
     @NotNull
     static final String FIELD_FALLBACK = "variable";

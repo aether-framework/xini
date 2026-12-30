@@ -141,6 +141,8 @@ public final class XiniLexer implements EnumLexer<XiniKind> {
      *
      * <p>A block inside a region can lack its opening brace instead. The region then goes on behind closing braces that
      * would end it, and the flag stands on each of them, the last one included.
+     *
+     * @since 0.2.0
      */
     public static final int REGION_CUT = TokenFlags.USER_2;
 
@@ -182,12 +184,16 @@ public final class XiniLexer implements EnumLexer<XiniKind> {
 
     /**
      * Identity-stable XINI-level lexer that also recognizes documentation comments.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final XiniLexer DOCS_LEXER = new XiniLexer(false, true, new XiniLexer(false, true, null));
 
     /**
      * Identity-stable XINI-level lexer that also accepts the forms of library files and documentation comments.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final XiniLexer LIBRARY_LEXER = new XiniLexer(true, true, null);
@@ -200,11 +206,15 @@ public final class XiniLexer implements EnumLexer<XiniKind> {
 
     /**
      * Whether the forms of library files are accepted.
+     *
+     * @since 0.2.0
      */
     private final boolean library;
 
     /**
      * Whether documentation comments are recognized at the data level.
+     *
+     * @since 0.2.0
      */
     private final boolean docs;
 

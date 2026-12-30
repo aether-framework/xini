@@ -69,18 +69,24 @@ final class XiniClientDescriptor extends ProjectWideLspClientDescriptor {
 
     /**
      * Beginning of the address of a text that is no file on the disk.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final String VIEW = "untitled:view/";
 
     /**
      * Numbers that views have been given. An identity hash is not unique, so two open views could share an address.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final AtomicLong VIEWS = new AtomicLong();
 
     /**
      * The number of one view, kept with it so that its address stays the same.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final Key<Long> VIEW_NUMBER = Key.create("xini.viewNumber");
@@ -140,6 +146,7 @@ final class XiniClientDescriptor extends ProjectWideLspClientDescriptor {
      * @param project project that shows the file
      * @param file the file
      * @return {@code true} when the server can know it by its address
+     * @since 0.2.0
      */
     static boolean isReal(@NotNull final Project project, @NotNull final VirtualFile file) {
         return file.isInLocalFileSystem() && !ProjectFileIndex.getInstance(project).isExcluded(file);
@@ -181,6 +188,7 @@ final class XiniClientDescriptor extends ProjectWideLspClientDescriptor {
      *
      * @param file the view
      * @return a number that no other view of this run of the IDE has
+     * @since 0.2.0
      */
     private static long viewNumber(@NotNull final VirtualFile file) {
         final Long known = file.getUserData(VIEW_NUMBER);
@@ -196,6 +204,7 @@ final class XiniClientDescriptor extends ProjectWideLspClientDescriptor {
      * @param file the file
      * @return {@code true} for a text with the full path of a file; a text without a file has only its name as a path,
      *         and a file in an archive has the path of the archive
+     * @since 0.2.0
      */
     private static boolean isView(@NotNull final VirtualFile file) {
         final String path = file.getPath();
@@ -226,6 +235,7 @@ final class XiniClientDescriptor extends ProjectWideLspClientDescriptor {
      * @param platform finds the file of an address that is no library address
      * @return the file, or {@code null} when there is none
      * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
      */
     @Nullable
     static VirtualFile find(@NotNull final String fileUri,
@@ -370,6 +380,7 @@ final class XiniClientDescriptor extends ProjectWideLspClientDescriptor {
      *
      * @param exception says which runtime and what to do
      * @return the failure that ends the start of the server
+     * @since 0.2.0
      */
     @NotNull
     private ExecutionException oldJava(@NotNull final XiniServerLocation.OldJavaException exception) {

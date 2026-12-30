@@ -985,6 +985,7 @@ public final class CheckType {
      * @param name name of the type
      * @param hidden tells whether the name means another type
      * @return the name or its path
+     * @since 0.2.0
      */
     @NotNull
     private static String path(@NotNull final String name, @NotNull final Predicate<? super String> hidden) {

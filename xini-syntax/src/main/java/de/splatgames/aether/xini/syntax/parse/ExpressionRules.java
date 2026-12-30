@@ -227,32 +227,44 @@ final class ExpressionRules extends ParserBase<XiniKind> {
 
     /**
      * Number types that a cast is offered as a conversion to.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final Set<String> CAST_TYPES = Set.of("double", "int", "long");
     /**
      * What may stand in front of the operand of a cast that can be rewritten.
+     *
+     * @since 0.2.0
      */
     private static final Set<XiniKind> CAST_STARTS = Set.of(XiniKind.SCRIPT_OPEN, XiniKind.L_BRACE,
             XiniKind.L_PAREN, XiniKind.COMMA, XiniKind.EQUALS, XiniKind.SEMI, XiniKind.FAT_ARROW, XiniKind.RETURN);
     /**
      * What may stand behind the type of a cast that can be rewritten, where the end of the region reads as
      * {@link XiniKind#EOF}.
+     *
+     * @since 0.2.0
      */
     private static final Set<XiniKind> CAST_ENDS = Set.of(XiniKind.EOF, XiniKind.R_BRACE,
             XiniKind.R_PAREN, XiniKind.COMMA, XiniKind.SEMI);
     /**
      * Operators whose result has the type of a number.
+     *
+     * @since 0.2.0
      */
     private static final Set<XiniKind> ARITHMETIC = Set.of(XiniKind.PLUS, XiniKind.MINUS, XiniKind.STAR,
             XiniKind.SLASH, XiniKind.PERCENT);
     /**
      * What an operand may have besides names, groups and operators.
+     *
+     * @since 0.2.0
      */
     private static final Set<XiniKind> CAST_PARTS = Set.of(XiniKind.DOT, XiniKind.COLON_COLON,
             XiniKind.INT_LITERAL, XiniKind.FLOAT_LITERAL, XiniKind.COMMA);
     /**
      * Largest number of tokens that are read back from a cast.
+     *
+     * @since 0.2.0
      */
     private static final int MAX_CAST_OPERAND = 64;
 
@@ -334,6 +346,8 @@ final class ExpressionRules extends ParserBase<XiniKind> {
     private final BlockRules blocks;
     /**
      * Raw index of the first token of the last condition that started, or {@code -1} before the first one.
+     *
+     * @since 0.2.0
      */
     private int conditionStart = -1;
 
@@ -400,6 +414,7 @@ final class ExpressionRules extends ParserBase<XiniKind> {
      * @param maxConditionNesting configured condition nesting limit
      * @param library whether the forms of library files are accepted
      * @throws NullPointerException if {@code parser} or {@code line} is {@code null}
+     * @since 0.2.0
      */
     ExpressionRules(@NotNull final Parser parser, @NotNull final LineContext line,
                     final int maxConditionNesting, final boolean library) {
@@ -1412,6 +1427,7 @@ final class ExpressionRules extends ParserBase<XiniKind> {
      * @param behind raw index of the token behind the type
      * @param conversion the call that converts
      * @return the change, or {@code null} where it could be wrong
+     * @since 0.2.0
      */
     @Nullable
     private Suggestion conversion(final int cast, final int type, final int behind,
@@ -1473,6 +1489,7 @@ final class ExpressionRules extends ParserBase<XiniKind> {
      *
      * @param kind the kind of the token
      * @return {@code true} for blanks and line ends
+     * @since 0.2.0
      */
     private static boolean isBlank(@NotNull final XiniKind kind) {
         return kind == XiniKind.WHITESPACE || kind == XiniKind.NEWLINE;
@@ -1874,6 +1891,7 @@ final class ExpressionRules extends ParserBase<XiniKind> {
      *
      * @param name raw index of the keyword
      * @return quoted-segment guidance
+     * @since 0.2.0
      */
     @NotNull
     private String quotedSegmentHelp(final int name) {

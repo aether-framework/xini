@@ -238,6 +238,7 @@ public final class LoadExamples {
      * Ends a load with a host token that reports cancellation.
      *
      * @return the code of the cancellation
+     * @since 0.2.0
      */
     @NotNull
     public static String facadeCancelledLoad() {

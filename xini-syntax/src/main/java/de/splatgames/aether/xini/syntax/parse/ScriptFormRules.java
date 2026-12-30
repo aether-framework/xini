@@ -258,6 +258,7 @@ final class ScriptFormRules extends ParserBase<XiniKind> {
      * @param regionEnd exclusive raw bound of the form
      * @param function whether the form ends with the block that it begins with
      * @return whether the closing bracket of the form stands inside it
+     * @since 0.2.0
      */
     private boolean closedInside(final int regionEnd, final boolean function) {
         final int start = this.parser().currentIndex();
@@ -277,6 +278,7 @@ final class ScriptFormRules extends ParserBase<XiniKind> {
      * Reports that the opening brace of a script block is missing behind its keyword.
      *
      * @param keyword raw keyword index
+     * @since 0.2.0
      */
     private void missingScriptBrace(final int keyword) {
         final int start = this.parser().currentIndex();
@@ -297,6 +299,7 @@ final class ScriptFormRules extends ParserBase<XiniKind> {
      * Reports the first block without an opening brace, so that a file whose scripts are not read has an error too.
      *
      * @param regionEnd exclusive raw bound of the form
+     * @since 0.2.0
      */
     private void reportUnopened(final int regionEnd) {
         final int start = this.parser().currentIndex();
@@ -538,6 +541,7 @@ final class ScriptFormRules extends ParserBase<XiniKind> {
      *
      * @param start raw index behind the line terminator at which the form ends
      * @return span of the header, or {@code null} when the next line with text is no header
+     * @since 0.2.0
      */
     @Nullable
     private Span headerSpan(final int start) {

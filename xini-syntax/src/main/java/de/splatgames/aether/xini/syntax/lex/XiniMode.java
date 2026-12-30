@@ -294,6 +294,7 @@ public sealed interface XiniMode extends LexMode {
          * @param open positive number of currently open square or curly brackets
          * @return the state with that depth
          * @throws IllegalArgumentException if {@code open} is less than one
+         * @since 0.2.0
          */
         @NotNull
         Composite withDepth(final int open) {
@@ -306,6 +307,7 @@ public sealed interface XiniMode extends LexMode {
          * @param lines number of lines behind the next one
          * @return the state with that number
          * @throws IllegalArgumentException if {@code lines} is less than {@link Form#UNREAD}
+         * @since 0.2.0
          */
         @Override
         @NotNull
@@ -317,6 +319,7 @@ public sealed interface XiniMode extends LexMode {
          * Returns the state of the same list or map when it ends only at its closing bracket.
          *
          * @return the state that no later line ends
+         * @since 0.2.0
          */
         @Override
         @NotNull
@@ -415,6 +418,7 @@ public sealed interface XiniMode extends LexMode {
          * @return the state in that part
          * @throws NullPointerException if {@code part} is {@code null}
          * @throws IllegalArgumentException if {@code open} is negative or a brace region has depth zero
+         * @since 0.2.0
          */
         @NotNull
         Script with(@NotNull final Region part, final int open) {
@@ -427,6 +431,7 @@ public sealed interface XiniMode extends LexMode {
          * @param lines number of lines behind the next one
          * @return the state with that number
          * @throws IllegalArgumentException if {@code lines} is less than {@link Form#UNREAD}
+         * @since 0.2.0
          */
         @Override
         @NotNull
@@ -438,6 +443,7 @@ public sealed interface XiniMode extends LexMode {
          * Returns the state of the same script region when it ends only at its closing bracket.
          *
          * @return the state that no later line ends
+         * @since 0.2.0
          */
         @Override
         @NotNull
@@ -474,6 +480,8 @@ public sealed interface XiniMode extends LexMode {
             BLOCK,
             /**
              * A script block, whose head is its opening bracket alone and which holds items.
+             *
+             * @since 0.2.0
              */
             ITEMS,
             /**

@@ -144,6 +144,7 @@ final class KeyTableBuilder {
      *
      * @param key load key
      * @return files of each such module by the file that stands for it
+     * @since 0.2.0
      */
     @NotNull
     private Map<ResourceId, List<ResourceId>> modules(@NotNull final LoadKey key) {
@@ -278,6 +279,7 @@ final class KeyTableBuilder {
      *
      * @param source the text of the script
      * @return {@code true} for a text with an anchor or a qualified name
+     * @since 0.2.0
      */
     private static boolean namesAnother(@NotNull final String source) {
         return source.contains("self") || source.contains("root") || source.contains("super")

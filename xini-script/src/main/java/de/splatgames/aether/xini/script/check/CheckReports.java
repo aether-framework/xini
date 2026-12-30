@@ -84,23 +84,33 @@ final class CheckReports {
     static final String MALFORMED_UNIT_REASON = "its amounts and units do not form a value of the type";
     /**
      * The expressions that did not parse.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final List<Damage> damaged = new ArrayList<>();
     /**
      * Display name of the type of an expression that yields nothing.
+     *
+     * @since 0.2.0
      */
     private static final String NO_VALUE_TYPE = "()";
     /**
      * Where to write the type of a name whose declaration has a place for it.
+     *
+     * @since 0.2.0
      */
     static final String TYPE_AFTER_NAME = "write it after the name";
     /**
      * Where to write the type of a name whose declaration has no place for it, or is somewhere else.
+     *
+     * @since 0.2.0
      */
     static final String TYPE_AT_DECLARATION = "declare it with a type first";
     /**
      * Where to write the type of an expression.
+     *
+     * @since 0.2.0
      */
     static final String TYPE_IN_VARIABLE = "put it in a variable with a type first";
     /**
@@ -113,6 +123,8 @@ final class CheckReports {
     private final boolean masked;
     /**
      * Whether a mark starts where its expression does.
+     *
+     * @since 0.2.0
      */
     private final boolean wholeStarts;
     /**
@@ -135,6 +147,8 @@ final class CheckReports {
     @NotNull private final Map<Span, Span> marks = new HashMap<>();
     /**
      * Reports that wait for an earlier one, or {@code null} while none has to wait.
+     *
+     * @since 0.2.0
      */
     @Nullable private List<Diagnostic> held;
 
@@ -166,6 +180,7 @@ final class CheckReports {
      * @param masked whether the script is secret, so that no report quotes a literal
      * @param wholeStarts whether {@link #narrow} has no effect, so that a mark starts where its expression does
      * @throws NullPointerException if {@code diagnostics} is {@code null}
+     * @since 0.2.0
      */
     CheckReports(@NotNull final Diagnostics diagnostics, final boolean masked, final boolean wholeStarts) {
         this.diagnostics = Objects.requireNonNull(diagnostics, "diagnostics");
@@ -204,6 +219,7 @@ final class CheckReports {
      * Makes the following reports wait, because the one that belongs in front of them needs their outcome.
      *
      * @return the reports that waited before, for {@link #release(List, Runnable)}
+     * @since 0.2.0
      */
     @Nullable
     List<Diagnostic> hold() {
@@ -217,6 +233,7 @@ final class CheckReports {
      *
      * @param outer the result of {@link #hold()}
      * @param first makes the report that belongs in front
+     * @since 0.2.0
      */
     void release(@Nullable final List<Diagnostic> outer, @NotNull final Runnable first) {
         final List<Diagnostic> waiting = Objects.requireNonNullElse(this.held, List.of());
@@ -229,6 +246,7 @@ final class CheckReports {
      * Passes on a report, or keeps it while reports have to wait.
      *
      * @param report the report
+     * @since 0.2.0
      */
     private void emit(@NotNull final Diagnostic report) {
         if (this.held == null) {
@@ -308,6 +326,7 @@ final class CheckReports {
      *
      * @param builder the report
      * @param repair the repair, or {@code null}
+     * @since 0.2.0
      */
     private void offer(@NotNull final Diagnostic.Builder builder, @Nullable final Repair repair) {
         if (repair != null && !this.masked) {
@@ -321,6 +340,7 @@ final class CheckReports {
      *
      * @param builder the report
      * @param repair the repair, or {@code null}
+     * @since 0.2.0
      */
     private void explain(@NotNull final Diagnostic.Builder builder, @Nullable final Repair repair) {
         if (repair != null) {
@@ -345,6 +365,7 @@ final class CheckReports {
      * @param span span of the closing brace of the body
      * @param expected display name of the result type
      * @param fixes changes that give the body a result, the value to give back first
+     * @since 0.2.0
      */
     void missingReturn(@NotNull final Span span, @NotNull final String expected,
                        @NotNull final List<Suggestion> fixes) {
@@ -443,6 +464,7 @@ final class CheckReports {
      * @param name name of the part of the message
      * @param type display name of the type
      * @return the part of the message
+     * @since 0.2.0
      */
     @NotNull
     private static Arg typeOrNone(@NotNull final String name, @NotNull final String type) {
@@ -454,6 +476,7 @@ final class CheckReports {
      *
      * @param type display name of the type
      * @return the part {@code verb} of the message
+     * @since 0.2.0
      */
     @NotNull
     private static Arg verb(@NotNull final String type) {
@@ -566,6 +589,7 @@ final class CheckReports {
      *
      * @param span span of the unclear type
      * @return {@code true} if the span holds such an expression, or lies inside one that is no block
+     * @since 0.2.0
      */
     private boolean followsDamage(@NotNull final Span span) {
         for (final Damage damage : this.damaged) {
@@ -661,6 +685,7 @@ final class CheckReports {
      * @param span span of the assigned place
      * @param name name of the local that the place starts at
      * @param repair what to do instead; a secret script gets the help only
+     * @since 0.2.0
      */
     void notMutable(@NotNull final Span span, @NotNull final String name, @NotNull final Repair repair) {
         this.notMutable(span, name, name.equals(PathTyping.RECEIVER) ? "cannot be changed"
@@ -673,6 +698,7 @@ final class CheckReports {
      * @param span span of the assigned place
      * @param name name of the local that the place starts at
      * @param parameter whether it is a parameter of the function or of a closure
+     * @since 0.2.0
      */
     void neverMutable(@NotNull final Span span, @NotNull final String name, final boolean parameter) {
         this.notMutable(span, name, (parameter ? "is a parameter and " : "") + "cannot be changed; use a new variable",
@@ -686,6 +712,7 @@ final class CheckReports {
      * @param name name of the place, or {@code null} for a place that starts at no name
      * @param problem what is wrong with the place, to follow its name
      * @param repair what to do instead, or {@code null}; a secret script gets the help only
+     * @since 0.2.0
      */
     private void notMutable(@NotNull final Span span, @Nullable final String name, @NotNull final String problem,
                             @Nullable final Repair repair) {
@@ -818,6 +845,7 @@ final class CheckReports {
      * @param span span of the value or declaration
      * @param what what is never used, as the subject of the sentence
      * @return the open report
+     * @since 0.2.0
      */
     @NotNull
     private static Diagnostic.Builder unusedReport(@NotNull final Span span, @NotNull final String what) {
@@ -973,6 +1001,7 @@ final class CheckReports {
      * @param member the name as written
      * @param needed minor version that has the name
      * @param declared minor version that the file declares
+     * @since 0.2.0
      */
     void needsVersion(@NotNull final Span span, @NotNull final String member, final int needed, final int declared) {
         if (this.reserve()) {
@@ -987,6 +1016,7 @@ final class CheckReports {
      *
      * @param span span of the name in the declaration
      * @param name local name
+     * @since 0.2.0
      */
     void checkFunctionHidden(@NotNull final Span span, @NotNull final String name) {
         if (this.diagnostics.isEnabled(XiniScriptCodes.CHECK_FUNCTION_HIDDEN, span) && this.reserveWarning()) {
@@ -1062,6 +1092,7 @@ final class CheckReports {
      * @param name the member name as written
      * @param type display name of the type that lacks it
      * @param repair how to get the member, or {@code null}
+     * @since 0.2.0
      */
     void noMember(@NotNull final Span span, @NotNull final String name, @NotNull final String type,
                   @Nullable final Repair repair) {
@@ -1361,6 +1392,7 @@ final class CheckReports {
      * @param type name of the enum of the library that later versions extend
      * @param witnesses the values that only later variants make, each in backticks
      * @param fix the change that adds a catch-all arm, or {@code null}
+     * @since 0.2.0
      */
     void missingCatchAll(@NotNull final Span span, final boolean pattern, @NotNull final String type,
                          @NotNull final String witnesses, @Nullable final Suggestion fix) {
@@ -1434,6 +1466,7 @@ final class CheckReports {
      *
      * @param span span of the pattern
      * @param expected display name of the type of the tested value
+     * @since 0.2.0
      */
     void rangePattern(@NotNull final Span span, @NotNull final String expected) {
         this.patternType(span, expected, Arg.text("verb", "is"), Arg.text("found", "a range"));
@@ -1446,6 +1479,7 @@ final class CheckReports {
      * @param expected display name of the type of the tested value
      * @param verb part {@code verb} of the message
      * @param found part {@code found} of the message
+     * @since 0.2.0
      */
     private void patternType(@NotNull final Span span, @NotNull final String expected, @NotNull final Arg verb,
                              @NotNull final Arg found) {
@@ -1624,6 +1658,7 @@ final class CheckReports {
      *
      * @param type the type
      * @return the file of a unit type, a structure or an enumeration, or {@code null} for any other type
+     * @since 0.2.0
      */
     @Nullable
     private static ResourceId declaringFile(@NotNull final CheckType type) {

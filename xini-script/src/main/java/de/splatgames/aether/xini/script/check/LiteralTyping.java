@@ -128,6 +128,8 @@ final class LiteralTyping {
     @NotNull private final Supplier<List<CheckType>> quantities;
     /**
      * The same types by rank, of which the first with a type for the literal decides.
+     *
+     * @since 0.2.0
      */
     @NotNull private final Supplier<List<List<CheckType>>> ranks;
     /**
@@ -448,6 +450,7 @@ final class LiteralTyping {
      *
      * @param shape the split literal
      * @param span the span of the literal
+     * @since 0.2.0
      */
     private void undeclared(@NotNull final UnitLiteralShape shape, @NotNull final Span span) {
         final List<CheckType> inScope = this.quantities.get();
@@ -699,6 +702,7 @@ final class LiteralTyping {
      * @param tokenSpan the span of the decoded source
      * @param decoded the decoding result
      * @param text the source of the whole string, or {@code null} for a part of one
+     * @since 0.2.0
      */
     private void escapes(@NotNull final Span tokenSpan, @NotNull final DecodedString decoded,
                          @Nullable final String text) {

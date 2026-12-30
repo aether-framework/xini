@@ -410,6 +410,8 @@ final class ScriptRules extends ParserBase<XiniKind> {
      * Parses one library attribute of the form {@code #[name]} or {@code #[name(key = "text", ...)]}.
      *
      * <p>The lexer produces the number sign only directly before a left bracket.
+     *
+     * @since 0.2.0
      */
     private void libraryAttribute() {
         final Marker attribute = this.open();
@@ -446,6 +448,8 @@ final class ScriptRules extends ParserBase<XiniKind> {
 
     /**
      * Parses the matched argument list of one library attribute.
+     *
+     * @since 0.2.0
      */
     private void libraryArguments() {
         final int opener = this.parser().currentIndex();
@@ -470,6 +474,7 @@ final class ScriptRules extends ParserBase<XiniKind> {
      * Parses one named plain-string argument of a library attribute.
      *
      * @param closer raw closer of the argument list
+     * @since 0.2.0
      */
     private void libraryArgument(final int closer) {
         if (this.context.kind() != XiniKind.IDENT) {
@@ -1183,6 +1188,7 @@ final class ScriptRules extends ParserBase<XiniKind> {
      *
      * @param start raw index of the opening angle bracket
      * @return exclusive raw end of the list
+     * @since 0.2.0
      */
     private int genericEnd(final int start) {
         int cursor = start;
@@ -1212,6 +1218,8 @@ final class ScriptRules extends ParserBase<XiniKind> {
 
     /**
      * Parses the type parameters of a library declaration, or rejects them as reserved in every other file.
+     *
+     * @since 0.2.0
      */
     private void typeParameters() {
         if (!this.context.library()) {
@@ -1255,6 +1263,7 @@ final class ScriptRules extends ParserBase<XiniKind> {
      * <p>Nested angle brackets stay inside the skipped part, so the closer of the list is found again.
      *
      * @param end exclusive raw end of the list
+     * @since 0.2.0
      */
     private void skipToSeparator(final int end) {
         final Marker error = this.open();
@@ -1278,6 +1287,8 @@ final class ScriptRules extends ParserBase<XiniKind> {
 
     /**
      * Parses one type parameter and its optional bound.
+     *
+     * @since 0.2.0
      */
     private void typeParameter() {
         if (this.context.kind() != XiniKind.IDENT) {
@@ -1298,6 +1309,7 @@ final class ScriptRules extends ParserBase<XiniKind> {
      * Parses the name of one bound.
      *
      * @return whether a name was present
+     * @since 0.2.0
      */
     private boolean bound() {
         if (this.context.kind() == XiniKind.IDENT) {
@@ -1311,6 +1323,8 @@ final class ScriptRules extends ParserBase<XiniKind> {
 
     /**
      * Parses the optional {@code where} clause behind the head of a library function.
+     *
+     * @since 0.2.0
      */
     private void whereClause() {
         if (this.context.kind() != XiniKind.IDENT
@@ -1341,6 +1355,7 @@ final class ScriptRules extends ParserBase<XiniKind> {
      * Finds the token behind a malformed clause: a function body, a semicolon or the next declaration.
      *
      * @return raw index of that token, or the active bound
+     * @since 0.2.0
      */
     private int clauseEnd() {
         int cursor = this.parser().currentIndex();

@@ -49,6 +49,8 @@ final class TypeRules extends ParserBase<XiniKind> {
 
     /**
      * The names of the built-in types, as {@code de.splatgames.aether.xini.model.type.XiniType#builtIn} knows them.
+     *
+     * @since 0.2.0
      */
     private static final Set<String> BUILT_IN = Set.of("string", "char", "bool", "boolean", "i8", "i16", "i32", "int",
             "i64", "long", "u8", "u16", "u32", "u64", "f32", "float", "f64", "double", "bigint", "decimal", "duration",
@@ -56,6 +58,8 @@ final class TypeRules extends ParserBase<XiniKind> {
 
     /**
      * Number of tokens between cancellation polls.
+     *
+     * @since 0.2.0
      */
     private static final int POLL_INTERVAL = 1_024;
 
@@ -73,6 +77,8 @@ final class TypeRules extends ParserBase<XiniKind> {
     /**
      * Whether the file may have a type of its own named {@code List} or {@code Map}, or {@code null} before the first
      * question.
+     *
+     * @since 0.2.0
      */
     @Nullable
     private Boolean ownCollection;
